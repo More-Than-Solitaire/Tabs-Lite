@@ -7,6 +7,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -64,6 +65,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.ImmersiveMode
 import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.card.ErrorCard
@@ -296,36 +298,10 @@ fun TabScreen(
     val loadingState = viewState.state.observeAsState(LoadingState.Loading).value
 
     KeepScreenOn()
+    ImmersiveMode()
 
-    LazyColumn (
-        state = scrollState,
-        modifier = Modifier
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val pointers = event.changes
-                        if (pointers.size > 1) {
-                            val zoom = pointers.calculateZoom()
-                            if (zoom != 1f) {
-                                onZoom(zoom)
-                                // don't consume the pointer events so scrolling still works
-                            }
-                        }
-                    }
-                }
-            }
-            .windowInsetsPadding(
-                WindowInsets(
-                    left = max(4.dp, WindowInsets.safeDrawing.asPaddingValues().calculateLeftPadding(LocalLayoutDirection.current)),
-                    right = max(4.dp, WindowInsets.safeDrawing.asPaddingValues().calculateRightPadding(LocalLayoutDirection.current))
-                )
-            )
-            .fillMaxWidth()
-    )
-    {
-        item {
-            TabTopAppBar(
+    Column {
+        TabTopAppBar(
                 title = titleBuilder.toString(),
                 allPlaylists = viewState.allPlaylists.observeAsState(listOf()).value,
                 selectedPlaylistTitle = viewState.addToPlaylistDialogSelectedPlaylistTitle.observeAsState(null).value,
@@ -348,8 +324,36 @@ fun TabScreen(
                         Log.w(TAG, "onEditTabClick called with null songId or tabId: ${viewState.songId.value}, ${viewState.tabId.value}")
                     }
                 }
-            )
+        )
 
+        LazyColumn (
+            state = scrollState,
+            modifier = Modifier
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pointers = event.changes
+                            if (pointers.size > 1) {
+                                val zoom = pointers.calculateZoom()
+                                if (zoom != 1f) {
+                                    onZoom(zoom)
+                                    // don't consume the pointer events so scrolling still works
+                                }
+                            }
+                        }
+                    }
+                }
+                .windowInsetsPadding(
+                    WindowInsets(
+                        left = max(4.dp, WindowInsets.safeDrawing.asPaddingValues().calculateLeftPadding(LocalLayoutDirection.current)),
+                        right = max(4.dp, WindowInsets.safeDrawing.asPaddingValues().calculateRightPadding(LocalLayoutDirection.current))
+                    )
+                )
+                .fillMaxWidth()
+        )
+        {
+            item {
             Text(  // Tab title
                 text = titleBuilder,
                 style = MaterialTheme.typography.headlineMedium,
@@ -457,6 +461,7 @@ fun TabScreen(
                 }
             }
         }
+    }
     }
 
     // chord bottom sheet display if a chord was clicked
