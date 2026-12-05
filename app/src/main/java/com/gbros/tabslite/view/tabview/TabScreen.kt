@@ -68,6 +68,8 @@ import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.card.ErrorCard
 import com.gbros.tabslite.view.chorddisplay.ChordModalBottomSheet
+import com.gbros.tabslite.view.usermessage.UserMessage
+import com.gbros.tabslite.view.usermessage.UserMessageSnackbarHost
 import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -152,6 +154,7 @@ fun NavGraphBuilder.tabScreen(
             onUseFlatsToggled = viewModel::onUseFlatsToggled,
             onChordsPinnedToggled = viewModel::onChordsPinnedToggled,
             onExportToPdfClick = viewModel::onExportToPdfClick,
+            onUserMessageShown = viewModel::onUserMessageShown,
             onEditTabClick = onNavigateToEditTab
         )
     }
@@ -229,6 +232,7 @@ fun NavGraphBuilder.playlistEntryScreen(
             onUseFlatsToggled = viewModel::onUseFlatsToggled,
             onChordsPinnedToggled = viewModel::onChordsPinnedToggled,
             onExportToPdfClick = viewModel::onExportToPdfClick,
+            onUserMessageShown = viewModel::onUserMessageShown,
             onEditTabClick = onNavigateToEditTab
         )
     }
@@ -263,6 +267,7 @@ fun TabScreen(
     onUseFlatsToggled: (useFlats: Boolean) -> Unit,
     onChordsPinnedToggled: (pinChords: Boolean) -> Unit,
     onExportToPdfClick: (exportFile: Uri, contentResolver: ContentResolver) -> Unit,
+    onUserMessageShown: () -> Unit,
     onEditTabClick: (songId: String, tabId: String) -> Unit
 ) {
     // handle autoscroll
@@ -492,6 +497,12 @@ fun TabScreen(
 
         )
 
+    // one-time messages to the user (e.g. PDF export result); drawn last so it's on top of the content
+    UserMessageSnackbarHost(
+        message = viewState.userMessage.observeAsState(null).value,
+        onMessageShown = onUserMessageShown
+    )
+
     // scroll if autoscroll isn't paused
     if (!viewState.autoscrollPaused.observeAsState(true).value) {
         val autoscrollDelay = viewState.autoscrollDelay.observeAsState(Float.POSITIVE_INFINITY)
@@ -557,7 +568,8 @@ private fun TabViewPreview() {
         override val useFlats: LiveData<Boolean>,
         override val chordsPinned: LiveData<Boolean>,
         override val pinnedChordVariations: LiveData<List<ChordVariation>>,
-        override val fontStylePreference: LiveData<FontStyle>
+        override val fontStylePreference: LiveData<FontStyle>,
+        override val userMessage: LiveData<UserMessage?>
 
     ) : ITabViewState {
         constructor(tab: ITab): this(
@@ -596,7 +608,8 @@ private fun TabViewPreview() {
             useFlats = MutableLiveData(false),
             chordsPinned = MutableLiveData(true),
             pinnedChordVariations = MutableLiveData(emptyList()),
-            fontStylePreference = MutableLiveData(FontStyle.Modern)
+            fontStylePreference = MutableLiveData(FontStyle.Modern),
+            userMessage = MutableLiveData(null)
         )
 
         override fun getCapoText(context: Context): LiveData<String> {
@@ -665,6 +678,7 @@ private fun TabViewPreview() {
             onUseFlatsToggled = { },
             onArtistClicked = { },
             onExportToPdfClick = { _, _ -> },
+            onUserMessageShown = { },
             onNavigateToTabByTabId = { _ -> },
             onChordsPinnedToggled = { },
             onEditTabClick = { _, _ -> }

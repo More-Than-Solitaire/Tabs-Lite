@@ -36,6 +36,7 @@ import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.utilities.combine
 import com.gbros.tabslite.view.tabview.ITabViewState
+import com.gbros.tabslite.view.usermessage.UserMessage
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 import dagger.assisted.Assisted
@@ -570,6 +571,9 @@ class TabViewModel
 
     override val addToPlaylistDialogConfirmButtonEnabled: LiveData<Boolean> = addToPlaylistDialogSelectedPlaylist.map { p -> p != null }
 
+    private val _userMessage: MutableLiveData<UserMessage?> = MutableLiveData(null)
+    override val userMessage: LiveData<UserMessage?> = _userMessage
+
     //#endregion
 
     //#region event handling
@@ -593,8 +597,18 @@ class TabViewModel
                 } catch (deleteEx: Exception) {
                     Log.w(TAG, "Couldn't delete incomplete PDF export", deleteEx)
                 }
+                _userMessage.postValue(UserMessage(R.string.message_pdf_export_failed, isError = true))
+            } else {
+                _userMessage.postValue(UserMessage(R.string.message_pdf_export_success))
             }
         }
+    }
+
+    /**
+     * Called once the UI has shown [userMessage], so it isn't shown again
+     */
+    fun onUserMessageShown() {
+        _userMessage.value = null
     }
 
     fun onPlaylistNextSongClick() {
