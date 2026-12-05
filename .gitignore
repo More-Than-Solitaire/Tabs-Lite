@@ -157,3 +157,9 @@ fastlane/readme.md
 
 # Sentry Config File
 sentry.properties
+
+# Web UI (web/) and Firebase CLI
+web/node_modules/
+web/dist/
+web/.env.local
+.firebase/

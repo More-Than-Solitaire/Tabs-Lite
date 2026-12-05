@@ -1,0 +1,94 @@
+:root {
+  --bg: #fdfcff;
+  --fg: #1a1c1e;
+  --muted: #5d5f63;
+  --chord: #0061a4;
+  --mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1c1e;
+    --fg: #e2e2e6;
+    --muted: #a9abb0;
+    --chord: #9ecaff;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+main {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+a {
+  color: var(--chord);
+}
+
+.status {
+  color: var(--muted);
+}
+
+.status.error {
+  color: #ba1a1a;
+}
+
+.tab-header h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.tab-header .version {
+  color: var(--muted);
+  font-weight: normal;
+}
+
+.tab-header .artist {
+  margin: 0.25rem 0;
+  font-size: 1.1rem;
+}
+
+.tab-header .details,
+.tab-header .description {
+  margin: 0.25rem 0;
+  color: var(--muted);
+}
+
+.tab-content {
+  margin-top: 1.5rem;
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1.4;
+  /* Keep chords aligned over lyrics: never wrap, scroll sideways on narrow screens. */
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.block + .block {
+  margin-top: 0.75rem;
+}
+
+.lyric-line + .lyric-line {
+  margin-top: 0.35rem;
+}
+
+.chord {
+  color: var(--chord);
+  font-weight: 700;
+}
+
+.inline-chord {
+  padding: 0 0.1em;
+}

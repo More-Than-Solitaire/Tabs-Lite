@@ -45,4 +45,8 @@ Releases are built in CI: pushing a `v<versionName>` tag runs `.github/workflows
 
 **Tab rendering.** Tab content is parsed into `TabContentBlock`s and rendered by `view/tabview/`; transposition, chord lookup (`data/chord/`, chord diagrams via `chrynan.chords`) and autoscroll are handled by `TabViewModel`.
 
+## Web UI (`web/`)
+
+A static Vite + TypeScript + Preact app for Firebase Hosting (`firebase.json`, project `tabslite`) that reads Firestore directly from the browser with `firebase/firestore/lite`. It has no backend. Ultimate Guitar's authenticated endpoints (search, top tabs) can't be called from a browser (CORS), so web features must use Firestore or the UG suggestion endpoint. The roadmap is in `web/PLAN.md`. Copy `web/.env.example` to `web/.env.local` and set the Firebase web API key, then from `web/`: `npm install`, `npm run dev`, `npm test`, `npm run build` (typecheck + build to `web/dist`). Keep pure logic (content parsing, transposition, playlist files) in `web/src/model/` with Vitest tests, and Firestore access in `web/src/data/`.
+
 Deep links to `https://tabslite.com` open in `HomeActivity`. The `docs/` folder is the GitHub Pages site (privacy policy etc.), and `fastlane/metadata` holds store listings. String translations are synced by Crowdin (`crowdin.yml`): only edit `res/values/*.xml`, not the `values-xx/` translation folders.

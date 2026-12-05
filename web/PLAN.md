@@ -1,0 +1,172 @@
+# Tabs Lite web UI: plan
+
+A static, client-only web app on Firebase Hosting that reads the existing `tabslite` Firestore
+project directly from the browser. No Cloud Functions, no server of our own.
+
+## Why
+
+- Share links already point at `https://tabslite.com/tab/<tabId>` (`TabViewModel.shareUrl`), but
+  that URL returns **404** today, because tabslite.com is the GitHub Pages site in `docs/`. Anyone
+  without the Android app gets a dead link. A web tab viewer fixes this.
+- It gives desktop, iOS and tablet users a way to view tabs and playlists.
+
+## What a static page can and can't reach (checked 2026-12-05)
+
+| Data source | From a browser? | Notes |
+|---|---|---|
+| Firestore `tabs` (read) | Yes | Same rules as the app: queries must filter `status` to `approved`/`pending`. Tested over REST with the existing project key. |
+| Firestore `songs` (read) | Yes | Unfiltered reads allowed. Prefix range on `song_name` works with the automatic single-field index. |
+| Firestore `chordVariations/{guitar,ukulele}/{tuning}` | Yes | Same docs the app uses for chord diagrams. |
+| UG `/api/v1/tab/suggestion` | Yes | Plain GET, returns `Access-Control-Allow-Origin: *`. |
+| UG `/tab/search`, `/tab/explore` (top tabs), `/common/hello` | **No** | They need the `x-ug-client-id` / `x-ug-api-key` headers. Custom headers trigger a CORS preflight and UG answers `OPTIONS` with 405/406. Browsers also can't set the `User-Agent` they check. |
+
+So **search and Top Tabs have to be rebuilt on Firestore**. Everything else maps over directly.
+
+Search gaps to keep in mind:
+- `song_name`/`artist_name` comparisons are case-sensitive and there's no lowercase or keyword field.
+- A `status` + `song_name` range query on `tabs` fails with a 400 (missing composite index). The
+  same range on `songs` works.
+
+## Scope
+
+### MVP (phase 1)
+1. **Tab view** at `/tab/:tabId`, the share-link target.
+   - Fetch with `where('status','in',['approved','pending']), where('id','==',tabId)`, same as the app.
+   - Port `TabContent.kt`: `[tab]…[/tab]` blocks, `[ch]X[/ch]` and `{ch:X}` chords, links.
+     Monospace layout with chords raised above lyrics in `[tab]` blocks.
+   - Transpose up/down/reset and a sharps/flats toggle (port `Chord.transposeChord` / `useFlats`).
+   - Chord diagrams on chord click. Render SVG from `chordVariations` (`frets`, `fingers`,
+     `listCapos`), guitar/ukulele selector, optional pinned-chords bar.
+   - Font size, autoscroll with a speed slider, light/dark theme from `prefers-color-scheme`.
+   - Print stylesheet (stands in for the app's PDF export).
+   - "Open in app" / Play Store banner on Android.
+2. **Song version list** at `/song/:songId`: `tabs` where `status=='approved' && song_id==X`,
+   grouped by type and sorted by rating/votes. Links to each tab.
+3. **Search** at `/search?q=`:
+   - Type-ahead from the UG suggestion endpoint (CORS-safe).
+   - Results: prefix queries on `songs.song_name` and `songs.artist_name`, run as typed and in
+     Title Case, merged and de-duplicated. Clicking a result goes to `/song/:songId`.
+4. **Favorites and playlists stored locally** (IndexedDB), with transpose per entry.
+   - **Import/export in the app's existing JSON format** (`PlaylistFileExportType` /
+     `SelfContainedPlaylist`: `{ playlists: [{ playlistId, title, description, userCreated, entries: [{ tabId, transpose }] }] }`,
+     with the same numeric-`tabId` → `7567-` compatibility rule). Users can move playlists between
+     phone and web without accounts.
+   - Playlist view with previous/next navigation in the tab view.
+
+### Later (phase 2+)
+- **Better search**: add a normalized `search_terms` (lowercase tokens) array to `songs`, backfilled
+  once by an admin script run locally with a service account. The Android app's `createSong` would
+  write it too. Then the web uses `array-contains` for case-insensitive matching.
+- **Top Tabs**: optional scheduled GitHub Action (not a Firebase function) that does the UG
+  hello/MD5 handshake once a day and writes the list into a Firestore doc (e.g.
+  `meta/topTabs`) or a static `top-tabs.json` in the Hosting deploy. Skip if the page shouldn't
+  depend on UG at all.
+- PWA: service worker and offline cache for favorited tabs.
+- Remember zoom/autoscroll per tab (mirrors #209), and page-turner/keyboard shortcuts (mirrors #206:
+  arrow keys / PageDown, which most Bluetooth pedals send).
+- Create song/tab from the web. Needs a decision on write rules and abuse protection (App Check),
+  so it stays out of the MVP. **Phase 1 is read-only against Firestore.**
+
+## Tech stack
+
+- **Vite + TypeScript + Preact** (with `@preact/signals`, which maps well onto the app's
+  LiveData view-state pattern). The bundle is small and it builds to plain static files.
+- **`firebase/firestore/lite`**: REST-based, much smaller than full Firestore. Realtime
+  listeners aren't needed.
+- **`idb-keyval`** for local playlists, settings and a tab cache.
+- **`@sentry/browser`** in a new Sentry project (e.g. `tabslite-web`), errors + tracing + logs.
+- Tests: **Vitest** for the ported pure logic (content parser, transposer, chord SVG model,
+  playlist import/export). Port the expected outputs from Kotlin behavior.
+- Lint/format: ESLint + Prettier.
+
+## Repo layout
+
+```
+firebase.json             # hosting (public: web/dist) + firestore rules/indexes
+.firebaserc               # { "projects": { "default": "tabslite" } }
+firestore.rules           # pulled from the console so rules are versioned (deploy-gated, see below)
+firestore.indexes.json    # e.g. tabs(status, song_id) composite
+web/
+  package.json, vite.config.ts, tsconfig.json, index.html
+  src/
+    main.tsx, router.tsx
+    firebase.ts           # initializeApp + getFirestore (lite)
+    data/                 # tabs.ts, songs.ts, chords.ts, suggestions.ts  (≈ BackendConnection)
+    model/                # tabContent.ts, chord.ts (transpose), playlistFile.ts
+    store/                # local playlists/favorites/settings (IndexedDB)
+    views/                # TabPage, SongPage, SearchPage, HomePage, PlaylistPage, components/
+  test/
+```
+
+Each `views/` page owns its route the same way Android screens do. Data access stays in `data/`,
+mirroring the `BackendConnection` single-network-layer rule.
+
+`firebase.json` hosting: SPA rewrite `** → /index.html`, long-cache headers for hashed assets,
+`no-cache` for `index.html`, and serve `/.well-known/assetlinks.json` unchanged.
+
+## Firebase project setup (one-time, console)
+
+1. Register a **Web app** in project `tabslite` to get the web config. The config is public by design.
+2. Create a **separate browser API key** restricted by HTTP referrer (`tabslite.com/*`,
+   `tabslite.web.app/*`, `tabslite.firebaseapp.com/*`, `localhost:*`) and limited to the
+   Firestore API. Don't reuse the Android key.
+3. Enable Hosting. Add the custom domain when ready (see Domains).
+4. Pull the current Firestore rules and indexes into the repo (`firebase firestore:rules:get` or
+   copy them from the console). Review them before any deploy so the CLI never overwrites
+   console-edited rules by accident.
+5. Later: App Check (reCAPTCHA Enterprise) for the web. Don't **enforce** it on Firestore until the
+   Android app also ships Play Integrity App Check, or the app breaks.
+
+## Domains
+
+The live `tabslite.com` is GitHub Pages, and it serves `/.well-known/assetlinks.json` (App Links
+verification) plus the privacy policy URL that the Play listing points at.
+
+- **Phase 1**: ship on `tabslite.web.app` and test there.
+- **Phase 2**: move `tabslite.com` to Firebase Hosting so share links resolve. Hosting then has to
+  serve the existing pages at the **same URLs**: the privacy policy, Acknowledgements and
+  `/.well-known/assetlinks.json`. Either build the Jekyll site in CI and copy it into `web/dist`,
+  or port the two pages to static HTML in the web app. Verify App Links on a phone after the DNS
+  switch.
+
+## CI/CD (GitHub Actions)
+
+New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `firestore.*`:
+- PR: `npm ci`, `lint`, `typecheck`, `vitest run`, `vite build`, then deploy to a **Hosting
+  preview channel** with `FirebaseExtended/action-hosting-deploy`, which comments the preview URL
+  on the PR. Fork PRs skip the deploy because they have no secrets.
+- Push to `master`: build and deploy to the `live` channel.
+- Secret: `FIREBASE_SERVICE_ACCOUNT_TABSLITE` (service account with *Firebase Hosting Admin* only).
+- Rules/indexes deploy stays **manual** (`firebase deploy --only firestore`) at first, so a
+  website change can't change database security.
+- Pin action SHAs like the existing workflows. Decide whether the web job becomes a required
+  check alongside format/lint/test/build.
+
+## Milestones
+
+0. **Spike (½ day)**: Firebase web app + key, `firebase.json`, and a bare page that renders one
+   tab by ID on a preview channel. Confirm that the tab's `song_id` resolves in `songs` for UG
+   imports (`7567-…`) and user-created songs, and that `tabs(status, song_id)` works without
+   `type=='Chords'` (add the index if not).
+   *Results:* the `/tab/:id` page works locally against production Firestore (old numeric IDs
+   get the `7567-` prefix). `songs/7567-19556` resolves (UG songs have an empty `status`).
+   `tabs(status=='approved', song_id==X)` works with no new index and returns every type
+   (Chords, Tabs, Ukulele, Bass, Drum, Video), but adding `orderBy('rating')` needs a composite
+   index, so sort on the client. Still open: registering the web app and key, and the first
+   preview-channel deploy.
+1. Tab view with parser, transpose and chord diagrams, plus unit tests.
+2. Song version list and search.
+3. Local favorites/playlists with app-compatible import/export.
+4. CI preview/live deploys and Sentry; update `CLAUDE.md` with a web section (commands, layout).
+5. Domain move for tabslite.com (separate PR, coordinated with App Links verification).
+6. Phase-2 items as wanted: search terms backfill, Top Tabs action, PWA, web create-tab.
+
+## Risks
+
+- **UG coupling**: suggestions are the only UG call left. If UG adds CORS restrictions, type-ahead
+  degrades to Firestore-only prefix search. Nothing else depends on UG.
+- **Read costs**: public, unauthenticated reads are billed per document. Mitigations: `limit()` on
+  every query, cache in IndexedDB, and long `Cache-Control` on Hosting. App Check later.
+- **Search quality** until the normalized search field exists (case-sensitive prefix only).
+- **Content parity**: the parser must match the Android rendering. Port the Kotlin regexes
+  exactly and test against fixtures like `app/src/main/assets/EvenIfFullTab.json`.
