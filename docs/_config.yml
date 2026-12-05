@@ -5,3 +5,4 @@ include: [".well-known"]
 header_pages:
   - Acknowledgements.md
   - Privacy.md
+  - delete-account.md
