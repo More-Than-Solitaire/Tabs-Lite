@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.navigation.NavController
@@ -73,6 +74,8 @@ import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.card.ErrorCard
 import com.gbros.tabslite.view.chorddisplay.ChordModalBottomSheet
+import com.gbros.tabslite.view.usermessage.UserMessage
+import com.gbros.tabslite.view.usermessage.UserMessageSnackbarHost
 import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -145,6 +148,7 @@ fun NavGraphBuilder.tabScreen(
             onTransposeResetClick = viewModel::onTransposeResetClick,
             onTextClick = viewModel::onChordClick,
             onZoom = viewModel::onZoom,
+            onZoomFinished = viewModel::onZoomFinished,
             onChordDetailsDismiss = viewModel::onChordDetailsDismiss,
             onAutoscrollButtonClick = viewModel::onAutoscrollButtonClick,
             onAutoscrollSliderValueChange = viewModel::onAutoscrollSliderValueChange,
@@ -158,6 +162,7 @@ fun NavGraphBuilder.tabScreen(
             onUseFlatsToggled = viewModel::onUseFlatsToggled,
             onChordsPinnedToggled = viewModel::onChordsPinnedToggled,
             onExportToPdfClick = viewModel::onExportToPdfClick,
+            onUserMessageShown = viewModel::onUserMessageShown,
             onEditTabClick = onNavigateToEditTab
         )
     }
@@ -207,7 +212,13 @@ fun NavGraphBuilder.playlistEntryScreen(
             defaultFontSize = defaultFontSizeInSp,
             dataAccess = db.dataAccess(),
             urlHandler = urlHandler,
-            navigateToPlaylistEntryById = onNavigateToPlaylistEntry
+            navigateToPlaylistEntryById = { entryId ->
+                // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),
+                // which would otherwise pop the just-added entry before it's created and crash
+                if (navBackStackEntry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                    onNavigateToPlaylistEntry(entryId)
+                }
+            }
         )}
         TabScreen(
             viewState = viewModel,
@@ -221,6 +232,7 @@ fun NavGraphBuilder.playlistEntryScreen(
             onTransposeResetClick = viewModel::onTransposeResetClick,
             onTextClick = viewModel::onChordClick,
             onZoom = viewModel::onZoom,
+            onZoomFinished = viewModel::onZoomFinished,
             onChordDetailsDismiss = viewModel::onChordDetailsDismiss,
             onAutoscrollButtonClick = viewModel::onAutoscrollButtonClick,
             onAutoscrollSliderValueChange = viewModel::onAutoscrollSliderValueChange,
@@ -234,6 +246,7 @@ fun NavGraphBuilder.playlistEntryScreen(
             onUseFlatsToggled = viewModel::onUseFlatsToggled,
             onChordsPinnedToggled = viewModel::onChordsPinnedToggled,
             onExportToPdfClick = viewModel::onExportToPdfClick,
+            onUserMessageShown = viewModel::onUserMessageShown,
             onEditTabClick = onNavigateToEditTab
         )
     }
@@ -254,6 +267,7 @@ fun TabScreen(
     onTransposeResetClick: () -> Unit,
     onTextClick: (chord: String) -> Unit,
     onZoom: (zoomFactor: Float) -> Unit,
+    onZoomFinished: () -> Unit,
     onChordDetailsDismiss: () -> Unit,
     onAutoscrollSliderValueChange: (Float) -> Unit,
     onAutoscrollButtonClick: () -> Unit,
@@ -267,6 +281,7 @@ fun TabScreen(
     onUseFlatsToggled: (useFlats: Boolean) -> Unit,
     onChordsPinnedToggled: (pinChords: Boolean) -> Unit,
     onExportToPdfClick: (exportFile: Uri, contentResolver: ContentResolver) -> Unit,
+    onUserMessageShown: () -> Unit,
     onEditTabClick: (songId: String, tabId: String) -> Unit
 ) {
     // handle autoscroll
@@ -327,15 +342,22 @@ fun TabScreen(
         modifier = Modifier
             .pointerInput(Unit) {
                 awaitPointerEventScope {
+                    var zooming = false
                     while (true) {
                         val event = awaitPointerEvent()
                         val pointers = event.changes
                         if (pointers.size > 1) {
                             val zoom = pointers.calculateZoom()
                             if (zoom != 1f) {
+                                zooming = true
                                 onZoom(zoom)
                                 // don't consume the pointer events so scrolling still works
                             }
+                        }
+                        if (zooming && pointers.count { it.pressed } < 2) {
+                            // pinch gesture ended (a finger was lifted)
+                            zooming = false
+                            onZoomFinished()
                         }
                     }
                 }
@@ -507,6 +529,12 @@ fun TabScreen(
 
         )
 
+    // one-time messages to the user (e.g. PDF export result); drawn last so it's on top of the content
+    UserMessageSnackbarHost(
+        message = viewState.userMessage.observeAsState(null).value,
+        onMessageShown = onUserMessageShown
+    )
+
     // scroll if autoscroll isn't paused
     if (!viewState.autoscrollPaused.observeAsState(true).value) {
         val autoscrollDelay = viewState.autoscrollDelay.observeAsState(Float.POSITIVE_INFINITY)
@@ -573,6 +601,7 @@ private fun TabViewPreview() {
         override val chordsPinned: LiveData<Boolean>,
         override val pinnedChordVariations: LiveData<List<ChordVariation>>,
         override val fontStylePreference: LiveData<FontStyle>,
+        override val userMessage: LiveData<UserMessage?>,
         override val pageTurnerMode: LiveData<PageTurnerMode>
     ) : ITabViewState {
         constructor(tab: ITab): this(
@@ -612,6 +641,7 @@ private fun TabViewPreview() {
             chordsPinned = MutableLiveData(true),
             pinnedChordVariations = MutableLiveData(emptyList()),
             fontStylePreference = MutableLiveData(FontStyle.Modern),
+            userMessage = MutableLiveData(null),
             pageTurnerMode = MutableLiveData(PageTurnerMode.Autoscroll)
         )
 
@@ -676,10 +706,12 @@ private fun TabViewPreview() {
             onAddToPlaylist = { },
             onCreatePlaylist = { _, _ -> },
             onZoom = { },
+            onZoomFinished = { },
             onInstrumentSelected = { },
             onUseFlatsToggled = { },
             onArtistClicked = { },
             onExportToPdfClick = { _, _ -> },
+            onUserMessageShown = { },
             onNavigateToTabByTabId = { _ -> },
             onChordsPinnedToggled = { },
             onEditTabClick = { _, _ -> }

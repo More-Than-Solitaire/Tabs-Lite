@@ -48,6 +48,9 @@
 
     <!-- enable the performance API by setting a sample-rate, adjust in production env -->
     <meta-data android:name="io.sentry.traces.sample-rate" android:value="1.0" />
+
+    <!-- separate debug and release data (set per build type in build.gradle.kts) -->
+    <meta-data android:name="io.sentry.environment" android:value="${sentryEnvironment}" />
 </application>
 
 </manifest>

@@ -25,7 +25,11 @@ android {
             storeFile = file("D:\\Code\\Android Development\\gbrosLLC-keystore.jks" )
         }
     }
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     buildFeatures {
         compose = true
@@ -40,7 +44,12 @@ android {
         versionName = "4.2.0"
     }
     buildTypes {
+        debug {
+            // keep debug data separate in Sentry so it doesn't skew usage statistics
+            manifestPlaceholders["sentryEnvironment"] = "debug"
+        }
         release {
+            manifestPlaceholders["sentryEnvironment"] = "production"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

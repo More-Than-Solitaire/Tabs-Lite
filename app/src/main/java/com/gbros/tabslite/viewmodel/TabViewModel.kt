@@ -7,10 +7,12 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.Log
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -32,8 +34,10 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.utilities.combine
 import com.gbros.tabslite.view.tabview.ITabViewState
+import com.gbros.tabslite.view.usermessage.UserMessage
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 import dagger.assisted.Assisted
@@ -56,7 +60,7 @@ class TabViewModel
 @AssistedInject constructor(
     @Assisted private val providedTabId: String? = null,
     @Assisted private val entryId: Int? = null,
-    @Assisted defaultFontSize: Float,
+    @Assisted private val defaultFontSize: Float,
     @Assisted private val dataAccess: DataAccess,
     @Assisted private val urlHandler: UriHandler,
     @Assisted private val onNavigateToPlaylistEntry: (Int) -> Unit
@@ -147,6 +151,39 @@ class TabViewModel
     }
 
     //#endregion autoscroll
+
+    //#region per-tab settings and usage metrics
+
+    /**
+     * The tab ID that zoom level and autoscroll speed are saved against. Resolved from the playlist
+     * entry if this tab was opened from a playlist.
+     */
+    @Volatile private var resolvedTabId: String? = providedTabId
+
+    @Volatile private var userAdjustedZoom = false
+    @Volatile private var userAdjustedAutoscroll = false
+    @Volatile private var zoomRestored = false
+    @Volatile private var autoscrollRestored = false
+    @Volatile private var autoscrollUsed = false
+
+    private suspend fun getTabIdForSettings(): String? {
+        resolvedTabId?.let { return it }
+        val tabId = entryId?.let { dataAccess.getEntryById(it)?.tabId }
+        resolvedTabId = tabId
+        return tabId
+    }
+
+    private fun currentDisplayState(): UsageMetrics.TabDisplayState {
+        val sliderPosition = autoScrollSpeedSliderPosition.value ?: 0.5f
+        return UsageMetrics.TabDisplayState(
+            fontSizeSp = fontSizeSp.value ?: defaultFontSize,
+            defaultFontSizeSp = defaultFontSize,
+            autoscrollSliderPosition = sliderPosition,
+            autoscrollDelayMs = mapAutoscrollSliderToScrollDelay(sliderPosition),
+        )
+    }
+
+    //#endregion
 
     private fun load(forceReload: Boolean = false) {
         _state.postValue(LoadingState.Loading)
@@ -250,13 +287,18 @@ class TabViewModel
             color = android.graphics.Color.BLACK
         }
 
-        val annotatedContent: AnnotatedString = TabContent(urlHandler::openUri, transposedContentString.value ?: "").contentBlocks
-            .map { tabContent -> tabContent.content }
-            .reduce { acc, annotatedString -> acc + annotatedString }
-        val lineRegex = Regex(".*\\R?") // Regex to match a full line including its newline characters
+        // Each block is a separate line (or group of lines) with its surrounding line breaks trimmed, so join them with newlines
+        val annotatedContent: AnnotatedString = buildAnnotatedString {
+            TabContent(urlHandler::openUri, transposedContentString.value ?: "").contentBlocks.forEachIndexed { index, block ->
+                if (index > 0) append('\n')
+                append(block.content)
+            }
+        }
+        val lineRegex = Regex("(.*)\\R?") // Regex to match a full line including its newline characters; group 1 is the line without them
 
         lineRegex.findAll(annotatedContent).forEach { lineMatchResult ->
-            val line = lineMatchResult.value.trimEnd() // The actual line content without trailing newline
+            // The line content without its line break. Trailing spaces are kept because chord annotations can sit on them.
+            val line = lineMatchResult.groupValues[1]
             val lineStartOffset = lineMatchResult.range.first
 
             // Check if there's enough space for both the lyrics and the chords above them, otherwise start a new page
@@ -276,9 +318,11 @@ class TabViewModel
             val lineAnnotations = annotatedContent.getStringAnnotations("chord", lineStartOffset, lineEndOffset)
 
             var lastCharIndexInLine = 0
+            var lastChordRightEdge = 0f // right edge of the last chord drawn above this line, so chords don't overlap
             for (annotation in lineAnnotations) {
-                val annotationStartInLine = annotation.start - lineStartOffset
-                val annotationEndInLine = annotation.end - lineStartOffset
+                // getStringAnnotations returns annotations that overlap the line, so clamp them to the line's bounds
+                val annotationStartInLine = (annotation.start - lineStartOffset).coerceIn(0, line.length)
+                val annotationEndInLine = (annotation.end - lineStartOffset).coerceIn(annotationStartInLine, line.length)
 
                 // Draw text before this annotation
                 if (annotationStartInLine > lastCharIndexInLine) {
@@ -301,7 +345,11 @@ class TabViewModel
                 // Draw the chord text above the current position
                 if (!isInline) {
                     val chordY = currentY - contentPaint.textSize // Position above the main text line
+                    // Push a chord right if it would overlap the previous one, and move the rest of the lyrics with it
+                    // so the chord stays above the character it belongs to
+                    currentX = maxOf(currentX, lastChordRightEdge)
                     canvas.drawText(chordText, currentX, chordY, chordTextPaint)
+                    lastChordRightEdge = currentX + chordTextPaint.measureText("$chordText ")
 
                     // Draw the annotated character(s) itself
                     canvas.drawText(annotatedChar, currentX, currentY, contentPaint)
@@ -528,6 +576,9 @@ class TabViewModel
 
     override val addToPlaylistDialogConfirmButtonEnabled: LiveData<Boolean> = addToPlaylistDialogSelectedPlaylist.map { p -> p != null }
 
+    private val _userMessage: MutableLiveData<UserMessage?> = MutableLiveData(null)
+    override val userMessage: LiveData<UserMessage?> = _userMessage
+
     //#endregion
 
     //#region event handling
@@ -544,9 +595,25 @@ class TabViewModel
 
         exportJob.invokeOnCompletion { ex ->
             if (ex != null) {
-                Log.e(TAG, "Unexpected error during playlist export: ${ex.message}")
+                Log.e(TAG, "Unexpected error during PDF export", ex)
+                // don't leave an empty or partial file behind
+                try {
+                    DocumentsContract.deleteDocument(contentResolver, exportFile)
+                } catch (deleteEx: Exception) {
+                    Log.w(TAG, "Couldn't delete incomplete PDF export", deleteEx)
+                }
+                _userMessage.postValue(UserMessage(R.string.message_pdf_export_failed, isError = true))
+            } else {
+                _userMessage.postValue(UserMessage(R.string.message_pdf_export_success))
             }
         }
+    }
+
+    /**
+     * Called once the UI has shown [userMessage], so it isn't shown again
+     */
+    fun onUserMessageShown() {
+        _userMessage.value = null
     }
 
     fun onPlaylistNextSongClick() {
@@ -623,25 +690,35 @@ class TabViewModel
     }
 
     fun onAutoscrollSliderValueChange(newValue: Float) {
-         _autoscrollSpeedSliderPosition.postValue(newValue)
+        userAdjustedAutoscroll = true
+        _autoscrollSpeedSliderPosition.postValue(newValue)
     }
 
     /**
      * Callback for when the user lifts their finger after adjusting the autoscroll speed. Save the new
      * autoscroll slider position to the database here rather than in [onAutoscrollSliderValueChange]
-     * to prevent too many database calls
+     * to prevent too many database calls. The position is saved for this tab, and as the global
+     * "last used" value that tabs without their own saved speed start from.
      */
     fun onAutoscrollSliderValueChangeFinished() {
+        val sliderPosition = autoScrollSpeedSliderPosition.value ?: return
         CoroutineScope(Dispatchers.IO).launch {
-            dataAccess.upsert(Preference(Preference.AUTOSCROLL_DELAY, autoScrollSpeedSliderPosition.value.toString()))
+            dataAccess.upsert(Preference(Preference.AUTOSCROLL_DELAY, sliderPosition.toString()))
+            getTabIdForSettings()?.let { tabId -> dataAccess.setTabAutoscrollPosition(tabId, sliderPosition) }
         }
+        UsageMetrics.tabAutoscrollSpeedChanged(currentDisplayState())
     }
 
     /**
      * Callback for when the Play/Pause button is pressed, to enabled or disable autoscroll
      */
     fun onAutoscrollButtonClick() {
-        _autoscrollPaused.postValue(autoscrollPaused.value == false)  // toggle the pause state of autoscroll
+        val starting = autoscrollPaused.value != false
+        _autoscrollPaused.postValue(!starting)  // toggle the pause state of autoscroll
+        if (starting) {
+            autoscrollUsed = true
+            UsageMetrics.tabAutoscrollStarted(currentDisplayState())
+        }
     }
 
     fun onFavoriteButtonClick() {
@@ -694,12 +771,25 @@ class TabViewModel
     fun onZoom(zoomFactor: Float) {
         val currentFontSize = fontSizeSp.value
         if (currentFontSize != null) {
+            userAdjustedZoom = true
             fontSizeSp.value =
                 currentFontSize.times(zoomFactor).coerceIn(  // Add checks for maximum and minimum font size
                     MIN_FONT_SIZE_SP,
                     MAX_FONT_SIZE_SP
                 )
         }
+    }
+
+    /**
+     * Callback for when the user finishes a pinch-zoom gesture. Save the zoom level for this tab
+     * here rather than in [onZoom] to prevent too many database calls.
+     */
+    fun onZoomFinished() {
+        val fontSize = fontSizeSp.value ?: return
+        CoroutineScope(Dispatchers.IO).launch {
+            getTabIdForSettings()?.let { tabId -> dataAccess.setTabFontSize(tabId, fontSize) }
+        }
+        UsageMetrics.tabZoomFinished(currentDisplayState())
     }
 
     /**
@@ -745,19 +835,47 @@ class TabViewModel
         val scope = CoroutineScope(Dispatchers.IO)
         load()
 
-        // set our initial autoscroll slider position to the user preference value
-        val autoscrollPreferenceJob = scope.async {
-            return@async dataAccess.getPreferenceValue(Preference.AUTOSCROLL_DELAY)?.toFloat()
-        }
-        autoscrollPreferenceJob.invokeOnCompletion { err ->
-            if (err != null) {
-                Log.e(TAG, "Couldn\'t load autoscroll user preference: ${err.message}", err)
-                _autoscrollSpeedSliderPosition.postValue(0.5f) // have a fallback value in case of exception or database errors
-            } else {
-                val result = autoscrollPreferenceJob.getCompleted()
-                _autoscrollSpeedSliderPosition.postValue(result ?: 0.5f)
+        // restore this tab's saved zoom level and autoscroll speed. Tabs without a saved zoom level
+        // use the default font size; tabs without a saved speed use the last-used global speed.
+        // Don't overwrite anything the user has already adjusted while this was loading.
+        scope.launch {
+            try {
+                val settings = getTabIdForSettings()?.let { tabId -> dataAccess.getTabSettings(tabId) }
+
+                val savedFontSize = settings?.fontSizeSp
+                if (savedFontSize != null && !userAdjustedZoom) {
+                    zoomRestored = true
+                    fontSizeSp.postValue(savedFontSize.coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP))
+                }
+
+                val savedSliderPosition = settings?.autoscrollSliderPosition
+                val sliderPosition = savedSliderPosition
+                    ?: dataAccess.getPreferenceValue(Preference.AUTOSCROLL_DELAY)?.toFloatOrNull()
+                if (!userAdjustedAutoscroll) {
+                    autoscrollRestored = savedSliderPosition != null
+                    _autoscrollSpeedSliderPosition.postValue(sliderPosition ?: 0.5f)
+                }
+            } catch (ex: Exception) {
+                Log.e(TAG, "Couldn't load saved tab settings: ${ex.message}", ex)
+                if (!userAdjustedAutoscroll) {
+                    _autoscrollSpeedSliderPosition.postValue(0.5f) // have a fallback value in case of exception or database errors
+                }
             }
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        UsageMetrics.tabSessionEnded(
+            state = currentDisplayState(),
+            flags = UsageMetrics.TabSessionFlags(
+                zoomChanged = userAdjustedZoom,
+                zoomRestored = zoomRestored,
+                autoscrollUsed = autoscrollUsed,
+                autoscrollChanged = userAdjustedAutoscroll,
+                autoscrollRestored = autoscrollRestored,
+            )
+        )
     }
 
     //#endregion

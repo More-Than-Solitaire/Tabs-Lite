@@ -10,6 +10,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.ITab
 import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.view.usermessage.UserMessage
 
 /**
  * The view state for [TabScreen] to control the state of each UI element in the view
@@ -151,6 +152,11 @@ interface ITabViewState {
      * The user's selected font style preference for viewing tabs
      */
     val fontStylePreference: LiveData<FontStyle>
+
+    /**
+     * A one-time message to show the user (e.g. the result of a PDF export), or null if there's nothing to show
+     */
+    val userMessage: LiveData<UserMessage?>
 
     /**
      * What a Bluetooth page turner / foot pedal press does on this screen
