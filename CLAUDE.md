@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Tabs Lite is a single-module Android app (`:app`, package `com.gbros.tabslite`) for viewing guitar tabs/chords. Kotlin + Jetpack Compose, Hilt, Room, Firebase Firestore, Sentry. JVM target 21, minSdk 24, compile/targetSdk 36. Dependency versions live in `gradle/libs.versions.toml`.
+Tabs Lite is a single-module Android app (`:app`, package `com.gbros.tabslite`) for viewing guitar tabs/chords. Kotlin + Jetpack Compose, Hilt, Room, Firebase Firestore, Sentry. JVM target 21, minSdk 24, compile/targetSdk 37. Dependency versions live in `gradle/libs.versions.toml`.
 
 ## Workflow
 
@@ -15,14 +15,17 @@ Tabs Lite is a single-module Android app (`:app`, package `com.gbros.tabslite`) 
 ```
 ./gradlew assembleDebug      # build debug APK
 ./gradlew installDebug       # build and install on a connected device/emulator
-./gradlew check              # what CI (.circleci/config.yml) runs: lint + JVM tests
+./gradlew check              # lint + JVM tests
 ./gradlew lint               # Android lint only; report in app/build/reports
 ./gradlew spotlessCheck      # Kotlin formatting check (spotlessApply to fix)
+
+# What PR CI (.github/workflows/ci.yml) runs, as the required checks format/lint/test/build:
+./gradlew spotlessCheck lintDebug testDebugUnitTest assembleDebug assembleRelease
 ```
 
 There are currently no test source sets (`app/src/test`, `app/src/androidTest`) and no test dependencies; adding tests requires adding both. Once they exist, run a single test with `./gradlew :app:testDebugUnitTest --tests "com.gbros.tabslite.SomeTest"`.
 
-Release builds apply the Sentry Gradle plugin, which uploads source context and needs a local `sentry.properties` (gitignored). The `release` signing config points to a developer-local keystore path; `buildTypes.release` actually signs with the debug config.
+Releases are built in CI: pushing a `v<versionName>` tag runs `.github/workflows/release.yml`, which signs the AAB/APK, attaches them to a draft GitHub Release and uploads the AAB to the Play internal track (process and one-time setup in `RELEASING.md`). The `release` signing config reads `TABSLITE_KEYSTORE_FILE` / `TABSLITE_KEYSTORE_PASSWORD` / `TABSLITE_KEY_ALIAS` / `TABSLITE_KEY_PASSWORD` from the environment and falls back to the debug key when they're unset, so `assembleRelease` works anywhere. The Sentry Gradle plugin only uploads mappings and source context when `SENTRY_AUTH_TOKEN` is set or a local (gitignored) `sentry.properties` exists.
 
 ## Architecture
 

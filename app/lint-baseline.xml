@@ -1,0 +1,681 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.0.1" type="baseline" client="gradle" dependencies="false" name="AGP (9.0.1)" variant="all" version="9.0.1">
+
+    <issue
+        id="UnusedAttribute"
+        message="Attribute `targetSandboxVersion` is only used in API level 26 and higher (current min is 24)"
+        errorLine1="    android:targetSandboxVersion=&quot;2&quot;>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="4"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="VectorRaster"
+        message="Limit vector icons sizes to 200×200 to keep icon drawing fast; see https://developer.android.com/studio/write/vector-asset-studio#when for more"
+        errorLine1="    android:width=&quot;320dp&quot;"
+        errorLine2="                   ~~~~~">
+        <location
+            file="src/main/res/drawable/ic_banner_foreground.xml"
+            line="2"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="AndroidGradlePluginVersion"
+        message="A newer version of com.android.application than 9.0.1 is available: 9.5.3"
+        errorLine1="agp = &quot;9.0.1&quot;"
+        errorLine2="      ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="3"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.activity:activity-compose than 1.12.4 is available: 1.13.0"
+        errorLine1="activityCompose = &quot;1.12.4&quot;"
+        errorLine2="                  ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="2"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.appcompat:appcompat than 1.7.1 is available: 1.8.0"
+        errorLine1="appcompat = &quot;1.7.1&quot;"
+        errorLine2="            ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="4"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.compose.material3:material3 than 1.4.0 is available: 1.5.0"
+        errorLine1="composeMaterial3 = &quot;1.4.0&quot;"
+        errorLine2="                   ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="6"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.compose.runtime:runtime-livedata than 1.10.3 is available: 1.13.1"
+        errorLine1="composeRuntimeLivedata = &quot;1.10.3&quot;"
+        errorLine2="                         ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="8"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.compose.ui:ui-test-manifest than 1.10.3 is available: 1.13.1"
+        errorLine1="composeUiTest = &quot;1.10.3&quot;"
+        errorLine2="                ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="9"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.compose.ui:ui-tooling than 1.10.3 is available: 1.13.1"
+        errorLine1="composeUiTest = &quot;1.10.3&quot;"
+        errorLine2="                ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="9"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.compose.ui:ui-tooling-preview than 1.10.3 is available: 1.13.1"
+        errorLine1="composeUiTest = &quot;1.10.3&quot;"
+        errorLine2="                ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="9"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.constraintlayout:constraintlayout than 2.2.1 is available: 2.2.2"
+        errorLine1="constraintlayout = &quot;2.2.1&quot;"
+        errorLine2="                   ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="10"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.core:core-ktx than 1.17.0 is available: 1.19.1"
+        errorLine1="coreKtx = &quot;1.17.0&quot;"
+        errorLine2="          ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="11"
+            column="11"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of com.google.firebase:firebase-bom than 34.9.0 is available: 35.2.0"
+        errorLine1="firebaseBom = &quot;34.9.0&quot;"
+        errorLine2="              ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="13"
+            column="15"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.fragment:fragment-ktx than 1.8.9 is available: 1.9.1"
+        errorLine1="fragmentKtx = &quot;1.8.9&quot;"
+        errorLine2="              ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="14"
+            column="15"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.hilt:hilt-navigation-compose than 1.3.0 is available: 1.4.0"
+        errorLine1="hiltNavigationCompose = &quot;1.3.0&quot;"
+        errorLine2="                        ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="16"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of org.jetbrains.kotlin:kotlin-stdlib-jdk8 than 2.2.10 is available: 2.5.0"
+        errorLine1="kotlinStdlibJdk8 = &quot;2.2.10&quot;"
+        errorLine2="                   ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="20"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of com.google.devtools.ksp than 2.3.4 is available: 2.3.15"
+        errorLine1="ksp = &quot;2.3.4&quot;"
+        errorLine2="      ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="21"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.lifecycle:lifecycle-livedata-ktx than 2.10.0 is available: 2.11.1"
+        errorLine1="lifecycleKtx = &quot;2.10.0&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="24"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.lifecycle:lifecycle-viewmodel-compose than 2.10.0 is available: 2.11.1"
+        errorLine1="lifecycleKtx = &quot;2.10.0&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="24"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.lifecycle:lifecycle-viewmodel-ktx than 2.10.0 is available: 2.11.1"
+        errorLine1="lifecycleKtx = &quot;2.10.0&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="24"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of com.google.android.material:material than 1.13.0 is available: 1.14.0"
+        errorLine1="material = &quot;1.13.0&quot;"
+        errorLine2="           ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="25"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.navigation.safeargs.kotlin than 2.9.7 is available: 2.10.2"
+        errorLine1="navigation = &quot;2.9.7&quot;"
+        errorLine2="             ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="26"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.navigation:navigation-compose than 2.9.7 is available: 2.10.2"
+        errorLine1="navigation = &quot;2.9.7&quot;"
+        errorLine2="             ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="26"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.navigation:navigation-fragment-ktx than 2.9.7 is available: 2.10.2"
+        errorLine1="navigation = &quot;2.9.7&quot;"
+        errorLine2="             ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="26"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.navigation:navigation-ui-ktx than 2.9.7 is available: 2.10.2"
+        errorLine1="navigation = &quot;2.9.7&quot;"
+        errorLine2="             ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="26"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.room:room-compiler than 2.8.4 is available: 2.8.5"
+        errorLine1="room = &quot;2.8.4&quot;"
+        errorLine2="       ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="28"
+            column="8"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.room:room-ktx than 2.8.4 is available: 2.8.5"
+        errorLine1="room = &quot;2.8.4&quot;"
+        errorLine2="       ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="28"
+            column="8"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.work:work-runtime-ktx than 2.11.1 is available: 2.12.0"
+        errorLine1="workRuntime = &quot;2.11.1&quot;"
+        errorLine2="              ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="31"
+            column="15"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of com.google.gms.google-services than 4.4.4 is available: 4.6.0"
+        errorLine1="googleServices = &quot;4.4.4&quot;"
+        errorLine2="                 ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="34"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.compose.ui:ui-text than 1.10.3 is available: 1.13.1"
+        errorLine1="uiText = &quot;1.10.3&quot;"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="35"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of sh.calvin.reorderable:reorderable than 3.0.0 is available: 3.1.0"
+        errorLine1="composeReorderable = &quot;3.0.0&quot;"
+        errorLine2="                     ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="7"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of com.google.dagger.hilt.android than 2.59.1 is available: 2.61"
+        errorLine1="daggerHilt = &quot;2.59.1&quot;"
+        errorLine2="             ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="12"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of com.google.dagger:hilt-android than 2.59.1 is available: 2.61"
+        errorLine1="daggerHilt = &quot;2.59.1&quot;"
+        errorLine2="             ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="12"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of com.google.dagger:hilt-android-compiler than 2.59.1 is available: 2.61"
+        errorLine1="daggerHilt = &quot;2.59.1&quot;"
+        errorLine2="             ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="12"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of com.google.code.gson:gson than 2.13.2 is available: 2.15.0"
+        errorLine1="gson = &quot;2.13.2&quot;"
+        errorLine2="       ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="15"
+            column="8"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlin.plugin.compose than 2.3.10 is available: 2.5.0"
+        errorLine1="kotlin = &quot;2.3.10&quot;"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="17"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlin.plugin.parcelize than 2.3.10 is available: 2.5.0"
+        errorLine1="kotlin = &quot;2.3.10&quot;"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="17"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlin.plugin.serialization than 2.3.10 is available: 2.5.0"
+        errorLine1="kotlin = &quot;2.3.10&quot;"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="17"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlinx:kotlinx-coroutines-android than 1.10.2 is available: 1.11.0"
+        errorLine1="kotlinCoroutines = &quot;1.10.2&quot;"
+        errorLine2="                   ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="18"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlinx:kotlinx-coroutines-core than 1.10.2 is available: 1.11.0"
+        errorLine1="kotlinCoroutines = &quot;1.10.2&quot;"
+        errorLine2="                   ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="18"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlinx:kotlinx-serialization-json than 1.10.0 is available: 1.13.0"
+        errorLine1="kotlinSerializationJson = &quot;1.10.0&quot;"
+        errorLine2="                          ~~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="19"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of com.diffplug.spotless than 8.2.1 is available: 8.12.0"
+        errorLine1="spotless = &quot;8.2.1&quot;"
+        errorLine2="           ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="29"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of io.sentry.android.gradle than 6.1.0 is available: 6.28.0"
+        errorLine1="sentry = &quot;6.1.0&quot;"
+        errorLine2="         ~~~~~~~">
+        <location
+            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
+            line="36"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ConfigurationScreenWidthHeight"
+        message="Using Configuration.screenWidthDp instead of LocalWindowInfo.current.containerSize"
+        errorLine1="    val screenHeight = LocalConfiguration.current.screenWidthDp"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/gbros/tabslite/view/chorddisplay/ChordModalBottomSheet.kt"
+            line="54"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="StringFormatInvalid"
+        message="Incorrect formatting string `app_about`; missing conversion character in &apos;`% g`&apos;?"
+        errorLine1="    &lt;string name=&quot;app_about&quot; translation_description=&quot;A brief description of the app, for use in the About dialog.&quot; tools:ignore=&quot;TypographyOther&quot;>TabsLite è un\&apos;app gratuita ed open source per accordi di chitarra con oltre un milione di canzoni disponibili, che utilizza i popolari database di accordi esistenti. È costruita per essere veloce e semplice, 100% gratis e senza pubblicità. Gestito da More Than Solitaire, Inc, a 501(c)(3), un ente senza scopo di lucro dedicato all\&apos;apprendimento del software.&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values-it/strings.xml"
+            line="5"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="StringFormatInvalid"
+        message="Incorrect formatting string `app_about`; missing conversion character in &apos;`% f`&apos;?"
+        errorLine1="    &lt;string name=&quot;app_about&quot; translation_description=&quot;A brief description of the app, for use in the About dialog.&quot; tools:ignore=&quot;TypographyOther&quot;>TabsLite is a free, open source guitar tablature app with over a million songs available using existing popular tabs databases. It\&apos;s built for speed and simplicity, 100% free with no ads. Managed by More Than Solitaire, Inc, a 501(c)(3) nonprofit dedicated to software learning.&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="6"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="StringFormatInvalid"
+        message="Incorrect formatting string `app_about`; missing conversion character in &apos;`% f`&apos;?"
+        errorLine1="    &lt;string name=&quot;app_about&quot; translation_description=&quot;A brief description of the app, for use in the About dialog.&quot; tools:ignore=&quot;TypographyOther&quot;>TabsLite is a free, open source guitar tablature app with over a million songs available using existing popular tabs databases. It\&apos;s built for speed and simplicity, 100% free with no ads. Managed by More Than Solitaire, Inc, a 501(c)(3) nonprofit dedicated to software learning.&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="6"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="MissingQuantity"
+        message="For locale &quot;it&quot; (Italian) the following quantity should also be defined: `many`"
+        errorLine1="    &lt;plurals name=&quot;num_song_versions&quot;>"
+        errorLine2="    ^">
+        <location
+            file="src/main/res/values-it/plurals.xml"
+            line="3"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields (static reference to `FirebaseFirestore` which has field `context` pointing to `Context`); this is a memory leak"
+        errorLine1="    private val db = Firebase.firestore"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/gbros/tabslite/utilities/BackendConnection.kt"
+            line="56"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.mipmap.ic_banner` appears to be unused">
+        <location
+            file="src/main/res/mipmap-xhdpi/ic_banner.png"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.color.ic_banner_background` appears to be unused"
+        errorLine1="    &lt;color name=&quot;ic_banner_background&quot;>#F8BD2A&lt;/color>"
+        errorLine2="           ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/ic_banner_background.xml"
+            line="3"
+            column="12"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.drawable.ic_banner_foreground` appears to be unused"
+        errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
+        errorLine2="^">
+        <location
+            file="src/main/res/drawable/ic_banner_foreground.xml"
+            line="1"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.drawable.ic_content_copy` appears to be unused"
+        errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
+        errorLine2="^">
+        <location
+            file="src/main/res/drawable/ic_content_copy.xml"
+            line="1"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.mipmap.ic_launcher_background` appears to be unused">
+        <location
+            file="src/main/res/mipmap-hdpi/ic_launcher_background.png"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.mipmap.ic_launcher_foreground` appears to be unused">
+        <location
+            file="src/main/res/mipmap-hdpi/ic_launcher_foreground.png"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.mipmap.ic_launcher_round` appears to be unused">
+        <location
+            file="src/main/res/mipmap-hdpi/ic_launcher_round.webp"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.generic_action_menu` appears to be unused"
+        errorLine1="    &lt;string name=&quot;generic_action_menu&quot;>Menu&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="53"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.generic_action_copy` appears to be unused"
+        errorLine1="    &lt;string name=&quot;generic_action_copy&quot;>Copy&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="54"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.instrument_title_banjo` appears to be unused"
+        errorLine1="    &lt;string name=&quot;instrument_title_banjo&quot;>Banjo&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="64"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.instrument_title_piano` appears to be unused"
+        errorLine1="    &lt;string name=&quot;instrument_title_piano&quot;>Piano&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="65"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.capo_zero` appears to be unused"
+        errorLine1="    &lt;string name=&quot;capo_zero&quot; translation_description=&quot;The capo text used when the capo is not used&quot;>None&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="67"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.label_song_genre` appears to be unused"
+        errorLine1="    &lt;string name=&quot;label_song_genre&quot;>Song Genre&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="101"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="TypographyEllipsis"
+        message="Replace &quot;...&quot; with ellipsis character (…, &amp;#8230;) ?"
+        errorLine1="    &lt;string name=&quot;message_error_fetching_artist_id&quot; translation_description=&quot;Error message displayed when an unexpected error occurs during artist name validation.&quot;>Whoops! Not sure what happened there... Please send a screenshot of this message to the developer: %s&lt;/string>"
+        errorLine2="                                                                                                                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="109"
+            column="166"/>
+    </issue>
+
+</issues>

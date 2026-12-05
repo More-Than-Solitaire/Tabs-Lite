@@ -19,10 +19,25 @@ kotlin {
     }
 }
 
+// Release signing comes from the environment (set by .github/workflows/release.yml, or by hand
+// locally). Without it, release builds fall back to the debug key so PR/local builds need no secrets.
+val releaseKeystorePath: String? = providers.environmentVariable("TABSLITE_KEYSTORE_FILE").orNull
+// Sentry uploads (mapping files, source context) only run when credentials are available:
+// SENTRY_AUTH_TOKEN in CI, or a developer-local (gitignored) sentry.properties.
+val sentryUploadEnabled: Boolean =
+    providers.environmentVariable("SENTRY_AUTH_TOKEN").isPresent ||
+        file("sentry.properties").exists() ||
+        rootProject.file("sentry.properties").exists()
+
 android {
     signingConfigs {
         create("release") {
-            storeFile = file("D:\\Code\\Android Development\\gbrosLLC-keystore.jks" )
+            if (releaseKeystorePath != null) {
+                storeFile = file(releaseKeystorePath)
+                storePassword = providers.environmentVariable("TABSLITE_KEYSTORE_PASSWORD").orNull
+                keyAlias = providers.environmentVariable("TABSLITE_KEY_ALIAS").orNull
+                keyPassword = providers.environmentVariable("TABSLITE_KEY_PASSWORD").orNull
+            }
         }
     }
     compileSdk = 37
@@ -44,7 +59,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKeystorePath != null) "release" else "debug")
             ndk.debugSymbolLevel = "FULL"
         }
     }
@@ -52,6 +67,15 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    lint {
+        // Existing issues are recorded in the baseline; CI (lintDebug) fails only on new ones.
+        // Regenerate with `./gradlew updateLintBaseline` after fixing baselined issues.
+        baseline = file("lint-baseline.xml")
+        abortOnError = true
+        // Translations arrive asynchronously from Crowdin, so new English strings would always fail this.
+        disable += "MissingTranslation"
     }
 
     dependenciesInfo {
@@ -113,5 +137,10 @@ sentry {
 
     // this will upload your source code to Sentry to show it as part of the stack traces
     // disable if you don't want to expose your sources
-    includeSourceContext.set(true)
+    // Skip uploads on PR builds / machines without Sentry credentials (see sentryUploadEnabled).
+    // includeSourceContext must be gated too: it always uploads the source bundle when enabled.
+    includeSourceContext.set(sentryUploadEnabled)
+    autoUploadProguardMapping.set(sentryUploadEnabled)
+    autoUploadSourceContext.set(sentryUploadEnabled)
+    uploadNativeSymbols.set(sentryUploadEnabled)
 }
