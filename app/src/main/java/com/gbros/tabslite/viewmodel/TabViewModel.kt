@@ -7,10 +7,12 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.Log
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -249,13 +251,18 @@ class TabViewModel
             color = android.graphics.Color.BLACK
         }
 
-        val annotatedContent: AnnotatedString = TabContent(urlHandler::openUri, transposedContentString.value ?: "").contentBlocks
-            .map { tabContent -> tabContent.content }
-            .reduce { acc, annotatedString -> acc + annotatedString }
-        val lineRegex = Regex(".*\\R?") // Regex to match a full line including its newline characters
+        // Each block is a separate line (or group of lines) with its surrounding line breaks trimmed, so join them with newlines
+        val annotatedContent: AnnotatedString = buildAnnotatedString {
+            TabContent(urlHandler::openUri, transposedContentString.value ?: "").contentBlocks.forEachIndexed { index, block ->
+                if (index > 0) append('\n')
+                append(block.content)
+            }
+        }
+        val lineRegex = Regex("(.*)\\R?") // Regex to match a full line including its newline characters; group 1 is the line without them
 
         lineRegex.findAll(annotatedContent).forEach { lineMatchResult ->
-            val line = lineMatchResult.value.trimEnd() // The actual line content without trailing newline
+            // The line content without its line break. Trailing spaces are kept because chord annotations can sit on them.
+            val line = lineMatchResult.groupValues[1]
             val lineStartOffset = lineMatchResult.range.first
 
             // Check if there's enough space for both the lyrics and the chords above them, otherwise start a new page
@@ -276,8 +283,9 @@ class TabViewModel
 
             var lastCharIndexInLine = 0
             for (annotation in lineAnnotations) {
-                val annotationStartInLine = annotation.start - lineStartOffset
-                val annotationEndInLine = annotation.end - lineStartOffset
+                // getStringAnnotations returns annotations that overlap the line, so clamp them to the line's bounds
+                val annotationStartInLine = (annotation.start - lineStartOffset).coerceIn(0, line.length)
+                val annotationEndInLine = (annotation.end - lineStartOffset).coerceIn(annotationStartInLine, line.length)
 
                 // Draw text before this annotation
                 if (annotationStartInLine > lastCharIndexInLine) {
@@ -539,7 +547,13 @@ class TabViewModel
 
         exportJob.invokeOnCompletion { ex ->
             if (ex != null) {
-                Log.e(TAG, "Unexpected error during playlist export: ${ex.message}")
+                Log.e(TAG, "Unexpected error during PDF export", ex)
+                // don't leave an empty or partial file behind
+                try {
+                    DocumentsContract.deleteDocument(contentResolver, exportFile)
+                } catch (deleteEx: Exception) {
+                    Log.w(TAG, "Couldn't delete incomplete PDF export", deleteEx)
+                }
             }
         }
     }
