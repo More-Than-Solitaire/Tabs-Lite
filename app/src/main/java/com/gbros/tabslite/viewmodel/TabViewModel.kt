@@ -282,6 +282,7 @@ class TabViewModel
             val lineAnnotations = annotatedContent.getStringAnnotations("chord", lineStartOffset, lineEndOffset)
 
             var lastCharIndexInLine = 0
+            var lastChordRightEdge = 0f // right edge of the last chord drawn above this line, so chords don't overlap
             for (annotation in lineAnnotations) {
                 // getStringAnnotations returns annotations that overlap the line, so clamp them to the line's bounds
                 val annotationStartInLine = (annotation.start - lineStartOffset).coerceIn(0, line.length)
@@ -308,7 +309,11 @@ class TabViewModel
                 // Draw the chord text above the current position
                 if (!isInline) {
                     val chordY = currentY - contentPaint.textSize // Position above the main text line
+                    // Push a chord right if it would overlap the previous one, and move the rest of the lyrics with it
+                    // so the chord stays above the character it belongs to
+                    currentX = maxOf(currentX, lastChordRightEdge)
                     canvas.drawText(chordText, currentX, chordY, chordTextPaint)
+                    lastChordRightEdge = currentX + chordTextPaint.measureText("$chordText ")
 
                     // Draw the annotated character(s) itself
                     canvas.drawText(annotatedChar, currentX, currentY, contentPaint)
