@@ -1,0 +1,42 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Tabs Lite is a single-module Android app (`:app`, package `com.gbros.tabslite`) for viewing guitar tabs/chords. Kotlin + Jetpack Compose, Hilt, Room, Firebase Firestore, Sentry. JVM target 21, minSdk 24, compile/targetSdk 36. Dependency versions live in `gradle/libs.versions.toml`.
+
+## Workflow
+
+- Do all work on a `task/<short-description>` branch (e.g. `task/fix-autoscroll-speed`), never directly on `master`.
+- When the work is done, push the branch and open a pull request against `master`. The maintainer reviews and merges; don't merge it yourself.
+
+## Commands
+
+```
+./gradlew assembleDebug      # build debug APK
+./gradlew installDebug       # build and install on a connected device/emulator
+./gradlew check              # what CI (.circleci/config.yml) runs: lint + JVM tests
+./gradlew lint               # Android lint only; report in app/build/reports
+./gradlew spotlessCheck      # Kotlin formatting check (spotlessApply to fix)
+```
+
+There are currently no test source sets (`app/src/test`, `app/src/androidTest`) and no test dependencies; adding tests requires adding both. Once they exist, run a single test with `./gradlew :app:testDebugUnitTest --tests "com.gbros.tabslite.SomeTest"`.
+
+Release builds apply the Sentry Gradle plugin, which uploads source context and needs a local `sentry.properties` (gitignored). The `release` signing config points to a developer-local keystore path; `buildTypes.release` actually signs with the debug config.
+
+## Architecture
+
+**Navigation.** `HomeActivity` hosts `TabsLiteNavGraph` (`RootNavHost.kt`), a single Compose `NavHost`. Each screen file in `view/<feature>/` defines its own route constant, a `NavGraphBuilder.xxxScreen(...)` extension that registers the destination, and `NavController.navigateToXxx(...)` extensions. Screens never reference each other; `RootNavHost.kt` is the only place destinations are wired together by passing navigation lambdas. Follow this pattern when adding a screen.
+
+**ViewModels.** Every ViewModel in `viewmodel/` is a `@HiltViewModel` with `@AssistedInject` and a nested `@AssistedFactory`. Runtime values (IDs from nav args, `DataAccess`, `UriHandler`, navigation callbacks) are passed as assisted params via `hiltViewModel<VM, VM.Factory> { it.create(...) }` in the screen's composable. There are no Hilt `@Module`s; screens obtain the DB with `AppDatabase.getInstance(LocalContext.current).dataAccess()` and pass it in. ViewModels implement a view-state interface (e.g. `ITabViewState`, `IHomeViewState`) that the composable consumes, which keeps previews decoupled from real ViewModels. State is exposed mostly as `LiveData` (see `utilities/LiveDataExtensions.kt` for `combine`).
+
+**Local data (Room).** `data/AppDatabase.kt` holds the singleton DB (`local-tabs-db`) with hand-written migrations up to the current version; any entity/schema change needs a version bump plus a new `Migration`. `data/DataAccess.kt` is the single DAO. Tabs are cached in the DB (`TabDataType`); playlists are stored as doubly linked lists (`playlist_entry.next_entry_id` / `prev_entry_id`), so reordering/inserting must maintain both links. Special playlist IDs: `Playlist.FAVORITES_PLAYLIST_ID = -1`, `Playlist.TOP_TABS_PLAYLIST_ID = -2` (created in `HomeActivity`). User settings are rows in the `Preference` table.
+
+**Remote data.** `utilities/BackendConnection.kt` (a singleton `object`) is the only network layer and talks to two backends:
+- **ultimate-guitar.com API**: search, search suggestions and top tabs, using a device ID + MD5-derived API key (`authenticatedStream`, `updateApiKey`).
+- **Firebase Firestore** (`songs`, `tabs` collections): tab content, user-created songs/tabs, chord variations. Tab queries must filter `status in [approved, pending]` to satisfy security rules, and `whereIn` batches are capped (Firestore allows at most 30 disjunctions), which is why fetches are chunked by 15.
+
+`data/servertypes/` holds the wire DTOs (`*RequestType`), which are converted to Room entities. `HomeActivity` runs a background flow that watches for playlist entries whose tab content hasn't been downloaded yet and fetches them in batches, so adding a tab to a playlist only needs to insert the entry.
+
+**Tab rendering.** Tab content is parsed into `TabContentBlock`s and rendered by `view/tabview/`; transposition, chord lookup (`data/chord/`, chord diagrams via `chrynan.chords`) and autoscroll are handled by `TabViewModel`.
+
+Deep links to `https://tabslite.com` open in `HomeActivity`. The `docs/` folder is the GitHub Pages site (privacy policy etc.), and `fastlane/metadata` holds store listings. String translations are synced by Crowdin (`crowdin.yml`): only edit `res/values/*.xml`, not the `values-xx/` translation folders.
