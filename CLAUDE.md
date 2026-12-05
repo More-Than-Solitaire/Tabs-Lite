@@ -8,6 +8,7 @@ Tabs Lite is a single-module Android app (`:app`, package `com.gbros.tabslite`) 
 
 - Do all work on a `task/<short-description>` branch (e.g. `task/fix-autoscroll-speed`), never directly on `master`.
 - When the work is done, push the branch and open a pull request against `master`. The maintainer reviews and merges; don't merge it yourself.
+- Don't add `Co-Authored-By` trailers or any other attribution lines (e.g. "Generated with Claude Code") to commit messages, PR descriptions, or issues.
 
 ## Commands
 
