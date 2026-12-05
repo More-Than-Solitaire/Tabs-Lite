@@ -24,6 +24,7 @@ import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
 import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDataType
+import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.CoroutineScope
@@ -299,6 +300,41 @@ interface DataAccess {
 
     @Query("UPDATE playlist_entry SET transpose = :transpose WHERE entry_id = :entryId")
     suspend fun updateEntryTransposition(entryId: Int, transpose: Int)
+
+    //#endregion
+
+    //#region tab settings table
+
+    @Query("SELECT * FROM tab_settings WHERE tab_id = :tabId")
+    suspend fun getTabSettings(tabId: String): TabSettings?
+
+    @Query("INSERT OR IGNORE INTO tab_settings (tab_id) VALUES (:tabId)")
+    suspend fun ensureTabSettingsRow(tabId: String)
+
+    @Query("UPDATE tab_settings SET font_size_sp = :fontSizeSp WHERE tab_id = :tabId")
+    suspend fun updateTabFontSize(tabId: String, fontSizeSp: Float)
+
+    @Query("UPDATE tab_settings SET autoscroll_slider_position = :position WHERE tab_id = :tabId")
+    suspend fun updateTabAutoscrollPosition(tabId: String, position: Float)
+
+    /**
+     * Save the zoom level for a tab. Insert-then-update rather than an UPSERT clause, because
+     * SQLite only supports ON CONFLICT DO UPDATE from 3.24 (API 30+) and minSdk is 24.
+     */
+    @Transaction
+    suspend fun setTabFontSize(tabId: String, fontSizeSp: Float) {
+        ensureTabSettingsRow(tabId)
+        updateTabFontSize(tabId, fontSizeSp)
+    }
+
+    /**
+     * Save the autoscroll slider position for a tab. See [setTabFontSize].
+     */
+    @Transaction
+    suspend fun setTabAutoscrollPosition(tabId: String, position: Float) {
+        ensureTabSettingsRow(tabId)
+        updateTabAutoscrollPosition(tabId, position)
+    }
 
     //#endregion
 
