@@ -16,6 +16,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
 import androidx.lifecycle.switchMap
 import com.gbros.tabslite.LoadingState
@@ -32,6 +33,7 @@ import com.gbros.tabslite.data.tab.ITab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -460,9 +462,14 @@ class TabViewModel
         if (p != null) FontStyle.valueOf(p.value) else FontStyle.Modern
     }
 
-    override val pageTurnerMode: LiveData<PageTurnerMode> = dataAccess.getLivePreference(Preference.PAGE_TURNER_MODE).map { p ->
-        PageTurnerMode.fromPreferenceValue(p?.value)
-    }
+    /**
+     * What a page turner / foot pedal press does. Page turner support is a Tabs Lite Plus feature,
+     * so presses are ignored without Plus.
+     */
+    override val pageTurnerMode: LiveData<PageTurnerMode> = dataAccess.getLivePreference(Preference.PAGE_TURNER_MODE)
+        .combine(AccountManager.isPlus.asLiveData()) { p, isPlus ->
+            if (isPlus == true) PageTurnerMode.fromPreferenceValue(p?.value) else PageTurnerMode.Off
+        }
 
 
     /**

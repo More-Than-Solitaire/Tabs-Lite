@@ -65,7 +65,9 @@ fun AboutDialog(
     selectedTheme: ThemeSelection,
     selectedFontStyle: FontStyle,
     selectedPageTurnerMode: PageTurnerMode,
+    isPlus: Boolean,
     onDismissRequest: () -> Unit,
+    onNavigateToAccount: () -> Unit,
     onExportPlaylistsClicked: () -> Unit,
     onImportPlaylistsClicked: () -> Unit,
     onNavigateToCreateTab: () -> Unit,
@@ -91,7 +93,7 @@ fun AboutDialog(
                 Column(modifier = Modifier.heightIn(max = dialogMaxHeight)) {
                     if (isLandscape) {
                         // Landscape: Custom header with title left, buttons right
-                        LandscapeAboutDialogHeader(onDismissRequest)
+                        LandscapeAboutDialogHeader(onDismissRequest, onNavigateToAccount)
                     } else {
                         // Portrait: Standard centered header
                         AboutDialogHeader(onDismissRequest)
@@ -148,9 +150,11 @@ fun AboutDialog(
                                         selectedTheme = selectedTheme,
                                         selectedFontStyle = selectedFontStyle,
                                         selectedPageTurnerMode = selectedPageTurnerMode,
+                                        isPlus = isPlus,
                                         onSwitchThemeMode = onSwitchThemeMode,
                                         onSwitchFontStyle = onSwitchFontStyle,
-                                        onSwitchPageTurnerMode = onSwitchPageTurnerMode
+                                        onSwitchPageTurnerMode = onSwitchPageTurnerMode,
+                                        onNavigateToAccount = onNavigateToAccount
                                     )
                                 }
                             }
@@ -172,9 +176,11 @@ fun AboutDialog(
                             selectedTheme = selectedTheme,
                             selectedFontStyle = selectedFontStyle,
                             selectedPageTurnerMode = selectedPageTurnerMode,
+                            isPlus = isPlus,
                             onSwitchThemeMode = onSwitchThemeMode,
                             onSwitchFontStyle = onSwitchFontStyle,
-                            onSwitchPageTurnerMode = onSwitchPageTurnerMode
+                            onSwitchPageTurnerMode = onSwitchPageTurnerMode,
+                            onNavigateToAccount = onNavigateToAccount
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         ImportExportActionsCard(
@@ -182,7 +188,7 @@ fun AboutDialog(
                             onExportPlaylistsClicked = onExportPlaylistsClicked,
                             onNavigateToCreateTab = onNavigateToCreateTab
                         )
-                        ReviewDonateButtons()
+                        ReviewDonateButtons(onNavigateToAccount)
                     }
                 }
             }
@@ -212,7 +218,7 @@ private fun AboutDialogHeader(onDismissRequest: () -> Unit) {
 }
 
 @Composable
-private fun LandscapeAboutDialogHeader(onDismissRequest: () -> Unit) {
+private fun LandscapeAboutDialogHeader(onDismissRequest: () -> Unit, onNavigateToAccount: () -> Unit) {
     val uriHandler = LocalUriHandler.current
 
     Row(
@@ -235,7 +241,10 @@ private fun LandscapeAboutDialogHeader(onDismissRequest: () -> Unit) {
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // Review and Donate buttons - right aligned
+        // Plus, Review and Donate buttons - right aligned
+        TextButton(onClick = onNavigateToAccount) {
+            Text(text = stringResource(id = R.string.plus_title))
+        }
         TextButton(onClick = { uriHandler.openUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
             Text(text = stringResource(id = R.string.app_action_leave_review))
         }
@@ -288,9 +297,11 @@ private fun ThemeFontSettingsCard(
     selectedTheme: ThemeSelection,
     selectedFontStyle: FontStyle,
     selectedPageTurnerMode: PageTurnerMode,
+    isPlus: Boolean,
     onSwitchThemeMode: (ThemeSelection) -> Unit,
     onSwitchFontStyle: (FontStyle) -> Unit,
-    onSwitchPageTurnerMode: (PageTurnerMode) -> Unit
+    onSwitchPageTurnerMode: (PageTurnerMode) -> Unit,
+    onNavigateToAccount: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -437,6 +448,12 @@ private fun ThemeFontSettingsCard(
                         .padding(all = 8.dp),
                     text = stringResource(R.string.page_turner_selection_title)
                 )
+                if (!isPlus) {
+                    // page turner support is a Tabs Lite Plus feature
+                    TextButton(onClick = onNavigateToAccount) {
+                        Text(text = stringResource(id = R.string.plus_action_get))
+                    }
+                } else {
                 var pageTurnerDropdownExpanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(
                     expanded = pageTurnerDropdownExpanded,
@@ -468,6 +485,7 @@ private fun ThemeFontSettingsCard(
                             )
                         }
                     }
+                }
                 }
             }
         }
@@ -584,13 +602,16 @@ private fun ImportExportActionsCompact(
 }
 
 @Composable
-private fun ReviewDonateButtons() {
+private fun ReviewDonateButtons(onNavigateToAccount: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
         val uriHandler = LocalUriHandler.current
+        TextButton(onClick = onNavigateToAccount) {
+            Text(text = stringResource(id = R.string.plus_title))
+        }
         TextButton(onClick = { uriHandler.openUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
             Text(text = stringResource(id = R.string.app_action_leave_review))
         }
@@ -604,6 +625,6 @@ private fun ReviewDonateButtons() {
 @Composable @Preview
 private fun AboutDialogPreview() {
     AppTheme {
-        AboutDialog(Modifier, ThemeSelection.System, FontStyle.Modern, PageTurnerMode.Autoscroll, {}, {}, {}, {}, {}, {}, {})
+        AboutDialog(Modifier, ThemeSelection.System, FontStyle.Modern, PageTurnerMode.Autoscroll, false, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }

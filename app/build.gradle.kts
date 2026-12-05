@@ -132,6 +132,12 @@ dependencies {
     implementation(libs.compose.reorderable)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.firestore)
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.functions)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.google.identity.googleid)
+    implementation(libs.android.billing.ktx)
     implementation(libs.chrynan.chords.compose)
 
     // Debug dependencies

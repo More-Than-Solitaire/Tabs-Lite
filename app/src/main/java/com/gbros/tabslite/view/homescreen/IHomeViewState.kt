@@ -43,4 +43,9 @@ interface IHomeViewState {
      * The selected page turner / foot pedal behavior
      */
     val selectedPageTurnerMode: LiveData<PageTurnerMode>
+
+    /**
+     * Whether the signed in account has Tabs Lite Plus, which page turner / foot pedal support needs
+     */
+    val isPlus: LiveData<Boolean>
 }

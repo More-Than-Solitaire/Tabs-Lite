@@ -1,8 +1,10 @@
 package com.gbros.tabslite
 
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -13,6 +15,7 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.asFlow
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.map
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
@@ -23,6 +26,7 @@ import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
 import com.gbros.tabslite.utilities.TAG
@@ -49,7 +53,9 @@ class HomeActivity : ComponentActivity() {
         enableEdgeToEdge()  // enabled by default on Android 15+ (API 35+), but this is for lower Android versions
 
         val dataAccess = AppDatabase.getInstance(applicationContext).dataAccess()
+        AccountManager.init(applicationContext)
         launchInitialFetchAndSetupJobs(dataAccess)
+        handleEmailSignInLink(intent, dataAccess)
         val darkModePref = dataAccess.getLivePreference(Preference.APP_THEME).map { themePref ->
             return@map ThemeSelection.valueOf(themePref?.value ?: ThemeSelection.System.name)
         }
@@ -75,6 +81,29 @@ class HomeActivity : ComponentActivity() {
         }
         setContentView(rootLayout)
         rootLayout.requestFocus()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleEmailSignInLink(intent, AppDatabase.getInstance(applicationContext).dataAccess())
+    }
+
+    /**
+     * Finish signing in if this activity was opened by an emailed sign-in link
+     */
+    private fun handleEmailSignInLink(intent: Intent?, dataAccess: DataAccess) {
+        val link = intent?.data?.toString()
+        if (!AccountManager.isEmailSignInLink(link)) return
+
+        lifecycleScope.launch {
+            val error = AccountManager.completeEmailSignIn(dataAccess, link!!)
+            val message = if (error == null) {
+                getString(R.string.account_email_sign_in_succeeded)
+            } else {
+                getString(R.string.account_email_sign_in_failed, error)
+            }
+            Toast.makeText(this@HomeActivity, message, Toast.LENGTH_LONG).show()
+        }
     }
 
     /**
