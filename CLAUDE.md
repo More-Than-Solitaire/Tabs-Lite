@@ -22,6 +22,8 @@ Tabs Lite is a single-module Android app (`:app`, package `com.gbros.tabslite`) 
 
 There are currently no test source sets (`app/src/test`, `app/src/androidTest`) and no test dependencies; adding tests requires adding both. Once they exist, run a single test with `./gradlew :app:testDebugUnitTest --tests "com.gbros.tabslite.SomeTest"`.
 
+For on-device testing, screenshots, or anything performance-sensitive, use a connected physical phone (`adb devices`), not an emulator. The local emulator is too slow for this app (startup takes ~15s and network-heavy screens trigger ANRs), so results there are misleading. Only use an emulator when the user has explicitly given permission for it.
+
 Release builds apply the Sentry Gradle plugin, which uploads source context and needs a local `sentry.properties` (gitignored). The `release` signing config points to a developer-local keystore path; `buildTypes.release` actually signs with the debug config.
 
 ## Architecture
