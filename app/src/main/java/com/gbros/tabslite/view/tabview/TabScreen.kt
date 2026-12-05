@@ -138,6 +138,7 @@ fun NavGraphBuilder.tabScreen(
             onTransposeResetClick = viewModel::onTransposeResetClick,
             onTextClick = viewModel::onChordClick,
             onZoom = viewModel::onZoom,
+            onZoomFinished = viewModel::onZoomFinished,
             onChordDetailsDismiss = viewModel::onChordDetailsDismiss,
             onAutoscrollButtonClick = viewModel::onAutoscrollButtonClick,
             onAutoscrollSliderValueChange = viewModel::onAutoscrollSliderValueChange,
@@ -214,6 +215,7 @@ fun NavGraphBuilder.playlistEntryScreen(
             onTransposeResetClick = viewModel::onTransposeResetClick,
             onTextClick = viewModel::onChordClick,
             onZoom = viewModel::onZoom,
+            onZoomFinished = viewModel::onZoomFinished,
             onChordDetailsDismiss = viewModel::onChordDetailsDismiss,
             onAutoscrollButtonClick = viewModel::onAutoscrollButtonClick,
             onAutoscrollSliderValueChange = viewModel::onAutoscrollSliderValueChange,
@@ -247,6 +249,7 @@ fun TabScreen(
     onTransposeResetClick: () -> Unit,
     onTextClick: (chord: String) -> Unit,
     onZoom: (zoomFactor: Float) -> Unit,
+    onZoomFinished: () -> Unit,
     onChordDetailsDismiss: () -> Unit,
     onAutoscrollSliderValueChange: (Float) -> Unit,
     onAutoscrollButtonClick: () -> Unit,
@@ -302,15 +305,22 @@ fun TabScreen(
         modifier = Modifier
             .pointerInput(Unit) {
                 awaitPointerEventScope {
+                    var zooming = false
                     while (true) {
                         val event = awaitPointerEvent()
                         val pointers = event.changes
                         if (pointers.size > 1) {
                             val zoom = pointers.calculateZoom()
                             if (zoom != 1f) {
+                                zooming = true
                                 onZoom(zoom)
                                 // don't consume the pointer events so scrolling still works
                             }
+                        }
+                        if (zooming && pointers.count { it.pressed } < 2) {
+                            // pinch gesture ended (a finger was lifted)
+                            zooming = false
+                            onZoomFinished()
                         }
                     }
                 }
@@ -650,6 +660,7 @@ private fun TabViewPreview() {
             onAddToPlaylist = { },
             onCreatePlaylist = { _, _ -> },
             onZoom = { },
+            onZoomFinished = { },
             onInstrumentSelected = { },
             onUseFlatsToggled = { },
             onArtistClicked = { },

@@ -33,7 +33,7 @@ chrynanChords = "2.4.1"
 composeExtendedGestures = "3.1"
 googleServices = "4.4.4"
 uiText = "1.10.3"
-sentry = "6.1.0"
+sentry = "6.28.0"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
