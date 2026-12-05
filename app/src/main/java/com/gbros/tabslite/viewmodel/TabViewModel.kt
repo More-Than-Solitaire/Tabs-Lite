@@ -20,6 +20,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -409,6 +410,10 @@ class TabViewModel
 
     override val fontStylePreference: LiveData<FontStyle> = dataAccess.getLivePreference(Preference.FONT_STYLE).map { p ->
         if (p != null) FontStyle.valueOf(p.value) else FontStyle.Modern
+    }
+
+    override val pageTurnerMode: LiveData<PageTurnerMode> = dataAccess.getLivePreference(Preference.PAGE_TURNER_MODE).map { p ->
+        PageTurnerMode.fromPreferenceValue(p?.value)
     }
 
 

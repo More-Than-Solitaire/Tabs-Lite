@@ -53,6 +53,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
 
@@ -62,12 +63,14 @@ fun AboutDialog(
     modifier: Modifier = Modifier,
     selectedTheme: ThemeSelection,
     selectedFontStyle: FontStyle,
+    selectedPageTurnerMode: PageTurnerMode,
     onDismissRequest: () -> Unit,
     onExportPlaylistsClicked: () -> Unit,
     onImportPlaylistsClicked: () -> Unit,
     onNavigateToCreateTab: () -> Unit,
     onSwitchThemeMode: (ThemeSelection) -> Unit,
-    onSwitchFontStyle: (FontStyle) -> Unit
+    onSwitchFontStyle: (FontStyle) -> Unit,
+    onSwitchPageTurnerMode: (PageTurnerMode) -> Unit
 ) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -143,8 +146,10 @@ fun AboutDialog(
                                     ThemeFontSettingsCard(
                                         selectedTheme = selectedTheme,
                                         selectedFontStyle = selectedFontStyle,
+                                        selectedPageTurnerMode = selectedPageTurnerMode,
                                         onSwitchThemeMode = onSwitchThemeMode,
-                                        onSwitchFontStyle = onSwitchFontStyle
+                                        onSwitchFontStyle = onSwitchFontStyle,
+                                        onSwitchPageTurnerMode = onSwitchPageTurnerMode
                                     )
                                 }
                             }
@@ -165,8 +170,10 @@ fun AboutDialog(
                         ThemeFontSettingsCard(
                             selectedTheme = selectedTheme,
                             selectedFontStyle = selectedFontStyle,
+                            selectedPageTurnerMode = selectedPageTurnerMode,
                             onSwitchThemeMode = onSwitchThemeMode,
-                            onSwitchFontStyle = onSwitchFontStyle
+                            onSwitchFontStyle = onSwitchFontStyle,
+                            onSwitchPageTurnerMode = onSwitchPageTurnerMode
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         ImportExportActionsCard(
@@ -279,8 +286,10 @@ private fun AboutTextCard() {
 private fun ThemeFontSettingsCard(
     selectedTheme: ThemeSelection,
     selectedFontStyle: FontStyle,
+    selectedPageTurnerMode: PageTurnerMode,
     onSwitchThemeMode: (ThemeSelection) -> Unit,
-    onSwitchFontStyle: (FontStyle) -> Unit
+    onSwitchFontStyle: (FontStyle) -> Unit,
+    onSwitchPageTurnerMode: (PageTurnerMode) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -412,8 +421,66 @@ private fun ThemeFontSettingsCard(
                     }
                 }
             }
+
+            // page turner / foot pedal behavior
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(all = 8.dp)
+                    .fillMaxWidth()
+            ) {
+                // let the label wrap rather than squeezing the dropdown, since it's longer than the others
+                Text(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(all = 8.dp),
+                    text = stringResource(R.string.page_turner_selection_title)
+                )
+                var pageTurnerDropdownExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = pageTurnerDropdownExpanded,
+                    onExpandedChange = { pageTurnerDropdownExpanded = !pageTurnerDropdownExpanded },
+                    modifier = Modifier
+                        .width(200.dp)
+                        .padding(start = 8.dp)
+                ) {
+                    TextField(
+                        value = stringResource(id = selectedPageTurnerMode.labelResId()),
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = pageTurnerDropdownExpanded) },
+                        colors = ExposedDropdownMenuDefaults.textFieldColors(),
+                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = pageTurnerDropdownExpanded,
+                        onDismissRequest = { pageTurnerDropdownExpanded = false }
+                    ) {
+                        PageTurnerMode.entries.forEach { mode ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(id = mode.labelResId())) },
+                                onClick = {
+                                    onSwitchPageTurnerMode(mode)
+                                    pageTurnerDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
+}
+
+/**
+ * The string resource that names this page turner mode in the settings dropdown
+ */
+private fun PageTurnerMode.labelResId(): Int = when (this) {
+    PageTurnerMode.Off -> R.string.page_turner_selection_off
+    PageTurnerMode.Autoscroll -> R.string.page_turner_selection_autoscroll
+    PageTurnerMode.PageDown -> R.string.page_turner_selection_page
+    PageTurnerMode.LineDown -> R.string.page_turner_selection_line
 }
 
 @Composable
@@ -536,6 +603,6 @@ private fun ReviewDonateButtons() {
 @Composable @Preview
 private fun AboutDialogPreview() {
     AppTheme {
-        AboutDialog(Modifier, ThemeSelection.System, FontStyle.Modern, {}, {}, {}, {}, {}, {})
+        AboutDialog(Modifier, ThemeSelection.System, FontStyle.Modern, PageTurnerMode.Autoscroll, {}, {}, {}, {}, {}, {}, {})
     }
 }

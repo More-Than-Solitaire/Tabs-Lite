@@ -5,6 +5,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -56,6 +59,7 @@ import androidx.navigation.navArgument
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
@@ -65,16 +69,19 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
+import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.card.ErrorCard
 import com.gbros.tabslite.view.chorddisplay.ChordModalBottomSheet
 import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.math.pow
 import kotlin.math.sqrt
 
 private const val FALLBACK_FONT_SIZE_SP = 14f  // fall back to a font size of 14.sp if the system font size can't be read
+private const val LINE_HEIGHT_FACTOR = 1.5f  // approximate rendered line height as a multiple of the font size, for page turner line scrolls
 
 //#region use case tab screen
 
@@ -296,6 +303,24 @@ fun TabScreen(
     val loadingState = viewState.state.observeAsState(LoadingState.Loading).value
 
     KeepScreenOn()
+
+    // handle Bluetooth page turners / foot pedals (they act as keyboards)
+    val pageTurnerMode by viewState.pageTurnerMode.observeAsState(PageTurnerMode.Autoscroll)
+    val fontSizeSp by viewState.fontSizeSp.observeAsState(FALLBACK_FONT_SIZE_SP)
+    val lineHeightPx = with(LocalDensity.current) { fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR
+    val coroutineScope = rememberCoroutineScope()
+    OnHardwareKeyEvent { event ->
+        // handled at the root layout level rather than through Compose focus, so presses work
+        // without the user tapping first and never activate whichever button has focus
+        handlePageTurnerKeyEvent(
+            event = event,
+            mode = pageTurnerMode,
+            viewportHeightPx = scrollState.layoutInfo.viewportSize.height,
+            lineHeightPx = lineHeightPx,
+            onToggleAutoscroll = onAutoscrollButtonClick,
+            scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } }
+        )
+    }
 
     LazyColumn (
         state = scrollState,
@@ -547,8 +572,8 @@ private fun TabViewPreview() {
         override val useFlats: LiveData<Boolean>,
         override val chordsPinned: LiveData<Boolean>,
         override val pinnedChordVariations: LiveData<List<ChordVariation>>,
-        override val fontStylePreference: LiveData<FontStyle>
-
+        override val fontStylePreference: LiveData<FontStyle>,
+        override val pageTurnerMode: LiveData<PageTurnerMode>
     ) : ITabViewState {
         constructor(tab: ITab): this(
             tabId = MutableLiveData(tab.tabId),
@@ -586,7 +611,8 @@ private fun TabViewPreview() {
             useFlats = MutableLiveData(false),
             chordsPinned = MutableLiveData(true),
             pinnedChordVariations = MutableLiveData(emptyList()),
-            fontStylePreference = MutableLiveData(FontStyle.Modern)
+            fontStylePreference = MutableLiveData(FontStyle.Modern),
+            pageTurnerMode = MutableLiveData(PageTurnerMode.Autoscroll)
         )
 
         override fun getCapoText(context: Context): LiveData<String> {

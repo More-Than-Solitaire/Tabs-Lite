@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.LiveData
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
@@ -150,4 +151,9 @@ interface ITabViewState {
      * The user's selected font style preference for viewing tabs
      */
     val fontStylePreference: LiveData<FontStyle>
+
+    /**
+     * What a Bluetooth page turner / foot pedal press does on this screen
+     */
+    val pageTurnerMode: LiveData<PageTurnerMode>
 }

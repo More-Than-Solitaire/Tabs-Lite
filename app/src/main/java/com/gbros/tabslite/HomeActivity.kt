@@ -2,8 +2,8 @@ package com.gbros.tabslite
 
 import android.os.Bundle
 import android.util.Log
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -11,17 +11,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.asFlow
 import androidx.lifecycle.map
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.playlists.PlaylistsSortBy
 import com.gbros.tabslite.view.songlist.SortBy
@@ -51,17 +54,27 @@ class HomeActivity : ComponentActivity() {
             return@map ThemeSelection.valueOf(themePref?.value ?: ThemeSelection.System.name)
         }
 
-        setContent {
-            AppTheme(theme = darkModePref.observeAsState(ThemeSelection.System).value) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(color = MaterialTheme.colorScheme.background)
-                ) {
-                    TabsLiteNavGraph()
+        val composeView = ComposeView(this).apply {
+            setContent {
+                AppTheme(theme = darkModePref.observeAsState(ThemeSelection.System).value) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(color = MaterialTheme.colorScheme.background)
+                    ) {
+                        TabsLiteNavGraph()
+                    }
                 }
             }
         }
+
+        // wrap the content so Bluetooth page turner presses can be intercepted before Android's
+        // touch mode handling swallows the first one
+        val rootLayout = HardwareKeyInterceptingLayout(this).apply {
+            addView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        setContentView(rootLayout)
+        rootLayout.requestFocus()
     }
 
     /**
@@ -112,6 +125,7 @@ class HomeActivity : ComponentActivity() {
         dataAccess.insert(Preference(Preference.APP_THEME, ThemeSelection.System.name))
         dataAccess.insert(Preference(Preference.PIN_CHORDS, false.toString()))
         dataAccess.insert(Preference(Preference.FONT_STYLE, FontStyle.Modern.name))
+        dataAccess.insert(Preference(Preference.PAGE_TURNER_MODE, PageTurnerMode.Autoscroll.name))
     }
 
     /**
