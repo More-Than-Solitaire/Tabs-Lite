@@ -76,13 +76,14 @@ class TabContent(private val urlHandler: (String) -> Unit, content: String){
             // Add active hyperlinks
             val hyperlinks = getHyperLinks(this.toAnnotatedString().text)
             for (hyperlink in hyperlinks) {
+                // group 1 is the link itself, without the non-word character the pattern may match before it
+                val linkGroup = hyperlink.groups[1] ?: continue
                 this.addLink(
-                    LinkAnnotation.Url(hyperlink.value, linkInteractionListener = {
-                        val url = (it as LinkAnnotation.Url).url.trim()
-                        urlHandler(url)
+                    LinkAnnotation.Url(normalizeUrl(linkGroup.value), linkInteractionListener = {
+                        openUrl((it as LinkAnnotation.Url).url)
                     }),
-                    hyperlink.range.first,
-                    hyperlink.range.last + 1
+                    linkGroup.range.first,
+                    linkGroup.range.last + 1
                 )
             }
         }
@@ -166,15 +167,41 @@ class TabContent(private val urlHandler: (String) -> Unit, content: String){
     }
 
     private fun getHyperLinks(s: String): Sequence<MatchResult> {
-        val urlPattern = Regex(
-            "(?:^|\\W)((ht|f)tp(s?)://|www\\.)"
-                    + "(([\\w\\-]+\\.)+([\\w\\-.~]+/?)*"
-                    + "[\\p{Alnum}.,%_=?&#\\-+()\\[\\]*$~@!:/{};']*)",
-            setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE, RegexOption.DOT_MATCHES_ALL)
-        )
+        return URL_PATTERN.findAll(s)
+    }
 
-        return urlPattern.findAll(s)
+    /**
+     * Open a link from the tab content. Links without a scheme (e.g. www.example.com) can't be
+     * resolved by any activity, and the device may have no app for the link at all, so failures
+     * are logged instead of crashing.
+     */
+    private fun openUrl(url: String) {
+        try {
+            urlHandler(normalizeUrl(url))
+        } catch (ex: IllegalArgumentException) {
+            // AndroidUriHandler wraps ActivityNotFoundException in an IllegalArgumentException
+            Log.w(TAG, "Couldn't open link '$url'", ex)
+        }
     }
 
     //endregion Process Tab Content
+
+    companion object {
+        private val URL_PATTERN = Regex(
+            "(?:^|\\W)(((ht|f)tp(s?)://|www\\.)"
+                    + "(([\\w\\-]+\\.)+([\\w\\-.~]+/?)*"
+                    + "[\\p{Alnum}.,%_=?&#\\-+()\\[\\]*$~@!:/{};']*))",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE, RegexOption.DOT_MATCHES_ALL)
+        )
+
+        private val SCHEME_PATTERN = Regex("^[a-z][a-z0-9+.\\-]*://", RegexOption.IGNORE_CASE)
+
+        /**
+         * Trim the link and add an https:// scheme if it has none (e.g. www.example.com)
+         */
+        internal fun normalizeUrl(url: String): String {
+            val trimmed = url.trim()
+            return if (SCHEME_PATTERN.containsMatchIn(trimmed)) trimmed else "https://$trimmed"
+        }
+    }
 }

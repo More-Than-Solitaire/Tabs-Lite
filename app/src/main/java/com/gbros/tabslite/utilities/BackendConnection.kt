@@ -26,6 +26,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
 import com.google.gson.reflect.TypeToken
 import com.google.gson.stream.JsonReader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.tasks.await
@@ -54,6 +55,9 @@ object BackendConnection {
     //#region private data
 
     private val db = Firebase.firestore
+
+    /** Firestore rejects 'in' queries with more than 30 comparison values */
+    private const val FIRESTORE_MAX_IN_VALUES = 30
 
     private val gson = Gson()
 
@@ -309,12 +313,21 @@ object BackendConnection {
             Instrument.Ukulele -> "ukulele" to "G C E A"
         }
 
-        val chordVariationsRef = db.collection("chordVariations")
+        val chordVariationsCollection = db.collection("chordVariations")
             .document(instrumentPath)
             .collection(tuningPath)
-            .whereIn("chord", chordIds)
 
-        val allChords = chordVariationsRef.get().await()
+        // Firestore 'in' queries support at most 30 comparison values, so query in chunks
+        val allChords = chordIds.map { it.toString() }.distinct().chunked(FIRESTORE_MAX_IN_VALUES).flatMap { chunk ->
+            try {
+                chordVariationsCollection.whereIn("chord", chunk).get().await().toList()
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Log.w(TAG, "Failed to fetch chord variations for $chunk.", ex)
+                emptyList()
+            }
+        }
 
         val resultMap = mutableMapOf<String, List<ChordVariation>>()
 
@@ -399,6 +412,8 @@ object BackendConnection {
             val result = requestResponse.map { requestType -> requestType.getTabFull() }
             dataAccess.upsertAll(result)
             return@withContext result
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             throw TabFetchException("Error parsing tabs from firestore", ex)
         }
@@ -455,6 +470,8 @@ object BackendConnection {
                     // Continue processing other tabs
                 }
             }
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             throw TabFetchException("Error fetching tabs for songId $songId from Firestore.", ex)
         }
@@ -492,6 +509,8 @@ object BackendConnection {
                     // Continue processing other tabs
                 }
             }
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             throw TabFetchException("Error fetching tabs for songName $songName from Firestore.", ex)
         }

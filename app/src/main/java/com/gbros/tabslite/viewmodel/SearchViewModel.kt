@@ -155,8 +155,14 @@ class SearchViewModel
 
     init {
         viewModelScope.launch {
-            // fetch exact matches for the query
-            BackendConnection.fetchAllTabsBySongName(query, dataAccess, allowPending)
+            // fetch exact matches for the query. Best effort: the main search results don't depend on this
+            try {
+                BackendConnection.fetchAllTabsBySongName(query, dataAccess, allowPending)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Log.w(TAG, "Couldn't fetch exact song name matches for '$query'", ex)
+            }
         }
 
         viewModelScope.launch {

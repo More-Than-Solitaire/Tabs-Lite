@@ -7,10 +7,12 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.Log
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -33,6 +35,7 @@ import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.combine
 import com.gbros.tabslite.view.tabview.ITabViewState
+import com.gbros.tabslite.view.usermessage.UserMessage
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 import dagger.assisted.Assisted
@@ -249,13 +252,18 @@ class TabViewModel
             color = android.graphics.Color.BLACK
         }
 
-        val annotatedContent: AnnotatedString = TabContent(urlHandler::openUri, transposedContentString.value ?: "").contentBlocks
-            .map { tabContent -> tabContent.content }
-            .reduce { acc, annotatedString -> acc + annotatedString }
-        val lineRegex = Regex(".*\\R?") // Regex to match a full line including its newline characters
+        // Each block is a separate line (or group of lines) with its surrounding line breaks trimmed, so join them with newlines
+        val annotatedContent: AnnotatedString = buildAnnotatedString {
+            TabContent(urlHandler::openUri, transposedContentString.value ?: "").contentBlocks.forEachIndexed { index, block ->
+                if (index > 0) append('\n')
+                append(block.content)
+            }
+        }
+        val lineRegex = Regex("(.*)\\R?") // Regex to match a full line including its newline characters; group 1 is the line without them
 
         lineRegex.findAll(annotatedContent).forEach { lineMatchResult ->
-            val line = lineMatchResult.value.trimEnd() // The actual line content without trailing newline
+            // The line content without its line break. Trailing spaces are kept because chord annotations can sit on them.
+            val line = lineMatchResult.groupValues[1]
             val lineStartOffset = lineMatchResult.range.first
 
             // Check if there's enough space for both the lyrics and the chords above them, otherwise start a new page
@@ -275,9 +283,11 @@ class TabViewModel
             val lineAnnotations = annotatedContent.getStringAnnotations("chord", lineStartOffset, lineEndOffset)
 
             var lastCharIndexInLine = 0
+            var lastChordRightEdge = 0f // right edge of the last chord drawn above this line, so chords don't overlap
             for (annotation in lineAnnotations) {
-                val annotationStartInLine = annotation.start - lineStartOffset
-                val annotationEndInLine = annotation.end - lineStartOffset
+                // getStringAnnotations returns annotations that overlap the line, so clamp them to the line's bounds
+                val annotationStartInLine = (annotation.start - lineStartOffset).coerceIn(0, line.length)
+                val annotationEndInLine = (annotation.end - lineStartOffset).coerceIn(annotationStartInLine, line.length)
 
                 // Draw text before this annotation
                 if (annotationStartInLine > lastCharIndexInLine) {
@@ -300,7 +310,11 @@ class TabViewModel
                 // Draw the chord text above the current position
                 if (!isInline) {
                     val chordY = currentY - contentPaint.textSize // Position above the main text line
+                    // Push a chord right if it would overlap the previous one, and move the rest of the lyrics with it
+                    // so the chord stays above the character it belongs to
+                    currentX = maxOf(currentX, lastChordRightEdge)
                     canvas.drawText(chordText, currentX, chordY, chordTextPaint)
+                    lastChordRightEdge = currentX + chordTextPaint.measureText("$chordText ")
 
                     // Draw the annotated character(s) itself
                     canvas.drawText(annotatedChar, currentX, currentY, contentPaint)
@@ -523,6 +537,9 @@ class TabViewModel
 
     override val addToPlaylistDialogConfirmButtonEnabled: LiveData<Boolean> = addToPlaylistDialogSelectedPlaylist.map { p -> p != null }
 
+    private val _userMessage: MutableLiveData<UserMessage?> = MutableLiveData(null)
+    override val userMessage: LiveData<UserMessage?> = _userMessage
+
     //#endregion
 
     //#region event handling
@@ -539,9 +556,25 @@ class TabViewModel
 
         exportJob.invokeOnCompletion { ex ->
             if (ex != null) {
-                Log.e(TAG, "Unexpected error during playlist export: ${ex.message}")
+                Log.e(TAG, "Unexpected error during PDF export", ex)
+                // don't leave an empty or partial file behind
+                try {
+                    DocumentsContract.deleteDocument(contentResolver, exportFile)
+                } catch (deleteEx: Exception) {
+                    Log.w(TAG, "Couldn't delete incomplete PDF export", deleteEx)
+                }
+                _userMessage.postValue(UserMessage(R.string.message_pdf_export_failed, isError = true))
+            } else {
+                _userMessage.postValue(UserMessage(R.string.message_pdf_export_success))
             }
         }
+    }
+
+    /**
+     * Called once the UI has shown [userMessage], so it isn't shown again
+     */
+    fun onUserMessageShown() {
+        _userMessage.value = null
     }
 
     fun onPlaylistNextSongClick() {
