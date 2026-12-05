@@ -46,6 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.navigation.NavController
@@ -203,7 +204,13 @@ fun NavGraphBuilder.playlistEntryScreen(
             defaultFontSize = defaultFontSizeInSp,
             dataAccess = db.dataAccess(),
             urlHandler = urlHandler,
-            navigateToPlaylistEntryById = onNavigateToPlaylistEntry
+            navigateToPlaylistEntryById = { entryId ->
+                // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),
+                // which would otherwise pop the just-added entry before it's created and crash
+                if (navBackStackEntry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                    onNavigateToPlaylistEntry(entryId)
+                }
+            }
         )}
         TabScreen(
             viewState = viewModel,
