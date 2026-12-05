@@ -70,5 +70,11 @@ data class Preference(
          */
         const val FONT_STYLE: String = "FONT_STYLE"
 
+        /**
+         * The preference name for the [PageTurnerMode] that decides what a Bluetooth page turner or
+         * foot pedal press does on the tab screen
+         */
+        const val PAGE_TURNER_MODE: String = "PAGE_TURNER_MODE"
+
     }
 }

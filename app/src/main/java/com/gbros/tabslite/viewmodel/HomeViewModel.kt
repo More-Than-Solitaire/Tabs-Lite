@@ -11,6 +11,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
@@ -92,6 +93,13 @@ class HomeViewModel
         stylePreference?.let { FontStyle.valueOf(stylePreference.value) } ?: FontStyle.Modern
     }
 
+    /**
+     * The user's selected page turner / foot pedal behavior. Defaults to autoscroll
+     */
+    override val selectedPageTurnerMode: LiveData<PageTurnerMode> = dataAccess.getLivePreference(Preference.PAGE_TURNER_MODE).map { modePreference ->
+        PageTurnerMode.fromPreferenceValue(modePreference?.value)
+    }
+
     //#endregion
 
     //#region public data
@@ -140,6 +148,15 @@ class HomeViewModel
     fun setTextStyle(style: FontStyle) {
         CoroutineScope(Dispatchers.IO).launch {
             dataAccess.upsert(Preference(Preference.FONT_STYLE, style.name))
+        }
+    }
+
+    /**
+     * Set what a page turner / foot pedal press does on the tab screen by saving it to preferences
+     */
+    fun setPageTurnerMode(mode: PageTurnerMode) {
+        CoroutineScope(Dispatchers.IO).launch {
+            dataAccess.upsert(Preference(Preference.PAGE_TURNER_MODE, mode.name))
         }
     }
 

@@ -1,0 +1,74 @@
+package com.gbros.tabslite.utilities
+
+import android.content.Context
+import android.widget.FrameLayout
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.key.KeyEvent
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * Routes hardware key presses (e.g. from a Bluetooth page turner or foot pedal) to the screen
+ * that's showing, before Compose's focus system sees them.
+ *
+ * Compose only delivers key events to the focused element, and the first arrow key press on a
+ * touch screen moves focus to the first button on the screen instead of reaching the content.
+ * [HardwareKeyInterceptingLayout] forwards every key event here first so screens can handle them
+ * regardless of focus.
+ */
+object HardwareKeyEvents {
+    private val handlers = CopyOnWriteArrayList<(KeyEvent) -> Boolean>()
+
+    /**
+     * Offer a key event to the registered handlers, most recently registered first.
+     *
+     * @return true if a handler consumed the event
+     */
+    fun dispatch(event: android.view.KeyEvent): Boolean {
+        val composeEvent = KeyEvent(event)
+        return handlers.reversed().any { handler -> handler(composeEvent) }
+    }
+
+    internal fun register(handler: (KeyEvent) -> Boolean) = handlers.add(handler)
+
+    internal fun unregister(handler: (KeyEvent) -> Boolean) = handlers.remove(handler)
+}
+
+/**
+ * Root container for the app's content that offers key events to [HardwareKeyEvents] as early as
+ * possible.
+ *
+ * When the screen was last touched, Android uses the first arrow / page / space / enter key press
+ * only to leave touch mode and consumes it before the activity sees it. Pre-IME dispatch runs before
+ * that step, so intercepting here means the first page turner press isn't lost.
+ *
+ * Pre-IME events only reach views in the focus chain, and in touch mode nothing else holds view
+ * focus, so this layout is focusable in touch mode. Compose takes focus from it whenever it needs
+ * to (e.g. for a text field), and this layout is still its parent, so events keep flowing through.
+ */
+class HardwareKeyInterceptingLayout(context: Context) : FrameLayout(context) {
+    init {
+        isFocusableInTouchMode = true
+    }
+
+    override fun dispatchKeyEventPreIme(event: android.view.KeyEvent): Boolean {
+        return HardwareKeyEvents.dispatch(event) || super.dispatchKeyEventPreIme(event)
+    }
+}
+
+/**
+ * Handle hardware key presses while this composable is on screen.
+ *
+ * @param onKeyEvent Return true to consume the event
+ */
+@Composable
+fun OnHardwareKeyEvent(onKeyEvent: (KeyEvent) -> Boolean) {
+    val currentOnKeyEvent by rememberUpdatedState(onKeyEvent)
+    DisposableEffect(Unit) {
+        val handler: (KeyEvent) -> Boolean = { event -> currentOnKeyEvent(event) }
+        HardwareKeyEvents.register(handler)
+        onDispose { HardwareKeyEvents.unregister(handler) }
+    }
+}

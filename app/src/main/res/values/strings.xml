@@ -23,6 +23,11 @@
     <string name="font_style_selection_mono" translation_description="Title of the font style option that means use a monospace font.">Monospace</string>
     <string name="font_style_selection_modern" translation_description="Title of the font style option that means use a modern font.">Modern</string>
     <string name="font_style_selection_title" translation_description="Label shown next to the font style selection dropdown">Font style</string>
+    <string name="page_turner_selection_title" translation_description="Label shown next to the dropdown that chooses what a Bluetooth page turner or foot pedal press does while viewing a tab">Page turner / pedal</string>
+    <string name="page_turner_selection_off" translation_description="Page turner option: ignore page turner and foot pedal presses">Off</string>
+    <string name="page_turner_selection_autoscroll" translation_description="Page turner option: pressing forward starts or pauses autoscroll. This is the default option.">Autoscroll</string>
+    <string name="page_turner_selection_page" translation_description="Page turner option: pressing forward scrolls down one screen, pressing back scrolls up one screen">Page down</string>
+    <string name="page_turner_selection_line" translation_description="Page turner option: pressing forward scrolls down one line of text, pressing back scrolls up one line">Line down</string>
 
     <string name="title_favorites_playlist" translation_description="The title of the Favorites playlist/home tab">Favorites</string>
     <string name="title_popular_playlist" translation_description="The title of the Popular playlist/home tab">Popular</string>
