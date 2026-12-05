@@ -63,9 +63,7 @@ class Search(
             listOf()  // all search results have been fetched
         } else {
             // add this data to the database so we can display the individual song versions without fully loading all of them
-            for (tab in searchResult.getAllTabs()) {
-                dataAccess.insert(tab)
-            }
+            dataAccess.insertTabsIfMissing(searchResult.getAllTabs())
 
             Log.d(TAG, "Successful search for $query page $page.  Results: ${searchResult.getSongs().size}")
             Tab.fromTabDataType(searchResult.getSongs())

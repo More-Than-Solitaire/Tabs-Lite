@@ -57,6 +57,7 @@ import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.tryOpenUri
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -236,10 +237,10 @@ private fun LandscapeAboutDialogHeader(onDismissRequest: () -> Unit) {
         Spacer(modifier = Modifier.weight(1f))
 
         // Review and Donate buttons - right aligned
-        TextButton(onClick = { uriHandler.openUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
+        TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
             Text(text = stringResource(id = R.string.app_action_leave_review))
         }
-        TextButton(onClick = { uriHandler.openUri("https://github.com/sponsors/More-Than-Solitaire") }) {
+        TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
             Text(text = stringResource(id = R.string.app_action_donate))
         }
     }
@@ -591,10 +592,10 @@ private fun ReviewDonateButtons() {
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
         val uriHandler = LocalUriHandler.current
-        TextButton(onClick = { uriHandler.openUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
+        TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
             Text(text = stringResource(id = R.string.app_action_leave_review))
         }
-        TextButton(onClick = { uriHandler.openUri("https://github.com/sponsors/More-Than-Solitaire") }) {
+        TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
             Text(text = stringResource(id = R.string.app_action_donate))
         }
     }
