@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,7 @@ import com.gbros.tabslite.data.tab.ITab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.ratingicon.ProportionallyFilledStar
+import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,7 +122,7 @@ fun TabSummary(
                                     Text(stringResource(R.string.tab_version_number, selectionOption.version))
                                     if (selectionOption.votes > 0) {
                                         Spacer(Modifier.weight(1f))
-                                        val numStars = String.format(Locale.getDefault(), "%.1f", selectionOption.rating)
+                                        val numStars = String.format(LocalConfiguration.current.locales[0], "%.1f", selectionOption.rating)
                                         Text(numStars, modifier = Modifier.padding(horizontal = 4.dp))
                                         ProportionallyFilledStar(fillPercentage = (selectionOption.rating / 5.0).toFloat().coerceIn(0f, 1f), modifier = Modifier.width(18.dp))
                                         Text("(${roundToThousands(selectionOption.votes)})", modifier = Modifier.padding(start = 4.dp))

@@ -25,7 +25,11 @@ android {
             storeFile = file("D:\\Code\\Android Development\\gbrosLLC-keystore.jks" )
         }
     }
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     buildFeatures {
         compose = true
