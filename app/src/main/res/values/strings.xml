@@ -128,6 +128,30 @@
     <string name="label_create_tab_difficulty" translation_description="The label for the Difficulty field when creating a new tab">Difficulty</string>
     <string name="label_create_tab_tuning" translation_description="The label for the Tuning field when creating a new tab">Tuning</string>
     <string name="label_create_tab_capo" translation_description="The label for the Capo field when creating a new tab">Capo</string>
+    <string name="title_create_tab" translation_description="The title of the create-tab page">Create new tab</string>
+    <string name="tab_title_create_tab_details" translation_description="The name of the page tab on the create-tab page where the user enters the tab's details (difficulty, tuning, capo, etc.)">Details</string>
+    <string name="tab_title_create_tab_content" translation_description="The name of the page tab on the create-tab page where the user enters the tab's lyrics and chords">Content</string>
+    <string name="label_editor_mode_visual" translation_description="Option on the create-tab Content page to edit the tab visually, with chords shown above the lyrics">Visual</string>
+    <string name="label_editor_mode_markup" translation_description="Option on the create-tab Content page to edit the tab's raw text, including chord markup like {ch:Am}">Markup</string>
+    <string name="message_visual_editor_hint" translation_description="Hint shown above the visual tab editor explaining how to add chords">Tap above a word to add a chord. Tap a chord to change, move, or delete it.</string>
+    <string name="hint_visual_editor_line" translation_description="Placeholder shown in an empty line of the visual tab editor">Type lyrics or text</string>
+    <string name="action_add_line" translation_description="Button in the visual tab editor that adds a new empty line at the end of the tab">Line</string>
+    <string name="action_add_section" translation_description="Button in the visual tab editor that adds a section header such as Verse or Chorus">Section</string>
+    <string name="action_add_tablature" translation_description="Button in the visual tab editor that adds a block of empty guitar tablature staff lines">Tablature</string>
+    <string name="action_insert_line_below" translation_description="Menu item in the visual tab editor that inserts an empty line below the current line">Insert line below</string>
+    <string name="action_join_with_previous_line" translation_description="Menu item in the visual tab editor that joins the current line onto the end of the line above it">Join with line above</string>
+    <string name="action_delete_line" translation_description="Menu item in the visual tab editor that deletes the current line">Delete line</string>
+    <string name="action_change_chord" translation_description="Menu item in the visual tab editor that changes the name of a chord">Change chord</string>
+    <string name="action_move_chord_left" translation_description="Menu item in the visual tab editor that moves a chord one character to the left">Move left</string>
+    <string name="action_move_chord_right" translation_description="Menu item in the visual tab editor that moves a chord one character to the right">Move right</string>
+    <string name="title_add_chord" translation_description="Title of the dialog in the visual tab editor for choosing a chord to add">Add chord</string>
+    <string name="section_intro" translation_description="Section name inserted into a tab as a header, e.g. [Intro]">Intro</string>
+    <string name="section_verse" translation_description="Section name inserted into a tab as a header, e.g. [Verse]">Verse</string>
+    <string name="section_pre_chorus" translation_description="Section name inserted into a tab as a header, e.g. [Pre-Chorus]">Pre-Chorus</string>
+    <string name="section_chorus" translation_description="Section name inserted into a tab as a header, e.g. [Chorus]">Chorus</string>
+    <string name="section_bridge" translation_description="Section name inserted into a tab as a header, e.g. [Bridge]">Bridge</string>
+    <string name="section_solo" translation_description="Section name inserted into a tab as a header, e.g. [Solo]">Solo</string>
+    <string name="section_outro" translation_description="Section name inserted into a tab as a header, e.g. [Outro]">Outro</string>
 
     <string name="tab_title"><annotation arg="songName">%1$s</annotation><annotation arg="plainText"> by </annotation><annotation arg="artistName">%2$s</annotation></string>
     <string name="tab_difficulty">Difficulty: %s</string>

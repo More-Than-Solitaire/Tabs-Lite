@@ -63,6 +63,10 @@ android {
         includeInBundle = true
     }
     namespace = "com.gbros.tabslite"
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true // android.util.Log calls in shared code return defaults in JVM tests
+    }
 }
 
 dependencies {
@@ -104,6 +108,8 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.firestore)
     implementation(libs.chrynan.chords.compose)
+
+    testImplementation(libs.junit)
 
     // Debug dependencies
     debugImplementation(libs.androidx.compose.ui.tooling)
