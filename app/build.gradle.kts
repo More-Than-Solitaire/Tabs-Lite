@@ -25,7 +25,7 @@ android {
             storeFile = file("D:\\Code\\Android Development\\gbrosLLC-keystore.jks" )
         }
     }
-    compileSdk = 36
+    compileSdk = 37
 
     buildFeatures {
         compose = true
@@ -34,7 +34,7 @@ android {
     defaultConfig {
         applicationId = "com.gbros.tabslite"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 4200
         versionName = "4.2.0"
