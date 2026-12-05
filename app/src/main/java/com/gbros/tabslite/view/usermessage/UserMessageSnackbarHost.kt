@@ -14,7 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -32,11 +32,11 @@ fun UserMessageSnackbarHost(
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = LocalResources.current
 
     LaunchedEffect(message) {
         if (message != null) {
-            val text = context.getString(message.messageStringRef, *message.formatArgs.toTypedArray())
+            val text = resources.getString(message.messageStringRef, *message.formatArgs.toTypedArray())
             snackbarHostState.showSnackbar(text)  // suspends until the snackbar is dismissed
             onMessageShown()
         }

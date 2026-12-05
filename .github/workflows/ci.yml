@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # The job name (format / lint / test / build) is what the master ruleset requires.
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: format
+            tasks: spotlessCheck
+            artifact: ""
+          - name: lint
+            tasks: lintDebug
+            artifact: app/build/reports/lint-results-debug.*
+          - name: test
+            tasks: testDebugUnitTest
+            artifact: app/build/reports/tests
+          - name: build
+            # assembleRelease runs R8 so minification/ProGuard breakage shows up on the PR,
+            # not at release time. It is debug-signed and skips Sentry uploads (no secrets here).
+            tasks: assembleDebug assembleRelease
+            artifact: app/build/outputs/apk/debug/*.apk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Caches Gradle state (written only from master; PRs read it) and validates the wrapper jar.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Run ${{ matrix.tasks }}
+        run: ./gradlew ${{ matrix.tasks }} --console=plain
+
+      - name: Upload ${{ matrix.name }} output
+        if: ${{ always() && matrix.artifact != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.name }}-output
+          path: ${{ matrix.artifact }}
+          retention-days: 7
+          if-no-files-found: ignore
