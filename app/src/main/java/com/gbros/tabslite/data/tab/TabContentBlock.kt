@@ -15,5 +15,11 @@ data class TabContentBlock(
      * Whether the content was in a `[tab]` block. Informs content styling. If true, content will be double-spaced and chords will be raised above
      * the text content. This will usually be true for most tab content lines, false for introductory text and chord-only interludes.
      */
-    val tab: Boolean
+    val tab: Boolean,
+
+    /**
+     * Whether the content is guitar tablature (staff lines like `e|---12-10---|`, see [TablatureDetector]). Tablature is always shown in a
+     * monospace font, single-spaced and scaled down to fit the screen width so the strings stay lined up.
+     */
+    val tablature: Boolean = false
 )

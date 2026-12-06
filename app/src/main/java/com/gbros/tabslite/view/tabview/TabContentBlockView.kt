@@ -1,10 +1,13 @@
 package com.gbros.tabslite.view.tabview
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +23,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.toFontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.withAnnotation
@@ -36,6 +41,12 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
+ * The smallest fraction of the user's font size that tablature is shrunk to in order to fit the
+ * screen width. Wider tablature scrolls horizontally instead.
+ */
+private const val MIN_TABLATURE_SCALE = 0.6f
+
+/**
  * Displays a single TabContentBlock with chords positioned above the text
  */
 @Composable
@@ -46,51 +57,149 @@ fun TabContentBlockView(
     fontStyle: FontStyle,
     onChordClick: (chord: String) -> Unit
 ) {
-    val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
-    val chordAnnotations = remember(block.content) {
-        block.content.getStringAnnotations("chord", 0, block.content.length)
+    if (block.tablature) {
+        TablatureBlockView(modifier = modifier, block = block, fontSizeSp = fontSizeSp, onChordClick = onChordClick)
+        return
     }
 
     // only Android 8+ supports variable weight fonts
-    val selectedContentFontFamily = if (fontStyle == FontStyle.Mono) Font(R.font.roboto_mono_regular).toFontFamily() else null
-    val selectedChordFontFamily = if (fontStyle == FontStyle.Mono) Font(R.font.roboto_mono_bold).toFontFamily() else null
+    val selectedContentFontFamily = remember(fontStyle) { if (fontStyle == FontStyle.Mono) Font(R.font.roboto_mono_regular).toFontFamily() else null }
+    val selectedChordFontFamily = remember(fontStyle) { if (fontStyle == FontStyle.Mono) Font(R.font.roboto_mono_bold).toFontFamily() else null }
 
     Column(modifier = modifier) {
         val spacerSize = if (block.tab) 4.dp else 24.dp
         Spacer(modifier = Modifier.height(spacerSize))
 
-        Layout(
+        ChordAnnotatedText(
             modifier = modifier,
-            content = {
-                Text(
-                    text = block.content,
-                    onTextLayout = {
-                        textLayoutResult.value = it
-                    },
-                    style = TextStyle(
-                        fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),
-                        fontFamily = selectedContentFontFamily,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = if (block.tab) 2.8.em else 1.5.em, // double spaced for tabs, normal for non-tab content
-                        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None),
-                        baselineShift = if (block.tab) BaselineShift(.15f) else BaselineShift(0f)
-                    )
-                )
+            content = block.content,
+            textStyle = TextStyle(
+                fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),
+                fontFamily = selectedContentFontFamily,
+                color = MaterialTheme.colorScheme.onSurface,
+                lineHeight = if (block.tab) 2.8.em else 1.5.em, // double spaced for tabs, normal for non-tab content
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None),
+                baselineShift = if (block.tab) BaselineShift(.15f) else BaselineShift(0f)
+            ),
+            chordFontFamily = selectedChordFontFamily,
+            chordFontSizeSp = fontSizeSp,
+            softWrap = true,
+            onChordClick = onChordClick
+        )
+    }
+}
 
-                for (annotation in chordAnnotations) {
-                    val chord = if (annotation.item.startsWith("{il}")) annotation.item.substring(4) else annotation.item
-                    ChordButton(
-                        text = chord,
-                        fontFamily = selectedChordFontFamily,
-                        fontSizeSp = fontSizeSp,
-                    ) {
-                        onChordClick(chord)
-                    }
+/**
+ * Displays guitar tablature: always monospace so the strings line up, single-spaced, and shrunk (down
+ * to [MIN_TABLATURE_SCALE] of the user's font size) to fit the screen width rather than wrapping.
+ * Tablature that is still too wide scrolls horizontally.
+ */
+@Composable
+private fun TablatureBlockView(
+    modifier: Modifier = Modifier,
+    block: TabContentBlock,
+    fontSizeSp: Float,
+    onChordClick: (chord: String) -> Unit
+) {
+    val contentFontFamily = remember { Font(R.font.roboto_mono_regular).toFontFamily() }
+    val chordFontFamily = remember { Font(R.font.roboto_mono_bold).toFontFamily() }
+    val textMeasurer = rememberTextMeasurer()
+    val longestLineLength = remember(block.content) {
+        block.content.text.lines().maxOfOrNull { it.trimEnd().length } ?: 0
+    }
+    // some tabs put chord names above notes in the staff, which need room between the lines
+    val hasChords = remember(block.content) {
+        block.content.getStringAnnotations("chord", 0, block.content.length).isNotEmpty()
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val availableWidthPx = constraints.maxWidth
+        val fittedFontSizeSp = remember(longestLineLength, fontSizeSp, availableWidthPx) {
+            if (longestLineLength == 0 || !constraints.hasBoundedWidth) {
+                fontSizeSp
+            } else {
+                // every character in a monospace font is the same width, so a line of zeros measures the longest line
+                val lineWidthPx = textMeasurer.measure(
+                    text = "0".repeat(longestLineLength),
+                    style = TextStyle(fontFamily = contentFontFamily, fontSize = TextUnit(fontSizeSp, TextUnitType.Sp))
+                ).size.width
+                if (lineWidthPx <= availableWidthPx) {
+                    fontSizeSp
+                } else {
+                    // leave a little room for rounding so the longest line doesn't end up just too wide
+                    val fittedSize = fontSizeSp * availableWidthPx / lineWidthPx * 0.98f
+                    maxOf(fittedSize, fontSizeSp * MIN_TABLATURE_SCALE)
                 }
             }
-        ) { measurables, constraints ->
-            placeChordButtons(chordAnnotations, textLayoutResult, measurables, constraints)
         }
+
+        Column {
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Box(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                ChordAnnotatedText(
+                    content = block.content,
+                    textStyle = TextStyle(
+                        fontSize = TextUnit(fittedFontSizeSp, TextUnitType.Sp),
+                        fontFamily = contentFontFamily,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        lineHeight = if (hasChords) 2.8.em else TextUnit.Unspecified,
+                        lineHeightStyle = if (hasChords) LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None) else null,
+                        baselineShift = if (hasChords) BaselineShift(.15f) else null
+                    ),
+                    chordFontFamily = chordFontFamily,
+                    chordFontSizeSp = fittedFontSizeSp,
+                    softWrap = false,
+                    onChordClick = onChordClick
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Text with a clickable chord button placed over each character annotated with a chord
+ */
+@Composable
+private fun ChordAnnotatedText(
+    modifier: Modifier = Modifier,
+    content: AnnotatedString,
+    textStyle: TextStyle,
+    chordFontFamily: FontFamily?,
+    chordFontSizeSp: Float,
+    softWrap: Boolean,
+    onChordClick: (chord: String) -> Unit
+) {
+    val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val chordAnnotations = remember(content) {
+        content.getStringAnnotations("chord", 0, content.length)
+    }
+
+    Layout(
+        modifier = modifier,
+        content = {
+            Text(
+                text = content,
+                onTextLayout = {
+                    textLayoutResult.value = it
+                },
+                softWrap = softWrap,
+                style = textStyle
+            )
+
+            for (annotation in chordAnnotations) {
+                val chord = if (annotation.item.startsWith("{il}")) annotation.item.substring(4) else annotation.item
+                ChordButton(
+                    text = chord,
+                    fontFamily = chordFontFamily,
+                    fontSizeSp = chordFontSizeSp,
+                ) {
+                    onChordClick(chord)
+                }
+            }
+        }
+    ) { measurables, constraints ->
+        placeChordButtons(chordAnnotations, textLayoutResult, measurables, constraints)
     }
 }
 
@@ -181,5 +290,27 @@ private fun TabContentBlockViewNonTabPreview() {
                 onChordClick = {}
             )
         }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 320)
+@Composable
+private fun TabContentBlockViewTablaturePreview() {
+    AppTheme {
+        val tablature = """
+            e|-------------------------12-10-------------------|
+            B|-----------------10-13-------------13-10---------|
+            G|---------9-12-------------------------------12---|
+            D|-----12------------------------------------------|
+            A|-------------------------------------------------|
+            E|-------------------------------------------------|
+        """.trimIndent()
+
+        TabContentBlockView(
+            block = TabContentBlock(AnnotatedString(tablature), tab = true, tablature = true),
+            fontSizeSp = 14f,
+            fontStyle = FontStyle.Modern,
+            onChordClick = {}
+        )
     }
 }
