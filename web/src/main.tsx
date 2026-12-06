@@ -1,46 +1,84 @@
 import { render } from 'preact';
 import './style.css';
+import { FAVORITES_ID } from './model/playlists';
 import { interceptLinks, useLocation } from './router';
+import { applyTheme } from './store/settings';
 import { HomePage } from './views/HomePage';
+import { PlaylistPage } from './views/PlaylistPage';
+import { PlaylistsPage } from './views/PlaylistsPage';
 import { SearchPage } from './views/SearchPage';
+import { SettingsPage } from './views/SettingsPage';
 import { SongPage } from './views/SongPage';
 import { TabPage } from './views/TabPage';
 import { AppBanner } from './views/components/AppBanner';
 
-function App() {
-  const url = useLocation();
+function App({ url }: { url: URL }) {
   const path = url.pathname;
 
   const tab = path.match(/^\/tab\/([^/]+)\/?$/);
-  if (tab) return <TabPage key={tab[1]} tabId={decodeURIComponent(tab[1])} />;
+  if (tab) {
+    const playlistId = url.searchParams.get('playlist');
+    const index = Number(url.searchParams.get('i'));
+    const context = playlistId && Number.isInteger(index) && index >= 0 ? { playlistId, index } : undefined;
+    return <TabPage key={tab[1]} tabId={decodeURIComponent(tab[1])} context={context} />;
+  }
 
   const song = path.match(/^\/song\/([^/]+)\/?$/);
   if (song) return <SongPage key={song[1]} songId={decodeURIComponent(song[1])} />;
 
+  const playlist = path.match(/^\/playlist\/([^/]+)\/?$/);
+  if (playlist) return <PlaylistPage key={playlist[1]} playlistId={decodeURIComponent(playlist[1])} />;
+
+  if (/^\/favorites\/?$/.test(path)) return <PlaylistPage key={FAVORITES_ID} playlistId={FAVORITES_ID} />;
+  if (/^\/playlists\/?$/.test(path)) return <PlaylistsPage />;
+  if (/^\/settings\/?$/.test(path)) return <SettingsPage />;
   if (/^\/search\/?$/.test(path)) return <SearchPage query={url.searchParams.get('q') ?? ''} />;
 
   return <HomePage />;
 }
 
-function Header() {
+const NAV: [string, string][] = [
+  ['/', 'Search'],
+  ['/favorites', 'Favorites'],
+  ['/playlists', 'Playlists'],
+  ['/settings', 'Settings'],
+];
+
+function Header({ path }: { path: string }) {
+  const current = (href: string) => {
+    if (href === '/') return path === '/' || path.startsWith('/search');
+    if (href === '/playlists') return path.startsWith('/playlist');
+    return path.startsWith(href);
+  };
   return (
     <header class="site-header">
       <a href="/" class="site-name">
         Tabs Lite
       </a>
+      <nav aria-label="Main">
+        {NAV.map(([href, label]) => (
+          <a key={href} href={href} aria-current={current(href) ? 'page' : undefined}>
+            {label}
+          </a>
+        ))}
+      </nav>
     </header>
   );
 }
 
-interceptLinks();
+function Root() {
+  const url = useLocation();
+  return (
+    <>
+      <AppBanner />
+      <Header path={url.pathname} />
+      <main>
+        <App url={url} />
+      </main>
+    </>
+  );
+}
 
-render(
-  <>
-    <AppBanner />
-    <Header />
-    <main>
-      <App />
-    </main>
-  </>,
-  document.getElementById('root')!,
-);
+applyTheme();
+interceptLinks();
+render(<Root />, document.getElementById('root')!);

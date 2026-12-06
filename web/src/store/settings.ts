@@ -7,14 +7,36 @@ export interface TabSettings {
   scrollSpeed: number;
 }
 
-/** Settings shared by all tabs. */
+/** Chord diagrams: guitar and ukulele shapes come from Firestore, piano voicings are computed. */
+export type ChordInstrument = Instrument | 'piano';
+
+export type Theme = 'system' | 'light' | 'dark';
+export type FontStyle = 'mono' | 'modern';
+/** What arrow/PageDown keys (and the Bluetooth page turners that send them) do in the tab view. */
+export type PageTurnerMode = 'off' | 'autoscroll' | 'pageDown' | 'lineDown';
+export type SortBy = 'dateAdded' | 'songName' | 'artistName';
+
+/** Settings shared by all tabs, mirroring the app's `Preference` rows. */
 export interface Preferences {
   useFlats: boolean;
-  instrument: Instrument;
+  instrument: ChordInstrument;
+  theme: Theme;
+  fontStyle: FontStyle;
+  pageTurnerMode: PageTurnerMode;
+  pinChords: boolean;
+  favoritesSort: SortBy;
 }
 
 export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, fontSize: 15, scrollSpeed: 5 };
-const DEFAULT_PREFERENCES: Preferences = { useFlats: false, instrument: 'guitar' };
+const DEFAULT_PREFERENCES: Preferences = {
+  useFlats: false,
+  instrument: 'guitar',
+  theme: 'system',
+  fontStyle: 'mono',
+  pageTurnerMode: 'autoscroll',
+  pinChords: false,
+  favoritesSort: 'dateAdded',
+};
 
 export function loadTabSettings(tabId: string): TabSettings {
   return { ...DEFAULT_TAB_SETTINGS, ...read<Partial<TabSettings>>(`tab:${tabId}`) };
@@ -30,6 +52,30 @@ export function loadPreferences(): Preferences {
 
 export function savePreferences(preferences: Preferences): void {
   write('preferences', preferences);
+  applyTheme(preferences);
+  preferenceListeners.forEach((l) => l(preferences));
+}
+
+const preferenceListeners = new Set<(p: Preferences) => void>();
+
+/** Calls `listener` whenever preferences are saved. Returns an unsubscribe function. */
+export function subscribePreferences(listener: (p: Preferences) => void): () => void {
+  preferenceListeners.add(listener);
+  return () => preferenceListeners.delete(listener);
+}
+
+export function updatePreferences(change: Partial<Preferences>): Preferences {
+  const next = { ...loadPreferences(), ...change };
+  savePreferences(next);
+  return next;
+}
+
+/** Applies the theme and font style to the page (`data-theme` / `data-font` on <html>). */
+export function applyTheme(preferences: Preferences = loadPreferences()): void {
+  const root = document.documentElement;
+  if (preferences.theme === 'system') delete root.dataset.theme;
+  else root.dataset.theme = preferences.theme;
+  root.dataset.font = preferences.fontStyle;
 }
 
 const PREFIX = 'tabslite:';

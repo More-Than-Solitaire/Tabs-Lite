@@ -173,7 +173,15 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
      filtered locally, like the app.
    - The version list loads full tab documents (Firestore lite can't select fields), capped at 100.
      Versions are sorted by a vote-weighted rating.
-3. Local favorites/playlists with app-compatible import/export.
+3. Local favorites/playlists with app-compatible import/export. *Done:* Favorites and playlists
+   in localStorage (`store/library.ts`, pure logic in `model/playlists.ts`), keyed by the same
+   sync IDs as the app (`favorites`, UUIDs for playlists) so account sync can reuse them. Tab page:
+   favorite, add to playlist, share, previous/next through the playlist it was opened from (the
+   entry's transpose applies, like the app). Playlist page: play, reorder, remove, edit, delete;
+   Favorites sorts by date/name/artist. Import/export uses the app's JSON file. Settings page:
+   theme, Mono/Modern font, page-turner keys (ported from `PageTurnerKeys.kt`), flats, pinned
+   chords, default chord instrument. Piano chord voicings are ported from `PianoChord.kt` with its
+   tests.
 4. CI preview/live deploys and Sentry; update `CLAUDE.md` with a web section (commands, layout).
 5. Domain move for tabslite.com (separate PR, coordinated with App Links verification).
 6. Phase-2 items as wanted: search terms backfill, Top Tabs action, PWA, web create-tab.

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { fetchChordShapes, type Instrument } from '../../data/chords';
+import { fetchChordShapes } from '../../data/chords';
+import { pianoVoicings } from '../../model/pianoChord';
+import type { ChordInstrument } from '../../store/settings';
+import { PianoKeyboard } from './PianoKeyboard';
 import { toDiagram, type ChordShape } from '../../model/chordDiagram';
 import { ChordDiagram } from './ChordDiagram';
 
@@ -7,13 +10,14 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'loaded'; shapes:
 
 interface Props {
   chord: string;
-  instrument: Instrument;
-  onInstrumentChange: (instrument: Instrument) => void;
+  instrument: ChordInstrument;
+  useFlats: boolean;
+  onInstrumentChange: (instrument: ChordInstrument) => void;
   onClose: () => void;
 }
 
 /** Modal with the shapes for one chord, like the app's chord bottom sheet. */
-export function ChordDialog({ chord, instrument, onInstrumentChange, onClose }: Props) {
+export function ChordDialog({ chord, instrument, useFlats, onInstrumentChange, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [index, setIndex] = useState(0);
@@ -26,6 +30,7 @@ export function ChordDialog({ chord, instrument, onInstrumentChange, onClose }: 
     let cancelled = false;
     setState({ kind: 'loading' });
     setIndex(0);
+    if (instrument === 'piano') return;
     fetchChordShapes(chord, instrument)
       .then((shapes) => !cancelled && setState({ kind: 'loaded', shapes }))
       .catch(() => !cancelled && setState({ kind: 'error' }));
@@ -34,8 +39,10 @@ export function ChordDialog({ chord, instrument, onInstrumentChange, onClose }: 
     };
   }, [chord, instrument]);
 
+  const piano = useMemo(() => (instrument === 'piano' ? (pianoVoicings(chord) ?? []) : null), [chord, instrument]);
   const shapes = state.kind === 'loaded' ? state.shapes : [];
-  const diagram = useMemo(() => (shapes[index] ? toDiagram(shapes[index]) : null), [shapes, index]);
+  const diagram = useMemo(() => (!piano && shapes[index] ? toDiagram(shapes[index]) : null), [piano, shapes, index]);
+  const count = piano ? piano.length : shapes.length;
 
   return (
     <dialog
@@ -53,29 +60,39 @@ export function ChordDialog({ chord, instrument, onInstrumentChange, onClose }: 
           </button>
         </header>
         <div class="segmented" role="group" aria-label="Instrument">
-          {(['guitar', 'ukulele'] as const).map((i) => (
+          {(['guitar', 'ukulele', 'piano'] as const).map((i) => (
             <button key={i} type="button" aria-pressed={instrument === i} onClick={() => onInstrumentChange(i)}>
-              {i === 'guitar' ? 'Guitar' : 'Ukulele'}
+              {i.charAt(0).toUpperCase() + i.slice(1)}
             </button>
           ))}
         </div>
         <div class="diagram-area">
-          {state.kind === 'loading' && <p class="status">Loading…</p>}
-          {state.kind === 'error' && <p class="status error">Couldn't load this chord.</p>}
-          {state.kind === 'loaded' && !diagram && <p class="status">No diagrams for this chord.</p>}
-          {diagram && <ChordDiagram diagram={diagram} label={`${chord} chord diagram`} />}
+          {piano ? (
+            piano[index] ? (
+              <PianoKeyboard voicing={piano[index]} useFlats={useFlats} label={`${chord} on piano`} />
+            ) : (
+              <p class="status">This chord name isn't recognized for piano.</p>
+            )
+          ) : (
+            <>
+              {state.kind === 'loading' && <p class="status">Loading…</p>}
+              {state.kind === 'error' && <p class="status error">Couldn't load this chord.</p>}
+              {state.kind === 'loaded' && !diagram && <p class="status">No diagrams for this chord.</p>}
+              {diagram && <ChordDiagram diagram={diagram} label={`${chord} chord diagram`} />}
+            </>
+          )}
         </div>
-        {shapes.length > 1 && (
+        {count > 1 && (
           <div class="pager">
             <button type="button" disabled={index === 0} onClick={() => setIndex(index - 1)} aria-label="Previous shape">
               ‹
             </button>
             <span>
-              {index + 1} / {shapes.length}
+              {piano ? (index === 0 ? 'Root position' : `Inversion ${index}`) : `${index + 1} / ${count}`}
             </span>
             <button
               type="button"
-              disabled={index === shapes.length - 1}
+              disabled={index === count - 1}
               onClick={() => setIndex(index + 1)}
               aria-label="Next shape"
             >

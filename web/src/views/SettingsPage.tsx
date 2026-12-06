@@ -1,0 +1,123 @@
+import { useEffect, useState } from 'preact/hooks';
+import { loadPreferences, updatePreferences, type Preferences } from '../store/settings';
+import { exportLibrary } from './PlaylistsPage';
+
+export function SettingsPage() {
+  const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
+  useEffect(() => {
+    document.title = 'Settings · Tabs Lite';
+  }, []);
+  const set = (change: Partial<Preferences>) => setPrefs(updatePreferences(change));
+
+  return (
+    <section class="settings">
+      <h1>Settings</h1>
+      <fieldset>
+        <legend>Theme</legend>
+        <Choice
+          name="theme"
+          value={prefs.theme}
+          options={[
+            ['system', 'System default'],
+            ['light', 'Light'],
+            ['dark', 'Dark'],
+          ]}
+          onChange={(theme) => set({ theme })}
+        />
+      </fieldset>
+      <fieldset>
+        <legend>Tab font</legend>
+        <Choice
+          name="font"
+          value={prefs.fontStyle}
+          options={[
+            ['mono', 'Monospace (columns line up)'],
+            ['modern', 'Modern (easier to read; tablature stays monospace)'],
+          ]}
+          onChange={(fontStyle) => set({ fontStyle })}
+        />
+      </fieldset>
+      <fieldset>
+        <legend>Page turner and keyboard</legend>
+        <p class="hint">What Page Down, Space and the arrow keys do in a tab. Most Bluetooth page-turner pedals send these keys.</p>
+        <Choice
+          name="pageTurner"
+          value={prefs.pageTurnerMode}
+          options={[
+            ['autoscroll', 'Start and stop autoscroll, adjust speed'],
+            ['pageDown', 'Scroll a screen at a time'],
+            ['lineDown', 'Scroll a few lines at a time'],
+            ['off', 'Browser default'],
+          ]}
+          onChange={(pageTurnerMode) => set({ pageTurnerMode })}
+        />
+      </fieldset>
+      <fieldset>
+        <legend>Chords</legend>
+        <label class="check">
+          <input type="checkbox" checked={prefs.useFlats} onChange={(e) => set({ useFlats: e.currentTarget.checked })} /> Use flats
+          (B♭) instead of sharps (A♯)
+        </label>
+        <label class="check">
+          <input type="checkbox" checked={prefs.pinChords} onChange={(e) => set({ pinChords: e.currentTarget.checked })} /> Pin the
+          chord list to the top while scrolling
+        </label>
+        <label>
+          Chord diagrams for{' '}
+          <select value={prefs.instrument} onChange={(e) => set({ instrument: e.currentTarget.value as Preferences['instrument'] })}>
+            <option value="guitar">Guitar</option>
+            <option value="ukulele">Ukulele</option>
+            <option value="piano">Piano</option>
+          </select>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Backup</legend>
+        <p class="hint">Favorites and playlists are stored in this browser. Export them to keep a copy or move them to the app.</p>
+        <button type="button" onClick={exportLibrary}>
+          Export playlists
+        </button>{' '}
+        <a href="/playlists">Import…</a>
+      </fieldset>
+      <fieldset>
+        <legend>About</legend>
+        <p>
+          Tabs Lite is free and open source.{' '}
+          <a href="https://github.com/More-Than-Solitaire/Tabs-Lite" target="_blank" rel="noopener noreferrer">
+            Source code
+          </a>{' '}
+          ·{' '}
+          <a href="https://tabslite.com/Privacy" target="_blank" rel="noopener noreferrer">
+            Privacy policy
+          </a>{' '}
+          ·{' '}
+          <a href="https://play.google.com/store/apps/details?id=com.gbros.tabslite" target="_blank" rel="noopener noreferrer">
+            Android app
+          </a>
+        </p>
+      </fieldset>
+    </section>
+  );
+}
+
+function Choice<T extends string>({
+  name,
+  value,
+  options,
+  onChange,
+}: {
+  name: string;
+  value: T;
+  options: [T, string][];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <>
+      {options.map(([v, label]) => (
+        <label key={v} class="check">
+          <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} /> {label}
+        </label>
+      ))}
+    </>
+  );
+}
