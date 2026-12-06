@@ -672,3 +672,275 @@ select {
 .piano .bass-dot {
   fill: #ba1a1a;
 }
+
+/* Account */
+
+.card {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.benefits {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.benefits li::marker {
+  content: '✓  ';
+  color: var(--chord);
+}
+
+.sign-in-options {
+  max-width: 24rem;
+}
+
+button.danger {
+  color: #ba1a1a;
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--chord);
+  text-decoration: underline;
+}
+
+.qr {
+  width: min(16rem, 70vw);
+  margin: 0.5rem 0 1rem;
+}
+
+/* Tuner */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tuner {
+  --in-tune: #2e9e6a;
+  --error: #ba1a1a;
+  max-width: 36rem;
+  margin: 0 auto;
+}
+
+.tuner-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tuner-controls select {
+  max-width: 100%;
+}
+
+.segmented button[aria-checked='true'],
+.segmented button[aria-pressed='true'] {
+  background: var(--chord);
+  color: var(--bg);
+  border-color: var(--chord);
+}
+
+.tuner-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.5rem 0 1rem;
+}
+
+.note-bubble {
+  width: 9rem;
+  height: 9rem;
+  border-radius: 50%;
+  border: 0.4rem solid var(--tuning-color);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s;
+}
+
+.note-bubble.in-tune {
+  background: color-mix(in srgb, var(--in-tune) 15%, transparent);
+}
+
+.note-name {
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.note-name.muted,
+.note-detail {
+  color: var(--muted);
+}
+
+.note-bubble.in-tune .note-detail {
+  color: var(--in-tune);
+  font-weight: 700;
+}
+
+.cents-meter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.cents-label {
+  color: var(--muted);
+}
+
+.cents-track {
+  position: relative;
+  flex: 1;
+  height: 0.75rem;
+  border-radius: 0.4rem;
+  background: var(--surface);
+}
+
+.cents-center {
+  position: absolute;
+  left: calc(50% - 4%);
+  width: 8%;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--in-tune) 35%, transparent);
+}
+
+.cents-needle {
+  position: absolute;
+  top: -0.3rem;
+  bottom: -0.3rem;
+  width: 0.3rem;
+  margin-left: -0.15rem;
+  border-radius: 0.15rem;
+  background: var(--tuning-color);
+  transition: left 0.08s linear;
+}
+
+.pitch-trail {
+  width: 100%;
+  height: 4rem;
+}
+
+.pitch-trail .in-tune-band {
+  fill: color-mix(in srgb, var(--in-tune) 20%, transparent);
+}
+
+.pitch-trail polyline {
+  fill: none;
+  stroke: var(--tuning-color);
+  stroke-width: 2;
+}
+
+.tuner-status {
+  margin: 0;
+  font-size: 1.2rem;
+  text-align: center;
+}
+
+.string-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.string-chip {
+  min-width: 3rem;
+  font-weight: 600;
+}
+
+.string-chip small {
+  font-weight: normal;
+  color: var(--muted);
+  margin-left: 0.1rem;
+}
+
+.string-chip.active {
+  border-color: var(--chord);
+  box-shadow: 0 0 0 2px var(--chord) inset;
+}
+
+.string-chip.tuned {
+  background: color-mix(in srgb, var(--in-tune) 20%, transparent);
+}
+
+.string-chip.tuned::after {
+  content: ' ✓';
+  color: var(--in-tune);
+}
+
+.tuner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.tuner-settings summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.tuner-settings .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 1rem 0;
+}
+
+.a4-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.a4-row input {
+  width: 6rem;
+}
+
+.custom-tuning-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.custom-strings {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.custom-strings li {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.custom-strings .string-note {
+  min-width: 4.5rem;
+  font-family: var(--mono);
+}

@@ -55,6 +55,8 @@ export interface SongHit {
   id: string;
   songName: string;
   artistName: string;
+  /** The artist's document ID, for the artist page; empty if unknown */
+  artistId?: string;
   votes: number;
   versions: number;
 }
