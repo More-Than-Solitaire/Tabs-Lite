@@ -43,6 +43,8 @@ jobs:
         with:
           name: web-dist
           path: web/dist
+          # keeps .well-known/assetlinks.json, which Android App Links need
+          include-hidden-files: true
           retention-days: 7
 
   # Deploys need the FIREBASE_SERVICE_ACCOUNT_TABSLITE secret (a service account with the
