@@ -26,6 +26,16 @@ interface IAccountViewState {
     val plusExpiresAt: LiveData<Date?>
 
     /**
+     * Whether Plus was granted with no end date, so there's no expiry to show
+     */
+    val plusHasNoEndDate: LiveData<Boolean>
+
+    /**
+     * Whether the account has a Google Play subscription to manage
+     */
+    val hasPlaySubscription: LiveData<Boolean>
+
+    /**
      * The localized yearly price of Plus, or null if Plus can't be bought on this device
      */
     val plusPrice: LiveData<String?>

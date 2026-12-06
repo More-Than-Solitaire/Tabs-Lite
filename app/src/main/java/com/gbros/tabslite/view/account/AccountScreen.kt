@@ -267,6 +267,8 @@ private fun SignedInContent(
     val email by viewState.signedInEmail.observeAsState(null)
     val isPlus by viewState.isPlus.observeAsState(false)
     val expiresAt by viewState.plusExpiresAt.observeAsState(null)
+    val hasNoEndDate by viewState.plusHasNoEndDate.observeAsState(false)
+    val hasPlaySubscription by viewState.hasPlaySubscription.observeAsState(false)
     val price by viewState.plusPrice.observeAsState(null)
     val hasUnlinkedPurchase by viewState.hasUnlinkedPurchase.observeAsState(false)
     val linkState by viewState.linkState.observeAsState(AccountManager.LinkState.Idle)
@@ -277,8 +279,12 @@ private fun SignedInContent(
     Text(text = stringResource(id = R.string.account_signed_in_as, email ?: ""), style = MaterialTheme.typography.titleMedium)
 
     if (isPlus) {
-        val formattedDate = expiresAt?.let { DateFormat.getDateInstance(DateFormat.LONG).format(it) } ?: ""
-        InfoCard(text = stringResource(id = R.string.account_plus_active, formattedDate))
+        if (hasNoEndDate) {
+            InfoCard(text = stringResource(id = R.string.account_plus_active_no_end_date))
+        } else {
+            val formattedDate = expiresAt?.let { DateFormat.getDateInstance(DateFormat.LONG).format(it) } ?: ""
+            InfoCard(text = stringResource(id = R.string.account_plus_active, formattedDate))
+        }
     } else if (hasUnlinkedPurchase) {
         when (linkState) {
             is AccountManager.LinkState.BelongsToAnotherAccount -> ErrorCard(text = stringResource(id = R.string.account_link_other_account))
@@ -308,13 +314,16 @@ private fun SignedInContent(
         }
     }
 
-    OutlinedButton(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = {
-            uriHandler.tryOpenUri("https://play.google.com/store/account/subscriptions?sku=${BillingManager.PLUS_PRODUCT_ID}&package=${context.packageName}")
+    // a manual grant has nothing for Play to manage
+    if (hasPlaySubscription || hasUnlinkedPurchase) {
+        OutlinedButton(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                uriHandler.tryOpenUri("https://play.google.com/store/account/subscriptions?sku=${BillingManager.PLUS_PRODUCT_ID}&package=${context.packageName}")
+            }
+        ) {
+            Text(text = stringResource(id = R.string.account_action_manage_subscription))
         }
-    ) {
-        Text(text = stringResource(id = R.string.account_action_manage_subscription))
     }
 
     OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onSignOut, enabled = !isBusy) {
@@ -403,6 +412,8 @@ private class AccountViewStatePreview(signedIn: Boolean) : IAccountViewState {
     override val isSignedIn: LiveData<Boolean> = MutableLiveData(signedIn)
     override val isPlus: LiveData<Boolean> = MutableLiveData(signedIn)
     override val plusExpiresAt: LiveData<Date?> = MutableLiveData(Date())
+    override val plusHasNoEndDate: LiveData<Boolean> = MutableLiveData(false)
+    override val hasPlaySubscription: LiveData<Boolean> = MutableLiveData(signedIn)
     override val plusPrice: LiveData<String?> = MutableLiveData("$7.00")
     override val hasUnlinkedPurchase: LiveData<Boolean> = MutableLiveData(false)
     override val linkState: LiveData<AccountManager.LinkState> = MutableLiveData(AccountManager.LinkState.Idle)

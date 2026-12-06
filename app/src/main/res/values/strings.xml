@@ -194,6 +194,7 @@
     <string name="account_email_sign_in_failed" translation_description="Short message shown when the emailed sign-in link couldn't sign the user in. %1$s is the error details">Couldn\'t sign in: %1$s</string>
     <string name="account_signed_in_as" translation_description="Shows which account is signed in. %1$s is the email address">Signed in as %1$s</string>
     <string name="account_plus_active" translation_description="Subscription status. %1$s is the date the current subscription period ends">Plus is active until %1$s</string>
+    <string name="account_plus_active_no_end_date" translation_description="Subscription status when Plus was given to the account with no end date (no subscription to renew)">Plus is active with no end date</string>
     <string name="account_plus_inactive" translation_description="Subscription status when the signed in account doesn't have Tabs Lite Plus">This account doesn\'t have an active Plus subscription.</string>
     <string name="account_linking" translation_description="Shown while the app confirms the user's purchase with the server">Setting up Plus…</string>
     <string name="account_link_failed" translation_description="Shown when the app couldn't confirm the user's purchase with the server">Couldn\'t finish setting up Plus. Check your connection and try again.</string>
