@@ -3,10 +3,10 @@ name: Web
 on:
   pull_request:
     branches: [master]
-    paths: ['web/**', 'firebase.json', 'firestore.indexes.json', '.github/workflows/web.yml']
+    paths: ['web/**', 'docs/**', 'firebase.json', 'firestore.indexes.json', '.github/workflows/web.yml', '.github/scripts/add-docs-to-web.sh']
   push:
     branches: [master]
-    paths: ['web/**', 'firebase.json', 'firestore.indexes.json', '.github/workflows/web.yml']
+    paths: ['web/**', 'docs/**', 'firebase.json', 'firestore.indexes.json', '.github/workflows/web.yml', '.github/scripts/add-docs-to-web.sh']
 
 concurrency:
   group: web-${{ github.ref }}
@@ -39,10 +39,21 @@ jobs:
           VITE_RELEASE: ${{ github.sha }}
           VITE_SENTRY_DSN: ${{ vars.WEB_SENTRY_DSN }}
 
+      # Carry the docs/ pages that tabslite.com serves from GitHub Pages today (privacy policy,
+      # account deletion, App Links verification...) so they keep their URLs once tabslite.com moves
+      # to Hosting. This is the same Jekyll build GitHub Pages runs.
+      - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
+        with:
+          source: ./docs
+          destination: ./docs-site
+      - name: Add the docs pages
+        run: ../.github/scripts/add-docs-to-web.sh ../docs-site dist
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-dist
           path: web/dist
+          include-hidden-files: true # .well-known/assetlinks.json
           retention-days: 7
 
   # Deploys need the FIREBASE_SERVICE_ACCOUNT_TABSLITE secret (a service account with the
