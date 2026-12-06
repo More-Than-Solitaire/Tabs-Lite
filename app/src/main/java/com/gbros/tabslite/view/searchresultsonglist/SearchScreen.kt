@@ -86,7 +86,14 @@ fun NavGraphBuilder.searchByTitleScreen(
     composable(
         route = TITLE_SEARCH_ROUTE_TEMPLATE.format("{$TITLE_SEARCH_NAV_ARG}")
     ) { navBackStackEntry ->
-        val query = URLDecoder.decode(navBackStackEntry.arguments!!.getString(TITLE_SEARCH_NAV_ARG, ""), "utf-8")
+        val rawQuery = navBackStackEntry.arguments!!.getString(TITLE_SEARCH_NAV_ARG, "")
+        val query = try {
+            URLDecoder.decode(rawQuery, "utf-8")
+        } catch (_: IllegalArgumentException) {
+            // Navigation has already decoded percent escapes, so a literal % in the query is left
+            // dangling. Use the query as-is in that case.
+            rawQuery
+        }
         val db = AppDatabase.getInstance(LocalContext.current)
         val viewModel: SearchViewModel = hiltViewModel<SearchViewModel, SearchViewModel.SearchViewModelFactory> { factory -> factory.create(query, null, false, db.dataAccess()) }
         SearchScreen(

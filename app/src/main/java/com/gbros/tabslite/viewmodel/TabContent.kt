@@ -181,6 +181,9 @@ class TabContent(private val urlHandler: (String) -> Unit, content: String){
         } catch (ex: IllegalArgumentException) {
             // AndroidUriHandler wraps ActivityNotFoundException in an IllegalArgumentException
             Log.w(TAG, "Couldn't open link '$url'", ex)
+        } catch (ex: SecurityException) {
+            // the default handler for this link is an activity that isn't exported
+            Log.w(TAG, "Not allowed to open link '$url'", ex)
         }
     }
 

@@ -16,6 +16,7 @@ firebaseBom = "35.2.0"
 fragmentKtx = "1.9.1"
 googleId = "1.2.1"
 gson = "2.15.0"
+junit = "4.13.2"
 hiltNavigationCompose = "1.4.0"
 kotlin = "2.4.21"
 kotlinCoroutines = "1.11.0"
@@ -39,6 +40,7 @@ uiText = "1.13.1"
 sentry = "6.28.0"
 
 [libraries]
+junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-compose-material = { group = "androidx.compose.material", name = "material-icons-core", version.ref = "composeMaterial" }

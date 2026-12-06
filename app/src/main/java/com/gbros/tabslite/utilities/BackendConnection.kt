@@ -8,7 +8,6 @@ import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
-import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
 import com.gbros.tabslite.data.servertypes.ArtistRequestType
 import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SearchSuggestionType
@@ -374,19 +373,8 @@ object BackendConnection {
             throw NotFoundException("Top tabs result was empty: ${topTabSearchResults.size} results")
         }
 
-        // clear top tabs playlist, then add all these to the top tabs playlist
-        dataAccess.clearTopTabsPlaylist()
-        for (tab in topTabs) {
-            // add playlist entry
-            dataAccess.appendToPlaylist(
-                playlistId = TOP_TABS_PLAYLIST_ID,
-                tabId = tab.tabId,
-                transpose = 0
-            )
-
-            // add empty tab so it'll show up in the Popular list
-            dataAccess.insert(tab)
-        }
+        // replace the top tabs playlist with these tabs in a single transaction
+        dataAccess.replaceTopTabs(topTabs)
         return@withContext
     }
 
@@ -456,20 +444,22 @@ object BackendConnection {
                 return@withContext // No tabs found, so we're done.
             }
 
-            for (document in querySnapshot.documents) {
+            val tabs = querySnapshot.documents.mapNotNull { document ->
                 try {
                     val tabRequest = document.toObject<TabRequestType>()
                     val tab = tabRequest?.getTabFull()
                     if (tab?.content?.isBlank() == false) {
-                        dataAccess.upsert(tab)
+                        tab
                     } else {
                         Log.e(TAG, "Fetched tab ${document.id} for song $songId couldn't be parsed, or has blank content. Skipping.")
+                        null
                     }
                 } catch (ex: Exception) {
                     Log.e(TAG, "Error processing a tab document (${document.id}) for songId $songId", ex)
-                    // Continue processing other tabs
+                    null // Continue processing other tabs
                 }
             }
+            dataAccess.upsertAll(tabs)
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -495,20 +485,22 @@ object BackendConnection {
                 return@withContext // No tabs found, so we're done.
             }
 
-            for (document in querySnapshot.documents) {
+            val tabs = querySnapshot.documents.mapNotNull { document ->
                 try {
                     val tabRequest = document.toObject<TabRequestType>()
                     val tab = tabRequest?.getTabFull()
                     if (tab?.content?.isBlank() == false) {
-                        dataAccess.upsert(tab)
+                        tab
                     } else {
                         Log.e(TAG, "Fetched tab ${document.id} for song $songName couldn't be parsed, or has blank content. Skipping.")
+                        null
                     }
                 } catch (ex: Exception) {
                     Log.e(TAG, "Error processing a tab document (${document.id}) for songId $songName", ex)
-                    // Continue processing other tabs
+                    null // Continue processing other tabs
                 }
             }
+            dataAccess.upsertAll(tabs)
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {

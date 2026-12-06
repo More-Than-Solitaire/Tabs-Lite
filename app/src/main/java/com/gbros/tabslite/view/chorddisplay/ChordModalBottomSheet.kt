@@ -52,7 +52,7 @@ fun ChordModalBottomSheet(
 
     val screenWidth = LocalConfiguration.current.smallestScreenWidthDp
     val screenHeight = LocalConfiguration.current.screenWidthDp
-    val startPadding = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) (screenHeight - screenWidth - 16).dp else 0.dp
+    val startPadding = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) (screenHeight - screenWidth - 16).coerceAtLeast(0).dp else 0.dp
 
     ModalBottomSheet(
         modifier = Modifier.padding(start = startPadding),
