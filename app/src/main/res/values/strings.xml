@@ -61,6 +61,7 @@
     <string name="generic_action_clear">Clear</string>
     <string name="generic_action_preview">Preview</string>
     <string name="generic_action_continue">Continue</string>
+    <string name="generic_action_try_again" translation_description="Button text to retry an action that failed">Try again</string>
     <string name="error">Error</string>
     <string name="info">Info</string>
 
@@ -97,6 +98,7 @@
     <string name="message_playlist_import_export_unexpected_error" translation_description="Error message shown when an import or export operation failed">Unexpected error importing/exporting playlists. Please report this to the developer.</string>
     <string name="message_pdf_export_success" translation_description="Short confirmation shown after a tab was successfully exported to a PDF file">Exported to PDF</string>
     <string name="message_pdf_export_failed" translation_description="Error message shown when exporting a tab to a PDF file failed">Couldn\'t export to PDF. Please try again.</string>
+    <string name="message_storage_full" translation_description="Error message shown instead of the app when the device has no free storage left, so the app can\'t open its offline database">Your device is out of storage. Free up some space, then try again.</string>
     <string name="message_playlist_import_delayed_internet_access" translation_description="Informational message shown when playlists have been imported but no internet connection is available to complete the download. The full operation will be completed the next time the app starts up while connected to the internet.">No internet connection. Playlist tabs have been added, but won\'t be downloaded until next time you restart the app with internet access.</string>
     <string name="message_search_no_internet" translation_description="Error message shown when a search is attempted with no internet connection">You\'re not connected to the internet.</string>
     <string name="message_search_timeout" translation_description="Error message shown when a search times out prior to completion">Timeout while waiting for search results.</string>
