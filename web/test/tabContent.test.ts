@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutChordRow, linkify, parseTabContent } from '../src/model/tabContent';
+import { linkify, parseTabContent, toLyricUnits } from '../src/model/tabContent';
 
 describe('parseTabContent', () => {
   it('splits [tab] blocks from inline text and collects chords in order', () => {
@@ -59,18 +59,60 @@ describe('parseTabContent', () => {
   });
 });
 
-describe('layoutChordRow', () => {
-  it('places chords at their columns and pushes overlapping ones right', () => {
+describe('toLyricUnits', () => {
+  it('splits a line into wrappable words, keeping chords on their words', () => {
+    // "By now y{ch:G}ou should" → G sits on the "o" in the middle of "you"
+    expect(toLyricUnits({ text: 'By now you should', chords: [{ column: 8, chord: 'G' }] })).toEqual([
+      { text: 'By' },
+      { text: ' ' },
+      { text: 'now' },
+      { text: ' ' },
+      { pieces: [{ text: 'y' }, { chord: 'G', text: 'ou' }] },
+      { text: ' ' },
+      { text: 'should' },
+    ]);
+  });
+
+  it('gives each chord over spaces its own unit', () => {
+    // a chords-only line: "{ch:Em7}  {ch:G}" in a [tab] block
     expect(
-      layoutChordRow([
+      toLyricUnits({
+        text: '    ',
+        chords: [
+          { column: 0, chord: 'Em7' },
+          { column: 2, chord: 'G' },
+        ],
+      }),
+    ).toEqual([{ pieces: [{ chord: 'Em7', text: '  ', pad: 2 }] }, { pieces: [{ chord: 'G', text: '  ' }] }]);
+  });
+
+  it('pads only where the next chord would overlap', () => {
+    // Dsus4 needs 6 columns but A7 starts 4 later (pad 2). G is far enough from A7 (no pad).
+    const units = toLyricUnits({
+      text: 'one two three four',
+      chords: [
         { column: 0, chord: 'Dsus4' },
-        { column: 3, chord: 'A7' },
-        { column: 12, chord: 'G' },
-      ]),
-    ).toEqual([
-      { gap: 0, chord: 'Dsus4' },
-      { gap: 1, chord: 'A7' },
-      { gap: 4, chord: 'G' },
+        { column: 4, chord: 'A7' },
+        { column: 8, chord: 'G' },
+      ],
+    });
+    expect(units).toEqual([
+      { pieces: [{ chord: 'Dsus4', text: 'one', pad: 2 }] },
+      { text: ' ' },
+      { pieces: [{ chord: 'A7', text: 'two' }] },
+      { text: ' ' },
+      { pieces: [{ chord: 'G', text: 'three' }] },
+      { text: ' ' },
+      { text: 'four' },
+    ]);
+  });
+
+  it('keeps leading text before the first chord in a space run as plain text', () => {
+    expect(toLyricUnits({ text: 'a   b', chords: [{ column: 3, chord: 'C' }] })).toEqual([
+      { text: 'a' },
+      { text: '  ' },
+      { pieces: [{ chord: 'C', text: ' ' }] },
+      { text: 'b' },
     ]);
   });
 });

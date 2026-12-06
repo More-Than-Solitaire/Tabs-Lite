@@ -3,7 +3,7 @@ import { getFirestore } from 'firebase/firestore/lite';
 
 const apiKey = import.meta.env.VITE_FIREBASE_API_KEY;
 if (!apiKey) {
-  throw new Error('VITE_FIREBASE_API_KEY is not set. Copy web/.env.example to web/.env.local and fill it in.');
+  throw new Error('VITE_FIREBASE_API_KEY is not set (see web/.env).');
 }
 
 const app = initializeApp({

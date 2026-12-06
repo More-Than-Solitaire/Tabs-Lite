@@ -135,17 +135,63 @@ export function normalizeUrl(url: string): string {
   return SCHEME_PATTERN.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
+/** Text with an optional chord drawn above its start. */
+export interface LyricPiece {
+  chord?: string;
+  text: string;
+  /**
+   * Extra space (in characters) to add after the text so the next chord doesn't overlap this one.
+   * Only set when the chords are closer together than this chord is wide.
+   */
+  pad?: number;
+}
+
 /**
- * Lays out the chord row for a lyric line as alternating gaps and chords. A chord that would
- * overlap the previous one is pushed right, keeping one space between them.
+ * A unit the browser may wrap between. Plain text wraps normally. Pieces are kept together on one
+ * line (a word with chords inside it, or a chord over a run of spaces).
  */
-export function layoutChordRow(chords: PositionedChord[]): { gap: number; chord: string }[] {
-  const row: { gap: number; chord: string }[] = [];
-  let width = 0;
-  for (const { column, chord } of chords) {
-    const start = Math.max(column, width === 0 ? 0 : width + 1);
-    row.push({ gap: start - width, chord });
-    width = start + chord.length;
+export type LyricUnit = { text: string } | { pieces: LyricPiece[] };
+
+/**
+ * Splits a lyric line into wrappable units so that long lines can wrap on narrow screens while
+ * each chord stays above the character it belongs to.
+ */
+export function toLyricUnits(line: TabLine): LyricUnit[] {
+  // Space each chord needs before the next one starts: its name plus one blank.
+  const pads = line.chords.map(({ column, chord }, i) => {
+    const next = line.chords[i + 1];
+    return next ? Math.max(0, chord.length + 1 - (next.column - column)) : 0;
+  });
+
+  const units: LyricUnit[] = [];
+  let c = 0; // index of the next chord to place
+  for (const run of line.text.matchAll(/\s+|\S+/g)) {
+    const start = run.index;
+    const end = start + run[0].length;
+    const first = c;
+    while (c < line.chords.length && line.chords[c].column < end) c++;
+    const chordsInRun = line.chords.slice(first, c);
+
+    if (chordsInRun.length === 0) {
+      units.push({ text: run[0] });
+      continue;
+    }
+
+    const pieces: LyricPiece[] = [];
+    if (chordsInRun[0].column > start) pieces.push({ text: line.text.substring(start, chordsInRun[0].column) });
+    chordsInRun.forEach(({ column, chord }, i) => {
+      const next = i + 1 < chordsInRun.length ? chordsInRun[i + 1].column : end;
+      const pad = pads[first + i];
+      pieces.push(pad ? { chord, text: line.text.substring(column, next), pad } : { chord, text: line.text.substring(column, next) });
+    });
+
+    if (/\S/.test(run[0])) {
+      // A word: keep it whole so a chord in the middle of it can't be split off.
+      units.push({ pieces });
+    } else {
+      // Spaces: each chord is its own unit, so the line can still wrap between chords.
+      for (const piece of pieces) units.push(piece.chord ? { pieces: [piece] } : { text: piece.text });
+    }
   }
-  return row;
+  return units;
 }
