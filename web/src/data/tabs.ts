@@ -52,6 +52,11 @@ export async function fetchTab(tabId: string): Promise<Tab | null> {
 const MAX_IDS_PER_QUERY = 15;
 const tabCache = new Map<string, Tab>();
 
+/** Adds a tab to the page-lifetime cache, e.g. one this browser just created. */
+export function cacheTab(tab: Tab) {
+  tabCache.set(tab.id, tab);
+}
+
 /**
  * Fetches several tabs, in batches. Tabs that don't exist are left out. Results are cached for the
  * page's lifetime, since playlists ask for the same tabs again and again.
