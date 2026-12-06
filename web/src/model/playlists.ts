@@ -1,0 +1,236 @@
+/**
+ * Playlists as the web app stores them, and the app's playlist file format
+ * (`PlaylistFileExportType` / `SelfContainedPlaylist` in the Android app). Pure functions only, so
+ * they're unit tested directly.
+ */
+
+/** The sync ID the app uses for Favorites on every device (`PlaylistSync.FAVORITES_SYNC_ID`). */
+export const FAVORITES_ID = 'favorites';
+
+/** `Playlist.FAVORITES_PLAYLIST_ID` in the app's export files. */
+const FILE_FAVORITES_PLAYLIST_ID = -1;
+
+export interface PlaylistEntry {
+  tabId: string;
+  transpose: number;
+  /** Epoch milliseconds */
+  dateAdded: number;
+}
+
+export interface Playlist {
+  /** Same on every device in an account (`Playlist.syncId` in the app). Favorites is `favorites`. */
+  id: string;
+  title: string;
+  description: string;
+  dateCreated: number;
+  dateModified: number;
+  entries: PlaylistEntry[];
+}
+
+export interface PlaylistLibrary {
+  favorites: Playlist;
+  playlists: Playlist[];
+}
+
+export function emptyFavorites(): Playlist {
+  return { id: FAVORITES_ID, title: 'Favorites', description: '', dateCreated: 0, dateModified: 0, entries: [] };
+}
+
+export function emptyLibrary(): PlaylistLibrary {
+  return { favorites: emptyFavorites(), playlists: [] };
+}
+
+export function newPlaylistId(): string {
+  return crypto.randomUUID();
+}
+
+export function isFavorite(library: PlaylistLibrary, tabId: string): boolean {
+  return library.favorites.entries.some((e) => e.tabId === tabId);
+}
+
+/** Old exports used bare numeric UG IDs; current IDs carry the `7567-` prefix. */
+const UG_ID_PREFIX = '7567-';
+
+// ---- Library edits (return new objects; callers save them) ----
+
+export function getPlaylist(library: PlaylistLibrary, id: string): Playlist | undefined {
+  return id === FAVORITES_ID ? library.favorites : library.playlists.find((p) => p.id === id);
+}
+
+export function updatePlaylist(library: PlaylistLibrary, id: string, change: (p: Playlist) => Playlist): PlaylistLibrary {
+  if (id === FAVORITES_ID) return { ...library, favorites: change(library.favorites) };
+  return { ...library, playlists: library.playlists.map((p) => (p.id === id ? change(p) : p)) };
+}
+
+export function toggleFavorite(library: PlaylistLibrary, tabId: string, transpose: number, now = Date.now()): PlaylistLibrary {
+  return updatePlaylist(library, FAVORITES_ID, (p) =>
+    touch(
+      {
+        ...p,
+        entries: isFavorite(library, tabId)
+          ? p.entries.filter((e) => e.tabId !== tabId)
+          : [...p.entries, { tabId, transpose, dateAdded: now }],
+      },
+      now,
+    ),
+  );
+}
+
+export function createPlaylist(library: PlaylistLibrary, title: string, description = '', now = Date.now(), id = newPlaylistId()): [PlaylistLibrary, Playlist] {
+  const playlist: Playlist = { id, title: title.trim(), description: description.trim(), dateCreated: now, dateModified: now, entries: [] };
+  return [{ ...library, playlists: [...library.playlists, playlist] }, playlist];
+}
+
+export function deletePlaylist(library: PlaylistLibrary, id: string): PlaylistLibrary {
+  return { ...library, playlists: library.playlists.filter((p) => p.id !== id) };
+}
+
+export function appendEntry(playlist: Playlist, tabId: string, transpose: number, now = Date.now()): Playlist {
+  return touch({ ...playlist, entries: [...playlist.entries, { tabId, transpose, dateAdded: now }] }, now);
+}
+
+export function removeEntry(playlist: Playlist, index: number, now = Date.now()): Playlist {
+  return touch({ ...playlist, entries: playlist.entries.filter((_, i) => i !== index) }, now);
+}
+
+export function moveEntry(playlist: Playlist, from: number, to: number, now = Date.now()): Playlist {
+  if (to < 0 || to >= playlist.entries.length || from === to) return playlist;
+  const entries = [...playlist.entries];
+  const [moved] = entries.splice(from, 1);
+  entries.splice(to, 0, moved);
+  return touch({ ...playlist, entries }, now);
+}
+
+export function setEntryTranspose(playlist: Playlist, index: number, transpose: number, now = Date.now()): Playlist {
+  return touch({ ...playlist, entries: playlist.entries.map((e, i) => (i === index ? { ...e, transpose } : e)) }, now);
+}
+
+function touch(playlist: Playlist, now: number): Playlist {
+  return { ...playlist, dateModified: now };
+}
+
+// ---- App file format ----
+
+interface FileEntry {
+  tabId: string;
+  transpose: number;
+}
+
+interface FilePlaylist {
+  playlistId: number;
+  title: string;
+  description: string;
+  userCreated: boolean;
+  entries: FileEntry[];
+}
+
+export interface PlaylistFile {
+  playlists: FilePlaylist[];
+}
+
+/** Exports in the app's format, so the file imports on Android and back. */
+export function toPlaylistFile(library: PlaylistLibrary): PlaylistFile {
+  const toFile = (p: Playlist, playlistId: number, userCreated: boolean): FilePlaylist => ({
+    playlistId,
+    title: p.title,
+    description: p.description,
+    userCreated,
+    entries: p.entries.map((e) => ({ tabId: e.tabId, transpose: e.transpose })),
+  });
+  return {
+    playlists: [
+      toFile(library.favorites, FILE_FAVORITES_PLAYLIST_ID, false),
+      ...library.playlists.map((p, i) => toFile(p, i + 1, true)),
+    ],
+  };
+}
+
+/**
+ * Reads an app playlist file. Throws with a readable message if it isn't one. Numeric tab IDs from
+ * old exports get the `7567-` prefix, like the app's import does.
+ */
+export function parsePlaylistFile(text: string): PlaylistFile {
+  let root: unknown;
+  try {
+    root = JSON.parse(text);
+  } catch {
+    throw new Error("This file isn't a Tabs Lite playlist file (it isn't valid JSON).");
+  }
+  if (!isObject(root) || !Array.isArray(root.playlists)) {
+    throw new Error("This file isn't a Tabs Lite playlist file (no playlists found).");
+  }
+  const playlists = root.playlists.filter(isObject).map((p): FilePlaylist => {
+    const entries = (Array.isArray(p.entries) ? p.entries : []).filter(isObject).flatMap((e): FileEntry[] => {
+      const id = typeof e.tabId === 'number' ? String(e.tabId) : typeof e.tabId === 'string' ? e.tabId : '';
+      return id ? [{ tabId: id, transpose: typeof e.transpose === 'number' ? e.transpose : 0 }] : [];
+    });
+    // Same rule as the app: if no ID in the playlist looks new-style, they're all old UG IDs.
+    const compatibilityMode = !entries.some((e) => /[A-Za-z-]/.test(e.tabId));
+    return {
+      playlistId: typeof p.playlistId === 'number' ? p.playlistId : 0,
+      title: typeof p.title === 'string' ? p.title : '',
+      description: typeof p.description === 'string' ? p.description : '',
+      userCreated: p.userCreated !== false,
+      entries: compatibilityMode ? entries.map((e) => ({ ...e, tabId: UG_ID_PREFIX + e.tabId })) : entries,
+    };
+  });
+  return { playlists };
+}
+
+/**
+ * Adds a file's playlists to the library, like the app's import: Favorites entries are added
+ * unless already favorited, and every other playlist is added as a new playlist.
+ */
+export function importPlaylistFile(library: PlaylistLibrary, file: PlaylistFile, now = Date.now(), makeId = newPlaylistId): PlaylistLibrary {
+  let result = library;
+  for (const p of file.playlists) {
+    if (p.playlistId === FILE_FAVORITES_PLAYLIST_ID) {
+      result = updatePlaylist(result, FAVORITES_ID, (fav) => {
+        const existing = new Set(fav.entries.map((e) => e.tabId));
+        const added = p.entries.filter((e) => !existing.has(e.tabId)).map((e) => ({ ...e, dateAdded: now }));
+        return added.length ? { ...fav, entries: [...fav.entries, ...added], dateModified: now } : fav;
+      });
+    } else if (p.playlistId !== -2) {
+      // -2 is the app's Popular playlist, which it never exports on purpose
+      const playlist: Playlist = {
+        id: makeId(),
+        title: p.title || 'Imported playlist',
+        description: p.description,
+        dateCreated: now,
+        dateModified: now,
+        entries: p.entries.map((e) => ({ ...e, dateAdded: now })),
+      };
+      result = { ...result, playlists: [...result.playlists, playlist] };
+    }
+  }
+  return result;
+}
+
+/** Reads a stored library, tolerating missing or malformed fields. */
+export function parseLibrary(value: unknown): PlaylistLibrary {
+  if (!isObject(value)) return emptyLibrary();
+  const favorites = parsePlaylist(value.favorites) ?? emptyFavorites();
+  const playlists = Array.isArray(value.playlists) ? value.playlists.map(parsePlaylist).filter((p): p is Playlist => !!p) : [];
+  return { favorites: { ...favorites, id: FAVORITES_ID }, playlists: playlists.filter((p) => p.id !== FAVORITES_ID) };
+}
+
+function parsePlaylist(value: unknown): Playlist | null {
+  if (!isObject(value) || typeof value.id !== 'string') return null;
+  const entries = (Array.isArray(value.entries) ? value.entries : []).filter(isObject).flatMap((e): PlaylistEntry[] =>
+    typeof e.tabId === 'string'
+      ? [{ tabId: e.tabId, transpose: Number(e.transpose) || 0, dateAdded: Number(e.dateAdded) || 0 }]
+      : [],
+  );
+  return {
+    id: value.id,
+    title: typeof value.title === 'string' ? value.title : '',
+    description: typeof value.description === 'string' ? value.description : '',
+    dateCreated: Number(value.dateCreated) || 0,
+    dateModified: Number(value.dateModified) || 0,
+    entries,
+  };
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
