@@ -182,6 +182,18 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
    theme, Mono/Modern font, page-turner keys (ported from `PageTurnerKeys.kt`), flats, pinned
    chords, default chord instrument. Piano chord voicings are ported from `PianoChord.kt` with its
    tests.
+3b. Accounts and sync. *Done:* sign in with Google (popup) or an emailed link (`/sign-in/`,
+   which also hands app-requested links to the app by intent or QR code, like `docs/sign-in.md`),
+   Plus status from `entitlements/{uid}`, sign out, delete account (backend `deleteAccount`), and
+   playlist sync for Plus accounts using the app's `PlaylistSync` logic (ported with its tests,
+   same SHA-256 content hashes). Firestore Lite has no listeners, so sync runs on load, after
+   local edits, on focus and every minute. Page-turner keys are Plus-only, as in the app. Before
+   it works in production, the browser API key needs the Identity Toolkit and Token Service APIs
+   added (it's limited to Firestore now), and any new Hosting domain must be an authorized domain
+   in Firebase Auth.
+3c. Web payments. Stripe Checkout and the customer portal through backend callables, with a
+   webhook writing the `stripe` entitlement source. Hidden behind `VITE_STRIPE_ENABLED` until the
+   backend side is deployed and Stripe is set up.
 4. CI preview/live deploys and Sentry; update `CLAUDE.md` with a web section (commands, layout).
 5. Domain move for tabslite.com (separate PR, coordinated with App Links verification).
 6. Phase-2 items as wanted: search terms backfill, Top Tabs action, PWA, web create-tab.

@@ -3,6 +3,7 @@ import { fetchTab, type Tab } from '../data/tabs';
 import { normalizeTranspose, transposeContent } from '../model/chord';
 import { isTablatureLine, pageTurnerAction } from '../model/pageTurner';
 import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist } from '../model/playlists';
+import { useAccount } from '../account/account';
 import { updateLibrary, useLibrary } from '../store/library';
 import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { searchUrl } from './components/SearchBox';
@@ -114,7 +115,9 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
   );
 
   useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), () => setScrolling(false));
-  usePageTurner(prefs.pageTurnerMode, settings.fontSize, () => setScrolling((s) => !s));
+  // Page turner and foot pedal support is a Plus feature, like in the app.
+  const { isPlus } = useAccount();
+  usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', settings.fontSize, () => setScrolling((s) => !s));
 
   const share = async () => {
     const url = `${location.origin}/tab/${encodeURIComponent(tab.id)}`;
