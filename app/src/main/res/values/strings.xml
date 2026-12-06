@@ -102,6 +102,13 @@
     <string name="message_pdf_export_failed" translation_description="Error message shown when exporting a tab to a PDF file failed">Couldn\'t export to PDF. Please try again.</string>
     <string name="message_storage_full" translation_description="Error message shown instead of the app when the device has no free storage left, so the app can\'t open its offline database">Your device is out of storage. Free up some space, then try again.</string>
     <string name="message_playlist_import_delayed_internet_access" translation_description="Informational message shown when playlists have been imported but no internet connection is available to complete the download. The full operation will be completed the next time the app starts up while connected to the internet.">No internet connection. Playlist tabs have been added, but won\'t be downloaded until next time you restart the app with internet access.</string>
+    <string name="message_playlist_import_success" translation_description="Short confirmation shown after playlists and favorites were imported from a backup file">Playlists and favorites imported</string>
+    <string name="message_playlist_export_success" translation_description="Short confirmation shown after playlists and favorites were exported to a backup file">Playlists and favorites exported</string>
+    <string name="message_playlist_import_empty_file" translation_description="Error message shown when the file chosen for a playlist import is empty or couldn\'t be opened">The selected file is empty or couldn\'t be opened.</string>
+    <string name="message_playlist_import_not_a_backup" translation_description="Error message shown when the file chosen for a playlist import isn\'t a backup exported from Tabs Lite">The selected file isn\'t a Tabs Lite backup.</string>
+    <string name="message_playlist_import_unreadable" translation_description="Error message shown when the file chosen for a playlist import looks like a Tabs Lite backup but couldn\'t be read, most likely because it was exported by a newer version of the app">This backup couldn\'t be read. It may have been made by a newer version of Tabs Lite. Update the app and try again.</string>
+    <string name="message_playlist_import_nothing_found" translation_description="Error message shown when a playlist backup file was read but has no playlists or favorites in it">No playlists or favorites were found in this backup.</string>
+    <string name="message_playlist_import_partial_failure" translation_description="Error message shown when some or all of the playlists in a backup couldn\'t be imported">Some playlists couldn\'t be imported. Please report this to the developer.</string>
     <string name="message_search_no_internet" translation_description="Error message shown when a search is attempted with no internet connection">You\'re not connected to the internet.</string>
     <string name="message_search_timeout" translation_description="Error message shown when a search times out prior to completion">Timeout while waiting for search results.</string>
     <string name="message_search_unexpected_error" translation_description="Error message shown when a search fails with an unexpected problem">Unexpected error loading search results.</string>
@@ -276,5 +283,20 @@
     <string name="tuner_settings_a4" translation_description="Setting for the frequency of the note A4 that all other notes are tuned relative to">Reference pitch (A4)</string>
     <string name="tuner_settings_a4_reset" translation_description="Button that resets the reference pitch to the standard 440 Hz">Reset to 440 Hz</string>
     <string name="tuner_settings_haptics" translation_description="Setting to vibrate the phone when a string reaches the right pitch">Vibrate when in tune</string>
+    <string name="playlist_action_share" translation_description="Screen reader label of the button that shares a playlist with a link">Share playlist</string>
+    <string name="playlist_share_dialog_title" translation_description="Title of the dialog shown for a playlist that is already shared with a link">Shared playlist</string>
+    <string name="playlist_share_dialog_message" translation_description="Explains who can open a shared playlist link. Tabs Lite Plus is the name of the paid subscription.">Anyone with this link and Tabs Lite Plus can view this playlist and save a copy. The link shows your latest changes.</string>
+    <string name="playlist_action_send_link" translation_description="Button that opens the system share sheet to send a shared playlist's link">Send link</string>
+    <string name="playlist_action_stop_sharing" translation_description="Button that stops sharing a playlist, so its link stops working">Stop sharing</string>
+    <string name="shared_playlist_title" translation_description="Title of the screen showing a playlist someone shared, used until its own title is loaded">Shared playlist</string>
+    <string name="shared_playlist_needs_sign_in" translation_description="Shown when a shared playlist link is opened while signed out. Tabs Lite Plus is the name of the paid subscription.">Someone shared a playlist with you. Shared playlists open with Tabs Lite Plus: sign in to view it.</string>
+    <string name="shared_playlist_needs_plus" translation_description="Shown when a shared playlist link is opened by an account without the paid subscription. Tabs Lite Plus is the name of the paid subscription.">Someone shared a playlist with you. Viewing shared playlists is part of Tabs Lite Plus.</string>
+    <string name="shared_playlist_action_sign_in" translation_description="Button on a shared playlist link, shown while signed out, that opens the sign-in screen">Sign in</string>
+    <string name="shared_playlist_not_found" translation_description="Shown when a shared playlist link doesn't exist, for example because the owner stopped sharing it">This playlist isn\'t shared anymore, or the link is incorrect.</string>
+    <string name="shared_playlist_load_failed" translation_description="Shown when a shared playlist couldn't be loaded">Couldn\'t load this playlist. Check your internet connection and try again.</string>
+    <string name="shared_playlist_read_only" translation_description="Explains that a shared playlist can be viewed but not edited, and can be copied to the user's own playlists">This playlist is read-only. Save a copy to add it to your playlists.</string>
+    <string name="shared_playlist_action_save_copy" translation_description="Button that copies a shared playlist into the user's own playlists">Save a copy</string>
+    <string name="shared_playlist_empty" translation_description="Shown for a shared playlist with no songs in it">This playlist is empty.</string>
+    <string name="shared_playlist_unnamed_tab" translation_description="Shown in a shared playlist for a song whose name isn't known yet">Song name unavailable</string>
 
 </resources>

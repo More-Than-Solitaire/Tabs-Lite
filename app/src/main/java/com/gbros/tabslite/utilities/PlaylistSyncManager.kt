@@ -73,11 +73,13 @@ object PlaylistSyncManager {
         // be stale or incomplete, and reconciling against it could resurrect or drop playlists.
         val remote = remoteSnapshots(collection).dropWhile { snapshot -> snapshot.metadata.isFromCache }
         val localChanges = dataAccess.observePlaylistChanges().debounce(LOCAL_CHANGE_DEBOUNCE_MS)
-        combine(remote, localChanges) { snapshot, _ -> snapshot }
+        // shared playlists are republished after every sync, and whenever the account shares another one
+        combine(remote, localChanges, PlaylistShareManager.published) { snapshot, _, _ -> snapshot }
             .conflate()
             .collect { snapshot ->
                 try {
                     reconcile(dataAccess, collection, snapshot)
+                    PlaylistShareManager.republish(dataAccess)
                 } catch (ex: Exception) {
                     Log.w(TAG, "Playlist sync failed", ex)
                 }
@@ -196,6 +198,7 @@ object PlaylistSyncManager {
                 collection.document(action.syncId).set(tombstone).addOnFailureListener { ex ->
                     Log.w(TAG, "Couldn't delete synced playlist ${action.syncId}", ex)
                 }
+                PlaylistShareManager.deleteSharesOf(action.syncId)
                 dataAccess.deleteSyncState(action.syncId)
             }
             is Action.MarkSynced -> dataAccess.upsert(SyncState(action.syncId, action.hash))

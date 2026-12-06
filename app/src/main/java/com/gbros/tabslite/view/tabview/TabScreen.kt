@@ -57,8 +57,10 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import androidx.navigation.navDeepLink
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.AppDatabase
+import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -113,9 +115,10 @@ fun NavGraphBuilder.tabScreen(
 ) {
     composable(
         route = TAB_ROUTE_TEMPLATE.format("{$TAB_NAV_ARG}"),
-        arguments = listOf(navArgument(TAB_NAV_ARG) { type = NavType.StringType } )
+        arguments = listOf(navArgument(TAB_NAV_ARG) { type = NavType.StringType } ),
+        deepLinks = listOf(navDeepLink { uriPattern = TabLink.LINK_PATTERN })
     ) { navBackStackEntry ->
-        val id = navBackStackEntry.arguments!!.getString(TAB_NAV_ARG)
+        val id = navBackStackEntry.arguments!!.getString(TAB_NAV_ARG)?.let(TabLink::normalizeTabId)
         val db = AppDatabase.getInstance(LocalContext.current)
 
         // default the font size to whatever the user default font size is.  This respects system font settings.

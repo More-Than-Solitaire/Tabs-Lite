@@ -23,13 +23,28 @@ class TabMarkupTest {
     """.trimIndent()
 
     /**
-     * What the tab screen actually shows for some content: block text, block type and chord annotations.
+     * What the tab screen actually shows for some content, line by line: line text, whether it's in a `[tab]` block,
+     * and chord annotations (offsets relative to the line). Lines rather than blocks, since [TabMarkup.serialize]
+     * gives each lyric line its own `[tab]` block.
      */
     private fun rendered(content: String): List<Triple<String, Boolean, List<Pair<String, Int>>>> {
-        return TabContent(urlHandler = {}, content = content.replace("\r\n", "\n")).contentBlocks.map { block ->
-            val chords = block.content.getStringAnnotations("chord", 0, block.content.length).map { it.item to it.start }
-            Triple(block.content.text, block.tab, chords)
+        return TabContent(urlHandler = {}, content = content.replace("\r\n", "\n")).contentBlocks.flatMap { block ->
+            var lineStart = 0
+            block.content.text.split('\n').map { line ->
+                val chords = block.content.getStringAnnotations("chord", lineStart, lineStart + line.length)
+                    .filter { it.start >= lineStart }
+                    .map { it.item to it.start - lineStart }
+                lineStart += line.length + 1
+                Triple(line, block.tab, chords)
+            }
         }
+    }
+
+    /**
+     * The text and monospace flag of each block the tab screen shows
+     */
+    private fun monospaceBlocks(content: String): List<Pair<String, Boolean>> {
+        return TabContent(urlHandler = {}, content = content).contentBlocks.map { it.content.text to it.monospace }
     }
 
     private fun assertRoundTripRendersSame(content: String) {
@@ -94,6 +109,44 @@ class TabMarkupTest {
     fun sameOffsetChordsKeepOrder() {
         val doc = TabDocument(listOf(EditorBlock(true, listOf(ChordLine("x", listOf(PlacedChord(0, "C"), PlacedChord(0, "G")))))))
         assertEquals("[tab]{ch:C}{ch:G}x[/tab]", TabMarkup.serialize(doc))
+    }
+
+    @Test
+    fun lyricLinesGetTheirOwnTabBlock() {
+        val doc = TabMarkup.parse("[tab]{ch:Bb}Even if the {ch:F}sun refused to shine\n\nEven if we {ch:Gm}lived[/tab]")
+        assertEquals(
+            "[tab]{ch:Bb}Even if the {ch:F}sun refused to shine[/tab]\n[tab]Even if we {ch:Gm}lived[/tab]",
+            TabMarkup.serialize(doc)
+        )
+    }
+
+    @Test
+    fun chordLineStaysWithTheLyricsBelowIt() {
+        val content = "[tab]{ch:Bb}       {ch:F}\nEven if the sun refused to shine\nEven if we lived[/tab]"
+        val serialized = TabMarkup.serialize(TabMarkup.parse(content))
+        assertEquals(
+            "[tab]{ch:Bb}       {ch:F}\nEven if the sun refused to shine[/tab]\n[tab]Even if we lived[/tab]",
+            serialized
+        )
+        assertEquals(listOf(true, false), monospaceBlocks(serialized).map { it.second })
+    }
+
+    @Test
+    fun tablatureStaysInOneMonospaceBlock() {
+        val content = "[tab][Solo]\ne|-----0-----|\nB|---1---1---|\n\ne|-----3-----|\nB|-----3-----|\nlyrics {ch:C}after[/tab]"
+        val serialized = TabMarkup.serialize(TabMarkup.parse(content))
+        assertEquals(
+            "[tab][Solo][/tab]\n[tab]e|-----0-----|\nB|---1---1---|\n\ne|-----3-----|\nB|-----3-----|[/tab]\n[tab]lyrics {ch:C}after[/tab]",
+            serialized
+        )
+        assertEquals(
+            listOf(
+                "[Solo]" to false,
+                "e|-----0-----|\nB|---1---1---|\n\ne|-----3-----|\nB|-----3-----|" to true,
+                "lyrics after" to false,
+            ),
+            monospaceBlocks(serialized)
+        )
     }
 
     @Test

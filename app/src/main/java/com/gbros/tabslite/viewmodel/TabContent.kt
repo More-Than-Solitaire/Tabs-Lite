@@ -47,7 +47,8 @@ class TabContent(private val urlHandler: (String) -> Unit, content: String){
             val tabBlockContent = matchResult.groupValues[1].trim()
             if (tabBlockContent.isNotEmpty()) {
                 val tabBlock = buildContentBlock(tabBlockContent, chordsSet, inline = false)
-                contentBlocks.add(TabContentBlock(tabBlock, tab = true))
+                // several lines in one [tab] block (tablature, chord charts) only line up in a monospace font
+                contentBlocks.add(TabContentBlock(tabBlock, tab = true, monospace = tabBlock.text.contains('\n')))
             }
 
             lastIndex = matchResult.range.last + 1

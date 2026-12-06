@@ -2,6 +2,11 @@ package com.gbros.tabslite.view.playlists
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
@@ -11,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.LiveData
@@ -20,6 +26,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.playlist.IDataPlaylistEntry
 import com.gbros.tabslite.data.playlist.Playlist
@@ -36,6 +43,7 @@ fun NavController.navigateToPlaylistDetail(playlistId: Int) {
 
 fun NavGraphBuilder.playlistDetailScreen(
     onNavigateToTabByPlaylistEntryId: (Int) -> Unit,
+    onNavigateToPlus: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
     composable(
@@ -53,6 +61,10 @@ fun NavGraphBuilder.playlistDetailScreen(
             entryMoved = viewModel::reorderPlaylistEntry,
             entryRemoved = viewModel::entryRemoved,
             playlistDeleted = viewModel::playlistDeleted,
+            sharePlaylist = viewModel::share,
+            stopSharing = viewModel::stopSharing,
+            dismissShareError = viewModel::dismissShareError,
+            navigateToPlus = onNavigateToPlus,
             navigateToTabByPlaylistEntryId = onNavigateToTabByPlaylistEntryId,
             navigateBack = onNavigateBack
         )
@@ -67,11 +79,22 @@ fun PlaylistScreen(
     entryMoved: (fromIndex: Int, toIndex: Int) -> Unit,
     entryRemoved: (entry: IDataPlaylistEntry) -> Unit,
     playlistDeleted: () -> Unit,
+    sharePlaylist: (onShared: (link: String) -> Unit) -> Unit,
+    stopSharing: () -> Unit,
+    dismissShareError: () -> Unit,
+    navigateToPlus: () -> Unit,
     navigateToTabByPlaylistEntryId: (Int) -> Unit,
     navigateBack: () -> Unit
 ) {
     var deletePlaylistConfirmationDialogShowing by remember { mutableStateOf(false) }
+    var shareDialogShowing by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
+    val title = viewState.title.observeAsState("").value
+    val isPlus = viewState.isPlus.observeAsState(false).value
+    val shareLink = viewState.shareLink.observeAsState().value
+    val isUpdatingShare = viewState.isUpdatingShare.observeAsState(false).value
+    val shareError = viewState.shareError.observeAsState().value
 
     Column(
         modifier = Modifier
@@ -84,8 +107,20 @@ fun PlaylistScreen(
             navigateBack = navigateBack,
             deletePlaylist = {
                 deletePlaylistConfirmationDialogShowing = true
+            },
+            sharePlaylist = {
+                focusManager.clearFocus()  // saves an edited title or description first
+                when {
+                    !isPlus -> navigateToPlus()
+                    shareLink != null -> shareDialogShowing = true
+                    else -> sharePlaylist { link -> sendPlaylistLink(context, link, title) }
+                }
             }
         )
+
+        if (isUpdatingShare) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
 
         PlaylistSongList(
             songs = viewState.songs.observeAsState(listOf()).value,
@@ -105,6 +140,25 @@ fun PlaylistScreen(
         )
     }
 
+    if (shareDialogShowing && shareLink != null) {
+        SharePlaylistDialog(
+            link = shareLink,
+            isBusy = isUpdatingShare,
+            onSendLink = { shareDialogShowing = false; sendPlaylistLink(context, shareLink, title) },
+            onStopSharing = { shareDialogShowing = false; stopSharing() },
+            onDismiss = { shareDialogShowing = false },
+        )
+    }
+
+    if (shareError != null) {
+        AlertDialog(
+            onDismissRequest = dismissShareError,
+            title = { Text(stringResource(R.string.error)) },
+            text = { Text(shareError) },
+            confirmButton = { TextButton(onClick = dismissShareError) { Text(stringResource(R.string.generic_action_close)) } },
+        )
+    }
+
     BackHandler {
         navigateBack()
     }
@@ -118,7 +172,11 @@ private fun PlaylistViewPreview() {
         val playlistState = PlaylistViewStateForTest(
             title = MutableLiveData("Playlist title"),
             description = MutableLiveData("Playlist description"),
-            songs = MutableLiveData(createListOfTabWithPlaylistEntry(3))
+            songs = MutableLiveData(createListOfTabWithPlaylistEntry(3)),
+            isPlus = MutableLiveData(true),
+            shareLink = MutableLiveData(null),
+            isUpdatingShare = MutableLiveData(false),
+            shareError = MutableLiveData(null)
         )
 
         PlaylistScreen(
@@ -129,7 +187,11 @@ private fun PlaylistViewPreview() {
             entryMoved = {_, _ -> },
             entryRemoved = {},
             navigateBack = {},
-            playlistDeleted = {}
+            playlistDeleted = {},
+            sharePlaylist = {},
+            stopSharing = {},
+            dismissShareError = {},
+            navigateToPlus = {}
         )
     }
 }
@@ -137,7 +199,11 @@ private fun PlaylistViewPreview() {
 private class PlaylistViewStateForTest(
     override val title: LiveData<String>,
     override val description: LiveData<String>,
-    override val songs: LiveData<List<TabWithDataPlaylistEntry>>
+    override val songs: LiveData<List<TabWithDataPlaylistEntry>>,
+    override val isPlus: LiveData<Boolean>,
+    override val shareLink: LiveData<String?>,
+    override val isUpdatingShare: LiveData<Boolean>,
+    override val shareError: LiveData<String?>,
 ) : IPlaylistViewState
 
 private fun createListOfTabWithPlaylistEntry(size: Int): List<TabWithDataPlaylistEntry> {
