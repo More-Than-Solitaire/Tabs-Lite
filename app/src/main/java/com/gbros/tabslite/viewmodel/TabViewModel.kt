@@ -27,6 +27,8 @@ import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.chord.PianoChord
+import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.ITab
 import com.gbros.tabslite.data.tab.Tab
@@ -495,7 +497,7 @@ class TabViewModel
     override val pinnedChordVariations: LiveData<List<ChordVariation>> = tabContent
         .map{c -> c.chords.toList() }
         .combine(chordInstrument) { chords, instrument ->
-            if (chords != null && instrument != null) {
+            if (chords != null && instrument != null && instrument != Instrument.Piano) {
                 CoroutineScope(Dispatchers.IO).launch {
                     // anytime chords or instrument are updated, download the new chords
                     Chord.ensureAllChordsDownloaded(chords, instrument, dataAccess)
@@ -505,8 +507,13 @@ class TabViewModel
         }
         .switchMap { (chords, instrument) ->
             if (chords == null || instrument == null) null
+            else if (instrument == Instrument.Piano) MutableLiveData(emptyList())  // piano uses pinnedPianoChords
             else dataAccess.getFirstChordVariations(chords, instrument)
         }
+
+    override val pinnedPianoChords: LiveData<List<PianoChordVoicing>> = tabContent.map { c ->
+        c.chords.mapNotNull { chord -> PianoChord.voicings(chord)?.firstOrNull() }
+    }
     
     private val _state: MutableLiveData<LoadingState> = MutableLiveData(LoadingState.Loading)
     override val state: LiveData<LoadingState> = transposedContentString.combine(_state) { c, _ ->
@@ -543,8 +550,8 @@ class TabViewModel
      * A list of chord fingerings to be displayed in the chord details section
      */
     override val chordDetailsVariations: LiveData<List<ChordVariation>> = currentChordInstrumentCombo.switchMap { (chord, instrument) ->
-        if (chord == null || instrument == null) {
-            MutableLiveData(listOf())
+        if (chord == null || instrument == null || instrument == Instrument.Piano) {
+            MutableLiveData(listOf())  // piano uses chordDetailsPianoVoicings
         } else {
             CoroutineScope(Dispatchers.IO).launch {
                 // double check that the chord is downloaded
@@ -552,6 +559,13 @@ class TabViewModel
             }
             dataAccess.chordVariations(chord, instrument)
         }
+    }
+
+    /**
+     * Piano voicings for the chord in the chord details section, generated from the chord name
+     */
+    override val chordDetailsPianoVoicings: LiveData<List<PianoChordVoicing>> = currentChordToDisplay.map { chord ->
+        PianoChord.voicings(chord).orEmpty()
     }
 
     /**

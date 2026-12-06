@@ -7,6 +7,7 @@ import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.ITab
 import com.gbros.tabslite.data.tab.TabContentBlock
@@ -118,6 +119,12 @@ interface ITabViewState {
      */
     val chordDetailsVariations: LiveData<List<ChordVariation>>
 
+    /**
+     * The piano voicings (root position and inversions) for the chord in the chord details section.
+     * Empty if the chord name couldn't be understood.
+     */
+    val chordDetailsPianoVoicings: LiveData<List<PianoChordVoicing>>
+
     val shareUrl: LiveData<String>
 
     fun getShareTitle(context: Context): LiveData<String>
@@ -147,6 +154,11 @@ interface ITabViewState {
      * Map of chord names to their first chord variation for pinned display
      */
     val pinnedChordVariations: LiveData<List<ChordVariation>>
+
+    /**
+     * The root position piano voicing of each chord in the tab, for pinned display when piano is selected
+     */
+    val pinnedPianoChords: LiveData<List<PianoChordVoicing>>
 
     /**
      * The user's selected font style preference for viewing tabs

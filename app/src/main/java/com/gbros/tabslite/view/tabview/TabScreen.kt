@@ -63,6 +63,7 @@ import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.ITab
 import com.gbros.tabslite.data.tab.Tab
@@ -444,6 +445,7 @@ fun TabScreen(
 
                 PinnedChords(
                     chords = chordVariations,
+                    pianoChords = viewState.pinnedPianoChords.observeAsState(emptyList()).value,
                     instrument = instrument,
                     onChordClick = onTextClick
                 )
@@ -511,6 +513,7 @@ fun TabScreen(
         ChordModalBottomSheet(
             title = viewState.chordDetailsTitle.observeAsState("").value,
             chordVariations = viewState.chordDetailsVariations.observeAsState(emptyList()).value,
+            pianoVoicings = viewState.chordDetailsPianoVoicings.observeAsState(emptyList()).value,
             instrument = viewState.chordInstrument.observeAsState(Instrument.Guitar).value,
             useFlats = viewState.useFlats.observeAsState(false).value,
             loadingState = viewState.chordDetailsState.observeAsState(LoadingState.Loading).value,
@@ -589,6 +592,7 @@ private fun TabViewPreview() {
         override val chordDetailsTitle: LiveData<String>,
         override val chordDetailsState: LiveData<LoadingState>,
         override val chordDetailsVariations: LiveData<List<ChordVariation>>,
+        override val chordDetailsPianoVoicings: LiveData<List<PianoChordVoicing>>,
         override val shareUrl: LiveData<String>,
         override val allPlaylists: LiveData<List<Playlist>>,
         override val artist: LiveData<String>,
@@ -600,6 +604,7 @@ private fun TabViewPreview() {
         override val useFlats: LiveData<Boolean>,
         override val chordsPinned: LiveData<Boolean>,
         override val pinnedChordVariations: LiveData<List<ChordVariation>>,
+        override val pinnedPianoChords: LiveData<List<PianoChordVoicing>>,
         override val fontStylePreference: LiveData<FontStyle>,
         override val userMessage: LiveData<UserMessage?>,
         override val pageTurnerMode: LiveData<PageTurnerMode>
@@ -629,6 +634,7 @@ private fun TabViewPreview() {
             chordDetailsTitle = MutableLiveData("A#m"),
             chordDetailsState = MutableLiveData(LoadingState.Loading),
             chordDetailsVariations = MutableLiveData(listOf()),
+            chordDetailsPianoVoicings = MutableLiveData(listOf()),
             shareUrl = MutableLiveData("https://tabslite.com/tab/1234"),
             allPlaylists = MutableLiveData(listOf()),
             artist = MutableLiveData("Artist Name"),
@@ -640,6 +646,7 @@ private fun TabViewPreview() {
             useFlats = MutableLiveData(false),
             chordsPinned = MutableLiveData(true),
             pinnedChordVariations = MutableLiveData(emptyList()),
+            pinnedPianoChords = MutableLiveData(emptyList()),
             fontStylePreference = MutableLiveData(FontStyle.Modern),
             userMessage = MutableLiveData(null),
             pageTurnerMode = MutableLiveData(PageTurnerMode.Autoscroll)
