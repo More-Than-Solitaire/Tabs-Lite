@@ -1,20 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fetchTab, type Tab } from '../data/tabs';
 import { normalizeTranspose, transposeContent } from '../model/chord';
-import { isTablatureLine, pageTurnerAction } from '../model/pageTurner';
+import { pageTurnerAction } from '../model/pageTurner';
 import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist } from '../model/playlists';
 import { useAccount } from '../account/account';
 import { updateLibrary, useLibrary } from '../store/library';
 import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { searchUrl } from './components/SearchBox';
-import {
-  parseTabContent,
-  toLyricUnits,
-  type ContentBlock,
-  type InlinePart,
-  type LyricUnit,
-  type TabLine,
-} from '../model/tabContent';
+import { parseTabContent } from '../model/tabContent';
 import {
   loadPreferences,
   loadTabSettings,
@@ -24,6 +17,8 @@ import {
   type TabSettings,
 } from '../store/settings';
 import { ChordDialog } from './components/ChordDialog';
+import { TabContentBlocks } from './components/TabContentBlocks';
+import { createTabUrl } from './CreateTabPage';
 
 type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error'; message: string } | { kind: 'loaded'; tab: Tab };
 
@@ -179,6 +174,11 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         <button type="button" onClick={share}>
           Share
         </button>
+        {tab.songId && (
+          <a class="button" href={createTabUrl(tab.songId, tab.id)} title="Submit a new version of this song, starting from this tab">
+            Edit tab
+          </a>
+        )}
         {shareMessage && <span class="status">{shareMessage}</span>}
       </div>
 
@@ -267,9 +267,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
       )}
 
       <div class="tab-content" style={{ fontSize: `${settings.fontSize}px` }}>
-        {parsed.blocks.map((block, i) => (
-          <Block key={i} block={block} onChord={setOpenChord} />
-        ))}
+        <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} />
       </div>
 
       {playlist && context && entry && <PlaylistNavigation playlistId={context.playlistId} index={context.index} />}
@@ -376,75 +374,4 @@ function useAutoscroll(active: boolean, speed: number, onEnd: () => void) {
       wakeLock?.release().catch(() => {});
     };
   }, [active]);
-}
-
-function Block({ block, onChord }: { block: ContentBlock; onChord: (chord: string) => void }) {
-  if (block.tab) {
-    return (
-      <div class="block tab-block">
-        {block.lines.map((line, i) => (
-          <LyricLine key={i} line={line} onChord={onChord} />
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div class="block inline-block">
-      {block.lines.map((parts, i) => (
-        <div key={i} class={parts.some((p) => p.kind === 'text' && isTablatureLine(p.text)) ? 'line tablature' : 'line'}>
-          {parts.length ? parts.map((part, j) => <Part key={j} part={part} onChord={onChord} />) : ' '}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function LyricLine({ line, onChord }: { line: TabLine; onChord: (chord: string) => void }) {
-  const units = useMemo(() => toLyricUnits(line), [line]);
-  return (
-    <div class={`line lyric-line${line.chords.length ? ' has-chords' : ''}${isTablatureLine(line.text) ? ' tablature' : ''}`}>
-      {units.length ? units.map((unit, i) => <Unit key={i} unit={unit} onChord={onChord} />) : ' '}
-    </div>
-  );
-}
-
-function Unit({ unit, onChord }: { unit: LyricUnit; onChord: (chord: string) => void }) {
-  if ('text' in unit) return <>{unit.text}</>;
-  return (
-    <span class="word">
-      {unit.pieces.map((piece, i) =>
-        piece.chord ? (
-          <span key={i} class="anchor" style={piece.pad ? { paddingRight: `${piece.pad}ch` } : undefined}>
-            <ChordButton chord={piece.chord} onChord={onChord} />
-            {piece.text}
-          </span>
-        ) : (
-          <span key={i}>{piece.text}</span>
-        ),
-      )}
-    </span>
-  );
-}
-
-function Part({ part, onChord }: { part: InlinePart; onChord: (chord: string) => void }) {
-  switch (part.kind) {
-    case 'text':
-      return <>{part.text}</>;
-    case 'link':
-      return (
-        <a href={part.href} target="_blank" rel="noopener noreferrer">
-          {part.text}
-        </a>
-      );
-    case 'chord':
-      return <ChordButton chord={part.chord} onChord={onChord} inline />;
-  }
-}
-
-function ChordButton({ chord, onChord, inline }: { chord: string; onChord: (chord: string) => void; inline?: boolean }) {
-  return (
-    <button type="button" class={inline ? 'chord inline-chord' : 'chord'} onClick={() => onChord(chord)}>
-      {chord}
-    </button>
-  );
 }

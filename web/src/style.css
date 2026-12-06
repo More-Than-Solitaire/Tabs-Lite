@@ -718,3 +718,159 @@ button.danger {
   width: min(16rem, 70vw);
   margin: 0.5rem 0 1rem;
 }
+
+/* Create song / tab */
+
+.create-song-link {
+  margin-top: 1.5rem;
+  color: var(--muted);
+}
+
+.create-song form {
+  max-width: 32rem;
+}
+
+fieldset.card {
+  min-width: 0;
+}
+
+fieldset.card legend {
+  font-weight: 600;
+  padding: 0 0.25rem;
+}
+
+.create-tab fieldset.card > .segmented {
+  margin-bottom: 0.75rem;
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.field-row label {
+  flex: 1 1 9rem;
+}
+
+.notice {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--chord);
+  background: var(--bg);
+}
+
+.notice p {
+  margin: 0 0 0.5rem;
+}
+
+.chord-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.markup-input {
+  width: 100%;
+  font-family: var(--mono);
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.visual-editor .hint {
+  margin-top: 0;
+}
+
+.ch-probe {
+  position: absolute;
+  visibility: hidden;
+  font-family: var(--mono);
+  font-size: 1rem;
+  white-space: pre;
+}
+
+.editor-lines {
+  font-family: var(--mono);
+  font-size: 1rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.editor-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+  padding: 0 0.25rem 0 0.5rem;
+}
+
+.editor-line-main {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.editor-line > .icon-button {
+  color: var(--muted);
+  opacity: 0.5;
+}
+
+.editor-line:focus-within > .icon-button,
+.editor-line:hover > .icon-button {
+  opacity: 1;
+}
+
+/* The strip above a line where chords sit; clicking it adds a chord at that column. */
+.chord-row {
+  position: relative;
+  min-width: 100%;
+  height: 1.5em;
+  cursor: copy;
+}
+
+.chord-row:hover {
+  background: var(--surface);
+}
+
+.chord-chip {
+  position: absolute;
+  top: 0;
+  line-height: 1.5em;
+  white-space: pre;
+  cursor: pointer;
+}
+
+.line-input {
+  display: block;
+  min-width: 100%;
+  font: inherit;
+  color: var(--fg);
+  background: none;
+  border: none;
+  border-bottom: 1px dashed var(--border);
+  border-radius: 0;
+  padding: 0;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.line-input:focus {
+  outline: none;
+  border-bottom: 1px solid var(--chord);
+}
+
+.line-input.section-header {
+  font-weight: 700;
+}
+
+.line-input.raw {
+  color: var(--muted);
+}
+
+.editor-toolbar {
+  margin-top: 0.5rem;
+}
+
+.tab-content.preview {
+  margin-top: 0;
+}

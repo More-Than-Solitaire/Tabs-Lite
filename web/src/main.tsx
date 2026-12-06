@@ -6,6 +6,9 @@ import { FAVORITES_ID } from './model/playlists';
 import { interceptLinks, useLocation } from './router';
 import { applyTheme } from './store/settings';
 import { AccountPage } from './views/AccountPage';
+import { CreateSongPage } from './views/CreateSongPage';
+import { CreateStartPage } from './views/CreateStartPage';
+import { CreateTabPage } from './views/CreateTabPage';
 import { HomePage } from './views/HomePage';
 import { PlaylistPage } from './views/PlaylistPage';
 import { PlaylistsPage } from './views/PlaylistsPage';
@@ -39,6 +42,14 @@ function App({ url }: { url: URL }) {
   if (/^\/account\/?$/.test(path)) return <AccountPage />;
   if (/^\/sign-in\/?$/.test(path)) return <SignInPage />;
   if (/^\/search\/?$/.test(path)) return <SearchPage query={url.searchParams.get('q') ?? ''} />;
+
+  if (/^\/create\/?$/.test(path)) return <CreateStartPage query={url.searchParams.get('q') ?? ''} />;
+  if (/^\/create\/song\/?$/.test(path)) return <CreateSongPage initialName={url.searchParams.get('name') ?? ''} />;
+  const createTabSong = /^\/create\/tab\/?$/.test(path) && url.searchParams.get('song');
+  if (createTabSong) {
+    const from = url.searchParams.get('from') ?? undefined;
+    return <CreateTabPage key={`${createTabSong}/${from}`} songId={createTabSong} fromTabId={from} />;
+  }
 
   return <HomePage />;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { fetchSong, fetchSongVersions, type Song } from '../data/songs';
 import type { Tab } from '../data/tabs';
+import { createTabUrl } from './CreateTabPage';
 import { SearchBox, searchUrl } from './components/SearchBox';
 
 type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'loaded'; song: Song | null; versions: Tab[] };
@@ -61,6 +62,13 @@ export function SongPage({ songId }: { songId: string }) {
           </p>
         )}
       </header>
+      {state.song && (
+        <div class="tab-actions">
+          <a class="button" href={createTabUrl(songId)}>
+            + Add a version
+          </a>
+        </div>
+      )}
       {groups.length === 0 && <p class="status">No versions are available for this song yet.</p>}
       {groups.map(([type, tabs]) => (
         <section key={type} class="version-group">
