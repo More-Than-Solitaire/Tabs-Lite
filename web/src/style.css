@@ -1100,3 +1100,7 @@ fieldset.card legend {
 .tab-content.preview {
   margin-top: 0;
 }
+
+.share-link {
+  width: 100%;
+}

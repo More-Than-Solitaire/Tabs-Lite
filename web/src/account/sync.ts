@@ -4,6 +4,7 @@ import { FAVORITES_ID, type Playlist, type PlaylistLibrary } from '../model/play
 import { contentHash, contentOf, plan, TOP_TABS_SYNC_ID, type Action, type Content, type LocalPlaylist, type RemotePlaylist } from '../model/playlistSync';
 import { getLibrary, subscribeLibrary, updateLibrary } from '../store/library';
 import { getAccount, subscribeAccount } from './account';
+import { deleteSharesOf, republish } from './sharing';
 
 /**
  * Keeps this browser's Favorites and playlists in sync with a signed-in Plus account
@@ -85,12 +86,14 @@ async function syncOnce(uid: string) {
     const actions = plan(toLocal(getLibrary()), remote, state.hashes);
 
     const writes: Promise<unknown>[] = [];
+    const deletions: string[] = [];
     let library = getLibrary();
     for (const action of actions) {
       library = applyLocally(library, action);
       const write = remoteWrite(action);
       if (write) writes.push(setDoc(doc(playlists, action.syncId), write));
       updateHashes(state, action);
+      if (action.kind === 'deleteLocal' || action.kind === 'uploadDeletion') deletions.push(action.syncId);
     }
     if (library !== getLibrary()) {
       applyingRemote = true;
@@ -104,6 +107,13 @@ async function syncOnce(uid: string) {
     state.lastSynced = Date.now();
     saveState(state);
     setStatus({ kind: 'synced', at: state.lastSynced });
+    // shared snapshots follow the playlists: deleted ones are unshared, edited ones republished
+    try {
+      for (const syncId of deletions) await deleteSharesOf(syncId);
+      await republish();
+    } catch (e) {
+      console.warn("Couldn't update shared playlists", e);
+    }
   } catch (e) {
     console.warn('Playlist sync failed', e);
     const code = (e as { code?: string })?.code;
