@@ -1,13 +1,17 @@
 import { render } from 'preact';
 import './style.css';
+import { initAccount } from './account/account';
+import { startSync } from './account/sync';
 import { FAVORITES_ID } from './model/playlists';
 import { interceptLinks, useLocation } from './router';
 import { applyTheme } from './store/settings';
+import { AccountPage } from './views/AccountPage';
 import { HomePage } from './views/HomePage';
 import { PlaylistPage } from './views/PlaylistPage';
 import { PlaylistsPage } from './views/PlaylistsPage';
 import { SearchPage } from './views/SearchPage';
 import { SettingsPage } from './views/SettingsPage';
+import { SignInPage } from './views/SignInPage';
 import { SongPage } from './views/SongPage';
 import { TabPage } from './views/TabPage';
 import { AppBanner } from './views/components/AppBanner';
@@ -32,6 +36,8 @@ function App({ url }: { url: URL }) {
   if (/^\/favorites\/?$/.test(path)) return <PlaylistPage key={FAVORITES_ID} playlistId={FAVORITES_ID} />;
   if (/^\/playlists\/?$/.test(path)) return <PlaylistsPage />;
   if (/^\/settings\/?$/.test(path)) return <SettingsPage />;
+  if (/^\/account\/?$/.test(path)) return <AccountPage />;
+  if (/^\/sign-in\/?$/.test(path)) return <SignInPage />;
   if (/^\/search\/?$/.test(path)) return <SearchPage query={url.searchParams.get('q') ?? ''} />;
 
   return <HomePage />;
@@ -42,6 +48,7 @@ const NAV: [string, string][] = [
   ['/favorites', 'Favorites'],
   ['/playlists', 'Playlists'],
   ['/settings', 'Settings'],
+  ['/account', 'Account'],
 ];
 
 function Header({ path }: { path: string }) {
@@ -80,5 +87,7 @@ function Root() {
 }
 
 applyTheme();
+initAccount();
+startSync();
 interceptLinks();
 render(<Root />, document.getElementById('root')!);

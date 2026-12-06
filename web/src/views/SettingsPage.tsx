@@ -39,7 +39,10 @@ export function SettingsPage() {
       </fieldset>
       <fieldset>
         <legend>Page turner and keyboard</legend>
-        <p class="hint">What Page Down, Space and the arrow keys do in a tab. Most Bluetooth page-turner pedals send these keys.</p>
+        <p class="hint">
+          What Page Down, Space and the arrow keys do in a tab. Most Bluetooth page-turner pedals send these keys. A{' '}
+          <a href="/account">Tabs Lite Plus</a> feature.
+        </p>
         <Choice
           name="pageTurner"
           value={prefs.pageTurnerMode}
