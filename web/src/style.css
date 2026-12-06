@@ -943,6 +943,7 @@ button.danger {
 .custom-strings .string-note {
   min-width: 4.5rem;
   font-family: var(--mono);
+}
 
 /* Create song / tab */
 
