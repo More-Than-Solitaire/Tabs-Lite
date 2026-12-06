@@ -12,6 +12,11 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 
+/**
+ * Ignores fields this version doesn't know about, so a backup from a newer version that only adds fields still imports
+ */
+private val lenientJson = Json { ignoreUnknownKeys = true }
+
 @Serializable
 data class PlaylistFileExportType(val playlists: List<SelfContainedPlaylist>) {
     constructor(rootElement: JsonElement) : this(mutableListOf()) {
@@ -73,7 +78,7 @@ data class PlaylistFileExportType(val playlists: List<SelfContainedPlaylist>) {
         }
 
         // deserialize the new playlists array into SelfContainedPlaylist objects
-        val newPlaylists = Json.decodeFromJsonElement(
+        val newPlaylists = lenientJson.decodeFromJsonElement(
             element = newRootObject,
             deserializer = serializer()
         )
