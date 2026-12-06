@@ -3,7 +3,7 @@
     <string name="app_name" translatable="false">Tabs Lite</string>
 
     <!-- Translatable resources -->
-    <string name="app_about" translation_description="A brief description of the app, for use in the About dialog." tools:ignore="TypographyOther">TabsLite is a free, open source guitar tablature app with over a million songs available using existing popular tabs databases. It\'s built for speed and simplicity. The core app is free with no ads, and Tabs Lite Plus is an optional subscription for playlist sync, shared playlists and page turner support. Managed by More Than Solitaire, Inc, a 501(c)(3) nonprofit dedicated to software learning.</string>
+    <string name="app_about" translation_description="A one-line credit shown in small text at the bottom of the About dialog. Keep it short." tools:ignore="TypographyOther">Free and open source, from More Than Solitaire, Inc, a 501(c)(3) nonprofit.</string>
     <string name="app_action_export_playlists" translation_description="The button text to export playlists">Export favorites and playlists</string>
     <string name="app_action_import_playlists" translation_description="The button text to export playlists">Import favorites and playlists</string>
     <string name="app_action_leave_review" translation_description="The button text to leave a review">Leave review</string>
