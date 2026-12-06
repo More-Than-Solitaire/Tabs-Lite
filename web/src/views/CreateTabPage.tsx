@@ -1,0 +1,348 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { createTab, fetchSongInfo } from '../data/create';
+import { fetchTab } from '../data/tabs';
+import {
+  DIFFICULTIES,
+  MAX_CAPO,
+  MAX_DESCRIPTION_LENGTH,
+  STANDARD_TUNING,
+  TUNINGS,
+  tuningFromString,
+  validateNewTab,
+  type Difficulty,
+  type SongInfo,
+} from '../model/newTab';
+import { isFavorite, toggleFavorite } from '../model/playlists';
+import { parseTabContent } from '../model/tabContent';
+import { emptyDocument, usedChords, type EditorMode, type TabDocument } from '../model/tabDocument';
+import { insertChordTag, parseMarkup, serializeMarkup } from '../model/tabMarkup';
+import { navigate } from '../router';
+import { updateLibrary } from '../store/library';
+import { loadPreferences, savePreferences, type Preferences } from '../store/settings';
+import { ChordDialog } from './components/ChordDialog';
+import { Modal } from './components/Modal';
+import { TabContentBlocks } from './components/TabContentBlocks';
+import { ChordPicker, VisualTabEditor } from './components/VisualTabEditor';
+
+/** `/create/tab?song=<songId>`, optionally starting from an existing tab's content (`&from=<tabId>`). */
+export function createTabUrl(songId: string, fromTabId?: string): string {
+  const params = new URLSearchParams({ song: songId });
+  if (fromTabId) params.set('from', fromTabId);
+  return `/create/tab?${params}`;
+}
+
+type SongState = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'loaded'; song: SongInfo };
+
+type Submission = { kind: 'idle' } | { kind: 'submitting' } | { kind: 'error'; message: string } | { kind: 'done'; tabId: string };
+
+/** The markup string is the source of truth; the visual editor's document writes back to it on every edit. */
+interface Editor {
+  mode: EditorMode;
+  content: string;
+  document: TabDocument;
+}
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Write a new version of a song (the app's Create Tab Content screen). */
+export function CreateTabPage({ songId, fromTabId }: { songId: string; fromTabId?: string }) {
+  const [songState, setSongState] = useState<SongState>({ kind: 'loading' });
+  const [editor, setEditor] = useState<Editor>({ mode: 'visual', content: '', document: emptyDocument() });
+  const [versionDescription, setVersionDescription] = useState('');
+  const [difficulty, setDifficulty] = useState<Difficulty | ''>('');
+  const [tuning, setTuning] = useState(STANDARD_TUNING);
+  const [capo, setCapo] = useState(0);
+  const [prefillError, setPrefillError] = useState('');
+  const [submission, setSubmission] = useState<Submission>({ kind: 'idle' });
+
+  useEffect(() => {
+    document.title = 'Create tab · Tabs Lite';
+    let cancelled = false;
+    fetchSongInfo(songId).then(
+      (song) => !cancelled && setSongState(song ? { kind: 'loaded', song } : { kind: 'notFound' }),
+      (e) => {
+        console.error(e);
+        if (!cancelled) setSongState({ kind: 'error' });
+      },
+    );
+    if (fromTabId) {
+      fetchTab(fromTabId).then(
+        (tab) => {
+          if (cancelled) return;
+          if (!tab) {
+            setPrefillError('That tab wasn’t found.');
+            return;
+          }
+          setEditor((e) => ({ ...e, content: tab.content, document: parseMarkup(tab.content) }));
+          setCapo(Math.min(MAX_CAPO, Math.max(0, Math.trunc(tab.capo))));
+          setTuning(tuningFromString(tab.tuning) ?? STANDARD_TUNING);
+        },
+        (e) => {
+          console.error(e);
+          if (!cancelled) setPrefillError(String(e?.message ?? e));
+        },
+      );
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [songId, fromTabId]);
+
+  // Warn before leaving the page (reload, close) with unsaved work.
+  const dirty = editor.content !== '' && submission.kind !== 'done';
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const song = songState.kind === 'loaded' ? songState.song : null;
+  const fields = { content: editor.content, versionDescription, difficulty, tuning, capo };
+  const problem = validateNewTab(fields, song);
+
+  const editDocument = (edit: (d: TabDocument) => TabDocument) =>
+    setEditor((e) => {
+      const document = edit(e.document);
+      return { ...e, document, content: serializeMarkup(document) };
+    });
+
+  const setMode = (mode: EditorMode) =>
+    // switching to the visual editor re-reads the markup, which may have been edited by hand
+    setEditor((e) => (mode === 'visual' && e.mode !== 'visual' ? { ...e, mode, document: parseMarkup(e.content) } : { ...e, mode }));
+
+  const submit = async () => {
+    if (problem || submission.kind === 'submitting') return;
+    setSubmission({ kind: 'submitting' });
+    try {
+      const tab = await createTab(songId, fields);
+      // Like the app: pending tabs don't show up in search, so keep the new one in Favorites.
+      updateLibrary((lib) => (isFavorite(lib, tab.id) ? lib : toggleFavorite(lib, tab.id, 0)));
+      setSubmission({ kind: 'done', tabId: tab.id });
+    } catch (e) {
+      console.error('Error submitting tab', e);
+      setSubmission({ kind: 'error', message: (e as Error)?.message ?? String(e) });
+    }
+  };
+
+  if (songState.kind === 'loading') return <p class="status">Loading…</p>;
+  if (songState.kind === 'notFound') return <p class="status">This song wasn’t found.</p>;
+  if (songState.kind === 'error') return <p class="status error">Couldn’t load this song. Check your connection and try again.</p>;
+
+  // Tunings the rules accept but the picker doesn't list (prefilled from an existing tab) stay selectable.
+  const tuningOptions = TUNINGS.some((t) => t.value === tuning) ? TUNINGS : [...TUNINGS, { value: tuning, label: tuning }];
+
+  return (
+    <section class="create-tab">
+      <header class="tab-header">
+        <h1>{fromTabId ? 'New version' : 'Create tab'}</h1>
+        <p class="artist">
+          <a href={`/song/${encodeURIComponent(songId)}`}>{songState.song.songName}</a> by {songState.song.artistName}
+        </p>
+      </header>
+
+      {prefillError && <p class="status error">Couldn’t prefill the tab. {prefillError}</p>}
+
+      {/* Not a <form>: the chord pickers are forms, and their submit events would bubble up to it. */}
+      <div>
+        <fieldset class="card stack">
+          <legend>Details</legend>
+          <label>
+            Version description
+            <textarea
+              rows={2}
+              value={versionDescription}
+              maxLength={MAX_DESCRIPTION_LENGTH}
+              placeholder="Optional: what's different about this version"
+              onInput={(e) => setVersionDescription(e.currentTarget.value)}
+            />
+          </label>
+          <div class="field-row">
+            <label>
+              Difficulty
+              <select required value={difficulty} onChange={(e) => setDifficulty(e.currentTarget.value as Difficulty | '')}>
+                <option value="" disabled>
+                  Choose…
+                </option>
+                {DIFFICULTIES.map((d) => (
+                  <option key={d} value={d}>
+                    {capitalize(d)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Tuning
+              <select value={tuning} onChange={(e) => setTuning(e.currentTarget.value)}>
+                {tuningOptions.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label === t.value ? t.label : `${t.label} (${t.value})`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Capo
+              <input
+                type="number"
+                min={0}
+                max={MAX_CAPO}
+                step={1}
+                value={capo}
+                onInput={(e) => setCapo(Number.parseInt(e.currentTarget.value, 10) || 0)}
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="card">
+          <legend>Content</legend>
+          <div class="segmented" role="group" aria-label="Editor">
+            <button type="button" aria-pressed={editor.mode === 'visual'} onClick={() => setMode('visual')}>
+              Visual
+            </button>
+            <button type="button" aria-pressed={editor.mode === 'markup'} onClick={() => setMode('markup')}>
+              Markup
+            </button>
+          </div>
+          {editor.mode === 'visual' ? (
+            <VisualTabEditor document={editor.document} onEdit={editDocument} />
+          ) : (
+            <MarkupEditor content={editor.content} onChange={(content) => setEditor((e) => ({ ...e, content }))} />
+          )}
+        </fieldset>
+
+        <section class="card">
+          <h2>Preview</h2>
+          <Preview content={editor.content} />
+        </section>
+
+        <p class="hint">
+          New tabs are reviewed before they appear in search. Yours will be added to your Favorites so you can find it in the
+          meantime.
+        </p>
+        {submission.kind === 'error' && <p class="status error">Couldn’t create tab. {submission.message}</p>}
+        <div class="actions">
+          <button
+            type="button"
+            class="primary"
+            disabled={!!problem || submission.kind === 'submitting' || submission.kind === 'done'}
+            onClick={submit}
+          >
+            {submission.kind === 'submitting' ? 'Saving…' : 'Save tab'}
+          </button>
+          {problem && <span class="status">{problem}</span>}
+        </div>
+      </div>
+
+      {submission.kind === 'done' && (
+        <Modal title="Tab created!" onClose={() => navigate(`/tab/${encodeURIComponent(submission.tabId)}`, true)}>
+          <p>
+            Your tab has been created and added to your favorites. It won’t be visible in search until moderators approve it, so
+            don’t remove it from your favorites or you won’t be able to find it again.
+          </p>
+          <div class="actions">
+            <button type="button" class="primary" onClick={() => navigate(`/tab/${encodeURIComponent(submission.tabId)}`, true)}>
+              Check it out
+            </button>
+          </div>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
+/** Raw markup editing with a chord inserter (the app's Markup mode). */
+function MarkupEditor({ content, onChange }: { content: string; onChange: (content: string) => void }) {
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const [picking, setPicking] = useState(false);
+  const selection = useRef({ start: content.length, end: content.length });
+  const used = useMemo(() => usedChords(parseMarkup(content)), [content]);
+
+  const remember = () => {
+    const el = textarea.current;
+    if (el) selection.current = { start: el.selectionStart, end: el.selectionEnd };
+  };
+
+  const insert = (chord: string) => {
+    const { start, end } = selection.current;
+    const result = insertChordTag(content, Math.min(start, content.length), Math.min(end, content.length), chord);
+    onChange(result.text);
+    selection.current = { start: result.cursor, end: result.cursor };
+    requestAnimationFrame(() => {
+      textarea.current?.focus();
+      textarea.current?.setSelectionRange(result.cursor, result.cursor);
+    });
+  };
+
+  return (
+    <div class="stack">
+      <p class="hint">
+        Put a chord before the character it belongs to with <code>{'{ch:Am}'}</code>. Inside <code>[tab]…[/tab]</code>, chords
+        are drawn above the lyrics; outside, they're shown inline.
+      </p>
+      <textarea
+        ref={textarea}
+        class="markup-input"
+        rows={18}
+        value={content}
+        aria-label="Tab content"
+        spellcheck={false}
+        onInput={(e) => {
+          onChange(e.currentTarget.value);
+          remember();
+        }}
+        onSelect={remember}
+        onKeyUp={remember}
+        onClick={remember}
+      />
+      <div class="actions">
+        <button type="button" onClick={() => setPicking(true)}>
+          Insert chord
+        </button>
+      </div>
+      {picking && (
+        <ChordPicker
+          title="Insert chord"
+          initial=""
+          used={used}
+          onConfirm={(chord) => {
+            setPicking(false);
+            insert(chord);
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The tab as the tab page will show it. Chords open their diagrams. */
+function Preview({ content }: { content: string }) {
+  const parsed = useMemo(() => parseTabContent(content), [content]);
+  const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
+  const [openChord, setOpenChord] = useState<string | null>(null);
+  if (parsed.blocks.length === 0) return <p class="status">Nothing to preview yet.</p>;
+  return (
+    <>
+      <div class="tab-content preview">
+        <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} />
+      </div>
+      {openChord && (
+        <ChordDialog
+          chord={openChord}
+          instrument={prefs.instrument}
+          useFlats={prefs.useFlats}
+          onInstrumentChange={(instrument) =>
+            setPrefs((p) => {
+              const next = { ...p, instrument };
+              savePreferences(next);
+              return next;
+            })
+          }
+          onClose={() => setOpenChord(null)}
+        />
+      )}
+    </>
+  );
+}

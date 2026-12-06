@@ -66,6 +66,8 @@ Search gaps to keep in mind:
   arrow keys / PageDown, which most Bluetooth pedals send).
 - Create song/tab from the web. Needs a decision on write rules and abuse protection (App Check),
   so it stays out of the MVP. **Phase 1 is read-only against Firestore.**
+  Done: `/create`, `/create/song` and `/create/tab` write pending artists, songs and tabs the same
+  way the app does, under the existing rules (no App Check yet).
 
 ## Tech stack
 
