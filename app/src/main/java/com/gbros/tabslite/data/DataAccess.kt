@@ -529,6 +529,12 @@ interface DataAccess {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(pref: Preference)
 
+    /**
+     * Insert any of these preferences that aren't already set, in a single transaction
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertPreferences(prefs: List<Preference>)
+
     @Upsert
     suspend fun upsert(preference: Preference)
 

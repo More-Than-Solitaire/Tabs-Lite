@@ -1,11 +1,13 @@
 package com.gbros.tabslite
 
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.os.Bundle
 import android.util.Log
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -31,6 +33,7 @@ import com.gbros.tabslite.utilities.PlaylistSyncManager
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.view.homescreen.StorageFullScreen
 import com.gbros.tabslite.view.playlists.PlaylistsSortBy
 import com.gbros.tabslite.view.songlist.SortBy
 import dagger.hilt.android.AndroidEntryPoint
@@ -52,6 +55,18 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()  // enabled by default on Android 15+ (API 35+), but this is for lower Android versions
+
+        // With no free storage the database can't even be opened (SQLite needs to create its -shm
+        // file), and every screen depends on it, so explain the problem instead of crashing
+        if (filesDir.usableSpace < MIN_FREE_STORAGE_BYTES) {
+            Log.w(TAG, "Device storage is full (${filesDir.usableSpace} bytes free). Not opening the database.")
+            setContent {
+                AppTheme {
+                    StorageFullScreen(onTryAgain = ::recreate)
+                }
+            }
+            return
+        }
 
         val dataAccess = AppDatabase.getInstance(applicationContext).dataAccess()
         AccountManager.init(applicationContext)
@@ -87,6 +102,12 @@ class HomeActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // the storage full screen is showing and the database can't be opened. Keep the link so
+        // onCreate handles it once there's space and the user taps Try again (which recreates).
+        if (filesDir.usableSpace < MIN_FREE_STORAGE_BYTES) {
+            setIntent(intent)
+            return
+        }
         handleEmailSignInLink(intent, AppDatabase.getInstance(applicationContext).dataAccess())
     }
 
@@ -118,12 +139,22 @@ class HomeActivity : ComponentActivity() {
             fetchTopTabs(dataAccess)
         }
 
+        // these writes are the first database access on startup, so they're where a full or failing
+        // disk shows up. Log instead of crashing; the rows are re-inserted on every launch anyway
         CoroutineScope(Dispatchers.IO).launch {
-            initializeUserPreferences(dataAccess)
+            try {
+                initializeUserPreferences(dataAccess)
+            } catch (ex: SQLiteException) {
+                Log.e(TAG, "Couldn't initialize user preferences: ${ex.message}", ex)
+            }
         }
 
         CoroutineScope(Dispatchers.IO).launch {
-            initializeDefaultPlaylists(dataAccess)
+            try {
+                initializeDefaultPlaylists(dataAccess)
+            } catch (ex: SQLiteException) {
+                Log.e(TAG, "Couldn't initialize default playlists: ${ex.message}", ex)
+            }
         }
 
         launchAndObserveEmptyTabs(dataAccess)
@@ -147,16 +178,19 @@ class HomeActivity : ComponentActivity() {
      * set default preferences if they aren't already set
      */
     private suspend fun initializeUserPreferences(dataAccess: DataAccess) {
-        dataAccess.insert(Preference(Preference.FAVORITES_SORT, SortBy.DateAdded.name))
-        dataAccess.insert(Preference(Preference.POPULAR_SORT, SortBy.Popularity.name))
-        dataAccess.insert(Preference(Preference.PLAYLIST_SORT, PlaylistsSortBy.Name.name))
-        dataAccess.insert(Preference(Preference.AUTOSCROLL_DELAY, .5f.toString()))
-        dataAccess.insert(Preference(Preference.INSTRUMENT, Instrument.Guitar.name))
-        dataAccess.insert(Preference(Preference.USE_FLATS, false.toString()))
-        dataAccess.insert(Preference(Preference.APP_THEME, ThemeSelection.System.name))
-        dataAccess.insert(Preference(Preference.PIN_CHORDS, false.toString()))
-        dataAccess.insert(Preference(Preference.FONT_STYLE, FontStyle.Modern.name))
-        dataAccess.insert(Preference(Preference.PAGE_TURNER_MODE, PageTurnerMode.Autoscroll.name))
+        // one batched insert rather than a transaction per preference
+        dataAccess.insertPreferences(listOf(
+            Preference(Preference.FAVORITES_SORT, SortBy.DateAdded.name),
+            Preference(Preference.POPULAR_SORT, SortBy.Popularity.name),
+            Preference(Preference.PLAYLIST_SORT, PlaylistsSortBy.Name.name),
+            Preference(Preference.AUTOSCROLL_DELAY, .5f.toString()),
+            Preference(Preference.INSTRUMENT, Instrument.Guitar.name),
+            Preference(Preference.USE_FLATS, false.toString()),
+            Preference(Preference.APP_THEME, ThemeSelection.System.name),
+            Preference(Preference.PIN_CHORDS, false.toString()),
+            Preference(Preference.FONT_STYLE, FontStyle.Modern.name),
+            Preference(Preference.PAGE_TURNER_MODE, PageTurnerMode.Autoscroll.name),
+        ))
     }
 
     /**
@@ -222,6 +256,13 @@ class HomeActivity : ComponentActivity() {
                 }
             }
             .launchIn(scope)
+    }
+
+    companion object {
+        /**
+         * Below this much free space, the database can't reliably be opened
+         */
+        private const val MIN_FREE_STORAGE_BYTES = 1024L * 1024L
     }
 }
 
