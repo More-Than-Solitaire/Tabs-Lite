@@ -1,6 +1,9 @@
 name: Web
 
 # Checks, builds and deploys the static web app in web/ to Firebase Hosting (project tabslite).
+# The deploy also carries the docs/ pages that tabslite.com serves from GitHub Pages today (privacy
+# policy, account deletion, App Links verification...), built the same way GitHub Pages builds them,
+# so they keep their URLs when tabslite.com moves to Hosting.
 # PRs from this repository get a preview channel; pushes to master deploy the live site.
 # Deploys are skipped until the FIREBASE_SERVICE_ACCOUNT_TABSLITE secret exists (a service account
 # with only the Firebase Hosting Admin role), so this workflow is safe to merge before that setup.
@@ -10,14 +13,18 @@ on:
     branches: [master]
     paths:
       - 'web/**'
+      - 'docs/**'
       - 'firebase.json'
       - '.github/workflows/web.yml'
+      - '.github/scripts/add-docs-to-web.sh'
   push:
     branches: [master]
     paths:
       - 'web/**'
+      - 'docs/**'
       - 'firebase.json'
       - '.github/workflows/web.yml'
+      - '.github/scripts/add-docs-to-web.sh'
 
 concurrency:
   group: web-${{ github.ref }}
@@ -27,8 +34,29 @@ permissions:
   contents: read
 
 jobs:
+  docs:
+    name: docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # the same Jekyll build GitHub Pages runs for docs/
+      - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
+        with:
+          source: ./docs
+          destination: ./docs-site
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-site
+          path: docs-site
+          include-hidden-files: true # .well-known/assetlinks.json
+          retention-days: 1
+
   web:
     name: web
+    needs: docs
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -52,10 +80,19 @@ jobs:
       - name: Build
         run: npm run build
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-site
+          path: docs-site
+
+      - name: Add the docs pages
+        run: ../.github/scripts/add-docs-to-web.sh ../docs-site dist
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-dist
           path: web/dist
+          include-hidden-files: true # .well-known/assetlinks.json
           retention-days: 7
 
   deploy:
