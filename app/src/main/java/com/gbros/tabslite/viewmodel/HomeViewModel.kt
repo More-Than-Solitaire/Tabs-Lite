@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
@@ -16,6 +17,7 @@ import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistFileExportType
+import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.combine
@@ -99,6 +101,11 @@ class HomeViewModel
     override val selectedPageTurnerMode: LiveData<PageTurnerMode> = dataAccess.getLivePreference(Preference.PAGE_TURNER_MODE).map { modePreference ->
         PageTurnerMode.fromPreferenceValue(modePreference?.value)
     }
+
+    /**
+     * Whether the signed in account has Tabs Lite Plus
+     */
+    override val isPlus: LiveData<Boolean> = AccountManager.isPlus.asLiveData()
 
     //#endregion
 

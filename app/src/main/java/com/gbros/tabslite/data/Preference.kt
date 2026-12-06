@@ -76,5 +76,11 @@ data class Preference(
          */
         const val PAGE_TURNER_MODE: String = "PAGE_TURNER_MODE"
 
+        /**
+         * The email address a passwordless sign-in link was last sent to, so the link can finish
+         * signing in when it opens the app. Empty when no sign-in is pending.
+         */
+        const val PENDING_SIGN_IN_EMAIL: String = "PENDING_SIGN_IN_EMAIL"
+
     }
 }

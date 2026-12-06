@@ -3,6 +3,8 @@ package com.gbros.tabslite
 import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
+import com.gbros.tabslite.view.account.accountScreen
+import com.gbros.tabslite.view.account.navigateToAccount
 import com.gbros.tabslite.view.createtab.createSongScreen
 import com.gbros.tabslite.view.createtab.createTabContentPrefilledScreen
 import com.gbros.tabslite.view.createtab.createTabContentScreen
@@ -43,7 +45,12 @@ fun TabsLiteNavGraph() {
             onNavigateToTab = navController::navigateToTab,
             onNavigateToPlaylist = navController::navigateToPlaylistDetail,
             onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
-            onNavigateToCreateTab = navController::navigateToCreateTab
+            onNavigateToCreateTab = navController::navigateToCreateTab,
+            onNavigateToAccount = navController::navigateToAccount
+        )
+
+        accountScreen(
+            onNavigateBack = navController::popBackStack
         )
 
         tabScreen (

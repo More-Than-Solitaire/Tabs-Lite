@@ -35,6 +35,15 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="tabslite.com" />
             </intent-filter>
+
+            <!-- Intent filter for passwordless email sign-in links, which Firebase Auth hosts on the
+                 project's Firebase Hosting domain -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="tabslite.firebaseapp.com" android:pathPrefix="/__/auth/links" />
+            </intent-filter>
         </activity>
     
     <!-- Required: set your sentry.io project identifier (DSN) -->
