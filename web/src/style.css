@@ -672,3 +672,49 @@ select {
 .piano .bass-dot {
   fill: #ba1a1a;
 }
+
+/* Account */
+
+.card {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.benefits {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.benefits li::marker {
+  content: '✓  ';
+  color: var(--chord);
+}
+
+.sign-in-options {
+  max-width: 24rem;
+}
+
+button.danger {
+  color: #ba1a1a;
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--chord);
+  text-decoration: underline;
+}
+
+.qr {
+  width: min(16rem, 70vw);
+  margin: 0.5rem 0 1rem;
+}
