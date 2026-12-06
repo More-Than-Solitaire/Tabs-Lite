@@ -11,19 +11,20 @@ dist=${2:?web dist dir}
 
 # source path in the Jekyll site -> path in the Hosting build
 # - With cleanUrls, Hosting serves Privacy.html at /Privacy, like GitHub Pages does.
-# - The landing page (docs/README.md) moves from / to /about, because / is the web app.
+# - Only pages whose URLs must keep working are copied: the privacy policy and account deletion
+#   pages (linked from the Play listing) and assetlinks.json (App Links verification). The
+#   Acknowledgements page comes along because those pages link to it in their header. The old
+#   landing page isn't copied: / is the web app's home page.
 # - /sign-in/ isn't copied: the web app has its own sign-in page, which also hands links that the
 #   Android app requested over to the app. 404.html isn't copied either: the web app handles every
 #   other path, including /tab/* and /playlist/* links.
 copies=(
-  "index.html:about.html"
   "Privacy.html:Privacy.html"
   "Acknowledgements.html:Acknowledgements.html"
   "delete-account/:delete-account/"
   ".well-known/assetlinks.json:.well-known/assetlinks.json"
   "img/:img/"
   "assets/css/:assets/css/"
-  "assets/js/:assets/js/"
   "assets/minima-social-icons.svg:assets/minima-social-icons.svg"
 )
 
