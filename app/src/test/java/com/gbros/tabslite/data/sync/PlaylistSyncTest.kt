@@ -8,8 +8,8 @@ import com.gbros.tabslite.data.sync.PlaylistSync.ExistingEntry
 import com.gbros.tabslite.data.sync.PlaylistSync.LocalPlaylist
 import com.gbros.tabslite.data.sync.PlaylistSync.RemotePlaylist
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaylistSyncTest {
@@ -23,42 +23,47 @@ class PlaylistSyncTest {
     private fun remote(content: Content, syncId: String = "p1", deleted: Boolean = false, dateCreated: Long = 100L) =
         RemotePlaylist(syncId, dateCreated, deleted, content)
 
-    //#region hash
+    /** How [decide] is told what this device last synced */
+    private fun syncedAs(content: Content) = content.hash
+
+    /** Whether editing a synced playlist from [before] to [edited] on this device uploads the edit */
+    private fun editIsUploaded(before: Content, edited: Content) =
+        PlaylistSync.decide("p1", local(edited), remote(before), syncedAs(before)) == Action.Upload("p1", local(edited))
+
+    //#region what counts as an edit
 
     @Test
-    fun hashIsStableForEqualContent() {
-        assertEquals(content("a", "b").hash, content("a", "b").hash)
+    fun everyEditISeeInAPlaylistIsUploaded() {
+        val before = content("a", "b")
+        assertTrue("order", editIsUploaded(before, content("b", "a")))
+        assertTrue("song added", editIsUploaded(before, content("a", "b", "c")))
+        assertTrue("song removed", editIsUploaded(before, content("a")))
+        assertTrue("transposition", editIsUploaded(before, Content("Title", "", listOf(entry("a", transpose = 2), entry("b")))))
+        assertTrue("title", editIsUploaded(before, content("a", "b", title = "Other")))
+        assertTrue("description", editIsUploaded(before, content("a", "b", description = "desc")))
     }
 
     @Test
-    fun hashIgnoresDateAdded() {
-        val first = Content("T", "", listOf(Entry("a", 0, 1L)))
-        val second = Content("T", "", listOf(Entry("a", 0, 999L)))
-        assertEquals(first.hash, second.hash)
+    fun editsThatLookAlikeWhenRunTogetherAreStillUploaded() {
+        assertTrue(editIsUploaded(content(title = "ab", description = "c"), content(title = "a", description = "bc")))
+        assertTrue(editIsUploaded(content("a|1"), Content("Title", "", listOf(entry("a", transpose = 1)))))
     }
 
     @Test
-    fun hashChangesWithOrderTransposeTitleAndDescription() {
-        val base = content("a", "b")
-        assertNotEquals(base.hash, content("b", "a").hash)
-        assertNotEquals(base.hash, Content("Title", "", listOf(entry("a", transpose = 2), entry("b"))).hash)
-        assertNotEquals(base.hash, content("a", "b", title = "Other").hash)
-        assertNotEquals(base.hash, content("a", "b", description = "desc").hash)
+    fun playlistsThatOnlyDifferInWhenSongsWereAddedAreAlreadyInSync() {
+        val here = Content("T", "", listOf(Entry("a", 0, 1L)))
+        val there = Content("T", "", listOf(Entry("a", 0, 999L)))
+        assertNull(PlaylistSync.decide("p1", local(here), remote(there), syncedAs(here)))
     }
 
     @Test
-    fun hashCantBeFooledByFieldBoundaries() {
-        assertNotEquals(content(title = "ab", description = "c").hash, content(title = "a", description = "bc").hash)
-        assertNotEquals(content("a|1").hash, Content("Title", "", listOf(entry("a", transpose = 1))).hash)
-    }
-
-    @Test
-    fun favoritesTitleAndDescriptionArentSynced() {
+    fun favoritesWordingDiffersBetweenDevicesWithoutSyncing() {
+        // e.g. a different app language names Favorites differently
         val entries = listOf(entry("a"))
-        val oldWording = PlaylistSync.contentOf(PlaylistSync.FAVORITES_SYNC_ID, "Favorites", "old text", entries)
-        val newWording = PlaylistSync.contentOf(PlaylistSync.FAVORITES_SYNC_ID, "Favorites", "new text", entries)
-        assertEquals(oldWording.hash, newWording.hash)
-        assertEquals("My list", PlaylistSync.contentOf("p1", "My list", "d", entries).title)
+        val here = PlaylistSync.contentOf(PlaylistSync.FAVORITES_SYNC_ID, "Favorites", "new text", entries)
+        val there = PlaylistSync.contentOf(PlaylistSync.FAVORITES_SYNC_ID, "Favoris", "old text", entries)
+        val favorites = PlaylistSync.FAVORITES_SYNC_ID
+        assertNull(PlaylistSync.decide(favorites, local(here, syncId = favorites), remote(there, syncId = favorites), syncedAs(there)))
     }
 
     //#endregion

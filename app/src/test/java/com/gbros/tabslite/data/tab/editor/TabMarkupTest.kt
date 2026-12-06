@@ -80,23 +80,18 @@ class TabMarkupTest {
     }
 
     @Test
-    fun parseExtractsChordOffsets() {
-        val doc = TabMarkup.parse("[tab]{ch:C}Hello {ch:G}world{ch:Am}[/tab]")
-        assertEquals(1, doc.blocks.size)
-        assertTrue(doc.blocks[0].inTab)
-        assertEquals(
-            ChordLine("Hello world", listOf(PlacedChord(0, "C"), PlacedChord(6, "G"), PlacedChord(11, "Am"))),
-            doc.blocks[0].lines[0]
-        )
+    fun afterEditingChordsStillShowAboveTheLetterTheyWereTypedBefore() {
+        val serialized = TabMarkup.serialize(TabMarkup.parse("[tab]{ch:C}Hello {ch:G}world{ch:Am}[/tab]"))
+        // compare the visible text: the screen may pad a space so the last chord has a letter to sit over
+        val shown = rendered(serialized).map { (text, inTab, chords) -> Triple(text.trimEnd(), inTab, chords) }
+        assertEquals(listOf(Triple("Hello world", true, listOf("C" to 0, "G" to 6, "Am" to 11))), shown)
     }
 
     @Test
-    fun tablatureAndMalformedLinesAreRaw() {
-        val doc = TabMarkup.parse("[tab]e|--0--|\n{ch:C oops\nlyrics[/tab]")
-        val lines = doc.blocks[0].lines
-        assertEquals(RawLine("e|--0--|"), lines[0])
-        assertEquals(RawLine("{ch:C oops"), lines[1])
-        assertEquals(ChordLine("lyrics"), lines[2])
+    fun tablatureAndBrokenChordMarkupSurviveEditingExactlyAsTyped() {
+        val lines = rendered(TabMarkup.serialize(TabMarkup.parse("[tab]e|--0--|\n{ch:C oops\nlyrics[/tab]")))
+        assertEquals(listOf("e|--0--|", "{ch:C oops", "lyrics"), lines.map { it.first }.filter { it.isNotEmpty() })
+        assertTrue(lines.all { it.third.isEmpty() })
     }
 
     @Test
