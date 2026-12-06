@@ -82,5 +82,12 @@ data class Preference(
          */
         const val PENDING_SIGN_IN_EMAIL: String = "PENDING_SIGN_IN_EMAIL"
 
+        /**
+         * The uid of the account playlists were last synced with. When a different account signs
+         * in, the sync state is reset so this device merges with that account instead of treating
+         * playlists missing from it as deleted.
+         */
+        const val SYNC_ACCOUNT_UID: String = "SYNC_ACCOUNT_UID"
+
     }
 }
