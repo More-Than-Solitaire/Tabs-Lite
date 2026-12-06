@@ -23,7 +23,7 @@ Tabs Lite is a single-module Android app (`:app`, package `com.gbros.tabslite`) 
 ./gradlew spotlessCheck lintDebug testDebugUnitTest assembleDebug assembleRelease
 ```
 
-There are currently no test source sets (`app/src/test`, `app/src/androidTest`) and no test dependencies; adding tests requires adding both. Once they exist, run a single test with `./gradlew :app:testDebugUnitTest --tests "com.gbros.tabslite.SomeTest"`.
+JVM unit tests live in `app/src/test` (JUnit 4, `testImplementation(libs.junit)`); keep logic you want to test free of Android types, as `data/sync/PlaylistSync.kt` is. There's no `app/src/androidTest` yet. Run a single test with `./gradlew :app:testDebugUnitTest --tests "com.gbros.tabslite.data.sync.PlaylistSyncTest"`.
 
 For on-device testing, screenshots, or anything performance-sensitive, use a connected physical phone (`adb devices`), not an emulator. The local emulator is too slow for this app (startup takes ~15s and network-heavy screens trigger ANRs), so results there are misleading. Only use an emulator when the user has explicitly given permission for it.
 
