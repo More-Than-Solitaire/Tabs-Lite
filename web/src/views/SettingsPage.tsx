@@ -85,7 +85,13 @@ export function SettingsPage() {
       <fieldset>
         <legend>About</legend>
         <p>
-          Tabs Lite is free and open source.{' '}
+          Tabs Lite is a free, open source guitar tab app with over a million songs, built for speed and simplicity, with no ads. It's
+          run by More Than Solitaire, Inc, a 501(c)(3) nonprofit dedicated to software learning.
+        </p>
+        <p>
+          Questions or problems? Email <a href="mailto:support@tabslite.com">support@tabslite.com</a>.
+        </p>
+        <p>
           <a href="https://github.com/More-Than-Solitaire/Tabs-Lite" target="_blank" rel="noopener noreferrer">
             Source code
           </a>{' '}
@@ -96,6 +102,10 @@ export function SettingsPage() {
           ·{' '}
           <a href="https://play.google.com/store/apps/details?id=com.gbros.tabslite" target="_blank" rel="noopener noreferrer">
             Android app
+          </a>{' '}
+          ·{' '}
+          <a href="https://tabslite.com/Acknowledgements" target="_blank" rel="noopener noreferrer">
+            Acknowledgements
           </a>
         </p>
       </fieldset>

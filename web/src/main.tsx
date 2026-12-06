@@ -6,6 +6,7 @@ import { FAVORITES_ID } from './model/playlists';
 import { interceptLinks, useLocation } from './router';
 import { applyTheme } from './store/settings';
 import { AccountPage } from './views/AccountPage';
+import { ArtistPage } from './views/ArtistPage';
 import { HomePage } from './views/HomePage';
 import { PlaylistPage } from './views/PlaylistPage';
 import { PlaylistsPage } from './views/PlaylistsPage';
@@ -30,6 +31,9 @@ function App({ url }: { url: URL }) {
 
   const song = path.match(/^\/song\/([^/]+)\/?$/);
   if (song) return <SongPage key={song[1]} songId={decodeURIComponent(song[1])} />;
+
+  const artist = path.match(/^\/artist\/([^/]+)\/?$/);
+  if (artist) return <ArtistPage key={artist[1]} artistId={decodeURIComponent(artist[1])} />;
 
   const playlist = path.match(/^\/playlist\/([^/]+)\/?$/);
   if (playlist) return <PlaylistPage key={playlist[1]} playlistId={decodeURIComponent(playlist[1])} />;
