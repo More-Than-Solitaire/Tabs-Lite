@@ -75,6 +75,8 @@ import com.gbros.tabslite.view.songlist.SortBy
 import com.gbros.tabslite.view.songlist.SortByDropdown
 import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
 import com.gbros.tabslite.view.tabsearchbar.TabsSearchBar
+import com.gbros.tabslite.view.usermessage.UserMessage
+import com.gbros.tabslite.view.usermessage.UserMessageSnackbarHost
 import com.gbros.tabslite.viewmodel.HomeViewModel
 
 const val HOME_ROUTE = "home"
@@ -110,6 +112,7 @@ fun NavGraphBuilder.homeScreen(
             onNavigateToSearch = onNavigateToSearch,
             onExportPlaylists = viewModel::exportPlaylists,
             onImportPlaylists = viewModel::importPlaylists,
+            onUserMessageShown = viewModel::onUserMessageShown,
             onCreatePlaylist = viewModel::createPlaylist,
             onThemeSelectionChange = viewModel::setAppTheme,
             onFontStyleSelectionChange = viewModel::setTextStyle,
@@ -137,6 +140,7 @@ fun HomeScreen(
     onNavigateToSearch: (query: String) -> Unit,
     onExportPlaylists: (destinationFile: Uri, contentResolver: ContentResolver) -> Unit,
     onImportPlaylists: (sourceFile: Uri, contentResolver: ContentResolver) -> Unit,
+    onUserMessageShown: () -> Unit,
     onCreatePlaylist: (title: String, description: String) -> Unit,
     onThemeSelectionChange: (ThemeSelection) -> Unit,
     onFontStyleSelectionChange: (FontStyle) -> Unit,
@@ -377,6 +381,12 @@ fun HomeScreen(
         )
     }
 
+    // result of a playlist import or export; drawn last so it's on top of the content
+    UserMessageSnackbarHost(
+        message = viewState.userMessage.observeAsState(null).value,
+        onMessageShown = onUserMessageShown
+    )
+
     // scroll to page when that page's tab is clicked
     LaunchedEffect(pagerNav) {
         if (pagerNav >= 0 && pagerNav != pagerState.currentPage) {
@@ -417,7 +427,7 @@ fun TabRowItem(selected: Boolean, inactiveIcon: ImageVector, activeIcon: ImageVe
 @Composable
 private fun HomeScreenPreview() {
     val viewState = HomeViewStateForTest(
-        playlistImportState = MutableLiveData(LoadingState.Loading),
+        userMessage = MutableLiveData(null),
         playlistImportProgress = MutableLiveData(0.6f),
         playlists = MutableLiveData(listOf()),
         playlistsSortBy = MutableLiveData(PlaylistsSortBy.Name),
@@ -452,6 +462,7 @@ private fun HomeScreenPreview() {
             onNavigateToSearch = {},
             onExportPlaylists = {_,_->},
             onImportPlaylists = {_,_->},
+            onUserMessageShown = {},
             onCreatePlaylist = {_,_->},
             onThemeSelectionChange = {},
             onFontStyleSelectionChange = {},
@@ -468,7 +479,7 @@ private fun HomeScreenPreview() {
 
 private class HomeViewStateForTest(
     override val playlistImportProgress: LiveData<Float>,
-    override val playlistImportState: LiveData<LoadingState>,
+    override val userMessage: LiveData<UserMessage?>,
     override val playlists: LiveData<List<Playlist>>,
     override val playlistsSortBy: LiveData<PlaylistsSortBy>,
     override val selectedAppTheme: LiveData<ThemeSelection>,
