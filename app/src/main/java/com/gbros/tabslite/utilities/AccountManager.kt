@@ -44,15 +44,18 @@ import java.util.Date
  */
 object AccountManager {
     /**
-     * The domain Firebase hosts email sign-in links on. Dynamic Links was shut down, so email link
-     * sign-in goes through Firebase Hosting instead.
+     * Where an email sign-in link continues to when it's opened somewhere the app doesn't handle it,
+     * such as a computer. That page (docs/sign-in.md) shows a QR code to finish on a phone, or an
+     * Open in Tabs Lite button on Android; the app handles tabslite.com links, so either way the
+     * link ends up here. Must be an authorized domain in Firebase Auth (tabslite.com is).
+     *
+     * The link itself is on the project's default Firebase Hosting domain,
+     * tabslite.firebaseapp.com/__/auth/links, which the manifest's intent filter opens in the app.
+     * Dynamic Links was shut down, so that's where email links live now. ActionCodeSettings'
+     * linkDomain must not be set to that default domain; it's only for custom Hosting domains, and
+     * Firebase rejects the default one there.
      */
-    private const val EMAIL_LINK_DOMAIN = "tabslite.firebaseapp.com"
-
-    /**
-     * Where an email sign-in link continues to. Must be an authorized domain in Firebase Auth.
-     */
-    private const val EMAIL_LINK_CONTINUE_URL = "https://tabslite.com/account"
+    private const val EMAIL_LINK_CONTINUE_URL = "https://tabslite.com/sign-in/"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val auth by lazy { Firebase.auth }
@@ -260,7 +263,6 @@ object AccountManager {
             .setUrl(EMAIL_LINK_CONTINUE_URL)
             .setHandleCodeInApp(true)
             .setAndroidPackageName(context.packageName, true, null)
-            .setLinkDomain(EMAIL_LINK_DOMAIN)
             .build()
         return try {
             auth.sendSignInLinkToEmail(email.trim(), settings).await()
@@ -279,18 +281,64 @@ object AccountManager {
     fun isEmailSignInLink(link: String?): Boolean = link != null && auth.isSignInWithEmailLink(link)
 
     /**
-     * Finish signing in with an email link that opened the app
+     * The outcome of opening an email sign-in link
+     */
+    sealed class EmailLinkResult {
+        data object SignedIn : EmailLinkResult()
+
+        /**
+         * The link was requested on another device, so this one doesn't know which address it was
+         * sent to. The link is kept in [pendingEmailLink] until the user enters their address.
+         */
+        data object NeedsEmail : EmailLinkResult()
+        data class Failed(val message: String) : EmailLinkResult()
+    }
+
+    private val _pendingEmailLink = MutableStateFlow<String?>(null)
+
+    /**
+     * An email sign-in link that opened the app on a device that didn't request it, waiting for the
+     * user to confirm their email address ([completeEmailSignInWithAddress]). Null when there's none.
+     */
+    val pendingEmailLink: StateFlow<String?> = _pendingEmailLink.asStateFlow()
+
+    /**
+     * Finish signing in with an email link that opened the app. If the link was requested on this
+     * device, the address it was sent to is remembered and sign-in finishes right away; otherwise
+     * the link waits in [pendingEmailLink] for the user to enter their address.
+     */
+    suspend fun completeEmailSignIn(dataAccess: DataAccess, link: String): EmailLinkResult {
+        val email = dataAccess.getPreferenceValue(Preference.PENDING_SIGN_IN_EMAIL)
+        if (email.isNullOrBlank()) {
+            // the account screen only asks for an address while signed out
+            if (auth.currentUser != null) {
+                return EmailLinkResult.Failed("you're already signed in")
+            }
+            _pendingEmailLink.value = link
+            return EmailLinkResult.NeedsEmail
+        }
+        return when (val error = signInWithEmailLink(dataAccess, email, link)) {
+            null -> EmailLinkResult.SignedIn
+            else -> EmailLinkResult.Failed(error)
+        }
+    }
+
+    /**
+     * Finish signing in with [pendingEmailLink] using the address the user entered. Firebase checks
+     * the address matches the one the link was sent to.
      *
      * @return null on success, otherwise an error message
      */
-    suspend fun completeEmailSignIn(dataAccess: DataAccess, link: String): String? {
-        val email = dataAccess.getPreferenceValue(Preference.PENDING_SIGN_IN_EMAIL)
-        if (email.isNullOrBlank()) {
-            return "Open the sign-in link on the same device you requested it from"
-        }
+    suspend fun completeEmailSignInWithAddress(dataAccess: DataAccess, email: String): String? {
+        val link = _pendingEmailLink.value ?: return "This sign-in link has already been used"
+        return signInWithEmailLink(dataAccess, email.trim(), link)
+    }
+
+    private suspend fun signInWithEmailLink(dataAccess: DataAccess, email: String, link: String): String? {
         return try {
             auth.signInWithEmailLink(email, link).await()
             dataAccess.upsert(Preference(Preference.PENDING_SIGN_IN_EMAIL, ""))
+            _pendingEmailLink.value = null
             null
         } catch (ex: Exception) {
             Log.w(TAG, "Email link sign-in failed", ex)

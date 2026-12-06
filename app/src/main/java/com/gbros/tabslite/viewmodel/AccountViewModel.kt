@@ -60,6 +60,8 @@ class AccountViewModel
 
     override val emailLinkSentTo = MutableLiveData<String?>(null)
 
+    override val needsEmailToFinishSignIn: LiveData<Boolean> = AccountManager.pendingEmailLink.asLiveData().map { it != null }
+
     override val isBusy = MutableLiveData(false)
 
     override val errorMessage = MutableLiveData<String?>(null)
@@ -88,6 +90,10 @@ class AccountViewModel
         val error = AccountManager.sendEmailSignInLink(context, dataAccess, email)
         if (error == null) emailLinkSentTo.postValue(email.trim())
         error
+    }
+
+    fun finishEmailSignIn(email: String) = runBusy {
+        AccountManager.completeEmailSignInWithAddress(dataAccess, email)
     }
 
     fun retryLink() {

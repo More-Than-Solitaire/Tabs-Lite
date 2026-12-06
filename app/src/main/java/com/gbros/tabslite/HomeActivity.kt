@@ -120,11 +120,11 @@ class HomeActivity : ComponentActivity() {
         if (!AccountManager.isEmailSignInLink(link)) return
 
         lifecycleScope.launch {
-            val error = AccountManager.completeEmailSignIn(dataAccess, link!!)
-            val message = if (error == null) {
-                getString(R.string.account_email_sign_in_succeeded)
-            } else {
-                getString(R.string.account_email_sign_in_failed, error)
+            val message = when (val result = AccountManager.completeEmailSignIn(dataAccess, link!!)) {
+                AccountManager.EmailLinkResult.SignedIn -> getString(R.string.account_email_sign_in_succeeded)
+                // the navigation graph opens the account screen, which asks for the address
+                AccountManager.EmailLinkResult.NeedsEmail -> return@launch
+                is AccountManager.EmailLinkResult.Failed -> getString(R.string.account_email_sign_in_failed, result.message)
             }
             Toast.makeText(this@HomeActivity, message, Toast.LENGTH_LONG).show()
         }
