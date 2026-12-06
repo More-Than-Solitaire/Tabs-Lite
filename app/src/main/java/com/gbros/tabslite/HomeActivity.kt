@@ -29,6 +29,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AccountManager
+import com.gbros.tabslite.utilities.PlaylistShareManager
 import com.gbros.tabslite.utilities.PlaylistSyncManager
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
@@ -42,6 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -52,6 +54,11 @@ import java.util.Collections
 
 @AndroidEntryPoint
 class HomeActivity : ComponentActivity() {
+    /**
+     * Links that open the app while it's running, for the navigation graph to handle
+     */
+    private val newIntents = MutableSharedFlow<Intent>(extraBufferCapacity = 1)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()  // enabled by default on Android 15+ (API 35+), but this is for lower Android versions
@@ -72,6 +79,7 @@ class HomeActivity : ComponentActivity() {
         val dataAccess = database.dataAccess()
         AccountManager.init(applicationContext)
         PlaylistSyncManager.start(dataAccess)
+        PlaylistShareManager.start()
         launchInitialFetchAndSetupJobs(database)
         handleEmailSignInLink(intent, dataAccess)
         val darkModePref = dataAccess.getLivePreference(Preference.APP_THEME).map { themePref ->
@@ -86,7 +94,7 @@ class HomeActivity : ComponentActivity() {
                             .fillMaxSize()
                             .background(color = MaterialTheme.colorScheme.background)
                     ) {
-                        TabsLiteNavGraph()
+                        TabsLiteNavGraph(newIntents)
                     }
                 }
             }
@@ -110,6 +118,7 @@ class HomeActivity : ComponentActivity() {
             return
         }
         handleEmailSignInLink(intent, AppDatabase.getInstance(applicationContext).dataAccess())
+        newIntents.tryEmit(intent)
     }
 
     /**

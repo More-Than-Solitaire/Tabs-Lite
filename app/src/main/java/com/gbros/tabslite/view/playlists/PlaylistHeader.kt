@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,9 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,7 +37,8 @@ fun PlaylistHeader(
     titleChanged: (title: String) -> Unit,
     descriptionChanged: (description: String) -> Unit,
     navigateBack: () -> Unit,
-    deletePlaylist: () -> Unit
+    deletePlaylist: () -> Unit,
+    sharePlaylist: (() -> Unit)? = null,
 ) {
     var titleToDisplay: String by remember(key1 = title.observeAsState().value) { mutableStateOf(title.value ?: "") }
     var descriptionToDisplay: String by remember(key1 = description.observeAsState().value) { mutableStateOf(description.value ?: "") }
@@ -67,6 +71,11 @@ fun PlaylistHeader(
                 }
             },
             actions = {
+                if (sharePlaylist != null) {
+                    IconButton(onClick = sharePlaylist) {
+                        Icon(Icons.Default.Share, stringResource(R.string.playlist_action_share))
+                    }
+                }
                 IconButton(onClick = deletePlaylist) {
                     Icon(Icons.Default.Delete, "Delete")
                 }

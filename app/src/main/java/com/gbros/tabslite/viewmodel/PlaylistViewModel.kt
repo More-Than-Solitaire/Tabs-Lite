@@ -2,12 +2,19 @@ package com.gbros.tabslite.viewmodel
 
 import android.util.Log
 import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.asFlow
+import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
+import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.playlist.IDataPlaylistEntry
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.utilities.AccountManager
+import com.gbros.tabslite.utilities.PlaylistShareManager
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.playlists.IPlaylistViewState
 import dagger.assisted.Assisted
@@ -16,8 +23,14 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = PlaylistViewModel.PlaylistViewModelFactory::class)
 class PlaylistViewModel
 @AssistedInject constructor(
@@ -57,9 +70,57 @@ class PlaylistViewModel
      */
     override val songs: LiveData<List<TabWithDataPlaylistEntry>> = dataAccess.getSortedPlaylistTabs(playlistId)
 
+    override val isPlus: LiveData<Boolean> = AccountManager.isPlus.asLiveData()
+
+    override val shareLink: LiveData<String?> = playlist.asFlow()
+        .map { p -> p?.syncId }
+        .distinctUntilChanged()
+        .flatMapLatest { syncId -> if (syncId == null) flowOf(null) else PlaylistShareManager.shareIdFor(syncId) }
+        .map { shareId -> shareId?.let(SharedPlaylist::link) }
+        .asLiveData()
+
+    override val isUpdatingShare = MutableLiveData(false)
+
+    override val shareError = MutableLiveData<String?>(null)
+
     //#endregion
 
     //#region public methods
+
+    /**
+     * Publish the playlist, or get its link if it's already shared
+     *
+     * @param onShared Called with the link once the playlist is shared
+     */
+    fun share(onShared: (link: String) -> Unit) = updateShare {
+        onShared(PlaylistShareManager.share(dataAccess, playlistId))
+    }
+
+    /**
+     * Stop sharing the playlist, so its link stops working
+     */
+    fun stopSharing() = updateShare {
+        PlaylistShareManager.stopSharing(dataAccess.getPlaylist(playlistId).syncId)
+    }
+
+    fun dismissShareError() {
+        shareError.value = null
+    }
+
+    private fun updateShare(action: suspend () -> Unit) {
+        if (isUpdatingShare.value == true) return
+        isUpdatingShare.value = true
+        shareError.value = null
+        viewModelScope.launch {
+            try {
+                action()
+            } catch (ex: PlaylistShareManager.ShareException) {
+                shareError.value = ex.message
+            } finally {
+                isUpdatingShare.value = false
+            }
+        }
+    }
 
     /**
      * Rearrange playlist entries

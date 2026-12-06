@@ -26,6 +26,7 @@ import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDataType
+import com.gbros.tabslite.data.tab.TabName
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
 import com.gbros.tabslite.utilities.TAG
@@ -369,6 +370,17 @@ interface DataAccess {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(chords: List<ChordVariation>)
+
+    //#endregion
+
+    //#region shared playlists
+
+    /**
+     * The song and artist names of the given tabs that are downloaded. Keep the list under SQLite's
+     * 999 variable limit.
+     */
+    @Query("SELECT id, song_name, artist_name FROM tabs WHERE id IN (:tabIds)")
+    suspend fun getTabNames(tabIds: List<String>): List<TabName>
 
     //#endregion
 
