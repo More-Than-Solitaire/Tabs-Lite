@@ -17,6 +17,7 @@ import { SettingsPage } from './views/SettingsPage';
 import { SignInPage } from './views/SignInPage';
 import { SongPage } from './views/SongPage';
 import { TabPage } from './views/TabPage';
+import { TunerPage } from './views/TunerPage';
 import { AppBanner } from './views/components/AppBanner';
 
 function App({ url }: { url: URL }) {
@@ -39,6 +40,7 @@ function App({ url }: { url: URL }) {
   if (/^\/favorites\/?$/.test(path)) return <PlaylistPage key={FAVORITES_ID} playlistId={FAVORITES_ID} />;
   if (/^\/playlists\/?$/.test(path)) return <PlaylistsPage />;
   if (/^\/settings\/?$/.test(path)) return <SettingsPage />;
+  if (/^\/tuner\/?$/.test(path)) return <TunerPage />;
   if (/^\/account\/?$/.test(path)) return <AccountPage />;
   if (/^\/sign-in\/?$/.test(path)) return <SignInPage />;
   if (/^\/search\/?$/.test(path)) return <SearchPage query={url.searchParams.get('q') ?? ''} />;
@@ -58,6 +60,7 @@ const NAV: [string, string][] = [
   ['/', 'Search'],
   ['/favorites', 'Favorites'],
   ['/playlists', 'Playlists'],
+  ['/tuner', 'Tuner'],
   ['/settings', 'Settings'],
   ['/account', 'Account'],
 ];
