@@ -8,7 +8,6 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
-import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.FontStyle
@@ -16,6 +15,7 @@ import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.data.playlist.PlaylistFileExportType
 import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.BackendConnection
@@ -24,6 +24,7 @@ import com.gbros.tabslite.utilities.combine
 import com.gbros.tabslite.view.homescreen.IHomeViewState
 import com.gbros.tabslite.view.playlists.PlaylistsSortBy
 import com.gbros.tabslite.view.songlist.SortBy
+import com.gbros.tabslite.view.usermessage.UserMessage
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -57,10 +58,12 @@ class HomeViewModel
      */
     override val playlistImportProgress: MutableLiveData<Float> = MutableLiveData(0f)
 
+    private val _userMessage: MutableLiveData<UserMessage?> = MutableLiveData(null)
+
     /**
-     * The current state of any import/export operations
+     * The result of the last import or export, to show the user
      */
-    override val playlistImportState: MutableLiveData<LoadingState> = MutableLiveData()
+    override val userMessage: LiveData<UserMessage?> = _userMessage
 
     /**
      * How the playlists are currently sorted
@@ -180,7 +183,6 @@ class HomeViewModel
      * Export all the user's playlists (including Favorites) to the specified file
      */
     fun exportPlaylists(destinationFile: Uri, contentResolver: ContentResolver) {
-        playlistImportState.postValue(LoadingState.Loading)
         playlistImportProgress.postValue(0.2f)
 
         val exportJob = CoroutineScope(Dispatchers.IO).async {
@@ -203,9 +205,11 @@ class HomeViewModel
                 Json.encodeToString(PlaylistFileExportType(playlists = allSelfContainedPlaylists))
             playlistImportProgress.postValue(0.8f)
 
-            contentResolver.openOutputStream(destinationFile).use { outputStream ->
-                outputStream?.write(playlistsAndEntries.toByteArray())
-                outputStream?.flush()
+            val outputStream = contentResolver.openOutputStream(destinationFile)
+                ?: throw IllegalStateException("Couldn't open $destinationFile for writing")
+            outputStream.use {
+                it.write(playlistsAndEntries.toByteArray())
+                it.flush()
             }
 
             playlistImportProgress.postValue(1f)
@@ -213,10 +217,10 @@ class HomeViewModel
         }
         exportJob.invokeOnCompletion { ex ->
             if (ex != null) {
-                playlistImportState.postValue(LoadingState.Error(R.string.message_playlist_import_export_unexpected_error))
-                Log.e(TAG, "Unexpected error during playlist export: ${ex.message}")
+                _userMessage.postValue(UserMessage(R.string.message_playlist_import_export_unexpected_error, isError = true))
+                Log.e(TAG, "Unexpected error during playlist export: ${ex.message}", ex)
             } else {
-                playlistImportState.postValue(LoadingState.Success)
+                _userMessage.postValue(UserMessage(R.string.message_playlist_export_success))
             }
 
             // reset for next export
@@ -229,66 +233,82 @@ class HomeViewModel
      * tab from the internet.
      */
     fun importPlaylists(sourceFile: Uri, contentResolver: ContentResolver) {
-
         // a just-visible value to indicate that we've started the import
         playlistImportProgress.postValue(.05f)
-        playlistImportState.postValue(LoadingState.Loading)
 
-        val importJob = CoroutineScope(Dispatchers.IO).async {
-            // read file
-            var dataToImport: String?
-            contentResolver.openInputStream(sourceFile).use {
-                dataToImport = it?.reader()?.readText()
+        CoroutineScope(Dispatchers.IO).launch {
+            val message = try {
+                importPlaylistsFromFile(sourceFile, contentResolver)
+            } catch (ex: Exception) {
+                Log.e(TAG, "Unexpected error during playlist import: ${ex.message}", ex)
+                UserMessage(R.string.message_playlist_import_export_unexpected_error, isError = true)
             }
-
-            if (!dataToImport.isNullOrBlank()) {
-
-                // this will fail if it's an old export with int tabIds instead of string
-                val importedData: PlaylistFileExportType = PlaylistFileExportType(Json.parseToJsonElement(dataToImport))
-
-                // import all playlists (except Favorites and Top Tabs)
-                val totalEntriesToImport = importedData.playlists.sumOf { pl -> pl.entries.size }.toFloat()
-
-                // track the amount of progress used by previous playlists, used to add current progress to
-                var progressFromPreviouslyImportedPlaylists = 0f
-
-                for (playlist in importedData.playlists.filter { pl -> pl.playlistId != Playlist.TOP_TABS_PLAYLIST_ID }) {
-                    val progressForThisPlaylist =
-                        playlist.entries.size.toFloat() / totalEntriesToImport  // available portion of 100% to use for this playlist
-                    try {
-                        playlist.importToDatabase(
-                            dataAccess = dataAccess,
-                            onProgressChange = { progress ->
-                                playlistImportProgress.postValue(progressFromPreviouslyImportedPlaylists + (progress * progressForThisPlaylist))
-                            })
-                    } catch (ex: BackendConnection.NoInternetException) {
-                        playlistImportState.postValue(LoadingState.Error(R.string.message_playlist_import_delayed_internet_access))
-                        Log.i(
-                            TAG,
-                            "Import of playlist ${playlist.title} (id: ${playlist.playlistId}) completed without internet access."
-                        )
-                    } catch (ex: Exception) {
-                        Log.e(TAG, "Import of playlist ${playlist.title} (id: ${playlist.playlistId}) failed: ${ex.message}", ex)
-                    }
-
-                    progressFromPreviouslyImportedPlaylists += progressForThisPlaylist
-                }
-
-            }
-
-            // pause at 100% progress for a moment before setting progress to 0
-            playlistImportProgress.postValue(1f)
-            delay(700)
-        }.invokeOnCompletion { ex ->
-            if (ex != null) {
-                playlistImportState.postValue(LoadingState.Error(R.string.message_playlist_import_export_unexpected_error))
-                Log.e(TAG, "Unexpected error during playlist import: ${ex.message}")
-            } else {
-                playlistImportState.postValue(LoadingState.Success)
-            }
-
+            _userMessage.postValue(message)
             playlistImportProgress.postValue(0f)
         }
+    }
+
+    /**
+     * Import the playlists in [sourceFile], returning the message that tells the user how it went
+     */
+    private suspend fun importPlaylistsFromFile(sourceFile: Uri, contentResolver: ContentResolver): UserMessage {
+        val fileContent = try {
+            contentResolver.openInputStream(sourceFile)?.use { it.reader().readText() }
+        } catch (ex: Exception) {
+            Log.w(TAG, "Couldn't read the playlist import file: ${ex.message}", ex)
+            null
+        }
+
+        val backup = PlaylistBackup.read(fileContent)
+        if (backup !is PlaylistBackup.ReadResult.Success || !backup.hasContent) {
+            Log.w(TAG, "Nothing to import from the playlist import file: $backup")
+            return nothingImportedMessage(backup)
+        }
+
+        // at least 1 so a backup of only empty playlists doesn't divide by zero
+        val totalEntriesToImport = backup.playlists.sumOf { pl -> pl.entries.size }.coerceAtLeast(1).toFloat()
+
+        // track the amount of progress used by previous playlists, used to add current progress to
+        var progressFromPreviouslyImportedPlaylists = 0f
+        var failedPlaylists = 0
+        var waitingForInternet = false
+
+        for (playlist in backup.playlists) {
+            val progressForThisPlaylist =
+                playlist.entries.size.toFloat() / totalEntriesToImport  // available portion of 100% to use for this playlist
+            try {
+                playlist.importToDatabase(
+                    dataAccess = dataAccess,
+                    onProgressChange = { progress ->
+                        playlistImportProgress.postValue(progressFromPreviouslyImportedPlaylists + (progress * progressForThisPlaylist))
+                    })
+            } catch (_: BackendConnection.NoInternetException) {
+                // the entries are saved; their tabs are downloaded once the app is next started with internet access
+                waitingForInternet = true
+                Log.i(TAG, "Import of playlist ${playlist.title} (id: ${playlist.playlistId}) completed without internet access.")
+            } catch (ex: Exception) {
+                failedPlaylists++
+                Log.e(TAG, "Import of playlist ${playlist.title} (id: ${playlist.playlistId}) failed: ${ex.message}", ex)
+            }
+
+            progressFromPreviouslyImportedPlaylists += progressForThisPlaylist
+        }
+
+        // pause at 100% progress for a moment before setting progress to 0
+        playlistImportProgress.postValue(1f)
+        delay(700)
+
+        return PlaylistImportOutcome(
+            failedPlaylists = failedPlaylists,
+            waitingForInternet = waitingForInternet
+        ).toUserMessage()
+    }
+
+    /**
+     * Called once the UI has shown [userMessage], so it isn't shown again
+     */
+    fun onUserMessageShown() {
+        _userMessage.value = null
     }
 
     /**
