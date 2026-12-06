@@ -4,6 +4,7 @@ import android.accounts.AuthenticatorException
 import android.content.res.Resources.NotFoundException
 import android.os.Build
 import android.util.Log
+import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -355,7 +356,7 @@ object BackendConnection {
     /**
      * Add today's most popular tabs to the database
      */
-    suspend fun fetchTopTabs(dataAccess: DataAccess) = withContext(Dispatchers.IO) {
+    suspend fun fetchTopTabs(database: AppDatabase) = withContext(Dispatchers.IO) {
         // 'type[]=300' means just chords (all instruments? use 300, 400, 700, and 800)
         // 'order=hits_daily' means get top tabs today not overall.  For overall use 'hits'
         val topTabSearchResults = authenticatedStream("https://api.ultimate-guitar.com/api/v1/tab/explore?date=0&genre=0&level=0&order=hits_daily&page=1&type=0&official=0").use { inputStream ->
@@ -375,15 +376,18 @@ object BackendConnection {
         }
 
         // replace the top tabs playlist with these tabs in a single transaction
-        dataAccess.replaceTopTabs(topTabs)
+        database.replaceTopTabs(topTabs)
         return@withContext
     }
 
-    suspend fun fetchTabsFromInternet(
+    /**
+     * Download the passed tabs (at most 15, see the Firestore disjunction limit) without storing
+     * them. Callers are responsible for saving the result, e.g. with
+     * [com.gbros.tabslite.data.AppDatabase.upsertTabs].
+     */
+    suspend fun downloadTabs(
         tabIds: List<String>,
-        dataAccess: DataAccess,
     ): List<TabDataType> = withContext(Dispatchers.IO) {
-        // get the tab and put it in the database, then return true
         Log.v(TAG, "Loading tabs ${tabIds.joinToString()}.")
 
         val tabCollection = db.collection("tabs")
@@ -398,9 +402,7 @@ object BackendConnection {
             val requestResponse = tabDocs.toObjects<TabRequestType>()
             Log.v(TAG, "Parsed response for tabs ${requestResponse.joinToString { tab -> "${tab.id} (${tab.song_name})" }}")
 
-            val result = requestResponse.map { requestType -> requestType.getTabFull() }
-            dataAccess.upsertAll(result)
-            return@withContext result
+            return@withContext requestResponse.map { requestType -> requestType.getTabFull() }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -420,7 +422,9 @@ object BackendConnection {
         tabId: String,
         dataAccess: DataAccess,
     ): TabDataType {
-        return fetchTabsFromInternet(listOf(tabId), dataAccess).first()
+        val tab = downloadTabs(listOf(tabId)).first()
+        dataAccess.upsert(tab)
+        return tab
     }
 
     /**

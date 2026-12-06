@@ -68,10 +68,11 @@ class HomeActivity : ComponentActivity() {
             return
         }
 
-        val dataAccess = AppDatabase.getInstance(applicationContext).dataAccess()
+        val database = AppDatabase.getInstance(applicationContext)
+        val dataAccess = database.dataAccess()
         AccountManager.init(applicationContext)
         PlaylistSyncManager.start(dataAccess)
-        launchInitialFetchAndSetupJobs(dataAccess)
+        launchInitialFetchAndSetupJobs(database)
         handleEmailSignInLink(intent, dataAccess)
         val darkModePref = dataAccess.getLivePreference(Preference.APP_THEME).map { themePref ->
             return@map ThemeSelection.valueOf(themePref?.value ?: ThemeSelection.System.name)
@@ -134,9 +135,10 @@ class HomeActivity : ComponentActivity() {
      * are created, and loading any tabs that the user favorited or added to a playlist, but weren't
      * downloaded successfully at the time
      */
-    private fun launchInitialFetchAndSetupJobs(dataAccess: DataAccess) {
+    private fun launchInitialFetchAndSetupJobs(database: AppDatabase) {
+        val dataAccess = database.dataAccess()
         CoroutineScope(Dispatchers.IO).launch {
-            fetchTopTabs(dataAccess)
+            fetchTopTabs(database)
         }
 
         // these writes are the first database access on startup, so they're where a full or failing
@@ -157,15 +159,15 @@ class HomeActivity : ComponentActivity() {
             }
         }
 
-        launchAndObserveEmptyTabs(dataAccess)
+        launchAndObserveEmptyTabs(database)
     }
 
     /**
      * fetch the most popular tabs
      */
-    private suspend fun fetchTopTabs(dataAccess: DataAccess) {
+    private suspend fun fetchTopTabs(database: AppDatabase) {
         try {
-            BackendConnection.fetchTopTabs(dataAccess)
+            BackendConnection.fetchTopTabs(database)
             Log.i(TAG, "Initial top tabs fetched successfully.")
         } catch (ex: BackendConnection.NoInternetException) {
             Log.i(TAG, "Initial top tabs fetch failed due to no internet connection.", ex)
@@ -221,11 +223,11 @@ class HomeActivity : ComponentActivity() {
      * within a coroutine Flow to handle lifecycle and prevent redundant fetches.
      */
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    private fun launchAndObserveEmptyTabs(dataAccess: DataAccess): Job {
+    private fun launchAndObserveEmptyTabs(database: AppDatabase): Job {
         val scope = CoroutineScope(Dispatchers.IO)
         val currentlyFetching = Collections.synchronizedSet(mutableSetOf<String>())
 
-        return dataAccess.getEmptyPlaylistTabIdsLive().asFlow()
+        return database.dataAccess().getEmptyPlaylistTabIdsLive().asFlow()
             .distinctUntilChanged()
             .debounce(500) // Debounce to batch incoming changes
             .filter { it.isNotEmpty() }
@@ -242,7 +244,8 @@ class HomeActivity : ComponentActivity() {
                         scope.launch {
                             try {
                                 Log.i(TAG, "Fetching batch of ${batch.size} empty tabs.")
-                                BackendConnection.fetchTabsFromInternet(batch, dataAccess)
+                                // one statement per batch, rather than Room's per-tab upsert
+                                database.upsertTabs(BackendConnection.downloadTabs(batch))
                             } catch (ex: BackendConnection.NoInternetException) {
                                 Log.i(TAG, "Empty tab fetch failed: no internet. Will retry later.", ex)
                             } catch (ex: Exception) {
