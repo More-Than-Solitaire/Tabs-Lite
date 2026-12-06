@@ -152,9 +152,12 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
    get the `7567-` prefix). `songs/7567-19556` resolves (UG songs have an empty `status`).
    `tabs(status=='approved', song_id==X)` works with no new index and returns every type
    (Chords, Tabs, Ukulele, Bass, Drum, Video), but adding `orderBy('rating')` needs a composite
-   index, so sort on the client. Still open: registering the web app and key, and the first
-   preview-channel deploy.
-1. Tab view with parser, transpose and chord diagrams, plus unit tests.
+   index, so sort on the client. The web app "TabsLite.com" is registered, its public config is
+   in `web/.env`, and preview channels deploy with
+   `npx firebase-tools hosting:channel:deploy <name> --expires 7d`.
+1. Tab view with parser, transpose and chord diagrams, plus unit tests. *Done:* wrapping lyric
+   lines, transpose and sharps/flats, chord diagrams (guitar/ukulele), text size, autoscroll with
+   wake lock, print layout, per-tab settings in localStorage and the Android open-in-app banner.
 2. Song version list and search.
 3. Local favorites/playlists with app-compatible import/export.
 4. CI preview/live deploys and Sentry; update `CLAUDE.md` with a web section (commands, layout).

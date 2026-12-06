@@ -3,6 +3,8 @@
   --fg: #1a1c1e;
   --muted: #5d5f63;
   --chord: #0061a4;
+  --surface: #eef0f4;
+  --border: #c3c6cf;
   --mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: light dark;
 }
@@ -13,6 +15,8 @@
     --fg: #e2e2e6;
     --muted: #a9abb0;
     --chord: #9ecaff;
+    --surface: #2a2d31;
+    --border: #43474e;
   }
 }
 
@@ -37,6 +41,35 @@ a {
   color: var(--chord);
 }
 
+button,
+.button {
+  font: inherit;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button[aria-pressed='true'] {
+  background: var(--chord);
+  border-color: var(--chord);
+  color: var(--bg);
+}
+
+.icon-button {
+  background: none;
+  border: none;
+  padding: 0.25rem 0.5rem;
+}
+
 .status {
   color: var(--muted);
 }
@@ -44,6 +77,25 @@ a {
 .status.error {
   color: #ba1a1a;
 }
+
+/* App banner */
+
+.app-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  font-size: 0.9rem;
+}
+
+.app-banner span {
+  flex: 1;
+}
+
+/* Tab header and toolbar */
 
 .tab-header h1 {
   margin: 0;
@@ -66,29 +118,224 @@ a {
   color: var(--muted);
 }
 
-.tab-content {
-  margin-top: 1.5rem;
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem -1rem 0;
+  padding: 0.5rem 1rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.toolbar .group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.toolbar .value {
+  min-width: 8.5rem;
+}
+
+.toolbar input[type='range'] {
+  width: 6rem;
+}
+
+/* Phones: keep the sticky toolbar short so it doesn't eat the screen. */
+@media (max-width: 600px) {
+  .toolbar {
+    gap: 0.3rem;
+    padding: 0.35rem 1rem;
+    font-size: 0.85rem;
+  }
+
+  .toolbar button {
+    padding: 0.3rem 0.5rem;
+  }
+
+  .toolbar .value {
+    min-width: 0;
+  }
+
+  .toolbar input[type='range'] {
+    width: 4.5rem;
+  }
+
+  .toolbar .print,
+  .toolbar .wide-only {
+    display: none;
+  }
+}
+
+.chords-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.75rem;
   font-family: var(--mono);
-  font-size: 15px;
+}
+
+/* Tab content */
+
+.tab-content {
+  margin-top: 1.25rem;
+  font-family: var(--mono);
   line-height: 1.4;
-  /* Keep chords aligned over lyrics: never wrap, scroll sideways on narrow screens. */
-  white-space: pre;
-  overflow-x: auto;
+  /* Keep spacing, but let long lines wrap between words on narrow screens. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .block + .block {
-  margin-top: 0.75rem;
+  margin-top: 0.75em;
 }
 
-.lyric-line + .lyric-line {
-  margin-top: 0.35rem;
+/* Lines with chords get room above every row (including wrapped rows) for the chords. */
+.lyric-line.has-chords {
+  line-height: 2.8;
+}
+
+/* A word that has chords in it: wraps as one piece */
+.word {
+  white-space: pre;
+}
+
+/* Text with a chord floating above its first character */
+.anchor {
+  position: relative;
+}
+
+.anchor .chord {
+  position: absolute;
+  left: 0;
+  bottom: 1.15em;
+  line-height: 1.4;
+  white-space: pre;
 }
 
 .chord {
-  color: var(--chord);
+  font: inherit;
   font-weight: 700;
+  color: var(--chord);
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  text-align: left;
+  line-height: inherit;
+}
+
+.chord:hover {
+  text-decoration: underline;
 }
 
 .inline-chord {
   padding: 0 0.1em;
+}
+
+/* Chord dialog */
+
+.chord-dialog {
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--bg);
+  color: var(--fg);
+  padding: 0;
+  width: min(22rem, 92vw);
+}
+
+.chord-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.chord-dialog-content {
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.chord-dialog header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chord-dialog h2 {
+  margin: 0;
+  font-family: var(--mono);
+  color: var(--chord);
+}
+
+.segmented {
+  display: flex;
+}
+
+.segmented button {
+  border-radius: 0;
+}
+
+.segmented button:first-child {
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+
+.segmented button:last-child {
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.diagram-area {
+  min-height: 12rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chord-diagram {
+  width: 11rem;
+  color: var(--fg);
+}
+
+.chord-diagram .dot {
+  fill: var(--fg);
+}
+
+.chord-diagram .finger {
+  fill: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.chord-diagram .fret-number,
+.chord-diagram .muted-mark {
+  fill: var(--fg);
+  font-size: 14px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* Printing: just the song */
+
+@media print {
+  .toolbar,
+  .chords-bar,
+  .app-banner {
+    display: none;
+  }
+
+  :root {
+    --chord: #000;
+    --fg: #000;
+    --bg: #fff;
+  }
 }
