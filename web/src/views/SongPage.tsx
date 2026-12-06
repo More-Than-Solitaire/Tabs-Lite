@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
-import { fetchSong, fetchSongVersions, type Song } from '../data/songs';
+import { artistUrl, fetchSong, fetchSongVersions, type Song } from '../data/songs';
 import type { Tab } from '../data/tabs';
-import { SearchBox, searchUrl } from './components/SearchBox';
+import { SearchBox } from './components/SearchBox';
 
 type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'loaded'; song: Song | null; versions: Tab[] };
 
@@ -31,6 +31,7 @@ export function SongPage({ songId }: { songId: string }) {
 
   const songName = state.kind === 'loaded' ? (state.song?.songName ?? state.versions[0]?.songName ?? '') : '';
   const artistName = state.kind === 'loaded' ? (state.song?.artistName ?? state.versions[0]?.artistName ?? '') : '';
+  const artistId = state.kind === 'loaded' ? state.song?.artistId || state.versions[0]?.artistId : undefined;
 
   useEffect(() => {
     if (songName) document.title = `${songName} by ${artistName} · Tabs Lite`;
@@ -57,7 +58,7 @@ export function SongPage({ songId }: { songId: string }) {
         <h1>{songName}</h1>
         {artistName && (
           <p class="artist">
-            <a href={searchUrl(artistName)}>{artistName}</a>
+            <a href={artistUrl(artistId, artistName)}>{artistName}</a>
           </p>
         )}
       </header>
