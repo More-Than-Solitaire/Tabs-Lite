@@ -92,7 +92,8 @@ fun NavGraphBuilder.homeScreen(
     onNavigateToPlaylist: (Int) -> Unit,
     onNavigateToPlaylistEntry: (Int) -> Unit,
     onNavigateToCreateTab: () -> Unit,
-    onNavigateToAccount: () -> Unit
+    onNavigateToAccount: () -> Unit,
+    onNavigateToTuner: () -> Unit
 ) {
     composable(HOME_ROUTE) {
         val db = AppDatabase.getInstance(LocalContext.current)
@@ -117,7 +118,8 @@ fun NavGraphBuilder.homeScreen(
             navigateToTabByTabId = onNavigateToTab,
             navigateToPlaylistEntryById = onNavigateToPlaylistEntry,
             onNavigateToCreateTab = onNavigateToCreateTab,
-            onNavigateToAccount = onNavigateToAccount
+            onNavigateToAccount = onNavigateToAccount,
+            onNavigateToTuner = onNavigateToTuner
         )
     }
 }
@@ -143,7 +145,8 @@ fun HomeScreen(
     navigateToPlaylistById: (id: Int) -> Unit,
     navigateToPlaylistEntryById: (id: Int) -> Unit,
     onNavigateToCreateTab: () -> Unit,
-    onNavigateToAccount: () -> Unit
+    onNavigateToAccount: () -> Unit,
+    onNavigateToTuner: () -> Unit
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     val secondaryPagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
@@ -205,6 +208,10 @@ fun HomeScreen(
             },
             onSwitchThemeMode = onThemeSelectionChange,
             onNavigateToCreateTab = onNavigateToCreateTab,
+            onNavigateToTuner = {
+                showAboutDialog = false
+                onNavigateToTuner()
+            },
             onSwitchFontStyle = onFontStyleSelectionChange,
             onSwitchPageTurnerMode = onPageTurnerModeSelectionChange
         )
@@ -453,7 +460,8 @@ private fun HomeScreenPreview() {
             navigateToPlaylistById = {},
             navigateToPlaylistEntryById = {},
             onNavigateToCreateTab = {},
-            onNavigateToAccount = {}
+            onNavigateToAccount = {},
+            onNavigateToTuner = {}
         )
     }
 }

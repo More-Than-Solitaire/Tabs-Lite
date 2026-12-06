@@ -102,6 +102,80 @@ object UsageMetrics {
 
     //#endregion
 
+    //#region tuner metrics
+
+    /**
+     * The tuner started listening to the microphone
+     *
+     * @param instrument The [com.gbros.tabslite.data.tuner.TunerInstrument] name
+     * @param mode The [com.gbros.tabslite.data.tuner.TunerMode] name
+     */
+    fun tunerSessionStarted(instrument: String, mode: String, isCustomTuning: Boolean) {
+        tunerMetric("tuner.session.started", 1.0, null, isCount = true, listOf(
+            SentryAttribute.stringAttribute("instrument", instrument),
+            SentryAttribute.stringAttribute("mode", mode),
+            SentryAttribute.booleanAttribute("custom_tuning", isCustomTuning),
+        ))
+    }
+
+    /**
+     * The user left the tuner screen after it had started listening
+     */
+    fun tunerSessionEnded(durationMs: Long, stringsTuned: Int, instrument: String, mode: String) {
+        val attributes = listOf(
+            SentryAttribute.stringAttribute("instrument", instrument),
+            SentryAttribute.stringAttribute("mode", mode),
+        )
+        tunerMetric("tuner.session.duration_ms", durationMs.toDouble(), MetricsUnit.Duration.MILLISECOND, isCount = false, attributes)
+        tunerMetric("tuner.session.strings_tuned", stringsTuned.coerceAtMost(MAX_REPORTED_STRINGS).toDouble(), null, isCount = false, attributes)
+    }
+
+    /**
+     * The user answered the tuner's microphone permission request
+     */
+    fun tunerPermissionResult(granted: Boolean) {
+        tunerMetric("tuner.permission", 1.0, null, isCount = true, listOf(
+            SentryAttribute.stringAttribute("result", if (granted) "granted" else "denied"),
+        ))
+    }
+
+    /**
+     * The user saved a custom tuning
+     */
+    fun tunerCustomTuningSaved(instrument: String, isNew: Boolean) {
+        tunerMetric("tuner.custom_tuning.saved", 1.0, null, isCount = true, listOf(
+            SentryAttribute.stringAttribute("instrument", instrument),
+            SentryAttribute.booleanAttribute("new", isNew),
+        ))
+    }
+
+    /**
+     * The user played a reference tone
+     */
+    fun tunerReferenceTonePlayed(instrument: String) {
+        tunerMetric("tuner.reference_tone.played", 1.0, null, isCount = true, listOf(
+            SentryAttribute.stringAttribute("instrument", instrument),
+        ))
+    }
+
+    private fun tunerMetric(name: String, value: Double, unit: String?, isCount: Boolean, extra: List<SentryAttribute>) {
+        try {
+            val attributes = deviceAttributes + currentContextAttributes() + extra
+            val parameters = SentryMetricsParameters.create(SentryAttributes.of(*attributes.toTypedArray()))
+            if (isCount) {
+                Sentry.metrics().count(name, value, unit, parameters)
+            } else {
+                Sentry.metrics().distribution(name, value, unit, parameters)
+            }
+        } catch (ex: Exception) {
+            Log.w(TAG, "Couldn't record metric $name: ${ex.message}", ex)
+        }
+    }
+
+    private const val MAX_REPORTED_STRINGS = 12
+
+    //#endregion
+
     //#region helpers
 
     private fun distribution(name: String, value: Double, unit: String?, state: TabDisplayState, extra: List<SentryAttribute> = emptyList()) {

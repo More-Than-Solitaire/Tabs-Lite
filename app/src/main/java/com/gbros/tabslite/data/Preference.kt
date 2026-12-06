@@ -89,5 +89,30 @@ data class Preference(
          */
         const val SYNC_ACCOUNT_UID: String = "SYNC_ACCOUNT_UID"
 
+        /**
+         * The id of the tuning selected in the tuner (see [com.gbros.tabslite.data.tuner.TuningPresets])
+         */
+        const val TUNER_TUNING_ID: String = "TUNER_TUNING_ID"
+
+        /**
+         * The [com.gbros.tabslite.data.tuner.TunerMode] the tuner was last used in
+         */
+        const val TUNER_MODE: String = "TUNER_MODE"
+
+        /**
+         * The tuner's reference pitch for A4 in Hz (a Plus feature; 440 by default)
+         */
+        const val TUNER_A4: String = "TUNER_A4"
+
+        /**
+         * Whether the tuner vibrates when a string reaches the right pitch
+         */
+        const val TUNER_HAPTICS: String = "TUNER_HAPTICS"
+
+        /**
+         * The user's custom tunings, as a JSON list of [com.gbros.tabslite.data.tuner.StoredCustomTuning]
+         */
+        const val TUNER_CUSTOM_TUNINGS: String = "TUNER_CUSTOM_TUNINGS"
+
     }
 }

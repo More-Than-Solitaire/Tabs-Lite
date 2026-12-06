@@ -31,6 +31,8 @@ import com.gbros.tabslite.view.tabview.navigateToTab
 import com.gbros.tabslite.view.tabview.playlistEntryScreen
 import com.gbros.tabslite.view.tabview.swapToTab
 import com.gbros.tabslite.view.tabview.tabScreen
+import com.gbros.tabslite.view.tuner.navigateToTuner
+import com.gbros.tabslite.view.tuner.tunerScreen
 
 /**
  * This nav graph is a collection of all pages in the app, and has the responsibility of passing nav
@@ -46,11 +48,17 @@ fun TabsLiteNavGraph() {
             onNavigateToPlaylist = navController::navigateToPlaylistDetail,
             onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
             onNavigateToCreateTab = navController::navigateToCreateTab,
-            onNavigateToAccount = navController::navigateToAccount
+            onNavigateToAccount = navController::navigateToAccount,
+            onNavigateToTuner = navController::navigateToTuner
         )
 
         accountScreen(
             onNavigateBack = navController::popBackStack
+        )
+
+        tunerScreen(
+            onNavigateBack = navController::popBackStack,
+            onNavigateToAccount = navController::navigateToAccount
         )
 
         tabScreen (

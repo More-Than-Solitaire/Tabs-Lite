@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -48,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.compose.ui.window.Dialog
@@ -72,6 +74,7 @@ fun AboutDialog(
     onExportPlaylistsClicked: () -> Unit,
     onImportPlaylistsClicked: () -> Unit,
     onNavigateToCreateTab: () -> Unit,
+    onNavigateToTuner: () -> Unit,
     onSwitchThemeMode: (ThemeSelection) -> Unit,
     onSwitchFontStyle: (FontStyle) -> Unit,
     onSwitchPageTurnerMode: (PageTurnerMode) -> Unit
@@ -141,7 +144,8 @@ fun AboutDialog(
                                     ImportExportActionsCompact(
                                         onImportPlaylistsClicked = onImportPlaylistsClicked,
                                         onExportPlaylistsClicked = onExportPlaylistsClicked,
-                                        onNavigateToCreateTab = onNavigateToCreateTab
+                                        onNavigateToCreateTab = onNavigateToCreateTab,
+                                        onNavigateToTuner = onNavigateToTuner
                                     )
 
                                     Spacer(modifier = Modifier.height(4.dp))
@@ -187,7 +191,8 @@ fun AboutDialog(
                         ImportExportActionsCard(
                             onImportPlaylistsClicked = onImportPlaylistsClicked,
                             onExportPlaylistsClicked = onExportPlaylistsClicked,
-                            onNavigateToCreateTab = onNavigateToCreateTab
+                            onNavigateToCreateTab = onNavigateToCreateTab,
+                            onNavigateToTuner = onNavigateToTuner
                         )
                         ReviewDonateButtons(onNavigateToAccount)
                     }
@@ -508,6 +513,7 @@ private fun ImportExportActionsCard(
     onImportPlaylistsClicked: () -> Unit,
     onExportPlaylistsClicked: () -> Unit,
     onNavigateToCreateTab: () -> Unit,
+    onNavigateToTuner: () -> Unit,
     compact: Boolean = false
 ) {
     val rowPadding = if (compact) 4.dp else 8.dp
@@ -546,6 +552,7 @@ private fun ImportExportActionsCard(
                     style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
                 )
             }
+            TunerActionRow(onNavigateToTuner = onNavigateToTuner, rowPadding = rowPadding, iconPadding = iconPadding, compact = compact)
             TextButton(onClick = onNavigateToCreateTab) {
                 Text(
                     text = "Create New Tab",
@@ -560,7 +567,8 @@ private fun ImportExportActionsCard(
 private fun ImportExportActionsCompact(
     onImportPlaylistsClicked: () -> Unit,
     onExportPlaylistsClicked: () -> Unit,
-    onNavigateToCreateTab: () -> Unit
+    onNavigateToCreateTab: () -> Unit,
+    onNavigateToTuner: () -> Unit,
 ) {
     val rowPadding = 4.dp
     val iconPadding = 4.dp
@@ -593,12 +601,31 @@ private fun ImportExportActionsCompact(
                 style = MaterialTheme.typography.bodySmall
             )
         }
+        TunerActionRow(onNavigateToTuner = onNavigateToTuner, rowPadding = rowPadding, iconPadding = iconPadding, compact = true)
         TextButton(onClick = onNavigateToCreateTab) {
             Text(
                 text = "Create New Tab",
                 style = MaterialTheme.typography.bodySmall
             )
         }
+    }
+}
+
+@Composable
+private fun TunerActionRow(onNavigateToTuner: () -> Unit, rowPadding: Dp, iconPadding: Dp, compact: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(all = rowPadding)
+            .fillMaxWidth()
+            .clickable { onNavigateToTuner() }
+    ) {
+        Icon(modifier = Modifier.padding(all = iconPadding), imageVector = Icons.Default.GraphicEq, contentDescription = "")
+        Text(
+            modifier = Modifier.padding(all = iconPadding),
+            text = stringResource(id = R.string.tuner_title),
+            style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
+        )
     }
 }
 
@@ -626,6 +653,6 @@ private fun ReviewDonateButtons(onNavigateToAccount: () -> Unit) {
 @Composable @Preview
 private fun AboutDialogPreview() {
     AppTheme {
-        AboutDialog(Modifier, ThemeSelection.System, FontStyle.Modern, PageTurnerMode.Autoscroll, false, {}, {}, {}, {}, {}, {}, {}, {})
+        AboutDialog(Modifier, ThemeSelection.System, FontStyle.Modern, PageTurnerMode.Autoscroll, false, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }

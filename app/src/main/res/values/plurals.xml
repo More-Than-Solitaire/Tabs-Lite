@@ -4,4 +4,12 @@
         <item quantity="one">%d version</item>
         <item quantity="other">%d versions</item>
     </plurals>
+    <plurals name="tuner_a11y_sharp" translation_description="Screen reader announcement on the tuner. %1$s is the note, %2$d the number of cents the note is too high">
+        <item quantity="one">%1$s, %2$d cent sharp</item>
+        <item quantity="other">%1$s, %2$d cents sharp</item>
+    </plurals>
+    <plurals name="tuner_a11y_flat" translation_description="Screen reader announcement on the tuner. %1$s is the note, %2$d the number of cents the note is too low">
+        <item quantity="one">%1$s, %2$d cent flat</item>
+        <item quantity="other">%1$s, %2$d cents flat</item>
+    </plurals>
 </resources>

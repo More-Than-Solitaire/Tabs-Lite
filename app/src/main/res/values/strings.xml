@@ -181,6 +181,7 @@
     <string name="plus_benefit_share" translation_description="Tabs Lite Plus benefit: playlists can be shared with other people using a link">Share playlists with a link</string>
     <string name="plus_benefit_pedal" translation_description="Tabs Lite Plus benefit: Bluetooth page turner and foot pedal support">Bluetooth page turner and foot pedal support</string>
     <string name="plus_benefit_support" translation_description="Tabs Lite Plus benefit: support requests are answered first">Priority support</string>
+    <string name="plus_benefit_tuner" translation_description="Tabs Lite Plus benefit: extra features in the instrument tuner">Alternate and custom tunings, more instruments, and pitch calibration in the tuner</string>
     <string name="plus_action_subscribe" translation_description="Button to buy the yearly Tabs Lite Plus subscription. %1$s is the localized yearly price, e.g. $7.00">Subscribe for %1$s / year</string>
     <string name="plus_action_get" translation_description="Short button that opens the Tabs Lite Plus screen, shown next to features that need Plus">Get Plus</string>
     <string name="account_sign_in_prompt" translation_description="Shown above the sign-in options to signed out users. Accounts are free; Tabs Lite Plus is bought after signing in">Sign in with a free Tabs Lite account to subscribe, or to use a Plus subscription you already have.</string>
@@ -206,5 +207,71 @@
     <string name="account_delete_confirm_title" translation_description="Title of the dialog that confirms deleting the account">Delete account?</string>
     <string name="account_delete_confirm_message" translation_description="Body of the dialog that confirms deleting the account">This permanently deletes your account and the playlists synced to it. Favorites and playlists on this device are kept. Your Google Play subscription isn\'t cancelled automatically; cancel it in Google Play.</string>
     <string name="account_error" translation_description="Generic error shown on the account screen. %1$s is the error details">Something went wrong: %1$s</string>
+
+    <!-- Tuner -->
+    <string name="tuner_title" translation_description="Title of the instrument tuner screen, and the main menu item that opens it">Tuner</string>
+    <string name="tuner_instrument_guitar" translation_description="Tuner instrument: a regular 6-string guitar">Guitar</string>
+    <string name="tuner_instrument_guitar_12" translation_description="Tuner instrument">12-string guitar</string>
+    <string name="tuner_instrument_guitar_7" translation_description="Tuner instrument">7-string guitar</string>
+    <string name="tuner_instrument_bass" translation_description="Tuner instrument: a regular 4-string bass guitar">Bass</string>
+    <string name="tuner_instrument_bass_5" translation_description="Tuner instrument">5-string bass</string>
+    <string name="tuner_instrument_ukulele" translation_description="Tuner instrument">Ukulele</string>
+    <string name="tuner_instrument_banjo" translation_description="Tuner instrument: a regular 5-string banjo">Banjo</string>
+    <string name="tuner_instrument_tenor_banjo" translation_description="Tuner instrument: a 4-string tenor banjo">Tenor banjo</string>
+    <string name="tuner_instrument_mandolin" translation_description="Tuner instrument">Mandolin</string>
+    <string name="tuner_instrument_violin" translation_description="Tuner instrument">Violin</string>
+    <string name="tuner_instrument_viola" translation_description="Tuner instrument">Viola</string>
+    <string name="tuner_instrument_cello" translation_description="Tuner instrument">Cello</string>
+    <string name="tuner_tuning_standard" translation_description="Name of an instrument's standard tuning">Standard</string>
+    <string name="tuner_tuning_drop_d" translation_description="Name of a guitar tuning where the lowest string is lowered to D. Usually left untranslated.">Drop D</string>
+    <string name="tuner_tuning_drop_a" translation_description="Name of a 7-string guitar tuning where the lowest string is lowered to A. Usually left untranslated.">Drop A</string>
+    <string name="tuner_tuning_drop_c" translation_description="Name of a guitar tuning. Usually left untranslated.">Drop C</string>
+    <string name="tuner_tuning_half_step_down" translation_description="Name of a tuning where every string is one semitone lower than standard">Half step down</string>
+    <string name="tuner_tuning_full_step_down" translation_description="Name of a tuning where every string is two semitones lower than standard">Full step down</string>
+    <string name="tuner_tuning_dadgad" translation_description="Name of a guitar tuning, made of the string note names. Don't translate." translatable="false">DADGAD</string>
+    <string name="tuner_tuning_open_g" translation_description="Name of an open tuning that plays a G chord. Usually left untranslated.">Open G</string>
+    <string name="tuner_tuning_open_d" translation_description="Name of an open tuning that plays a D chord. Usually left untranslated.">Open D</string>
+    <string name="tuner_tuning_open_e" translation_description="Name of an open tuning that plays an E chord. Usually left untranslated.">Open E</string>
+    <string name="tuner_tuning_low_g" translation_description="Name of a ukulele tuning where the G string is an octave lower than standard">Low G</string>
+    <string name="tuner_tuning_baritone" translation_description="Name of the baritone ukulele tuning">Baritone</string>
+    <string name="tuner_tuning_double_c" translation_description="Name of a banjo tuning. Usually left untranslated.">Double C</string>
+    <string name="tuner_tuning_label" translation_description="Button showing the selected instrument and tuning. %1$s is the instrument, %2$s is the tuning name">%1$s · %2$s</string>
+    <string name="tuner_mode_auto" translation_description="Tuner mode that detects which string is being played">Auto</string>
+    <string name="tuner_mode_manual" translation_description="Tuner mode where the user picks which string they're tuning">Manual</string>
+    <string name="tuner_mode_chromatic" translation_description="Tuner mode that shows the nearest note of any pitch, ignoring the instrument's tuning">Chromatic</string>
+    <string name="tuner_status_listening" translation_description="Shown on the tuner when no note is being heard">Play a string</string>
+    <string name="tuner_status_tune_up" translation_description="Tuner instruction: the string is flat, so the user should tighten it">Tune up</string>
+    <string name="tuner_status_tune_down" translation_description="Tuner instruction: the string is sharp, so the user should loosen it">Tune down</string>
+    <string name="tuner_status_almost" translation_description="Tuner status when the string is very close to the right pitch">Almost there</string>
+    <string name="tuner_status_in_tune" translation_description="Tuner status when the string is at the right pitch">In tune</string>
+    <string name="tuner_all_strings_tuned" translation_description="Shown when every string of the instrument has been tuned">All strings tuned</string>
+    <string name="tuner_hz" translation_description="A frequency. %1$s is the number, e.g. 110.0">%1$s Hz</string>
+    <string name="tuner_a11y_in_tune" translation_description="Screen reader announcement. %1$s is the note">%1$s, in tune</string>
+    <string name="tuner_a11y_string" translation_description="Screen reader label for a string button. %1$d is the string number, %2$s the note it's tuned to">String %1$d, %2$s</string>
+    <string name="tuner_a11y_string_tuned" translation_description="Screen reader label for a string button that's been tuned. %1$d is the string number, %2$s the note it's tuned to">String %1$d, %2$s, tuned</string>
+    <string name="tuner_action_play_tone" translation_description="Button that plays the selected string's note so the user can tune by ear">Play reference tone</string>
+    <string name="tuner_action_choose_tuning" translation_description="Button that opens the list of instruments and tunings">Choose tuning</string>
+    <string name="tuner_action_settings" translation_description="Button that opens the tuner settings">Tuner settings</string>
+    <string name="tuner_plus_locked" translation_description="Screen reader label on a tuner option that needs a Tabs Lite Plus subscription">Needs Tabs Lite Plus</string>
+    <string name="tuner_permission_title" translation_description="Title of the card asking for microphone permission on the tuner screen">Allow microphone access</string>
+    <string name="tuner_permission_body" translation_description="Explains why the tuner needs the microphone">The tuner listens to your instrument through the microphone. Audio stays on your device and is never recorded or sent anywhere.</string>
+    <string name="tuner_permission_action" translation_description="Button that asks Android for microphone permission">Allow microphone</string>
+    <string name="tuner_permission_denied_body" translation_description="Shown after the user denied microphone permission">The tuner needs microphone access to hear your instrument. You can still play reference tones and tune by ear.</string>
+    <string name="tuner_permission_open_settings" translation_description="Button that opens the app's Android settings page so the user can grant microphone permission">Open settings</string>
+    <string name="tuner_microphone_error" translation_description="Shown when the tuner couldn't start listening">Couldn\'t open the microphone. Another app might be using it.</string>
+    <string name="tuner_custom_tunings" translation_description="Heading above the list of tunings the user created">Custom tunings</string>
+    <string name="tuner_action_create_custom" translation_description="Button to create a new custom tuning">Create custom tuning</string>
+    <string name="tuner_action_edit_custom" translation_description="Button to edit a custom tuning">Edit tuning</string>
+    <string name="tuner_custom_title_new" translation_description="Title of the dialog for creating a custom tuning">New tuning</string>
+    <string name="tuner_custom_title_edit" translation_description="Title of the dialog for editing a custom tuning">Edit tuning</string>
+    <string name="tuner_custom_name_label" translation_description="Label of the custom tuning name field">Name</string>
+    <string name="tuner_custom_default_name" translation_description="Default name for a new custom tuning">My tuning</string>
+    <string name="tuner_custom_instrument_label" translation_description="Label of the instrument picker in the custom tuning dialog">Instrument</string>
+    <string name="tuner_action_save_tuning" translation_description="Button that saves a custom tuning">Save tuning</string>
+    <string name="tuner_action_lower_string" translation_description="Screen reader label for the button that lowers a string's note by a semitone. %1$d is the string number">Lower string %1$d</string>
+    <string name="tuner_action_raise_string" translation_description="Screen reader label for the button that raises a string's note by a semitone. %1$d is the string number">Raise string %1$d</string>
+    <string name="tuner_settings_a4" translation_description="Setting for the frequency of the note A4 that all other notes are tuned relative to">Reference pitch (A4)</string>
+    <string name="tuner_settings_a4_reset" translation_description="Button that resets the reference pitch to the standard 440 Hz">Reset to 440 Hz</string>
+    <string name="tuner_settings_haptics" translation_description="Setting to vibrate the phone when a string reaches the right pitch">Vibrate when in tune</string>
 
 </resources>
