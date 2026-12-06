@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fetchTab, type Tab } from '../data/tabs';
 import { normalizeTranspose, transposeContent } from '../model/chord';
+import { searchUrl } from './components/SearchBox';
 import {
   parseTabContent,
   toLyricUnits,
@@ -103,7 +104,15 @@ function TabView({ tab }: { tab: Tab }) {
           {tab.songName}
           {tab.version > 1 && <span class="version"> (ver {tab.version})</span>}
         </h1>
-        <p class="artist">{tab.artistName}</p>
+        <p class="artist">
+          <a href={searchUrl(tab.artistName)}>{tab.artistName}</a>
+          {tab.songId && (
+            <>
+              {' · '}
+              <a href={`/song/${encodeURIComponent(tab.songId)}`}>Other versions</a>
+            </>
+          )}
+        </p>
         <p class="details">{details.join(' · ')}</p>
         {tab.versionDescription && <p class="description">{tab.versionDescription}</p>}
       </header>

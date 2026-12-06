@@ -22,7 +22,7 @@ export interface Tab {
 }
 
 /** Firestore rules only allow tab queries that filter on these statuses. */
-const READABLE_STATUSES = ['approved', 'pending'];
+export const READABLE_STATUSES = ['approved', 'pending'];
 
 /** Prefix for tab IDs imported from ultimate-guitar.com. Old share links used the bare number. */
 const UG_ID_PREFIX = '7567-';
@@ -42,7 +42,7 @@ export async function fetchTab(tabId: string): Promise<Tab | null> {
   return snapshot.empty ? null : toTab(snapshot.docs[0].data());
 }
 
-function toTab(d: DocumentData): Tab {
+export function toTab(d: DocumentData): Tab {
   return {
     id: str(d.id),
     songId: str(d.song_id),
