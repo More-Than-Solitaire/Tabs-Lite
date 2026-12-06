@@ -1,0 +1,229 @@
+/**
+ * Piano voicings worked out from chord names, ported from the app's `PianoChord.kt` so piano
+ * chords need no backend data.
+ */
+
+export interface PianoVoicing {
+  chord: string;
+  /** Keys to press, as semitones from the C at the left edge of the keyboard, ascending */
+  keys: number[];
+  /** Bass note for slash chords, below every key in `keys`, or null */
+  bassKey: number | null;
+  /** 0 for root position, 1 for first inversion, … */
+  inversion: number;
+}
+
+const NOTE_PITCH_CLASSES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const MAX_NOTES_FOR_INVERSIONS = 4;
+
+export function allKeys(v: PianoVoicing): number[] {
+  return v.bassKey === null ? v.keys : [v.bassKey, ...v.keys];
+}
+
+/** Voicings for a chord name like Am7, G/B or F#m7b5 (root position first), or null if not understood. */
+export function pianoVoicings(chordName: string): PianoVoicing[] | null {
+  const name = chordName.trim().replace('6/9', '69');
+  const slash = name.indexOf('/');
+  const chordPart = slash >= 0 ? name.slice(0, slash) : name;
+
+  let bass: number | null = null;
+  if (slash >= 0) {
+    const note = parseNote(name, slash + 1);
+    if (!note || slash + 1 + note[1] !== name.length) return null;
+    bass = note[0];
+  }
+
+  const root = parseNote(chordPart, 0);
+  if (!root) return null;
+  const intervals = parseIntervals(chordPart.slice(root[1]));
+  if (!intervals) return null;
+
+  const chordOffset = bass !== null ? 12 : 0;
+  const rootPosition = intervals.map((i) => i + root[0] + chordOffset).sort((a, b) => a - b);
+  const inversionCount = rootPosition.length <= MAX_NOTES_FOR_INVERSIONS ? rootPosition.length : 1;
+
+  const voicings: PianoVoicing[] = [];
+  for (let inversion = 0; inversion < inversionCount; inversion++) {
+    let keys = [...rootPosition.slice(inversion), ...rootPosition.slice(0, inversion).map((k) => k + 12)].sort((a, b) => a - b);
+    if (bass === null) {
+      const shift = Math.floor(keys[0] / 12) * 12;
+      keys = keys.map((k) => k - shift);
+    }
+    voicings.push({ chord: chordName, keys, bassKey: bass, inversion });
+  }
+
+  if (bass !== null) {
+    const match = voicings.findIndex((v) => v.keys[0] % 12 === bass);
+    if (match > 0) return [voicings[match], ...voicings.filter((_, i) => i !== match)];
+  }
+  return voicings;
+}
+
+export function noteName(key: number, useFlats: boolean): string {
+  const pc = ((key % 12) + 12) % 12;
+  return useFlats ? FLAT_NAMES[pc] : SHARP_NAMES[pc];
+}
+
+function parseNote(text: string, start: number): [number, number] | null {
+  const natural = NOTE_PITCH_CLASSES[text.charAt(start)];
+  if (natural === undefined) return null;
+  const accidental = text.charAt(start + 1);
+  if (accidental === '#' || accidental === '♯') return [(natural + 1) % 12, 2];
+  if (accidental === 'b' || accidental === '♭') return [(natural + 11) % 12, 2];
+  return [natural, 1];
+}
+
+function parseIntervals(rawSuffix: string): number[] | null {
+  const suffix = rawSuffix.replace(/[() ,]/g, '');
+  let third: number | null = 4;
+  let fifth: number | null = 7;
+  let seventh: number | null = null;
+  let diminished = false;
+  let hasExtension = false;
+  const extras: number[] = [];
+  let i = 0;
+  const at = (token: string) => suffix.startsWith(token, i);
+  const seventhInterval = (major: boolean) => (major ? 11 : diminished ? 9 : 10);
+
+  const applyExtension = (n: number, major: boolean): boolean => {
+    switch (n) {
+      case 2:
+        extras.push(2);
+        break;
+      case 4:
+        third = 5;
+        break;
+      case 5:
+        third = null;
+        break;
+      case 6:
+        extras.push(9);
+        break;
+      case 69:
+        extras.push(9, 14);
+        break;
+      case 7:
+        seventh = seventhInterval(major);
+        break;
+      case 9:
+        seventh = seventhInterval(major);
+        extras.push(14);
+        break;
+      case 11:
+        seventh = seventhInterval(major);
+        extras.push(14, 17);
+        break;
+      case 13:
+        seventh = seventhInterval(major);
+        extras.push(14, 21);
+        break;
+      default:
+        return false;
+    }
+    hasExtension = true;
+    return true;
+  };
+
+  const readNumber = (): number | null => {
+    const digits = /^\d+/.exec(suffix.slice(i))?.[0];
+    if (!digits) return null;
+    i += digits.length;
+    return Number(digits);
+  };
+
+  const majorPrefixes = ['maj', 'Maj', 'MAJ', 'M', 'Δ', '^'];
+  if (majorPrefixes.some(at)) {
+    // major extension, handled in the loop
+  } else if (at('min')) {
+    third = 3;
+    i += 3;
+  } else if (at('mi')) {
+    third = 3;
+    i += 2;
+  } else if (at('m') || at('-')) {
+    third = 3;
+    i += 1;
+  } else if (at('dim')) {
+    third = 3;
+    fifth = 6;
+    diminished = true;
+    i += 3;
+  } else if (at('°') || at('o')) {
+    third = 3;
+    fifth = 6;
+    diminished = true;
+    i += 1;
+  } else if (at('ø')) {
+    third = 3;
+    fifth = 6;
+    seventh = 10;
+    i += 1;
+  } else if (at('aug')) {
+    fifth = 8;
+    i += 3;
+  } else if (at('+') && !/\d/.test(suffix.charAt(i + 1))) {
+    fifth = 8;
+    i += 1;
+  }
+
+  while (i < suffix.length) {
+    if (at('add')) {
+      i += 3;
+      const n = readNumber();
+      const added = n === 2 ? 2 : n === 4 ? 5 : n === 6 || n === 13 ? 9 : n === 9 ? 14 : n === 11 ? 17 : null;
+      if (added === null) return null;
+      extras.push(added);
+    } else if (at('sus')) {
+      i += 3;
+      const c = suffix.charAt(i);
+      if (c === '2') {
+        i += 1;
+        third = 2;
+      } else if (c === '4') {
+        i += 1;
+        third = 5;
+      } else third = 5;
+    } else if (at('no3')) {
+      third = null;
+      i += 3;
+    } else if (at('no5')) {
+      fifth = null;
+      i += 3;
+    } else if (!hasExtension && majorPrefixes.some(at)) {
+      const isDelta = at('Δ') || at('^');
+      i += majorPrefixes.find(at)!.length;
+      const n = readNumber();
+      if (n !== null) {
+        if (!applyExtension(n, true)) return null;
+      } else if (isDelta) applyExtension(7, true);
+    } else if (!hasExtension && /\d/.test(suffix.charAt(i))) {
+      if (!applyExtension(readNumber()!, false)) return null;
+    } else if (at('b') || at('-') || at('#') || at('+')) {
+      const flat = at('b') || at('-');
+      i += 1;
+      const n = readNumber();
+      if (n === 5) fifth = flat ? 6 : 8;
+      else if (n === 9) extras.push(flat ? 13 : 15);
+      else if (n === 11) extras.push(flat ? 16 : 18);
+      else if (n === 13) extras.push(flat ? 20 : 21);
+      else if (n === null) {
+        if (!flat) fifth = 8;
+        else return null;
+      } else return null;
+    } else if (at('aug')) {
+      fifth = 8;
+      i += 3;
+    } else return null;
+  }
+
+  const intervals = [0, third, fifth, seventh, ...extras].filter((x): x is number => x !== null);
+  const seen = new Set<number>();
+  return intervals.filter((x) => {
+    const pc = x % 12;
+    if (seen.has(pc)) return false;
+    seen.add(pc);
+    return true;
+  });
+}
