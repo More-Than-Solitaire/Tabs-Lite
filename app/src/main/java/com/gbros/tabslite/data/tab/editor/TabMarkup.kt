@@ -8,7 +8,8 @@ package com.gbros.tabslite.data.tab.editor
  *   outside one it is drawn inline.
  * - Text between blocks is trimmed before rendering, as is the text inside each `[tab]` block.
  *
- * [serialize] of a parsed document renders the same as the original content (line endings are normalized to `\n`).
+ * [serialize] of a parsed document shows the same lines, text and chords as the original content (line endings are
+ * normalized to `\n`), though lyric lines that shared a `[tab]` block each get their own; see [serialize].
  */
 object TabMarkup {
     private const val CHORD_START = "{ch:"
@@ -45,14 +46,66 @@ object TabMarkup {
         return if (blocks.isEmpty()) TabDocument.empty() else TabDocument(blocks)
     }
 
+    /**
+     * Convert a document to markup. Inside `[tab]` each lyric line gets its own wrapper, while consecutive raw lines
+     * (tablature) share one: the tab screen shows a multi-line `[tab]` block in a monospace font to keep it aligned,
+     * which lyrics don't need.
+     */
     fun serialize(document: TabDocument): String {
         return document.blocks
             .filter { block -> block.lines.any { !it.isBlank() } }
-            .joinToString("\n") { block ->
-                val body = block.lines.joinToString("\n") { serializeLine(it) }
-                if (block.inTab) TAB_START + body + TAB_END else body
+            .flatMap { block ->
+                if (block.inTab) {
+                    groupTabLines(block.lines).map { group -> TAB_START + group.joinToString("\n") { serializeLine(it) } + TAB_END }
+                } else {
+                    listOf(block.lines.joinToString("\n") { serializeLine(it) })
+                }
             }
+            .joinToString("\n")
     }
+
+    /**
+     * Split the lines of a `[tab]` block into the groups that get their own wrapper:
+     * - each lyric line on its own
+     * - a line of only chords together with the lyric line right below it, since chords positioned with spaces only
+     *   line up with the lyrics in a monospace font
+     * - each run of raw lines together, including blank lines between them (the gap between two staves)
+     *
+     * Other blank lines are dropped, since blank space between `[tab]` blocks isn't shown.
+     */
+    private fun groupTabLines(lines: List<EditorLine>): List<List<EditorLine>> {
+        val groups = mutableListOf<MutableList<EditorLine>>()
+        var rawRun: MutableList<EditorLine>? = null
+        var chordsOnlyGroup: MutableList<EditorLine>? = null
+        lines.forEachIndexed { index, line ->
+            val pendingChordsOnly = chordsOnlyGroup
+            chordsOnlyGroup = null
+            when {
+                line.isBlank() -> {
+                    val nextLine = lines.subList(index + 1, lines.size).firstOrNull { !it.isBlank() }
+                    if (rawRun != null && nextLine is RawLine) rawRun.add(line) else rawRun = null
+                }
+                line is RawLine -> {
+                    val run = rawRun ?: mutableListOf<EditorLine>().also { groups.add(it) }
+                    run.add(line)
+                    rawRun = run
+                }
+                pendingChordsOnly != null && !line.isChordsOnly() -> {
+                    rawRun = null
+                    pendingChordsOnly.add(line)
+                }
+                else -> {
+                    rawRun = null
+                    val group = mutableListOf(line)
+                    groups.add(group)
+                    if (line.isChordsOnly()) chordsOnlyGroup = group
+                }
+            }
+        }
+        return groups
+    }
+
+    private fun EditorLine.isChordsOnly(): Boolean = this is ChordLine && text.isBlank() && chords.isNotEmpty()
 
     internal fun parseLine(line: String): EditorLine {
         if (TABLATURE.containsMatchIn(line) || hasUnclosedChordTag(line)) {

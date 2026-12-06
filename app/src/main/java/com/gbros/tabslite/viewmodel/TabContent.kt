@@ -10,7 +10,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withAnnotation
 import androidx.compose.ui.text.withStyle
 import com.gbros.tabslite.data.tab.TabContentBlock
-import com.gbros.tabslite.data.tab.TablatureDetector
 import com.gbros.tabslite.utilities.TAG
 
 class TabContent(private val urlHandler: (String) -> Unit, content: String){
@@ -41,14 +40,15 @@ class TabContent(private val urlHandler: (String) -> Unit, content: String){
             val beforeText = tabContent.substring(lastIndex, matchResult.range.first).trim()
             if (beforeText.isNotEmpty()) {
                 val beforeBlock = buildContentBlock(beforeText, chordsSet, inline = true)
-                contentBlocks.addAll(splitOutTablature(beforeBlock, tab = false))
+                contentBlocks.add(TabContentBlock(beforeBlock, tab = false))
             }
 
             // Process the content inside the [tab] block
             val tabBlockContent = matchResult.groupValues[1].trim()
             if (tabBlockContent.isNotEmpty()) {
                 val tabBlock = buildContentBlock(tabBlockContent, chordsSet, inline = false)
-                contentBlocks.addAll(splitOutTablature(tabBlock, tab = true))
+                // several lines in one [tab] block (tablature, chord charts) only line up in a monospace font
+                contentBlocks.add(TabContentBlock(tabBlock, tab = true, monospace = tabBlock.text.contains('\n')))
             }
 
             lastIndex = matchResult.range.last + 1
@@ -59,51 +59,11 @@ class TabContent(private val urlHandler: (String) -> Unit, content: String){
             val remainingText = tabContent.substring(lastIndex).trim()
             if (remainingText.isNotEmpty()) {
                 val remainingBlock = buildContentBlock(remainingText, chordsSet, inline = true)
-                contentBlocks.addAll(splitOutTablature(remainingBlock, tab = false))
+                contentBlocks.add(TabContentBlock(remainingBlock, tab = false))
             }
         }
 
         return Pair(contentBlocks, chordsSet)
-    }
-
-    /**
-     * Split any tablature (see [TablatureDetector]) out of a block into its own blocks so it can be
-     * rendered in a monospace font. The pieces keep their annotations, and the line breaks between
-     * them are dropped, the same as the trimmed breaks between other blocks.
-     */
-    private fun splitOutTablature(block: AnnotatedString, tab: Boolean): List<TabContentBlock> {
-        val text = block.text
-
-        // start (inclusive) and end (exclusive, before the line break) of each line
-        val lineStarts = mutableListOf(0)
-        text.forEachIndexed { index, c -> if (c == '\n') lineStarts.add(index + 1) }
-        val lineEnds = lineStarts.mapIndexed { index, _ ->
-            if (index + 1 < lineStarts.size) lineStarts[index + 1] - 1 else text.length
-        }
-        val lines = lineStarts.indices.map { text.substring(lineStarts[it], lineEnds[it]).trimEnd('\r') }
-
-        val tablatureRuns = TablatureDetector.findTablatureRuns(lines) { lineIndex ->
-            // lines with chords need the chord spacing of the surrounding content
-            block.getStringAnnotations(CHORD_ANNOTATION_TAG, lineStarts[lineIndex], lineEnds[lineIndex]).isEmpty()
-        }
-        if (tablatureRuns.isEmpty()) return listOf(TabContentBlock(block, tab))
-
-        val blocks = mutableListOf<TabContentBlock>()
-        fun addLines(firstLine: Int, lastLine: Int, tablature: Boolean) {
-            val piece = block.subSequence(lineStarts[firstLine], lineEnds[lastLine])
-            val isEmpty = piece.text.isBlank() && piece.getStringAnnotations(CHORD_ANNOTATION_TAG, 0, piece.length).isEmpty()
-            if (!isEmpty) blocks.add(TabContentBlock(piece, tab, tablature))
-        }
-
-        var nextLine = 0
-        for (run in tablatureRuns) {
-            if (run.first > nextLine) addLines(nextLine, run.first - 1, tablature = false)
-            addLines(run.first, run.last, tablature = true)
-            nextLine = run.last + 1
-        }
-        if (nextLine < lines.size) addLines(nextLine, lines.lastIndex, tablature = false)
-
-        return blocks
     }
 
     /**
@@ -190,7 +150,7 @@ class TabContent(private val urlHandler: (String) -> Unit, content: String){
 
             // Append the next character, annotated with the chord
             val annotationPrefix = if (inline) ("{il}") else ""
-            builder.withAnnotation(CHORD_ANNOTATION_TAG, annotationPrefix + chordMatch.chordName) {
+            builder.withAnnotation("chord", annotationPrefix + chordMatch.chordName) {
                 if (inline) {
                     // leave content for the button to cover so the spacing isn't weird
                     withStyle(SpanStyle().copy(color = Color.Transparent)) {
@@ -231,8 +191,6 @@ class TabContent(private val urlHandler: (String) -> Unit, content: String){
     //endregion Process Tab Content
 
     companion object {
-        private const val CHORD_ANNOTATION_TAG = "chord"
-
         private val URL_PATTERN = Regex(
             "(?:^|\\W)(((ht|f)tp(s?)://|www\\.)"
                     + "(([\\w\\-]+\\.)+([\\w\\-.~]+/?)*"

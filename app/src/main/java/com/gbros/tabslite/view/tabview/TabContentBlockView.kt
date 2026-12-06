@@ -41,10 +41,10 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * The smallest fraction of the user's font size that tablature is shrunk to in order to fit the
- * screen width. Wider tablature scrolls horizontally instead.
+ * The smallest fraction of the user's font size that a monospace block is shrunk to in order to fit
+ * the screen width. Wider blocks scroll horizontally instead.
  */
-private const val MIN_TABLATURE_SCALE = 0.6f
+private const val MIN_MONOSPACE_SCALE = 0.6f
 
 /**
  * Displays a single TabContentBlock with chords positioned above the text
@@ -57,8 +57,8 @@ fun TabContentBlockView(
     fontStyle: FontStyle,
     onChordClick: (chord: String) -> Unit
 ) {
-    if (block.tablature) {
-        TablatureBlockView(modifier = modifier, block = block, fontSizeSp = fontSizeSp, onChordClick = onChordClick)
+    if (block.monospace) {
+        MonospaceBlockView(modifier = modifier, block = block, fontSizeSp = fontSizeSp, onChordClick = onChordClick)
         return
     }
 
@@ -90,12 +90,13 @@ fun TabContentBlockView(
 }
 
 /**
- * Displays guitar tablature: always monospace so the strings line up, single-spaced, and shrunk (down
- * to [MIN_TABLATURE_SCALE] of the user's font size) to fit the screen width rather than wrapping.
- * Tablature that is still too wide scrolls horizontally.
+ * Displays a block that must keep its alignment (see [TabContentBlock.monospace]), such as tablature or a
+ * chord chart: always monospace, single-spaced unless it has chords, and shrunk (down to
+ * [MIN_MONOSPACE_SCALE] of the user's font size) to fit the screen width rather than wrapping. Blocks
+ * that are still too wide scroll horizontally.
  */
 @Composable
-private fun TablatureBlockView(
+private fun MonospaceBlockView(
     modifier: Modifier = Modifier,
     block: TabContentBlock,
     fontSizeSp: Float,
@@ -128,7 +129,7 @@ private fun TablatureBlockView(
                 } else {
                     // leave a little room for rounding so the longest line doesn't end up just too wide
                     val fittedSize = fontSizeSp * availableWidthPx / lineWidthPx * 0.98f
-                    maxOf(fittedSize, fontSizeSp * MIN_TABLATURE_SCALE)
+                    maxOf(fittedSize, fontSizeSp * MIN_MONOSPACE_SCALE)
                 }
             }
         }
@@ -295,7 +296,7 @@ private fun TabContentBlockViewNonTabPreview() {
 
 @Preview(showBackground = true, widthDp = 320)
 @Composable
-private fun TabContentBlockViewTablaturePreview() {
+private fun TabContentBlockViewMonospacePreview() {
     AppTheme {
         val tablature = """
             e|-------------------------12-10-------------------|
@@ -307,7 +308,7 @@ private fun TabContentBlockViewTablaturePreview() {
         """.trimIndent()
 
         TabContentBlockView(
-            block = TabContentBlock(AnnotatedString(tablature), tab = true, tablature = true),
+            block = TabContentBlock(AnnotatedString(tablature), tab = true, monospace = true),
             fontSizeSp = 14f,
             fontStyle = FontStyle.Modern,
             onChordClick = {}

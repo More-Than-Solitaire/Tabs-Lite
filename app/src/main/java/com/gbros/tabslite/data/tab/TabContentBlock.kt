@@ -18,8 +18,9 @@ data class TabContentBlock(
     val tab: Boolean,
 
     /**
-     * Whether the content is guitar tablature (staff lines like `e|---12-10---|`, see [TablatureDetector]). Tablature is always shown in a
-     * monospace font, single-spaced and scaled down to fit the screen width so the strings stay lined up.
+     * Whether the content must keep its character alignment: a `[tab]` block with more than one line, such as tablature (`e|---12-10---|`)
+     * or a chord fingering chart. A single `[tab]` line is a lyric line with its chords attached to characters, so it needs no alignment.
+     * Monospace blocks are always shown in a monospace font, not wrapped, and scaled down to fit the screen width.
      */
-    val tablature: Boolean = false
+    val monospace: Boolean = false
 )
