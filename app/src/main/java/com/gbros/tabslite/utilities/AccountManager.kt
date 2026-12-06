@@ -44,15 +44,16 @@ import java.util.Date
  */
 object AccountManager {
     /**
-     * The domain Firebase hosts email sign-in links on. Dynamic Links was shut down, so email link
-     * sign-in goes through Firebase Hosting instead.
+     * Where an email sign-in link continues to if it's opened somewhere the app isn't installed.
+     * Must be an authorized domain in Firebase Auth (tabslite.com is).
+     *
+     * The link itself is on the project's default Firebase Hosting domain,
+     * tabslite.firebaseapp.com/__/auth/links, which the manifest's intent filter opens in the app.
+     * Dynamic Links was shut down, so that's where email links live now. ActionCodeSettings'
+     * linkDomain must not be set to that default domain; it's only for custom Hosting domains, and
+     * Firebase rejects the default one there.
      */
-    private const val EMAIL_LINK_DOMAIN = "tabslite.firebaseapp.com"
-
-    /**
-     * Where an email sign-in link continues to. Must be an authorized domain in Firebase Auth.
-     */
-    private const val EMAIL_LINK_CONTINUE_URL = "https://tabslite.com/account"
+    private const val EMAIL_LINK_CONTINUE_URL = "https://tabslite.com/"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val auth by lazy { Firebase.auth }
@@ -245,7 +246,6 @@ object AccountManager {
             .setUrl(EMAIL_LINK_CONTINUE_URL)
             .setHandleCodeInApp(true)
             .setAndroidPackageName(context.packageName, true, null)
-            .setLinkDomain(EMAIL_LINK_DOMAIN)
             .build()
         return try {
             auth.sendSignInLinkToEmail(email.trim(), settings).await()
