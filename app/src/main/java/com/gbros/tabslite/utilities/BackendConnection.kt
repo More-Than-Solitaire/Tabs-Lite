@@ -4,6 +4,7 @@ import android.accounts.AuthenticatorException
 import android.content.res.Resources.NotFoundException
 import android.os.Build
 import android.util.Log
+import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -355,7 +356,7 @@ object BackendConnection {
     /**
      * Add today's most popular tabs to the database
      */
-    suspend fun fetchTopTabs(dataAccess: DataAccess) = withContext(Dispatchers.IO) {
+    suspend fun fetchTopTabs(database: AppDatabase) = withContext(Dispatchers.IO) {
         // 'type[]=300' means just chords (all instruments? use 300, 400, 700, and 800)
         // 'order=hits_daily' means get top tabs today not overall.  For overall use 'hits'
         val topTabSearchResults = authenticatedStream("https://api.ultimate-guitar.com/api/v1/tab/explore?date=0&genre=0&level=0&order=hits_daily&page=1&type=0&official=0").use { inputStream ->
@@ -375,7 +376,7 @@ object BackendConnection {
         }
 
         // replace the top tabs playlist with these tabs in a single transaction
-        dataAccess.replaceTopTabs(topTabs)
+        database.replaceTopTabs(topTabs)
         return@withContext
     }
 

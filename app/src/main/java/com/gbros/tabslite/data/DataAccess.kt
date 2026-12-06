@@ -247,38 +247,6 @@ interface DataAccess {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entry: DataPlaylistEntry): Long
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertEntries(entries: List<DataPlaylistEntry>): List<Long>
-
-    @Update
-    suspend fun updateEntries(entries: List<DataPlaylistEntry>)
-
-    /**
-     * Replace the contents of the top tabs playlist with the passed tabs, in order, in a single
-     * transaction. Tabs that aren't in the database yet are inserted (without content) so they
-     * show up in the Popular list.
-     */
-    @Transaction
-    suspend fun replaceTopTabs(tabs: List<TabDataType>) {
-        clearPlaylist(TOP_TABS_PLAYLIST_ID)
-        insertTabsIfMissing(tabs)
-
-        // insert the entries unlinked to get their IDs, then link them in one batch update
-        val now = System.currentTimeMillis()
-        val unlinkedEntries = tabs.map { tab ->
-            DataPlaylistEntry(entryId = 0, playlistId = TOP_TABS_PLAYLIST_ID, tabId = tab.tabId, nextEntryId = null, prevEntryId = null, dateAdded = now, transpose = 0)
-        }
-        val entryIds = insertEntries(unlinkedEntries).map { it.toInt() }
-        val linkedEntries = unlinkedEntries.mapIndexed { index, entry ->
-            entry.copy(
-                entryId = entryIds[index],
-                prevEntryId = entryIds.getOrNull(index - 1),
-                nextEntryId = entryIds.getOrNull(index + 1),
-            )
-        }
-        updateEntries(linkedEntries)
-    }
-
     @Query("DELETE FROM playlist_entry WHERE entry_id = :entryId")
     suspend fun deleteEntry(entryId: Int)
 

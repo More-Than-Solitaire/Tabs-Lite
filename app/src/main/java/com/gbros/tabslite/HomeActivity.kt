@@ -138,7 +138,7 @@ class HomeActivity : ComponentActivity() {
     private fun launchInitialFetchAndSetupJobs(database: AppDatabase) {
         val dataAccess = database.dataAccess()
         CoroutineScope(Dispatchers.IO).launch {
-            fetchTopTabs(dataAccess)
+            fetchTopTabs(database)
         }
 
         // these writes are the first database access on startup, so they're where a full or failing
@@ -165,9 +165,9 @@ class HomeActivity : ComponentActivity() {
     /**
      * fetch the most popular tabs
      */
-    private suspend fun fetchTopTabs(dataAccess: DataAccess) {
+    private suspend fun fetchTopTabs(database: AppDatabase) {
         try {
-            BackendConnection.fetchTopTabs(dataAccess)
+            BackendConnection.fetchTopTabs(database)
             Log.i(TAG, "Initial top tabs fetched successfully.")
         } catch (ex: BackendConnection.NoInternetException) {
             Log.i(TAG, "Initial top tabs fetch failed due to no internet connection.", ex)

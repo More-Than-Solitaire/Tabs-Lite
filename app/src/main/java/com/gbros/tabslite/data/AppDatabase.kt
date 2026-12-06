@@ -26,33 +26,83 @@ const val DATABASE_NAME = "local-tabs-db"
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dataAccess(): DataAccess
 
+    // The bulk writes below use multi-row statements instead of Room's list @Insert/@Update/@Upsert,
+    // which run one statement per row. Sentry reports those startup writes as N+1 queries.
+
     /**
-     * Insert the passed tabs, replacing any that are already stored, with one multi-row statement
-     * per [MAX_TABS_PER_STATEMENT] tabs in a single transaction. Every column is written, so this
-     * has the same effect as Room's `@Upsert`.
-     *
-     * Room's list `@Upsert` runs a statement per tab (an INSERT, then an UPDATE for each tab that
-     * already exists), which Sentry reports as an N+1 query when the empty playlist tabs are
-     * downloaded at startup.
+     * Insert the passed tabs, replacing any that are already stored, in a single transaction. Every
+     * column is written, so this has the same effect as Room's `@Upsert`.
      */
     suspend fun upsertTabs(tabs: List<TabDataType>) {
         if (tabs.isEmpty()) return
         withTransaction {
+            openHelper.writableDatabase.insertRows("tabs", TabDataType.COLUMNS, tabs.map { it.toBindArgs() }, "REPLACE")
+        }
+    }
+
+    /**
+     * Replace the contents of the top tabs playlist with the passed tabs, in order, in a single
+     * transaction. Tabs that aren't in the database yet are inserted (without content) so they
+     * show up in the Popular list.
+     */
+    suspend fun replaceTopTabs(tabs: List<TabDataType>) {
+        withTransaction {
             val db = openHelper.writableDatabase
-            tabs.chunked(MAX_TABS_PER_STATEMENT).forEach { chunk ->
-                db.execSQL(upsertTabsSql(chunk.size), chunk.flatMap { it.toBindArgs() }.toTypedArray())
+
+            // pick the new entries' IDs up front so they can be inserted already linked, instead of
+            // inserting them to get IDs and then updating each one's links
+            val firstEntryId = nextPlaylistEntryId(db)
+            dataAccess().clearPlaylist(Playlist.TOP_TABS_PLAYLIST_ID)
+            db.insertRows("tabs", TabDataType.COLUMNS, tabs.map { it.toBindArgs() }, "IGNORE")
+
+            val now = System.currentTimeMillis()
+            val entries = tabs.mapIndexed { index, tab ->
+                val entryId = firstEntryId + index
+                val nextEntryId = if (index < tabs.lastIndex) entryId + 1 else null
+                val prevEntryId = if (index > 0) entryId - 1 else null
+                listOf(entryId, Playlist.TOP_TABS_PLAYLIST_ID, tab.tabId, nextEntryId, prevEntryId, now, 0)
             }
+            db.insertRows("playlist_entry", PLAYLIST_ENTRY_COLUMNS, entries, "ABORT")
         }
     }
 
     companion object {
         // older SQLite versions (before Android 11) allow at most 999 bound parameters per statement
-        private val MAX_TABS_PER_STATEMENT = 999 / TabDataType.COLUMNS.size
+        private const val MAX_BOUND_PARAMETERS = 999
 
-        private fun upsertTabsSql(tabCount: Int): String {
-            val columns = TabDataType.COLUMNS.joinToString(",") { "`$it`" }
-            val row = TabDataType.COLUMNS.joinToString(",", prefix = "(", postfix = ")") { "?" }
-            return "INSERT OR REPLACE INTO `tabs` ($columns) VALUES ${List(tabCount) { row }.joinToString(",")}"
+        /**
+         * The playlist_entry columns, in the order [replaceTopTabs] builds its rows
+         */
+        private val PLAYLIST_ENTRY_COLUMNS = listOf("entry_id", "playlist_id", "tab_id", "next_entry_id", "prev_entry_id", "date_added", "transpose")
+
+        /**
+         * Insert the passed rows (values in [columns] order) using as few statements as SQLite's
+         * parameter limit allows. [conflict] is the SQLite conflict clause: REPLACE, IGNORE or ABORT.
+         */
+        private fun SupportSQLiteDatabase.insertRows(table: String, columns: List<String>, rows: List<List<Any?>>, conflict: String) {
+            val columnList = columns.joinToString(",") { "`$it`" }
+            val row = columns.joinToString(",", prefix = "(", postfix = ")") { "?" }
+            rows.chunked(MAX_BOUND_PARAMETERS / columns.size).forEach { chunk ->
+                val values = List(chunk.size) { row }.joinToString(",")
+                execSQL("INSERT OR $conflict INTO `$table` ($columnList) VALUES $values", chunk.flatten().toTypedArray())
+            }
+        }
+
+        /**
+         * The ID SQLite would give the next new playlist entry. Databases created on a fresh install
+         * use AUTOINCREMENT for this table, which never reuses an ID, so respect its sequence too.
+         */
+        private fun nextPlaylistEntryId(db: SupportSQLiteDatabase): Int {
+            val maxEntryId = db.query("SELECT IFNULL(MAX(entry_id), 0) FROM playlist_entry").use { cursor ->
+                if (cursor.moveToFirst()) cursor.getInt(0) else 0
+            }
+            val hasSequenceTable = db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'").use { cursor ->
+                cursor.moveToFirst()
+            }
+            val sequence = if (!hasSequenceTable) 0 else db.query("SELECT seq FROM sqlite_sequence WHERE name = 'playlist_entry'").use { cursor ->
+                if (cursor.moveToFirst()) cursor.getInt(0) else 0
+            }
+            return maxOf(maxEntryId, sequence) + 1
         }
 
         // For Singleton instantiation
