@@ -18,4 +18,24 @@ interface IPlaylistViewState {
      * The ordered list of songs in the playlist
      */
     val songs: LiveData<List<TabWithDataPlaylistEntry>>
+
+    /**
+     * Whether the signed in account has Tabs Lite Plus, which sharing needs
+     */
+    val isPlus: LiveData<Boolean>
+
+    /**
+     * The link this playlist is shared at, or null if it isn't shared
+     */
+    val shareLink: LiveData<String?>
+
+    /**
+     * Whether the playlist is being shared or unshared
+     */
+    val isUpdatingShare: LiveData<Boolean>
+
+    /**
+     * The last sharing error to show, or null
+     */
+    val shareError: LiveData<String?>
 }

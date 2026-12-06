@@ -1,5 +1,6 @@
 package com.gbros.tabslite
 
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,6 +30,7 @@ import com.gbros.tabslite.view.searchresultsonglist.navigateToSearch
 import com.gbros.tabslite.view.searchresultsonglist.navigateToSongSelection
 import com.gbros.tabslite.view.searchresultsonglist.searchByTitleScreen
 import com.gbros.tabslite.view.searchresultsonglist.selectSongByTitleScreen
+import com.gbros.tabslite.view.sharedplaylist.sharedPlaylistScreen
 import com.gbros.tabslite.view.songversionlist.navigateToSongVersion
 import com.gbros.tabslite.view.songversionlist.songVersionScreen
 import com.gbros.tabslite.view.tabview.navigateToPlaylistEntry
@@ -36,6 +38,8 @@ import com.gbros.tabslite.view.tabview.navigateToTab
 import com.gbros.tabslite.view.tabview.playlistEntryScreen
 import com.gbros.tabslite.view.tabview.swapToTab
 import com.gbros.tabslite.view.tabview.tabScreen
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import com.gbros.tabslite.view.tuner.navigateToTuner
 import com.gbros.tabslite.view.tuner.tunerScreen
 
@@ -43,9 +47,17 @@ import com.gbros.tabslite.view.tuner.tunerScreen
  * This nav graph is a collection of all pages in the app, and has the responsibility of passing nav
  * args between screens to keep each screen definition modular and decoupled
  */
+/**
+ * @param newIntents Links that opened the app while it was already running. The link that launched
+ * it is handled by the [NavHost] itself.
+ */
 @Composable
-fun TabsLiteNavGraph() {
+fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     val navController = rememberNavController()
+
+    LaunchedEffect(newIntents) {
+        newIntents.collect { intent -> navController.handleDeepLink(intent) }
+    }
 
     // a sign-in link opened on a device that didn't request it: the account screen asks for the
     // email address to finish signing in
@@ -71,6 +83,17 @@ fun TabsLiteNavGraph() {
             onNavigateBack = navController::popBackStack
         )
 
+        sharedPlaylistScreen(
+            onNavigateToTab = navController::navigateToTab,
+            onNavigateToPlus = navController::navigateToAccount,
+            onSavedCopy = { playlistId ->
+                // replace the shared playlist with the saved copy, so Back doesn't return to it
+                navController.popBackStack()
+                navController.navigateToPlaylistDetail(playlistId)
+            },
+            onNavigateBack = navController::popBackStack
+        )
+
         tunerScreen(
             onNavigateBack = navController::popBackStack,
             onNavigateToAccount = navController::navigateToAccount
@@ -93,6 +116,7 @@ fun TabsLiteNavGraph() {
 
         playlistDetailScreen(
             onNavigateToTabByPlaylistEntryId = navController::navigateToPlaylistEntry,
+            onNavigateToPlus = navController::navigateToAccount,
             onNavigateBack = navController::popBackStack
         )
 
