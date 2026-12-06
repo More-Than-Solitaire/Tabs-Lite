@@ -44,6 +44,23 @@ export function weightedRating(tab: Pick<Tab, 'rating' | 'votes'>): number {
   return (tab.rating * tab.votes + PRIOR_RATING * PRIOR_VOTES) / (tab.votes + PRIOR_VOTES);
 }
 
+/** An artist's songs, most voted first, and the artist's name. */
+export async function fetchArtistSongs(artistId: string): Promise<{ artistName: string; songs: Song[] }> {
+  // equality on one field needs no composite index; sort here
+  const [found, artist] = await Promise.all([
+    run(query(songs(), where('artist_id', '==', artistId), limit(300))),
+    getDoc(doc(db, 'artists', artistId)).catch(() => null),
+  ]);
+  found.sort((a, b) => b.votes - a.votes || a.songName.localeCompare(b.songName));
+  const stored = artist?.exists() ? artist.data().artist_name : undefined;
+  return { artistName: typeof stored === 'string' && stored ? stored : (found[0]?.artistName ?? ''), songs: found };
+}
+
+/** Where an artist's name links to: their song list, or a search if the ID is unknown. */
+export function artistUrl(artistId: string | undefined, artistName: string): string {
+  return artistId ? `/artist/${encodeURIComponent(artistId)}` : `/search?q=${encodeURIComponent(artistName)}`;
+}
+
 /** Most-voted songs, for the home page. */
 export async function fetchPopularSongs(count = 20): Promise<Song[]> {
   return run(query(songs(), orderBy('total_votes', 'desc'), limit(count)));
@@ -85,6 +102,7 @@ function toSong(id: string, d: DocumentData): Song {
     id: typeof d.song_id === 'string' && d.song_id ? d.song_id : id,
     songName: typeof d.song_name === 'string' ? d.song_name : '',
     artistName: typeof d.artist_name === 'string' ? d.artist_name : '',
+    artistId: typeof d.artist_id === 'string' ? d.artist_id : '',
     votes: Number(d.total_votes) || 0,
     versions: Number(d.versions_count) || 0,
   };

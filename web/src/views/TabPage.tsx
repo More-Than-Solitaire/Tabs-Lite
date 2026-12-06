@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { artistUrl } from '../data/songs';
 import { fetchTab, type Tab } from '../data/tabs';
 import { normalizeTranspose, transposeContent } from '../model/chord';
 import { isTablatureLine, pageTurnerAction } from '../model/pageTurner';
 import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist } from '../model/playlists';
+import { useAccount } from '../account/account';
 import { updateLibrary, useLibrary } from '../store/library';
 import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
-import { searchUrl } from './components/SearchBox';
 import {
   parseTabContent,
   toLyricUnits,
@@ -114,7 +115,9 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
   );
 
   useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), () => setScrolling(false));
-  usePageTurner(prefs.pageTurnerMode, settings.fontSize, () => setScrolling((s) => !s));
+  // Page turner and foot pedal support is a Plus feature, like in the app.
+  const { isPlus } = useAccount();
+  usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', settings.fontSize, () => setScrolling((s) => !s));
 
   const share = async () => {
     const url = `${location.origin}/tab/${encodeURIComponent(tab.id)}`;
@@ -150,7 +153,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
           {tab.version > 1 && <span class="version"> (ver {tab.version})</span>}
         </h1>
         <p class="artist">
-          <a href={searchUrl(tab.artistName)}>{tab.artistName}</a>
+          <a href={artistUrl(tab.artistId, tab.artistName)}>{tab.artistName}</a>
           {tab.songId && (
             <>
               {' · '}

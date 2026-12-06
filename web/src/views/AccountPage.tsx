@@ -1,0 +1,210 @@
+import { useEffect, useState } from 'preact/hooks';
+import {
+  deleteAccount,
+  describeAuthError,
+  refreshEntitlement,
+  sendEmailLink,
+  signInWithGoogle,
+  signOut,
+  useAccount,
+  type AccountState,
+} from '../account/account';
+import { getSyncStatus, requestSync, subscribeSyncStatus, type SyncStatus } from '../account/sync';
+import { Modal } from './components/Modal';
+import { PlusPurchase } from './components/PlusPurchase';
+
+const SUPPORT_EMAIL = 'support@tabslite.com';
+const PLAY_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions?package=com.gbros.tabslite';
+
+/** Tabs Lite Plus: signing in, the subscription, and managing the account (the app's Account screen). */
+export function AccountPage() {
+  const account = useAccount(true);
+  useEffect(() => {
+    document.title = 'Account · Tabs Lite';
+    refreshEntitlement();
+  }, []);
+
+  if (!account.ready) return <p class="status">Loading…</p>;
+  return <section class="account">{account.user ? <SignedIn account={account} /> : <SignedOut />}</section>;
+}
+
+export function PlusBenefits() {
+  return (
+    <div class="card">
+      <h2>Tabs Lite Plus</h2>
+      <ul class="benefits">
+        <li>Favorites and playlists synced across your devices</li>
+        <li>Share playlists with a link</li>
+        <li>Bluetooth page turner and foot pedal support</li>
+        <li>Alternate and custom tunings, more instruments, and pitch calibration in the tuner</li>
+        <li>Priority support</li>
+      </ul>
+    </div>
+  );
+}
+
+function SignedOut() {
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const run = async (action: () => Promise<void>) => {
+    setError('');
+    setBusy(true);
+    try {
+      await action();
+    } catch (e) {
+      setError(describeAuthError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <h1>Account</h1>
+      <PlusBenefits />
+      <p>Sign in with a free Tabs Lite account to subscribe, or to use a Plus subscription you already have.</p>
+      {error && <p class="status error">{error}</p>}
+      <div class="stack sign-in-options">
+        <button type="button" class="primary" disabled={busy} onClick={() => run(signInWithGoogle)}>
+          Sign in with Google
+        </button>
+        {sentTo ? (
+          <p class="status">We sent a sign-in link to {sentTo}. Open it in this browser to finish signing in.</p>
+        ) : (
+          <form
+            class="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(async () => {
+                await sendEmailLink(email);
+                setSentTo(email.trim());
+              });
+            }}
+          >
+            <label>
+              Email
+              <input type="email" required value={email} autoComplete="email" onInput={(e) => setEmail(e.currentTarget.value)} />
+            </label>
+            <button type="submit" disabled={busy}>
+              Email me a sign-in link
+            </button>
+          </form>
+        )}
+      </div>
+    </>
+  );
+}
+
+function SignedIn({ account }: { account: AccountState }) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [error, setError] = useState('');
+  const e = account.entitlement;
+
+  let status = "This account doesn't have an active Plus subscription.";
+  if (account.isPlus && e) {
+    status = e.hasNoEndDate ? 'Plus is active with no end date.' : `Plus is active until ${e.expiresAt?.toLocaleDateString()}.`;
+  }
+
+  const supportHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('[Plus] Tabs Lite support')}&body=${encodeURIComponent(
+    `\n\n---\nAccount: ${account.user?.uid}\nSent from tabslite web`,
+  )}`;
+
+  return (
+    <>
+      <h1>Account</h1>
+      <p>Signed in as {account.user?.email ?? account.user?.displayName}</p>
+      <div class="card">
+        <h2>Tabs Lite Plus</h2>
+        <p>{status}</p>
+        {account.isPlus && <SyncStatusLine />}
+        {account.isPlus && (
+          <div class="actions">
+            {e?.hasPlaySubscription && (
+              <a class="button" href={PLAY_SUBSCRIPTIONS_URL} target="_blank" rel="noopener noreferrer">
+                Manage Google Play subscription
+              </a>
+            )}
+            <a class="button" href={supportHref}>
+              Contact priority support
+            </a>
+          </div>
+        )}
+        <PlusPurchase account={account} />
+      </div>
+      {!account.isPlus && <PlusBenefits />}
+      {error && <p class="status error">{error}</p>}
+      <div class="actions">
+        <button type="button" onClick={() => signOut().catch((err) => setError(describeAuthError(err)))}>
+          Sign out
+        </button>
+        <button type="button" class="danger" onClick={() => setConfirmingDelete(true)}>
+          Delete account
+        </button>
+      </div>
+      <p class="hint">Signing out keeps the favorites and playlists in this browser.</p>
+      {confirmingDelete && <DeleteAccountDialog onClose={() => setConfirmingDelete(false)} />}
+    </>
+  );
+}
+
+function SyncStatusLine() {
+  const [status, setStatus] = useState<SyncStatus>(getSyncStatus);
+  useEffect(() => subscribeSyncStatus(setStatus), []);
+  const text =
+    status.kind === 'syncing'
+      ? 'Syncing playlists…'
+      : status.kind === 'synced'
+        ? `Playlists synced at ${new Date(status.at).toLocaleTimeString()}.`
+        : status.kind === 'error'
+          ? status.message
+          : 'Playlist sync starts in a moment.';
+  return (
+    <p class={status.kind === 'error' ? 'status error' : 'status'}>
+      {text}{' '}
+      {status.kind !== 'syncing' && (
+        <button type="button" class="link-button" onClick={() => requestSync()}>
+          Sync now
+        </button>
+      )}
+    </p>
+  );
+}
+
+function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <Modal title="Delete account?" onClose={onClose}>
+      <p>
+        This permanently deletes your account and the playlists synced to it. Favorites and playlists in this browser are kept. A
+        Google Play subscription isn't cancelled automatically; cancel it in Google Play.
+      </p>
+      {error && <p class="status error">{error}</p>}
+      <div class="actions">
+        <button type="button" onClick={onClose} disabled={busy}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="danger"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await deleteAccount();
+              onClose();
+            } catch (e) {
+              setError(`Couldn't delete the account: ${describeAuthError(e)}`);
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? 'Deleting…' : 'Delete account'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
