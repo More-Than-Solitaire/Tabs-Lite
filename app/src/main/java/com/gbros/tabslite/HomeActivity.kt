@@ -29,6 +29,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AccountManager
+import com.gbros.tabslite.utilities.PlaylistSyncManager
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
 import com.gbros.tabslite.utilities.TAG
@@ -69,6 +70,7 @@ class HomeActivity : ComponentActivity() {
 
         val dataAccess = AppDatabase.getInstance(applicationContext).dataAccess()
         AccountManager.init(applicationContext)
+        PlaylistSyncManager.start(dataAccess)
         launchInitialFetchAndSetupJobs(dataAccess)
         handleEmailSignInLink(intent, dataAccess)
         val darkModePref = dataAccess.getLivePreference(Preference.APP_THEME).map { themePref ->

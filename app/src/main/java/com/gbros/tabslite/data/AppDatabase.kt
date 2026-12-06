@@ -10,6 +10,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.playlist.DataPlaylistEntry
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.sync.PlaylistSync
+import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.TabDataType
 import com.gbros.tabslite.data.tab.TabSettings
 
@@ -18,7 +20,7 @@ const val DATABASE_NAME = "local-tabs-db"
 /**
  * The Room database for this app
  */
-@Database(entities = [TabDataType::class, ChordVariation::class, Playlist::class, DataPlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class], version = 17)
+@Database(entities = [TabDataType::class, ChordVariation::class, Playlist::class, DataPlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class], version = 18)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dataAccess(): DataAccess
@@ -283,6 +285,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // playlist sync for Tabs Lite Plus: an ID that's the same on every device, plus the
+                // hash each playlist had when it was last in sync with the account
+                db.execSQL("ALTER TABLE playlist ADD COLUMN sync_id TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE playlist SET sync_id = lower(hex(randomblob(16)))")
+                db.execSQL("UPDATE playlist SET sync_id = '${PlaylistSync.FAVORITES_SYNC_ID}' WHERE id = ${Playlist.FAVORITES_PLAYLIST_ID}")
+                db.execSQL("UPDATE playlist SET sync_id = '${Playlist.TOP_TABS_SYNC_ID}' WHERE id = ${Playlist.TOP_TABS_PLAYLIST_ID}")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_playlist_sync_id ON playlist (sync_id)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS sync_state (" +
+                        " sync_id TEXT NOT NULL," +
+                        " last_synced_hash TEXT NOT NULL," +
+                        " PRIMARY KEY(sync_id)" +
+                        ")")
+            }
+        }
+
         // Create and pre-populate the database. See this article for more details:
         // https://medium.com/google-developers/7-pro-tips-for-room-fbadea4bfbd1#4785
         private fun buildDatabase(context: Context): AppDatabase {
@@ -290,7 +309,7 @@ abstract class AppDatabase : RoomDatabase() {
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
                         MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
                         MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
-                        MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+                        MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
                     .build()
         }
     }

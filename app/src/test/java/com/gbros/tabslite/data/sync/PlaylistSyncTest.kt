@@ -1,0 +1,249 @@
+package com.gbros.tabslite.data.sync
+
+import com.gbros.tabslite.data.sync.PlaylistSync.Action
+import com.gbros.tabslite.data.sync.PlaylistSync.Content
+import com.gbros.tabslite.data.sync.PlaylistSync.Entry
+import com.gbros.tabslite.data.sync.PlaylistSync.EntryChanges.Slot
+import com.gbros.tabslite.data.sync.PlaylistSync.ExistingEntry
+import com.gbros.tabslite.data.sync.PlaylistSync.LocalPlaylist
+import com.gbros.tabslite.data.sync.PlaylistSync.RemotePlaylist
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PlaylistSyncTest {
+    private fun entry(tabId: String, transpose: Int = 0, dateAdded: Long = 1L) = Entry(tabId, transpose, dateAdded)
+
+    private fun content(vararg tabIds: String, title: String = "Title", description: String = "") =
+        Content(title, description, tabIds.map { entry(it) })
+
+    private fun local(content: Content, syncId: String = "p1", dateCreated: Long = 100L) = LocalPlaylist(syncId, dateCreated, content)
+
+    private fun remote(content: Content, syncId: String = "p1", deleted: Boolean = false, dateCreated: Long = 100L) =
+        RemotePlaylist(syncId, dateCreated, deleted, content)
+
+    //#region hash
+
+    @Test
+    fun hashIsStableForEqualContent() {
+        assertEquals(content("a", "b").hash, content("a", "b").hash)
+    }
+
+    @Test
+    fun hashIgnoresDateAdded() {
+        val first = Content("T", "", listOf(Entry("a", 0, 1L)))
+        val second = Content("T", "", listOf(Entry("a", 0, 999L)))
+        assertEquals(first.hash, second.hash)
+    }
+
+    @Test
+    fun hashChangesWithOrderTransposeTitleAndDescription() {
+        val base = content("a", "b")
+        assertNotEquals(base.hash, content("b", "a").hash)
+        assertNotEquals(base.hash, Content("Title", "", listOf(entry("a", transpose = 2), entry("b"))).hash)
+        assertNotEquals(base.hash, content("a", "b", title = "Other").hash)
+        assertNotEquals(base.hash, content("a", "b", description = "desc").hash)
+    }
+
+    @Test
+    fun hashCantBeFooledByFieldBoundaries() {
+        assertNotEquals(content(title = "ab", description = "c").hash, content(title = "a", description = "bc").hash)
+        assertNotEquals(content("a|1").hash, Content("Title", "", listOf(entry("a", transpose = 1))).hash)
+    }
+
+    @Test
+    fun favoritesTitleAndDescriptionArentSynced() {
+        val entries = listOf(entry("a"))
+        val oldWording = PlaylistSync.contentOf(PlaylistSync.FAVORITES_SYNC_ID, "Favorites", "old text", entries)
+        val newWording = PlaylistSync.contentOf(PlaylistSync.FAVORITES_SYNC_ID, "Favorites", "new text", entries)
+        assertEquals(oldWording.hash, newWording.hash)
+        assertEquals("My list", PlaylistSync.contentOf("p1", "My list", "d", entries).title)
+    }
+
+    //#endregion
+
+    //#region decide
+
+    @Test
+    fun newLocalPlaylistIsUploaded() {
+        val playlist = local(content("a"))
+        assertEquals(Action.Upload("p1", playlist), PlaylistSync.decide("p1", playlist, null, null))
+    }
+
+    @Test
+    fun localPlaylistMissingFromAccountIsUploadedEvenIfSyncedBefore() {
+        val playlist = local(content("a"))
+        assertEquals(Action.Upload("p1", playlist), PlaylistSync.decide("p1", playlist, null, "old-hash"))
+    }
+
+    @Test
+    fun newRemotePlaylistIsDownloaded() {
+        val playlist = remote(content("a"))
+        assertEquals(Action.ApplyRemote("p1", playlist), PlaylistSync.decide("p1", null, playlist, null))
+    }
+
+    @Test
+    fun playlistDeletedHereIsDeletedInAccount() {
+        val playlist = remote(content("a"))
+        assertEquals(Action.UploadDeletion("p1"), PlaylistSync.decide("p1", null, playlist, playlist.content.hash))
+    }
+
+    @Test
+    fun playlistDeletedHereButEditedElsewhereIsKept() {
+        val playlist = remote(content("a", "b"))
+        assertEquals(Action.ApplyRemote("p1", playlist), PlaylistSync.decide("p1", null, playlist, content("a").hash))
+    }
+
+    @Test
+    fun playlistDeletedElsewhereIsDeletedHere() {
+        val synced = content("a")
+        assertEquals(
+            Action.DeleteLocal("p1"),
+            PlaylistSync.decide("p1", local(synced), remote(Content("", "", emptyList()), deleted = true), synced.hash),
+        )
+    }
+
+    @Test
+    fun playlistDeletedElsewhereButEditedHereIsUploadedAgain() {
+        val edited = local(content("a", "b"))
+        assertEquals(
+            Action.Upload("p1", edited),
+            PlaylistSync.decide("p1", edited, remote(Content("", "", emptyList()), deleted = true), content("a").hash),
+        )
+    }
+
+    @Test
+    fun favoritesIsNeverDeleted() {
+        val favorites = local(content("a"), syncId = PlaylistSync.FAVORITES_SYNC_ID)
+        val tombstone = remote(Content("", "", emptyList()), syncId = PlaylistSync.FAVORITES_SYNC_ID, deleted = true)
+        assertEquals(
+            Action.Upload(PlaylistSync.FAVORITES_SYNC_ID, favorites),
+            PlaylistSync.decide(PlaylistSync.FAVORITES_SYNC_ID, favorites, tombstone, favorites.content.hash),
+        )
+    }
+
+    @Test
+    fun tombstoneForPlaylistNeverSeenHereIsIgnored() {
+        assertNull(PlaylistSync.decide("p1", null, remote(Content("", "", emptyList()), deleted = true), null))
+    }
+
+    @Test
+    fun deletedEverywhereIsForgotten() {
+        val tombstone = remote(Content("", "", emptyList()), deleted = true)
+        assertEquals(Action.Forget("p1"), PlaylistSync.decide("p1", null, tombstone, "old-hash"))
+        assertEquals(Action.Forget("p1"), PlaylistSync.decide("p1", null, null, "old-hash"))
+    }
+
+    @Test
+    fun matchingPlaylistsNeedNothing() {
+        val synced = content("a")
+        assertNull(PlaylistSync.decide("p1", local(synced), remote(synced), synced.hash))
+    }
+
+    @Test
+    fun matchingPlaylistsWithoutSyncStateAreMarkedSynced() {
+        val synced = content("a")
+        assertEquals(Action.MarkSynced("p1", synced.hash), PlaylistSync.decide("p1", local(synced), remote(synced), null))
+    }
+
+    @Test
+    fun localEditIsUploaded() {
+        val edited = local(content("a", "b"))
+        assertEquals(Action.Upload("p1", edited), PlaylistSync.decide("p1", edited, remote(content("a")), content("a").hash))
+    }
+
+    @Test
+    fun remoteEditIsDownloaded() {
+        val edited = remote(content("a", "b"))
+        assertEquals(Action.ApplyRemote("p1", edited), PlaylistSync.decide("p1", local(content("a")), edited, content("a").hash))
+    }
+
+    @Test
+    fun editsOnBothSidesAreMerged() {
+        val action = PlaylistSync.decide(
+            "p1",
+            local(content("a", "local"), dateCreated = 50L),
+            remote(content("a", "remote"), dateCreated = 100L),
+            content("a").hash,
+        )
+        assertEquals(Action.Merge("p1", 50L, content("a", "remote", "local")), action)
+    }
+
+    @Test
+    fun firstSyncOfDifferingPlaylistsMerges() {
+        val action = PlaylistSync.decide("p1", local(content("a", "b")), remote(content("b", "c")), null)
+        assertEquals(Action.Merge("p1", 100L, content("b", "c", "a")), action)
+    }
+
+    @Test
+    fun planCoversPlaylistsOnEitherSideAndInSyncState() {
+        val actions = PlaylistSync.plan(
+            local = listOf(local(content("a"), syncId = "local-only")),
+            remote = listOf(remote(content("b"), syncId = "remote-only")),
+            lastSyncedHashes = mapOf("gone" to "old-hash"),
+        )
+        assertEquals(listOf("gone", "local-only", "remote-only"), actions.map { it.syncId })
+        assertEquals(listOf(Action.Forget::class, Action.Upload::class, Action.ApplyRemote::class), actions.map { it::class })
+    }
+
+    //#endregion
+
+    //#region merge
+
+    @Test
+    fun mergeKeepsRemoteOrderThenLocalAdditionsAndLocalTitle() {
+        val merged = PlaylistSync.merge(
+            local = content("x", "a", "y", title = "Local", description = "local desc"),
+            remote = content("b", "a", title = "Remote", description = "remote desc"),
+        )
+        assertEquals(content("b", "a", "x", "y", title = "Local", description = "local desc"), merged)
+    }
+
+    @Test
+    fun mergeOfDisjointFavoritesIsTheUnion() {
+        val merged = PlaylistSync.merge(content("a", "b"), content("c"))
+        assertEquals(listOf("c", "a", "b"), merged.entries.map { it.tabId })
+    }
+
+    //#endregion
+
+    //#region planEntryChanges
+
+    @Test
+    fun entryChangesKeepIdsAndReorder() {
+        val existing = listOf(ExistingEntry(1, "a", 0), ExistingEntry(2, "b", 0), ExistingEntry(3, "c", 0))
+        val changes = PlaylistSync.planEntryChanges(existing, listOf(entry("c"), entry("a"), entry("b")))
+        assertEquals(listOf(Slot.Keep(3), Slot.Keep(1), Slot.Keep(2)), changes.order)
+        assertEquals(emptyMap<Int, Int>(), changes.transposeUpdates)
+        assertEquals(emptyList<Int>(), changes.deleteEntryIds)
+    }
+
+    @Test
+    fun entryChangesInsertDeleteAndTranspose() {
+        val existing = listOf(ExistingEntry(1, "a", 0), ExistingEntry(2, "b", 0))
+        val newEntry = entry("c", dateAdded = 42L)
+        val changes = PlaylistSync.planEntryChanges(existing, listOf(entry("a", transpose = 3), newEntry))
+        assertEquals(listOf(Slot.Keep(1), Slot.Insert(newEntry)), changes.order)
+        assertEquals(mapOf(1 to 3), changes.transposeUpdates)
+        assertEquals(listOf(2), changes.deleteEntryIds)
+    }
+
+    @Test
+    fun entryChangesHandleDuplicateTabs() {
+        val existing = listOf(ExistingEntry(1, "a", 0), ExistingEntry(2, "a", 5), ExistingEntry(3, "a", 0))
+        val changes = PlaylistSync.planEntryChanges(existing, listOf(entry("a"), entry("a", transpose = 5)))
+        assertEquals(listOf(Slot.Keep(1), Slot.Keep(2)), changes.order)
+        assertEquals(emptyMap<Int, Int>(), changes.transposeUpdates)
+        assertEquals(listOf(3), changes.deleteEntryIds)
+    }
+
+    @Test
+    fun entryChangesToEmptyDeletesEverything() {
+        val changes = PlaylistSync.planEntryChanges(listOf(ExistingEntry(1, "a", 0)), emptyList())
+        assertEquals(emptyList<Slot>(), changes.order)
+        assertEquals(listOf(1), changes.deleteEntryIds)
+    }
+
+    //#endregion
+}
