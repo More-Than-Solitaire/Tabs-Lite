@@ -58,6 +58,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.tab.TabLink
@@ -136,6 +137,7 @@ fun NavGraphBuilder.tabScreen(
             tabId = id,
             defaultFontSize = defaultFontSizeInSp,
             dataAccess = db.dataAccess(),
+            backend = BackendConnection,
             urlHandler = urlHandler,
             navigateToPlaylistEntryById = { /* ignore playlist navigation because we're not in a playlist */ }
         )}
@@ -215,6 +217,7 @@ fun NavGraphBuilder.playlistEntryScreen(
             entryId = id,
             defaultFontSize = defaultFontSizeInSp,
             dataAccess = db.dataAccess(),
+            backend = BackendConnection,
             urlHandler = urlHandler,
             navigateToPlaylistEntryById = { entryId ->
                 // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),

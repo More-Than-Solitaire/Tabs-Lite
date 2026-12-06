@@ -59,6 +59,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AppDatabase
@@ -99,7 +100,7 @@ fun NavGraphBuilder.homeScreen(
 ) {
     composable(HOME_ROUTE) {
         val db = AppDatabase.getInstance(LocalContext.current)
-        val viewModel: HomeViewModel = hiltViewModel<HomeViewModel, HomeViewModel.HomeViewModelFactory> { factory -> factory.create(dataAccess = db.dataAccess()) }
+        val viewModel: HomeViewModel = hiltViewModel<HomeViewModel, HomeViewModel.HomeViewModelFactory> { factory -> factory.create(dataAccess = db.dataAccess(), backend = BackendConnection) }
         HomeScreen(
             viewState = viewModel,
             favoriteSongListViewState = viewModel.favoriteSongListViewModel,

@@ -1,0 +1,230 @@
+package com.gbros.tabslite.testing
+
+import android.content.Context
+import androidx.arch.core.executor.testing.InstantTaskExecutorRule
+import androidx.compose.ui.platform.UriHandler
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.gbros.tabslite.data.AppDatabase
+import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.data.DefaultData
+import com.gbros.tabslite.viewmodel.HomeViewModel
+import com.gbros.tabslite.viewmodel.SearchViewModel
+import com.gbros.tabslite.viewmodel.TabViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
+import java.util.concurrent.Executor
+
+/**
+ * A freshly installed Tabs Lite for one test: real ViewModels on a real (in-memory) database, with
+ * the internet replaced by [backend]. Use it as a rule in a Robolectric test:
+ *
+ * ```
+ * @RunWith(RobolectricTestRunner::class)
+ * class FavoritesTest {
+ *     @get:Rule val app = TestApp()
+ *
+ *     @Test fun favoritingATabAddsItToFavorites() = app.scenario {
+ *         val tab = backend.addTab("Wonderwall", "Oasis")
+ *         newTabScreen(tab.tabId).tapFavorite()
+ *         ...
+ *     }
+ * }
+ * ```
+ *
+ * Open screens with [newHome], [newTabScreen], etc. They keep observing their view state like a
+ * visible screen does. Background work runs on a test dispatcher and only advances when you call
+ * [settle] ([shown] settles first), so tests see the state once the app has caught up, without
+ * sleeping or racing.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class TestApp : TestRule {
+
+    /**
+     * The internet, as far as the app can tell
+     */
+    val backend = FakeTabsBackend()
+
+    /**
+     * Links the app opened (in a browser or another app)
+     */
+    val openedLinks = mutableListOf<String>()
+
+    /**
+     * Runs all of the app's background work. Advanced by [settle].
+     */
+    val dispatcher = StandardTestDispatcher()
+
+    private lateinit var database: AppDatabase
+    private val dataAccess: DataAccess get() = database.dataAccess()
+
+    private val viewModels = ViewModelStore()
+    private val openScreens = mutableListOf<OpenScreen>()
+
+    //#region running scenarios
+
+    /**
+     * Run [block] with this app as its receiver, so it can call [newHome], [shown], [backend], ...
+     * directly
+     */
+    fun scenario(block: TestApp.() -> Unit) {
+        block()
+    }
+
+    /**
+     * Let all of the app's pending background work finish (database writes, downloads, ...)
+     */
+    fun settle() {
+        dispatcher.scheduler.advanceUntilIdle()
+    }
+
+    /**
+     * What this piece of view state shows once the app has settled
+     */
+    fun <T> LiveData<T>.shown(): T? {
+        val observer = Observer<T> { }
+        observeForever(observer)
+        try {
+            settle()
+            return value
+        } finally {
+            removeObserver(observer)
+        }
+    }
+
+    //#endregion
+
+    //#region screens
+
+    /**
+     * Open the home screen (Favorites, Popular, playlists)
+     */
+    fun newHome(): TestHomeScreen {
+        val viewModel = keep(HomeViewModel(dataAccess = dataAccess, backend = backend, ioDispatcher = dispatcher))
+        return TestHomeScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Search for [query], as from the search bar
+     */
+    fun newSearch(query: String): TestSearchScreen {
+        val viewModel = keep(
+            SearchViewModel(query = query, artistId = null, allowPending = false, dataAccess = dataAccess, backend = backend, ioDispatcher = dispatcher)
+        )
+        return TestSearchScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Open the tab with [tabId], as from search results or a link
+     */
+    fun newTabScreen(tabId: String): TestTabScreen = openTabScreen(tabId = tabId, entryId = null)
+
+    /**
+     * Open the playlist entry with [entryId], as from a playlist or Favorites
+     */
+    fun newPlaylistEntryScreen(entryId: Int): TestTabScreen = openTabScreen(tabId = null, entryId = entryId)
+
+    private fun openTabScreen(tabId: String?, entryId: Int?): TestTabScreen {
+        val viewModel = keep(
+            TabViewModel(
+                providedTabId = tabId,
+                entryId = entryId,
+                defaultFontSize = DEFAULT_FONT_SIZE_SP,
+                dataAccess = dataAccess,
+                backend = backend,
+                urlHandler = object : UriHandler {
+                    override fun openUri(uri: String) {
+                        openedLinks.add(uri)
+                    }
+                },
+                onNavigateToPlaylistEntry = { },
+                ioDispatcher = dispatcher,
+            )
+        )
+        return TestTabScreen(viewModel).also(::open)
+    }
+
+    private fun open(screen: OpenScreen) {
+        openScreens.add(screen)
+        screen.startObserving()
+        settle()
+    }
+
+    /**
+     * Keep [viewModel] until the end of the test, then clear it like Android does when its screen
+     * is closed
+     */
+    private fun <VM : ViewModel> keep(viewModel: VM): VM {
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = viewModel as T
+        }
+        return ViewModelProvider(viewModels, factory)["viewModel${openScreens.size}-${System.identityHashCode(viewModel)}", viewModel.javaClass]
+    }
+
+    //#endregion
+
+    //#region setup and teardown
+
+    override fun apply(base: Statement, description: Description): Statement {
+        val app = object : TestRule {
+            override fun apply(base: Statement, description: Description) = object : Statement() {
+                override fun evaluate() {
+                    start()
+                    try {
+                        base.evaluate()
+                    } finally {
+                        stop()
+                    }
+                }
+            }
+        }
+        // LiveData updates synchronously and on "the main thread", like a running app's UI sees them
+        return RuleChain.outerRule(InstantTaskExecutorRule()).around(app).apply(base, description)
+    }
+
+    private fun start() {
+        Dispatchers.setMain(dispatcher)
+
+        // run database work inline, on whichever (test) coroutine asked for it, so settle() covers it
+        val inline = Executor { it.run() }
+        database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .setQueryExecutor(inline)
+            .setTransactionExecutor(inline)
+            .build()
+
+        // what the app inserts on first launch
+        TestScope(dispatcher).launch { DefaultData.insert(dataAccess) }
+        settle()
+    }
+
+    private fun stop() {
+        openScreens.forEach { it.stopObserving() }
+        openScreens.clear()
+        viewModels.clear()
+        settle()
+        database.close()
+        Dispatchers.resetMain()
+    }
+
+    //#endregion
+
+    companion object {
+        private const val DEFAULT_FONT_SIZE_SP = 14f
+    }
+}

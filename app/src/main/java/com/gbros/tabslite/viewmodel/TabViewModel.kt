@@ -37,18 +37,17 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
 import com.gbros.tabslite.utilities.AccountManager
-import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.utilities.combine
 import com.gbros.tabslite.view.tabview.ITabViewState
 import com.gbros.tabslite.view.usermessage.UserMessage
-import com.google.firebase.Firebase
-import com.google.firebase.firestore.firestore
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,17 +66,17 @@ class TabViewModel
     @Assisted private val entryId: Int? = null,
     @Assisted private val defaultFontSize: Float,
     @Assisted private val dataAccess: DataAccess,
+    @Assisted private val backend: TabsBackend,
     @Assisted private val urlHandler: UriHandler,
-    @Assisted private val onNavigateToPlaylistEntry: (Int) -> Unit
+    @Assisted private val onNavigateToPlaylistEntry: (Int) -> Unit,
+    @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), ITabViewState {
-
-    val db = Firebase.firestore
 
     //#region dependency injection factory
 
     @AssistedFactory
     interface TabViewModelFactory {
-        fun create(tabId: String? = null, entryId: Int? = null, defaultFontSize: Float, dataAccess: DataAccess, urlHandler: UriHandler, navigateToPlaylistEntryById: (Int) -> Unit): TabViewModel
+        fun create(tabId: String? = null, entryId: Int? = null, defaultFontSize: Float, dataAccess: DataAccess, backend: TabsBackend, urlHandler: UriHandler, navigateToPlaylistEntryById: (Int) -> Unit, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TabViewModel
     }
 
     //#endregion
@@ -97,7 +96,7 @@ class TabViewModel
             val newTranspose = (currentTranspose + numHalfSteps) % 12  // update tab.transpose variable
 
             // if tab is in a playlist or favorite, save the transposition preference to the db
-            CoroutineScope(Dispatchers.IO).launch {
+            CoroutineScope(ioDispatcher).launch {
                 if (currentTab is TabWithDataPlaylistEntry) {
                     dataAccess.updateEntryTransposition(currentTab.entryId, newTranspose)
                 } else if (dataAccess.tabExistsInFavorites(currentTab.tabId)) {
@@ -192,7 +191,7 @@ class TabViewModel
 
     private fun load(forceReload: Boolean = false) {
         _state.postValue(LoadingState.Loading)
-        val reloadJob = CoroutineScope(Dispatchers.IO).async {
+        val reloadJob = CoroutineScope(ioDispatcher).async {
             var currentTab = tab.value
             if (!tab.isInitialized || currentTab == null) {
                 // tab hasn't loaded yet. try to load the tab via the passed ID
@@ -212,7 +211,7 @@ class TabViewModel
                     _state.postValue(LoadingState.Error(R.string.message_tab_load_unexpected_error, "tabId and entryId both null"))
                 }
 
-            currentTab?.load(dataAccess = dataAccess, forceInternetFetch = forceReload)
+            currentTab?.load(dataAccess = dataAccess, backend = backend, forceInternetFetch = forceReload)
         }
         reloadJob.invokeOnCompletion { ex ->
             when (ex) {
@@ -220,11 +219,11 @@ class TabViewModel
                     // success
                     _state.postValue(LoadingState.Success)
                 }
-                is BackendConnection.NoInternetException -> {
+                is TabsBackend.NoInternetException -> {
                     Log.i(TAG, "No internet while fetching tab $providedTabId / playlist entry $entryId", ex)
                     _state.postValue(LoadingState.Error(R.string.message_tab_load_no_internet))
                 }
-                is BackendConnection.UnavailableForLegalReasonsException -> {
+                is TabsBackend.UnavailableForLegalReasonsException -> {
                     Log.i(TAG, "Tab ${tab.value?.songName} (${tab.value?.tabId}) unavailable for legal reasons.")
                     _state.postValue(LoadingState.Error(R.string.message_tab_unavailable_for_legal_reasons))
                 }
@@ -506,9 +505,9 @@ class TabViewModel
         .map{c -> c.chords.toList() }
         .combine(chordInstrument) { chords, instrument ->
             if (chords != null && instrument != null && instrument != Instrument.Piano) {
-                CoroutineScope(Dispatchers.IO).launch {
+                CoroutineScope(ioDispatcher).launch {
                     // anytime chords or instrument are updated, download the new chords
-                    Chord.ensureAllChordsDownloaded(chords, instrument, dataAccess)
+                    Chord.ensureAllChordsDownloaded(chords, instrument, dataAccess, backend)
                 }
             }
             Pair(chords, instrument)
@@ -561,9 +560,9 @@ class TabViewModel
         if (chord == null || instrument == null || instrument == Instrument.Piano) {
             MutableLiveData(listOf())  // piano uses chordDetailsPianoVoicings
         } else {
-            CoroutineScope(Dispatchers.IO).launch {
+            CoroutineScope(ioDispatcher).launch {
                 // double check that the chord is downloaded
-                Chord.getChord(chord, instrument, dataAccess)
+                Chord.getChord(chord, instrument, dataAccess, backend)
             }
             dataAccess.chordVariations(chord, instrument)
         }
@@ -606,7 +605,7 @@ class TabViewModel
     //#region event handling
 
     fun onExportToPdfClick(exportFile: Uri, contentResolver: ContentResolver) {
-        val exportJob = CoroutineScope(Dispatchers.IO).async {
+        val exportJob = CoroutineScope(ioDispatcher).async {
             val pdfDoc = createPdf()
             contentResolver.openOutputStream(exportFile).use { outputStream ->
                 pdfDoc.writeTo(outputStream)
@@ -724,7 +723,7 @@ class TabViewModel
      */
     fun onAutoscrollSliderValueChangeFinished() {
         val sliderPosition = autoScrollSpeedSliderPosition.value ?: return
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             dataAccess.upsert(Preference(Preference.AUTOSCROLL_DELAY, sliderPosition.toString()))
             getTabIdForSettings()?.let { tabId -> dataAccess.setTabAutoscrollPosition(tabId, sliderPosition) }
         }
@@ -744,7 +743,7 @@ class TabViewModel
     }
 
     fun onFavoriteButtonClick() {
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             if(isFavorite.value == true) {
                 tab.value?.let { dataAccess.deleteTabFromFavorites(it.tabId) }
             } else {
@@ -768,7 +767,7 @@ class TabViewModel
         val currentTranspose = transpose.value
 
         if (selectedPlaylist != null && currentTab != null && currentTranspose != null) {
-            CoroutineScope(Dispatchers.IO).launch {
+            CoroutineScope(ioDispatcher).launch {
                 dataAccess.appendToPlaylist(
                     selectedPlaylist.playlistId,
                     currentTab.tabId,
@@ -780,7 +779,7 @@ class TabViewModel
 
     fun onCreatePlaylist(title: String, description: String) {
         val playlistToSave = Playlist(playlistId = 0, userCreated = true, title = title, description = description, dateCreated = System.currentTimeMillis(), dateModified = System.currentTimeMillis())
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             val newPlaylistId = dataAccess.upsert(playlistToSave)
             val newPlaylist = dataAccess.getPlaylist(newPlaylistId.toInt())
             _addToPlaylistDialogSelectedPlaylist.postValue(newPlaylist)
@@ -808,7 +807,7 @@ class TabViewModel
      */
     fun onZoomFinished() {
         val fontSize = fontSizeSp.value ?: return
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             getTabIdForSettings()?.let { tabId -> dataAccess.setTabFontSize(tabId, fontSize) }
         }
         UsageMetrics.tabZoomFinished(currentDisplayState())
@@ -819,7 +818,7 @@ class TabViewModel
      */
     fun onInstrumentSelected(instrument: Instrument) {
         _chordDetailsState.value = LoadingState.Loading
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             dataAccess.upsert(Preference(Preference.INSTRUMENT, instrument.name))
             _chordDetailsState.postValue(LoadingState.Success)
         }
@@ -834,7 +833,7 @@ class TabViewModel
         // use the transpose function to force the correct flat/sharp
         currentChordToDisplay.value = Chord.transposeChord(currentChordToDisplay.value.toString(), 0, useFlats)
 
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             dataAccess.upsert(Preference(Preference.USE_FLATS, useFlats.toString()))
         }
     }
@@ -843,7 +842,7 @@ class TabViewModel
      * Handle user toggling the pinned chords display
      */
     fun onChordsPinnedToggled(pinChords: Boolean) {
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             dataAccess.upsert(Preference(Preference.PIN_CHORDS, pinChords.toString()))
         }
     }
@@ -854,7 +853,7 @@ class TabViewModel
 
     init {
         // load the tab content from the database (or the internet if no cached database value)
-        val scope = CoroutineScope(Dispatchers.IO)
+        val scope = CoroutineScope(ioDispatcher)
         load()
 
         // restore this tab's saved zoom level and autoscroll speed. Tabs without a saved zoom level

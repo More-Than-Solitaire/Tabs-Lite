@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data.playlist
 
 import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.data.tab.Tab
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.serialization.Serializable
@@ -18,7 +19,7 @@ data class SelfContainedPlaylist(
     /**
      * Imports this instance of [SelfContainedPlaylist] to the database. If this [playlistId] is equal to [Playlist.FAVORITES_PLAYLIST_ID], skips any duplicate entries
      */
-    suspend fun importToDatabase(dataAccess: DataAccess, onProgressChange: (progress: Float) -> Unit = {}) {
+    suspend fun importToDatabase(dataAccess: DataAccess, backend: TabsBackend, onProgressChange: (progress: Float) -> Unit = {}) {
         // if any of the tabIds are prefixed or contain a non-numeric character we don't need to worry about compatibility
         val compatibilityMode = !entries.any { e -> e.tabId.contains(Regex("[A-Za-z\\-]")) }
         if (compatibilityMode) {
@@ -49,6 +50,6 @@ data class SelfContainedPlaylist(
         }
 
         // ensure all entries are downloaded locally
-        Tab.fetchAllEmptyPlaylistTabsFromInternet(dataAccess, playlistId) { progress -> onProgressChange(0.4f + (progress * 0.6f)) } // 0.4f is the progress already taken above, 0.6f makes this step take 60% of the progress
+        Tab.fetchAllEmptyPlaylistTabsFromInternet(dataAccess, backend, playlistId) { progress -> onProgressChange(0.4f + (progress * 0.6f)) } // 0.4f is the progress already taken above, 0.6f makes this step take 60% of the progress
     }
 }

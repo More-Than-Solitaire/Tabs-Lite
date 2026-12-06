@@ -1,0 +1,26 @@
+package com.gbros.tabslite.scenarios
+
+import com.gbros.tabslite.testing.TestApp
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class FavoritesTest {
+    @get:Rule
+    val app = TestApp()
+
+    @Test
+    fun favoritingATabPutsItInFavorites() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        assertEquals(emptyList<String>(), newHome().favorites.songs.shown()?.map { it.songName })
+
+        val tabScreen = newTabScreen(wonderwall.tabId)
+        tabScreen.tapFavorite()
+
+        assertEquals(true, tabScreen.isFavorite.shown())
+        assertEquals(listOf("Wonderwall"), newHome().favorites.songs.shown()?.map { it.songName })
+    }
+}

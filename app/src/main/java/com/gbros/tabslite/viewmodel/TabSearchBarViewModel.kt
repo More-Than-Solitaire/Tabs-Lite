@@ -10,8 +10,9 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
 import com.gbros.tabslite.utilities.TAG
-import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -29,7 +30,14 @@ class TabSearchBarViewModel(
     /**
      * The data access element, for fetching and putting search suggestions
      */
-    private val dataAccess: DataAccess
+    private val dataAccess: DataAccess,
+
+    /**
+     * Where to fetch search suggestions from
+     */
+    private val backend: TabsBackend,
+
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ITabSearchBarViewState {
 
     //#region view state
@@ -66,10 +74,10 @@ class TabSearchBarViewModel(
     fun onQueryChange(newQuery: String) {
         query.value = newQuery
 
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             try {
-                BackendConnection.searchSuggest(newQuery, dataAccess = dataAccess)
-            } catch (ex: BackendConnection.NoInternetException) {
+                backend.searchSuggest(newQuery)?.let { suggestions -> dataAccess.upsert(suggestions) }
+            } catch (ex: TabsBackend.NoInternetException) {
                 // no internet access to fetch search results.
                 loadingState.postValue(LoadingState.Error(R.string.message_search_suggestion_no_internet))
                 Log.i(TAG, "No internet connection: ${ex.message}", ex)

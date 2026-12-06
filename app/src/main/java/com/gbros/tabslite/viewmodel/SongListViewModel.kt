@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
 import com.gbros.tabslite.utilities.combine
 import com.gbros.tabslite.view.songlist.ISongListViewState
 import com.gbros.tabslite.view.songlist.SortBy
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -21,7 +22,8 @@ class SongListViewModel(
     playlistId: Int,
     defaultSortBy: SortBy,
     private val sortPreferenceName: String? = null,
-    private val dataAccess: DataAccess
+    private val dataAccess: DataAccess,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ): ISongListViewState {
 
     //#region private data
@@ -62,7 +64,7 @@ class SongListViewModel(
         backupSortBy.postValue(sortSelection)
 
         if (sortPreferenceName != null) {
-            CoroutineScope(Dispatchers.IO).launch {
+            CoroutineScope(ioDispatcher).launch {
                 dataAccess.upsert(Preference(sortPreferenceName, sortSelection.name))
             }
         }

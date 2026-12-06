@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
@@ -51,7 +52,7 @@ fun NavGraphBuilder.createTabScreen(
 ) {
     composable(CREATE_TAB_ROUTE) {
         val db = AppDatabase.getInstance(LocalContext.current)
-        val viewModel = TabSearchBarViewModel(dataAccess = db.dataAccess())
+        val viewModel = TabSearchBarViewModel(dataAccess = db.dataAccess(), backend = BackendConnection)
 
         CreateTabScreen(
             navigateBack = onNavigateBack,
@@ -177,7 +178,7 @@ fun CreateTabScreenPreview() {
     AppTheme {
         CreateTabScreen(
             navigateBack = {},
-            searchBarViewState = TabSearchBarViewModel(dataAccess = AppDatabase.getInstance(LocalContext.current).dataAccess()),
+            searchBarViewState = TabSearchBarViewModel(dataAccess = AppDatabase.getInstance(LocalContext.current).dataAccess(), backend = BackendConnection),
             onQueryChange = {},
             onNavigateToSongSelection = {}
         )

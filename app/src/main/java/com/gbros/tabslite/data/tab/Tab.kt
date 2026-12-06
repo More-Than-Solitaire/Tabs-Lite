@@ -6,7 +6,7 @@ import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.utilities.TAG
-import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.utilities.TabsBackend
 
 data class Tab(
     @PrimaryKey @ColumnInfo(name = "id") override var tabId: String,
@@ -45,18 +45,27 @@ data class Tab(
             return dataTabs.map { Tab(it) }
         }
 
-        suspend fun fetchAllEmptyPlaylistTabsFromInternet(dataAccess: DataAccess, playlistId: Int? = null, onProgressChange: (progress: Float) -> Unit = {}) {
+        /**
+         * Download the tab with [tabId] and save it to the database
+         */
+        private suspend fun fetchAndStore(tabId: String, dataAccess: DataAccess, backend: TabsBackend): TabDataType {
+            val tab = backend.fetchTab(tabId)
+            dataAccess.upsert(tab)
+            return tab
+        }
+
+        suspend fun fetchAllEmptyPlaylistTabsFromInternet(dataAccess: DataAccess, backend: TabsBackend, playlistId: Int? = null, onProgressChange: (progress: Float) -> Unit = {}) {
             val emptyTabs: List<String> = if (playlistId == null) dataAccess.getEmptyPlaylistTabIds() else dataAccess.getEmptyPlaylistTabIds(playlistId)
             Log.d(TAG, "Found ${emptyTabs.size} empty playlist tabs (filter by playlist id: $playlistId) to fetch")
             var numFetchedTabs = 0f
             emptyTabs.forEach { tabId ->
                 try {
                     onProgressChange(++numFetchedTabs / emptyTabs.size.toFloat())
-                    BackendConnection.fetchTabFromInternet(tabId, dataAccess)
-                } catch (ex: BackendConnection.NoInternetException) {
+                    fetchAndStore(tabId, dataAccess, backend)
+                } catch (ex: TabsBackend.NoInternetException) {
                     Log.i(TAG, "Not connected to the internet during empty tab fetch for tab $tabId for playlist $playlistId: ${ex.message}. Skipping the rest of the tabs in this playlist.")
                     throw ex  // exit the fetch if we're not connected to the internet
-                } catch (ex: BackendConnection.UnavailableForLegalReasonsException) { // must be before catch for NotFoundException since this is a type of NotFoundException
+                } catch (ex: TabsBackend.UnavailableForLegalReasonsException) { // must be before catch for NotFoundException since this is a type of NotFoundException
                     Log.i(TAG, "Tab $tabId unavailable for legal reasons.")
                 } catch (ex: NotFoundException) {
                     Log.e(TAG, "Tab NOT FOUND during fetch of empty tab $tabId for playlist $playlistId")
@@ -95,10 +104,10 @@ data class Tab(
      * @param dataAccess: The database to load the updated tab into (or fetch the already downloaded tab from)
      * @param forceInternetFetch: If true, load from the internet regardless of whether we already have the tab.  If false, load only if [content] is empty
      */
-    override suspend fun load(dataAccess: DataAccess, forceInternetFetch: Boolean): Tab {
+    override suspend fun load(dataAccess: DataAccess, backend: TabsBackend, forceInternetFetch: Boolean): Tab {
         val loadedTab = if (forceInternetFetch || !dataAccess.existsWithContent(tabId)) {
             Log.d(TAG, "Fetching tab $tabId from internet (force = $forceInternetFetch)")
-            Tab(BackendConnection.fetchTabFromInternet(tabId = tabId, dataAccess = dataAccess))
+            Tab(fetchAndStore(tabId, dataAccess, backend))
         } else {
             // Cache hit for tab.  Not fetching from internet.
             Tab(dataAccess.getTabInstance(tabId))

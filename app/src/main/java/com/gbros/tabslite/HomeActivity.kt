@@ -1,6 +1,7 @@
 package com.gbros.tabslite
 
 import android.content.Intent
+import android.content.res.Resources.NotFoundException
 import android.database.sqlite.SQLiteException
 import android.os.Bundle
 import android.util.Log
@@ -21,12 +22,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.map
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.FontStyle
-import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.ThemeSelection
-import com.gbros.tabslite.data.chord.Instrument
-import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.PlaylistShareManager
@@ -34,9 +32,8 @@ import com.gbros.tabslite.utilities.PlaylistSyncManager
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.view.homescreen.StorageFullScreen
-import com.gbros.tabslite.view.playlists.PlaylistsSortBy
-import com.gbros.tabslite.view.songlist.SortBy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -154,7 +151,7 @@ class HomeActivity : ComponentActivity() {
         // disk shows up. Log instead of crashing; the rows are re-inserted on every launch anyway
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                initializeUserPreferences(dataAccess)
+                DefaultData.insertDefaultPreferences(dataAccess)
             } catch (ex: SQLiteException) {
                 Log.e(TAG, "Couldn't initialize user preferences: ${ex.message}", ex)
             }
@@ -162,7 +159,7 @@ class HomeActivity : ComponentActivity() {
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                initializeDefaultPlaylists(dataAccess)
+                DefaultData.insertDefaultPlaylists(dataAccess)
             } catch (ex: SQLiteException) {
                 Log.e(TAG, "Couldn't initialize default playlists: ${ex.message}", ex)
             }
@@ -176,54 +173,20 @@ class HomeActivity : ComponentActivity() {
      */
     private suspend fun fetchTopTabs(database: AppDatabase) {
         try {
-            BackendConnection.fetchTopTabs(database)
+            val topTabs = BackendConnection.fetchTopTabs()
+            if (topTabs.isEmpty()) {
+                // don't overwrite with an empty list
+                throw NotFoundException("Top tabs result was empty")
+            }
+
+            // replace the top tabs playlist with these tabs in a single transaction
+            database.replaceTopTabs(topTabs)
             Log.i(TAG, "Initial top tabs fetched successfully.")
-        } catch (ex: BackendConnection.NoInternetException) {
+        } catch (ex: TabsBackend.NoInternetException) {
             Log.i(TAG, "Initial top tabs fetch failed due to no internet connection.", ex)
         } catch (ex: Exception) {
             Log.e(TAG, "Unexpected exception during initial top tabs fetch: ${ex.message}", ex)
         }
-    }
-
-    /**
-     * set default preferences if they aren't already set
-     */
-    private suspend fun initializeUserPreferences(dataAccess: DataAccess) {
-        // one batched insert rather than a transaction per preference
-        dataAccess.insertPreferences(listOf(
-            Preference(Preference.FAVORITES_SORT, SortBy.DateAdded.name),
-            Preference(Preference.POPULAR_SORT, SortBy.Popularity.name),
-            Preference(Preference.PLAYLIST_SORT, PlaylistsSortBy.Name.name),
-            Preference(Preference.AUTOSCROLL_DELAY, .5f.toString()),
-            Preference(Preference.INSTRUMENT, Instrument.Guitar.name),
-            Preference(Preference.USE_FLATS, false.toString()),
-            Preference(Preference.APP_THEME, ThemeSelection.System.name),
-            Preference(Preference.PIN_CHORDS, false.toString()),
-            Preference(Preference.FONT_STYLE, FontStyle.Modern.name),
-            Preference(Preference.PAGE_TURNER_MODE, PageTurnerMode.Autoscroll.name),
-        ))
-    }
-
-    /**
-     * create favorites and popular tabs playlists if they don't exist
-     */
-    private suspend fun initializeDefaultPlaylists(dataAccess: DataAccess) {
-        dataAccess.insert(Playlist(
-            playlistId = Playlist.TOP_TABS_PLAYLIST_ID,
-            userCreated = false,
-            title = "Popular",
-            dateCreated = System.currentTimeMillis(),
-            dateModified = System.currentTimeMillis(),
-            description = "Popular tabs amongst users globally"
-        ))
-        dataAccess.insert(Playlist(
-            playlistId = Playlist.FAVORITES_PLAYLIST_ID,
-            userCreated = true,
-            title = "Favorites",
-            dateCreated = System.currentTimeMillis(),
-            dateModified = System.currentTimeMillis(),
-            description = "Your favorite tabs, stored offline for easy access"
-        ))
     }
 
     /**
@@ -254,8 +217,8 @@ class HomeActivity : ComponentActivity() {
                             try {
                                 Log.i(TAG, "Fetching batch of ${batch.size} empty tabs.")
                                 // one statement per batch, rather than Room's per-tab upsert
-                                database.upsertTabs(BackendConnection.downloadTabs(batch))
-                            } catch (ex: BackendConnection.NoInternetException) {
+                                database.upsertTabs(BackendConnection.fetchTabs(batch))
+                            } catch (ex: TabsBackend.NoInternetException) {
                                 Log.i(TAG, "Empty tab fetch failed: no internet. Will retry later.", ex)
                             } catch (ex: Exception) {
                                 Log.e(TAG, "Exception during empty tab fetch: ${ex.message}", ex)

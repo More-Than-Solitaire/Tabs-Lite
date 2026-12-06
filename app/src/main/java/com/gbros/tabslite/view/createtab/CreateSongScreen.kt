@@ -43,6 +43,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.SongGenre
@@ -62,7 +63,7 @@ fun NavGraphBuilder.createSongScreen(onNavigateBack: () -> Unit, navigateToCreat
     composable(route = CREATE_SONG_ROUTE.format("{$CREATE_SONG_NAV_ARG}")) {
         val title = it.arguments?.getString(CREATE_SONG_NAV_ARG) ?: ""
         val createSongViewModel: CreateSongViewModel = hiltViewModel<CreateSongViewModel, CreateSongViewModel.CreateSongViewModelFactory> { factory ->
-            factory.create(initialSongName = title) }
+            factory.create(initialSongName = title, backend = BackendConnection) }
 
         CreateSongScreen(
             viewState = createSongViewModel,

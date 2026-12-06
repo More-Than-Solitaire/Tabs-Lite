@@ -18,7 +18,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.data.playlist.PlaylistFileExportType
 import com.gbros.tabslite.utilities.AccountManager
-import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.combine
 import com.gbros.tabslite.view.homescreen.IHomeViewState
@@ -29,6 +29,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -39,14 +40,16 @@ import kotlinx.serialization.json.Json
 @HiltViewModel(assistedFactory = HomeViewModel.HomeViewModelFactory::class)
 class HomeViewModel
 @AssistedInject constructor(
-    @Assisted private val dataAccess: DataAccess
+    @Assisted private val dataAccess: DataAccess,
+    @Assisted private val backend: TabsBackend,
+    @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), IHomeViewState {
 
     //#region dependency injection factory
 
     @AssistedFactory
     interface HomeViewModelFactory {
-        fun create(dataAccess: DataAccess): HomeViewModel
+        fun create(dataAccess: DataAccess, backend: TabsBackend, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): HomeViewModel
     }
 
     //#endregion
@@ -117,7 +120,7 @@ class HomeViewModel
     /**
      * The view model for the TabSearchBar
      */
-    val tabSearchBarViewModel = TabSearchBarViewModel(dataAccess = dataAccess)
+    val tabSearchBarViewModel = TabSearchBarViewModel(dataAccess = dataAccess, backend = backend, ioDispatcher = ioDispatcher)
 
     /**
      * The view model for the list of favorited songs ("Favorites" tab)
@@ -126,7 +129,8 @@ class HomeViewModel
         playlistId = Playlist.FAVORITES_PLAYLIST_ID,
         defaultSortBy = SortBy.DateAdded,
         sortPreferenceName = Preference.FAVORITES_SORT,
-        dataAccess = dataAccess
+        dataAccess = dataAccess,
+        ioDispatcher = ioDispatcher
     )
 
     /**
@@ -136,7 +140,8 @@ class HomeViewModel
         playlistId = Playlist.TOP_TABS_PLAYLIST_ID,
         defaultSortBy = SortBy.Popularity,
         sortPreferenceName = Preference.POPULAR_SORT,
-        dataAccess = dataAccess
+        dataAccess = dataAccess,
+        ioDispatcher = ioDispatcher
     )
 
     //#endregion
@@ -147,7 +152,7 @@ class HomeViewModel
      * Set the app-wide theme (light, dark, or system) by saving it to preferences
      */
     fun setAppTheme(theme: ThemeSelection) {
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             dataAccess.upsert(Preference(Preference.APP_THEME, theme.name))
         }
     }
@@ -156,7 +161,7 @@ class HomeViewModel
      * Set the font style (modern or mono) by saving it to preferences
      */
     fun setTextStyle(style: FontStyle) {
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             dataAccess.upsert(Preference(Preference.FONT_STYLE, style.name))
         }
     }
@@ -165,7 +170,7 @@ class HomeViewModel
      * Set what a page turner / foot pedal press does on the tab screen by saving it to preferences
      */
     fun setPageTurnerMode(mode: PageTurnerMode) {
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             dataAccess.upsert(Preference(Preference.PAGE_TURNER_MODE, mode.name))
         }
     }
@@ -174,7 +179,7 @@ class HomeViewModel
      * handle playlist sorting
      */
     fun sortPlaylists(sortBy: PlaylistsSortBy){
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             dataAccess.upsert(Preference(Preference.PLAYLIST_SORT, sortBy.name))
         }
     }
@@ -185,7 +190,7 @@ class HomeViewModel
     fun exportPlaylists(destinationFile: Uri, contentResolver: ContentResolver) {
         playlistImportProgress.postValue(0.2f)
 
-        val exportJob = CoroutineScope(Dispatchers.IO).async {
+        val exportJob = CoroutineScope(ioDispatcher).async {
             val allUserPlaylists = dataAccess.getPlaylists()
                 .filter { playlist -> playlist.playlistId != Playlist.TOP_TABS_PLAYLIST_ID }
             val allPlaylists = mutableListOf(
@@ -236,7 +241,7 @@ class HomeViewModel
         // a just-visible value to indicate that we've started the import
         playlistImportProgress.postValue(.05f)
 
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             val message = try {
                 importPlaylistsFromFile(sourceFile, contentResolver)
             } catch (ex: Exception) {
@@ -279,10 +284,11 @@ class HomeViewModel
             try {
                 playlist.importToDatabase(
                     dataAccess = dataAccess,
+                    backend = backend,
                     onProgressChange = { progress ->
                         playlistImportProgress.postValue(progressFromPreviouslyImportedPlaylists + (progress * progressForThisPlaylist))
                     })
-            } catch (_: BackendConnection.NoInternetException) {
+            } catch (_: TabsBackend.NoInternetException) {
                 // the entries are saved; their tabs are downloaded once the app is next started with internet access
                 waitingForInternet = true
                 Log.i(TAG, "Import of playlist ${playlist.title} (id: ${playlist.playlistId}) completed without internet access.")
@@ -315,7 +321,7 @@ class HomeViewModel
      * Create a new playlist and add it to the local database
      */
     fun createPlaylist(title: String, description: String) {
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             val newPlaylist = Playlist(userCreated = true, title = title, description = description, dateCreated = System.currentTimeMillis(), dateModified = System.currentTimeMillis())
             dataAccess.upsert(newPlaylist)
         }

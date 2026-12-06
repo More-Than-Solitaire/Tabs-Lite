@@ -4,8 +4,6 @@ import android.accounts.AuthenticatorException
 import android.content.res.Resources.NotFoundException
 import android.os.Build
 import android.util.Log
-import com.gbros.tabslite.data.AppDatabase
-import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
@@ -18,6 +16,10 @@ import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.TabDataType
 import com.gbros.tabslite.utilities.BackendConnection.apiKey
 import com.gbros.tabslite.utilities.BackendConnection.deviceId
+import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
+import com.gbros.tabslite.utilities.TabsBackend.SearchException
+import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
+import com.gbros.tabslite.utilities.TabsBackend.UnavailableForLegalReasonsException
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
@@ -51,7 +53,7 @@ import kotlin.random.Random
 /**
  * The API interface handling all API-specific logic to get data from the server (or send to the server)
  */
-object BackendConnection {
+object BackendConnection : TabsBackend {
     //#region private data
 
     private val db = Firebase.firestore
@@ -84,7 +86,7 @@ object BackendConnection {
      *
      * @return The ID of the created song
      */
-    suspend fun createSong(song: SongRequestType): String {
+    override suspend fun createSong(song: SongRequestType): String {
         require(song.song_name.isNotBlank()) { "Song name cannot be blank" }
         require(song.artist_name.isNotBlank()) { "Artist name cannot be blank" }
         require(song.artist_id.isNotBlank()) { "Artist ID cannot be blank - ensure the artist has been created first." }
@@ -118,7 +120,7 @@ object BackendConnection {
      *
      * @throws NotFoundException if the artist with the passed name is not found in the database
      */
-    suspend fun fetchArtistId(artistName: String): String {
+    override suspend fun fetchArtistId(artistName: String): String {
         if (artistName.isBlank()) return ""
 
         val artistCollectionRef = db.collection("artists")
@@ -133,7 +135,7 @@ object BackendConnection {
         return querySnapshot.documents[0].id
     }
 
-    suspend fun fetchSongDetails(songId: String): SongRequestType? {
+    override suspend fun fetchSongDetails(songId: String): SongRequestType? {
         if (songId.isBlank()) return null
 
         val songRef = db.collection("songs").document(songId)
@@ -152,7 +154,7 @@ object BackendConnection {
      *
      * @return The ID of the created artist
      */
-    suspend fun createNewArist(artistName: String): String {
+    override suspend fun createArtist(artistName: String): String {
         val newArtistRef = db.collection("artists").document()
         val newArtist = ArtistRequestType(artist_name = artistName, artist_id = newArtistRef.id)
         newArtistRef.set(newArtist).await()
@@ -166,7 +168,7 @@ object BackendConnection {
      *
      * @return The ID of the created tab
      */
-    suspend fun createTab(tab: TabRequestType): TabDataType {
+    override suspend fun createTab(tab: TabRequestType): TabDataType {
         // fetch song info to insert into tab
         val songDetails = db.collection("songs").document(tab.song_id).get().await().data
             ?: throw NotFoundException("Song ${tab.song_id} not found in database")
@@ -187,22 +189,23 @@ object BackendConnection {
     }
 
     /**
-     * Get search suggestions for the given query.  Stores search suggestions to the local database,
-     * overwriting any previous search suggestions for the specified query
+     * Get search suggestions for the given query.
      *
-     * @param [q]: The query to fetch search suggestions for
+     * @param [query]: The query to fetch search suggestions for
      *
-     * @return A string list of suggested searches, or an empty list if no suggestions could be found.
+     * @return The suggested searches, keyed by the first 5 characters of [query] (the most the API
+     * accepts), or null if no suggestions could be found.
      */
-    suspend fun searchSuggest(q: String, dataAccess: DataAccess) = withContext(Dispatchers.IO) {
+    override suspend fun searchSuggest(query: String): SearchSuggestions? = withContext(Dispatchers.IO) {
+        val q = query
         // fetch search suggestions from the internet
         try {
-            var query = q
+            var apiQuery = q
             if (q.length > 5) { // ug api only allows a max of 5 chars for search suggestion requests.  rest of processing is done in app
-                query = q.slice(0 until 5)
+                apiQuery = q.slice(0 until 5)
             }
 
-            val connection = URL("https://api.ultimate-guitar.com/api/v1/tab/suggestion?q=$query").openConnection() as HttpURLConnection
+            val connection = URL("https://api.ultimate-guitar.com/api/v1/tab/suggestion?q=$apiQuery").openConnection() as HttpURLConnection
             val suggestions = connection.inputStream.use {inputStream ->
                 val jsonReader = JsonReader(inputStream.reader())
                 val searchSuggestionTypeToken = object : TypeToken<SearchSuggestionType>() {}.type
@@ -213,14 +216,11 @@ object BackendConnection {
                 if (suggestions.isNotEmpty()) UsageMetrics.SearchOutcome.RESULTS else UsageMetrics.SearchOutcome.NO_RESULTS,
             )
 
-            if (suggestions.isNotEmpty()) {
-                dataAccess.upsert(SearchSuggestions(query = query, suggestions))
-            }
-            return@withContext
+            return@withContext if (suggestions.isNotEmpty()) SearchSuggestions(query = apiQuery, suggestions) else null
         } catch (_: FileNotFoundException) {
             // no search suggestions for this query
             UsageMetrics.searchSuggestionsRequested(q.length, UsageMetrics.SearchOutcome.NO_RESULTS)
-            return@withContext
+            return@withContext null
         } catch (ex: UnknownHostException) {
             // no internet access
             throw NoInternetException("No internet access to fetch search suggestions for query $q", ex)
@@ -241,7 +241,7 @@ object BackendConnection {
      *
      * @return A [SearchRequestType] with the search results, or an empty [SearchRequestType] if there are no search results on that page
      */
-    suspend fun search(title: String, artistId: String? = null, page: Int): SearchRequestType = withContext(Dispatchers.IO) {
+    override suspend fun search(title: String, artistId: String?, page: Int): SearchRequestType = withContext(Dispatchers.IO) {
         var artistQuery = artistId
         if (artistQuery != null) {
             artistQuery = artistId.replace("7567-", "") // search can't handle prefixed ids
@@ -296,18 +296,16 @@ object BackendConnection {
     }
 
     /**
-     * Retrieves updated chord charts for the passed list of chords from the internet API, saves them
-     * to the database, and returns a map from each chord name passed to the list of chord charts
+     * Retrieves chord charts for the passed list of chords from the internet API, and returns a map
+     * from each chord name passed to the list of chord charts
      *
      * @param chordIds: List of chord names to fetch.  E.g. A#m7, Gsus, A
-     * @param dataAccess: Database to save the updated chords to
      * @param instrument: The instrument to fetch chords for.
      *
      * @return Map from chord ID to the list of [ChordVariation] for that chord
      */
-    suspend fun updateChordVariations(
+    override suspend fun fetchChordVariations(
         chordIds: List<CharSequence>,
-        dataAccess: DataAccess,
         instrument: Instrument,
     ): Map<String, List<ChordVariation>> = withContext(Dispatchers.IO) {
         if (chordIds.isEmpty()) {
@@ -344,7 +342,6 @@ object BackendConnection {
                 // You might need a data class that matches the Firestore structure if it's more complex.
                 val chordDoc = documentSnapshot.toObject<TabRequestType.ChordInfo>()
                 resultMap[chordDoc.chord] = chordDoc.variations.map { variation -> variation.toChordVariation(chordDoc.chord, instrument) }
-                dataAccess.insertAll(resultMap[chordDoc.chord]!!) // Cache the results in the local DB
             } catch (ex: Exception) {
                 // Log the exception and continue to the next chord
                 Log.e(TAG, "Failed to fetch chord variation for '${documentSnapshot.id}'.", ex)
@@ -360,9 +357,9 @@ object BackendConnection {
     }
 
     /**
-     * Add today's most popular tabs to the database
+     * Today's most popular tabs
      */
-    suspend fun fetchTopTabs(database: AppDatabase) = withContext(Dispatchers.IO) {
+    override suspend fun fetchTopTabs(): List<TabDataType> = withContext(Dispatchers.IO) {
         // 'type[]=300' means just chords (all instruments? use 300, 400, 700, and 800)
         // 'order=hits_daily' means get top tabs today not overall.  For overall use 'hits'
         val topTabSearchResults = authenticatedStream("https://api.ultimate-guitar.com/api/v1/tab/explore?date=0&genre=0&level=0&order=hits_daily&page=1&type=0&official=0").use { inputStream ->
@@ -374,16 +371,7 @@ object BackendConnection {
                 typeToken
             ) as List<SearchRequestType.SearchResultTab>)
         }
-        val topTabs: List<TabDataType> = topTabSearchResults.map { t -> t.tabFull() }
-
-        if (topTabs.isEmpty()) {
-            // don't overwrite with an empty list
-            throw NotFoundException("Top tabs result was empty: ${topTabSearchResults.size} results")
-        }
-
-        // replace the top tabs playlist with these tabs in a single transaction
-        database.replaceTopTabs(topTabs)
-        return@withContext
+        return@withContext topTabSearchResults.map { t -> t.tabFull() }
     }
 
     /**
@@ -391,7 +379,7 @@ object BackendConnection {
      * them. Callers are responsible for saving the result, e.g. with
      * [com.gbros.tabslite.data.AppDatabase.upsertTabs].
      */
-    suspend fun downloadTabs(
+    override suspend fun fetchTabs(
         tabIds: List<String>,
     ): List<TabDataType> = withContext(Dispatchers.IO) {
         Log.v(TAG, "Loading tabs ${tabIds.joinToString()}.")
@@ -418,29 +406,12 @@ object BackendConnection {
 
 
     /**
-     * Gets tab based on tabId.  Loads tab from internet and caches the result automatically in the
-     * app database.
-     *
-     * @param tabId         The ID of the tab to load
-     * @param dataAccess      The database instance to load a tab from (or into)
-     */
-    suspend fun fetchTabFromInternet(
-        tabId: String,
-        dataAccess: DataAccess,
-    ): TabDataType {
-        val tab = downloadTabs(listOf(tabId)).first()
-        dataAccess.upsert(tab)
-        return tab
-    }
-
-    /**
-     * Fetch all tabs from Firestore with the passed songId and insert them into the database. This is useful for search results to ensure
+     * Fetch all tabs from Firestore with the passed songId. This is useful for search results to ensure
      * that user-generated tabs are included in the song version list.
      *
      * @param songId The ID of the song to fetch tabs for
-     * @param dataAccess The database to insert the tabs into
      */
-    suspend fun fetchAllTabsBySongId(songId: String, dataAccess: DataAccess) = withContext(Dispatchers.IO) {
+    override suspend fun fetchTabsBySongId(songId: String): List<TabDataType> = withContext(Dispatchers.IO) {
         val tabCollectionRef = db.collection("tabs")
         val query = tabCollectionRef
                         .whereEqualTo("status", "approved")
@@ -452,7 +423,7 @@ object BackendConnection {
             val querySnapshot = query.get().await()
             if (querySnapshot.isEmpty) {
                 Log.i(TAG, "No tabs found for songId: $songId")
-                return@withContext // No tabs found, so we're done.
+                return@withContext emptyList() // No tabs found, so we're done.
             }
 
             val tabs = querySnapshot.documents.mapNotNull { document ->
@@ -470,7 +441,7 @@ object BackendConnection {
                     null // Continue processing other tabs
                 }
             }
-            dataAccess.upsertAll(tabs)
+            return@withContext tabs
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -479,9 +450,9 @@ object BackendConnection {
     }
 
     /**
-     * Fetch all tabs from Firestore with the passed song name and insert them into the database.
+     * Fetch all tabs from Firestore with the passed song name.
      */
-    suspend fun fetchAllTabsBySongName(songName: String, dataAccess: DataAccess, allowPending: Boolean = false) = withContext(Dispatchers.IO) {
+    override suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean): List<TabDataType> = withContext(Dispatchers.IO) {
         val tabCollectionRef = db.collection("tabs")
         val allowedStatuses = if (allowPending) listOf("approved", "pending") else listOf("approved")
         val query = tabCollectionRef
@@ -493,7 +464,7 @@ object BackendConnection {
             val querySnapshot = query.get().await()
             if (querySnapshot.isEmpty) {
                 Log.d(TAG, "No tabs found for song: $songName")
-                return@withContext // No tabs found, so we're done.
+                return@withContext emptyList() // No tabs found, so we're done.
             }
 
             val tabs = querySnapshot.documents.mapNotNull { document ->
@@ -511,7 +482,7 @@ object BackendConnection {
                     null // Continue processing other tabs
                 }
             }
-            dataAccess.upsertAll(tabs)
+            return@withContext tabs
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -749,30 +720,6 @@ object BackendConnection {
             storeDeviceId = newId
             newId
         }
-    }
-
-    //#endregion
-
-    //#region Custom exceptions
-
-    class NoInternetException : Exception {
-        constructor() : super()
-        constructor(message: String) : super(message)
-        constructor(message: String, cause: Throwable) : super(message, cause)
-        constructor(cause: Throwable) : super(cause)
-    }
-
-    class SearchException : Exception {
-        constructor(message: String, cause: Throwable) : super(message, cause)
-    }
-
-    open class TabFetchException : Exception {
-        constructor(message: String) : super(message)
-        constructor(message: String, cause: Throwable) : super(message, cause)
-    }
-
-    class UnavailableForLegalReasonsException : NotFoundException {
-        constructor(message: String) : super(message)
     }
 
     //#endregion

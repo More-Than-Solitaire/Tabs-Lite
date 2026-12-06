@@ -13,6 +13,12 @@ plugins {
     alias(libs.plugins.sentry)
 }
 
+ksp {
+    // Room writes each database version's schema here (committed), to review schema changes and
+    // to write migration tests against
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
@@ -95,6 +101,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true // android.util.Log calls in shared code return defaults in JVM tests
+        unitTests.isIncludeAndroidResources = true // Robolectric scenario tests load the app's resources
     }
 }
 
@@ -145,6 +152,11 @@ dependencies {
     implementation(libs.chrynan.chords.compose)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.room.testing)
+    testImplementation(libs.androidx.arch.core.testing)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.org.jetbrains.kotlinx.coroutines.test)
 
     // Debug dependencies
     debugImplementation(libs.androidx.compose.ui.tooling)

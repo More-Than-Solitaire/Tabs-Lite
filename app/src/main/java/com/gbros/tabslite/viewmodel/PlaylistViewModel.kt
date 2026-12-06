@@ -21,6 +21,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,14 +36,15 @@ import kotlinx.coroutines.launch
 class PlaylistViewModel
 @AssistedInject constructor(
     @Assisted private val playlistId: Int,
-    @Assisted private val dataAccess: DataAccess
+    @Assisted private val dataAccess: DataAccess,
+    @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), IPlaylistViewState {
 
     //#region dependency injection factory
 
     @AssistedFactory
     interface PlaylistViewModelFactory {
-        fun create(playlistId: Int, dataAccess: DataAccess): PlaylistViewModel
+        fun create(playlistId: Int, dataAccess: DataAccess, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): PlaylistViewModel
     }
 
     //#endregion
@@ -128,7 +130,7 @@ class PlaylistViewModel
     fun reorderPlaylistEntry(fromIndex: Int, toIndex: Int) {
         val currentSongs = songs.value
         if (currentSongs != null) {
-            CoroutineScope(Dispatchers.IO).launch {
+            CoroutineScope(ioDispatcher).launch {
                 Log.d(TAG, "Moving ${currentSongs[fromIndex].songName} to ${if (toIndex > fromIndex) "after" else "before"} ${currentSongs[toIndex].songName}")
                 entryMoved(currentSongs[fromIndex], currentSongs[toIndex], toIndex > fromIndex)
             }
@@ -153,7 +155,7 @@ class PlaylistViewModel
      * Remove an entry from the playlist
      */
     fun entryRemoved(entry: IDataPlaylistEntry) {
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             dataAccess.removeEntryFromPlaylist(entry)
         }
     }
@@ -162,7 +164,7 @@ class PlaylistViewModel
      * Delete the playlist and all playlist entries for this playlist from the database
      */
     fun playlistDeleted() {
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             dataAccess.deletePlaylist(playlistId)
         }
     }
@@ -171,7 +173,7 @@ class PlaylistViewModel
      * Update playlist description
      */
     fun descriptionChanged(newDescription: String) {
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             dataAccess.updateDescription(playlistId = playlistId, newDescription = newDescription)
         }
     }
@@ -180,7 +182,7 @@ class PlaylistViewModel
      * Update playlist title
      */
     fun titleChanged(newTitle: String) {
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             dataAccess.updateTitle(playlistId = playlistId, newTitle = newTitle)
         }
     }
