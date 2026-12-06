@@ -64,7 +64,7 @@ import com.gbros.tabslite.viewmodel.AccountViewModel
 import java.text.DateFormat
 import java.util.Date
 
-private const val ACCOUNT_ROUTE = "account"
+const val ACCOUNT_ROUTE = "account"
 private const val SUPPORT_EMAIL = "support@tabslite.com"
 
 fun NavController.navigateToAccount() {
@@ -85,6 +85,7 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
             onSubscribe = { context.findActivity()?.let(viewModel::subscribe) },
             onSignInWithGoogle = { viewModel.signInWithGoogle(context) },
             onSendEmailLink = { email -> viewModel.sendEmailLink(context, email) },
+            onFinishEmailSignIn = viewModel::finishEmailSignIn,
             onRetryLink = viewModel::retryLink,
             onSignOut = { viewModel.signOut(context) },
             onDeleteAccount = { viewModel.deleteAccount(context) },
@@ -105,6 +106,7 @@ fun AccountScreen(
     onSubscribe: () -> Unit,
     onSignInWithGoogle: () -> Unit,
     onSendEmailLink: (email: String) -> Unit,
+    onFinishEmailSignIn: (email: String) -> Unit,
     onRetryLink: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
@@ -153,7 +155,8 @@ fun AccountScreen(
                     isBusy = isBusy,
                     isGoogleSignInAvailable = isGoogleSignInAvailable,
                     onSignInWithGoogle = onSignInWithGoogle,
-                    onSendEmailLink = onSendEmailLink
+                    onSendEmailLink = onSendEmailLink,
+                    onFinishEmailSignIn = onFinishEmailSignIn
                 )
             }
         }
@@ -199,15 +202,48 @@ private fun SubscribeButton(price: String?, onSubscribe: () -> Unit, enabled: Bo
     }
 }
 
+/**
+ * Shown when a sign-in link opened the app on a device that didn't request it: Firebase needs the
+ * address the link was sent to before it will sign in
+ */
+@Composable
+private fun FinishEmailSignIn(isBusy: Boolean, onFinishEmailSignIn: (email: String) -> Unit) {
+    var email by rememberSaveable { mutableStateOf("") }
+
+    InfoCard(text = stringResource(id = R.string.account_email_link_confirm_prompt))
+    OutlinedTextField(
+        modifier = Modifier.fillMaxWidth(),
+        value = email,
+        onValueChange = { email = it },
+        label = { Text(text = stringResource(id = R.string.account_email_label)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+    )
+    Button(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = { onFinishEmailSignIn(email) },
+        enabled = !isBusy && email.contains('@')
+    ) {
+        Text(text = stringResource(id = R.string.account_action_finish_sign_in))
+    }
+}
+
 @Composable
 private fun SignedOutContent(
     viewState: IAccountViewState,
     isBusy: Boolean,
     isGoogleSignInAvailable: Boolean,
     onSignInWithGoogle: () -> Unit,
-    onSendEmailLink: (email: String) -> Unit
+    onSendEmailLink: (email: String) -> Unit,
+    onFinishEmailSignIn: (email: String) -> Unit
 ) {
     val hasUnlinkedPurchase by viewState.hasUnlinkedPurchase.observeAsState(false)
+    val needsEmailToFinishSignIn by viewState.needsEmailToFinishSignIn.observeAsState(false)
+
+    if (needsEmailToFinishSignIn) {
+        FinishEmailSignIn(isBusy, onFinishEmailSignIn)
+        return
+    }
 
     PlusBenefits()
 
@@ -380,7 +416,7 @@ private fun AccountScreenSignedOutPreview() {
         AccountScreen(
             viewState = AccountViewStatePreview(signedIn = false),
             isGoogleSignInAvailable = true,
-            onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {},
+            onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
             onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {}
         )
     }
@@ -392,7 +428,7 @@ private fun AccountScreenSignedInPreview() {
         AccountScreen(
             viewState = AccountViewStatePreview(signedIn = true),
             isGoogleSignInAvailable = true,
-            onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {},
+            onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
             onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {}
         )
     }
@@ -407,6 +443,7 @@ private class AccountViewStatePreview(signedIn: Boolean) : IAccountViewState {
     override val hasUnlinkedPurchase: LiveData<Boolean> = MutableLiveData(false)
     override val linkState: LiveData<AccountManager.LinkState> = MutableLiveData(AccountManager.LinkState.Idle)
     override val emailLinkSentTo: LiveData<String?> = MutableLiveData(null)
+    override val needsEmailToFinishSignIn: LiveData<Boolean> = MutableLiveData(false)
     override val isBusy: LiveData<Boolean> = MutableLiveData(false)
     override val errorMessage: LiveData<String?> = MutableLiveData(null)
 }

@@ -46,6 +46,12 @@ interface IAccountViewState {
     val emailLinkSentTo: LiveData<String?>
 
     /**
+     * Whether a sign-in link opened the app on a device that didn't request it, so the user needs
+     * to enter their email address to finish signing in
+     */
+    val needsEmailToFinishSignIn: LiveData<Boolean>
+
+    /**
      * Whether a sign-in, sign-out or account deletion is in progress
      */
     val isBusy: LiveData<Boolean>

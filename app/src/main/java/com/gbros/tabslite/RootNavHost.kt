@@ -1,8 +1,13 @@
 package com.gbros.tabslite
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
+import com.gbros.tabslite.utilities.AccountManager
+import com.gbros.tabslite.view.account.ACCOUNT_ROUTE
 import com.gbros.tabslite.view.account.accountScreen
 import com.gbros.tabslite.view.account.navigateToAccount
 import com.gbros.tabslite.view.createtab.createSongScreen
@@ -39,6 +44,16 @@ import com.gbros.tabslite.view.tabview.tabScreen
 @Composable
 fun TabsLiteNavGraph() {
     val navController = rememberNavController()
+
+    // a sign-in link opened on a device that didn't request it: the account screen asks for the
+    // email address to finish signing in
+    val pendingEmailLink by AccountManager.pendingEmailLink.collectAsState()
+    LaunchedEffect(pendingEmailLink) {
+        if (pendingEmailLink != null && navController.currentDestination?.route != ACCOUNT_ROUTE) {
+            navController.navigateToAccount()
+        }
+    }
+
     NavHost(navController = navController, startDestination = HOME_ROUTE) {
         homeScreen(
             onNavigateToSearch = navController::navigateToSearch,

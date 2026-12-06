@@ -192,6 +192,8 @@
     <string name="account_email_link_sent" translation_description="Shown after a sign-in link was emailed. %1$s is the email address">We sent a sign-in link to %1$s. Open it on this device to finish signing in.</string>
     <string name="account_email_sign_in_succeeded" translation_description="Short message shown after the emailed sign-in link signed the user in">Signed in</string>
     <string name="account_email_sign_in_failed" translation_description="Short message shown when the emailed sign-in link couldn't sign the user in. %1$s is the error details">Couldn\'t sign in: %1$s</string>
+    <string name="account_email_link_confirm_prompt" translation_description="Shown when a sign-in link was opened on a different device than the one it was requested on, asking for the email address to finish signing in">This sign-in link was requested on another device. Enter the email address it was sent to, to finish signing in here.</string>
+    <string name="account_action_finish_sign_in" translation_description="Button that finishes signing in with an emailed link after the user enters their email address">Finish signing in</string>
     <string name="account_signed_in_as" translation_description="Shows which account is signed in. %1$s is the email address">Signed in as %1$s</string>
     <string name="account_plus_active" translation_description="Subscription status. %1$s is the date the current subscription period ends">Plus is active until %1$s</string>
     <string name="account_plus_inactive" translation_description="Subscription status when the signed in account doesn't have Tabs Lite Plus">This account doesn\'t have an active Plus subscription.</string>
