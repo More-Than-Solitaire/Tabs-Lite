@@ -75,6 +75,7 @@ function Header({ path }: { path: string }) {
   return (
     <header class="site-header">
       <a href="/" class="site-name">
+        <img src="/icon.png" alt="" width="28" height="28" />
         Tabs Lite
       </a>
       <nav aria-label="Main">
