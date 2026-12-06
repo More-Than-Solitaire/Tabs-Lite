@@ -5,6 +5,7 @@ import com.gbros.tabslite.data.tab.ITab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.UsageMetrics
 
 /**
  * Represents a search session with one search query.  Gets search results and provides a method to
@@ -55,13 +56,23 @@ class Search(
      */
     private suspend fun getSearchResults(page: Int, query: String, artistId: String?): List<ITab> {
         Log.d(TAG, "starting search '$query' page $page artist $artistId")
-        val searchResult = BackendConnection.search(query, artistId, page)  // always search the next page that hasn't been loaded yet
+        val hasQuery = query.isNotBlank()
+        val hasArtistFilter = !artistId.isNullOrBlank() && artistId != "0"
+        val searchResult = try {
+            BackendConnection.search(query, artistId, page)  // always search the next page that hasn't been loaded yet
+        } catch (ex: Exception) {
+            UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.ERROR, resultCount = 0)
+            throw ex
+        }
 
         return if (!searchResult.didYouMean.isNullOrBlank()) {
+            UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.DID_YOU_MEAN, resultCount = 0)
             throw SearchDidYouMeanException(searchResult.didYouMean!!)
         } else if (searchResult.getSongs().isEmpty()) {
+            UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.NO_RESULTS, resultCount = 0)
             listOf()  // all search results have been fetched
         } else {
+            UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.RESULTS, searchResult.getSongs().size)
             // add this data to the database so we can display the individual song versions without fully loading all of them
             dataAccess.insertTabsIfMissing(searchResult.getAllTabs())
 

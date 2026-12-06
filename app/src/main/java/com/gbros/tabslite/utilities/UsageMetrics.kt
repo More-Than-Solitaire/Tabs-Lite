@@ -16,11 +16,13 @@ import kotlin.math.sqrt
 
 /**
  * Anonymous usage metrics sent to Sentry, used to tune the app's defaults (e.g. default zoom
- * level and autoscroll speed) to what people actually use.
+ * level and autoscroll speed) to what people actually use, and to size backend services (e.g.
+ * search request volume).
  *
- * Every metric sample carries the device's screen size, the current orientation / window width,
- * and the current zoom and autoscroll values, so any of these can be related to each other when
- * querying in Sentry. Never include tab, song, artist or user identifiers here.
+ * Every metric sample carries the device's screen size and the current orientation / window
+ * width; tab metrics also carry the current zoom and autoscroll values, so any of these can be
+ * related to each other when querying in Sentry. Never include search queries, tab, song, artist
+ * or user identifiers here.
  */
 object UsageMetrics {
 
@@ -102,9 +104,67 @@ object UsageMetrics {
 
     //#endregion
 
+    //#region search metrics
+
+    /**
+     * Outcome of one request to the search backend
+     */
+    enum class SearchOutcome(val value: String) {
+        RESULTS("results"),
+        NO_RESULTS("no_results"),
+        DID_YOU_MEAN("did_you_mean"),
+        ERROR("error"),
+    }
+
+    /**
+     * One page of search results was requested from the search backend. Recorded once per backend
+     * request, so loading more pages and following "did you mean" suggestions each count separately.
+     *
+     * @param page The 1-indexed page of results that was requested
+     * @param hasQuery Whether a title query was searched for (false for a plain artist song list)
+     * @param hasArtistFilter Whether results were filtered to one artist
+     * @param resultCount Number of songs returned on this page
+     */
+    fun searchPageRequested(page: Int, hasQuery: Boolean, hasArtistFilter: Boolean, outcome: SearchOutcome, resultCount: Int) {
+        count(
+            "search.page.requested",
+            state = null,
+            extra = listOf(
+                SentryAttribute.integerAttribute("page", page),
+                SentryAttribute.booleanAttribute("has_query", hasQuery),
+                SentryAttribute.booleanAttribute("has_artist_filter", hasArtistFilter),
+                SentryAttribute.stringAttribute("outcome", outcome.value),
+                SentryAttribute.integerAttribute("result_count", resultCount),
+            ),
+        )
+    }
+
+    /**
+     * Search suggestions were requested from the search backend (once per keystroke in the search
+     * bar). Only the query's length is recorded, never its text.
+     *
+     * @param queryLength Length of the text typed in the search bar
+     * @param outcome Whether any suggestions came back
+     */
+    fun searchSuggestionsRequested(queryLength: Int, outcome: SearchOutcome) {
+        count(
+            "search.suggestions.requested",
+            state = null,
+            extra = listOf(
+                // cap so long queries don't create an unbounded number of attribute values
+                SentryAttribute.integerAttribute("query_length", minOf(queryLength, MAX_REPORTED_QUERY_LENGTH)),
+                SentryAttribute.stringAttribute("outcome", outcome.value),
+            ),
+        )
+    }
+
+    private const val MAX_REPORTED_QUERY_LENGTH = 20
+
+    //#endregion
+
     //#region helpers
 
-    private fun distribution(name: String, value: Double, unit: String?, state: TabDisplayState, extra: List<SentryAttribute> = emptyList()) {
+    private fun distribution(name: String, value: Double, unit: String?, state: TabDisplayState?, extra: List<SentryAttribute> = emptyList()) {
         try {
             Sentry.metrics().distribution(name, value, unit, buildParameters(state, extra))
         } catch (ex: Exception) {
@@ -112,7 +172,7 @@ object UsageMetrics {
         }
     }
 
-    private fun count(name: String, state: TabDisplayState, extra: List<SentryAttribute> = emptyList()) {
+    private fun count(name: String, state: TabDisplayState?, extra: List<SentryAttribute> = emptyList()) {
         try {
             Sentry.metrics().count(name, 1.0, null, buildParameters(state, extra))
         } catch (ex: Exception) {
@@ -120,13 +180,18 @@ object UsageMetrics {
         }
     }
 
-    private fun buildParameters(state: TabDisplayState, extra: List<SentryAttribute>): SentryMetricsParameters {
-        val attributes = deviceAttributes + currentContextAttributes() + listOf(
-            SentryAttribute.doubleAttribute("font_size_sp", state.fontSizeSp.roundTo(1)),
-            SentryAttribute.doubleAttribute("default_font_size_sp", state.defaultFontSizeSp.roundTo(1)),
-            SentryAttribute.doubleAttribute("autoscroll_slider_position", state.autoscrollSliderPosition.roundTo(3)),
-            SentryAttribute.doubleAttribute("autoscroll_delay_ms", state.autoscrollDelayMs.roundTo(1)),
-        ) + extra
+    private fun buildParameters(state: TabDisplayState?, extra: List<SentryAttribute>): SentryMetricsParameters {
+        val stateAttributes = if (state == null) {
+            emptyList()
+        } else {
+            listOf(
+                SentryAttribute.doubleAttribute("font_size_sp", state.fontSizeSp.roundTo(1)),
+                SentryAttribute.doubleAttribute("default_font_size_sp", state.defaultFontSizeSp.roundTo(1)),
+                SentryAttribute.doubleAttribute("autoscroll_slider_position", state.autoscrollSliderPosition.roundTo(3)),
+                SentryAttribute.doubleAttribute("autoscroll_delay_ms", state.autoscrollDelayMs.roundTo(1)),
+            )
+        }
+        val attributes = deviceAttributes + currentContextAttributes() + stateAttributes + extra
         return SentryMetricsParameters.create(SentryAttributes.of(*attributes.toTypedArray()))
     }
 

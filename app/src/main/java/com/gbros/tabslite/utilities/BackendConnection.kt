@@ -207,6 +207,10 @@ object BackendConnection {
                 val searchSuggestionTypeToken = object : TypeToken<SearchSuggestionType>() {}.type
                 gson.fromJson<SearchSuggestionType>(jsonReader, searchSuggestionTypeToken).suggestions
             }
+            UsageMetrics.searchSuggestionsRequested(
+                q.length,
+                if (suggestions.isNotEmpty()) UsageMetrics.SearchOutcome.RESULTS else UsageMetrics.SearchOutcome.NO_RESULTS,
+            )
 
             if (suggestions.isNotEmpty()) {
                 dataAccess.upsert(SearchSuggestions(query = query, suggestions))
@@ -214,11 +218,13 @@ object BackendConnection {
             return@withContext
         } catch (_: FileNotFoundException) {
             // no search suggestions for this query
+            UsageMetrics.searchSuggestionsRequested(q.length, UsageMetrics.SearchOutcome.NO_RESULTS)
             return@withContext
         } catch (ex: UnknownHostException) {
             // no internet access
             throw NoInternetException("No internet access to fetch search suggestions for query $q", ex)
         } catch (ex: Exception) {
+            UsageMetrics.searchSuggestionsRequested(q.length, UsageMetrics.SearchOutcome.ERROR)
             val message = "SearchSuggest ${ex.javaClass.canonicalName} while finding search suggestions. Probably no internet; no search suggestions added"
             Log.e(TAG, message, ex)
             throw SearchException(message, ex)
