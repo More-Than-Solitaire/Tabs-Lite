@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
+import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.playlist.DataPlaylistEntry
@@ -25,7 +26,34 @@ const val DATABASE_NAME = "local-tabs-db"
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dataAccess(): DataAccess
 
+    /**
+     * Insert the passed tabs, replacing any that are already stored, with one multi-row statement
+     * per [MAX_TABS_PER_STATEMENT] tabs in a single transaction. Every column is written, so this
+     * has the same effect as Room's `@Upsert`.
+     *
+     * Room's list `@Upsert` runs a statement per tab (an INSERT, then an UPDATE for each tab that
+     * already exists), which Sentry reports as an N+1 query when the empty playlist tabs are
+     * downloaded at startup.
+     */
+    suspend fun upsertTabs(tabs: List<TabDataType>) {
+        if (tabs.isEmpty()) return
+        withTransaction {
+            val db = openHelper.writableDatabase
+            tabs.chunked(MAX_TABS_PER_STATEMENT).forEach { chunk ->
+                db.execSQL(upsertTabsSql(chunk.size), chunk.flatMap { it.toBindArgs() }.toTypedArray())
+            }
+        }
+    }
+
     companion object {
+        // older SQLite versions (before Android 11) allow at most 999 bound parameters per statement
+        private val MAX_TABS_PER_STATEMENT = 999 / TabDataType.COLUMNS.size
+
+        private fun upsertTabsSql(tabCount: Int): String {
+            val columns = TabDataType.COLUMNS.joinToString(",") { "`$it`" }
+            val row = TabDataType.COLUMNS.joinToString(",", prefix = "(", postfix = ")") { "?" }
+            return "INSERT OR REPLACE INTO `tabs` ($columns) VALUES ${List(tabCount) { row }.joinToString(",")}"
+        }
 
         // For Singleton instantiation
         @Volatile private var instance: AppDatabase? = null

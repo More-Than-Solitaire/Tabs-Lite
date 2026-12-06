@@ -379,11 +379,14 @@ object BackendConnection {
         return@withContext
     }
 
-    suspend fun fetchTabsFromInternet(
+    /**
+     * Download the passed tabs (at most 15, see the Firestore disjunction limit) without storing
+     * them. Callers are responsible for saving the result, e.g. with
+     * [com.gbros.tabslite.data.AppDatabase.upsertTabs].
+     */
+    suspend fun downloadTabs(
         tabIds: List<String>,
-        dataAccess: DataAccess,
     ): List<TabDataType> = withContext(Dispatchers.IO) {
-        // get the tab and put it in the database, then return true
         Log.v(TAG, "Loading tabs ${tabIds.joinToString()}.")
 
         val tabCollection = db.collection("tabs")
@@ -398,9 +401,7 @@ object BackendConnection {
             val requestResponse = tabDocs.toObjects<TabRequestType>()
             Log.v(TAG, "Parsed response for tabs ${requestResponse.joinToString { tab -> "${tab.id} (${tab.song_name})" }}")
 
-            val result = requestResponse.map { requestType -> requestType.getTabFull() }
-            dataAccess.upsertAll(result)
-            return@withContext result
+            return@withContext requestResponse.map { requestType -> requestType.getTabFull() }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -420,7 +421,9 @@ object BackendConnection {
         tabId: String,
         dataAccess: DataAccess,
     ): TabDataType {
-        return fetchTabsFromInternet(listOf(tabId), dataAccess).first()
+        val tab = downloadTabs(listOf(tabId)).first()
+        dataAccess.upsert(tab)
+        return tab
     }
 
     /**
