@@ -4,6 +4,7 @@ import { initAccount } from './account/account';
 import { startSync } from './account/sync';
 import { FAVORITES_ID } from './model/playlists';
 import { interceptLinks, useLocation } from './router';
+import { initSentry } from './sentry';
 import { applyTheme } from './store/settings';
 import { AccountPage } from './views/AccountPage';
 import { ArtistPage } from './views/ArtistPage';
@@ -93,6 +94,7 @@ function Root() {
   );
 }
 
+initSentry();
 applyTheme();
 initAccount();
 startSync();
