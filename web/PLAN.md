@@ -193,8 +193,19 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
    in Firebase Auth.
 3c. Web payments. Stripe Checkout and the customer portal through backend callables, with a
    webhook writing the `stripe` entitlement source. Hidden behind `VITE_STRIPE_ENABLED` until the
-   backend side is deployed and Stripe is set up.
-4. CI preview/live deploys and Sentry; update `CLAUDE.md` with a web section (commands, layout).
+   backend side is deployed and Stripe is set up. *Backend:* `createStripeCheckout`,
+   `createStripePortal`, `stripeWebhook` and `onStripeCustomerDeleted` are in the backend repo
+   (PR 5 there), listed as `notForProduction` until the Stripe account, secrets and webhook exist
+   (setup steps in its README).
+3d. Tuner. *Done:* `/tuner` ports `PitchDetector`, `PitchTracker`, `Note` and `TuningPresets`
+   with their tests. It uses Web Audio for the microphone (voice processing off) and reference
+   tones, and has auto/manual/chromatic modes and custom tunings. Plus gating matches the app.
+   Tuner settings stay in this browser, as the app doesn't sync them either.
+3e. Artist pages (`/artist/:id`, from `songs where artist_id ==`, no index needed) and the
+   app's About text in Settings.
+4. CI preview/live deploys and Sentry. *Done:* `.github/workflows/web.yml` (tests and build on
+   PRs; preview and live Hosting deploys once `FIREBASE_SERVICE_ACCOUNT_TABSLITE` is set) and
+   `web/src/sentry.ts` (lazy, only with `VITE_SENTRY_DSN`, from the `WEB_SENTRY_DSN` variable).
 5. Domain move for tabslite.com (separate PR, coordinated with App Links verification).
 6. Phase-2 items as wanted: search terms backfill, Top Tabs action, PWA, web create-tab.
 
