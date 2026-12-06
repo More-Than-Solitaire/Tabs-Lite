@@ -3,6 +3,7 @@ import './style.css';
 import { initAccount } from './account/account';
 import { startSync } from './account/sync';
 import { FAVORITES_ID } from './model/playlists';
+import { isShareId } from './model/sharedPlaylist';
 import { interceptLinks, useLocation } from './router';
 import { initSentry } from './sentry';
 import { applyTheme } from './store/settings';
@@ -13,6 +14,7 @@ import { PlaylistPage } from './views/PlaylistPage';
 import { PlaylistsPage } from './views/PlaylistsPage';
 import { SearchPage } from './views/SearchPage';
 import { SettingsPage } from './views/SettingsPage';
+import { SharedPlaylistPage } from './views/SharedPlaylistPage';
 import { SignInPage } from './views/SignInPage';
 import { SongPage } from './views/SongPage';
 import { TabPage } from './views/TabPage';
@@ -37,7 +39,12 @@ function App({ url }: { url: URL }) {
   if (artist) return <ArtistPage key={artist[1]} artistId={decodeURIComponent(artist[1])} />;
 
   const playlist = path.match(/^\/playlist\/([^/]+)\/?$/);
-  if (playlist) return <PlaylistPage key={playlist[1]} playlistId={decodeURIComponent(playlist[1])} />;
+  if (playlist) {
+    const id = decodeURIComponent(playlist[1]);
+    // links shared from the app use the same path as local playlists
+    if (isShareId(id)) return <SharedPlaylistPage key={id} shareId={id} />;
+    return <PlaylistPage key={id} playlistId={id} />;
+  }
 
   if (/^\/favorites\/?$/.test(path)) return <PlaylistPage key={FAVORITES_ID} playlistId={FAVORITES_ID} />;
   if (/^\/playlists\/?$/.test(path)) return <PlaylistsPage />;
