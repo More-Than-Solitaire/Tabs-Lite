@@ -63,7 +63,18 @@ object AccountManager {
     /**
      * The Plus entitlement stored by the backend for the signed in account
      */
-    data class Entitlement(val active: Boolean, val expiresAt: Date?) {
+    data class Entitlement(
+        val active: Boolean,
+        val expiresAt: Date?,
+        /**
+         * Whether Plus was granted manually with no end date (`sources.manual.unlimited` on the backend)
+         */
+        val hasNoEndDate: Boolean = false,
+        /**
+         * Whether the account has a Google Play subscription, current or lapsed, that Play can manage
+         */
+        val hasPlaySubscription: Boolean = false,
+    ) {
         /**
          * Whether this entitlement grants Plus right now
          */
@@ -174,9 +185,13 @@ object AccountManager {
                     return@addSnapshotListener
                 }
                 val entitlement = if (snapshot != null && snapshot.exists()) {
+                    val sources = snapshot.get("sources") as? Map<*, *>
+                    val manual = sources?.get("manual") as? Map<*, *>
                     Entitlement(
                         active = snapshot.getBoolean("active") ?: false,
-                        expiresAt = snapshot.getTimestamp("expiresAt")?.toDate()
+                        expiresAt = snapshot.getTimestamp("expiresAt")?.toDate(),
+                        hasNoEndDate = manual?.get("active") == true && manual["unlimited"] == true,
+                        hasPlaySubscription = sources?.containsKey("google_play") == true,
                     )
                 } else null
                 _entitlement.value = entitlement

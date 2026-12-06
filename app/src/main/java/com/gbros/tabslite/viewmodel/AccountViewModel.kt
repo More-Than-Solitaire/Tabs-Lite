@@ -45,6 +45,10 @@ class AccountViewModel
 
     override val plusExpiresAt: LiveData<Date?> = AccountManager.entitlement.asLiveData().map { it?.expiresAt }
 
+    override val plusHasNoEndDate: LiveData<Boolean> = AccountManager.entitlement.asLiveData().map { it?.hasNoEndDate ?: false }
+
+    override val hasPlaySubscription: LiveData<Boolean> = AccountManager.entitlement.asLiveData().map { it?.hasPlaySubscription ?: false }
+
     override val plusPrice: LiveData<String?> = BillingManager.plusProduct.asLiveData().map { product ->
         product?.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice
     }
