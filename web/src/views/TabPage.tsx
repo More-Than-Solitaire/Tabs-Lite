@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { artistUrl } from '../data/songs';
 import { fetchTab, type Tab } from '../data/tabs';
 import { normalizeTranspose, transposeContent } from '../model/chord';
 import { pageTurnerAction } from '../model/pageTurner';
@@ -6,7 +7,6 @@ import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorit
 import { useAccount } from '../account/account';
 import { updateLibrary, useLibrary } from '../store/library';
 import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
-import { searchUrl } from './components/SearchBox';
 import { parseTabContent } from '../model/tabContent';
 import {
   loadPreferences,
@@ -148,7 +148,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
           {tab.version > 1 && <span class="version"> (ver {tab.version})</span>}
         </h1>
         <p class="artist">
-          <a href={searchUrl(tab.artistName)}>{tab.artistName}</a>
+          <a href={artistUrl(tab.artistId, tab.artistName)}>{tab.artistName}</a>
           {tab.songId && (
             <>
               {' · '}

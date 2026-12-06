@@ -1,0 +1,98 @@
+name: Web
+
+on:
+  pull_request:
+    branches: [master]
+    paths: ['web/**', 'firebase.json', 'firestore.indexes.json', '.github/workflows/web.yml']
+  push:
+    branches: [master]
+    paths: ['web/**', 'firebase.json', 'firestore.indexes.json', '.github/workflows/web.yml']
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_RELEASE: ${{ github.sha }}
+          VITE_SENTRY_DSN: ${{ vars.WEB_SENTRY_DSN }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: web/dist
+          retention-days: 7
+
+  # Deploys need the FIREBASE_SERVICE_ACCOUNT_TABSLITE secret (a service account with the
+  # Firebase Hosting Admin role). Until it's set, these jobs are skipped. Fork PRs never get it.
+  preview:
+    name: web preview
+    needs: check
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: web/dist
+      - id: secret
+        run: echo "present=${{ secrets.FIREBASE_SERVICE_ACCOUNT_TABSLITE != '' }}" >> "$GITHUB_OUTPUT"
+      - if: steps.secret.outputs.present == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TABSLITE }}
+          projectId: tabslite
+          expires: 7d
+
+  live:
+    name: web deploy
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: web-production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: web/dist
+      - id: secret
+        run: echo "present=${{ secrets.FIREBASE_SERVICE_ACCOUNT_TABSLITE != '' }}" >> "$GITHUB_OUTPUT"
+      # Hosting only. Firestore rules and indexes are deployed by hand (see web/PLAN.md).
+      - if: steps.secret.outputs.present == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TABSLITE }}
+          projectId: tabslite
+          channelId: live

@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@sentry/browser": "^11.23.0",
     "firebase": "^13.4.0",
     "preact": "^11.3.0",
     "qrcode-generator": "^2.0.4"

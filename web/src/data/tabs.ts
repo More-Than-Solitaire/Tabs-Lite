@@ -7,6 +7,7 @@ export interface Tab {
   songId: string;
   songName: string;
   artistName: string;
+  artistId: string;
   type: string;
   part: string;
   version: number;
@@ -89,6 +90,7 @@ export function toTab(d: DocumentData): Tab {
     songId: str(d.song_id),
     songName: str(d.song_name),
     artistName: str(d.artist_name),
+    artistId: str(d.artist_id),
     type: str(d.type),
     part: str(d.part),
     version: num(d.version),
