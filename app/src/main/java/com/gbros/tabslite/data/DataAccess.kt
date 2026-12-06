@@ -110,6 +110,12 @@ interface DataAccess {
     suspend fun insert(tab: TabDataType)
 
     /**
+     * Insert any of the passed tabs that aren't already in the database, in a single transaction.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTabsIfMissing(tabs: List<TabDataType>)
+
+    /**
      * Get top 7 downloaded tabs whose id, title, or artist matches the provided query
      */
     @Query("SELECT * FROM (" +
@@ -137,8 +143,11 @@ interface DataAccess {
     @Query("UPDATE playlist SET description = :newDescription WHERE id = :playlistId")
     suspend fun updateDescription(playlistId: Int, newDescription: String)
 
+    /**
+     * Observe a playlist. Emits null if the playlist doesn't exist (e.g. after it's deleted).
+     */
     @Query("SELECT * FROM playlist WHERE id = :playlistId")
-    fun getLivePlaylist(playlistId: Int): LiveData<Playlist>
+    fun getLivePlaylist(playlistId: Int): LiveData<Playlist?>
 
     @Query("SELECT * FROM playlist WHERE id = :playlistId")
     suspend fun getPlaylist(playlistId: Int): Playlist
@@ -238,6 +247,38 @@ interface DataAccess {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entry: DataPlaylistEntry): Long
 
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertEntries(entries: List<DataPlaylistEntry>): List<Long>
+
+    @Update
+    suspend fun updateEntries(entries: List<DataPlaylistEntry>)
+
+    /**
+     * Replace the contents of the top tabs playlist with the passed tabs, in order, in a single
+     * transaction. Tabs that aren't in the database yet are inserted (without content) so they
+     * show up in the Popular list.
+     */
+    @Transaction
+    suspend fun replaceTopTabs(tabs: List<TabDataType>) {
+        clearPlaylist(TOP_TABS_PLAYLIST_ID)
+        insertTabsIfMissing(tabs)
+
+        // insert the entries unlinked to get their IDs, then link them in one batch update
+        val now = System.currentTimeMillis()
+        val unlinkedEntries = tabs.map { tab ->
+            DataPlaylistEntry(entryId = 0, playlistId = TOP_TABS_PLAYLIST_ID, tabId = tab.tabId, nextEntryId = null, prevEntryId = null, dateAdded = now, transpose = 0)
+        }
+        val entryIds = insertEntries(unlinkedEntries).map { it.toInt() }
+        val linkedEntries = unlinkedEntries.mapIndexed { index, entry ->
+            entry.copy(
+                entryId = entryIds[index],
+                prevEntryId = entryIds.getOrNull(index - 1),
+                nextEntryId = entryIds.getOrNull(index + 1),
+            )
+        }
+        updateEntries(linkedEntries)
+    }
+
     @Query("DELETE FROM playlist_entry WHERE entry_id = :entryId")
     suspend fun deleteEntry(entryId: Int)
 
@@ -252,6 +293,7 @@ interface DataAccess {
     /**
      * Append the tabs in the passed list to their playlist(s). Does not respect passed ordering.
      */
+    @Transaction
     suspend fun appendAll(playlistEntries: List<IDataPlaylistEntry>) {
         for (entry in playlistEntries) {
             appendToPlaylist(entry.playlistId, entry.tabId, entry.transpose)

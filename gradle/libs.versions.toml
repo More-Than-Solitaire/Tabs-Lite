@@ -40,6 +40,7 @@ uiText = "1.13.1"
 sentry = "6.28.0"
 
 [libraries]
+junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-compose-material = { group = "androidx.compose.material", name = "material-icons-core", version.ref = "composeMaterial" }
@@ -75,7 +76,6 @@ firebase-functions = { module = "com.google.firebase:firebase-functions" }
 androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
 androidx-credentials-play-services-auth = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
 google-identity-googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleId" }
-junit = { group = "junit", name = "junit", version.ref = "junit" }
 android-billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "billing" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 google-android-material = { group = "com.google.android.material", name = "material", version.ref = "material" }

@@ -92,6 +92,10 @@ android {
         includeInBundle = true
     }
     namespace = "com.gbros.tabslite"
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true // android.util.Log calls in shared code return defaults in JVM tests
+    }
 }
 
 dependencies {
@@ -140,6 +144,7 @@ dependencies {
     implementation(libs.android.billing.ktx)
     testImplementation(libs.junit)
     implementation(libs.chrynan.chords.compose)
+
 
     // Debug dependencies
     debugImplementation(libs.androidx.compose.ui.tooling)

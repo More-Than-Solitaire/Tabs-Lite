@@ -26,6 +26,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +58,7 @@ import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.view.tabview.TabContentBlockView
 import com.gbros.tabslite.viewmodel.CreateTabViewModel
@@ -85,6 +89,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
             tuningUpdated = createTabViewModel::tuningUpdated,
             versionDescriptionUpdated = createTabViewModel::versionDescriptionUpdated,
             insertChord = createTabViewModel::insertChord,
+            editorModeUpdated = createTabViewModel::editorModeUpdated,
             saveTab = createTabViewModel::submitTab,
             navigateBack = onNavigateBack,
             navigateToTabByTabId = onNavigateToTabByTabId
@@ -121,6 +126,7 @@ fun NavGraphBuilder.createTabContentPrefilledScreen(onNavigateBack: () -> Unit, 
             tuningUpdated = createTabViewModel::tuningUpdated,
             versionDescriptionUpdated = createTabViewModel::versionDescriptionUpdated,
             insertChord = createTabViewModel::insertChord,
+            editorModeUpdated = createTabViewModel::editorModeUpdated,
             saveTab = createTabViewModel::submitTab,
             navigateBack = onNavigateBack,
             navigateToTabByTabId = onNavigateToTabByTabId
@@ -140,6 +146,7 @@ fun CreateTabContentScreen(
     tuningUpdated: (TabTuning) -> Unit,
     versionDescriptionUpdated: (String) -> Unit,
     insertChord: (String) -> Unit,
+    editorModeUpdated: (EditorMode) -> Unit,
     saveTab: () -> Unit,
     navigateBack: () -> Unit,
     navigateToTabByTabId: (String) -> Unit,
@@ -187,21 +194,21 @@ fun CreateTabContentScreen(
             .imePadding()
     ) {
         TopAppBar(
-            title = { Text(text = "Create new tab") },
+            title = { Text(text = stringResource(id = R.string.title_create_tab)) },
             navigationIcon = {
                 IconButton(onClick = navigateBack) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.generic_action_back))
                 }
             }
         )
         SecondaryTabRow(selectedTabIndex = pagerState.currentPage) {
-            Tab(text = { Text("Details") },
+            Tab(text = { Text(stringResource(id = R.string.tab_title_create_tab_details)) },
                 selected = pagerState.currentPage == 0,
                 onClick = { scope.launch { pagerState.animateScrollToPage(0) } })
-            Tab(text = { Text("Content") },
+            Tab(text = { Text(stringResource(id = R.string.tab_title_create_tab_content)) },
                 selected = pagerState.currentPage == 1,
                 onClick = { scope.launch { pagerState.animateScrollToPage(1) } })
-            Tab(text = { Text("Preview") },
+            Tab(text = { Text(stringResource(id = R.string.generic_action_preview)) },
                 selected = pagerState.currentPage == 2,
                 onClick = {
                     keyboardController?.hide()
@@ -330,30 +337,60 @@ fun CreateTabContentScreen(
                             .padding(16.dp)
                             .fillMaxSize()
                     ) {
-                        val tabContent by viewState.content.collectAsState(TextFieldValue())
-                        var chordToInsert by remember { mutableStateOf("") }
-
-                        OutlinedTextField(
-                            value = tabContent,
-                            onValueChange = contentUpdated,
-                            label = { Text(stringResource(id = R.string.label_create_tab_content)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
+                        val editorMode by viewState.editorMode.collectAsState()
+                        val modes = listOf(
+                            EditorMode.Visual to R.string.label_editor_mode_visual,
+                            EditorMode.Markup to R.string.label_editor_mode_markup
                         )
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
-                                value = chordToInsert,
-                                onValueChange = { chordToInsert = it },
-                                label = { Text(stringResource(id = R.string.label_create_tab_chord)) },
-                                modifier = Modifier.weight(1f),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)) {
+                            modes.forEachIndexed { index, (mode, label) ->
+                                SegmentedButton(
+                                    selected = editorMode == mode,
+                                    onClick = { editorModeUpdated(mode) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size)
+                                ) {
+                                    Text(stringResource(id = label))
+                                }
+                            }
+                        }
+
+                        if (editorMode == EditorMode.Visual) {
+                            VisualTabEditor(
+                                document = viewState.document.collectAsState().value,
+                                usedChords = viewState.usedChords.collectAsState().value,
+                                actions = viewState,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
                             )
-                            Button(onClick = {
-                                insertChord(chordToInsert)
-                                chordToInsert = ""
-                            }) {
-                                Text(stringResource(id = R.string.action_insert_chord))
+                        } else {
+                            val tabContent by viewState.content.collectAsState(TextFieldValue())
+                            var chordToInsert by remember { mutableStateOf("") }
+
+                            OutlinedTextField(
+                                value = tabContent,
+                                onValueChange = contentUpdated,
+                                label = { Text(stringResource(id = R.string.label_create_tab_content)) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            )
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = chordToInsert,
+                                    onValueChange = { chordToInsert = it },
+                                    label = { Text(stringResource(id = R.string.label_create_tab_chord)) },
+                                    modifier = Modifier.weight(1f),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+                                )
+                                Button(onClick = {
+                                    insertChord(chordToInsert)
+                                    chordToInsert = ""
+                                }) {
+                                    Text(stringResource(id = R.string.action_insert_chord))
+                                }
                             }
                         }
 

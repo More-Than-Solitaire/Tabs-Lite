@@ -36,7 +36,7 @@ class PlaylistViewModel
 
     //#region private data
 
-    private val playlist: LiveData<Playlist> = dataAccess.getLivePlaylist(playlistId)
+    private val playlist: LiveData<Playlist?> = dataAccess.getLivePlaylist(playlistId)
 
     //#endregion
 
@@ -45,12 +45,12 @@ class PlaylistViewModel
     /**
      * The title of the playlist to display
      */
-    override val title: LiveData<String> = playlist.map { p -> p.title }
+    override val title: LiveData<String> = playlist.map { p -> p?.title ?: "" }
 
     /**
      * The description of the playlist to display
      */
-    override val description: LiveData<String> = playlist.map { p -> p.description }
+    override val description: LiveData<String> = playlist.map { p -> p?.description ?: "" }
 
     /**
      * The ordered list of songs in the playlist

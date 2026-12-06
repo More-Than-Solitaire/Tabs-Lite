@@ -57,6 +57,7 @@ import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.BillingManager
+import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.view.card.ErrorCard
 import com.gbros.tabslite.view.card.InfoCard
 import com.gbros.tabslite.viewmodel.AccountViewModel
@@ -301,7 +302,7 @@ private fun SignedInContent(
     if (isPlus) {
         Button(
             modifier = Modifier.fillMaxWidth(),
-            onClick = { uriHandler.openUri(supportEmailUri(context)) }
+            onClick = { uriHandler.tryOpenUri(supportEmailUri(context)) }
         ) {
             Text(text = stringResource(id = R.string.account_action_contact_support))
         }
@@ -310,7 +311,7 @@ private fun SignedInContent(
     OutlinedButton(
         modifier = Modifier.fillMaxWidth(),
         onClick = {
-            uriHandler.openUri("https://play.google.com/store/account/subscriptions?sku=${BillingManager.PLUS_PRODUCT_ID}&package=${context.packageName}")
+            uriHandler.tryOpenUri("https://play.google.com/store/account/subscriptions?sku=${BillingManager.PLUS_PRODUCT_ID}&package=${context.packageName}")
         }
     ) {
         Text(text = stringResource(id = R.string.account_action_manage_subscription))
