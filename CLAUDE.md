@@ -8,6 +8,7 @@ Tabs Lite is a single-module Android app (`:app`, package `com.gbros.tabslite`) 
 
 - Do all work on a `task/<short-description>` branch (e.g. `task/fix-autoscroll-speed`), never directly on `master`.
 - When the work is done, push the branch and open a pull request against `master`. The maintainer reviews and merges; don't merge it yourself.
+- Any PR with a user-visible change (app or web UI, text, website pages) includes screenshots in its description. Show before and after when something changed, and both orientations if the layout differs. Take app screenshots on the physical phone (`adb exec-out screencap -p > shot.png`), and check that no personal data (emails, account names) is visible. `gh` can't attach images, so push them to the `pr-screenshots` branch under a folder named after the PR branch, then embed them with `https://raw.githubusercontent.com/More-Than-Solitaire/Tabs-Lite/pr-screenshots/<folder>/<file>.png`.
 - Don't add `Co-Authored-By` trailers or any other attribution lines (e.g. "Generated with Claude Code") to commit messages, PR descriptions, or issues.
 
 ## Commands

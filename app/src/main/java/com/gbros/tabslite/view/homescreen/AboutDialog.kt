@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -38,16 +37,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -104,98 +103,76 @@ fun AboutDialog(
                     }
 
                     if (isLandscape) {
-                        // Landscape: Two-column layout
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f, fill = false)
-                        ) {
-                            // Left column: About text (40%) - rounded corners on left side
-                            Card(
-                                modifier = Modifier
-                                    .padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
-                                    .weight(0.4f)
-                                    .fillMaxHeight(),
-                                colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
-                                shape = MaterialTheme.shapes.extraLarge.copy(
-                                    topEnd = MaterialTheme.shapes.extraSmall.topEnd,
-                                    bottomEnd = MaterialTheme.shapes.extraSmall.bottomEnd
-                                )
-                            ) {
-                                AboutTextCard()
-                            }
-
-                            // Right column: Settings and actions (60%) - rounded corners on right side
-                            Card(
-                                modifier = Modifier
-                                    .padding(end = 8.dp, top = 4.dp, bottom = 4.dp)
-                                    .weight(0.6f)
-                                    .fillMaxHeight(),
-                                colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
-                                shape = MaterialTheme.shapes.extraLarge.copy(
-                                    topStart = MaterialTheme.shapes.extraSmall.topStart,
-                                    bottomStart = MaterialTheme.shapes.extraSmall.bottomStart
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    // Top: Import/Export with Create New Tab
-                                    ImportExportActionsCompact(
-                                        onImportPlaylistsClicked = onImportPlaylistsClicked,
-                                        onExportPlaylistsClicked = onExportPlaylistsClicked,
-                                        onNavigateToCreateTab = onNavigateToCreateTab,
-                                        onNavigateToTuner = onNavigateToTuner
-                                    )
-
-                                    Spacer(modifier = Modifier.height(4.dp))
-
-                                    // Bottom: Theme/Font Settings
-                                    ThemeFontSettingsCard(
-                                        selectedTheme = selectedTheme,
-                                        selectedFontStyle = selectedFontStyle,
-                                        selectedPageTurnerMode = selectedPageTurnerMode,
-                                        isPlus = isPlus,
-                                        onSwitchThemeMode = onSwitchThemeMode,
-                                        onSwitchFontStyle = onSwitchFontStyle,
-                                        onSwitchPageTurnerMode = onSwitchPageTurnerMode,
-                                        onNavigateToAccount = onNavigateToAccount
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        // Portrait: Original vertical layout
+                        // Landscape: settings and actions in one scrolling card
                         Card(
                             modifier = Modifier
-                                .padding(horizontal = 8.dp)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
                                 .fillMaxWidth()
                                 .weight(1f, fill = false),
                             colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
-                            shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = MaterialTheme.shapes.extraSmall.bottomStart, bottomEnd = MaterialTheme.shapes.extraSmall.bottomEnd)
+                            shape = MaterialTheme.shapes.extraLarge
                         ) {
-                            AboutTextCard()
+                            Column(
+                                modifier = Modifier
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                // Top: Import/Export with Create New Tab
+                                ImportExportActionsCompact(
+                                    onImportPlaylistsClicked = onImportPlaylistsClicked,
+                                    onExportPlaylistsClicked = onExportPlaylistsClicked,
+                                    onNavigateToCreateTab = onNavigateToCreateTab,
+                                    onNavigateToTuner = onNavigateToTuner
+                                )
+
+                                Spacer(modifier = Modifier.height(4.dp))
+
+                                // Bottom: Theme/Font Settings
+                                ThemeFontSettingsCard(
+                                    selectedTheme = selectedTheme,
+                                    selectedFontStyle = selectedFontStyle,
+                                    selectedPageTurnerMode = selectedPageTurnerMode,
+                                    isPlus = isPlus,
+                                    onSwitchThemeMode = onSwitchThemeMode,
+                                    onSwitchFontStyle = onSwitchFontStyle,
+                                    onSwitchPageTurnerMode = onSwitchPageTurnerMode,
+                                    onNavigateToAccount = onNavigateToAccount
+                                )
+                            }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        ThemeFontSettingsCard(
-                            selectedTheme = selectedTheme,
-                            selectedFontStyle = selectedFontStyle,
-                            selectedPageTurnerMode = selectedPageTurnerMode,
-                            isPlus = isPlus,
-                            onSwitchThemeMode = onSwitchThemeMode,
-                            onSwitchFontStyle = onSwitchFontStyle,
-                            onSwitchPageTurnerMode = onSwitchPageTurnerMode,
-                            onNavigateToAccount = onNavigateToAccount
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        ImportExportActionsCard(
-                            onImportPlaylistsClicked = onImportPlaylistsClicked,
-                            onExportPlaylistsClicked = onExportPlaylistsClicked,
-                            onNavigateToCreateTab = onNavigateToCreateTab,
-                            onNavigateToTuner = onNavigateToTuner
-                        )
+                    } else {
+                        // Portrait: settings, then actions; scrolls if the screen is too short
+                        Column(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            ThemeFontSettingsCard(
+                                selectedTheme = selectedTheme,
+                                selectedFontStyle = selectedFontStyle,
+                                selectedPageTurnerMode = selectedPageTurnerMode,
+                                isPlus = isPlus,
+                                onSwitchThemeMode = onSwitchThemeMode,
+                                onSwitchFontStyle = onSwitchFontStyle,
+                                onSwitchPageTurnerMode = onSwitchPageTurnerMode,
+                                onNavigateToAccount = onNavigateToAccount,
+                                shape = MaterialTheme.shapes.extraLarge.copy(
+                                    bottomStart = MaterialTheme.shapes.extraSmall.bottomStart,
+                                    bottomEnd = MaterialTheme.shapes.extraSmall.bottomEnd
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            ImportExportActionsCard(
+                                onImportPlaylistsClicked = onImportPlaylistsClicked,
+                                onExportPlaylistsClicked = onExportPlaylistsClicked,
+                                onNavigateToCreateTab = onNavigateToCreateTab,
+                                onNavigateToTuner = onNavigateToTuner
+                            )
+                        }
                         ReviewDonateButtons(onNavigateToAccount)
                     }
+
+                    AboutCredit()
                 }
             }
         }
@@ -261,40 +238,16 @@ private fun LandscapeAboutDialogHeader(onDismissRequest: () -> Unit, onNavigateT
 }
 
 @Composable
-private fun AboutTextCard() {
-    BoxWithConstraints {
-        val scrollState = rememberScrollState()
-        val contentMaxHeight = maxHeight
-        val scrollbarTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-        val scrollbarThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-        val textHeightModifier = Modifier
-            .padding(all = 16.dp)
-            .verticalScroll(scrollState)
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                modifier = textHeightModifier.weight(1f),
-                text = stringResource(id = R.string.app_about)
-            )
-            if (scrollState.maxValue > 0) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 16.dp, end = 8.dp)
-                        .width(4.dp)
-                        .height(contentMaxHeight)
-                        .drawBehind {
-                            drawRect(color = scrollbarTrackColor)
-                            val thumbHeight = size.height * (size.height / (size.height + scrollState.maxValue))
-                            val thumbTop = (size.height - thumbHeight) * (scrollState.value.toFloat() / scrollState.maxValue.toFloat())
-                            drawRect(
-                                color = scrollbarThumbColor,
-                                topLeft = Offset(0f, thumbTop),
-                                size = androidx.compose.ui.geometry.Size(size.width, thumbHeight)
-                            )
-                        }
-                )
-            }
-        }
-    }
+private fun AboutCredit() {
+    Text(
+        text = stringResource(id = R.string.app_about),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -307,12 +260,13 @@ private fun ThemeFontSettingsCard(
     onSwitchThemeMode: (ThemeSelection) -> Unit,
     onSwitchFontStyle: (FontStyle) -> Unit,
     onSwitchPageTurnerMode: (PageTurnerMode) -> Unit,
-    onNavigateToAccount: () -> Unit
+    onNavigateToAccount: () -> Unit,
+    shape: Shape = MaterialTheme.shapes.extraSmall
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
-        shape = MaterialTheme.shapes.extraSmall
+        shape = shape
     ) {
         Column {
             // theme selection
