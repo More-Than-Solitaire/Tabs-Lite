@@ -7,7 +7,7 @@ export function searchUrl(query: string): string {
 }
 
 /** Search field with UG type-ahead suggestions. Submitting opens the search page. */
-export function SearchBox({ initial = '', autoFocus = false }: { initial?: string; autoFocus?: boolean }) {
+export function SearchBox({ initial = '', autoFocus = false, large = false }: { initial?: string; autoFocus?: boolean; large?: boolean }) {
   const [text, setText] = useState(initial);
   const [suggestions, setSuggestions] = useState<string[]>([]);
 
@@ -31,13 +31,16 @@ export function SearchBox({ initial = '', autoFocus = false }: { initial?: strin
 
   return (
     <form
-      class="search-box"
+      class={`search-box${large ? ' large' : ''}`}
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
         submit(text);
       }}
     >
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+      </svg>
       <input
         type="search"
         name="q"
@@ -60,7 +63,9 @@ export function SearchBox({ initial = '', autoFocus = false }: { initial?: strin
           <option key={s} value={s} />
         ))}
       </datalist>
-      <button type="submit">Search</button>
+      <button type="submit" class={large ? 'primary' : undefined}>
+        Search
+      </button>
     </form>
   );
 }

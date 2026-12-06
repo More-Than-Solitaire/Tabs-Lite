@@ -7,8 +7,11 @@ import { isShareId } from './model/sharedPlaylist';
 import { interceptLinks, useLocation } from './router';
 import { initSentry } from './sentry';
 import { applyTheme } from './store/settings';
+import { isLetter } from './model/browse';
+import { AboutPage, PLAY_STORE_URL } from './views/AboutPage';
 import { AccountPage } from './views/AccountPage';
 import { ArtistPage } from './views/ArtistPage';
+import { BrowseArtistsPage, BrowseSongsPage } from './views/BrowsePages';
 import { CreateSongPage } from './views/CreateSongPage';
 import { CreateStartPage } from './views/CreateStartPage';
 import { CreateTabPage } from './views/CreateTabPage';
@@ -49,6 +52,12 @@ function App({ url }: { url: URL }) {
     return <PlaylistPage key={id} playlistId={id} />;
   }
 
+  const letter = url.searchParams.get('letter');
+  const browseLetter = isLetter(letter) ? letter : undefined;
+  if (/^\/songs\/?$/.test(path)) return <BrowseSongsPage key={browseLetter} letter={browseLetter} />;
+  if (/^\/artists\/?$/.test(path)) return <BrowseArtistsPage key={browseLetter} letter={browseLetter} />;
+  if (/^\/about\/?$/.test(path)) return <AboutPage />;
+
   if (/^\/favorites\/?$/.test(path)) return <PlaylistPage key={FAVORITES_ID} playlistId={FAVORITES_ID} />;
   if (/^\/playlists\/?$/.test(path)) return <PlaylistsPage />;
   if (/^\/settings\/?$/.test(path)) return <SettingsPage />;
@@ -79,13 +88,14 @@ const NAV: [string, string][] = [
 
 function Header({ path }: { path: string }) {
   const current = (href: string) => {
-    if (href === '/') return path === '/' || path.startsWith('/search');
+    if (href === '/') return path === '/' || /^\/(search|songs?|artists?)(\/|$)/.test(path);
     if (href === '/playlists') return path.startsWith('/playlist');
     return path.startsWith(href);
   };
   return (
     <header class="site-header">
       <a href="/" class="site-name">
+        <img src="/icon.png" alt="" width="28" height="28" />
         Tabs Lite
       </a>
       <nav aria-label="Main">
@@ -99,6 +109,21 @@ function Header({ path }: { path: string }) {
   );
 }
 
+function Footer() {
+  return (
+    <footer class="site-footer">
+      <nav aria-label="More">
+        <a href="/about">About</a>
+        <a href="/songs">Songs</a>
+        <a href="/artists">Artists</a>
+        <a href="/create">Contribute</a>
+        <a href="/Privacy">Privacy policy</a>
+        <a href={PLAY_STORE_URL}>Android app</a>
+      </nav>
+    </footer>
+  );
+}
+
 function Root() {
   const url = useLocation();
   return (
@@ -108,6 +133,7 @@ function Root() {
       <main>
         <App url={url} />
       </main>
+      <Footer />
     </>
   );
 }
