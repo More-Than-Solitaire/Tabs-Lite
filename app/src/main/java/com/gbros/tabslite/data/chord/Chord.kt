@@ -11,6 +11,8 @@ object Chord {
     // region public methods
 
     suspend fun ensureAllChordsDownloaded(chords: List<String>, instrument: Instrument, dataAccess: DataAccess) {
+        if (instrument == Instrument.Piano) return  // piano chords are generated locally, nothing to download
+
         // find chords that aren't in the database
         val alreadyDownloadedChords = dataAccess.findAll(chords, instrument)
         val chordsToDownload = chords.filter { usedChord -> !alreadyDownloadedChords.contains(usedChord) }
@@ -52,6 +54,8 @@ object Chord {
     }
 
     suspend fun getChord(chord: String, instrument: Instrument, dataAccess: DataAccess) {
+        if (instrument == Instrument.Piano) return  // piano chords are generated locally, nothing to download
+
         dataAccess.getChordVariations(chord, instrument).ifEmpty {
             BackendConnection.updateChordVariations(listOf(chord), dataAccess, Instrument.Guitar)
             BackendConnection.updateChordVariations(listOf(chord), dataAccess, Instrument.Ukulele)

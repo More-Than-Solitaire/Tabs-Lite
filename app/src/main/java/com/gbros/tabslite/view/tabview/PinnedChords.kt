@@ -36,7 +36,10 @@ import com.chrynan.chords.util.maxFret
 import com.chrynan.chords.util.minFret
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.chord.PianoChord
+import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.view.chorddisplay.PianoKeyboard
 import com.gbros.tabslite.view.chorddisplay.toChrynanRgba
 import kotlin.math.max
 import kotlin.math.min
@@ -49,6 +52,7 @@ fun PinnedChords(
     chords: List<ChordVariation>,
     instrument: Instrument,
     modifier: Modifier = Modifier,
+    pianoChords: List<PianoChordVoicing> = emptyList(),
     onChordClick: (String) -> Unit = {}
 ) {
     // Calculate top padding: status bar
@@ -68,14 +72,57 @@ fun PinnedChords(
                 .padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            chords.forEach { chord ->
-                ChordDiagramChip(
-                    chord = chord,
-                    instrument = instrument,
-                    onClick = { onChordClick(chord.chordId) }
-                )
+            if (instrument == Instrument.Piano) {
+                pianoChords.forEach { voicing ->
+                    PianoChordChip(
+                        voicing = voicing,
+                        onClick = { onChordClick(voicing.chordId) }
+                    )
+                }
+            } else {
+                chords.forEach { chord ->
+                    ChordDiagramChip(
+                        chord = chord,
+                        instrument = instrument,
+                        onClick = { onChordClick(chord.chordId) }
+                    )
+                }
             }
         }
+    }
+}
+
+/**
+ * Individual piano chord chip, showing the chord's root position on a small keyboard
+ */
+@Composable
+private fun PianoChordChip(
+    voicing: PianoChordVoicing,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
+) {
+    Column(
+        modifier = modifier
+            .width(110.dp)
+            .clickable(onClick = onClick)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(vertical = 3.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = voicing.chordId,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(bottom = 2.dp)
+        )
+        PianoKeyboard(
+            voicing = voicing,
+            modifier = Modifier
+                .width(106.dp)
+                .height(60.dp)
+        )
     }
 }
 
@@ -113,17 +160,13 @@ private fun ChordDiagramChip(
         val endFret = max(chord.maxFret, defaultMaxFret)
         val startFret = min(chord.minFret, max(chord.maxFret - 2, defaultMinFret))
 
-        val chartLayout = if (instrument == Instrument.Guitar) {
-            ChordChart.STANDARD_TUNING_GUITAR_CHART.copy(
-                fretStart = FretNumber(startFret),
-                fretEnd = FretNumber(endFret)
-            )
-        } else {
-            ChordChart.STANDARD_TUNING_UKELELE.copy(
-                fretStart = FretNumber(startFret),
-                fretEnd = FretNumber(endFret)
-            )
-        }
+        val chartLayout = when (instrument) {
+            Instrument.Ukulele -> ChordChart.STANDARD_TUNING_UKELELE
+            Instrument.Guitar, Instrument.Piano -> ChordChart.STANDARD_TUNING_GUITAR_CHART  // piano uses PianoChordChip instead
+        }.copy(
+            fretStart = FretNumber(startFret),
+            fretEnd = FretNumber(endFret)
+        )
 
         ChordWidget(
             chord = chord,
@@ -197,5 +240,15 @@ private fun PinnedChordsPreview() {
 
     AppTheme {
         PinnedChords(chords = chords, instrument = Instrument.Guitar)
+    }
+}
+
+@Preview
+@Composable
+private fun PinnedPianoChordsPreview() {
+    val pianoChords = listOf("Am", "G/B", "C", "Fmaj7").mapNotNull { PianoChord.voicings(it)?.firstOrNull() }
+
+    AppTheme {
+        PinnedChords(chords = emptyList(), pianoChords = pianoChords, instrument = Instrument.Piano)
     }
 }

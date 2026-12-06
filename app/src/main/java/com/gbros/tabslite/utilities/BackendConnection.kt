@@ -310,6 +310,7 @@ object BackendConnection {
         val (instrumentPath, tuningPath) = when (instrument) {
             Instrument.Guitar -> "guitar" to "E A D G B E"
             Instrument.Ukulele -> "ukulele" to "G C E A"
+            Instrument.Piano -> return@withContext emptyMap()  // piano chords are generated locally (PianoChord)
         }
 
         val chordVariationsCollection = db.collection("chordVariations")

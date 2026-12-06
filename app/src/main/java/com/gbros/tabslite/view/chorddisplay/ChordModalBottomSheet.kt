@@ -32,6 +32,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.card.ErrorCard
@@ -41,6 +42,7 @@ import com.gbros.tabslite.view.card.ErrorCard
 fun ChordModalBottomSheet(
     title: String,
     chordVariations: List<ChordVariation>,
+    pianoVoicings: List<PianoChordVoicing>,
     instrument: Instrument,
     useFlats: Boolean,
     loadingState: LoadingState,
@@ -68,8 +70,15 @@ fun ChordModalBottomSheet(
                 InstrumentSelector(instrument, onInstrumentSelected)
                 UseFlatsToggle(useFlats, onUseFlatsToggled)
             }
-            if (loadingState is LoadingState.Success) {
-
+            if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
+                // piano chords are generated locally, so there's no loading state to wait for
+                PianoChordPager(
+                    title = title,
+                    voicings = pianoVoicings,
+                    useFlats = useFlats,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            } else if (instrument != Instrument.Piano && loadingState is LoadingState.Success) {
                 ChordPager(
                     title = title,
                     chordVariations = chordVariations,
@@ -84,7 +93,8 @@ fun ChordModalBottomSheet(
                         .padding(all = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (loadingState is LoadingState.Error) {
+                    // a piano chord with no voicings means we couldn't understand the chord name
+                    if (loadingState is LoadingState.Error || instrument == Instrument.Piano) {
                         ErrorCard(
                             text = String.format(
                                 stringResource(id = R.string.message_chord_load_failed),
@@ -166,6 +176,7 @@ private fun ChordModalBottomSheetPreview (showModal: Boolean) {
             ChordModalBottomSheet(
                 title = chordToShow,
                 chordVariations = chords,
+                pianoVoicings = emptyList(),
                 instrument = Instrument.Guitar,
                 useFlats = false,
                 loadingState = LoadingState.Success,

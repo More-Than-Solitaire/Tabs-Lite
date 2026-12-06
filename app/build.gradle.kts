@@ -142,9 +142,9 @@ dependencies {
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.google.identity.googleid)
     implementation(libs.android.billing.ktx)
-    testImplementation(libs.junit)
     implementation(libs.chrynan.chords.compose)
 
+    testImplementation(libs.junit)
 
     // Debug dependencies
     debugImplementation(libs.androidx.compose.ui.tooling)
