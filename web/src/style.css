@@ -944,3 +944,7 @@ button.danger {
   min-width: 4.5rem;
   font-family: var(--mono);
 }
+
+.share-link {
+  width: 100%;
+}
