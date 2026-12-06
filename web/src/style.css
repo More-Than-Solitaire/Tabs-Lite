@@ -1100,3 +1100,33 @@ fieldset.card legend {
 .tab-content.preview {
   margin-top: 0;
 }
+
+/* Privacy policy, account deletion and acknowledgements */
+.content-page {
+  max-width: 46rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.content-page h1 {
+  font-size: 1.75rem;
+}
+.content-page table {
+  border-collapse: collapse;
+  width: 100%;
+  display: block;
+  overflow-x: auto;
+}
+.content-page td,
+.content-page th {
+  padding: 0.5rem;
+  vertical-align: top;
+  /* the policy's inline borders are black, which disappears in dark mode */
+  border-color: var(--border) !important;
+}
+.content-page img {
+  max-width: 100%;
+}
+.content-page code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}

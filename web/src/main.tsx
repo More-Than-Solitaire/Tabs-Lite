@@ -12,6 +12,7 @@ import { ArtistPage } from './views/ArtistPage';
 import { CreateSongPage } from './views/CreateSongPage';
 import { CreateStartPage } from './views/CreateStartPage';
 import { CreateTabPage } from './views/CreateTabPage';
+import { ContentPage, contentPageFor } from './views/ContentPage';
 import { HomePage } from './views/HomePage';
 import { PlaylistPage } from './views/PlaylistPage';
 import { PlaylistsPage } from './views/PlaylistsPage';
@@ -64,6 +65,9 @@ function App({ url }: { url: URL }) {
     const from = url.searchParams.get('from') ?? undefined;
     return <CreateTabPage key={`${createTabSong}/${from}`} songId={createTabSong} fromTabId={from} />;
   }
+
+  const content = contentPageFor(path);
+  if (content) return <ContentPage key={content} page={content} />;
 
   return <HomePage />;
 }

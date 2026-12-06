@@ -23,6 +23,13 @@ export function useLocation(): URL {
   return url;
 }
 
+/** Scrolls to the element a `#hash` names, by `id` or (as in the privacy policy) `<a name>`. */
+export function scrollToAnchor(hash: string) {
+  const name = decodeURIComponent(hash.replace(/^#/, ''));
+  if (!name) return;
+  (document.getElementById(name) ?? document.getElementsByName(name)[0])?.scrollIntoView();
+}
+
 /** Turns plain clicks on same-origin links into in-app navigation. */
 export function interceptLinks() {
   document.addEventListener('click', (event) => {
@@ -30,6 +37,12 @@ export function interceptLinks() {
     const link = (event.target as Element | null)?.closest?.('a');
     if (!link || link.target || link.hasAttribute('download') || link.origin !== location.origin) return;
     event.preventDefault();
+    // in-page anchors scroll without re-rendering or jumping to the top
+    if (link.hash && link.pathname === location.pathname && link.search === location.search) {
+      history.pushState(null, '', link.hash);
+      scrollToAnchor(link.hash);
+      return;
+    }
     if (link.href !== location.href) navigate(link.pathname + link.search + link.hash);
   });
 }
