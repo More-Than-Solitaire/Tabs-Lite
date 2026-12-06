@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ALLOWED_TUNINGS,
+  newArtistDocument,
+  newSongDocument,
+  newTabDocument,
+  STANDARD_TUNING,
+  TUNINGS,
+  tuningFromString,
+  validateNewTab,
+  type NewTabFields,
+} from '../src/model/newTab';
+
+// The key sets and fixed values the backend's Firestore rules require on create.
+const TAB_KEYS = [
+  'artist_id', 'artist_name', 'capo', 'content', 'contributor', 'date', 'difficulty', 'id', 'is_tab_ml', 'part', 'rating',
+  'song_genre', 'song_id', 'song_name', 'status', 'tab_access_type', 'tonality_name', 'tuning', 'type', 'ug_difficulty',
+  'unique_chords', 'verified', 'version', 'version_description', 'versions_count', 'votes',
+];
+
+const song = { songId: 's1', songName: 'Even If', artistId: 'a1', artistName: 'MercyMe', songGenre: 'religious music' };
+const fields: NewTabFields = { content: '[tab]{ch:C}hi[/tab]', versionDescription: '', difficulty: 'novice', tuning: STANDARD_TUNING, capo: 2 };
+
+describe('newTabDocument', () => {
+  it('has exactly the keys and fixed values the rules allow', () => {
+    const tab = newTabDocument('t1', song, fields, 1_700_000_000_123.7);
+    expect(Object.keys(tab).sort()).toEqual([...TAB_KEYS].sort());
+    expect(tab).toMatchObject({
+      id: 't1',
+      song_id: 's1',
+      song_name: 'Even If',
+      artist_id: 'a1',
+      artist_name: 'MercyMe',
+      song_genre: 'religious music',
+      status: 'pending',
+      contributor: { user_id: '0', username: 'Unregistered' },
+      date: 1_700_000_000_123,
+      type: 'Chords',
+      rating: 0,
+      votes: 0,
+      version: 0,
+      verified: 0,
+      tab_access_type: 'public',
+      ug_difficulty: '',
+      unique_chords: '',
+      is_tab_ml: false,
+      capo: 2,
+    });
+    expect(Number.isInteger(tab.date)).toBe(true);
+  });
+});
+
+describe('newSongDocument and newArtistDocument', () => {
+  it('match the rules', () => {
+    expect(newSongDocument('s1', 'Song', 'a1', 'Artist', 'rock')).toEqual({
+      song_id: 's1',
+      song_name: 'Song',
+      artist_name: 'Artist',
+      artist_id: 'a1',
+      song_genre: 'rock',
+      total_votes: 0,
+      versions_count: 0,
+      status: 'pending',
+    });
+    expect(newArtistDocument('a1', 'Artist')).toEqual({ artist_id: 'a1', artist_name: 'Artist', status: 'pending' });
+  });
+});
+
+describe('validateNewTab', () => {
+  it('accepts a complete tab', () => {
+    expect(validateNewTab(fields, song)).toBeNull();
+  });
+
+  it('rejects missing or out-of-range fields', () => {
+    expect(validateNewTab({ ...fields, content: '' }, song)).not.toBeNull();
+    expect(validateNewTab({ ...fields, difficulty: '' }, song)).not.toBeNull();
+    expect(validateNewTab({ ...fields, capo: 31 }, song)).not.toBeNull();
+    expect(validateNewTab({ ...fields, capo: 1.5 }, song)).not.toBeNull();
+    expect(validateNewTab({ ...fields, tuning: 'E A D G' }, song)).not.toBeNull();
+    expect(validateNewTab({ ...fields, versionDescription: 'x'.repeat(10001) }, song)).not.toBeNull();
+    expect(validateNewTab(fields, { songName: '', artistName: 'a' })).not.toBeNull();
+    expect(validateNewTab(fields, null)).not.toBeNull();
+  });
+});
+
+describe('tunings', () => {
+  it('offers only tunings the rules allow', () => {
+    for (const t of TUNINGS) expect(ALLOWED_TUNINGS).toContain(t.value);
+  });
+
+  it('reads tuning strings like TabTuning.fromString', () => {
+    expect(tuningFromString('E A D G B E')).toBe('E A D G B E');
+    expect(tuningFromString('DropD')).toBe('D A D G B E');
+    expect(tuningFromString('HalfStepDown')).toBe('Eb Ab Db Gb Bb Eb');
+    expect(tuningFromString('D# G# C# F# A# D#')).toBe('Eb Ab Db Gb Bb Eb');
+    expect(tuningFromString('Eb Ab Db Gb Bb Eb')).toBe('Eb Ab Db Gb Bb Eb');
+    expect(tuningFromString('C G C G C E')).toBeNull();
+    expect(tuningFromString('nonsense')).toBeNull();
+  });
+});
