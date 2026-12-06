@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
+  chordColumns,
   addChord,
   appendBlock,
   appendEmptyLine,
@@ -125,7 +126,8 @@ export function VisualTabEditor({ document, onEdit }: { document: TabDocument; o
       <div class="editor-lines">
         {lines.map((ref, index) => {
           const { line, address } = ref;
-          const maxChord = line.kind === 'chord' ? Math.max(0, ...line.chords.map((c) => c.offset + c.name.length)) : 0;
+          const columnsAt = line.kind === 'chord' ? chordColumns(line.chords) : [];
+          const maxChord = line.kind === 'chord' ? Math.max(0, ...line.chords.map((c, i) => columnsAt[i] + c.name.length)) : 0;
           const columns = Math.max(line.text.length, maxChord) + 2;
           return (
             <div key={key(address)} class={`editor-line${ref.inTab ? '' : ' inline'}`}>
@@ -146,7 +148,7 @@ export function VisualTabEditor({ document, onEdit }: { document: TabDocument; o
                         key={i}
                         type="button"
                         class="chord chord-chip"
-                        style={{ left: `${chord.offset}ch` }}
+                        style={{ left: `${columnsAt[i]}ch` }}
                         aria-label={`Chord ${chord.name}`}
                         onClick={(e) => {
                           e.stopPropagation();
