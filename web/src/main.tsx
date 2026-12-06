@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import './style.css';
 import { initAccount } from './account/account';
+import { startSharing } from './account/sharing';
 import { startSync } from './account/sync';
 import { FAVORITES_ID } from './model/playlists';
 import { isShareId } from './model/sharedPlaylist';
@@ -119,6 +120,7 @@ function Root() {
 initSentry();
 applyTheme();
 initAccount();
+startSharing();
 startSync();
 interceptLinks();
 render(<Root />, document.getElementById('root')!);

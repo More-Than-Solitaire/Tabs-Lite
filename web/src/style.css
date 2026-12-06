@@ -1130,3 +1130,7 @@ fieldset.card legend {
   font-family: var(--mono);
   font-size: 0.9em;
 }
+
+.share-link {
+  width: 100%;
+}
