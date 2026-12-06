@@ -1,8 +1,15 @@
 package com.gbros.tabslite
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
+import com.gbros.tabslite.utilities.AccountManager
+import com.gbros.tabslite.view.account.ACCOUNT_ROUTE
+import com.gbros.tabslite.view.account.accountScreen
+import com.gbros.tabslite.view.account.navigateToAccount
 import com.gbros.tabslite.view.createtab.createSongScreen
 import com.gbros.tabslite.view.createtab.createTabContentPrefilledScreen
 import com.gbros.tabslite.view.createtab.createTabContentScreen
@@ -29,6 +36,8 @@ import com.gbros.tabslite.view.tabview.navigateToTab
 import com.gbros.tabslite.view.tabview.playlistEntryScreen
 import com.gbros.tabslite.view.tabview.swapToTab
 import com.gbros.tabslite.view.tabview.tabScreen
+import com.gbros.tabslite.view.tuner.navigateToTuner
+import com.gbros.tabslite.view.tuner.tunerScreen
 
 /**
  * This nav graph is a collection of all pages in the app, and has the responsibility of passing nav
@@ -37,13 +46,34 @@ import com.gbros.tabslite.view.tabview.tabScreen
 @Composable
 fun TabsLiteNavGraph() {
     val navController = rememberNavController()
+
+    // a sign-in link opened on a device that didn't request it: the account screen asks for the
+    // email address to finish signing in
+    val pendingEmailLink by AccountManager.pendingEmailLink.collectAsState()
+    LaunchedEffect(pendingEmailLink) {
+        if (pendingEmailLink != null && navController.currentDestination?.route != ACCOUNT_ROUTE) {
+            navController.navigateToAccount()
+        }
+    }
+
     NavHost(navController = navController, startDestination = HOME_ROUTE) {
         homeScreen(
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTab = navController::navigateToTab,
             onNavigateToPlaylist = navController::navigateToPlaylistDetail,
             onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
-            onNavigateToCreateTab = navController::navigateToCreateTab
+            onNavigateToCreateTab = navController::navigateToCreateTab,
+            onNavigateToAccount = navController::navigateToAccount,
+            onNavigateToTuner = navController::navigateToTuner
+        )
+
+        accountScreen(
+            onNavigateBack = navController::popBackStack
+        )
+
+        tunerScreen(
+            onNavigateBack = navController::popBackStack,
+            onNavigateToAccount = navController::navigateToAccount
         )
 
         tabScreen (

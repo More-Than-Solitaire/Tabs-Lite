@@ -92,6 +92,10 @@ android {
         includeInBundle = true
     }
     namespace = "com.gbros.tabslite"
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true // android.util.Log calls in shared code return defaults in JVM tests
+    }
 }
 
 dependencies {
@@ -132,7 +136,15 @@ dependencies {
     implementation(libs.compose.reorderable)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.firestore)
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.functions)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.google.identity.googleid)
+    implementation(libs.android.billing.ktx)
     implementation(libs.chrynan.chords.compose)
+
+    testImplementation(libs.junit)
 
     // Debug dependencies
     debugImplementation(libs.androidx.compose.ui.tooling)

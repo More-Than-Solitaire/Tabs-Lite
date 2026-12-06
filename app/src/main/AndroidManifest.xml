@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- the tuner listens to the instrument; audio is analyzed in memory and never recorded -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- the tuner needs a microphone, but the rest of the app doesn't -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:name=".TabsLiteApplication"
@@ -19,6 +24,7 @@
         <activity
             android:name=".HomeActivity"
             android:exported="true"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Design.NoActionBar">
 
             <!-- Intent filter for opening app normally -->
@@ -33,6 +39,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="tabslite.com" />
+            </intent-filter>
+
+            <!-- Intent filter for passwordless email sign-in links, which Firebase Auth hosts on the
+                 project's Firebase Hosting domain -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="tabslite.firebaseapp.com" android:pathPrefix="/__/auth/links" />
             </intent-filter>
         </activity>
     

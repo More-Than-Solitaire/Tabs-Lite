@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -48,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.compose.ui.window.Dialog
@@ -57,6 +59,7 @@ import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.tryOpenUri
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,10 +68,13 @@ fun AboutDialog(
     selectedTheme: ThemeSelection,
     selectedFontStyle: FontStyle,
     selectedPageTurnerMode: PageTurnerMode,
+    isPlus: Boolean,
     onDismissRequest: () -> Unit,
+    onNavigateToAccount: () -> Unit,
     onExportPlaylistsClicked: () -> Unit,
     onImportPlaylistsClicked: () -> Unit,
     onNavigateToCreateTab: () -> Unit,
+    onNavigateToTuner: () -> Unit,
     onSwitchThemeMode: (ThemeSelection) -> Unit,
     onSwitchFontStyle: (FontStyle) -> Unit,
     onSwitchPageTurnerMode: (PageTurnerMode) -> Unit
@@ -91,7 +97,7 @@ fun AboutDialog(
                 Column(modifier = Modifier.heightIn(max = dialogMaxHeight)) {
                     if (isLandscape) {
                         // Landscape: Custom header with title left, buttons right
-                        LandscapeAboutDialogHeader(onDismissRequest)
+                        LandscapeAboutDialogHeader(onDismissRequest, onNavigateToAccount)
                     } else {
                         // Portrait: Standard centered header
                         AboutDialogHeader(onDismissRequest)
@@ -138,7 +144,8 @@ fun AboutDialog(
                                     ImportExportActionsCompact(
                                         onImportPlaylistsClicked = onImportPlaylistsClicked,
                                         onExportPlaylistsClicked = onExportPlaylistsClicked,
-                                        onNavigateToCreateTab = onNavigateToCreateTab
+                                        onNavigateToCreateTab = onNavigateToCreateTab,
+                                        onNavigateToTuner = onNavigateToTuner
                                     )
 
                                     Spacer(modifier = Modifier.height(4.dp))
@@ -148,9 +155,11 @@ fun AboutDialog(
                                         selectedTheme = selectedTheme,
                                         selectedFontStyle = selectedFontStyle,
                                         selectedPageTurnerMode = selectedPageTurnerMode,
+                                        isPlus = isPlus,
                                         onSwitchThemeMode = onSwitchThemeMode,
                                         onSwitchFontStyle = onSwitchFontStyle,
-                                        onSwitchPageTurnerMode = onSwitchPageTurnerMode
+                                        onSwitchPageTurnerMode = onSwitchPageTurnerMode,
+                                        onNavigateToAccount = onNavigateToAccount
                                     )
                                 }
                             }
@@ -172,17 +181,20 @@ fun AboutDialog(
                             selectedTheme = selectedTheme,
                             selectedFontStyle = selectedFontStyle,
                             selectedPageTurnerMode = selectedPageTurnerMode,
+                            isPlus = isPlus,
                             onSwitchThemeMode = onSwitchThemeMode,
                             onSwitchFontStyle = onSwitchFontStyle,
-                            onSwitchPageTurnerMode = onSwitchPageTurnerMode
+                            onSwitchPageTurnerMode = onSwitchPageTurnerMode,
+                            onNavigateToAccount = onNavigateToAccount
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         ImportExportActionsCard(
                             onImportPlaylistsClicked = onImportPlaylistsClicked,
                             onExportPlaylistsClicked = onExportPlaylistsClicked,
-                            onNavigateToCreateTab = onNavigateToCreateTab
+                            onNavigateToCreateTab = onNavigateToCreateTab,
+                            onNavigateToTuner = onNavigateToTuner
                         )
-                        ReviewDonateButtons()
+                        ReviewDonateButtons(onNavigateToAccount)
                     }
                 }
             }
@@ -212,7 +224,7 @@ private fun AboutDialogHeader(onDismissRequest: () -> Unit) {
 }
 
 @Composable
-private fun LandscapeAboutDialogHeader(onDismissRequest: () -> Unit) {
+private fun LandscapeAboutDialogHeader(onDismissRequest: () -> Unit, onNavigateToAccount: () -> Unit) {
     val uriHandler = LocalUriHandler.current
 
     Row(
@@ -235,11 +247,14 @@ private fun LandscapeAboutDialogHeader(onDismissRequest: () -> Unit) {
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // Review and Donate buttons - right aligned
-        TextButton(onClick = { uriHandler.openUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
+        // Plus, Review and Donate buttons - right aligned
+        TextButton(onClick = onNavigateToAccount) {
+            Text(text = stringResource(id = R.string.plus_title))
+        }
+        TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
             Text(text = stringResource(id = R.string.app_action_leave_review))
         }
-        TextButton(onClick = { uriHandler.openUri("https://github.com/sponsors/More-Than-Solitaire") }) {
+        TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
             Text(text = stringResource(id = R.string.app_action_donate))
         }
     }
@@ -288,9 +303,11 @@ private fun ThemeFontSettingsCard(
     selectedTheme: ThemeSelection,
     selectedFontStyle: FontStyle,
     selectedPageTurnerMode: PageTurnerMode,
+    isPlus: Boolean,
     onSwitchThemeMode: (ThemeSelection) -> Unit,
     onSwitchFontStyle: (FontStyle) -> Unit,
-    onSwitchPageTurnerMode: (PageTurnerMode) -> Unit
+    onSwitchPageTurnerMode: (PageTurnerMode) -> Unit,
+    onNavigateToAccount: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -437,6 +454,12 @@ private fun ThemeFontSettingsCard(
                         .padding(all = 8.dp),
                     text = stringResource(R.string.page_turner_selection_title)
                 )
+                if (!isPlus) {
+                    // page turner support is a Tabs Lite Plus feature
+                    TextButton(onClick = onNavigateToAccount) {
+                        Text(text = stringResource(id = R.string.plus_action_get))
+                    }
+                } else {
                 var pageTurnerDropdownExpanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(
                     expanded = pageTurnerDropdownExpanded,
@@ -469,6 +492,7 @@ private fun ThemeFontSettingsCard(
                         }
                     }
                 }
+                }
             }
         }
     }
@@ -489,6 +513,7 @@ private fun ImportExportActionsCard(
     onImportPlaylistsClicked: () -> Unit,
     onExportPlaylistsClicked: () -> Unit,
     onNavigateToCreateTab: () -> Unit,
+    onNavigateToTuner: () -> Unit,
     compact: Boolean = false
 ) {
     val rowPadding = if (compact) 4.dp else 8.dp
@@ -527,6 +552,7 @@ private fun ImportExportActionsCard(
                     style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
                 )
             }
+            TunerActionRow(onNavigateToTuner = onNavigateToTuner, rowPadding = rowPadding, iconPadding = iconPadding, compact = compact)
             TextButton(onClick = onNavigateToCreateTab) {
                 Text(
                     text = "Create New Tab",
@@ -541,7 +567,8 @@ private fun ImportExportActionsCard(
 private fun ImportExportActionsCompact(
     onImportPlaylistsClicked: () -> Unit,
     onExportPlaylistsClicked: () -> Unit,
-    onNavigateToCreateTab: () -> Unit
+    onNavigateToCreateTab: () -> Unit,
+    onNavigateToTuner: () -> Unit,
 ) {
     val rowPadding = 4.dp
     val iconPadding = 4.dp
@@ -574,6 +601,7 @@ private fun ImportExportActionsCompact(
                 style = MaterialTheme.typography.bodySmall
             )
         }
+        TunerActionRow(onNavigateToTuner = onNavigateToTuner, rowPadding = rowPadding, iconPadding = iconPadding, compact = true)
         TextButton(onClick = onNavigateToCreateTab) {
             Text(
                 text = "Create New Tab",
@@ -584,17 +612,38 @@ private fun ImportExportActionsCompact(
 }
 
 @Composable
-private fun ReviewDonateButtons() {
+private fun TunerActionRow(onNavigateToTuner: () -> Unit, rowPadding: Dp, iconPadding: Dp, compact: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(all = rowPadding)
+            .fillMaxWidth()
+            .clickable { onNavigateToTuner() }
+    ) {
+        Icon(modifier = Modifier.padding(all = iconPadding), imageVector = Icons.Default.GraphicEq, contentDescription = "")
+        Text(
+            modifier = Modifier.padding(all = iconPadding),
+            text = stringResource(id = R.string.tuner_title),
+            style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+@Composable
+private fun ReviewDonateButtons(onNavigateToAccount: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
         val uriHandler = LocalUriHandler.current
-        TextButton(onClick = { uriHandler.openUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
+        TextButton(onClick = onNavigateToAccount) {
+            Text(text = stringResource(id = R.string.plus_title))
+        }
+        TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
             Text(text = stringResource(id = R.string.app_action_leave_review))
         }
-        TextButton(onClick = { uriHandler.openUri("https://github.com/sponsors/More-Than-Solitaire") }) {
+        TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
             Text(text = stringResource(id = R.string.app_action_donate))
         }
     }
@@ -604,6 +653,6 @@ private fun ReviewDonateButtons() {
 @Composable @Preview
 private fun AboutDialogPreview() {
     AppTheme {
-        AboutDialog(Modifier, ThemeSelection.System, FontStyle.Modern, PageTurnerMode.Autoscroll, {}, {}, {}, {}, {}, {}, {})
+        AboutDialog(Modifier, ThemeSelection.System, FontStyle.Modern, PageTurnerMode.Autoscroll, false, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }

@@ -4,11 +4,11 @@ import android.accounts.AuthenticatorException
 import android.content.res.Resources.NotFoundException
 import android.os.Build
 import android.util.Log
+import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
-import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
 import com.gbros.tabslite.data.servertypes.ArtistRequestType
 import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SearchSuggestionType
@@ -208,6 +208,10 @@ object BackendConnection {
                 val searchSuggestionTypeToken = object : TypeToken<SearchSuggestionType>() {}.type
                 gson.fromJson<SearchSuggestionType>(jsonReader, searchSuggestionTypeToken).suggestions
             }
+            UsageMetrics.searchSuggestionsRequested(
+                q.length,
+                if (suggestions.isNotEmpty()) UsageMetrics.SearchOutcome.RESULTS else UsageMetrics.SearchOutcome.NO_RESULTS,
+            )
 
             if (suggestions.isNotEmpty()) {
                 dataAccess.upsert(SearchSuggestions(query = query, suggestions))
@@ -215,11 +219,13 @@ object BackendConnection {
             return@withContext
         } catch (_: FileNotFoundException) {
             // no search suggestions for this query
+            UsageMetrics.searchSuggestionsRequested(q.length, UsageMetrics.SearchOutcome.NO_RESULTS)
             return@withContext
         } catch (ex: UnknownHostException) {
             // no internet access
             throw NoInternetException("No internet access to fetch search suggestions for query $q", ex)
         } catch (ex: Exception) {
+            UsageMetrics.searchSuggestionsRequested(q.length, UsageMetrics.SearchOutcome.ERROR)
             val message = "SearchSuggest ${ex.javaClass.canonicalName} while finding search suggestions. Probably no internet; no search suggestions added"
             Log.e(TAG, message, ex)
             throw SearchException(message, ex)
@@ -311,6 +317,7 @@ object BackendConnection {
         val (instrumentPath, tuningPath) = when (instrument) {
             Instrument.Guitar -> "guitar" to "E A D G B E"
             Instrument.Ukulele -> "ukulele" to "G C E A"
+            Instrument.Piano -> return@withContext emptyMap()  // piano chords are generated locally (PianoChord)
         }
 
         val chordVariationsCollection = db.collection("chordVariations")
@@ -355,7 +362,7 @@ object BackendConnection {
     /**
      * Add today's most popular tabs to the database
      */
-    suspend fun fetchTopTabs(dataAccess: DataAccess) = withContext(Dispatchers.IO) {
+    suspend fun fetchTopTabs(database: AppDatabase) = withContext(Dispatchers.IO) {
         // 'type[]=300' means just chords (all instruments? use 300, 400, 700, and 800)
         // 'order=hits_daily' means get top tabs today not overall.  For overall use 'hits'
         val topTabSearchResults = authenticatedStream("https://api.ultimate-guitar.com/api/v1/tab/explore?date=0&genre=0&level=0&order=hits_daily&page=1&type=0&official=0").use { inputStream ->
@@ -374,27 +381,19 @@ object BackendConnection {
             throw NotFoundException("Top tabs result was empty: ${topTabSearchResults.size} results")
         }
 
-        // clear top tabs playlist, then add all these to the top tabs playlist
-        dataAccess.clearTopTabsPlaylist()
-        for (tab in topTabs) {
-            // add playlist entry
-            dataAccess.appendToPlaylist(
-                playlistId = TOP_TABS_PLAYLIST_ID,
-                tabId = tab.tabId,
-                transpose = 0
-            )
-
-            // add empty tab so it'll show up in the Popular list
-            dataAccess.insert(tab)
-        }
+        // replace the top tabs playlist with these tabs in a single transaction
+        database.replaceTopTabs(topTabs)
         return@withContext
     }
 
-    suspend fun fetchTabsFromInternet(
+    /**
+     * Download the passed tabs (at most 15, see the Firestore disjunction limit) without storing
+     * them. Callers are responsible for saving the result, e.g. with
+     * [com.gbros.tabslite.data.AppDatabase.upsertTabs].
+     */
+    suspend fun downloadTabs(
         tabIds: List<String>,
-        dataAccess: DataAccess,
     ): List<TabDataType> = withContext(Dispatchers.IO) {
-        // get the tab and put it in the database, then return true
         Log.v(TAG, "Loading tabs ${tabIds.joinToString()}.")
 
         val tabCollection = db.collection("tabs")
@@ -409,9 +408,7 @@ object BackendConnection {
             val requestResponse = tabDocs.toObjects<TabRequestType>()
             Log.v(TAG, "Parsed response for tabs ${requestResponse.joinToString { tab -> "${tab.id} (${tab.song_name})" }}")
 
-            val result = requestResponse.map { requestType -> requestType.getTabFull() }
-            dataAccess.upsertAll(result)
-            return@withContext result
+            return@withContext requestResponse.map { requestType -> requestType.getTabFull() }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -431,7 +428,9 @@ object BackendConnection {
         tabId: String,
         dataAccess: DataAccess,
     ): TabDataType {
-        return fetchTabsFromInternet(listOf(tabId), dataAccess).first()
+        val tab = downloadTabs(listOf(tabId)).first()
+        dataAccess.upsert(tab)
+        return tab
     }
 
     /**
@@ -456,20 +455,22 @@ object BackendConnection {
                 return@withContext // No tabs found, so we're done.
             }
 
-            for (document in querySnapshot.documents) {
+            val tabs = querySnapshot.documents.mapNotNull { document ->
                 try {
                     val tabRequest = document.toObject<TabRequestType>()
                     val tab = tabRequest?.getTabFull()
                     if (tab?.content?.isBlank() == false) {
-                        dataAccess.upsert(tab)
+                        tab
                     } else {
                         Log.e(TAG, "Fetched tab ${document.id} for song $songId couldn't be parsed, or has blank content. Skipping.")
+                        null
                     }
                 } catch (ex: Exception) {
                     Log.e(TAG, "Error processing a tab document (${document.id}) for songId $songId", ex)
-                    // Continue processing other tabs
+                    null // Continue processing other tabs
                 }
             }
+            dataAccess.upsertAll(tabs)
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -495,20 +496,22 @@ object BackendConnection {
                 return@withContext // No tabs found, so we're done.
             }
 
-            for (document in querySnapshot.documents) {
+            val tabs = querySnapshot.documents.mapNotNull { document ->
                 try {
                     val tabRequest = document.toObject<TabRequestType>()
                     val tab = tabRequest?.getTabFull()
                     if (tab?.content?.isBlank() == false) {
-                        dataAccess.upsert(tab)
+                        tab
                     } else {
                         Log.e(TAG, "Fetched tab ${document.id} for song $songName couldn't be parsed, or has blank content. Skipping.")
+                        null
                     }
                 } catch (ex: Exception) {
                     Log.e(TAG, "Error processing a tab document (${document.id}) for songId $songName", ex)
-                    // Continue processing other tabs
+                    null // Continue processing other tabs
                 }
             }
+            dataAccess.upsertAll(tabs)
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {

@@ -95,8 +95,10 @@ fun PlaylistSongList(
             contentPadding = PaddingValues(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(reorderedSongsForDisplay, key = { it }) {
-                ReorderableItem(reorderableLazyListState, key = it) { isDragging ->
+            // key by entry ID, not the entry itself: lazy list keys are kept in saved instance state, and
+            // the entry includes the full tab content, which overflows the binder limit for big playlists
+            items(reorderedSongsForDisplay, key = { it.entryId }) {
+                ReorderableItem(reorderableLazyListState, key = it.entryId) { isDragging ->
                     val interactionSource = remember { MutableInteractionSource() }
                     MaterialSwipeToDismiss(
                         onRemove = { onRemove(it) },

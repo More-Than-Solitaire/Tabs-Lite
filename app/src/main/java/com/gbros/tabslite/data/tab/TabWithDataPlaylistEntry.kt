@@ -9,7 +9,9 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.parcelize.Parcelize
 
-@Parcelize  // used for playlist reordering
+// Don't use this as a lazy list key or put it in saved state: it carries the full tab content, which
+// can overflow the saved instance state binder limit (TransactionTooLargeException)
+@Parcelize
 data class TabWithDataPlaylistEntry(
     /**
      * The ID of the playlist entry that represents this tab/playlist combo

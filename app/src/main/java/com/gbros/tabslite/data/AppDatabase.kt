@@ -6,10 +6,13 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
+import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.playlist.DataPlaylistEntry
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.sync.PlaylistSync
+import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.TabDataType
 import com.gbros.tabslite.data.tab.TabSettings
 
@@ -18,12 +21,89 @@ const val DATABASE_NAME = "local-tabs-db"
 /**
  * The Room database for this app
  */
-@Database(entities = [TabDataType::class, ChordVariation::class, Playlist::class, DataPlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class], version = 17)
+@Database(entities = [TabDataType::class, ChordVariation::class, Playlist::class, DataPlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class], version = 18)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dataAccess(): DataAccess
 
+    // The bulk writes below use multi-row statements instead of Room's list @Insert/@Update/@Upsert,
+    // which run one statement per row. Sentry reports those startup writes as N+1 queries.
+
+    /**
+     * Insert the passed tabs, replacing any that are already stored, in a single transaction. Every
+     * column is written, so this has the same effect as Room's `@Upsert`.
+     */
+    suspend fun upsertTabs(tabs: List<TabDataType>) {
+        if (tabs.isEmpty()) return
+        withTransaction {
+            openHelper.writableDatabase.insertRows("tabs", TabDataType.COLUMNS, tabs.map { it.toBindArgs() }, "REPLACE")
+        }
+    }
+
+    /**
+     * Replace the contents of the top tabs playlist with the passed tabs, in order, in a single
+     * transaction. Tabs that aren't in the database yet are inserted (without content) so they
+     * show up in the Popular list.
+     */
+    suspend fun replaceTopTabs(tabs: List<TabDataType>) {
+        withTransaction {
+            val db = openHelper.writableDatabase
+
+            // pick the new entries' IDs up front so they can be inserted already linked, instead of
+            // inserting them to get IDs and then updating each one's links
+            val firstEntryId = nextPlaylistEntryId(db)
+            dataAccess().clearPlaylist(Playlist.TOP_TABS_PLAYLIST_ID)
+            db.insertRows("tabs", TabDataType.COLUMNS, tabs.map { it.toBindArgs() }, "IGNORE")
+
+            val now = System.currentTimeMillis()
+            val entries = tabs.mapIndexed { index, tab ->
+                val entryId = firstEntryId + index
+                val nextEntryId = if (index < tabs.lastIndex) entryId + 1 else null
+                val prevEntryId = if (index > 0) entryId - 1 else null
+                listOf(entryId, Playlist.TOP_TABS_PLAYLIST_ID, tab.tabId, nextEntryId, prevEntryId, now, 0)
+            }
+            db.insertRows("playlist_entry", PLAYLIST_ENTRY_COLUMNS, entries, "ABORT")
+        }
+    }
+
     companion object {
+        // older SQLite versions (before Android 11) allow at most 999 bound parameters per statement
+        private const val MAX_BOUND_PARAMETERS = 999
+
+        /**
+         * The playlist_entry columns, in the order [replaceTopTabs] builds its rows
+         */
+        private val PLAYLIST_ENTRY_COLUMNS = listOf("entry_id", "playlist_id", "tab_id", "next_entry_id", "prev_entry_id", "date_added", "transpose")
+
+        /**
+         * Insert the passed rows (values in [columns] order) using as few statements as SQLite's
+         * parameter limit allows. [conflict] is the SQLite conflict clause: REPLACE, IGNORE or ABORT.
+         */
+        private fun SupportSQLiteDatabase.insertRows(table: String, columns: List<String>, rows: List<List<Any?>>, conflict: String) {
+            val columnList = columns.joinToString(",") { "`$it`" }
+            val row = columns.joinToString(",", prefix = "(", postfix = ")") { "?" }
+            rows.chunked(MAX_BOUND_PARAMETERS / columns.size).forEach { chunk ->
+                val values = List(chunk.size) { row }.joinToString(",")
+                execSQL("INSERT OR $conflict INTO `$table` ($columnList) VALUES $values", chunk.flatten().toTypedArray())
+            }
+        }
+
+        /**
+         * The ID SQLite would give the next new playlist entry. Databases created on a fresh install
+         * use AUTOINCREMENT for this table, which never reuses an ID, so respect its sequence too.
+         */
+        private fun nextPlaylistEntryId(db: SupportSQLiteDatabase): Int {
+            val maxEntryId = db.query("SELECT IFNULL(MAX(entry_id), 0) FROM playlist_entry").use { cursor ->
+                if (cursor.moveToFirst()) cursor.getInt(0) else 0
+            }
+            val hasSequenceTable = db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'").use { cursor ->
+                cursor.moveToFirst()
+            }
+            val sequence = if (!hasSequenceTable) 0 else db.query("SELECT seq FROM sqlite_sequence WHERE name = 'playlist_entry'").use { cursor ->
+                if (cursor.moveToFirst()) cursor.getInt(0) else 0
+            }
+            return maxOf(maxEntryId, sequence) + 1
+        }
 
         // For Singleton instantiation
         @Volatile private var instance: AppDatabase? = null
@@ -283,6 +363,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // playlist sync for Tabs Lite Plus: an ID that's the same on every device, plus the
+                // hash each playlist had when it was last in sync with the account
+                db.execSQL("ALTER TABLE playlist ADD COLUMN sync_id TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE playlist SET sync_id = lower(hex(randomblob(16)))")
+                db.execSQL("UPDATE playlist SET sync_id = '${PlaylistSync.FAVORITES_SYNC_ID}' WHERE id = ${Playlist.FAVORITES_PLAYLIST_ID}")
+                db.execSQL("UPDATE playlist SET sync_id = '${Playlist.TOP_TABS_SYNC_ID}' WHERE id = ${Playlist.TOP_TABS_PLAYLIST_ID}")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_playlist_sync_id ON playlist (sync_id)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS sync_state (" +
+                        " sync_id TEXT NOT NULL," +
+                        " last_synced_hash TEXT NOT NULL," +
+                        " PRIMARY KEY(sync_id)" +
+                        ")")
+            }
+        }
+
         // Create and pre-populate the database. See this article for more details:
         // https://medium.com/google-developers/7-pro-tips-for-room-fbadea4bfbd1#4785
         private fun buildDatabase(context: Context): AppDatabase {
@@ -290,7 +387,7 @@ abstract class AppDatabase : RoomDatabase() {
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
                         MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
                         MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
-                        MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+                        MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
                     .build()
         }
     }

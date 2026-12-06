@@ -1,8 +1,9 @@
 package com.gbros.tabslite.view.chorddisplay
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Piano
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedIconButton
@@ -26,14 +27,20 @@ fun InstrumentSelector(selectedInstrument: Instrument, onInstrumentSelected: (In
         SelectableIconButton(
             onClick = { onInstrumentSelected(Instrument.Guitar) },
             selected = selectedInstrument == Instrument.Guitar,
-            iconId = R.drawable.ic_tabslite_guitar,
+            icon = ImageVector.vectorResource(id = R.drawable.ic_tabslite_guitar),
             contentDescription = stringResource(R.string.instrument_title_guitar),
         )
         SelectableIconButton(
             onClick = { onInstrumentSelected(Instrument.Ukulele) },
             selected = selectedInstrument == Instrument.Ukulele,
-            iconId = R.drawable.ic_ukulele,
+            icon = ImageVector.vectorResource(id = R.drawable.ic_ukulele),
             contentDescription = stringResource(R.string.instrument_title_ukulele),
+        )
+        SelectableIconButton(
+            onClick = { onInstrumentSelected(Instrument.Piano) },
+            selected = selectedInstrument == Instrument.Piano,
+            icon = Icons.Filled.Piano,
+            contentDescription = stringResource(R.string.instrument_title_piano),
         )
     }
 }
@@ -42,13 +49,13 @@ fun InstrumentSelector(selectedInstrument: Instrument, onInstrumentSelected: (In
 private fun SelectableIconButton(
     onClick: () -> Unit,
     selected: Boolean,
-    @DrawableRes iconId: Int,
+    icon: ImageVector,
     contentDescription: String,
     enabled: Boolean = true,
 ) {
-    val icon = @Composable {
+    val iconContent = @Composable {
         Icon(
-            imageVector = ImageVector.vectorResource(id = iconId),
+            imageVector = icon,
             contentDescription = contentDescription
         )
     }
@@ -58,7 +65,7 @@ private fun SelectableIconButton(
             onClick = { },  // this is already selected; ignore the tap
             enabled = enabled,
             content = {
-                icon()
+                iconContent()
                 Text(
                     text = contentDescription
                 )
@@ -69,7 +76,7 @@ private fun SelectableIconButton(
         OutlinedIconButton(
             onClick = onClick,
             enabled = enabled,
-            content = icon,
+            content = iconContent,
         )
     }
 }
@@ -81,5 +88,13 @@ private fun SelectableIconButton(
 private fun InstrumentSelectorPreview() {
     AppTheme {
         InstrumentSelector(selectedInstrument = Instrument.Guitar, {})
+    }
+}
+
+@Preview
+@Composable
+private fun InstrumentSelectorPianoPreview() {
+    AppTheme {
+        InstrumentSelector(selectedInstrument = Instrument.Piano, {})
     }
 }

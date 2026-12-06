@@ -91,7 +91,9 @@ fun NavGraphBuilder.homeScreen(
     onNavigateToTab: (String) -> Unit,
     onNavigateToPlaylist: (Int) -> Unit,
     onNavigateToPlaylistEntry: (Int) -> Unit,
-    onNavigateToCreateTab: () -> Unit
+    onNavigateToCreateTab: () -> Unit,
+    onNavigateToAccount: () -> Unit,
+    onNavigateToTuner: () -> Unit
 ) {
     composable(HOME_ROUTE) {
         val db = AppDatabase.getInstance(LocalContext.current)
@@ -115,7 +117,9 @@ fun NavGraphBuilder.homeScreen(
             navigateToPlaylistById = onNavigateToPlaylist,
             navigateToTabByTabId = onNavigateToTab,
             navigateToPlaylistEntryById = onNavigateToPlaylistEntry,
-            onNavigateToCreateTab = onNavigateToCreateTab
+            onNavigateToCreateTab = onNavigateToCreateTab,
+            onNavigateToAccount = onNavigateToAccount,
+            onNavigateToTuner = onNavigateToTuner
         )
     }
 }
@@ -140,7 +144,9 @@ fun HomeScreen(
     navigateToTabByTabId: (id: String) -> Unit,
     navigateToPlaylistById: (id: Int) -> Unit,
     navigateToPlaylistEntryById: (id: Int) -> Unit,
-    onNavigateToCreateTab: () -> Unit
+    onNavigateToCreateTab: () -> Unit,
+    onNavigateToAccount: () -> Unit,
+    onNavigateToTuner: () -> Unit
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     val secondaryPagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
@@ -177,7 +183,12 @@ fun HomeScreen(
             selectedTheme = viewState.selectedAppTheme.observeAsState(ThemeSelection.System).value,
             selectedFontStyle = viewState.selectedFontStyle.observeAsState(FontStyle.Modern).value,
             selectedPageTurnerMode = viewState.selectedPageTurnerMode.observeAsState(PageTurnerMode.Autoscroll).value,
+            isPlus = viewState.isPlus.observeAsState(false).value,
             onDismissRequest = { showAboutDialog = false },
+            onNavigateToAccount = {
+                showAboutDialog = false
+                onNavigateToAccount()
+            },
             onExportPlaylistsClicked = {
                 showAboutDialog = false
 
@@ -197,6 +208,10 @@ fun HomeScreen(
             },
             onSwitchThemeMode = onThemeSelectionChange,
             onNavigateToCreateTab = onNavigateToCreateTab,
+            onNavigateToTuner = {
+                showAboutDialog = false
+                onNavigateToTuner()
+            },
             onSwitchFontStyle = onFontStyleSelectionChange,
             onSwitchPageTurnerMode = onPageTurnerModeSelectionChange
         )
@@ -408,7 +423,8 @@ private fun HomeScreenPreview() {
         playlistsSortBy = MutableLiveData(PlaylistsSortBy.Name),
         selectedAppTheme = MutableLiveData(ThemeSelection.System),
         selectedFontStyle = MutableLiveData(FontStyle.Modern),
-        selectedPageTurnerMode = MutableLiveData(PageTurnerMode.Autoscroll)
+        selectedPageTurnerMode = MutableLiveData(PageTurnerMode.Autoscroll),
+        isPlus = MutableLiveData(false)
     )
 
     val songListState = SongListViewStateForTest(
@@ -443,7 +459,9 @@ private fun HomeScreenPreview() {
             navigateToTabByTabId = {},
             navigateToPlaylistById = {},
             navigateToPlaylistEntryById = {},
-            onNavigateToCreateTab = {}
+            onNavigateToCreateTab = {},
+            onNavigateToAccount = {},
+            onNavigateToTuner = {}
         )
     }
 }
@@ -455,7 +473,8 @@ private class HomeViewStateForTest(
     override val playlistsSortBy: LiveData<PlaylistsSortBy>,
     override val selectedAppTheme: LiveData<ThemeSelection>,
     override val selectedFontStyle: LiveData<FontStyle>,
-    override val selectedPageTurnerMode: LiveData<PageTurnerMode>
+    override val selectedPageTurnerMode: LiveData<PageTurnerMode>,
+    override val isPlus: LiveData<Boolean>
 ) : IHomeViewState
 
 private class SongListViewStateForTest(

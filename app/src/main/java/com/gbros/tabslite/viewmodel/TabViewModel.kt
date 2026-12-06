@@ -16,6 +16,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
 import androidx.lifecycle.switchMap
 import com.gbros.tabslite.LoadingState
@@ -27,11 +28,14 @@ import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.chord.PianoChord
+import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.ITab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -460,9 +464,14 @@ class TabViewModel
         if (p != null) FontStyle.valueOf(p.value) else FontStyle.Modern
     }
 
-    override val pageTurnerMode: LiveData<PageTurnerMode> = dataAccess.getLivePreference(Preference.PAGE_TURNER_MODE).map { p ->
-        PageTurnerMode.fromPreferenceValue(p?.value)
-    }
+    /**
+     * What a page turner / foot pedal press does. Page turner support is a Tabs Lite Plus feature,
+     * so presses are ignored without Plus.
+     */
+    override val pageTurnerMode: LiveData<PageTurnerMode> = dataAccess.getLivePreference(Preference.PAGE_TURNER_MODE)
+        .combine(AccountManager.isPlus.asLiveData()) { p, isPlus ->
+            if (isPlus == true) PageTurnerMode.fromPreferenceValue(p?.value) else PageTurnerMode.Off
+        }
 
 
     /**
@@ -495,7 +504,7 @@ class TabViewModel
     override val pinnedChordVariations: LiveData<List<ChordVariation>> = tabContent
         .map{c -> c.chords.toList() }
         .combine(chordInstrument) { chords, instrument ->
-            if (chords != null && instrument != null) {
+            if (chords != null && instrument != null && instrument != Instrument.Piano) {
                 CoroutineScope(Dispatchers.IO).launch {
                     // anytime chords or instrument are updated, download the new chords
                     Chord.ensureAllChordsDownloaded(chords, instrument, dataAccess)
@@ -505,8 +514,13 @@ class TabViewModel
         }
         .switchMap { (chords, instrument) ->
             if (chords == null || instrument == null) null
+            else if (instrument == Instrument.Piano) MutableLiveData(emptyList())  // piano uses pinnedPianoChords
             else dataAccess.getFirstChordVariations(chords, instrument)
         }
+
+    override val pinnedPianoChords: LiveData<List<PianoChordVoicing>> = tabContent.map { c ->
+        c.chords.mapNotNull { chord -> PianoChord.voicings(chord)?.firstOrNull() }
+    }
     
     private val _state: MutableLiveData<LoadingState> = MutableLiveData(LoadingState.Loading)
     override val state: LiveData<LoadingState> = transposedContentString.combine(_state) { c, _ ->
@@ -543,8 +557,8 @@ class TabViewModel
      * A list of chord fingerings to be displayed in the chord details section
      */
     override val chordDetailsVariations: LiveData<List<ChordVariation>> = currentChordInstrumentCombo.switchMap { (chord, instrument) ->
-        if (chord == null || instrument == null) {
-            MutableLiveData(listOf())
+        if (chord == null || instrument == null || instrument == Instrument.Piano) {
+            MutableLiveData(listOf())  // piano uses chordDetailsPianoVoicings
         } else {
             CoroutineScope(Dispatchers.IO).launch {
                 // double check that the chord is downloaded
@@ -552,6 +566,13 @@ class TabViewModel
             }
             dataAccess.chordVariations(chord, instrument)
         }
+    }
+
+    /**
+     * Piano voicings for the chord in the chord details section, generated from the chord name
+     */
+    override val chordDetailsPianoVoicings: LiveData<List<PianoChordVoicing>> = currentChordToDisplay.map { chord ->
+        PianoChord.voicings(chord).orEmpty()
     }
 
     /**

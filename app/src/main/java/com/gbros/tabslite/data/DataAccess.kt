@@ -22,6 +22,8 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.Playlist.Companion.FAVORITES_PLAYLIST_ID
 import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
 import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
+import com.gbros.tabslite.data.sync.PlaylistSync
+import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDataType
 import com.gbros.tabslite.data.tab.TabSettings
@@ -108,6 +110,12 @@ interface DataAccess {
     suspend fun insert(tab: TabDataType)
 
     /**
+     * Insert any of the passed tabs that aren't already in the database, in a single transaction.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTabsIfMissing(tabs: List<TabDataType>)
+
+    /**
      * Get top 7 downloaded tabs whose id, title, or artist matches the provided query
      */
     @Query("SELECT * FROM (" +
@@ -135,8 +143,11 @@ interface DataAccess {
     @Query("UPDATE playlist SET description = :newDescription WHERE id = :playlistId")
     suspend fun updateDescription(playlistId: Int, newDescription: String)
 
+    /**
+     * Observe a playlist. Emits null if the playlist doesn't exist (e.g. after it's deleted).
+     */
     @Query("SELECT * FROM playlist WHERE id = :playlistId")
-    fun getLivePlaylist(playlistId: Int): LiveData<Playlist>
+    fun getLivePlaylist(playlistId: Int): LiveData<Playlist?>
 
     @Query("SELECT * FROM playlist WHERE id = :playlistId")
     suspend fun getPlaylist(playlistId: Int): Playlist
@@ -219,7 +230,7 @@ interface DataAccess {
     suspend fun insert(playlistId: Int, tabId: String, nextEntryId: Int?, prevEntryId: Int?, dateAdded: Long, transpose: Int)
 
     suspend fun insertToFavorites(tabId: String, transpose: Int)
-            = insert(FAVORITES_PLAYLIST_ID, tabId, null, null, System.currentTimeMillis(), transpose)
+            = appendToPlaylist(FAVORITES_PLAYLIST_ID, tabId, transpose)
 
     @Transaction
     suspend fun appendToPlaylist(playlistId: Int, tabId: String, transpose: Int) {
@@ -250,6 +261,7 @@ interface DataAccess {
     /**
      * Append the tabs in the passed list to their playlist(s). Does not respect passed ordering.
      */
+    @Transaction
     suspend fun appendAll(playlistEntries: List<IDataPlaylistEntry>) {
         for (entry in playlistEntries) {
             appendToPlaylist(entry.playlistId, entry.tabId, entry.transpose)
@@ -360,6 +372,120 @@ interface DataAccess {
 
     //#endregion
 
+    //#region playlist sync
+
+    /**
+     * Every playlist that syncs to a Tabs Lite Plus account: Favorites and user playlists, never Popular
+     */
+    @Query("SELECT * FROM playlist WHERE id != $TOP_TABS_PLAYLIST_ID")
+    suspend fun getSyncablePlaylists(): List<Playlist>
+
+    @Query("SELECT * FROM playlist WHERE sync_id = :syncId")
+    suspend fun getPlaylistBySyncId(syncId: String): Playlist?
+
+    /**
+     * Emits whenever the playlist or playlist_entry table changes (the value itself means nothing)
+     */
+    @Query("SELECT (SELECT COUNT(*) FROM playlist) + (SELECT COUNT(*) FROM playlist_entry)")
+    fun observePlaylistChanges(): Flow<Int>
+
+    @Query("UPDATE playlist_entry SET prev_entry_id = :prevEntryId, next_entry_id = :nextEntryId WHERE entry_id = :entryId")
+    suspend fun setLinks(entryId: Int, prevEntryId: Int?, nextEntryId: Int?)
+
+    /**
+     * Link the given entries into a list in this order
+     */
+    suspend fun relink(orderedEntryIds: List<Int>) {
+        orderedEntryIds.forEachIndexed { index, entryId ->
+            setLinks(entryId, orderedEntryIds.getOrNull(index - 1), orderedEntryIds.getOrNull(index + 1))
+        }
+    }
+
+    /**
+     * A playlist's entries in order. If the linked list is broken, it's relinked in place, keeping
+     * entry IDs and dates (unlike [getSortedEntriesInPlaylist], which re-adds every entry).
+     */
+    @Transaction
+    suspend fun getOrderedEntriesInPlaylist(playlistId: Int): List<DataPlaylistEntry> {
+        val allEntries = getAllEntriesInPlaylist(playlistId)
+        return try {
+            DataPlaylistEntry.sortLinkedList(allEntries)
+        } catch (ex: BrokenLinkedListException) {
+            Log.w(TAG, "Relinking broken linked list for playlist $playlistId")
+            val byId = allEntries.associateBy { it.entryId }
+            val ordered = ex.list.mapNotNull { byId[it.entryId] }.distinctBy { it.entryId }
+            relink(ordered.map { it.entryId })
+            ordered
+        }
+    }
+
+    /**
+     * Make a local playlist match synced content, creating it if it doesn't exist. Entries that are
+     * still in the playlist keep their IDs. Favorites' title and description are never changed.
+     */
+    @Transaction
+    suspend fun applySyncedPlaylist(syncId: String, dateCreated: Long, content: PlaylistSync.Content) {
+        val existing = getPlaylistBySyncId(syncId)
+        val playlistId = when {
+            syncId == PlaylistSync.FAVORITES_SYNC_ID -> FAVORITES_PLAYLIST_ID
+            existing == null -> insert(
+                Playlist(
+                    userCreated = true,
+                    title = content.title,
+                    dateCreated = dateCreated,
+                    dateModified = System.currentTimeMillis(),
+                    description = content.description,
+                    syncId = syncId,
+                )
+            ).toInt()
+            else -> {
+                if (existing.title != content.title) updateTitle(existing.playlistId, content.title)
+                if (existing.description != content.description) updateDescription(existing.playlistId, content.description)
+                existing.playlistId
+            }
+        }
+
+        val existingEntries = getOrderedEntriesInPlaylist(playlistId)
+            .map { PlaylistSync.ExistingEntry(it.entryId, it.tabId, it.transpose) }
+        val changes = PlaylistSync.planEntryChanges(existingEntries, content.entries)
+        for (entryId in changes.deleteEntryIds) deleteEntry(entryId)
+        for ((entryId, transpose) in changes.transposeUpdates) updateEntryTransposition(entryId, transpose)
+        val orderedEntryIds = changes.order.map { slot ->
+            when (slot) {
+                is PlaylistSync.EntryChanges.Slot.Keep -> slot.entryId
+                is PlaylistSync.EntryChanges.Slot.Insert -> insert(
+                    DataPlaylistEntry(playlistId, slot.entry.tabId, null, null, slot.entry.dateAdded, slot.entry.transpose)
+                ).toInt()
+            }
+        }
+        relink(orderedEntryIds)
+    }
+
+    /**
+     * Delete a playlist and its entries because it was deleted on another device. Favorites is never deleted.
+     */
+    @Transaction
+    suspend fun deleteSyncedPlaylist(syncId: String) {
+        val playlist = getPlaylistBySyncId(syncId) ?: return
+        if (playlist.playlistId == FAVORITES_PLAYLIST_ID || playlist.playlistId == TOP_TABS_PLAYLIST_ID) return
+        clearPlaylist(playlist.playlistId)
+        deletePlaylist(playlist.playlistId)
+    }
+
+    @Query("SELECT * FROM sync_state")
+    suspend fun getSyncStates(): List<SyncState>
+
+    @Upsert
+    suspend fun upsert(syncState: SyncState)
+
+    @Query("DELETE FROM sync_state WHERE sync_id = :syncId")
+    suspend fun deleteSyncState(syncId: String)
+
+    @Query("DELETE FROM sync_state")
+    suspend fun clearSyncStates()
+
+    //#endregion
+
     //#region preference table
 
     @Query("SELECT * FROM preferences WHERE name = :name")
@@ -370,6 +496,12 @@ interface DataAccess {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(pref: Preference)
+
+    /**
+     * Insert any of these preferences that aren't already set, in a single transaction
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertPreferences(prefs: List<Preference>)
 
     @Upsert
     suspend fun upsert(preference: Preference)

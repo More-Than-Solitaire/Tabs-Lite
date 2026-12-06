@@ -1,0 +1,171 @@
+package com.gbros.tabslite.audio
+
+import com.gbros.tabslite.data.tuner.Note
+import com.gbros.tabslite.data.tuner.TunerMode
+import kotlin.math.abs
+
+/**
+ * What the tuner shows for one audio frame
+ *
+ * @param hz The detected (smoothed) frequency
+ * @param targetMidi The note being tuned to
+ * @param cents How far the pitch is from [targetMidi]. Positive is sharp.
+ * @param stringIndex The index of the target string in the tuning, or null in chromatic mode
+ * @param inTune Whether the pitch has stayed close to the target long enough to count as tuned
+ */
+data class TunerReading(
+    val hz: Double,
+    val targetMidi: Int,
+    val cents: Double,
+    val stringIndex: Int?,
+    val inTune: Boolean,
+)
+
+/**
+ * Turns raw per-frame pitch detections into a steady reading: drops unclear frames, rejects
+ * one-off octave jumps with a short median filter, picks the target note or string with
+ * hysteresis so it doesn't flicker between neighbors, and smooths the cents value.
+ *
+ * Pure Kotlin with no Android dependencies, so it can be unit tested.
+ */
+class PitchTracker(
+    private val minClarity: Double = DEFAULT_MIN_CLARITY,
+    private val holdMs: Long = DEFAULT_HOLD_MS,
+    private val inTuneCents: Double = DEFAULT_IN_TUNE_CENTS,
+    private val inTuneHoldMs: Long = DEFAULT_IN_TUNE_HOLD_MS,
+) {
+    var a4Hz: Double = Note.DEFAULT_A4_HZ
+    var mode: TunerMode = TunerMode.Auto
+        set(value) {
+            if (field != value) reset()
+            field = value
+        }
+    var strings: List<Int> = emptyList()
+        set(value) {
+            if (field != value) reset()
+            field = value
+        }
+    var selectedString: Int = 0
+        set(value) {
+            if (field != value) reset()
+            field = value
+        }
+
+    private val recentMidi = ArrayDeque<Double>()
+    private var lastReading: TunerReading? = null
+    private var lastValidMs: Long? = null
+    private var currentTarget: Int? = null
+    private var currentStringIndex: Int? = null
+    private var smoothedCents: Double = 0.0
+    private var inTuneSinceMs: Long? = null
+
+    /**
+     * Forget the current note, e.g. after the tuning or mode changes
+     */
+    fun reset() {
+        recentMidi.clear()
+        lastReading = null
+        currentTarget = null
+        currentStringIndex = null
+        inTuneSinceMs = null
+    }
+
+    /**
+     * Process one frame's detection.
+     *
+     * @param result The detected pitch, or null if nothing was detected
+     * @param timeMs A monotonic timestamp for the frame
+     * @return The reading to show, or null if there's nothing to show (silence)
+     */
+    fun process(result: PitchDetector.Result?, timeMs: Long): TunerReading? {
+        if (result == null || result.clarity < minClarity) {
+            if (isStale(timeMs)) reset()
+            inTuneSinceMs = null
+            return lastReading?.copy(inTune = false)
+        }
+
+        if (isStale(timeMs)) reset()
+        lastValidMs = timeMs
+
+        recentMidi.addLast(Note.midiFromFrequency(result.hz, a4Hz))
+        while (recentMidi.size > MEDIAN_SIZE) recentMidi.removeFirst()
+        val midi = recentMidi.sorted()[recentMidi.size / 2]
+
+        val previousTarget = currentTarget
+        val stringIndex: Int?
+        val target: Int
+        when {
+            mode == TunerMode.Chromatic || strings.isEmpty() -> {
+                val kept = currentTarget
+                target = if (kept != null && currentStringIndex == null && abs(midi - kept) < NOTE_HYSTERESIS) kept else Math.round(midi).toInt()
+                stringIndex = null
+            }
+            mode == TunerMode.Manual -> {
+                stringIndex = selectedString.coerceIn(strings.indices)
+                target = strings[stringIndex]
+            }
+            else -> {
+                stringIndex = nearestString(midi)
+                target = strings[stringIndex]
+            }
+        }
+
+        val cents = (midi - target) * 100.0
+        if (target != previousTarget || stringIndex != currentStringIndex) {
+            smoothedCents = cents
+            inTuneSinceMs = null
+        } else {
+            smoothedCents += SMOOTHING * (cents - smoothedCents)
+        }
+        currentTarget = target
+        currentStringIndex = stringIndex
+
+        if (abs(smoothedCents) <= inTuneCents) {
+            if (inTuneSinceMs == null) inTuneSinceMs = timeMs
+        } else {
+            inTuneSinceMs = null
+        }
+        val inTune = inTuneSinceMs?.let { timeMs - it >= inTuneHoldMs } ?: false
+
+        val reading = TunerReading(
+            hz = Note.frequency(target + smoothedCents / 100.0, a4Hz),
+            targetMidi = target,
+            cents = smoothedCents,
+            stringIndex = stringIndex,
+            inTune = inTune,
+        )
+        lastReading = reading
+        return reading
+    }
+
+    private fun isStale(timeMs: Long): Boolean = lastValidMs.let { it == null || timeMs - it > holdMs }
+
+    /**
+     * The string closest to [midi], preferring the current string unless another is clearly closer
+     */
+    private fun nearestString(midi: Double): Int {
+        var best = 0
+        for (i in strings.indices) {
+            if (abs(midi - strings[i]) < abs(midi - strings[best])) best = i
+        }
+        val current = currentStringIndex
+        if (current != null && current in strings.indices && current != best) {
+            val currentDistance = abs(midi - strings[current])
+            val bestDistance = abs(midi - strings[best])
+            if (currentDistance - bestDistance < STRING_HYSTERESIS) return current
+        }
+        return best
+    }
+
+    companion object {
+        const val DEFAULT_MIN_CLARITY = 0.85
+        const val DEFAULT_HOLD_MS = 400L
+        const val DEFAULT_IN_TUNE_CENTS = 3.0
+        const val DEFAULT_IN_TUNE_HOLD_MS = 600L
+
+        private const val MEDIAN_SIZE = 5
+        private const val SMOOTHING = 0.35
+        private const val NOTE_HYSTERESIS = 0.6
+        private const val STRING_HYSTERESIS = 0.5
+    }
+}

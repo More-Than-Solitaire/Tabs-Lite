@@ -15,8 +15,27 @@ import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.editor.ChordLine
+import com.gbros.tabslite.data.tab.editor.EditorMode
+import com.gbros.tabslite.data.tab.editor.LineAddress
+import com.gbros.tabslite.data.tab.editor.TabDocument
+import com.gbros.tabslite.data.tab.editor.TabMarkup
+import com.gbros.tabslite.data.tab.editor.addChord
+import com.gbros.tabslite.data.tab.editor.appendBlock
+import com.gbros.tabslite.data.tab.editor.appendEmptyLine
+import com.gbros.tabslite.data.tab.editor.deleteLine
+import com.gbros.tabslite.data.tab.editor.editLineText
+import com.gbros.tabslite.data.tab.editor.emptyTablatureBlock
+import com.gbros.tabslite.data.tab.editor.insertLineAfter
+import com.gbros.tabslite.data.tab.editor.insertSectionAfter
+import com.gbros.tabslite.data.tab.editor.mergeWithPrevious
+import com.gbros.tabslite.data.tab.editor.moveChord
+import com.gbros.tabslite.data.tab.editor.removeChord
+import com.gbros.tabslite.data.tab.editor.renameChord
+import com.gbros.tabslite.data.tab.editor.splitLine
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.view.createtab.IVisualTabEditorActions
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -46,7 +65,7 @@ class CreateTabViewModel @AssistedInject constructor(
      * (Optional) Pre-fill the content field with the content of the tab with this ID.
      */
     @Assisted("startingContentTabId") private val startingContentTabId: String? = null
-) : ViewModel() {
+) : ViewModel(), IVisualTabEditorActions {
 
     //#region dependency injection factory
 
@@ -59,7 +78,32 @@ class CreateTabViewModel @AssistedInject constructor(
 
     //#region view state
 
+    /**
+     * The tab content markup. This is the source of truth: the visual editor's [document] writes back to it on every
+     * edit, and the preview and submission read from it.
+     */
     val content: MutableStateFlow<TextFieldValue> = MutableStateFlow(TextFieldValue(""))
+
+    /**
+     * Which editor the Content page shows.
+     */
+    val editorMode: MutableStateFlow<EditorMode> = MutableStateFlow(EditorMode.Visual)
+
+    /**
+     * The structured content edited by the visual editor. Re-parsed from [content] when switching to the visual
+     * editor and when prefilled content loads.
+     */
+    val document: MutableStateFlow<TabDocument> = MutableStateFlow(TabDocument.empty())
+
+    /**
+     * Chord names already used in this tab, offered first in the chord picker.
+     */
+    val usedChords: StateFlow<List<String>> = document.map { it.usedChords }.stateIn(
+        scope = viewModelScope,
+        started = kotlinx.coroutines.flow.SharingStarted.Eagerly,
+        initialValue = emptyList()
+    )
+
     val annotatedContent: StateFlow<List<TabContentBlock>> = content.map { textFieldValue ->
         TabContent(urlHandler = {}, content = textFieldValue.text).contentBlocks
     }.stateIn(
@@ -123,6 +167,43 @@ class CreateTabViewModel @AssistedInject constructor(
         val newSelectionStart = selection.start + textToInsert.length
         val newContent = TextFieldValue(newText, selection = TextRange(newSelectionStart))
         content.value = newContent
+    }
+
+    fun editorModeUpdated(mode: EditorMode) {
+        if (mode == EditorMode.Visual && editorMode.value != EditorMode.Visual) {
+            document.value = TabMarkup.parse(content.value.text)
+        }
+        editorMode.value = mode
+    }
+
+    override fun addChord(address: LineAddress, offset: Int, name: String) = editDocument { it.addChord(address, offset, name) }
+
+    override fun renameChord(address: LineAddress, chordIndex: Int, name: String) = editDocument { it.renameChord(address, chordIndex, name) }
+
+    override fun moveChord(address: LineAddress, chordIndex: Int, delta: Int) = editDocument { it.moveChord(address, chordIndex, delta) }
+
+    override fun removeChord(address: LineAddress, chordIndex: Int) = editDocument { it.removeChord(address, chordIndex) }
+
+    override fun lineTextUpdated(address: LineAddress, text: String) = editDocument { it.editLineText(address, text) }
+
+    override fun splitLine(address: LineAddress, offset: Int) = editDocument { it.splitLine(address, offset) }
+
+    override fun mergeLineWithPrevious(address: LineAddress) = editDocument { it.mergeWithPrevious(address) }
+
+    override fun insertLineAfter(address: LineAddress) = editDocument { it.insertLineAfter(address, ChordLine("")) }
+
+    override fun deleteLine(address: LineAddress) = editDocument { it.deleteLine(address) }
+
+    override fun insertSectionAfter(address: LineAddress, sectionName: String) = editDocument { it.insertSectionAfter(address, sectionName) }
+
+    override fun appendLine() = editDocument { it.appendEmptyLine() }
+
+    override fun appendTablature() = editDocument { it.appendBlock(emptyTablatureBlock()) }
+
+    private fun editDocument(edit: (TabDocument) -> TabDocument) {
+        val newDocument = edit(document.value)
+        document.value = newDocument
+        content.value = TextFieldValue(TabMarkup.serialize(newDocument))
     }
 
     //#endregion
@@ -203,6 +284,7 @@ class CreateTabViewModel @AssistedInject constructor(
             CoroutineScope(Dispatchers.IO).async {
                 val tabContent = dataAccess.getTabInstance(startingContentTabId)
                 content.value = TextFieldValue(tabContent.content)
+                document.value = TabMarkup.parse(tabContent.content)
                 capo.value = tabContent.capo
                 tuning.value = TabTuning.fromString(tabContent.tuning)
                 Log.d(TAG, "prefilled tab content: ${tabContent.content}")

@@ -76,5 +76,43 @@ data class Preference(
          */
         const val PAGE_TURNER_MODE: String = "PAGE_TURNER_MODE"
 
+        /**
+         * The email address a passwordless sign-in link was last sent to, so the link can finish
+         * signing in when it opens the app. Empty when no sign-in is pending.
+         */
+        const val PENDING_SIGN_IN_EMAIL: String = "PENDING_SIGN_IN_EMAIL"
+
+        /**
+         * The uid of the account playlists were last synced with. When a different account signs
+         * in, the sync state is reset so this device merges with that account instead of treating
+         * playlists missing from it as deleted.
+         */
+        const val SYNC_ACCOUNT_UID: String = "SYNC_ACCOUNT_UID"
+
+        /**
+         * The id of the tuning selected in the tuner (see [com.gbros.tabslite.data.tuner.TuningPresets])
+         */
+        const val TUNER_TUNING_ID: String = "TUNER_TUNING_ID"
+
+        /**
+         * The [com.gbros.tabslite.data.tuner.TunerMode] the tuner was last used in
+         */
+        const val TUNER_MODE: String = "TUNER_MODE"
+
+        /**
+         * The tuner's reference pitch for A4 in Hz (a Plus feature; 440 by default)
+         */
+        const val TUNER_A4: String = "TUNER_A4"
+
+        /**
+         * Whether the tuner vibrates when a string reaches the right pitch
+         */
+        const val TUNER_HAPTICS: String = "TUNER_HAPTICS"
+
+        /**
+         * The user's custom tunings, as a JSON list of [com.gbros.tabslite.data.tuner.StoredCustomTuning]
+         */
+        const val TUNER_CUSTOM_TUNINGS: String = "TUNER_CUSTOM_TUNINGS"
+
     }
 }

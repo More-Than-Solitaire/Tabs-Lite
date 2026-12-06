@@ -1,9 +1,13 @@
 package com.gbros.tabslite
 
+import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.os.Bundle
 import android.util.Log
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,6 +17,7 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.asFlow
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.map
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
@@ -23,9 +28,12 @@ import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.AccountManager
+import com.gbros.tabslite.utilities.PlaylistSyncManager
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.view.homescreen.StorageFullScreen
 import com.gbros.tabslite.view.playlists.PlaylistsSortBy
 import com.gbros.tabslite.view.songlist.SortBy
 import dagger.hilt.android.AndroidEntryPoint
@@ -48,8 +56,24 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()  // enabled by default on Android 15+ (API 35+), but this is for lower Android versions
 
-        val dataAccess = AppDatabase.getInstance(applicationContext).dataAccess()
-        launchInitialFetchAndSetupJobs(dataAccess)
+        // With no free storage the database can't even be opened (SQLite needs to create its -shm
+        // file), and every screen depends on it, so explain the problem instead of crashing
+        if (filesDir.usableSpace < MIN_FREE_STORAGE_BYTES) {
+            Log.w(TAG, "Device storage is full (${filesDir.usableSpace} bytes free). Not opening the database.")
+            setContent {
+                AppTheme {
+                    StorageFullScreen(onTryAgain = ::recreate)
+                }
+            }
+            return
+        }
+
+        val database = AppDatabase.getInstance(applicationContext)
+        val dataAccess = database.dataAccess()
+        AccountManager.init(applicationContext)
+        PlaylistSyncManager.start(dataAccess)
+        launchInitialFetchAndSetupJobs(database)
+        handleEmailSignInLink(intent, dataAccess)
         val darkModePref = dataAccess.getLivePreference(Preference.APP_THEME).map { themePref ->
             return@map ThemeSelection.valueOf(themePref?.value ?: ThemeSelection.System.name)
         }
@@ -77,33 +101,73 @@ class HomeActivity : ComponentActivity() {
         rootLayout.requestFocus()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // the storage full screen is showing and the database can't be opened. Keep the link so
+        // onCreate handles it once there's space and the user taps Try again (which recreates).
+        if (filesDir.usableSpace < MIN_FREE_STORAGE_BYTES) {
+            setIntent(intent)
+            return
+        }
+        handleEmailSignInLink(intent, AppDatabase.getInstance(applicationContext).dataAccess())
+    }
+
+    /**
+     * Finish signing in if this activity was opened by an emailed sign-in link
+     */
+    private fun handleEmailSignInLink(intent: Intent?, dataAccess: DataAccess) {
+        val link = intent?.data?.toString()
+        if (!AccountManager.isEmailSignInLink(link)) return
+
+        lifecycleScope.launch {
+            val message = when (val result = AccountManager.completeEmailSignIn(dataAccess, link!!)) {
+                AccountManager.EmailLinkResult.SignedIn -> getString(R.string.account_email_sign_in_succeeded)
+                // the navigation graph opens the account screen, which asks for the address
+                AccountManager.EmailLinkResult.NeedsEmail -> return@launch
+                is AccountManager.EmailLinkResult.Failed -> getString(R.string.account_email_sign_in_failed, result.message)
+            }
+            Toast.makeText(this@HomeActivity, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
     /**
      * Launch the startup jobs for TabsLite, including pre-loading top tabs, ensuring preferences
      * are created, and loading any tabs that the user favorited or added to a playlist, but weren't
      * downloaded successfully at the time
      */
-    private fun launchInitialFetchAndSetupJobs(dataAccess: DataAccess) {
+    private fun launchInitialFetchAndSetupJobs(database: AppDatabase) {
+        val dataAccess = database.dataAccess()
         CoroutineScope(Dispatchers.IO).launch {
-            fetchTopTabs(dataAccess)
+            fetchTopTabs(database)
+        }
+
+        // these writes are the first database access on startup, so they're where a full or failing
+        // disk shows up. Log instead of crashing; the rows are re-inserted on every launch anyway
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                initializeUserPreferences(dataAccess)
+            } catch (ex: SQLiteException) {
+                Log.e(TAG, "Couldn't initialize user preferences: ${ex.message}", ex)
+            }
         }
 
         CoroutineScope(Dispatchers.IO).launch {
-            initializeUserPreferences(dataAccess)
+            try {
+                initializeDefaultPlaylists(dataAccess)
+            } catch (ex: SQLiteException) {
+                Log.e(TAG, "Couldn't initialize default playlists: ${ex.message}", ex)
+            }
         }
 
-        CoroutineScope(Dispatchers.IO).launch {
-            initializeDefaultPlaylists(dataAccess)
-        }
-
-        launchAndObserveEmptyTabs(dataAccess)
+        launchAndObserveEmptyTabs(database)
     }
 
     /**
      * fetch the most popular tabs
      */
-    private suspend fun fetchTopTabs(dataAccess: DataAccess) {
+    private suspend fun fetchTopTabs(database: AppDatabase) {
         try {
-            BackendConnection.fetchTopTabs(dataAccess)
+            BackendConnection.fetchTopTabs(database)
             Log.i(TAG, "Initial top tabs fetched successfully.")
         } catch (ex: BackendConnection.NoInternetException) {
             Log.i(TAG, "Initial top tabs fetch failed due to no internet connection.", ex)
@@ -116,16 +180,19 @@ class HomeActivity : ComponentActivity() {
      * set default preferences if they aren't already set
      */
     private suspend fun initializeUserPreferences(dataAccess: DataAccess) {
-        dataAccess.insert(Preference(Preference.FAVORITES_SORT, SortBy.DateAdded.name))
-        dataAccess.insert(Preference(Preference.POPULAR_SORT, SortBy.Popularity.name))
-        dataAccess.insert(Preference(Preference.PLAYLIST_SORT, PlaylistsSortBy.Name.name))
-        dataAccess.insert(Preference(Preference.AUTOSCROLL_DELAY, .5f.toString()))
-        dataAccess.insert(Preference(Preference.INSTRUMENT, Instrument.Guitar.name))
-        dataAccess.insert(Preference(Preference.USE_FLATS, false.toString()))
-        dataAccess.insert(Preference(Preference.APP_THEME, ThemeSelection.System.name))
-        dataAccess.insert(Preference(Preference.PIN_CHORDS, false.toString()))
-        dataAccess.insert(Preference(Preference.FONT_STYLE, FontStyle.Modern.name))
-        dataAccess.insert(Preference(Preference.PAGE_TURNER_MODE, PageTurnerMode.Autoscroll.name))
+        // one batched insert rather than a transaction per preference
+        dataAccess.insertPreferences(listOf(
+            Preference(Preference.FAVORITES_SORT, SortBy.DateAdded.name),
+            Preference(Preference.POPULAR_SORT, SortBy.Popularity.name),
+            Preference(Preference.PLAYLIST_SORT, PlaylistsSortBy.Name.name),
+            Preference(Preference.AUTOSCROLL_DELAY, .5f.toString()),
+            Preference(Preference.INSTRUMENT, Instrument.Guitar.name),
+            Preference(Preference.USE_FLATS, false.toString()),
+            Preference(Preference.APP_THEME, ThemeSelection.System.name),
+            Preference(Preference.PIN_CHORDS, false.toString()),
+            Preference(Preference.FONT_STYLE, FontStyle.Modern.name),
+            Preference(Preference.PAGE_TURNER_MODE, PageTurnerMode.Autoscroll.name),
+        ))
     }
 
     /**
@@ -156,11 +223,11 @@ class HomeActivity : ComponentActivity() {
      * within a coroutine Flow to handle lifecycle and prevent redundant fetches.
      */
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-    private fun launchAndObserveEmptyTabs(dataAccess: DataAccess): Job {
+    private fun launchAndObserveEmptyTabs(database: AppDatabase): Job {
         val scope = CoroutineScope(Dispatchers.IO)
         val currentlyFetching = Collections.synchronizedSet(mutableSetOf<String>())
 
-        return dataAccess.getEmptyPlaylistTabIdsLive().asFlow()
+        return database.dataAccess().getEmptyPlaylistTabIdsLive().asFlow()
             .distinctUntilChanged()
             .debounce(500) // Debounce to batch incoming changes
             .filter { it.isNotEmpty() }
@@ -177,7 +244,8 @@ class HomeActivity : ComponentActivity() {
                         scope.launch {
                             try {
                                 Log.i(TAG, "Fetching batch of ${batch.size} empty tabs.")
-                                BackendConnection.fetchTabsFromInternet(batch, dataAccess)
+                                // one statement per batch, rather than Room's per-tab upsert
+                                database.upsertTabs(BackendConnection.downloadTabs(batch))
                             } catch (ex: BackendConnection.NoInternetException) {
                                 Log.i(TAG, "Empty tab fetch failed: no internet. Will retry later.", ex)
                             } catch (ex: Exception) {
@@ -191,6 +259,13 @@ class HomeActivity : ComponentActivity() {
                 }
             }
             .launchIn(scope)
+    }
+
+    companion object {
+        /**
+         * Below this much free space, the database can't reliably be opened
+         */
+        private const val MIN_FREE_STORAGE_BYTES = 1024L * 1024L
     }
 }
 
