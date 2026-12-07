@@ -9,7 +9,7 @@ export const FEATURES: { icon: string; title: string; text: string; href?: strin
   { icon: 'M16 13h-3V3h-2v10H8l4 4 4-4zM4 19v2h16v-2H4z', title: 'Hands-free', text: 'Autoscroll at your own speed and make the text as big as you need it.' },
   { icon: 'M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z', title: 'Favorites and playlists', text: 'Save songs and build setlists with each song in the key you play it in.', href: '/playlists', link: 'Your playlists' },
   { icon: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z', title: 'Tuner', text: 'Tune guitar, bass, ukulele and more with your microphone, or play a reference tone.', href: '/tuner', link: 'Open the tuner' },
-  { icon: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z', title: 'Tabs Lite Plus', text: 'Sync favorites and playlists with the Android app, share playlists with a link, and use a page-turner pedal.', href: '/account', link: 'Learn more' },
+  { icon: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z', title: 'Tabs Lite Pro', text: 'Sync favorites and playlists with the Android app, share playlists with a link, and use a page-turner pedal.', href: '/account', link: 'Learn more' },
 ];
 
 /** What Tabs Lite does, who runs it, and where to get the app (`/about`). */

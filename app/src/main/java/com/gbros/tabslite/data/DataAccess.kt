@@ -383,7 +383,7 @@ interface DataAccess {
     //#region playlist sync
 
     /**
-     * Every playlist that syncs to a Tabs Lite Plus account: Favorites and user playlists, never Popular
+     * Every playlist that syncs to a Tabs Lite Pro account: Favorites and user playlists, never Popular
      */
     @Query("SELECT * FROM playlist WHERE id != $TOP_TABS_PLAYLIST_ID")
     suspend fun getSyncablePlaylists(): List<Playlist>

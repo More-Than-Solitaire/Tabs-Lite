@@ -198,7 +198,7 @@ function EntryRow({
   );
 }
 
-/** Shares a playlist with a link, like the app: Plus only, and the link follows later edits. */
+/** Shares a playlist with a link, like the app: Pro only, and the link follows later edits. */
 function ShareButton({ playlistId, title }: { playlistId: string; title: string }) {
   const account = useAccount();
   const link = useShareLink(playlistId);
@@ -241,14 +241,14 @@ function ShareButton({ playlistId, title }: { playlistId: string; title: string 
 
   return (
     <>
-      <button type="button" onClick={onClick} title={account.isPlus ? undefined : 'Sharing playlists is part of Tabs Lite Plus'}>
+      <button type="button" onClick={onClick} title={account.isPlus ? undefined : 'Sharing playlists is part of Tabs Lite Pro'}>
         Share
       </button>
       {open && (
         <Modal title="Shared playlist" onClose={() => setOpen(false)}>
           {link ? (
             <>
-              <p>Anyone with this link and Tabs Lite Plus can view this playlist and save a copy. The link shows your latest changes.</p>
+              <p>Anyone with this link and Tabs Lite Pro can view this playlist and save a copy. The link shows your latest changes.</p>
               <p>
                 <input class="share-link" type="text" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Link" />
               </p>

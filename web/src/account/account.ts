@@ -5,7 +5,7 @@ import { app, db, useEmulators } from '../firebase';
 
 /**
  * Tabs Lite accounts on the web, mirroring the app's AccountManager: Firebase sign-in (Google or an
- * emailed link), the account's Plus entitlement (`entitlements/{uid}`, written only by the backend)
+ * emailed link), the account's Pro entitlement (`entitlements/{uid}`, written only by the backend)
  * and account deletion. Firebase Auth is loaded on demand so pages don't pay for it until someone
  * has signed in on this browser.
  */
@@ -104,7 +104,7 @@ async function onUser(user: User | null) {
   await refreshEntitlement();
 }
 
-/** Reloads the Plus entitlement, e.g. after a purchase or when the page regains focus. */
+/** Reloads the Pro entitlement, e.g. after a purchase or when the page regains focus. */
 export async function refreshEntitlement(): Promise<void> {
   const uid = state.user?.uid;
   if (!uid) return;
@@ -114,7 +114,7 @@ export async function refreshEntitlement(): Promise<void> {
     const entitlement = snapshot.exists() ? parseEntitlement(snapshot.data()) : null;
     setState({ entitlement, isPlus: isCurrent(entitlement) });
   } catch (e) {
-    console.warn("Couldn't load the Plus entitlement", e);
+    console.warn("Couldn't load the Pro entitlement", e);
   }
 }
 

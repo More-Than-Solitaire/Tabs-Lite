@@ -365,7 +365,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         private val MIGRATION_17_18 = object : Migration(17, 18) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                // playlist sync for Tabs Lite Plus: an ID that's the same on every device, plus the
+                // playlist sync for Tabs Lite Pro: an ID that's the same on every device, plus the
                 // hash each playlist had when it was last in sync with the account
                 db.execSQL("ALTER TABLE playlist ADD COLUMN sync_id TEXT NOT NULL DEFAULT ''")
                 db.execSQL("UPDATE playlist SET sync_id = lower(hex(randomblob(16)))")

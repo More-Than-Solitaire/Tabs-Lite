@@ -50,7 +50,7 @@ object TuningPresets {
         // Tenor banjo
         Tuning("tenor_banjo_standard", TunerInstrument.TenorBanjo, listOf(48, 55, 62, 69), isPlus = false, nameRes = R.string.tuner_tuning_standard),
 
-        // Plus instruments
+        // Pro instruments
         Tuning("mandolin_standard", TunerInstrument.Mandolin, listOf(55, 62, 69, 76), isPlus = true, nameRes = R.string.tuner_tuning_standard),
         Tuning("violin_standard", TunerInstrument.Violin, listOf(55, 62, 69, 76), isPlus = true, nameRes = R.string.tuner_tuning_standard),
         Tuning("viola_standard", TunerInstrument.Viola, listOf(48, 55, 62, 69), isPlus = true, nameRes = R.string.tuner_tuning_standard),
@@ -65,8 +65,8 @@ object TuningPresets {
     fun byId(id: String?): Tuning? = all.firstOrNull { it.id == id }
 
     /**
-     * The tuning to use when [selected] needs Plus but the user doesn't have it: the standard
-     * tuning for the same instrument, or 6-string guitar standard if the instrument needs Plus
+     * The tuning to use when [selected] needs Pro but the user doesn't have it: the standard
+     * tuning for the same instrument, or 6-string guitar standard if the instrument needs Pro
      */
     fun freeFallback(selected: Tuning): Tuning {
         if (selected.instrument.isPlus) return GUITAR_STANDARD

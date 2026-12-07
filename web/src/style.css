@@ -762,6 +762,36 @@ button.primary,
   color: var(--muted);
 }
 
+/* Marks a Tabs Lite Pro feature (components/ProBadge.tsx) */
+.pro-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.1em 0.55em;
+  border-radius: 0.5em;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.pro-badge.unlocked {
+  border-color: transparent;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.pro-badge svg {
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+}
+
 /* Forms */
 
 .stack {

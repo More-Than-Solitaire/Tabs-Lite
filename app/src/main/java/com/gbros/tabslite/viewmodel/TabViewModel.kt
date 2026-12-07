@@ -480,8 +480,8 @@ class TabViewModel
     override val fontStylePreference: LiveData<FontStyle> = settings.observe { it.fontStyle }.asLiveData()
 
     /**
-     * What a page turner / foot pedal press does. Page turner support is a Tabs Lite Plus feature,
-     * so presses are ignored without Plus.
+     * What a page turner / foot pedal press does. Page turner support is a Tabs Lite Pro feature,
+     * so presses are ignored without Pro.
      */
     override val pageTurnerMode: LiveData<PageTurnerMode> = settings.observe { it.pageTurnerMode }.asLiveData()
         .combine(AccountManager.isPlus.asLiveData()) { mode, isPlus ->

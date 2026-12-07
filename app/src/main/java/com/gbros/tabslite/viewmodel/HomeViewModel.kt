@@ -102,7 +102,7 @@ class HomeViewModel
     override val selectedPageTurnerMode: LiveData<PageTurnerMode> = settings.observe { it.pageTurnerMode }.asLiveData()
 
     /**
-     * Whether the signed in account has Tabs Lite Plus
+     * Whether the signed in account has Tabs Lite Pro
      */
     override val isPlus: LiveData<Boolean> = AccountManager.isPlus.asLiveData()
 

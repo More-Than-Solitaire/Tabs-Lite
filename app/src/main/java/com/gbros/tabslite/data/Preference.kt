@@ -100,7 +100,7 @@ data class Preference(
         const val TUNER_MODE: String = "TUNER_MODE"
 
         /**
-         * The tuner's reference pitch for A4 in Hz (a Plus feature; 440 by default)
+         * The tuner's reference pitch for A4 in Hz (a Pro feature; 440 by default)
          */
         const val TUNER_A4: String = "TUNER_A4"
 

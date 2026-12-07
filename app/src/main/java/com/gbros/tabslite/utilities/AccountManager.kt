@@ -35,12 +35,12 @@ import java.security.MessageDigest
 import java.util.Date
 
 /**
- * Tabs Lite Plus accounts: Firebase sign-in, the account's Plus entitlement, and linking a Play
+ * Tabs Lite Pro accounts: Firebase sign-in, the account's Pro entitlement, and linking a Play
  * purchase to the account.
  *
- * Anyone can sign in for free; Plus only gates features. The backend writes `entitlements/{uid}`
+ * Anyone can sign in for free; Pro only gates features. The backend writes `entitlements/{uid}`
  * after verifying a purchase (`linkPlayPurchase` for Play; other stores later), and [isPlus] is the
- * gate every Plus feature checks. When a subscription ends the account stays, it just loses Plus.
+ * gate every Pro feature checks. When a subscription ends the account stays, it just loses Pro.
  */
 object AccountManager {
     /**
@@ -64,13 +64,13 @@ object AccountManager {
     private val attemptedPurchaseTokens = mutableSetOf<String>()
 
     /**
-     * The Plus entitlement stored by the backend for the signed in account
+     * The Pro entitlement stored by the backend for the signed in account
      */
     data class Entitlement(
         val active: Boolean,
         val expiresAt: Date?,
         /**
-         * Whether Plus was granted manually with no end date (`sources.manual.unlimited` on the backend)
+         * Whether Pro was granted manually with no end date (`sources.manual.unlimited` on the backend)
          */
         val hasNoEndDate: Boolean = false,
         /**
@@ -79,7 +79,7 @@ object AccountManager {
         val hasPlaySubscription: Boolean = false,
     ) {
         /**
-         * Whether this entitlement grants Plus right now
+         * Whether this entitlement grants Pro right now
          */
         val isCurrent: Boolean get() = active && (expiresAt?.after(Date()) ?: false)
     }
@@ -114,14 +114,14 @@ object AccountManager {
     private val _entitlement = MutableStateFlow<Entitlement?>(null)
 
     /**
-     * The signed in account's Plus entitlement, or null if there's none or nobody is signed in
+     * The signed in account's Pro entitlement, or null if there's none or nobody is signed in
      */
     val entitlement: StateFlow<Entitlement?> = _entitlement.asStateFlow()
 
     private val _isPlus = MutableStateFlow(false)
 
     /**
-     * Whether the signed in account has an active Tabs Lite Plus subscription. Gate Plus features on
+     * Whether the signed in account has an active Tabs Lite Pro subscription. Gate Pro features on
      * this.
      */
     val isPlus: StateFlow<Boolean> = _isPlus.asStateFlow()
@@ -157,7 +157,7 @@ object AccountManager {
         }
 
         // link this device's purchase to the account whenever both exist and the account doesn't
-        // have Plus yet. This covers buying before signing in, signing in later, and app restarts.
+        // have Pro yet. This covers buying before signing in, signing in later, and app restarts.
         scope.launch {
             combine(currentUser, BillingManager.purchase, isPlus, entitlementLoaded) { user, purchase, plus, loaded ->
                 if (user != null && purchase != null && !plus && loaded) purchase else null
@@ -179,11 +179,11 @@ object AccountManager {
         entitlementLoaded.value = false
         if (user == null) return
 
-        // Firestore caches this document, so Plus keeps working offline
+        // Firestore caches this document, so Pro keeps working offline
         entitlementListener = Firebase.firestore.collection("entitlements").document(user.uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.w(TAG, "Couldn't load the Plus entitlement", error)
+                    Log.w(TAG, "Couldn't load the Pro entitlement", error)
                     entitlementLoaded.value = true
                     return@addSnapshotListener
                 }
@@ -347,7 +347,7 @@ object AccountManager {
     }
 
     /**
-     * Ask the backend to verify this device's Play purchase and grant Plus to the signed in account
+     * Ask the backend to verify this device's Play purchase and grant Pro to the signed in account
      */
     private suspend fun linkPlayPurchase(purchaseToken: String) {
         _linkState.value = LinkState.Linking

@@ -16,7 +16,7 @@ import { PlusPurchase } from './components/PlusPurchase';
 const SUPPORT_EMAIL = 'support@tabslite.com';
 const PLAY_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions?package=com.gbros.tabslite';
 
-/** Tabs Lite Plus: signing in, the subscription, and managing the account (the app's Account screen). */
+/** Tabs Lite Pro: signing in, the subscription, and managing the account (the app's Account screen). */
 export function AccountPage() {
   const account = useAccount(true);
   useEffect(() => {
@@ -31,7 +31,7 @@ export function AccountPage() {
 export function PlusBenefits() {
   return (
     <div class="card">
-      <h2>Tabs Lite Plus</h2>
+      <h2>Tabs Lite Pro</h2>
       <ul class="benefits">
         <li>Favorites and playlists synced across your devices</li>
         <li>Share playlists with a link</li>
@@ -65,7 +65,7 @@ function SignedOut() {
     <>
       <h1>Account</h1>
       <PlusBenefits />
-      <p>Sign in with a free Tabs Lite account to subscribe, or to use a Plus subscription you already have.</p>
+      <p>Sign in with a free Tabs Lite account to subscribe, or to use a Pro subscription you already have.</p>
       {error && <p class="status error">{error}</p>}
       <div class="stack sign-in-options">
         <button type="button" class="primary" disabled={busy} onClick={() => run(signInWithGoogle)}>
@@ -103,12 +103,12 @@ function SignedIn({ account }: { account: AccountState }) {
   const [error, setError] = useState('');
   const e = account.entitlement;
 
-  let status = "This account doesn't have an active Plus subscription.";
+  let status = "This account doesn't have an active Pro subscription.";
   if (account.isPlus && e) {
-    status = e.hasNoEndDate ? 'Plus is active with no end date.' : `Plus is active until ${e.expiresAt?.toLocaleDateString()}.`;
+    status = e.hasNoEndDate ? 'Pro is active with no end date.' : `Pro is active until ${e.expiresAt?.toLocaleDateString()}.`;
   }
 
-  const supportHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('[Plus] Tabs Lite support')}&body=${encodeURIComponent(
+  const supportHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('[Pro] Tabs Lite support')}&body=${encodeURIComponent(
     `\n\n---\nAccount: ${account.user?.uid}\nSent from tabslite web`,
   )}`;
 
@@ -117,7 +117,7 @@ function SignedIn({ account }: { account: AccountState }) {
       <h1>Account</h1>
       <p>Signed in as {account.user?.email ?? account.user?.displayName}</p>
       <div class="card">
-        <h2>Tabs Lite Plus</h2>
+        <h2>Tabs Lite Pro</h2>
         <p>{status}</p>
         {account.isPlus && <SyncStatusLine />}
         {account.isPlus && (

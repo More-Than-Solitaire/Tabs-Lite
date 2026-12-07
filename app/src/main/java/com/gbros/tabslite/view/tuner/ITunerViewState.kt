@@ -18,7 +18,7 @@ interface ITunerViewState {
     val trail: LiveData<List<Float?>>
 
     /**
-     * The tuning in use. Falls back to a free tuning if the saved one needs Plus and the user
+     * The tuning in use. Falls back to a free tuning if the saved one needs Pro and the user
      * doesn't have it.
      */
     val tuning: LiveData<Tuning>
