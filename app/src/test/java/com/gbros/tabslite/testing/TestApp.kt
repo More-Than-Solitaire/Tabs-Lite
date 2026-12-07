@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.viewmodel.HomeViewModel
 import com.gbros.tabslite.viewmodel.SearchViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
@@ -71,6 +72,7 @@ class TestApp : TestRule {
 
     private lateinit var database: AppDatabase
     private val dataAccess: DataAccess get() = database.dataAccess()
+    private lateinit var tabs: TabRepository
 
     private val viewModels = ViewModelStore()
     private val openScreens = mutableListOf<OpenScreen>()
@@ -114,7 +116,7 @@ class TestApp : TestRule {
      * Open the home screen (Favorites, Popular, playlists)
      */
     fun newHome(): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(dataAccess = dataAccess, backend = backend, ioDispatcher = dispatcher))
+        val viewModel = keep(HomeViewModel(dataAccess = dataAccess, tabs = tabs, ioDispatcher = dispatcher))
         return TestHomeScreen(viewModel).also(::open)
     }
 
@@ -123,7 +125,7 @@ class TestApp : TestRule {
      */
     fun newSearch(query: String): TestSearchScreen {
         val viewModel = keep(
-            SearchViewModel(query = query, artistId = null, allowPending = false, dataAccess = dataAccess, backend = backend, ioDispatcher = dispatcher)
+            SearchViewModel(query = query, artistId = null, allowPending = false, tabs = tabs, ioDispatcher = dispatcher)
         )
         return TestSearchScreen(viewModel).also(::open)
     }
@@ -145,7 +147,7 @@ class TestApp : TestRule {
                 entryId = entryId,
                 defaultFontSize = DEFAULT_FONT_SIZE_SP,
                 dataAccess = dataAccess,
-                backend = backend,
+                tabs = tabs,
                 urlHandler = object : UriHandler {
                     override fun openUri(uri: String) {
                         openedLinks.add(uri)
@@ -207,6 +209,7 @@ class TestApp : TestRule {
             .setQueryExecutor(inline)
             .setTransactionExecutor(inline)
             .build()
+        tabs = TabRepository(dataAccess, backend)
 
         // what the app inserts on first launch
         TestScope(dispatcher).launch { DefaultData.insert(dataAccess) }

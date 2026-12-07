@@ -68,7 +68,7 @@ class TabViewModel
     @Assisted private val entryId: Int? = null,
     @Assisted private val defaultFontSize: Float,
     @Assisted private val dataAccess: DataAccess,
-    @Assisted private val backend: TabsBackend,
+    @Assisted private val tabs: TabRepository,
     @Assisted private val urlHandler: UriHandler,
     @Assisted private val onNavigateToPlaylistEntry: (Int) -> Unit,
     @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -78,7 +78,7 @@ class TabViewModel
 
     @AssistedFactory
     interface TabViewModelFactory {
-        fun create(tabId: String? = null, entryId: Int? = null, defaultFontSize: Float, dataAccess: DataAccess, backend: TabsBackend, urlHandler: UriHandler, navigateToPlaylistEntryById: (Int) -> Unit, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TabViewModel
+        fun create(tabId: String? = null, entryId: Int? = null, defaultFontSize: Float, dataAccess: DataAccess, tabs: TabRepository, urlHandler: UriHandler, navigateToPlaylistEntryById: (Int) -> Unit, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TabViewModel
     }
 
     //#endregion
@@ -215,7 +215,7 @@ class TabViewModel
             }
 
             if (tabId != null) {
-                tabRepository.load(tabId, forceDownload = forceReload)
+                tabs.load(tabId, forceDownload = forceReload)
             }
         }
         reloadJob.invokeOnCompletion { ex ->
@@ -390,8 +390,6 @@ class TabViewModel
 
     //#region private data
 
-    private val tabRepository = TabRepository(dataAccess, backend)
-
     /**
      * The playlist entry this tab was opened from, with its tab; null if it wasn't opened from a playlist
      */
@@ -526,7 +524,7 @@ class TabViewModel
             if (chords != null && instrument != null && instrument != Instrument.Piano) {
                 CoroutineScope(ioDispatcher).launch {
                     // anytime chords or instrument are updated, download the new chords
-                    Chord.ensureAllChordsDownloaded(chords, instrument, dataAccess, backend)
+                    tabs.downloadChords(chords, instrument)
                 }
             }
             Pair(chords, instrument)
@@ -581,7 +579,7 @@ class TabViewModel
         } else {
             CoroutineScope(ioDispatcher).launch {
                 // double check that the chord is downloaded
-                Chord.getChord(chord, instrument, dataAccess, backend)
+                tabs.downloadChords(listOf(chord), instrument)
             }
             dataAccess.chordVariations(chord, instrument)
         }

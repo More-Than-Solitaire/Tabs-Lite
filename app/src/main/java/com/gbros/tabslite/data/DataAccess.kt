@@ -516,16 +516,11 @@ interface DataAccess {
     suspend fun upsert(searchSuggestions: SearchSuggestions)
 
     /**
-     * Gets raw search suggestion data from the database. Note that the query string must be 5
-     * characters or fewer - no search suggestions. You should probably use [getSearchSuggestions]
-     * unless you specifically need this function
+     * The suggestions stored for a query's first 5 characters. Read them through
+     * [TabRepository.searchSuggestions], which filters them to the whole query.
      */
     @Query("SELECT * FROM search_suggestions WHERE `query` = :query")
     fun getRawSearchSuggestions(query: String): LiveData<SearchSuggestions?>
-
-    fun getSearchSuggestions(query: String): LiveData<List<String>> = getRawSearchSuggestions(query.take(5)).map { s ->
-        s?.suggestedSearches?.filter { suggestion -> suggestion.contains(other = query, ignoreCase = true) } ?: listOf()
-    }
 
     //#endregion
 }

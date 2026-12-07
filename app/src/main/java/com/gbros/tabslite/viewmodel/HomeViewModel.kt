@@ -40,7 +40,7 @@ import kotlinx.serialization.json.Json
 class HomeViewModel
 @AssistedInject constructor(
     @Assisted private val dataAccess: DataAccess,
-    @Assisted private val backend: TabsBackend,
+    @Assisted private val tabs: TabRepository,
     @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), IHomeViewState {
 
@@ -48,7 +48,7 @@ class HomeViewModel
 
     @AssistedFactory
     interface HomeViewModelFactory {
-        fun create(dataAccess: DataAccess, backend: TabsBackend, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): HomeViewModel
+        fun create(dataAccess: DataAccess, tabs: TabRepository, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): HomeViewModel
     }
 
     //#endregion
@@ -113,7 +113,7 @@ class HomeViewModel
     /**
      * The view model for the TabSearchBar
      */
-    val tabSearchBarViewModel = TabSearchBarViewModel(dataAccess = dataAccess, backend = backend, ioDispatcher = ioDispatcher)
+    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, ioDispatcher = ioDispatcher)
 
     /**
      * The view model for the list of favorited songs ("Favorites" tab)
@@ -269,7 +269,7 @@ class HomeViewModel
             try {
                 playlist.importToDatabase(
                     dataAccess = dataAccess,
-                    tabRepository = TabRepository(dataAccess, backend),
+                    tabRepository = tabs,
                     onProgressChange = { progress ->
                         playlistImportProgress.postValue(progressFromPreviouslyImportedPlaylists + (progress * progressForThisPlaylist))
                     })

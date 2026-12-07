@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.PlaylistShareManager
@@ -43,6 +44,8 @@ class AppContainer(private val context: Context) {
     val backend: TabsBackend = BackendConnection
 
     val settings: SettingsRepository by lazy { SettingsRepository(dataAccess) }
+
+    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend) }
 
     /**
      * For work that should outlive any one screen
