@@ -1,0 +1,187 @@
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useAccount } from '../account/account';
+import { fetchPopularSongs, type Song } from '../data/songs';
+import { fetchTabs, type Tab } from '../data/tabs';
+import type { Playlist } from '../model/playlists';
+import { useLibrary } from '../store/library';
+import { SearchBox } from './components/SearchBox';
+import { SongList } from './components/SongList';
+
+const RECENT_FAVORITES = 8;
+
+/** `icon` is a Material icon path on a 24×24 grid (library_music, person, edit). */
+const QUICK_LINKS = [
+  {
+    href: '/songs',
+    title: 'Browse songs',
+    text: 'Popular songs, or A to Z',
+    icon: 'M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 5h-3v5.5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1 2.5-2.5c.57 0 1.08.19 1.5.51V5h4v2zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z',
+  },
+  {
+    href: '/artists',
+    title: 'Browse artists',
+    text: 'Popular artists, or A to Z',
+    icon: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+  },
+  {
+    href: '/create',
+    title: 'Contribute',
+    text: 'Add a missing song or a better version',
+    icon: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+  },
+];
+
+export function HomePage() {
+  const account = useAccount();
+  const library = useLibrary();
+  const signedIn = account.ready && !!account.user;
+  const hasLibrary = library.favorites.entries.length > 0 || library.playlists.length > 0;
+
+  useEffect(() => {
+    document.title = 'Tabs Lite: guitar tabs and chords';
+  }, []);
+
+  return (
+    <div class="home">
+      <section class={`hero${signedIn ? ' compact' : ''}`}>
+        <div class="hero-title">
+          <img src="/icon.png" alt="" width="64" height="64" />
+          <div>
+            <h1>Tabs Lite</h1>
+            <p class="tagline">{signedIn ? 'What are you playing today?' : 'Guitar tabs and chords for any song, in any key. Free, with no ads.'}</p>
+          </div>
+        </div>
+        <SearchBox autoFocus large />
+      </section>
+
+      <nav class="quick-links" aria-label="Browse">
+        {QUICK_LINKS.map((l) => (
+          <a key={l.href} class="quick-link" href={l.href}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={l.icon} />
+            </svg>
+            <span>
+              <strong>{l.title}</strong>
+              <span>{l.text}</span>
+            </span>
+          </a>
+        ))}
+      </nav>
+
+      {signedIn && hasLibrary ? (
+        <YourLibrary />
+      ) : (
+        <>
+          <PopularSongs />
+        </>
+      )}
+
+    </div>
+  );
+}
+
+
+function PopularSongs() {
+  const [popular, setPopular] = useState<Song[] | 'error' | null>(null);
+
+  useEffect(() => {
+    fetchPopularSongs().then(setPopular, (e) => {
+      console.error(e);
+      setPopular('error');
+    });
+  }, []);
+
+  return (
+    <section>
+      <div class="section-title">
+        <h2>Popular songs</h2>
+        <a href="/songs">More songs →</a>
+      </div>
+      {popular === null && <p class="status">Loading…</p>}
+      {popular === 'error' && <p class="status error">Couldn't load popular songs.</p>}
+      {Array.isArray(popular) && <SongList songs={popular} />}
+    </section>
+  );
+}
+
+/** Signed in: recent favorites and playlists instead of the feature tour. */
+function YourLibrary() {
+  const library = useLibrary();
+  const recent = useMemo(
+    () => [...library.favorites.entries].sort((a, b) => b.dateAdded - a.dateAdded).slice(0, RECENT_FAVORITES),
+    [library.favorites],
+  );
+  const [tabs, setTabs] = useState<Map<string, Tab> | null>(null);
+  const idKey = recent.map((e) => e.tabId).join(',');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTabs(recent.map((e) => e.tabId)).then(
+      (result) => !cancelled && setTabs(result),
+      (e) => {
+        console.error(e);
+        if (!cancelled) setTabs(new Map());
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idKey]);
+
+  return (
+    <>
+      {recent.length > 0 && (
+        <section>
+          <div class="section-title">
+            <h2>Recent favorites</h2>
+            <a href="/favorites">All {library.favorites.entries.length} →</a>
+          </div>
+          <ul class="song-list">
+            {recent.map((entry) => {
+              const tab = tabs?.get(entry.tabId);
+              return (
+                <li key={entry.tabId}>
+                  <a href={`/tab/${encodeURIComponent(entry.tabId)}`}>
+                    <span class="song-name">{tab?.songName ?? (tabs ? entry.tabId : 'Loading…')}</span>
+                    {tab && <span class="song-artist">{tab.artistName}</span>}
+                  </a>
+                  {tab && <span class="song-meta">{tab.type}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {library.playlists.length > 0 && (
+        <section>
+          <div class="section-title">
+            <h2>Your playlists</h2>
+            <a href="/playlists">All playlists →</a>
+          </div>
+          <ul class="playlist-cards">
+            {[...library.playlists]
+              .sort((a, b) => b.dateModified - a.dateModified)
+              .map((p) => (
+                <PlaylistCard key={p.id} playlist={p} />
+              ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function PlaylistCard({ playlist }: { playlist: Playlist }) {
+  const count = playlist.entries.length;
+  return (
+    <li>
+      <a class="playlist-card" href={`/playlist/${encodeURIComponent(playlist.id)}`}>
+        <span class="playlist-title">{playlist.title || 'Untitled playlist'}</span>
+        {playlist.description && <span class="playlist-description">{playlist.description}</span>}
+        <span class="song-meta">{count === 1 ? '1 song' : `${count} songs`}</span>
+      </a>
+    </li>
+  );
+}

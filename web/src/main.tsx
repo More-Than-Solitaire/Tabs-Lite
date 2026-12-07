@@ -1,32 +1,152 @@
 import { render } from 'preact';
 import './style.css';
+import { initAccount } from './account/account';
+import { startSharing } from './account/sharing';
+import { startSync } from './account/sync';
+import { FAVORITES_ID } from './model/playlists';
+import { isShareId } from './model/sharedPlaylist';
+import { interceptLinks, useLocation } from './router';
+import { initSentry } from './sentry';
+import { applyTheme } from './store/settings';
+import { isLetter } from './model/browse';
+import { AboutPage, PLAY_STORE_URL } from './views/AboutPage';
+import { AccountPage } from './views/AccountPage';
+import { ArtistPage } from './views/ArtistPage';
+import { BrowseArtistsPage, BrowseSongsPage } from './views/BrowsePages';
+import { CreateSongPage } from './views/CreateSongPage';
+import { CreateStartPage } from './views/CreateStartPage';
+import { CreateTabPage } from './views/CreateTabPage';
+import { ContentPage, contentPageFor } from './views/ContentPage';
+import { HomePage } from './views/HomePage';
+import { PlaylistPage } from './views/PlaylistPage';
+import { PlaylistsPage } from './views/PlaylistsPage';
+import { SearchPage } from './views/SearchPage';
+import { SettingsPage } from './views/SettingsPage';
+import { SharedPlaylistPage } from './views/SharedPlaylistPage';
+import { SignInPage } from './views/SignInPage';
+import { SongPage } from './views/SongPage';
 import { TabPage } from './views/TabPage';
+import { TunerPage } from './views/TunerPage';
 import { AppBanner } from './views/components/AppBanner';
 
-function App() {
-  const tabMatch = location.pathname.match(/^\/tab\/([^/]+)\/?$/);
-  if (tabMatch) return <TabPage tabId={decodeURIComponent(tabMatch[1])} />;
+function App({ url }: { url: URL }) {
+  const path = url.pathname;
 
+  const tab = path.match(/^\/tab\/([^/]+)\/?$/);
+  if (tab) {
+    const playlistId = url.searchParams.get('playlist');
+    const index = Number(url.searchParams.get('i'));
+    const context = playlistId && Number.isInteger(index) && index >= 0 ? { playlistId, index } : undefined;
+    return <TabPage key={tab[1]} tabId={decodeURIComponent(tab[1])} context={context} />;
+  }
+
+  const song = path.match(/^\/song\/([^/]+)\/?$/);
+  if (song) return <SongPage key={song[1]} songId={decodeURIComponent(song[1])} />;
+
+  const artist = path.match(/^\/artist\/([^/]+)\/?$/);
+  if (artist) return <ArtistPage key={artist[1]} artistId={decodeURIComponent(artist[1])} />;
+
+  const playlist = path.match(/^\/playlist\/([^/]+)\/?$/);
+  if (playlist) {
+    const id = decodeURIComponent(playlist[1]);
+    // links shared from the app use the same path as local playlists
+    if (isShareId(id)) return <SharedPlaylistPage key={id} shareId={id} />;
+    return <PlaylistPage key={id} playlistId={id} />;
+  }
+
+  const letter = url.searchParams.get('letter');
+  const browseLetter = isLetter(letter) ? letter : undefined;
+  if (/^\/songs\/?$/.test(path)) return <BrowseSongsPage key={browseLetter} letter={browseLetter} />;
+  if (/^\/artists\/?$/.test(path)) return <BrowseArtistsPage key={browseLetter} letter={browseLetter} />;
+  if (/^\/about\/?$/.test(path)) return <AboutPage />;
+
+  if (/^\/favorites\/?$/.test(path)) return <PlaylistPage key={FAVORITES_ID} playlistId={FAVORITES_ID} />;
+  if (/^\/playlists\/?$/.test(path)) return <PlaylistsPage />;
+  if (/^\/settings\/?$/.test(path)) return <SettingsPage />;
+  if (/^\/tuner\/?$/.test(path)) return <TunerPage />;
+  if (/^\/account\/?$/.test(path)) return <AccountPage />;
+  if (/^\/sign-in\/?$/.test(path)) return <SignInPage />;
+  if (/^\/search\/?$/.test(path)) return <SearchPage query={url.searchParams.get('q') ?? ''} />;
+
+  if (/^\/create\/?$/.test(path)) return <CreateStartPage query={url.searchParams.get('q') ?? ''} />;
+  if (/^\/create\/song\/?$/.test(path)) return <CreateSongPage initialName={url.searchParams.get('name') ?? ''} />;
+  const createTabSong = /^\/create\/tab\/?$/.test(path) && url.searchParams.get('song');
+  if (createTabSong) {
+    const from = url.searchParams.get('from') ?? undefined;
+    return <CreateTabPage key={`${createTabSong}/${from}`} songId={createTabSong} fromTabId={from} />;
+  }
+
+  const content = contentPageFor(path);
+  if (content) return <ContentPage key={content} page={content} />;
+
+  return <HomePage />;
+}
+
+const NAV: [string, string][] = [
+  ['/', 'Search'],
+  ['/favorites', 'Favorites'],
+  ['/playlists', 'Playlists'],
+  ['/tuner', 'Tuner'],
+  ['/settings', 'Settings'],
+  ['/account', 'Account'],
+];
+
+function Header({ path }: { path: string }) {
+  const current = (href: string) => {
+    if (href === '/') return path === '/' || /^\/(search|songs?|artists?)(\/|$)/.test(path);
+    if (href === '/playlists') return path.startsWith('/playlist');
+    return path.startsWith(href);
+  };
   return (
-    <section class="home">
-      <h1>Tabs Lite</h1>
-      <p>Open a shared tab link, or try an example:</p>
-      <p>
-        <a href="/tab/7567-1052518">Wonderwall by Oasis</a>
-      </p>
-      <p class="get-app">
-        <a href="https://play.google.com/store/apps/details?id=com.gbros.tabslite">Get Tabs Lite for Android</a>
-      </p>
-    </section>
+    <header class="site-header">
+      <a href="/" class="site-name">
+        <img src="/icon.png" alt="" width="28" height="28" />
+        Tabs Lite
+      </a>
+      <nav aria-label="Main">
+        {NAV.map(([href, label]) => (
+          <a key={href} href={href} aria-current={current(href) ? 'page' : undefined}>
+            {label}
+          </a>
+        ))}
+      </nav>
+    </header>
   );
 }
 
-render(
-  <>
-    <AppBanner />
-    <main>
-      <App />
-    </main>
-  </>,
-  document.getElementById('root')!,
-);
+function Footer() {
+  return (
+    <footer class="site-footer">
+      <nav aria-label="More">
+        <a href="/about">About</a>
+        <a href="/songs">Songs</a>
+        <a href="/artists">Artists</a>
+        <a href="/create">Contribute</a>
+        <a href="/Privacy">Privacy policy</a>
+        <a href={PLAY_STORE_URL}>Android app</a>
+      </nav>
+    </footer>
+  );
+}
+
+function Root() {
+  const url = useLocation();
+  return (
+    <>
+      <AppBanner />
+      <Header path={url.pathname} />
+      <main>
+        <App url={url} />
+      </main>
+      <Footer />
+    </>
+  );
+}
+
+initSentry();
+applyTheme();
+initAccount();
+startSharing();
+startSync();
+interceptLinks();
+render(<Root />, document.getElementById('root')!);

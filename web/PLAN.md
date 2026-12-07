@@ -66,6 +66,8 @@ Search gaps to keep in mind:
   arrow keys / PageDown, which most Bluetooth pedals send).
 - Create song/tab from the web. Needs a decision on write rules and abuse protection (App Check),
   so it stays out of the MVP. **Phase 1 is read-only against Firestore.**
+  Done: `/create`, `/create/song` and `/create/tab` write pending artists, songs and tabs the same
+  way the app does, under the existing rules (no App Check yet).
 
 ## Tech stack
 
@@ -124,8 +126,9 @@ verification) plus the privacy policy URL that the Play listing points at.
 
 - **Phase 1**: ship on `tabslite.web.app` and test there.
 - **Phase 2**: move `tabslite.com` to Firebase Hosting so share links resolve. Hosting then has to
-  serve the existing pages at the **same URLs**: the privacy policy, Acknowledgements and
-  `/.well-known/assetlinks.json`. Either build the Jekyll site in CI and copy it into `web/dist`,
+  serve the existing pages at the **same URLs**: the privacy policy, Acknowledgements,
+  `/.well-known/assetlinks.json`, and the account pages the app links to (`/sign-in/`, which the
+  email sign-in links open, and `/delete-account`). Either build the Jekyll site in CI and copy it into `web/dist`,
   or port the two pages to static HTML in the web app. Verify App Links on a phone after the DNS
   switch.
 
@@ -158,9 +161,53 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
 1. Tab view with parser, transpose and chord diagrams, plus unit tests. *Done:* wrapping lyric
    lines, transpose and sharps/flats, chord diagrams (guitar/ukulele), text size, autoscroll with
    wake lock, print layout, per-tab settings in localStorage and the Android open-in-app banner.
-2. Song version list and search.
-3. Local favorites/playlists with app-compatible import/export.
-4. CI preview/live deploys and Sentry; update `CLAUDE.md` with a web section (commands, layout).
+2. Song version list and search. *Done:* home page with a search box and Popular songs
+   (`songs` by `total_votes`), `/search?q=` and `/song/:songId`, plus "Other versions" and artist
+   links on the tab page and History API navigation between pages.
+   - Search runs small queries on `songs` in the stored spellings (as typed, Title Case, Title Case
+     without apostrophes): exact `song_name`/`artist_name` ordered by votes, prefix ranges, and
+     "<song> <artist>" / "<song> by <artist>" splits. Results are merged and ranked on the client.
+   - The exact-match queries need two composite indexes, `songs(song_name, total_votes desc)` and
+     `songs(artist_name, total_votes desc)`. Indexes now live in `firestore.indexes.json` (exported
+     from the project, including the `tabs.content` exemption) and deploy with
+     `firebase deploy --only firestore:indexes`. Rules are still console-managed.
+   - Type-ahead uses the UG suggestion endpoint with the first five characters (UG's limit),
+     filtered locally, like the app.
+   - The version list loads full tab documents (Firestore lite can't select fields), capped at 100.
+     Versions are sorted by a vote-weighted rating.
+3. Local favorites/playlists with app-compatible import/export. *Done:* Favorites and playlists
+   in localStorage (`store/library.ts`, pure logic in `model/playlists.ts`), keyed by the same
+   sync IDs as the app (`favorites`, UUIDs for playlists) so account sync can reuse them. Tab page:
+   favorite, add to playlist, share, previous/next through the playlist it was opened from (the
+   entry's transpose applies, like the app). Playlist page: play, reorder, remove, edit, delete;
+   Favorites sorts by date/name/artist. Import/export uses the app's JSON file. Settings page:
+   theme, Mono/Modern font, page-turner keys (ported from `PageTurnerKeys.kt`), flats, pinned
+   chords, default chord instrument. Piano chord voicings are ported from `PianoChord.kt` with its
+   tests.
+3b. Accounts and sync. *Done:* sign in with Google (popup) or an emailed link (`/sign-in/`,
+   which also hands app-requested links to the app by intent or QR code, like `docs/sign-in.md`),
+   Plus status from `entitlements/{uid}`, sign out, delete account (backend `deleteAccount`), and
+   playlist sync for Plus accounts using the app's `PlaylistSync` logic (ported with its tests,
+   same SHA-256 content hashes). Firestore Lite has no listeners, so sync runs on load, after
+   local edits, on focus and every minute. Page-turner keys are Plus-only, as in the app. Before
+   it works in production, the browser API key needs the Identity Toolkit and Token Service APIs
+   added (it's limited to Firestore now), and any new Hosting domain must be an authorized domain
+   in Firebase Auth.
+3c. Web payments. Stripe Checkout and the customer portal through backend callables, with a
+   webhook writing the `stripe` entitlement source. Hidden behind `VITE_STRIPE_ENABLED` until the
+   backend side is deployed and Stripe is set up. *Backend:* `createStripeCheckout`,
+   `createStripePortal`, `stripeWebhook` and `onStripeCustomerDeleted` are in the backend repo
+   (PR 5 there), listed as `notForProduction` until the Stripe account, secrets and webhook exist
+   (setup steps in its README).
+3d. Tuner. *Done:* `/tuner` ports `PitchDetector`, `PitchTracker`, `Note` and `TuningPresets`
+   with their tests. It uses Web Audio for the microphone (voice processing off) and reference
+   tones, and has auto/manual/chromatic modes and custom tunings. Plus gating matches the app.
+   Tuner settings stay in this browser, as the app doesn't sync them either.
+3e. Artist pages (`/artist/:id`, from `songs where artist_id ==`, no index needed) and the
+   app's About text in Settings.
+4. CI preview/live deploys and Sentry. *Done:* `.github/workflows/web.yml` (tests and build on
+   PRs; preview and live Hosting deploys once `FIREBASE_SERVICE_ACCOUNT_TABSLITE` is set) and
+   `web/src/sentry.ts` (lazy, only with `VITE_SENTRY_DSN`, from the `WEB_SENTRY_DSN` variable).
 5. Domain move for tabslite.com (separate PR, coordinated with App Links verification).
 6. Phase-2 items as wanted: search terms backfill, Top Tabs action, PWA, web create-tab.
 
