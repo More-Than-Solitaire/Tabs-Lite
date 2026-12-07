@@ -11,6 +11,15 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 
 /**
+ * A tab's shared rating after the user rated it
+ *
+ * @param [rating] The tab's new average rating (0-5)
+ * @param [votes] How many users have rated the tab
+ * @param [stars] The stars saved for the user
+ */
+data class RatingResult(val rating: Double, val votes: Int, val stars: Int)
+
+/**
  * Everything the app fetches from or sends to the network. [BackendConnection] is the real
  * implementation; tests use an in-memory fake.
  *
@@ -111,6 +120,20 @@ interface TabsBackend {
      * @return The new artist's ID
      */
     suspend fun createArtist(artistName: String): String
+
+    /**
+     * Rate the tab with [tabId] [stars] (1-5) as the signed in user, replacing their earlier rating
+     * of it if they have one. The server folds it into the tab's shared rating.
+     *
+     * @return The tab's new rating and vote count, and the stars saved for the user
+     */
+    suspend fun rateTab(tabId: String, stars: Int): RatingResult
+
+    /**
+     * @return How many stars the signed in user rated the tab with [tabId], or null if they haven't
+     * rated it or nobody is signed in
+     */
+    suspend fun fetchMyRating(tabId: String): Int?
 
     //#region errors
 

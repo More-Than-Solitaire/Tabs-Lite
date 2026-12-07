@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { artistUrl } from '../data/songs';
-import { fetchTab, OfflineError, type Tab } from '../data/tabs';
+import { fetchMyRating, rateTab } from '../data/ratings';
+import { cacheTab, fetchTab, OfflineError, type Tab } from '../data/tabs';
 import { normalizeTranspose, transposeContent } from '../model/chord';
 import { pageTurnerAction } from '../model/pageTurner';
+import { ratingSummary } from '../model/rating';
 import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist } from '../model/playlists';
 import { useAccount } from '../account/account';
 import { updateLibrary, useLibrary } from '../store/library';
@@ -287,6 +289,9 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} />
       </div>
 
+      {/* rate the tab once you've seen all of it */}
+      <TabRating tab={tab} />
+
       {playlist && context && entry && <PlaylistNavigation playlistId={context.playlistId} index={context.index} />}
 
       {addingToPlaylist && <AddToPlaylistDialog tabId={tab.id} transpose={transpose} onClose={() => setAddingToPlaylist(false)} />}
@@ -301,6 +306,80 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         />
       )}
     </article>
+  );
+}
+
+/**
+ * The tab's shared rating, and stars to give it your own. Anyone signed in can rate (not just Pro),
+ * like in the app; the backend's `rateTab` does the math and returns the new rating.
+ */
+function TabRating({ tab }: { tab: Tab }) {
+  const { ready, user } = useAccount();
+  const uid = user?.uid ?? null;
+  const [summary, setSummary] = useState({ rating: tab.rating, votes: tab.votes });
+  const [mine, setMine] = useState<number | null>(null);
+  const [error, setError] = useState('');
+  // Set once the user rates, so a slower load of their earlier rating doesn't overwrite it.
+  const ratedRef = useRef(false);
+
+  useEffect(() => {
+    setMine(null);
+    setError('');
+    ratedRef.current = false;
+    if (!uid) return;
+    let cancelled = false;
+    fetchMyRating(uid, tab.id)
+      .then((stars) => {
+        if (!cancelled && !ratedRef.current) setMine(stars);
+      })
+      .catch((e: unknown) => console.warn("Couldn't load your rating", e));
+    return () => {
+      cancelled = true;
+    };
+  }, [uid, tab.id]);
+
+  const rate = async (stars: number) => {
+    const previous = mine;
+    ratedRef.current = true;
+    setMine(stars);
+    setError('');
+    try {
+      const result = await rateTab(tab.id, stars);
+      setSummary({ rating: result.rating, votes: result.votes });
+      setMine(result.stars);
+      // so reopening the tab shows the new rating rather than the cached one
+      cacheTab({ ...tab, rating: result.rating, votes: result.votes });
+    } catch (e) {
+      console.warn("Couldn't save the rating", e);
+      setMine(previous);
+      setError("Couldn't save your rating. Please try again.");
+    }
+  };
+
+  return (
+    <div class="tab-rating">
+      {uid ? (
+        <span class="rating-picker" role="group" aria-label="Your rating">
+          <span class="label">Your rating:</span>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button
+              key={n}
+              type="button"
+              class={mine !== null && n <= mine ? 'star filled' : 'star'}
+              aria-label={`Rate ${n} ${n === 1 ? 'star' : 'stars'}`}
+              aria-pressed={mine === n}
+              onClick={() => rate(n)}
+            >
+              {mine !== null && n <= mine ? '★' : '☆'}
+            </button>
+          ))}
+        </span>
+      ) : (
+        ready && <a href="/account">Sign in to rate</a>
+      )}
+      <span class="summary">{ratingSummary(summary.rating, summary.votes)}</span>
+      {error &&<span class="status error">{error}</span>}
+    </div>
   );
 }
 

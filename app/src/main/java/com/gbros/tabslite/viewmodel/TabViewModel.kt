@@ -53,11 +53,13 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
@@ -465,6 +467,42 @@ class TabViewModel
 
     override val version: LiveData<Int> = tab.map { t -> t?.version ?: 0 }
 
+    override val rating: LiveData<Double> = tab.map { t -> t?.rating ?: 0.0 }
+
+    override val votes: LiveData<Int> = tab.map { t -> t?.votes ?: 0 }
+
+    override val canRate: LiveData<Boolean> = account.signedInUid.asLiveData().map { uid -> uid != null }
+
+    /**
+     * Loads the user's rating of this tab, so a newer load or a new rating can cancel it
+     */
+    private var myRatingLoad: Job? = null
+
+    /**
+     * The tab and user the shown rating belongs to. The user's rating is reloaded when either changes.
+     */
+    private val ratingOwner: LiveData<Pair<String, String?>> = tabId.combine(account.signedInUid.asLiveData()) { id, uid ->
+        Pair(id.orEmpty(), uid)
+    }.distinctUntilChanged()
+
+    override val myRating: MediatorLiveData<Int?> = MediatorLiveData<Int?>(null).apply {
+        addSource(ratingOwner) { (id, uid) ->
+            myRatingLoad?.cancel()
+            value = null
+            if (id.isNotEmpty() && uid != null) {
+                myRatingLoad = CoroutineScope(ioDispatcher).launch {
+                    try {
+                        postValue(tabs.myRating(id))
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Log.w(TAG, "Couldn't load the user's rating of tab $id", ex)
+                    }
+                }
+            }
+        }
+    }
+
     // only versions of the same type, so a chords tab's version picker doesn't list bass or drum tabs
     override val songVersions: LiveData<List<Tab>> = tab.switchMap { t ->
         if (t == null) MutableLiveData(listOf()) else tabs.observeVersions(t.songId).map { versions -> versions.filter { it.type == t.type } }.asLiveData()
@@ -790,6 +828,34 @@ class TabViewModel
             } else {
                 val transpose = transpose.value ?: 0
                 tab.value?.let { playlists.addToFavorites(it.tabId, transpose) }
+            }
+        }
+    }
+
+    /**
+     * Rate this tab [stars] (1-5). Shows the new rating right away, and puts the old one back if
+     * saving it fails.
+     */
+    fun onRate(stars: Int) {
+        val currentTab = tab.value
+        if (currentTab == null || account.signedInUid.value == null || stars !in 1..5) {
+            Log.w(TAG, "Rating ignored: tab loaded ${currentTab != null}, signed in ${account.signedInUid.value != null}, stars $stars")
+            return
+        }
+        // a rating that's still loading would overwrite this one
+        myRatingLoad?.cancel()
+        val previous = myRating.value
+        myRating.value = stars
+        CoroutineScope(ioDispatcher).launch {
+            try {
+                val result = tabs.rateTab(currentTab, stars)
+                myRating.postValue(result.stars)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Log.w(TAG, "Couldn't rate tab ${currentTab.tabId}", ex)
+                myRating.postValue(previous)
+                _userMessage.postValue(UserMessage(R.string.message_rating_failed, isError = true))
             }
         }
     }

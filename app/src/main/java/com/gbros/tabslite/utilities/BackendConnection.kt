@@ -22,9 +22,11 @@ import com.gbros.tabslite.utilities.TabsBackend.SearchException
 import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
 import com.gbros.tabslite.utilities.TabsBackend.UnavailableForLegalReasonsException
 import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
 import com.google.firebase.firestore.toObjects
+import com.google.firebase.functions.functions
 import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
 import com.google.gson.reflect.TypeToken
@@ -492,6 +494,28 @@ object BackendConnection : TabsBackend {
         }
     }
 
+
+    //#endregion
+
+    //#region ratings
+
+    override suspend fun rateTab(tabId: String, stars: Int): RatingResult = withContext(Dispatchers.IO) {
+        val result = Firebase.functions.getHttpsCallable("rateTab")
+            .call(mapOf("tabId" to tabId, "stars" to stars))
+            .await()
+        val data = result.getData() as? Map<*, *> ?: throw IllegalStateException("rateTab returned no data")
+        RatingResult(
+            rating = (data["rating"] as Number).toDouble(),
+            votes = (data["votes"] as Number).toInt(),
+            stars = (data["stars"] as Number).toInt(),
+        )
+    }
+
+    override suspend fun fetchMyRating(tabId: String): Int? = withContext(Dispatchers.IO) {
+        val uid = Firebase.auth.currentUser?.uid ?: return@withContext null
+        val snapshot = db.collection("ratings").document(uid).collection("tabs").document(tabId).get().await()
+        snapshot.getLong("stars")?.toInt()
+    }
 
     //#endregion
 

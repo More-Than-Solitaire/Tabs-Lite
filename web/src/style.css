@@ -755,6 +755,44 @@ button[aria-pressed='true'] {
   color: var(--muted);
 }
 
+/* After the tab content, so it's rated once it's been seen */
+.tab-rating {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 2rem 0 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.tab-rating .summary {
+  color: var(--muted);
+}
+
+.rating-picker {
+  display: inline-flex;
+  align-items: center;
+}
+
+.rating-picker .label {
+  margin-right: 0.25rem;
+}
+
+.rating-picker .star,
+.rating-picker .star[aria-pressed='true'] {
+  background: none;
+  border: none;
+  padding: 0 0.1rem;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.rating-picker .star.filled {
+  color: var(--primary);
+}
+
 .toolbar {
   position: sticky;
   top: 0;
@@ -1134,6 +1172,7 @@ button[aria-pressed='true'] {
   .toolbar,
   .pin-button,
   .tab-actions,
+  .tab-rating,
   .playlist-nav,
   .site-header,
   .app-banner {

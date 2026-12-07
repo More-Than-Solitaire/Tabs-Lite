@@ -102,7 +102,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateBack = navController::popBackStack,
             onNavigateToArtistIdSongList = navController::navigateToArtistIdSongList,
             onNavigateToTabVersionById = navController::swapToTab,
-            onNavigateToEditTab = navController::navigateToPrefilledCreateTabContent
+            onNavigateToEditTab = navController::navigateToPrefilledCreateTabContent,
+            onNavigateToAccount = navController::navigateToAccount
         )
 
         playlistEntryScreen (
@@ -110,7 +111,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateBack = navController::popBackStack,
             onNavigateToArtistIdSongList = navController::navigateToArtistIdSongList,
             onNavigateToTabVersionById = navController::swapToTab,
-            onNavigateToEditTab = navController::navigateToPrefilledCreateTabContent
+            onNavigateToEditTab = navController::navigateToPrefilledCreateTabContent,
+            onNavigateToAccount = navController::navigateToAccount
         )
 
         playlistDetailScreen(

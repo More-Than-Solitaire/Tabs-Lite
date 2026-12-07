@@ -175,6 +175,11 @@
     <string name="tab_capo">Capo: %s</string>
     <string name="tab_key">Key: %s</string>
     <string name="tab_author">Tab Author: %s</string>
+    <string name="tab_your_rating" translation_description="Label before the stars the user taps to rate the tab they're viewing">Your rating:</string>
+    <string name="tab_sign_in_to_rate" translation_description="Button on the tab screen, shown when signed out, that opens the account screen so the user can sign in and rate the tab">Sign in to rate</string>
+    <string name="tab_rate_stars" translation_description="Accessibility text for one of the five stars the user taps to rate a tab. %d is the number of stars (1-5).">Rate %d stars</string>
+    <string name="tab_rating_summary" translation_description="The tab's average rating and number of ratings, e.g. 4.3 (120). %1$s is the average, %2$s the number of ratings">%1$s (%2$s)</string>
+    <string name="message_rating_failed" translation_description="Error message shown when saving the user's rating of a tab failed">Couldn\'t save your rating. Please try again.</string>
     <string name="tab_transpose">Transpose: %d</string>
     <string name="tab_version_number">Version %d</string>
     <string name="tab_version_abbreviation" translation_description="Shortened version number for display in places where space is limited (like in search results)">ver. %s</string>

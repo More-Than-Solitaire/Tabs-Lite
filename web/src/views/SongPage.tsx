@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { artistUrl, fetchSong, fetchSongVersions, type Song } from '../data/songs';
 import type { Tab } from '../data/tabs';
+import { ratingSummary } from '../model/rating';
 import { selectedType, typeCounts, versionsOfType } from '../model/versions';
 import { navigate } from '../router';
 import { createTabUrl } from './CreateTabPage';
@@ -103,7 +104,7 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
                 {tab.part ? `${capitalize(tab.part)} · ` : ''}Version {tab.version || 1}
               </a>
               <span class="song-meta">
-                {tab.votes > 0 ? `${stars(tab.rating)} ${tab.rating.toFixed(1)} · ${tab.votes} ${tab.votes === 1 ? 'vote' : 'votes'}` : 'No ratings'}
+                {ratingSummary(tab.rating, tab.votes)}
                 {tab.difficulty && ` · ${tab.difficulty}`}
               </span>
             </li>
@@ -116,9 +117,4 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
 
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function stars(rating: number): string {
-  const full = Math.round(Math.max(0, Math.min(5, rating)));
-  return '★'.repeat(full) + '☆'.repeat(5 - full);
 }
