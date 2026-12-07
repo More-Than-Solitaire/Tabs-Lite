@@ -973,7 +973,7 @@ button[aria-pressed='true'] {
 .anchor.reserve {
   display: inline-grid;
   /* As tall as the text, like an inline anchor, so its chord sits at the same height */
-  line-height: 1.4;
+  line-height: normal;
 }
 
 .anchor.reserve > span,
