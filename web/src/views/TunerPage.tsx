@@ -24,6 +24,7 @@ import { noteName } from '../model/pianoChord';
 import { loadPreferences } from '../store/settings';
 import { clampA4, customTunings, loadTunerSettings, saveTunerSettings, withCustomTuning, type TunerSettings } from '../store/tuner';
 import { Modal } from './components/Modal';
+import { ProBadge } from './components/ProBadge';
 
 /** About 3 seconds of readings. */
 const TRAIL_LENGTH = 140;
@@ -182,11 +183,11 @@ export function TunerPage() {
             onChange={(e) => setSettings({ ...settings, tuningId: (e.currentTarget as HTMLSelectElement).value })}
           >
             {INSTRUMENT_IDS.map((instrument) => (
-              <optgroup key={instrument} label={INSTRUMENTS[instrument].name + (INSTRUMENTS[instrument].isPlus && !isPlus ? ' (Plus)' : '')}>
+              <optgroup key={instrument} label={INSTRUMENTS[instrument].name + (INSTRUMENTS[instrument].isPlus && !isPlus ? ' (Pro)' : '')}>
                 {presetsFor(instrument).map((t) => (
                   <option key={t.id} value={t.id} disabled={!isAvailable(t, isPlus)}>
                     {INSTRUMENTS[instrument].name} · {t.name} ({t.strings.map((m) => noteName(m, useFlats)).join(' ')})
-                    {!isAvailable(t, isPlus) ? ' · Plus' : ''}
+                    {!isAvailable(t, isPlus) ? ' · Pro' : ''}
                   </option>
                 ))}
               </optgroup>
@@ -282,7 +283,9 @@ export function TunerPage() {
       <details class="card tuner-settings">
         <summary>Tuner settings</summary>
         <label class="field">
-          Reference pitch (A4){!isPlus && <span class="hint"> · a <a href="/account">Tabs Lite Plus</a> feature</span>}
+          <span>
+            Reference pitch (A4) <ProBadge isPro={isPlus} />
+          </span>
           <span class="a4-row">
             <input
               type="number"
@@ -300,12 +303,9 @@ export function TunerPage() {
           </span>
         </label>
         <div class="stack">
-          <strong>Custom tunings</strong>
-          {!isPlus && (
-            <p class="hint">
-              Custom tunings are a <a href="/account">Tabs Lite Plus</a> feature.
-            </p>
-          )}
+          <strong>
+            Custom tunings <ProBadge isPro={isPlus} />
+          </strong>
           {custom.map((t) => (
             <div key={t.id} class="custom-tuning-row">
               <span>

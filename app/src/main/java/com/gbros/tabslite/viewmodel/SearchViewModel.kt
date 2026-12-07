@@ -6,8 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.Search
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
@@ -33,8 +32,7 @@ class SearchViewModel
     @Assisted("query") override val query: String,
     @Assisted("artistId") val artistId: String?,
     @Assisted private val allowPending: Boolean,
-    @Assisted private val dataAccess: DataAccess,
-    @Assisted private val backend: TabsBackend,
+    @Assisted private val tabs: TabRepository,
     @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), ISearchViewState {
 
@@ -42,7 +40,7 @@ class SearchViewModel
 
     @AssistedFactory
     interface SearchViewModelFactory {
-        fun create(@Assisted("query") query: String, @Assisted("artistId") artistId: String?, allowPending: Boolean, dataAccess: DataAccess, backend: TabsBackend, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): SearchViewModel
+        fun create(@Assisted("query") query: String, @Assisted("artistId") artistId: String?, allowPending: Boolean, tabs: TabRepository, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): SearchViewModel
     }
 
     //#endregion
@@ -70,14 +68,11 @@ class SearchViewModel
 
     //#region private data
 
-    /**
-     * The last page of search results that's been fetched from the server
-     */
-    private var searchSession = Search(query, artistId, dataAccess, backend)
+    private val search = tabs.search(query, artistId)
 
     private var searchMutex = Mutex(locked = false)
 
-    private val exactMatches = dataAccess.getTabsBySongName(query, allowPending)
+    private val exactMatches = tabs.observeExactMatches(query, allowPending)
 
     //#endregion
 
@@ -85,9 +80,8 @@ class SearchViewModel
 
     val tabSearchBarViewModel = TabSearchBarViewModel(
         initialQuery = query,
-        dataAccess = dataAccess,
-        backend = backend,
-        ioDispatcher = ioDispatcher
+        tabs = tabs,
+        scope = viewModelScope,
     )
 
     //#endregion
@@ -103,7 +97,7 @@ class SearchViewModel
         if (searchMutex.tryLock()) {  // only fetch one page of search results at a time
             val fetchSearchResultsJob = CoroutineScope(ioDispatcher).async {
                 searchState.postValue(LoadingState.Loading)
-                val newSearchResults = searchSession.fetchNextSearchResults()
+                val newSearchResults = search.nextPage()
                 val currentResults = results.value
                 if (newSearchResults.isNotEmpty()) {
                     val updatedResults = currentResults?.toMutableList() ?: mutableListOf()
@@ -162,7 +156,7 @@ class SearchViewModel
         viewModelScope.launch {
             // fetch exact matches for the query. Best effort: the main search results don't depend on this
             try {
-                dataAccess.upsertAll(backend.fetchTabsBySongName(query, allowPending))
+                tabs.refreshExactMatches(query, allowPending)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {

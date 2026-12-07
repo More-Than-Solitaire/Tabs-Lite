@@ -1,4 +1,4 @@
-package com.gbros.tabslite.utilities
+package com.gbros.tabslite.data
 
 import android.app.Activity
 import android.content.Context
@@ -17,59 +17,52 @@ import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.acknowledgePurchase
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
+import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Google Play Billing for the Tabs Lite Plus subscription.
+ * Google Play Billing for the Tabs Lite Pro subscription.
  *
- * Play only tells us that this device bought the subscription. Whether an account has Plus is
- * decided by the backend once [AccountManager] links the purchase token to the signed in account,
+ * Play only tells us that this device bought the subscription. Whether an account has Pro is
+ * decided by the backend once [AccountRepository] links the purchase token to the signed in account,
  * so this class never grants anything itself. If Play Billing isn't available (e.g. a GitHub
  * release APK, or a device without Google Play), [isAvailable] stays false and the app only offers
- * signing in to an account that already has Plus.
+ * signing in to an account that already has Pro. Owned by [AccountRepository].
  */
-object BillingManager : PurchasesUpdatedListener {
-    /**
-     * The Play Console product ID of the yearly Tabs Lite Plus subscription
-     */
-    const val PLUS_PRODUCT_ID = "tabslite_plus_yearly"
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+class PlayBilling(private val context: Context, private val scope: CoroutineScope) : PurchasesUpdatedListener {
     private var billingClient: BillingClient? = null
 
     private val _isAvailable = MutableStateFlow(false)
 
     /**
-     * Whether Play Billing is connected and the Plus subscription can be bought on this device
+     * Whether Play Billing is connected and the Pro subscription can be bought on this device
      */
     val isAvailable: StateFlow<Boolean> = _isAvailable.asStateFlow()
 
     private val _plusProduct = MutableStateFlow<ProductDetails?>(null)
 
     /**
-     * The Plus subscription's Play listing, including its localized price
+     * The Pro subscription's Play listing, including its localized price
      */
     val plusProduct: StateFlow<ProductDetails?> = _plusProduct.asStateFlow()
 
     private val _purchase = MutableStateFlow<Purchase?>(null)
 
     /**
-     * The completed Plus purchase on this device's Play account, if any. [AccountManager] links its
+     * The completed Pro purchase on this device's Play account, if any. [AccountRepository] links its
      * token to the signed in account.
      */
     val purchase: StateFlow<Purchase?> = _purchase.asStateFlow()
 
     /**
-     * Connect to Play Billing and load the Plus product and any existing purchase. Safe to call
+     * Connect to Play Billing and load the Pro product and any existing purchase. Safe to call
      * more than once.
      */
-    fun init(context: Context) {
+    fun start() {
         if (billingClient != null) return
 
         val client = BillingClient.newBuilder(context.applicationContext)
@@ -106,7 +99,7 @@ object BillingManager : PurchasesUpdatedListener {
     }
 
     /**
-     * Start the Play purchase flow for Tabs Lite Plus
+     * Start the Play purchase flow for Tabs Lite Pro
      *
      * @param obfuscatedAccountId A one-way hash of the signed in account's ID. Play attaches it to
      * the purchase so the backend can check the purchase is linked to the account that bought it.
@@ -133,7 +126,7 @@ object BillingManager : PurchasesUpdatedListener {
     }
 
     /**
-     * Reload this device's Plus purchase from Play
+     * Reload this device's Pro purchase from Play
      */
     suspend fun refreshPurchases() {
         val client = billingClient ?: return
@@ -152,8 +145,8 @@ object BillingManager : PurchasesUpdatedListener {
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: MutableList<Purchase>?) {
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> scope.launch { handlePurchases(purchases.orEmpty()) }
-            BillingClient.BillingResponseCode.USER_CANCELED -> Log.i(TAG, "Plus purchase cancelled")
-            else -> Log.w(TAG, "Plus purchase failed: ${billingResult.responseCode} ${billingResult.debugMessage}")
+            BillingClient.BillingResponseCode.USER_CANCELED -> Log.i(TAG, "Pro purchase cancelled")
+            else -> Log.w(TAG, "Pro purchase failed: ${billingResult.responseCode} ${billingResult.debugMessage}")
         }
     }
 
@@ -162,7 +155,7 @@ object BillingManager : PurchasesUpdatedListener {
             .setProductList(
                 listOf(
                     QueryProductDetailsParams.Product.newBuilder()
-                        .setProductId(PLUS_PRODUCT_ID)
+                        .setProductId(AccountRepository.PLUS_PRODUCT_ID)
                         .setProductType(BillingClient.ProductType.SUBS)
                         .build()
                 )
@@ -170,21 +163,21 @@ object BillingManager : PurchasesUpdatedListener {
             .build()
         try {
             val result = client.queryProductDetails(params)
-            val product = result.productDetailsList?.firstOrNull { it.productId == PLUS_PRODUCT_ID }
+            val product = result.productDetailsList?.firstOrNull { it.productId == AccountRepository.PLUS_PRODUCT_ID }
             _plusProduct.value = product
             _isAvailable.value = product != null
             if (product == null) {
-                Log.i(TAG, "Plus product not found: ${result.billingResult.responseCode} ${result.billingResult.debugMessage}")
+                Log.i(TAG, "Pro product not found: ${result.billingResult.responseCode} ${result.billingResult.debugMessage}")
             }
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't load the Plus product", ex)
+            Log.w(TAG, "Couldn't load the Pro product", ex)
             _isAvailable.value = false
         }
     }
 
     private suspend fun handlePurchases(purchases: List<Purchase>) {
         val plusPurchase = purchases.firstOrNull { purchase ->
-            purchase.products.contains(PLUS_PRODUCT_ID) && purchase.purchaseState == Purchase.PurchaseState.PURCHASED
+            purchase.products.contains(AccountRepository.PLUS_PRODUCT_ID) && purchase.purchaseState == Purchase.PurchaseState.PURCHASED
         }
 
         if (plusPurchase != null && !plusPurchase.isAcknowledged) {
@@ -194,9 +187,9 @@ object BillingManager : PurchasesUpdatedListener {
                 val ackResult = billingClient?.acknowledgePurchase(
                     AcknowledgePurchaseParams.newBuilder().setPurchaseToken(plusPurchase.purchaseToken).build()
                 )
-                Log.i(TAG, "Plus purchase acknowledged: ${ackResult?.responseCode}")
+                Log.i(TAG, "Pro purchase acknowledged: ${ackResult?.responseCode}")
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't acknowledge the Plus purchase", ex)
+                Log.w(TAG, "Couldn't acknowledge the Pro purchase", ex)
             }
         }
 

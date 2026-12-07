@@ -122,7 +122,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
   );
 
   useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), () => setScrolling(false));
-  // Page turner and foot pedal support is a Plus feature, like in the app.
+  // Page turner and foot pedal support is a Pro feature, like in the app.
   const { isPlus } = useAccount();
   usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', settings.fontSize, () => setScrolling((s) => !s));
 

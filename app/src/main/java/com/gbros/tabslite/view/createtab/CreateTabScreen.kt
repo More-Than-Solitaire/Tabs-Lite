@@ -23,6 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -33,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -51,8 +55,9 @@ fun NavGraphBuilder.createTabScreen(
     onNavigateToSongSelection: (query: String) -> Unit
 ) {
     composable(CREATE_TAB_ROUTE) {
-        val db = AppDatabase.getInstance(LocalContext.current)
-        val viewModel = TabSearchBarViewModel(dataAccess = db.dataAccess(), backend = BackendConnection)
+        val app = LocalContext.current.appContainer
+        val scope = rememberCoroutineScope()
+        val viewModel = remember { TabSearchBarViewModel(tabs = app.tabs, scope = scope) }
 
         CreateTabScreen(
             navigateBack = onNavigateBack,
@@ -178,7 +183,7 @@ fun CreateTabScreenPreview() {
     AppTheme {
         CreateTabScreen(
             navigateBack = {},
-            searchBarViewState = TabSearchBarViewModel(dataAccess = AppDatabase.getInstance(LocalContext.current).dataAccess(), backend = BackendConnection),
+            searchBarViewState = TabSearchBarViewModel(tabs = TabRepository(AppDatabase.getInstance(LocalContext.current).dataAccess(), BackendConnection), scope = rememberCoroutineScope()),
             onQueryChange = {},
             onNavigateToSongSelection = {}
         )

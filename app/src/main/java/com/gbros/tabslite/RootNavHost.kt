@@ -5,9 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
-import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.view.account.ACCOUNT_ROUTE
 import com.gbros.tabslite.view.account.accountScreen
 import com.gbros.tabslite.view.account.navigateToAccount
@@ -31,8 +31,8 @@ import com.gbros.tabslite.view.searchresultsonglist.navigateToSongSelection
 import com.gbros.tabslite.view.searchresultsonglist.searchByTitleScreen
 import com.gbros.tabslite.view.searchresultsonglist.selectSongByTitleScreen
 import com.gbros.tabslite.view.sharedplaylist.sharedPlaylistScreen
-import com.gbros.tabslite.view.songversionlist.navigateToSongVersion
-import com.gbros.tabslite.view.songversionlist.songVersionScreen
+import com.gbros.tabslite.ui.search.navigateToSongVersion
+import com.gbros.tabslite.ui.search.songVersionScreen
 import com.gbros.tabslite.view.tabview.navigateToPlaylistEntry
 import com.gbros.tabslite.view.tabview.navigateToTab
 import com.gbros.tabslite.view.tabview.playlistEntryScreen
@@ -61,7 +61,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
     // a sign-in link opened on a device that didn't request it: the account screen asks for the
     // email address to finish signing in
-    val pendingEmailLink by AccountManager.pendingEmailLink.collectAsState()
+    val pendingEmailLink by LocalContext.current.appContainer.account.pendingEmailLink.collectAsState()
     LaunchedEffect(pendingEmailLink) {
         if (pendingEmailLink != null && navController.currentDestination?.route != ACCOUNT_ROUTE) {
             navController.navigateToAccount()
@@ -85,7 +85,6 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
         sharedPlaylistScreen(
             onNavigateToTab = navController::navigateToTab,
-            onNavigateToPlus = navController::navigateToAccount,
             onSavedCopy = { playlistId ->
                 // replace the shared playlist with the saved copy, so Back doesn't return to it
                 navController.popBackStack()

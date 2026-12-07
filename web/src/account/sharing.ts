@@ -8,8 +8,8 @@ import { getLibrary } from '../store/library';
 import { getAccount, subscribeAccount } from './account';
 
 /**
- * Publishes read-only snapshots of playlists that Plus subscribers share with a link, like the
- * app's PlaylistShareManager. The account's shares are found by querying for its `ownerUid`, so
+ * Publishes read-only snapshots of playlists that Pro subscribers share with a link, like the
+ * app's PlaylistSharing. The account's shares are found by querying for its `ownerUid`, so
  * the web and the app see the same shares. Account sync calls [republish] after each sync so the
  * snapshots follow playlist edits made here.
  */
@@ -106,7 +106,7 @@ export async function sharePlaylist(syncId: string): Promise<string> {
   const account = getAccount();
   const uid = account.user?.uid;
   if (!uid) throw new ShareError('Sign in to share playlists.');
-  if (!account.isPlus) throw new ShareError('Sharing playlists needs Tabs Lite Plus.');
+  if (!account.isPlus) throw new ShareError('Sharing playlists needs Tabs Lite Pro.');
   const playlist = getPlaylist(getLibrary(), syncId);
   if (!playlist || syncId === FAVORITES_ID) throw new ShareError("This playlist can't be shared.");
 

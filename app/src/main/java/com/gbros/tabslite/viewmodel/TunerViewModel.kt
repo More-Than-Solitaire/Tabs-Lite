@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.PitchDetector
 import com.gbros.tabslite.audio.PitchTracker
@@ -22,7 +23,6 @@ import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.TunerMode
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.data.tuner.TuningPresets
-import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.utilities.combine
@@ -45,6 +45,7 @@ import java.util.UUID
 class TunerViewModel
 @AssistedInject constructor(
     @Assisted dataAccess: DataAccess,
+    @Assisted private val account: AccountRepository,
     @Assisted private val audioInput: AudioInput,
 ) : ViewModel(), ITunerViewState {
 
@@ -52,7 +53,7 @@ class TunerViewModel
 
     @AssistedFactory
     interface TunerViewModelFactory {
-        fun create(dataAccess: DataAccess, audioInput: AudioInput): TunerViewModel
+        fun create(dataAccess: DataAccess, account: AccountRepository, audioInput: AudioInput): TunerViewModel
     }
 
     //#endregion
@@ -65,7 +66,7 @@ class TunerViewModel
 
     override val trail = MutableLiveData<List<Float?>>(emptyList())
 
-    override val isPlus: LiveData<Boolean> = AccountManager.isPlus.asLiveData()
+    override val isPlus: LiveData<Boolean> = account.isPlus.asLiveData()
 
     override val customTunings: LiveData<List<Tuning>> = settings.observe { it.customTunings }.asLiveData()
 

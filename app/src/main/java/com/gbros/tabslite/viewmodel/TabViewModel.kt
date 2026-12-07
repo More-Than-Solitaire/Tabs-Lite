@@ -22,7 +22,9 @@ import androidx.lifecycle.map
 import androidx.lifecycle.switchMap
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.SettingsRepository
@@ -38,7 +40,6 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.tab.TabWithTranspose
-import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -68,7 +69,9 @@ class TabViewModel
     @Assisted private val entryId: Int? = null,
     @Assisted private val defaultFontSize: Float,
     @Assisted private val dataAccess: DataAccess,
-    @Assisted private val backend: TabsBackend,
+    @Assisted private val tabs: TabRepository,
+    @Assisted private val playlists: PlaylistRepository,
+    @Assisted private val account: AccountRepository,
     @Assisted private val urlHandler: UriHandler,
     @Assisted private val onNavigateToPlaylistEntry: (Int) -> Unit,
     @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -78,7 +81,7 @@ class TabViewModel
 
     @AssistedFactory
     interface TabViewModelFactory {
-        fun create(tabId: String? = null, entryId: Int? = null, defaultFontSize: Float, dataAccess: DataAccess, backend: TabsBackend, urlHandler: UriHandler, navigateToPlaylistEntryById: (Int) -> Unit, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TabViewModel
+        fun create(tabId: String? = null, entryId: Int? = null, defaultFontSize: Float, dataAccess: DataAccess, tabs: TabRepository, playlists: PlaylistRepository, account: AccountRepository, urlHandler: UriHandler, navigateToPlaylistEntryById: (Int) -> Unit, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TabViewModel
     }
 
     //#endregion
@@ -101,15 +104,7 @@ class TabViewModel
 
             // if tab is in a playlist or favorite, save the transposition preference to the db
             CoroutineScope(ioDispatcher).launch {
-                val currentEntry = playlistTab.value?.entry
-                if (currentEntry != null) {
-                    dataAccess.updateEntryTransposition(currentEntry.entryId, newTranspose)
-                } else if (dataAccess.tabExistsInFavorites(currentTab.tabId)) {
-                    dataAccess.updateFavoriteTabTransposition(
-                        currentTab.tabId,
-                        newTranspose
-                    )
-                }
+                playlists.saveTranspose(playlistTab.value?.entry?.entryId, currentTab.tabId, newTranspose)
 
                 // backup transposition in case this tab's not in a playlist or favorited. This is only used when the tab.transpose value from the database is null
                 nonPlaylistTranspose.postValue(newTranspose)
@@ -215,7 +210,7 @@ class TabViewModel
             }
 
             if (tabId != null) {
-                tabRepository.load(tabId, forceDownload = forceReload)
+                tabs.load(tabId, forceDownload = forceReload)
             }
         }
         reloadJob.invokeOnCompletion { ex ->
@@ -390,8 +385,6 @@ class TabViewModel
 
     //#region private data
 
-    private val tabRepository = TabRepository(dataAccess, backend)
-
     /**
      * The playlist entry this tab was opened from, with its tab; null if it wasn't opened from a playlist
      */
@@ -448,7 +441,7 @@ class TabViewModel
 
     override val version: LiveData<Int> = tab.map { t -> t?.version ?: 0 }
 
-    override val songVersions: LiveData<List<Tab>> = tab.switchMap { t -> if(t == null) MutableLiveData(listOf()) else dataAccess.getTabsBySongId(t.songId) }
+    override val songVersions: LiveData<List<Tab>> = tab.switchMap { t -> if(t == null) MutableLiveData(listOf()) else tabs.observeVersions(t.songId).asLiveData() }
 
     override val isFavorite: LiveData<Boolean> = if (entryId != null) dataAccess.playlistEntryExistsInFavorites(entryId) else if (providedTabId != null) dataAccess.tabExistsInFavoritesLive(providedTabId) else MutableLiveData(false)
 
@@ -480,11 +473,11 @@ class TabViewModel
     override val fontStylePreference: LiveData<FontStyle> = settings.observe { it.fontStyle }.asLiveData()
 
     /**
-     * What a page turner / foot pedal press does. Page turner support is a Tabs Lite Plus feature,
-     * so presses are ignored without Plus.
+     * What a page turner / foot pedal press does. Page turner support is a Tabs Lite Pro feature,
+     * so presses are ignored without Pro.
      */
     override val pageTurnerMode: LiveData<PageTurnerMode> = settings.observe { it.pageTurnerMode }.asLiveData()
-        .combine(AccountManager.isPlus.asLiveData()) { mode, isPlus ->
+        .combine(account.isPlus.asLiveData()) { mode, isPlus ->
             if (isPlus == true) mode ?: PageTurnerMode.Autoscroll else PageTurnerMode.Off
         }
 
@@ -526,7 +519,7 @@ class TabViewModel
             if (chords != null && instrument != null && instrument != Instrument.Piano) {
                 CoroutineScope(ioDispatcher).launch {
                     // anytime chords or instrument are updated, download the new chords
-                    Chord.ensureAllChordsDownloaded(chords, instrument, dataAccess, backend)
+                    tabs.downloadChords(chords, instrument)
                 }
             }
             Pair(chords, instrument)
@@ -581,7 +574,7 @@ class TabViewModel
         } else {
             CoroutineScope(ioDispatcher).launch {
                 // double check that the chord is downloaded
-                Chord.getChord(chord, instrument, dataAccess, backend)
+                tabs.downloadChords(listOf(chord), instrument)
             }
             dataAccess.chordVariations(chord, instrument)
         }
@@ -764,10 +757,10 @@ class TabViewModel
     fun onFavoriteButtonClick() {
         CoroutineScope(ioDispatcher).launch {
             if(isFavorite.value == true) {
-                tab.value?.let { dataAccess.deleteTabFromFavorites(it.tabId) }
+                tab.value?.let { playlists.removeFromFavorites(it.tabId) }
             } else {
                 val transpose = transpose.value ?: 0
-                tab.value?.let { dataAccess.insertToFavorites(it.tabId, transpose) }
+                tab.value?.let { playlists.addToFavorites(it.tabId, transpose) }
             }
         }
     }
@@ -787,21 +780,14 @@ class TabViewModel
 
         if (selectedPlaylist != null && currentTab != null && currentTranspose != null) {
             CoroutineScope(ioDispatcher).launch {
-                dataAccess.appendToPlaylist(
-                    selectedPlaylist.playlistId,
-                    currentTab.tabId,
-                    currentTranspose
-                )
+                playlists.addToPlaylist(selectedPlaylist.playlistId, currentTab.tabId, currentTranspose)
             }
         }
     }
 
     fun onCreatePlaylist(title: String, description: String) {
-        val playlistToSave = Playlist(playlistId = 0, userCreated = true, title = title, description = description, dateCreated = System.currentTimeMillis(), dateModified = System.currentTimeMillis())
         CoroutineScope(ioDispatcher).launch {
-            val newPlaylistId = dataAccess.upsert(playlistToSave)
-            val newPlaylist = dataAccess.getPlaylist(newPlaylistId.toInt())
-            _addToPlaylistDialogSelectedPlaylist.postValue(newPlaylist)
+            _addToPlaylistDialogSelectedPlaylist.postValue(playlists.createPlaylist(title, description))
         }
     }
 

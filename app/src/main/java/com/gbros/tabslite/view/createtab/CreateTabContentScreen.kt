@@ -52,10 +52,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
@@ -77,9 +76,9 @@ fun NavController.navigateToCreateTabContent(songId: String) {
 fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit) {
     composable(route = CREATE_TAB_CONTENT_ROUTE.format("{$CREATE_TAB_SONG_ID_NAV_ARG}")) { navBackStackEntry ->
         val songId = navBackStackEntry.arguments!!.getString(CREATE_TAB_SONG_ID_NAV_ARG, "")
-        val db = AppDatabase.getInstance(LocalContext.current)
+        val app = LocalContext.current.appContainer
         val createTabViewModel: CreateTabViewModel = hiltViewModel<CreateTabViewModel, CreateTabViewModel.CreateTabViewModelFactory> { factory ->
-            factory.create(dataAccess = db.dataAccess(), backend = BackendConnection, selectedSongId = songId)
+            factory.create(dataAccess = app.dataAccess, tabs = app.tabs, playlists = app.playlists, selectedSongId = songId)
         }
 
         CreateTabContentScreen(
@@ -114,9 +113,9 @@ fun NavGraphBuilder.createTabContentPrefilledScreen(onNavigateBack: () -> Unit, 
     composable(route = CREATE_TAB_PREFILLED_CONTENT_ROUTE.format("{$CREATE_TAB_PREFILLED_SONG_ID_NAV_ARG}", "{$CREATE_TAB_PREFILLED_TAB_ID_NAV_ARG}")) { navBackStackEntry ->
         val songId = navBackStackEntry.arguments!!.getString(CREATE_TAB_PREFILLED_SONG_ID_NAV_ARG, "")
         val tabId = navBackStackEntry.arguments!!.getString(CREATE_TAB_PREFILLED_TAB_ID_NAV_ARG, "")
-        val db = AppDatabase.getInstance(LocalContext.current)
+        val app = LocalContext.current.appContainer
         val createTabViewModel: CreateTabViewModel = hiltViewModel<CreateTabViewModel, CreateTabViewModel.CreateTabViewModelFactory> { factory ->
-            factory.create(dataAccess = db.dataAccess(), backend = BackendConnection, selectedSongId = songId, startingContentTabId = tabId)
+            factory.create(dataAccess = app.dataAccess, tabs = app.tabs, playlists = app.playlists, selectedSongId = songId, startingContentTabId = tabId)
         }
 
         CreateTabContentScreen(

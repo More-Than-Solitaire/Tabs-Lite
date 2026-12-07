@@ -31,7 +31,7 @@ enum class TunerInstrument(@param:StringRes val nameRes: Int, val isPlus: Boolea
  *
  * @param id Stable identifier, stored in preferences to remember the selected tuning
  * @param strings The MIDI note of each string, in the order they're shown (lowest string first)
- * @param isPlus Whether this tuning needs Tabs Lite Plus (custom tunings always do)
+ * @param isPlus Whether this tuning needs Tabs Lite Pro (custom tunings always do)
  * @param nameRes The name of a built-in tuning
  * @param customName The name of a user-created tuning; null for built-in tunings
  */
@@ -46,7 +46,7 @@ data class Tuning(
     val isCustom: Boolean get() = customName != null
 
     /**
-     * Whether this tuning can be used without Plus
+     * Whether this tuning can be used without Pro
      */
     fun isAvailable(isPlus: Boolean): Boolean = isPlus || (!this.isPlus && !instrument.isPlus)
 

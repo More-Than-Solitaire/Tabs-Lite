@@ -1,4 +1,4 @@
-An [open source](https://github.com/More-Than-Solitaire/Tabs-Lite) guitar tablature application built for Android.  Over a million songs available using an existing popular tabs database. Built for speed and simplicity. The core app is free with no ads, and an optional Tabs Lite Plus subscription adds playlist sync, shared playlists, Bluetooth page turner / foot pedal support and priority support to your free account.
+An [open source](https://github.com/More-Than-Solitaire/Tabs-Lite) guitar tablature application built for Android.  Over a million songs available using an existing popular tabs database. Built for speed and simplicity. The core app is free with no ads, and an optional Tabs Lite Pro subscription adds playlist sync, shared playlists, Bluetooth page turner / foot pedal support and priority support to your free account.
 
 ## Download
 

@@ -51,7 +51,7 @@ data class Playlist(
     @ColumnInfo(name = "description") val description: String,
 
     /**
-     * The ID that identifies this playlist on every device in a Tabs Lite Plus account
+     * The ID that identifies this playlist on every device in a Tabs Lite Pro account
      * (`users/{uid}/playlists/{syncId}`). Unlike [playlistId], it's the same on every device.
      */
     @ColumnInfo(name = "sync_id", defaultValue = "''") val syncId: String = newSyncId(playlistId)

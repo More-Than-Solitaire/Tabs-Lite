@@ -11,7 +11,9 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabDifficulty
@@ -34,7 +36,6 @@ import com.gbros.tabslite.data.tab.editor.moveChord
 import com.gbros.tabslite.data.tab.editor.removeChord
 import com.gbros.tabslite.data.tab.editor.renameChord
 import com.gbros.tabslite.data.tab.editor.splitLine
-import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.createtab.IVisualTabEditorActions
 import dagger.assisted.Assisted
@@ -61,7 +62,12 @@ class CreateTabViewModel @AssistedInject constructor(
     /**
      * Where to send the new tab
      */
-    @Assisted private val backend: TabsBackend,
+    @Assisted private val tabs: TabRepository,
+
+    /**
+     * Where the new tab is added to Favorites
+     */
+    @Assisted private val playlists: PlaylistRepository,
 
     /**
      * The ID of the song to create a version of
@@ -80,7 +86,7 @@ class CreateTabViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface CreateTabViewModelFactory {
-        fun create(dataAccess: DataAccess, backend: TabsBackend, @Assisted("selectedSongId") selectedSongId: String, @Assisted("startingContentTabId") startingContentTabId: String? = null, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): CreateTabViewModel
+        fun create(dataAccess: DataAccess, tabs: TabRepository, playlists: PlaylistRepository, @Assisted("selectedSongId") selectedSongId: String, @Assisted("startingContentTabId") startingContentTabId: String? = null, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): CreateTabViewModel
     }
 
     //#endregion dependency injection factory
@@ -263,10 +269,9 @@ class CreateTabViewModel @AssistedInject constructor(
             )
 
             CoroutineScope(ioDispatcher).async {
-                val completedTab = backend.createTab(tab = newTab)
+                val completedTab = tabs.createTab(newTab)
                 createdTabId.value = completedTab.tabId
-                dataAccess.upsert(completedTab)
-                dataAccess.insertToFavorites(completedTab.tabId, 0)
+                playlists.addToFavorites(completedTab.tabId, 0)
                 submissionStatus.value = LoadingState.Success
             }.invokeOnCompletion { throwable ->
                 if (throwable != null) {
@@ -289,7 +294,7 @@ class CreateTabViewModel @AssistedInject constructor(
     init {
         if (startingContentTabId != null) {
             CoroutineScope(ioDispatcher).async {
-                val tabContent = dataAccess.getTabInstance(startingContentTabId)
+                val tabContent = tabs.load(startingContentTabId)
                 content.value = TextFieldValue(tabContent.content)
                 document.value = TabMarkup.parse(tabContent.content)
                 capo.value = tabContent.capo
@@ -306,7 +311,7 @@ class CreateTabViewModel @AssistedInject constructor(
         // ensure that the song name has been fetched
         CoroutineScope(ioDispatcher).launch {
             try {
-                val songDetails = backend.fetchSongDetails(selectedSongId)
+                val songDetails = tabs.fetchSongDetails(selectedSongId)
                 if (songDetails == null) {
                     Log.e(TAG, "Error fetching song details for tab creation")
                     selectedSongName.value = "Error: $selectedSongId not found."

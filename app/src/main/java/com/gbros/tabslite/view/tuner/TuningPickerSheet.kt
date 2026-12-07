@@ -58,8 +58,8 @@ fun tuningName(tuning: Tuning): String = tuning.customName ?: stringResource(tun
 fun tuningNotes(tuning: Tuning, useFlats: Boolean): String = tuning.strings.joinToString(" ") { Note.name(it, useFlats) }
 
 /**
- * Bottom sheet for picking an instrument and tuning. Plus-only options are shown with a lock and
- * open the Plus screen when tapped by someone without Plus.
+ * Bottom sheet for picking an instrument and tuning. Pro-only options are shown with a lock and
+ * open the Pro screen when tapped by someone without Pro.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

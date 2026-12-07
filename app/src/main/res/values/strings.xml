@@ -181,19 +181,19 @@
     <string name="tab_favorite_button_accessibility_text" translation_description="Accessibility text used for the favorite button">Favorite</string>
     <string name="action_edit_tab">Edit tab</string>
 
-    <!-- Tabs Lite Plus and accounts -->
-    <string name="plus_title" translation_description="The name of the paid Tabs Lite subscription. Usually left untranslated.">Tabs Lite Plus</string>
-    <string name="plus_intro" translation_description="Short pitch shown at the top of the Tabs Lite Plus screen">Support Tabs Lite and unlock:</string>
-    <string name="plus_benefit_sync" translation_description="Tabs Lite Plus benefit: favorites and playlists sync between the user's devices">Favorites and playlists synced across your devices</string>
-    <string name="plus_benefit_share" translation_description="Tabs Lite Plus benefit: playlists can be shared with other people using a link">Share playlists with a link</string>
-    <string name="plus_benefit_pedal" translation_description="Tabs Lite Plus benefit: Bluetooth page turner and foot pedal support">Bluetooth page turner and foot pedal support</string>
-    <string name="plus_benefit_support" translation_description="Tabs Lite Plus benefit: support requests are answered first">Priority support</string>
-    <string name="plus_benefit_tuner" translation_description="Tabs Lite Plus benefit: extra features in the instrument tuner">Alternate and custom tunings, more instruments, and pitch calibration in the tuner</string>
-    <string name="plus_action_subscribe" translation_description="Button to buy the yearly Tabs Lite Plus subscription. %1$s is the localized yearly price, e.g. $7.00">Subscribe for %1$s / year</string>
-    <string name="plus_action_get" translation_description="Short button that opens the Tabs Lite Plus screen, shown next to features that need Plus">Get Plus</string>
-    <string name="account_sign_in_prompt" translation_description="Shown above the sign-in options to signed out users. Accounts are free; Tabs Lite Plus is bought after signing in">Sign in with a free Tabs Lite account to subscribe, or to use a Plus subscription you already have.</string>
-    <string name="plus_purchase_unavailable" translation_description="Shown on the Tabs Lite Plus screen when the subscription can't be bought on this device, e.g. an install that didn't come from Google Play">Tabs Lite Plus can be bought in the Google Play version of Tabs Lite. Subscriptions bought there work here once you sign in with the same account.</string>
-    <string name="plus_finish_setup" translation_description="Shown right after buying Tabs Lite Plus, before the user has signed in">This device has a Plus subscription. Sign in to finish setting it up. Your account keeps Plus on all your devices.</string>
+    <!-- Tabs Lite Pro and accounts -->
+    <string name="plus_title" translation_description="The name of the paid Tabs Lite subscription. Usually left untranslated.">Tabs Lite Pro</string>
+    <string name="plus_intro" translation_description="Short pitch shown at the top of the Tabs Lite Pro screen">Support Tabs Lite and unlock:</string>
+    <string name="plus_benefit_sync" translation_description="Tabs Lite Pro benefit: favorites and playlists sync between the user's devices">Favorites and playlists synced across your devices</string>
+    <string name="plus_benefit_share" translation_description="Tabs Lite Pro benefit: playlists can be shared with other people using a link">Share playlists with a link</string>
+    <string name="plus_benefit_pedal" translation_description="Tabs Lite Pro benefit: Bluetooth page turner and foot pedal support">Bluetooth page turner and foot pedal support</string>
+    <string name="plus_benefit_support" translation_description="Tabs Lite Pro benefit: support requests are answered first">Priority support</string>
+    <string name="plus_benefit_tuner" translation_description="Tabs Lite Pro benefit: extra features in the instrument tuner">Alternate and custom tunings, more instruments, and pitch calibration in the tuner</string>
+    <string name="plus_action_subscribe" translation_description="Button to buy the yearly Tabs Lite Pro subscription. %1$s is the localized yearly price, e.g. $7.00">Subscribe for %1$s / year</string>
+    <string name="plus_action_get" translation_description="Short button that opens the Tabs Lite Pro screen, shown next to features that need Pro">Get Pro</string>
+    <string name="account_sign_in_prompt" translation_description="Shown above the sign-in options to signed out users. Accounts are free; Tabs Lite Pro is bought after signing in">Sign in with a free Tabs Lite account to subscribe, or to use a Pro subscription you already have.</string>
+    <string name="plus_purchase_unavailable" translation_description="Shown on the Tabs Lite Pro screen when the subscription can't be bought on this device, e.g. an install that didn't come from Google Play">Tabs Lite Pro can be bought in the Google Play version of Tabs Lite. Subscriptions bought there work here once you sign in with the same account.</string>
+    <string name="plus_finish_setup" translation_description="Shown right after buying Tabs Lite Pro, before the user has signed in">This device has a Pro subscription. Sign in to finish setting it up. Your account keeps Pro on all your devices.</string>
     <string name="account_action_sign_in_google" translation_description="Button to sign in with a Google account">Sign in with Google</string>
     <string name="account_email_label" translation_description="Label of the email address field on the sign-in screen">Email</string>
     <string name="account_action_send_email_link" translation_description="Button that emails a passwordless sign-in link to the address the user entered">Email me a sign-in link</string>
@@ -203,15 +203,15 @@
     <string name="account_email_link_confirm_prompt" translation_description="Shown when a sign-in link was opened on a different device than the one it was requested on, asking for the email address to finish signing in">This sign-in link was requested on another device. Enter the email address it was sent to, to finish signing in here.</string>
     <string name="account_action_finish_sign_in" translation_description="Button that finishes signing in with an emailed link after the user enters their email address">Finish signing in</string>
     <string name="account_signed_in_as" translation_description="Shows which account is signed in. %1$s is the email address">Signed in as %1$s</string>
-    <string name="account_plus_active" translation_description="Subscription status. %1$s is the date the current subscription period ends">Plus is active until %1$s</string>
-    <string name="account_plus_active_no_end_date" translation_description="Subscription status when Plus was given to the account with no end date (no subscription to renew)">Plus is active with no end date</string>
-    <string name="account_plus_inactive" translation_description="Subscription status when the signed in account doesn't have Tabs Lite Plus">This account doesn\'t have an active Plus subscription.</string>
-    <string name="account_linking" translation_description="Shown while the app confirms the user's purchase with the server">Setting up Plus…</string>
-    <string name="account_link_failed" translation_description="Shown when the app couldn't confirm the user's purchase with the server">Couldn\'t finish setting up Plus. Check your connection and try again.</string>
+    <string name="account_plus_active" translation_description="Subscription status. %1$s is the date the current subscription period ends">Pro is active until %1$s</string>
+    <string name="account_plus_active_no_end_date" translation_description="Subscription status when Pro was given to the account with no end date (no subscription to renew)">Pro is active with no end date</string>
+    <string name="account_plus_inactive" translation_description="Subscription status when the signed in account doesn't have Tabs Lite Pro">This account doesn\'t have an active Pro subscription.</string>
+    <string name="account_linking" translation_description="Shown while the app confirms the user's purchase with the server">Setting up Pro…</string>
+    <string name="account_link_failed" translation_description="Shown when the app couldn't confirm the user's purchase with the server">Couldn\'t finish setting up Pro. Check your connection and try again.</string>
     <string name="account_link_other_account" translation_description="Shown when this device's Google Play subscription is already attached to a different Tabs Lite account">This Google Play subscription is already used by a different Tabs Lite account. Sign out and sign in with that account instead.</string>
     <string name="account_action_retry" translation_description="Button to try confirming the purchase again">Try again</string>
     <string name="account_action_manage_subscription" translation_description="Button that opens Google Play\'s subscription management page">Manage subscription</string>
-    <string name="account_action_contact_support" translation_description="Button that emails Tabs Lite Plus priority support">Contact priority support</string>
+    <string name="account_action_contact_support" translation_description="Button that emails Tabs Lite Pro priority support">Contact priority support</string>
     <string name="account_action_sign_out" translation_description="Button to sign out of the Tabs Lite account">Sign out</string>
     <string name="account_action_delete" translation_description="Button to permanently delete the Tabs Lite account">Delete account</string>
     <string name="account_delete_confirm_title" translation_description="Title of the dialog that confirms deleting the account">Delete account?</string>
@@ -262,7 +262,7 @@
     <string name="tuner_action_play_tone" translation_description="Button that plays the selected string's note so the user can tune by ear">Play reference tone</string>
     <string name="tuner_action_choose_tuning" translation_description="Button that opens the list of instruments and tunings">Choose tuning</string>
     <string name="tuner_action_settings" translation_description="Button that opens the tuner settings">Tuner settings</string>
-    <string name="tuner_plus_locked" translation_description="Screen reader label on a tuner option that needs a Tabs Lite Plus subscription">Needs Tabs Lite Plus</string>
+    <string name="tuner_plus_locked" translation_description="Screen reader label on a tuner option that needs a Tabs Lite Pro subscription">Needs Tabs Lite Pro</string>
     <string name="tuner_permission_title" translation_description="Title of the card asking for microphone permission on the tuner screen">Allow microphone access</string>
     <string name="tuner_permission_body" translation_description="Explains why the tuner needs the microphone">The tuner listens to your instrument through the microphone. Audio stays on your device and is never recorded or sent anywhere.</string>
     <string name="tuner_permission_action" translation_description="Button that asks Android for microphone permission">Allow microphone</string>
@@ -285,14 +285,11 @@
     <string name="tuner_settings_haptics" translation_description="Setting to vibrate the phone when a string reaches the right pitch">Vibrate when in tune</string>
     <string name="playlist_action_share" translation_description="Screen reader label of the button that shares a playlist with a link">Share playlist</string>
     <string name="playlist_share_dialog_title" translation_description="Title of the dialog shown for a playlist that is already shared with a link">Shared playlist</string>
-    <string name="playlist_share_dialog_message" translation_description="Explains who can open a shared playlist link. Tabs Lite Plus is the name of the paid subscription.">Anyone with this link and Tabs Lite Plus can view this playlist and save a copy. The link shows your latest changes.</string>
+    <string name="playlist_share_dialog_message" translation_description="Explains who can open a shared playlist link">Anyone with this link can view this playlist and save a copy. The link shows your latest changes.</string>
     <string name="playlist_action_send_link" translation_description="Button that opens the system share sheet to send a shared playlist's link">Send link</string>
     <string name="playlist_shared_status" translation_description="Shown on a playlist (and read by screen readers on its icon in the playlist list) when the user has shared it with a link">Shared with a link</string>
     <string name="playlist_action_stop_sharing" translation_description="Button that stops sharing a playlist, so its link stops working">Stop sharing</string>
     <string name="shared_playlist_title" translation_description="Title of the screen showing a playlist someone shared, used until its own title is loaded">Shared playlist</string>
-    <string name="shared_playlist_needs_sign_in" translation_description="Shown when a shared playlist link is opened while signed out. Tabs Lite Plus is the name of the paid subscription.">Someone shared a playlist with you. Shared playlists open with Tabs Lite Plus: sign in to view it.</string>
-    <string name="shared_playlist_needs_plus" translation_description="Shown when a shared playlist link is opened by an account without the paid subscription. Tabs Lite Plus is the name of the paid subscription.">Someone shared a playlist with you. Viewing shared playlists is part of Tabs Lite Plus.</string>
-    <string name="shared_playlist_action_sign_in" translation_description="Button on a shared playlist link, shown while signed out, that opens the sign-in screen">Sign in</string>
     <string name="shared_playlist_not_found" translation_description="Shown when a shared playlist link doesn't exist, for example because the owner stopped sharing it">This playlist isn\'t shared anymore, or the link is incorrect.</string>
     <string name="shared_playlist_load_failed" translation_description="Shown when a shared playlist couldn't be loaded">Couldn\'t load this playlist. Check your internet connection and try again.</string>
     <string name="shared_playlist_read_only" translation_description="Explains that a shared playlist can be viewed but not edited, and can be copied to the user's own playlists">This playlist is read-only. Save a copy to add it to your playlists.</string>

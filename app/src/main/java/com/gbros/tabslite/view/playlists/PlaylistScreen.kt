@@ -27,7 +27,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.AppDatabase
+import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
@@ -52,8 +52,8 @@ fun NavGraphBuilder.playlistDetailScreen(
         arguments = listOf(navArgument(PLAYLIST_NAV_ARG) { type = NavType.IntType })
     ) { navBackStackEntry ->
         val playlistId = navBackStackEntry.arguments!!.getInt(PLAYLIST_NAV_ARG)
-        val db = AppDatabase.getInstance(LocalContext.current)
-        val viewModel: PlaylistViewModel = hiltViewModel<PlaylistViewModel, PlaylistViewModel.PlaylistViewModelFactory> { factory -> factory.create(playlistId, db.dataAccess()) }
+        val app = LocalContext.current.appContainer
+        val viewModel: PlaylistViewModel = hiltViewModel<PlaylistViewModel, PlaylistViewModel.PlaylistViewModelFactory> { factory -> factory.create(playlistId, app.playlists, app.account) }
 
         PlaylistScreen(
             viewState = viewModel,
