@@ -2,6 +2,7 @@ package com.gbros.tabslite.testing
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
@@ -98,6 +99,11 @@ class TestHomeScreen internal constructor(
      * Pick the app theme in the settings menu
      */
     fun chooseTheme(theme: ThemeSelection) = viewModel.setAppTheme(theme)
+
+    /**
+     * Pick how autoscroll moves in the settings menu
+     */
+    fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.setAutoscrollMode(mode)
 
     /**
      * Change how the Favorites list is sorted
@@ -267,6 +273,26 @@ class TestTabScreen internal constructor(
      * Transpose the tab up a half step
      */
     fun transposeUp() = viewModel.onTransposeUpClick()
+
+    /**
+     * Press the autoscroll play/pause button
+     */
+    fun tapAutoscroll() = viewModel.onAutoscrollButtonClick()
+
+    /**
+     * Pick timed autoscroll or chord following with the toggle by the autoscroll button
+     */
+    fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.onAutoscrollModeChange(mode)
+
+    /**
+     * Answer the request for the microphone
+     */
+    fun answerMicrophoneRequest(allow: Boolean) = viewModel.onMicrophonePermissionResult(allow)
+
+    /**
+     * Whether the screen wants to listen to the microphone
+     */
+    val wantsMicrophone get() = viewModel.wantsMicrophone
 
     /**
      * Add this tab to [playlist] with the Add to playlist dialog

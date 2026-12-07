@@ -77,6 +77,12 @@ data class Preference(
         const val PAGE_TURNER_MODE: String = "PAGE_TURNER_MODE"
 
         /**
+         * The preference name for the [AutoscrollMode]: scroll at a set speed, or follow the
+         * chords being played
+         */
+        const val AUTOSCROLL_MODE: String = "AUTOSCROLL_MODE"
+
+        /**
          * The email address a passwordless sign-in link was last sent to, so the link can finish
          * signing in when it opens the app. Empty when no sign-in is pending.
          */

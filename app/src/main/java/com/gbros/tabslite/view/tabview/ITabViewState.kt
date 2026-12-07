@@ -3,8 +3,12 @@ package com.gbros.tabslite.view.tabview
 import android.content.Context
 import androidx.lifecycle.LiveData
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.audio.ChordFollowStatus
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.chord.ChordEvent
+import com.gbros.tabslite.data.chord.ChordSequence
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChordVoicing
@@ -121,6 +125,32 @@ interface ITabViewState {
      * The delay between 1px scrolls during autoscroll if not [autoscrollPaused]
      */
     val autoscrollDelay: LiveData<Float>
+
+    /**
+     * How autoscroll moves: at a set speed, or following the chords being played. Always
+     * [AutoscrollMode.Timed] when [canFollowChords] is false.
+     */
+    val autoscrollMode: LiveData<AutoscrollMode>
+
+    /**
+     * Whether this tab has enough chords to follow along with
+     */
+    val canFollowChords: LiveData<Boolean>
+
+    /**
+     * The chords in this tab in playing order, for following along
+     */
+    val chordSequence: LiveData<ChordSequence>
+
+    /**
+     * The chord being played while following chords, or null when not following
+     */
+    val currentChord: LiveData<ChordEvent?>
+
+    /**
+     * How sure chord following is of the position, or null when not following
+     */
+    val chordFollowStatus: LiveData<ChordFollowStatus?>
 
     /**
      * Whether to display the chord fingerings for the current chord

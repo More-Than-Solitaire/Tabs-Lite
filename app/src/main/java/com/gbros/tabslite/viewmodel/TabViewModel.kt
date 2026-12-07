@@ -1,5 +1,6 @@
 package com.gbros.tabslite.viewmodel
 
+import android.Manifest
 import android.content.ContentResolver
 import android.content.Context
 import android.content.res.Resources.NotFoundException
@@ -7,8 +8,10 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.util.Log
+import androidx.annotation.RequiresPermission
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -21,9 +24,15 @@ import androidx.lifecycle.asLiveData
 import androidx.lifecycle.distinctUntilChanged
 import androidx.lifecycle.map
 import androidx.lifecycle.switchMap
+import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.audio.AudioInput
+import com.gbros.tabslite.audio.ChordFollowListener
+import com.gbros.tabslite.audio.ChordFollowState
+import com.gbros.tabslite.audio.ChordFollowStatus
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.FontStyle
@@ -31,6 +40,8 @@ import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.chord.Chord
+import com.gbros.tabslite.data.chord.ChordEvent
+import com.gbros.tabslite.data.chord.ChordSequence
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
@@ -68,6 +79,11 @@ import kotlinx.coroutines.launch
 private const val MIN_FONT_SIZE_SP = 6f
 private const val MAX_FONT_SIZE_SP = 42f
 
+/**
+ * Tabs with fewer chords than this aren't worth following along with
+ */
+private const val MIN_CHORDS_TO_FOLLOW = 4
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = TabViewModel.TabViewModelFactory::class)
 class TabViewModel
@@ -81,6 +97,7 @@ class TabViewModel
     @Assisted private val account: AccountRepository,
     @Assisted private val urlHandler: UriHandler,
     @Assisted private val onNavigateToPlaylistEntry: (Int) -> Unit,
+    @Assisted private val audioInput: AudioInput? = null,
     @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), ITabViewState {
 
@@ -88,7 +105,7 @@ class TabViewModel
 
     @AssistedFactory
     interface TabViewModelFactory {
-        fun create(tabId: String? = null, entryId: Int? = null, defaultFontSize: Float, dataAccess: DataAccess, tabs: TabRepository, playlists: PlaylistRepository, account: AccountRepository, urlHandler: UriHandler, navigateToPlaylistEntryById: (Int) -> Unit, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TabViewModel
+        fun create(tabId: String? = null, entryId: Int? = null, defaultFontSize: Float, dataAccess: DataAccess, tabs: TabRepository, playlists: PlaylistRepository, account: AccountRepository, urlHandler: UriHandler, navigateToPlaylistEntryById: (Int) -> Unit, audioInput: AudioInput? = null, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TabViewModel
     }
 
     //#endregion
@@ -669,6 +686,57 @@ class TabViewModel
 
     override val autoscrollDelay: LiveData<Float> = autoScrollSpeedSliderPosition.map { sliderPosition -> mapAutoscrollSliderToScrollDelay(sliderPosition) }
 
+    //#region chord following
+
+    override val chordSequence: LiveData<ChordSequence> = content.map { blocks -> ChordSequence.from(blocks) }
+
+    override val canFollowChords: LiveData<Boolean> = chordSequence.map { sequence -> sequence.events.size >= MIN_CHORDS_TO_FOLLOW }
+
+    /**
+     * Whether the microphone was refused or couldn't be opened while this tab was open, which
+     * falls back to timed autoscroll until the user picks chord following again
+     */
+    private val microphoneUnavailable = MutableLiveData(false)
+
+    override val autoscrollMode: LiveData<AutoscrollMode> = settings.observe { it.autoscrollMode }.asLiveData()
+        .combine(canFollowChords, microphoneUnavailable) { mode, canFollow, unavailable ->
+            if (mode == AutoscrollMode.FollowChords && canFollow == true && unavailable != true) AutoscrollMode.FollowChords else AutoscrollMode.Timed
+        }
+
+    /**
+     * Whether the screen should be listening to the microphone: chord following is on and playing
+     */
+    val wantsMicrophone: LiveData<Boolean> = autoscrollMode.combine(autoscrollPaused) { mode, paused ->
+        mode == AutoscrollMode.FollowChords && paused == false
+    }.distinctUntilChanged()
+
+    private val followState = MutableLiveData<ChordFollowState?>(null)
+
+    /**
+     * Whether a listener is running. Positions posted by a listener that has just been stopped can
+     * arrive late, so they're only shown while this is true.
+     */
+    private val listening = MutableLiveData(false)
+
+    override val chordFollowStatus: LiveData<ChordFollowStatus?> = followState.combine(listening) { state, isListening ->
+        if (isListening == true) state?.status else null
+    }
+
+    override val currentChord: LiveData<ChordEvent?> = combine(followState, chordSequence, listening) { values ->
+        val state = values[0] as ChordFollowState?
+        val sequence = values[1] as ChordSequence?
+        if (values[2] == true && state != null) sequence?.events?.getOrNull(state.eventIndex) else null
+    }
+
+    private var listener: ChordFollowListener? = null
+    private var listenJob: Job? = null
+    @Volatile private var followIndex = 0
+    private var followStartedMs: Long? = null
+    @Volatile private var chordsFollowed = 0
+    @Volatile private var keyOffsetFound = false
+
+    //#endregion
+
     override val shareUrl: LiveData<String> = tab.map { t -> TabLink.link(t?.tabId.orEmpty()) }
 
     override fun getShareTitle(context: Context): LiveData<String> = tab.map { t -> t?.let { String.format(format = context.getString(R.string.tab_title), t.songName, it.artistName) } ?: "" }
@@ -818,8 +886,91 @@ class TabViewModel
         _autoscrollPaused.postValue(!starting)  // toggle the pause state of autoscroll
         if (starting) {
             autoscrollUsed = true
-            UsageMetrics.tabAutoscrollStarted(currentDisplayState())
+            UsageMetrics.tabAutoscrollStarted(currentDisplayState(), autoscrollMode.value ?: AutoscrollMode.Timed)
         }
+    }
+
+    /**
+     * Switch between timed autoscroll and following the chords. Saved for every tab.
+     */
+    fun onAutoscrollModeChange(mode: AutoscrollMode) {
+        if (mode == AutoscrollMode.FollowChords) {
+            // picking it again is the way to retry after the microphone was refused
+            microphoneUnavailable.value = false
+        }
+        CoroutineScope(ioDispatcher).launch {
+            settings.setAutoscrollMode(mode)
+        }
+        UsageMetrics.tabAutoscrollModeChanged(mode)
+    }
+
+    /**
+     * Called with the answer when the microphone permission was asked for to follow chords
+     */
+    fun onMicrophonePermissionResult(granted: Boolean) {
+        if (!granted) {
+            microphoneUnavailable.value = true
+            _userMessage.value = UserMessage(R.string.message_chord_follow_needs_microphone, isError = true)
+        }
+    }
+
+    /**
+     * Start following the chords through the microphone, from the last known position. Restarts
+     * if the tab's chords have changed (e.g. it was transposed).
+     */
+    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
+    fun startListening() {
+        val input = audioInput ?: return
+        val sequence = chordSequence.value ?: return
+        if (sequence.events.isEmpty()) return
+        stopListening()
+
+        val newListener = ChordFollowListener(input, sequence, capo.value ?: 0, followIndex.coerceIn(0, sequence.events.size - 1))
+        listener = newListener
+        listening.value = true
+        followStartedMs = SystemClock.elapsedRealtime()
+        listenJob = viewModelScope.launch(ioDispatcher) {
+            try {
+                newListener.states().collect { state ->
+                    if (state.eventIndex != followIndex) chordsFollowed++
+                    if (state.keyOffset != null) keyOffsetFound = true
+                    followIndex = state.eventIndex
+                    followState.postValue(state)
+                }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Log.w(TAG, "Couldn't listen to follow chords", ex)
+                microphoneUnavailable.postValue(true)
+                _userMessage.postValue(UserMessage(R.string.message_chord_follow_microphone_error, isError = true))
+            }
+        }
+    }
+
+    /**
+     * Stop listening to the microphone
+     */
+    fun stopListening() {
+        listenJob?.cancel()
+        listenJob = null
+        listener = null
+        listening.value = false
+        followStartedMs?.let { started ->
+            UsageMetrics.tabChordFollowEnded((SystemClock.elapsedRealtime() - started) / 1000.0, chordsFollowed, keyOffsetFound)
+        }
+        followStartedMs = null
+        chordsFollowed = 0
+        keyOffsetFound = false
+    }
+
+    /**
+     * Tell chord following where the player is, e.g. after they scrolled the tab by hand
+     *
+     * @param eventIndex The index in [chordSequence] of the chord the player is at
+     */
+    fun onFollowPositionSet(eventIndex: Int) {
+        followIndex = eventIndex
+        listener?.seek(eventIndex)
     }
 
     fun onFavoriteButtonClick() {
@@ -988,6 +1139,7 @@ class TabViewModel
 
     override fun onCleared() {
         super.onCleared()
+        stopListening()
         UsageMetrics.tabSessionEnded(
             state = currentDisplayState(),
             flags = UsageMetrics.TabSessionFlags(

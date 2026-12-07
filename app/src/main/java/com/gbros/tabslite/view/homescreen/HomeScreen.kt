@@ -64,6 +64,7 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
@@ -120,6 +121,7 @@ fun NavGraphBuilder.homeScreen(
             onThemeSelectionChange = viewModel::setAppTheme,
             onFontStyleSelectionChange = viewModel::setTextStyle,
             onPageTurnerModeSelectionChange = viewModel::setPageTurnerMode,
+            onAutoscrollModeSelectionChange = viewModel::setAutoscrollMode,
             navigateToPlaylistById = onNavigateToPlaylist,
             navigateToTabByTabId = onNavigateToTab,
             navigateToPlaylistEntryById = onNavigateToPlaylistEntry,
@@ -149,6 +151,7 @@ fun HomeScreen(
     onThemeSelectionChange: (ThemeSelection) -> Unit,
     onFontStyleSelectionChange: (FontStyle) -> Unit,
     onPageTurnerModeSelectionChange: (PageTurnerMode) -> Unit,
+    onAutoscrollModeSelectionChange: (AutoscrollMode) -> Unit,
     navigateToTabByTabId: (id: String) -> Unit,
     navigateToPlaylistById: (id: Int) -> Unit,
     navigateToPlaylistEntryById: (id: Int) -> Unit,
@@ -191,6 +194,7 @@ fun HomeScreen(
             selectedTheme = viewState.selectedAppTheme.observeAsState(ThemeSelection.System).value,
             selectedFontStyle = viewState.selectedFontStyle.observeAsState(FontStyle.Modern).value,
             selectedPageTurnerMode = viewState.selectedPageTurnerMode.observeAsState(PageTurnerMode.Autoscroll).value,
+            selectedAutoscrollMode = viewState.selectedAutoscrollMode.observeAsState(AutoscrollMode.Timed).value,
             isPlus = viewState.isPlus.observeAsState(false).value,
             onDismissRequest = { showAboutDialog = false },
             onNavigateToAccount = {
@@ -221,7 +225,8 @@ fun HomeScreen(
                 onNavigateToTuner()
             },
             onSwitchFontStyle = onFontStyleSelectionChange,
-            onSwitchPageTurnerMode = onPageTurnerModeSelectionChange
+            onSwitchPageTurnerMode = onPageTurnerModeSelectionChange,
+            onSwitchAutoscrollMode = onAutoscrollModeSelectionChange
         )
     }
 
@@ -441,6 +446,7 @@ private fun HomeScreenPreview() {
         selectedAppTheme = MutableLiveData(ThemeSelection.System),
         selectedFontStyle = MutableLiveData(FontStyle.Modern),
         selectedPageTurnerMode = MutableLiveData(PageTurnerMode.Autoscroll),
+        selectedAutoscrollMode = MutableLiveData(AutoscrollMode.Timed),
         isPlus = MutableLiveData(false)
     )
 
@@ -468,6 +474,7 @@ private fun HomeScreenPreview() {
             onThemeSelectionChange = {},
             onFontStyleSelectionChange = {},
             onPageTurnerModeSelectionChange = {},
+            onAutoscrollModeSelectionChange = {},
             navigateToTabByTabId = {},
             navigateToPlaylistById = {},
             navigateToPlaylistEntryById = {},
@@ -487,6 +494,7 @@ private class HomeViewStateForTest(
     override val selectedAppTheme: LiveData<ThemeSelection>,
     override val selectedFontStyle: LiveData<FontStyle>,
     override val selectedPageTurnerMode: LiveData<PageTurnerMode>,
+    override val selectedAutoscrollMode: LiveData<AutoscrollMode>,
     override val isPlus: LiveData<Boolean>
 ) : IHomeViewState
 

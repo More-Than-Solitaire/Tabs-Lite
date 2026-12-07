@@ -2,6 +2,7 @@ package com.gbros.tabslite.view.homescreen
 
 import androidx.lifecycle.LiveData
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
@@ -48,6 +49,11 @@ interface IHomeViewState {
      * The selected page turner / foot pedal behavior
      */
     val selectedPageTurnerMode: LiveData<PageTurnerMode>
+
+    /**
+     * Whether autoscroll scrolls at a set speed or follows the chords being played
+     */
+    val selectedAutoscrollMode: LiveData<AutoscrollMode>
 
     /**
      * Whether the signed in account has Tabs Lite Pro, which page turner / foot pedal support needs

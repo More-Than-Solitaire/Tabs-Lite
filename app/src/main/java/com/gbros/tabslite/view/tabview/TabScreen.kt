@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -62,6 +64,11 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.audio.AudioInput
+import com.gbros.tabslite.audio.ChordFollowStatus
+import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.chord.ChordEvent
+import com.gbros.tabslite.data.chord.ChordSequence
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
@@ -133,6 +140,8 @@ fun NavGraphBuilder.tabScreen(
         }
 
         val urlHandler = LocalUriHandler.current
+        val context = LocalContext.current
+        val audioInput = remember { AudioInput(context) }
         val viewModel: TabViewModel = hiltViewModel<TabViewModel, TabViewModel.TabViewModelFactory> { factory -> factory.create(
             tabId = id,
             defaultFontSize = defaultFontSizeInSp,
@@ -141,8 +150,11 @@ fun NavGraphBuilder.tabScreen(
             playlists = app.playlists,
             account = app.account,
             urlHandler = urlHandler,
+            audioInput = audioInput,
             navigateToPlaylistEntryById = { /* ignore playlist navigation because we're not in a playlist */ }
         )}
+
+        ChordFollowMicrophone(viewModel)
 
         TabScreen(
             viewState = viewModel,
@@ -161,6 +173,8 @@ fun NavGraphBuilder.tabScreen(
             onAutoscrollButtonClick = viewModel::onAutoscrollButtonClick,
             onAutoscrollSliderValueChange = viewModel::onAutoscrollSliderValueChange,
             onAutoscrollSliderValueChangeFinished = viewModel::onAutoscrollSliderValueChangeFinished,
+            onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
+            onFollowPositionSet = viewModel::onFollowPositionSet,
             onReload = viewModel::onReload,
             onFavoriteButtonClick = viewModel::onFavoriteButtonClick,
             onAddPlaylistDialogPlaylistSelected = viewModel::onAddPlaylistDialogPlaylistSelected,
@@ -218,6 +232,8 @@ fun NavGraphBuilder.playlistEntryScreen(
         }
 
         val urlHandler = LocalUriHandler.current
+        val context = LocalContext.current
+        val audioInput = remember { AudioInput(context) }
         val viewModel: TabViewModel = hiltViewModel<TabViewModel, TabViewModel.TabViewModelFactory> { factory -> factory.create(
             entryId = id,
             defaultFontSize = defaultFontSizeInSp,
@@ -226,6 +242,7 @@ fun NavGraphBuilder.playlistEntryScreen(
             playlists = app.playlists,
             account = app.account,
             urlHandler = urlHandler,
+            audioInput = audioInput,
             navigateToPlaylistEntryById = { entryId ->
                 // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),
                 // which would otherwise pop the just-added entry before it's created and crash
@@ -234,6 +251,7 @@ fun NavGraphBuilder.playlistEntryScreen(
                 }
             }
         )}
+        ChordFollowMicrophone(viewModel)
         TabScreen(
             viewState = viewModel,
             onNavigateBack = onNavigateBack,
@@ -251,6 +269,8 @@ fun NavGraphBuilder.playlistEntryScreen(
             onAutoscrollButtonClick = viewModel::onAutoscrollButtonClick,
             onAutoscrollSliderValueChange = viewModel::onAutoscrollSliderValueChange,
             onAutoscrollSliderValueChangeFinished = viewModel::onAutoscrollSliderValueChangeFinished,
+            onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
+            onFollowPositionSet = viewModel::onFollowPositionSet,
             onReload = viewModel::onReload,
             onFavoriteButtonClick = viewModel::onFavoriteButtonClick,
             onAddPlaylistDialogPlaylistSelected = viewModel::onAddPlaylistDialogPlaylistSelected,
@@ -300,7 +320,9 @@ fun TabScreen(
     onUserMessageShown: () -> Unit,
     onRate: (stars: Int) -> Unit,
     onSignInToRate: () -> Unit,
-    onEditTabClick: (songId: String, tabId: String) -> Unit
+    onEditTabClick: (songId: String, tabId: String) -> Unit,
+    onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
+    onFollowPositionSet: (eventIndex: Int) -> Unit = {},
 ) {
     // handle autoscroll
     val scrollState = rememberLazyListState()
@@ -337,6 +359,17 @@ fun TabScreen(
     val chordBlocks = viewState.content.observeAsState(emptyList()).value
     val loadingState = viewState.state.observeAsState(LoadingState.Loading).value
 
+    // chord following
+    val autoscrollPaused = viewState.autoscrollPaused.observeAsState(true).value
+    val autoscrollMode = viewState.autoscrollMode.observeAsState(AutoscrollMode.Timed).value
+    val followingChords = autoscrollMode == AutoscrollMode.FollowChords && !autoscrollPaused
+    val currentChord = viewState.currentChord.observeAsState(null).value
+    val chordSequence = viewState.chordSequence.observeAsState(ChordSequence.EMPTY).value
+    val followedChordPosition = remember { FollowedChordPosition() }
+    // the header is the first item, then the pinned chords if they're shown
+    val stickyHeaderItemIndex = if (chordsPinned) 1 else null
+    val firstBlockItemIndex = if (chordsPinned) 2 else 1
+
     KeepScreenOn()
 
     // handle Bluetooth page turners / foot pedals (they act as keyboards)
@@ -360,6 +393,7 @@ fun TabScreen(
     LazyColumn (
         state = scrollState,
         modifier = Modifier
+            .onGloballyPositioned { followedChordPosition.listTop = it.positionInWindow().y }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     var zooming = false
@@ -481,11 +515,14 @@ fun TabScreen(
 
         if (loadingState is LoadingState.Success) {
             // content
-            items(items = chordBlocks) {
+            itemsIndexed(items = chordBlocks) { blockIndex, block ->
+                val playingChord = currentChord?.takeIf { it.blockIndex == blockIndex }
                 TabContentBlockView(
-                    block = it,
+                    block = block,
                     fontSizeSp = viewState.fontSizeSp.observeAsState(FALLBACK_FONT_SIZE_SP).value,
                     fontStyle = viewState.fontStylePreference.observeAsState(FontStyle.Modern).value,
+                    highlightedChordOffset = playingChord?.charOffset,
+                    onHighlightedChordPositioned = { y -> playingChord?.let { followedChordPosition.chord = it to y } },
                     onChordClick = onTextClick
                 )
             }
@@ -564,10 +601,13 @@ fun TabScreen(
         sliderValue = viewState.autoScrollSpeedSliderPosition.observeAsState(0.5f).value,
         onButtonClick = onAutoscrollButtonClick,
         onValueChange = onAutoscrollSliderValueChange,
-        paused = viewState.autoscrollPaused.observeAsState(false).value,
+        paused = autoscrollPaused,
         onValueChangeFinished = onAutoscrollSliderValueChangeFinished,
-
-        )
+        mode = autoscrollMode,
+        canFollowChords = viewState.canFollowChords.observeAsState(false).value,
+        followStatus = viewState.chordFollowStatus.observeAsState(null).value,
+        onModeChange = onAutoscrollModeChange,
+    )
 
     // one-time messages to the user (e.g. PDF export result); drawn last so it's on top of the content
     UserMessageSnackbarHost(
@@ -575,8 +615,20 @@ fun TabScreen(
         onMessageShown = onUserMessageShown
     )
 
-    // scroll if autoscroll isn't paused
-    if (!viewState.autoscrollPaused.observeAsState(true).value) {
+    // keep the chord being played in view while following chords
+    FollowChordsScroll(
+        scrollState = scrollState,
+        following = followingChords,
+        currentChord = currentChord,
+        sequence = chordSequence,
+        firstBlockItemIndex = firstBlockItemIndex,
+        stickyHeaderItemIndex = stickyHeaderItemIndex,
+        position = followedChordPosition,
+        onFollowPositionSet = onFollowPositionSet,
+    )
+
+    // scroll at the set speed if timed autoscroll isn't paused
+    if (!autoscrollPaused && autoscrollMode == AutoscrollMode.Timed) {
         val autoscrollDelay = viewState.autoscrollDelay.observeAsState(Float.POSITIVE_INFINITY)
         LaunchedEffect(key1 = autoscrollDelay.value) {
             while (isActive) {
@@ -637,6 +689,11 @@ private fun TabViewPreview() {
         override val autoscrollPaused: LiveData<Boolean>,
         override val autoScrollSpeedSliderPosition: LiveData<Float>,
         override val autoscrollDelay: LiveData<Float>,
+        override val autoscrollMode: LiveData<AutoscrollMode> = MutableLiveData(AutoscrollMode.Timed),
+        override val canFollowChords: LiveData<Boolean> = MutableLiveData(true),
+        override val chordSequence: LiveData<ChordSequence> = MutableLiveData(ChordSequence.EMPTY),
+        override val currentChord: LiveData<ChordEvent?> = MutableLiveData(null),
+        override val chordFollowStatus: LiveData<ChordFollowStatus?> = MutableLiveData(null),
         override val chordDetailsActive: LiveData<Boolean>,
         override val chordDetailsTitle: LiveData<String>,
         override val chordDetailsState: LiveData<LoadingState>,
