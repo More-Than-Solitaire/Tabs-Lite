@@ -135,6 +135,7 @@ fun NavGraphBuilder.tabScreen(
             defaultFontSize = defaultFontSizeInSp,
             dataAccess = app.dataAccess,
             tabs = app.tabs,
+            playlists = app.playlists,
             account = app.account,
             urlHandler = urlHandler,
             navigateToPlaylistEntryById = { /* ignore playlist navigation because we're not in a playlist */ }
@@ -216,6 +217,7 @@ fun NavGraphBuilder.playlistEntryScreen(
             defaultFontSize = defaultFontSizeInSp,
             dataAccess = app.dataAccess,
             tabs = app.tabs,
+            playlists = app.playlists,
             account = app.account,
             urlHandler = urlHandler,
             navigateToPlaylistEntryById = { entryId ->

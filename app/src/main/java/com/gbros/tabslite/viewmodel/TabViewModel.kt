@@ -24,6 +24,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.SettingsRepository
@@ -69,6 +70,7 @@ class TabViewModel
     @Assisted private val defaultFontSize: Float,
     @Assisted private val dataAccess: DataAccess,
     @Assisted private val tabs: TabRepository,
+    @Assisted private val playlists: PlaylistRepository,
     @Assisted private val account: AccountRepository,
     @Assisted private val urlHandler: UriHandler,
     @Assisted private val onNavigateToPlaylistEntry: (Int) -> Unit,
@@ -79,7 +81,7 @@ class TabViewModel
 
     @AssistedFactory
     interface TabViewModelFactory {
-        fun create(tabId: String? = null, entryId: Int? = null, defaultFontSize: Float, dataAccess: DataAccess, tabs: TabRepository, account: AccountRepository, urlHandler: UriHandler, navigateToPlaylistEntryById: (Int) -> Unit, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TabViewModel
+        fun create(tabId: String? = null, entryId: Int? = null, defaultFontSize: Float, dataAccess: DataAccess, tabs: TabRepository, playlists: PlaylistRepository, account: AccountRepository, urlHandler: UriHandler, navigateToPlaylistEntryById: (Int) -> Unit, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TabViewModel
     }
 
     //#endregion
@@ -102,15 +104,7 @@ class TabViewModel
 
             // if tab is in a playlist or favorite, save the transposition preference to the db
             CoroutineScope(ioDispatcher).launch {
-                val currentEntry = playlistTab.value?.entry
-                if (currentEntry != null) {
-                    dataAccess.updateEntryTransposition(currentEntry.entryId, newTranspose)
-                } else if (dataAccess.tabExistsInFavorites(currentTab.tabId)) {
-                    dataAccess.updateFavoriteTabTransposition(
-                        currentTab.tabId,
-                        newTranspose
-                    )
-                }
+                playlists.saveTranspose(playlistTab.value?.entry?.entryId, currentTab.tabId, newTranspose)
 
                 // backup transposition in case this tab's not in a playlist or favorited. This is only used when the tab.transpose value from the database is null
                 nonPlaylistTranspose.postValue(newTranspose)
@@ -763,10 +757,10 @@ class TabViewModel
     fun onFavoriteButtonClick() {
         CoroutineScope(ioDispatcher).launch {
             if(isFavorite.value == true) {
-                tab.value?.let { dataAccess.deleteTabFromFavorites(it.tabId) }
+                tab.value?.let { playlists.removeFromFavorites(it.tabId) }
             } else {
                 val transpose = transpose.value ?: 0
-                tab.value?.let { dataAccess.insertToFavorites(it.tabId, transpose) }
+                tab.value?.let { playlists.addToFavorites(it.tabId, transpose) }
             }
         }
     }
@@ -786,21 +780,14 @@ class TabViewModel
 
         if (selectedPlaylist != null && currentTab != null && currentTranspose != null) {
             CoroutineScope(ioDispatcher).launch {
-                dataAccess.appendToPlaylist(
-                    selectedPlaylist.playlistId,
-                    currentTab.tabId,
-                    currentTranspose
-                )
+                playlists.addToPlaylist(selectedPlaylist.playlistId, currentTab.tabId, currentTranspose)
             }
         }
     }
 
     fun onCreatePlaylist(title: String, description: String) {
-        val playlistToSave = Playlist(playlistId = 0, userCreated = true, title = title, description = description, dateCreated = System.currentTimeMillis(), dateModified = System.currentTimeMillis())
         CoroutineScope(ioDispatcher).launch {
-            val newPlaylistId = dataAccess.upsert(playlistToSave)
-            val newPlaylist = dataAccess.getPlaylist(newPlaylistId.toInt())
-            _addToPlaylistDialogSelectedPlaylist.postValue(newPlaylist)
+            _addToPlaylistDialogSelectedPlaylist.postValue(playlists.createPlaylist(title, description))
         }
     }
 

@@ -1,18 +1,16 @@
-package com.gbros.tabslite.utilities
+package com.gbros.tabslite.data.sync
 
 import android.util.Log
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.data.sync.SharedPlaylist
+import com.gbros.tabslite.utilities.TAG
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,13 +30,10 @@ import kotlinx.coroutines.withTimeout
  *
  * The account's published snapshots are found by querying for its `ownerUid`, so every signed-in
  * device knows which playlists are shared without storing anything locally. While Plus is active,
- * [PlaylistSyncManager] calls [republish] after each sync so the snapshots follow playlist edits.
+ * [PlaylistSyncer] calls [republish] after each sync so the snapshots follow playlist edits. Owned by
+ * [com.gbros.tabslite.data.PlaylistRepository].
  */
-object PlaylistShareManager {
-    private lateinit var account: AccountRepository
-    private const val WRITE_TIMEOUT_MS = 15_000L
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+class PlaylistSharing(private val dataAccess: DataAccess, private val account: AccountRepository, private val scope: CoroutineScope) {
     private val collection get() = Firebase.firestore.collection(SharedPlaylist.COLLECTION)
     private var started = false
 
@@ -50,15 +45,9 @@ object PlaylistShareManager {
     val published: StateFlow<List<SharedPlaylist.Published>> = _published.asStateFlow()
 
     /**
-     * Thrown when a playlist couldn't be shared or unshared; the message is shown to the user
-     */
-    class ShareException(message: String, cause: Throwable? = null) : Exception(message, cause)
-
-    /**
      * Watch the signed-in account's published snapshots. Safe to call more than once.
      */
-    fun start(account: AccountRepository) {
-        this.account = account
+    fun start() {
         if (started) return
         started = true
 
@@ -99,14 +88,14 @@ object PlaylistShareManager {
      * @return The link to the shared playlist
      * @throws ShareException if it couldn't be shared
      */
-    suspend fun share(dataAccess: DataAccess, playlistId: Int): String {
+    suspend fun share(playlistId: Int): String {
         val uid = account.currentUser.value?.uid ?: throw ShareException("Sign in to share playlists")
         if (!account.isPlus.value) throw ShareException("Sharing playlists needs Tabs Lite Plus")
         val playlist = dataAccess.getPlaylist(playlistId)
         published.value.firstOrNull { it.syncId == playlist.syncId }?.let { return SharedPlaylist.link(it.shareId) }
 
         val document = collection.document()
-        val data = toDocument(snapshotOf(dataAccess, playlist)) + mapOf("ownerUid" to uid, "syncId" to playlist.syncId)
+        val data = toDocument(snapshotOf(playlist)) + mapOf("ownerUid" to uid, "syncId" to playlist.syncId)
         try {
             withTimeout(WRITE_TIMEOUT_MS) { document.set(data).await() }
         } catch (ex: Exception) {
@@ -149,13 +138,13 @@ object PlaylistShareManager {
      * Update every published snapshot whose playlist changed on this device. Writes aren't awaited:
      * Firestore applies them to its cache right away and sends them when online.
      */
-    suspend fun republish(dataAccess: DataAccess) {
+    suspend fun republish() {
         val shares = published.value
         if (shares.isEmpty()) return
         val sharedSyncIds = shares.map { it.syncId }.toSet()
         val local = dataAccess.getSyncablePlaylists()
             .filter { it.syncId in sharedSyncIds }
-            .associate { playlist -> playlist.syncId to snapshotOf(dataAccess, playlist) }
+            .associate { playlist -> playlist.syncId to snapshotOf(playlist) }
 
         for ((shareId, snapshot) in SharedPlaylist.planRepublish(shares, local)) {
             // update() keeps ownerUid and syncId, and fails rather than recreating a deleted share
@@ -176,7 +165,7 @@ object PlaylistShareManager {
         return if (document.exists()) parse(document) else null
     }
 
-    private suspend fun snapshotOf(dataAccess: DataAccess, playlist: Playlist): SharedPlaylist.Snapshot {
+    private suspend fun snapshotOf(playlist: Playlist): SharedPlaylist.Snapshot {
         val entries = dataAccess.getOrderedEntriesInPlaylist(playlist.playlistId)
         val names = entries.map { it.tabId }.distinct().chunked(500)
             .flatMap { chunk -> dataAccess.getTabNames(chunk) }
@@ -214,4 +203,13 @@ object PlaylistShareManager {
         }
         return SharedPlaylist.Snapshot(document.getString("title").orEmpty(), document.getString("description").orEmpty(), entries)
     }
+
+    companion object {
+        private const val WRITE_TIMEOUT_MS = 15_000L
+    }
 }
+
+/**
+ * Thrown when a playlist couldn't be shared or unshared; the message is shown to the user
+ */
+class ShareException(message: String, cause: Throwable? = null) : Exception(message, cause)

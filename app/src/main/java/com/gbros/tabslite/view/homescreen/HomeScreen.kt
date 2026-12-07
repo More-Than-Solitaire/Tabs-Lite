@@ -100,7 +100,7 @@ fun NavGraphBuilder.homeScreen(
 ) {
     composable(HOME_ROUTE) {
         val app = LocalContext.current.appContainer
-        val viewModel: HomeViewModel = hiltViewModel<HomeViewModel, HomeViewModel.HomeViewModelFactory> { factory -> factory.create(dataAccess = app.dataAccess, tabs = app.tabs, account = app.account) }
+        val viewModel: HomeViewModel = hiltViewModel<HomeViewModel, HomeViewModel.HomeViewModelFactory> { factory -> factory.create(dataAccess = app.dataAccess, tabs = app.tabs, playlistRepository = app.playlists, account = app.account) }
         HomeScreen(
             viewState = viewModel,
             favoriteSongListViewState = viewModel.favoriteSongListViewModel,

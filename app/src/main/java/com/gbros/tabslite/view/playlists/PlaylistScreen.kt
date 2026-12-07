@@ -53,7 +53,7 @@ fun NavGraphBuilder.playlistDetailScreen(
     ) { navBackStackEntry ->
         val playlistId = navBackStackEntry.arguments!!.getInt(PLAYLIST_NAV_ARG)
         val app = LocalContext.current.appContainer
-        val viewModel: PlaylistViewModel = hiltViewModel<PlaylistViewModel, PlaylistViewModel.PlaylistViewModelFactory> { factory -> factory.create(playlistId, app.dataAccess, app.account) }
+        val viewModel: PlaylistViewModel = hiltViewModel<PlaylistViewModel, PlaylistViewModel.PlaylistViewModelFactory> { factory -> factory.create(playlistId, app.playlists, app.account) }
 
         PlaylistScreen(
             viewState = viewModel,

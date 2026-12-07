@@ -6,7 +6,7 @@ import java.security.MessageDigest
  * Read-only playlist snapshots that Tabs Lite Plus subscribers publish with a link
  * (`sharedPlaylists/{shareId}` in Firestore, opened from `https://tabslite.com/playlist/{shareId}`).
  * Nothing here touches Android, Room or Firestore, so it's unit tested directly;
- * [com.gbros.tabslite.utilities.PlaylistShareManager] reads and writes the snapshots.
+ * [PlaylistSharing] reads and writes the snapshots.
  */
 object SharedPlaylist {
     /**

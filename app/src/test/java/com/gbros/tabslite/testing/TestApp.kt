@@ -14,8 +14,10 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
+import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.viewmodel.HomeViewModel
+import com.gbros.tabslite.viewmodel.PlaylistViewModel
 import com.gbros.tabslite.viewmodel.SearchViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +77,7 @@ class TestApp : TestRule {
     private val dataAccess: DataAccess get() = database.dataAccess()
     private lateinit var tabs: TabRepository
     private lateinit var account: AccountRepository
+    private lateinit var playlists: PlaylistRepository
 
     private val viewModels = ViewModelStore()
     private val openScreens = mutableListOf<OpenScreen>()
@@ -118,7 +121,7 @@ class TestApp : TestRule {
      * Open the home screen (Favorites, Popular, playlists)
      */
     fun newHome(): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(dataAccess = dataAccess, tabs = tabs, account = account, ioDispatcher = dispatcher))
+        val viewModel = keep(HomeViewModel(dataAccess = dataAccess, tabs = tabs, playlistRepository = playlists, account = account, ioDispatcher = dispatcher))
         return TestHomeScreen(viewModel).also(::open)
     }
 
@@ -130,6 +133,14 @@ class TestApp : TestRule {
             SearchViewModel(query = query, artistId = null, allowPending = false, tabs = tabs, ioDispatcher = dispatcher)
         )
         return TestSearchScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Open a playlist, as from the Playlists tab
+     */
+    fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
+        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account, ioDispatcher = dispatcher))
+        return TestPlaylistScreen(viewModel).also(::open)
     }
 
     /**
@@ -150,6 +161,7 @@ class TestApp : TestRule {
                 defaultFontSize = DEFAULT_FONT_SIZE_SP,
                 dataAccess = dataAccess,
                 tabs = tabs,
+                playlists = playlists,
                 account = account,
                 urlHandler = object : UriHandler {
                     override fun openUri(uri: String) {
@@ -216,6 +228,7 @@ class TestApp : TestRule {
         tabs = TabRepository(dataAccess, backend)
         // never started, so nobody is signed in and Firebase isn't touched
         account = AccountRepository(context, dataAccess, TestScope(dispatcher))
+        playlists = PlaylistRepository(database, backend, account, TestScope(dispatcher))
 
         // what the app inserts on first launch
         TestScope(dispatcher).launch { DefaultData.insert(dataAccess) }

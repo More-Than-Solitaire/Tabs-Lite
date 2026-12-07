@@ -7,9 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
-import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.utilities.PlaylistShareManager
+import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.sharedplaylist.ISharedPlaylistViewState
 import com.gbros.tabslite.view.sharedplaylist.SharedPlaylistState
@@ -31,7 +29,7 @@ import kotlinx.coroutines.launch
 class SharedPlaylistViewModel
 @AssistedInject constructor(
     @Assisted private val shareId: String,
-    @Assisted private val dataAccess: DataAccess,
+    @Assisted private val playlists: PlaylistRepository,
     @Assisted private val account: AccountRepository
 ) : ViewModel(), ISharedPlaylistViewState {
 
@@ -39,7 +37,7 @@ class SharedPlaylistViewModel
 
     @AssistedFactory
     interface SharedPlaylistViewModelFactory {
-        fun create(shareId: String, dataAccess: DataAccess, account: AccountRepository): SharedPlaylistViewModel
+        fun create(shareId: String, playlists: PlaylistRepository, account: AccountRepository): SharedPlaylistViewModel
     }
 
     //#endregion
@@ -84,14 +82,7 @@ class SharedPlaylistViewModel
         isSaving.value = true
         viewModelScope.launch {
             try {
-                val now = System.currentTimeMillis()
-                val playlistId = dataAccess.upsert(
-                    Playlist(userCreated = true, title = playlist.title, dateCreated = now, dateModified = now, description = playlist.description)
-                ).toInt()
-                for (entry in playlist.entries) {
-                    dataAccess.appendToPlaylist(playlistId, entry.tabId, entry.transpose)
-                }
-                onSaved(playlistId)
+                onSaved(playlists.saveCopy(playlist))
             } finally {
                 isSaving.value = false
             }
@@ -101,7 +92,7 @@ class SharedPlaylistViewModel
     //#endregion
 
     private suspend fun load(): SharedPlaylistState = try {
-        PlaylistShareManager.load(shareId)?.let { SharedPlaylistState.Loaded(it) } ?: SharedPlaylistState.NotFound
+        playlists.loadShared(shareId)?.let { SharedPlaylistState.Loaded(it) } ?: SharedPlaylistState.NotFound
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: Exception) {

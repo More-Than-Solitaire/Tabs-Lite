@@ -1,6 +1,5 @@
 package com.gbros.tabslite.data
 
-import android.content.res.Resources.NotFoundException
 import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.map
@@ -35,34 +34,6 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
         } else {
             dataAccess.getTabInstance(tabId)
         }
-    }
-
-    /**
-     * Download the tabs in a playlist (or in every playlist, if [playlistId] is null) whose content
-     * hasn't been downloaded yet, one at a time. Stops at the first tab that fails for lack of
-     * internet; other failures skip that tab.
-     */
-    suspend fun downloadMissingPlaylistTabs(playlistId: Int? = null, onProgressChange: (progress: Float) -> Unit = {}) {
-        val emptyTabs: List<String> = if (playlistId == null) dataAccess.getEmptyPlaylistTabIds() else dataAccess.getEmptyPlaylistTabIds(playlistId)
-        Log.d(TAG, "Found ${emptyTabs.size} empty playlist tabs (filter by playlist id: $playlistId) to fetch")
-        var numFetchedTabs = 0f
-        emptyTabs.forEach { tabId ->
-            try {
-                onProgressChange(++numFetchedTabs / emptyTabs.size.toFloat())
-                dataAccess.upsert(backend.fetchTab(tabId))
-            } catch (ex: TabsBackend.NoInternetException) {
-                Log.i(TAG, "Not connected to the internet during empty tab fetch for tab $tabId for playlist $playlistId: ${ex.message}. Skipping the rest of the tabs in this playlist.")
-                throw ex  // exit the fetch if we're not connected to the internet
-            } catch (ex: TabsBackend.UnavailableForLegalReasonsException) { // must be before catch for NotFoundException since this is a type of NotFoundException
-                Log.i(TAG, "Tab $tabId unavailable for legal reasons.")
-            } catch (ex: NotFoundException) {
-                Log.e(TAG, "Tab NOT FOUND during fetch of empty tab $tabId for playlist $playlistId")
-            } catch (ex: Exception) {
-                Log.w(TAG, "Fetch of empty tab $tabId for playlist $playlistId failed: ${ex.message}", ex)
-            }
-        }
-        onProgressChange(1f)
-        Log.i(TAG, "Done fetching ${emptyTabs.size} empty tabs")
     }
 
     /**

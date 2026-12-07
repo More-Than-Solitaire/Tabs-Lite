@@ -11,6 +11,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.servertypes.TabRequestType
@@ -64,6 +65,11 @@ class CreateTabViewModel @AssistedInject constructor(
     @Assisted private val tabs: TabRepository,
 
     /**
+     * Where the new tab is added to Favorites
+     */
+    @Assisted private val playlists: PlaylistRepository,
+
+    /**
      * The ID of the song to create a version of
      */
     @Assisted("selectedSongId") private val selectedSongId: String,
@@ -80,7 +86,7 @@ class CreateTabViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface CreateTabViewModelFactory {
-        fun create(dataAccess: DataAccess, tabs: TabRepository, @Assisted("selectedSongId") selectedSongId: String, @Assisted("startingContentTabId") startingContentTabId: String? = null, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): CreateTabViewModel
+        fun create(dataAccess: DataAccess, tabs: TabRepository, playlists: PlaylistRepository, @Assisted("selectedSongId") selectedSongId: String, @Assisted("startingContentTabId") startingContentTabId: String? = null, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): CreateTabViewModel
     }
 
     //#endregion dependency injection factory
@@ -265,7 +271,7 @@ class CreateTabViewModel @AssistedInject constructor(
             CoroutineScope(ioDispatcher).async {
                 val completedTab = tabs.createTab(newTab)
                 createdTabId.value = completedTab.tabId
-                dataAccess.insertToFavorites(completedTab.tabId, 0)
+                playlists.addToFavorites(completedTab.tabId, 0)
                 submissionStatus.value = LoadingState.Success
             }.invokeOnCompletion { throwable ->
                 if (throwable != null) {

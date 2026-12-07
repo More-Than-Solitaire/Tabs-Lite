@@ -67,7 +67,7 @@ fun NavGraphBuilder.sharedPlaylistScreen(
         val shareId = navBackStackEntry.arguments!!.getString(SHARE_ID_NAV_ARG)!!
         val app = LocalContext.current.appContainer
         val viewModel: SharedPlaylistViewModel = hiltViewModel<SharedPlaylistViewModel, SharedPlaylistViewModel.SharedPlaylistViewModelFactory> { factory ->
-            factory.create(shareId, app.dataAccess, app.account)
+            factory.create(shareId, app.playlists, app.account)
         }
 
         SharedPlaylistScreen(

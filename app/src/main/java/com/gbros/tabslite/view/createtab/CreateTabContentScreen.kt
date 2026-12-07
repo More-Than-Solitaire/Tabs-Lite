@@ -78,7 +78,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
         val songId = navBackStackEntry.arguments!!.getString(CREATE_TAB_SONG_ID_NAV_ARG, "")
         val app = LocalContext.current.appContainer
         val createTabViewModel: CreateTabViewModel = hiltViewModel<CreateTabViewModel, CreateTabViewModel.CreateTabViewModelFactory> { factory ->
-            factory.create(dataAccess = app.dataAccess, tabs = app.tabs, selectedSongId = songId)
+            factory.create(dataAccess = app.dataAccess, tabs = app.tabs, playlists = app.playlists, selectedSongId = songId)
         }
 
         CreateTabContentScreen(
@@ -115,7 +115,7 @@ fun NavGraphBuilder.createTabContentPrefilledScreen(onNavigateBack: () -> Unit, 
         val tabId = navBackStackEntry.arguments!!.getString(CREATE_TAB_PREFILLED_TAB_ID_NAV_ARG, "")
         val app = LocalContext.current.appContainer
         val createTabViewModel: CreateTabViewModel = hiltViewModel<CreateTabViewModel, CreateTabViewModel.CreateTabViewModelFactory> { factory ->
-            factory.create(dataAccess = app.dataAccess, tabs = app.tabs, selectedSongId = songId, startingContentTabId = tabId)
+            factory.create(dataAccess = app.dataAccess, tabs = app.tabs, playlists = app.playlists, selectedSongId = songId, startingContentTabId = tabId)
         }
 
         CreateTabContentScreen(

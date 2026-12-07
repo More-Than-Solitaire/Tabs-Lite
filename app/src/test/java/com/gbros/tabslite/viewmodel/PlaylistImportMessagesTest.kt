@@ -1,6 +1,7 @@
 package com.gbros.tabslite.viewmodel
 
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.PlaylistRepository.ImportResult
 import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.view.usermessage.UserMessage
 import org.junit.Assert.assertEquals
@@ -35,7 +36,7 @@ class PlaylistImportMessagesTest {
     fun success() {
         assertEquals(
             Triple(R.string.message_playlist_import_success, emptyList<Any>(), false),
-            PlaylistImportOutcome(failedPlaylists = 0, waitingForInternet = false).toUserMessage().shown()
+            ImportResult(failedPlaylists = 0, waitingForInternet = false).toUserMessage().shown()
         )
     }
 
@@ -43,7 +44,7 @@ class PlaylistImportMessagesTest {
     fun waitingForInternet() {
         assertEquals(
             Triple(R.string.message_playlist_import_delayed_internet_access, emptyList<Any>(), false),
-            PlaylistImportOutcome(failedPlaylists = 0, waitingForInternet = true).toUserMessage().shown()
+            ImportResult(failedPlaylists = 0, waitingForInternet = true).toUserMessage().shown()
         )
     }
 
@@ -51,7 +52,7 @@ class PlaylistImportMessagesTest {
     fun failuresOutrankWaitingForInternet() {
         assertEquals(
             Triple(R.string.message_playlist_import_partial_failure, emptyList<Any>(), true),
-            PlaylistImportOutcome(failedPlaylists = 1, waitingForInternet = true).toUserMessage().shown()
+            ImportResult(failedPlaylists = 1, waitingForInternet = true).toUserMessage().shown()
         )
     }
 }
