@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
@@ -68,7 +69,13 @@ fun TabTopAppBar(isFavorite: Boolean,
                  onFavoriteButtonClick: () -> Unit,
                  onChordsPinnedToggled: (pinChords: Boolean) -> Unit = {},
                  onExportToPdfClick: (exportFile: Uri, contentResolver: ContentResolver) -> Unit,
-                 onEditTabClick: () -> Unit
+                 onEditTabClick: () -> Unit,
+                 /**
+                  * Whether the user has a note on this tab, and whether they can write one (they're signed in)
+                  */
+                 hasNote: Boolean = false,
+                 canEditNote: Boolean = false,
+                 onNoteClick: () -> Unit = {},
 ) {
     val currentContext = LocalContext.current
 
@@ -157,6 +164,25 @@ fun TabTopAppBar(isFavorite: Boolean,
                     onClick = {
                         showMenu = false
                         showAddToPlaylistDialog = true
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        val noteLabel = stringResource(
+                            when {
+                                !canEditNote -> R.string.tab_sign_in_to_add_note
+                                hasNote -> R.string.tab_edit_note
+                                else -> R.string.tab_add_note
+                            }
+                        )
+                        Row {
+                            Icon(imageVector = Icons.AutoMirrored.Filled.Notes, contentDescription = null)
+                            Text(text = noteLabel, modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                        }
+                    },
+                    onClick = {
+                        showMenu = false
+                        onNoteClick()
                     }
                 )
                 DropdownMenuItem(

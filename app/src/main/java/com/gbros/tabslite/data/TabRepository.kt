@@ -87,6 +87,28 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
 
     //#endregion
 
+    //#region notes
+
+    /**
+     * The signed in user's private note on the tab with [tabId], or null if they haven't written one
+     * or nobody is signed in
+     */
+    suspend fun myNote(tabId: String): String? = backend.fetchMyNote(tabId)
+
+    /**
+     * Save [text] as the signed in user's private note on the tab with [tabId]. It's trimmed and
+     * capped at [MAX_NOTE_LENGTH] characters, and a blank note deletes it.
+     *
+     * @return The note as saved, or null if it was deleted
+     */
+    suspend fun saveNote(tabId: String, text: String): String? {
+        val note = normalizeNote(text)
+        backend.saveMyNote(tabId, note ?: "")
+        return note
+    }
+
+    //#endregion
+
     //#region per-tab settings
 
     /**
@@ -288,5 +310,15 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
          */
         fun matchingSuggestions(stored: List<String>?, query: String): List<String> =
             stored?.filter { suggestion -> suggestion.contains(other = query, ignoreCase = true) } ?: listOf()
+
+        /**
+         * The longest note the server accepts (firestore.rules in tabslite-backend; web/src/model/note.ts)
+         */
+        const val MAX_NOTE_LENGTH = 2000
+
+        /**
+         * [text] trimmed and capped at [MAX_NOTE_LENGTH], or null if it's blank
+         */
+        fun normalizeNote(text: String): String? = text.trim().take(MAX_NOTE_LENGTH).trimEnd().ifEmpty { null }
     }
 }

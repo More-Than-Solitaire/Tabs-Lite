@@ -67,6 +67,7 @@
     <string name="generic_action_back">Back</string>
     <string name="generic_action_next">Next</string>
     <string name="generic_action_delete">Delete</string>
+    <string name="generic_action_save">Save</string>
     <string name="generic_action_drag_to_reorder">Drag to reorder</string>
     <string name="generic_action_play">Play</string>
     <string name="generic_action_pause">Pause</string>
@@ -203,6 +204,12 @@
     <string name="tab_rate_stars" translation_description="Accessibility text for one of the five stars the user taps to rate a tab. %d is the number of stars (1-5).">Rate %d stars</string>
     <string name="tab_rating_summary" translation_description="The tab's average rating and number of ratings, e.g. 4.3 (120). %1$s is the average, %2$s the number of ratings">%1$s (%2$s)</string>
     <string name="message_rating_failed" translation_description="Error message shown when saving the user's rating of a tab failed">Couldn\'t save your rating. Please try again.</string>
+    <string name="tab_add_note" translation_description="Menu item on the tab screen that opens a dialog to write a private note on the tab">Add note</string>
+    <string name="tab_edit_note" translation_description="Menu item on the tab screen that opens a dialog to change the user's private note on the tab, and accessibility text for the note shown on the tab">Edit note</string>
+    <string name="tab_sign_in_to_add_note" translation_description="Menu item on the tab screen, shown when signed out, that opens the account screen so the user can sign in and write a note on the tab">Sign in to add a note</string>
+    <string name="tab_note_title" translation_description="Title of the dialog where the user writes a private note on a tab, and the label above that note on the tab screen">Your note</string>
+    <string name="tab_note_hint" translation_description="Hint text in the empty note field, explaining that the note is private to the user">Only you can see this note</string>
+    <string name="message_note_failed" translation_description="Error message shown when saving the user's note on a tab failed">Couldn\'t save your note. Please try again.</string>
     <string name="tab_transpose">Transpose: %d</string>
     <string name="tab_simplify" translation_description="Button under a tab's version picker that opens the simplify chords options, shown while chords aren't simplified">Simplify</string>
     <string name="simplify_short_0" translation_description="Very short label on the simplify button while chords are simplified to major chords only">Majors only</string>

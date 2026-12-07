@@ -135,6 +135,18 @@ interface TabsBackend {
      */
     suspend fun fetchMyRating(tabId: String): Int?
 
+    /**
+     * @return The signed in user's private note on the tab with [tabId], or null if they haven't
+     * written one or nobody is signed in
+     */
+    suspend fun fetchMyNote(tabId: String): String?
+
+    /**
+     * Save [text] as the signed in user's private note on the tab with [tabId], replacing their
+     * earlier note. A blank [text] deletes the note.
+     */
+    suspend fun saveMyNote(tabId: String, text: String)
+
     //#region errors
 
     /**

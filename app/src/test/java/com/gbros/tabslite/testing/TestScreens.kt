@@ -356,6 +356,11 @@ class TestTabScreen internal constructor(
     fun rate(stars: Int) = viewModel.onRate(stars)
 
     /**
+     * Write [text] in the note dialog and tap Save (an empty note deletes it)
+     */
+    fun saveNote(text: String) = viewModel.onSaveNote(text)
+
+    /**
      * Pull down to reload the tab from the internet
      */
     fun reload() = viewModel.onReload()
