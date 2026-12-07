@@ -149,6 +149,12 @@ interface ITabViewState {
     val useFlats: LiveData<Boolean>
 
     /**
+     * Whether the tab has any chords. Tabs without (e.g. bass or drum tabs) don't show the chord
+     * tools.
+     */
+    val hasChords: LiveData<Boolean>
+
+    /**
      * Whether to pin all chords at the top of the screen
      */
     val chordsPinned: LiveData<Boolean>

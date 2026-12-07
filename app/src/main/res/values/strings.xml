@@ -296,4 +296,13 @@
     <string name="shared_playlist_empty" translation_description="Shown for a shared playlist with no songs in it">This playlist is empty.</string>
     <string name="shared_playlist_unnamed_tab" translation_description="Shown in a shared playlist for a song whose name isn't known yet">Song name unavailable</string>
 
+    <string name="tab_type_chords" translation_description="A kind of tab: lyrics with guitar chords above them. Shown on search filter chips and badges">Chords</string>
+    <string name="tab_type_tabs" translation_description="A kind of tab: guitar tablature (numbers on strings). Shown on search filter chips and badges">Tabs</string>
+    <string name="tab_type_ukulele" translation_description="A kind of tab: lyrics with ukulele chords. Shown on search filter chips and badges">Ukulele</string>
+    <string name="tab_type_bass" translation_description="A kind of tab: bass guitar tablature. Shown on search filter chips and badges">Bass</string>
+    <string name="tab_type_drums" translation_description="A kind of tab: drum tablature. Shown on search filter chips and badges">Drums</string>
+    <string name="search_result_type_count" translation_description="Badge on a search result: a kind of tab (e.g. Chords) and how many versions of that kind the song has">%1$s %2$d</string>
+    <string name="song_version_capo" translation_description="Shown under a version of a song in the list of its versions: which fret the capo goes on">Capo %d</string>
+    <string name="song_versions_type_tab" translation_description="Tab on the song versions screen: a kind of tab (e.g. Chords) and how many versions of that kind the song has">%1$s (%2$d)</string>
+
 </resources>

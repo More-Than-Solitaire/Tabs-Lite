@@ -5,6 +5,7 @@ import androidx.lifecycle.Observer
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.search.SongVersionUiState
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.view.homescreen.IHomeViewState
@@ -139,6 +140,11 @@ class TestSearchScreen internal constructor(
      * Scroll to the bottom of the results, loading the next page
      */
     fun scrollToEnd() = viewModel.onMoreSearchResultsNeeded()
+
+    /**
+     * Tap the filter chip for [type], including or leaving out tabs of that type
+     */
+    fun tapTypeChip(type: TabType) = viewModel.onTypeToggled(type)
 }
 
 /**
@@ -161,6 +167,11 @@ class TestSongVersionScreen internal constructor(
      * The query in the search bar at the top
      */
     val searchBarQuery: LiveData<String> = viewModel.tabSearchBarViewModel.query
+
+    /**
+     * Tap the tab for [type], showing the versions of that type
+     */
+    fun chooseType(type: TabType) = viewModel.onTypeSelected(type)
 }
 
 /**

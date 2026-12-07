@@ -19,6 +19,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,32 +30,36 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import androidx.lifecycle.MutableLiveData
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.ratingicon.RatingIcon
 import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
 import com.gbros.tabslite.view.tabsearchbar.TabsSearchBar
+import com.gbros.tabslite.view.tabtype.label
 import kotlinx.serialization.Serializable
 
 /**
  * Every version of the song with this ID
+ *
+ * @property type the [TabType] name to show first, or null for the song's first type
  */
 @Serializable
-data class SongVersionRoute(val songId: String)
+data class SongVersionRoute(val songId: String, val type: String? = null)
 
-fun NavController.navigateToSongVersion(songId: String) {
-    navigate(SongVersionRoute(songId))
+fun NavController.navigateToSongVersion(songId: String, type: TabType? = null) {
+    navigate(SongVersionRoute(songId, type?.name))
 }
 
 fun NavGraphBuilder.songVersionScreen(
@@ -63,15 +69,18 @@ fun NavGraphBuilder.songVersionScreen(
     onNavigateBack: () -> Unit
 ) {
     composable<SongVersionRoute> { navBackStackEntry ->
-        val songId = navBackStackEntry.toRoute<SongVersionRoute>().songId
+        val route = navBackStackEntry.toRoute<SongVersionRoute>()
         val app = LocalContext.current.appContainer
-        val viewModel = viewModel { SongVersionViewModel(songId, app.tabs) }
+        val viewModel = viewModel {
+            SongVersionViewModel(route.songId, app.tabs, TabType.entries.firstOrNull { it.name == route.type })
+        }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         SongVersionScreen(
             state = state,
             tabSearchBarViewState = viewModel.tabSearchBarViewModel,
             onTabSearchBarQueryChange = viewModel.tabSearchBarViewModel::onQueryChange,
+            onTypeSelected = viewModel::onTypeSelected,
             onNavigateToTabByTabId = onNavigateToTabByTabId,
             onNavigateBack = onNavigateBack,
             onNavigateToSearch = onNavigateToSearch,
@@ -85,6 +94,7 @@ fun SongVersionScreen(
     state: SongVersionUiState,
     tabSearchBarViewState: ITabSearchBarViewState,
     onTabSearchBarQueryChange: (newQuery: String) -> Unit,
+    onTypeSelected: (TabType) -> Unit,
     onNavigateToTabByTabId: (id: String) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToSearch: (query: String) -> Unit,
@@ -111,8 +121,27 @@ fun SongVersionScreen(
             onNavigateToPlaylistEntryById = onNavigateToTabByPlaylistEntryId
         )
 
+        // only worth choosing between types if the song has more than one
+        if (state.typeCounts.size > 1) {
+            val types = state.typeCounts.keys.toList()
+            SecondaryScrollableTabRow(
+                selectedTabIndex = types.indexOf(state.selectedType).coerceAtLeast(0),
+                edgePadding = 8.dp,
+                containerColor = MaterialTheme.colorScheme.background,
+                modifier = Modifier.padding(bottom = 4.dp),
+            ) {
+                for (type in types) {
+                    Tab(
+                        selected = type == state.selectedType,
+                        onClick = { onTypeSelected(type) },
+                        text = { Text(stringResource(R.string.song_versions_type_tab, type.label(), state.typeCounts.getValue(type))) },
+                    )
+                }
+            }
+        }
+
         LazyColumn {
-            items(state.versions) { version ->
+            items(state.versions, key = { it.tabId }) { version ->
                 SongVersionListItem(version = version) {
                     onNavigateToTabByTabId(version.tabId)
                 }
@@ -138,12 +167,21 @@ private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
             modifier = Modifier
                 .padding(all = 5.dp)
         ) {
-            Text(
-                text = stringResource(R.string.tab_version_number, version.version),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier
-                    .weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                val title = stringResource(R.string.tab_version_number, version.version)
+                Text(
+                    text = if (version.part.isBlank()) title else "$title · ${version.part}",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                val details = versionDetails(version)
+                if (details.isNotBlank()) {
+                    Text(
+                        text = details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             RatingIcon(rating = version.rating)
             Row(
                 horizontalArrangement = Arrangement.End,
@@ -161,6 +199,16 @@ private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
     }
 }
 
+/**
+ * What tells this version apart from the others: whichever of its capo, key and difficulty it has
+ */
+@Composable
+private fun versionDetails(version: Tab): String = listOfNotNull(
+    if (version.capo > 0) stringResource(R.string.song_version_capo, version.capo) else null,
+    version.tonalityName.ifBlank { null },
+    version.difficulty.ifBlank { null }?.replaceFirstChar { it.uppercase() },
+).joinToString(" · ")
+
 @Composable @Preview
 private fun SongVersionScreenPreview() {
     val searchBar = object : ITabSearchBarViewState {
@@ -173,9 +221,15 @@ private fun SongVersionScreenPreview() {
 
     AppTheme {
         SongVersionScreen(
-            state = SongVersionUiState(songName = "Long Time Ago", versions = listOf(version, version.copy(tabId = "2", version = 2, votes = 2, rating = 4.5))),
+            state = SongVersionUiState(
+                songName = "Long Time Ago",
+                typeCounts = mapOf(TabType.Chords to 2, TabType.Tabs to 1),
+                selectedType = TabType.Chords,
+                versions = listOf(version, version.copy(tabId = "2", version = 2, votes = 2, rating = 4.5, capo = 0, part = "Intro")),
+            ),
             tabSearchBarViewState = searchBar,
             onTabSearchBarQueryChange = {},
+            onTypeSelected = {},
             onNavigateToTabByTabId = {},
             onNavigateBack = {},
             onNavigateToSearch = {},

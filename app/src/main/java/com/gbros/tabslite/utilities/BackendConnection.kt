@@ -14,6 +14,7 @@ import com.gbros.tabslite.data.servertypes.ServerTimestampType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.BackendConnection.apiKey
 import com.gbros.tabslite.utilities.BackendConnection.deviceId
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
@@ -241,7 +242,8 @@ object BackendConnection : TabsBackend {
      *
      * @return A [SearchRequestType] with the search results, or an empty [SearchRequestType] if there are no search results on that page
      */
-    override suspend fun search(title: String, artistId: String?, page: Int): SearchRequestType = withContext(Dispatchers.IO) {
+    override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType = withContext(Dispatchers.IO) {
+        require(types.isNotEmpty()) { "Search needs at least one tab type" }
         var artistQuery = artistId
         if (artistQuery != null) {
             artistQuery = artistId.replace("7567-", "") // search can't handle prefixed ids
@@ -252,8 +254,9 @@ object BackendConnection : TabsBackend {
             artistQuery = ""
         }
 
+        val typeQuery = types.sortedBy { it.ordinal }.joinToString("") { "&type[]=${it.ugId}" }
         val url =
-            "https://api.ultimate-guitar.com/api/v1/tab/search?title=$title&page=$page$artistQuery&type[]=300&official[]=0"
+            "https://api.ultimate-guitar.com/api/v1/tab/search?title=$title&page=$page$artistQuery$typeQuery&official[]=0"
 
         val inputStream: InputStream?
         try {
@@ -416,7 +419,6 @@ object BackendConnection : TabsBackend {
         val query = tabCollectionRef
                         .whereEqualTo("status", "approved")
                         .whereEqualTo("song_id", songId)
-                        .whereEqualTo("type", "Chords") //todo: support Tabs, Ukulele Chords, etc
                         .limit(150)
 
         try {

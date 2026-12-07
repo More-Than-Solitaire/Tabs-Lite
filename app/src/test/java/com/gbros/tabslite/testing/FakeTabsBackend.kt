@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.awaitCancellation
 
@@ -150,9 +151,11 @@ class FakeTabsBackend : TabsBackend {
 
     //#region TabsBackend
 
-    override suspend fun search(title: String, artistId: String?, page: Int): SearchRequestType = respond {
+    override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType = respond {
+        val typeNames = types.map { it.serverName }
         val matches = tabs.values.filter { tab ->
             tab.status == "approved" &&
+                tab.type in typeNames &&
                 tab.songName.contains(title, ignoreCase = true) &&
                 (artistId.isNullOrBlank() || artistId == "0" || tab.artistId == artistId || tab.artistId == "7567-$artistId")
         }
@@ -185,7 +188,7 @@ class FakeTabsBackend : TabsBackend {
 
     override suspend fun fetchTabsBySongId(songId: String): List<Tab> = respond {
         tabs.values
-            .filter { it.songId == songId && it.status == "approved" && it.type == "Chords" && it.content.isNotBlank() }
+            .filter { it.songId == songId && it.status == "approved" && it.content.isNotBlank() }
     }
 
     override suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean): List<Tab> = respond {

@@ -321,7 +321,9 @@ fun TabScreen(
     val playlistTitle by viewState.playlistTitle.observeAsState("...")
     val songId by viewState.songId.observeAsState()
     val tabId by viewState.tabId.observeAsState()
-    val chordsPinned by viewState.chordsPinned.observeAsState(false)
+    // tabs without chords (e.g. bass or drum tabs) have nothing to transpose or pin
+    val hasChords by viewState.hasChords.observeAsState(true)
+    val chordsPinned = viewState.chordsPinned.observeAsState(false).value && hasChords
     val chordBlocks = viewState.content.observeAsState(emptyList()).value
     val loadingState = viewState.state.observeAsState(LoadingState.Loading).value
 
@@ -436,12 +438,14 @@ fun TabScreen(
                 onNavigateToTabById = onNavigateToTabByTabId
             )
 
-            TabTransposeSection(
-                currentTransposition = viewState.transpose.observeAsState(0).value,
-                onTransposeResetClick = onTransposeResetClick,
-                onTransposeUpClick = onTransposeUpClick,
-                onTransposeDownClick = onTransposeDownClick
-            )
+            if (hasChords) {
+                TabTransposeSection(
+                    currentTransposition = viewState.transpose.observeAsState(0).value,
+                    onTransposeResetClick = onTransposeResetClick,
+                    onTransposeUpClick = onTransposeUpClick,
+                    onTransposeDownClick = onTransposeDownClick
+                )
+            }
         }
 
         // Sticky pinned chords header
@@ -615,7 +619,8 @@ private fun TabViewPreview() {
         override val pinnedPianoChords: LiveData<List<PianoChordVoicing>>,
         override val fontStylePreference: LiveData<FontStyle>,
         override val userMessage: LiveData<UserMessage?>,
-        override val pageTurnerMode: LiveData<PageTurnerMode>
+        override val pageTurnerMode: LiveData<PageTurnerMode>,
+        override val hasChords: LiveData<Boolean> = MutableLiveData(true),
     ) : ITabViewState {
         constructor(tab: Tab): this(
             tabId = MutableLiveData(tab.tabId),
