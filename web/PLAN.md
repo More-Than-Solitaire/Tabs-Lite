@@ -61,7 +61,10 @@ Search gaps to keep in mind:
   hello/MD5 handshake once a day and writes the list into a Firestore doc (e.g.
   `meta/topTabs`) or a static `top-tabs.json` in the Hosting deploy. Skip if the page shouldn't
   depend on UG at all.
-- PWA: service worker and offline cache for favorited tabs.
+- PWA: service worker and offline cache for favorited tabs. *Done:* `sw/sw.js` (built into
+  `dist/sw.js` with the precache list by `vite.config.ts`) keeps the app available offline, and
+  `store/offline.ts` saves tabs and chord shapes in IndexedDB. Library tabs download in the
+  background (`data/offlineSync.ts`), like the app's `HomeActivity`.
 - Remember zoom/autoscroll per tab (mirrors #209), and page-turner/keyboard shortcuts (mirrors #206:
   arrow keys / PageDown, which most Bluetooth pedals send).
 - Create song/tab from the web. Needs a decision on write rules and abuse protection (App Check),

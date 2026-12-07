@@ -1,0 +1,104 @@
+/**
+ * Keeps Favorites and playlists readable offline, like the app's background download in
+ * `HomeActivity`: whenever the library changes or the connection comes back, tabs that aren't saved
+ * yet are downloaded, along with diagrams for their chords on the chosen instrument. Tabs outside the
+ * library are trimmed to the most recently used.
+ */
+import { transposeContent } from '../model/chord';
+import { libraryTabIds, missingTabIds, tabsToEvict } from '../model/offline';
+import { parseTabContent } from '../model/tabContent';
+import { getLibrary, subscribeLibrary } from '../store/library';
+import { deleteSavedTabs, savedChordKeys, savedTabInfo } from '../store/offline';
+import { loadPreferences, loadTabSettings, subscribePreferences } from '../store/settings';
+import { chordKey, fetchChordShapes, type Instrument } from './chords';
+import { fetchTabs, normalizeTabId } from './tabs';
+
+const DELAY_MS = 2000;
+
+let running = false;
+let again = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+export function startOfflineSync() {
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void run(), DELAY_MS);
+  };
+  subscribeLibrary(schedule);
+  subscribePreferences(schedule); // a different instrument needs other chord diagrams
+  window.addEventListener('online', schedule);
+  schedule();
+}
+
+async function run() {
+  if (running) {
+    again = true;
+    return;
+  }
+  running = true;
+  try {
+    do {
+      again = false;
+      await syncOnce();
+    } while (again);
+  } catch (e) {
+    console.warn('Offline sync failed', e);
+  } finally {
+    running = false;
+  }
+}
+
+async function syncOnce() {
+  const library = getLibrary();
+  const ids = libraryTabIds(library).map(normalizeTabId);
+  const saved = await savedTabInfo();
+  await deleteSavedTabs(tabsToEvict(saved, ids));
+  if (!navigator.onLine || ids.length === 0) return;
+
+  // downloads (and saves) only the missing ones; the rest come from IndexedDB
+  if (missingTabIds(ids, saved.map((t) => t.id)).length === 0 && !(await chordsMissing(ids))) return;
+  const tabs = await fetchTabs(ids);
+  // try again next time if the connection dropped part way
+  if (!(await saveChords(neededChords(tabs, library)))) lastChordCheck = '';
+}
+
+let lastChordCheck = '';
+
+/** Whether the chord diagrams for the library on the chosen instrument might not all be saved. */
+async function chordsMissing(ids: string[]): Promise<boolean> {
+  const { instrument, useFlats } = loadPreferences();
+  const check = `${instrument}|${useFlats}|${ids.join(',')}`;
+  if (instrument === 'piano' || check === lastChordCheck) return false;
+  lastChordCheck = check;
+  return true;
+}
+
+/** Chord names as the tab page shows them: transposed per playlist entry and per tab setting. */
+function neededChords(tabs: Map<string, { content: string }>, library: ReturnType<typeof getLibrary>): Set<string> {
+  const { useFlats } = loadPreferences();
+  const chords = new Set<string>();
+  const add = (tabId: string, transpose: number) => {
+    const tab = tabs.get(normalizeTabId(tabId));
+    if (tab) parseTabContent(transposeContent(tab.content, transpose, useFlats)).chords.forEach((c) => chords.add(c));
+  };
+  for (const playlist of [library.favorites, ...library.playlists]) {
+    for (const entry of playlist.entries) {
+      add(entry.tabId, entry.transpose);
+      add(entry.tabId, loadTabSettings(normalizeTabId(entry.tabId)).transpose);
+    }
+  }
+  return chords;
+}
+
+/** Downloads missing chord diagrams. False if it stopped early because the connection dropped. */
+async function saveChords(chords: Set<string>): Promise<boolean> {
+  const { instrument } = loadPreferences();
+  if (instrument === 'piano') return true; // piano voicings are computed, not downloaded
+  const saved = await savedChordKeys();
+  for (const chord of chords) {
+    if (!navigator.onLine) return false;
+    if (saved.has(chordKey(chord, instrument as Instrument))) continue;
+    await fetchChordShapes(chord, instrument as Instrument).catch(() => {});
+  }
+  return true;
+}

@@ -34,7 +34,7 @@ export function AppBanner() {
 
   return (
     <aside class="app-banner">
-      <span>Tabs Lite works offline in the Android app.</span>
+      <span>Tabs Lite is also an Android app.</span>
       <a class="button" href={intentUrl}>
         Open in app
       </a>

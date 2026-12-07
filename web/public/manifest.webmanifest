@@ -1,0 +1,14 @@
+{
+  "name": "Tabs Lite",
+  "short_name": "Tabs Lite",
+  "description": "Guitar tabs and chords for millions of songs. Transpose, autoscroll, chord diagrams, playlists and a tuner.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1e1b16",
+  "theme_color": "#f8bd2a",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

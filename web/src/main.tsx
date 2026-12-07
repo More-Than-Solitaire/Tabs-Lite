@@ -3,10 +3,12 @@ import './style.css';
 import { initAccount } from './account/account';
 import { startSharing } from './account/sharing';
 import { startSync } from './account/sync';
+import { startOfflineSync } from './data/offlineSync';
 import { FAVORITES_ID } from './model/playlists';
 import { isShareId } from './model/sharedPlaylist';
 import { interceptLinks, useLocation } from './router';
 import { initSentry } from './sentry';
+import { registerServiceWorker } from './serviceWorker';
 import { applyTheme } from './store/settings';
 import { isLetter } from './model/browse';
 import { AboutPage, PLAY_STORE_URL } from './views/AboutPage';
@@ -28,6 +30,7 @@ import { SongPage } from './views/SongPage';
 import { TabPage } from './views/TabPage';
 import { TunerPage } from './views/TunerPage';
 import { AppBanner } from './views/components/AppBanner';
+import { OfflineBanner } from './views/components/OfflineBanner';
 
 function App({ url }: { url: URL }) {
   const path = url.pathname;
@@ -134,6 +137,7 @@ function Root() {
   return (
     <>
       <AppBanner />
+      <OfflineBanner />
       <Header path={url.pathname} />
       <main>
         <App url={url} />
@@ -148,5 +152,7 @@ applyTheme();
 initAccount();
 startSharing();
 startSync();
+startOfflineSync();
+registerServiceWorker();
 interceptLinks();
 render(<Root />, document.getElementById('root')!);

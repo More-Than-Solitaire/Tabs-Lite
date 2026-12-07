@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
+import { MAX_OTHER_TABS } from '../model/offline';
+import { savedTabInfo } from '../store/offline';
 import { loadPreferences, updatePreferences, type Preferences } from '../store/settings';
 import { exportLibrary } from './PlaylistsPage';
 
@@ -74,6 +76,7 @@ export function SettingsPage() {
           </select>
         </label>
       </fieldset>
+      <OfflineSettings />
       <fieldset>
         <legend>Backup</legend>
         <p class="hint">Favorites and playlists are stored in this browser. Export them to keep a copy or move them to the app.</p>
@@ -108,6 +111,23 @@ export function SettingsPage() {
         </p>
       </fieldset>
     </section>
+  );
+}
+
+function OfflineSettings() {
+  const [saved, setSaved] = useState<number | null>(null);
+  useEffect(() => {
+    savedTabInfo().then((info) => setSaved(info.length));
+  }, []);
+  return (
+    <fieldset>
+      <legend>Offline</legend>
+      <p>
+        Tabs in your favorites and playlists are saved on this device so they open without a connection, along with chord
+        diagrams for your instrument and the last {MAX_OTHER_TABS} other tabs you opened.
+      </p>
+      {saved !== null && <p>{saved === 1 ? '1 tab is' : `${saved} tabs are`} saved on this device.</p>}
+    </fieldset>
   );
 }
 
