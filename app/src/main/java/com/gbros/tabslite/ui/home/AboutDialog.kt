@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.Card
@@ -81,6 +82,7 @@ fun AboutDialog(
     onSwitchFontStyle: (FontStyle) -> Unit,
     onSwitchPageTurnerMode: (PageTurnerMode) -> Unit,
     onSwitchAutoscrollMode: (AutoscrollMode) -> Unit,
+    onNavigateToAdvancedSettings: () -> Unit,
 ) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -142,6 +144,7 @@ fun AboutDialog(
                                     onSwitchFontStyle = onSwitchFontStyle,
                                     onSwitchPageTurnerMode = onSwitchPageTurnerMode,
                                     onSwitchAutoscrollMode = onSwitchAutoscrollMode,
+                                    onNavigateToAdvancedSettings = onNavigateToAdvancedSettings,
                                     onNavigateToAccount = onNavigateToAccount
                                 )
                             }
@@ -163,6 +166,7 @@ fun AboutDialog(
                                 onSwitchFontStyle = onSwitchFontStyle,
                                 onSwitchPageTurnerMode = onSwitchPageTurnerMode,
                                 onSwitchAutoscrollMode = onSwitchAutoscrollMode,
+                                onNavigateToAdvancedSettings = onNavigateToAdvancedSettings,
                                 onNavigateToAccount = onNavigateToAccount,
                                 shape = MaterialTheme.shapes.extraLarge.copy(
                                     bottomStart = MaterialTheme.shapes.extraSmall.bottomStart,
@@ -270,6 +274,7 @@ private fun ThemeFontSettingsCard(
     onSwitchFontStyle: (FontStyle) -> Unit,
     onSwitchPageTurnerMode: (PageTurnerMode) -> Unit,
     onSwitchAutoscrollMode: (AutoscrollMode) -> Unit,
+    onNavigateToAdvancedSettings: () -> Unit,
     onNavigateToAccount: () -> Unit,
     shape: Shape = MaterialTheme.shapes.extraSmall
 ) {
@@ -505,6 +510,27 @@ private fun ThemeFontSettingsCard(
                 }
                 }
             }
+
+            // settings most people won't need to change
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onNavigateToAdvancedSettings)
+                    .padding(all = 8.dp)
+            ) {
+                Text(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(all = 8.dp),
+                    text = stringResource(R.string.advanced_settings_title)
+                )
+                Icon(
+                    modifier = Modifier.padding(all = 8.dp),
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null
+                )
+            }
         }
     }
 }
@@ -664,6 +690,6 @@ private fun ReviewDonateButtons(onNavigateToAccount: () -> Unit) {
 @Composable @Preview
 private fun AboutDialogPreview() {
     AppTheme {
-        AboutDialog(Modifier, ThemeSelection.System, FontStyle.Modern, PageTurnerMode.Autoscroll, AutoscrollMode.Timed, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        AboutDialog(Modifier, ThemeSelection.System, FontStyle.Modern, PageTurnerMode.Autoscroll, AutoscrollMode.Timed, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }

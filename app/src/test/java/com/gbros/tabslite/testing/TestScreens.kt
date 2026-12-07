@@ -25,6 +25,8 @@ import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.search.SongVersionUiState
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
+import com.gbros.tabslite.ui.settings.AdvancedSettingsUiState
+import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
 import com.gbros.tabslite.view.songlist.SortBy
 import com.gbros.tabslite.ui.tab.TabUiState
 import com.gbros.tabslite.ui.home.HomeUiState
@@ -215,6 +217,23 @@ class TestAccountScreen internal constructor(
      * Dismiss the error card
      */
     fun dismissError() = viewModel.dismissError()
+}
+
+/**
+ * The advanced settings screen
+ */
+class TestAdvancedSettingsScreen internal constructor(
+    private val viewModel: AdvancedSettingsViewModel,
+) : OpenScreen() {
+
+    /**
+     * What the screen shows
+     */
+    val state: StateFlow<AdvancedSettingsUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 }
 
 /**

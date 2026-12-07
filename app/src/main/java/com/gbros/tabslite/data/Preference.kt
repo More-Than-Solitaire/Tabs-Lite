@@ -83,6 +83,11 @@ data class Preference(
         const val AUTOSCROLL_MODE: String = "AUTOSCROLL_MODE"
 
         /**
+         * The preference name for how opaque the autoscroll button is while autoscroll runs (0 to 1)
+         */
+        const val AUTOSCROLL_BUTTON_OPACITY: String = "AUTOSCROLL_BUTTON_OPACITY"
+
+        /**
          * The email address a passwordless sign-in link was last sent to, so the link can finish
          * signing in when it opens the app. Empty when no sign-in is pending.
          */

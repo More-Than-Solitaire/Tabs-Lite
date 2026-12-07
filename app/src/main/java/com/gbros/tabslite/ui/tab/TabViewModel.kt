@@ -103,6 +103,12 @@ data class AutoscrollUiState(
      * How sure chord following is of the position, or null when not following
      */
     val followStatus: ChordFollowStatus? = null,
+
+    /**
+     * How opaque the autoscroll button is while autoscroll runs, from 0 (hidden, and taps pass
+     * through it) to 1
+     */
+    val buttonOpacity: Float = Settings().autoscrollButtonOpacity,
 ) {
     /**
      * The delay between 1px scrolls for [sliderPosition]
@@ -465,10 +471,11 @@ class TabViewModel(
     val state: StateFlow<TabUiState> = combine(
         tabPart,
         chords,
-        combine(settings.observe { it.fontStyle }, pageTurnerMode, account.signedInUid) { style, mode, uid -> Triple(style, mode, uid != null) },
+        combine(settings.observe { it.fontStyle to it.autoscrollButtonOpacity }, pageTurnerMode, account.signedInUid) { style, mode, uid -> Triple(style, mode, uid != null) },
         combine(playlists.observePlaylists(), followPart) { allPlaylists, follow -> allPlaylists to follow },
         screen,
-    ) { (tabPart, savedTranspose), (chords, chordDetails), (fontStyle, pageTurnerMode, canRate), (allPlaylists, follow), screen ->
+    ) { (tabPart, savedTranspose), (chords, chordDetails), (styleAndOpacity, pageTurnerMode, canRate), (allPlaylists, follow), screen ->
+        val (fontStyle, buttonOpacity) = styleAndOpacity
         val (sequence, autoscrollMode, canFollowChords) = follow
         val followState = screen.followState.takeIf { screen.listening }
         tabPart.copy(
@@ -480,7 +487,7 @@ class TabViewModel(
             fontSizeSp = screen.fontSizeSp,
             fontStyle = fontStyle,
             pageTurnerMode = pageTurnerMode,
-            autoscroll = screen.autoscroll.copy(mode = autoscrollMode, canFollowChords = canFollowChords, followStatus = followState?.status),
+            autoscroll = screen.autoscroll.copy(mode = autoscrollMode, canFollowChords = canFollowChords, followStatus = followState?.status, buttonOpacity = buttonOpacity),
             chords = chords,
             chordDetails = chordDetails,
             addToPlaylist = AddToPlaylistUiState(allPlaylists, screen.selectedPlaylist ?: allPlaylists.firstOrNull()),

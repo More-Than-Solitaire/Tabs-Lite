@@ -23,6 +23,7 @@ import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
+import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -172,6 +173,14 @@ class TestApp : TestRule {
     fun newAccountScreen(): TestAccountScreen {
         val viewModel = keep(AccountViewModel(account))
         return TestAccountScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Open the advanced settings screen, as from the settings dialog
+     */
+    fun newAdvancedSettings(): TestAdvancedSettingsScreen {
+        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess)))
+        return TestAdvancedSettingsScreen(viewModel).also(::open)
     }
 
     /**
