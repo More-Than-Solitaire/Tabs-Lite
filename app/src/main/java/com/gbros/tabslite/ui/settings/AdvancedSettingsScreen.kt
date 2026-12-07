@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -21,7 +23,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,6 +50,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
@@ -59,15 +65,17 @@ fun NavController.navigateToAdvancedSettings() {
     navigate(AdvancedSettingsRoute)
 }
 
-fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit) {
+fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit) {
     composable<AdvancedSettingsRoute> {
-        val settings = LocalContext.current.appContainer.settings
-        val viewModel = viewModel { AdvancedSettingsViewModel(settings) }
+        val appContainer = LocalContext.current.appContainer
+        val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         AdvancedSettingsScreen(
             state = state,
             onNavigateBack = onNavigateBack,
-            onAutoscrollButtonOpacityChange = viewModel::setAutoscrollButtonOpacity
+            onAutoscrollButtonOpacityChange = viewModel::setAutoscrollButtonOpacity,
+            onAutoscrollHideSystemBarsChange = viewModel::setAutoscrollHideSystemBars,
+            onNavigateToAccount = onNavigateToAccount,
         )
     }
 }
@@ -81,6 +89,8 @@ fun AdvancedSettingsScreen(
     state: AdvancedSettingsUiState,
     onNavigateBack: () -> Unit,
     onAutoscrollButtonOpacityChange: (Float) -> Unit,
+    onAutoscrollHideSystemBarsChange: (Boolean) -> Unit,
+    onNavigateToAccount: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -102,6 +112,66 @@ fun AdvancedSettingsScreen(
                 opacity = state.autoscrollButtonOpacity,
                 onOpacityChange = onAutoscrollButtonOpacityChange
             )
+            AutoscrollHideSystemBarsSetting(
+                hide = state.autoscrollHideSystemBars,
+                isPlus = state.isPlus,
+                onHideChange = onAutoscrollHideSystemBarsChange,
+                onNavigateToAccount = onNavigateToAccount,
+                modifier = Modifier.padding(top = 24.dp)
+            )
+        }
+    }
+}
+
+/**
+ * A Tabs Lite Pro setting: without Pro it shows as off and locked, and tapping it opens the Pro
+ * account screen
+ */
+@Composable
+private fun AutoscrollHideSystemBarsSetting(
+    hide: Boolean,
+    isPlus: Boolean,
+    onHideChange: (Boolean) -> Unit,
+    onNavigateToAccount: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.widthIn(max = 600.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (isPlus) {
+                        Modifier.toggleable(value = hide, role = Role.Switch, onValueChange = onHideChange)
+                    } else {
+                        Modifier.clickable(onClick = onNavigateToAccount)
+                    }
+                )
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(id = R.string.autoscroll_hide_system_bars_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    ProBadge(isPlus = isPlus)
+                }
+                Text(
+                    text = stringResource(id = R.string.autoscroll_hide_system_bars_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            // the whole row toggles it, so the switch itself takes no clicks
+            Switch(checked = hide && isPlus, onCheckedChange = null, enabled = isPlus)
+        }
+        if (!isPlus) {
+            TextButton(onClick = onNavigateToAccount) {
+                Text(text = stringResource(id = R.string.plus_action_get))
+            }
         }
     }
 }
@@ -162,7 +232,22 @@ private fun AdvancedSettingsScreenPreview() {
         AdvancedSettingsScreen(
             state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f),
             onNavigateBack = {},
-            onAutoscrollButtonOpacityChange = {}
+            onAutoscrollButtonOpacityChange = {},
+            onAutoscrollHideSystemBarsChange = {},
+            onNavigateToAccount = {},
+        )
+    }
+}
+
+@Composable @Preview
+private fun AdvancedSettingsScreenWithProPreview() {
+    AppTheme {
+        AdvancedSettingsScreen(
+            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true),
+            onNavigateBack = {},
+            onAutoscrollButtonOpacityChange = {},
+            onAutoscrollHideSystemBarsChange = {},
+            onNavigateToAccount = {},
         )
     }
 }

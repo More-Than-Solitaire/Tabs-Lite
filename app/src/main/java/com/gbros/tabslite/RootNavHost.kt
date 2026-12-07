@@ -86,7 +86,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         )
 
         advancedSettingsScreen(
-            onNavigateBack = navController::popBackStack
+            onNavigateBack = navController::popBackStack,
+            onNavigateToAccount = navController::navigateToAccount
         )
 
         sharedPlaylistScreen(
