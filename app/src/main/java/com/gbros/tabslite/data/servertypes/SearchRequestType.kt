@@ -56,6 +56,14 @@ class SearchRequestType(private var tabs: List<SearchResultTab>, private var art
         return tabFulls.values.toList()
     }
 
+    /**
+     * Every tab on this page, in the order the server ranked them
+     */
+    fun getTabsInOrder(): List<Tab> {
+        initTabs()
+        return tabs.mapNotNull { tabFulls["7567-${it.id}"] }
+    }
+
     fun getSongs(): List<Tab> {
         initTabs()
         val result: ArrayList<Tab> = ArrayList()

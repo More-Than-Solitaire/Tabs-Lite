@@ -2,6 +2,7 @@ package com.gbros.tabslite.data
 
 import android.util.Log
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.StoredCustomTuning
 import com.gbros.tabslite.data.tuner.TunerMode
@@ -42,6 +43,11 @@ data class Settings(
     val tunerA4Hz: Double = Note.DEFAULT_A4_HZ,
     val tunerHaptics: Boolean = true,
     val customTunings: List<Tuning> = emptyList(),
+
+    /**
+     * Which kinds of tab search shows. Never empty.
+     */
+    val searchTabTypes: Set<TabType> = TabType.DEFAULT_SEARCH_TYPES,
 ) {
     companion object {
         /**
@@ -65,11 +71,20 @@ data class Settings(
                 tunerA4Hz = values[Preference.TUNER_A4]?.toDoubleOrNull()?.coerceIn(Note.MIN_A4_HZ, Note.MAX_A4_HZ) ?: defaults.tunerA4Hz,
                 tunerHaptics = values[Preference.TUNER_HAPTICS]?.toBooleanStrictOrNull() ?: defaults.tunerHaptics,
                 customTunings = parseCustomTunings(values[Preference.TUNER_CUSTOM_TUNINGS]),
+                searchTabTypes = parseTabTypes(values[Preference.SEARCH_TAB_TYPES]) ?: defaults.searchTabTypes,
             )
         }
 
         private inline fun <reified T : Enum<T>> String?.toEnumOr(default: T): T =
             enumValues<T>().firstOrNull { it.name == this } ?: default
+
+        /**
+         * The types in a comma-separated list of [TabType] names, or null if it names none
+         */
+        private fun parseTabTypes(names: String?): Set<TabType>? {
+            val types = names?.split(',')?.mapNotNull { name -> TabType.entries.firstOrNull { it.name == name.trim() } }?.toSet()
+            return types?.ifEmpty { null }
+        }
 
         private fun parseCustomTunings(json: String?): List<Tuning> {
             if (json.isNullOrBlank()) return emptyList()
@@ -117,6 +132,11 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setTunerHaptics(enabled: Boolean) = save(Preference.TUNER_HAPTICS, enabled.toString())
     suspend fun setCustomTunings(tunings: List<Tuning>) =
         save(Preference.TUNER_CUSTOM_TUNINGS, Json.encodeToString(tunings.map { it.toStored() }))
+
+    suspend fun setSearchTabTypes(types: Set<TabType>) {
+        require(types.isNotEmpty()) { "Search needs at least one tab type" }
+        save(Preference.SEARCH_TAB_TYPES, TabType.entries.filter { it in types }.joinToString(",") { it.name })
+    }
 
     private suspend fun save(name: String, value: String) = dataAccess.upsert(Preference(name, value))
 }

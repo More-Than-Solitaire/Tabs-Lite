@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabType
 
 /**
  * Everything the app fetches from or sends to the network. [BackendConnection] is the real
@@ -23,12 +24,13 @@ interface TabsBackend {
      * @param [artistId] (Optional) only return songs by this artist. Can be paired with an empty
      * [title] to list an artist's songs.
      * @param [page] The 1-indexed page of results to fetch
+     * @param [types] Only return tabs of these types. Must not be empty.
      *
      * @return The results on that page, an empty [SearchRequestType] past the last page, or a
      * [SearchRequestType] with only [SearchRequestType.didYouMean] set when there are no results
      * but there's a suggested query
      */
-    suspend fun search(title: String, artistId: String? = null, page: Int): SearchRequestType
+    suspend fun search(title: String, artistId: String? = null, page: Int, types: Set<TabType> = TabType.DEFAULT_SEARCH_TYPES): SearchRequestType
 
     /**
      * Fetch search suggestions for [query].
@@ -58,7 +60,8 @@ interface TabsBackend {
     suspend fun fetchTopTabs(): List<Tab>
 
     /**
-     * All approved chord tabs of the song with [songId], including user-created ones
+     * All approved tabs of the song with [songId] that have content, of every type, including
+     * user-created ones
      */
     suspend fun fetchTabsBySongId(songId: String): List<Tab>
 

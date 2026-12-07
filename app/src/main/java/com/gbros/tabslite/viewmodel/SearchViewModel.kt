@@ -6,8 +6,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.tab.SongSearchResult
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.searchresultsonglist.ISearchViewState
@@ -26,13 +30,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlin.time.Duration.Companion.seconds
 
+/**
+ * @param [letUserChooseTypes] whether the user picks which kinds of tab to search for (saved in
+ * their settings). If not, every kind the app can show is searched for.
+ */
 @HiltViewModel(assistedFactory = SearchViewModel.SearchViewModelFactory::class)
 class SearchViewModel
 @AssistedInject constructor(
     @Assisted("query") override val query: String,
     @Assisted("artistId") val artistId: String?,
-    @Assisted private val allowPending: Boolean,
+    @Assisted("allowPending") private val allowPending: Boolean,
+    @Assisted("letUserChooseTypes") private val letUserChooseTypes: Boolean,
     @Assisted private val tabs: TabRepository,
+    @Assisted private val settings: SettingsRepository,
     @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), ISearchViewState {
 
@@ -40,17 +50,24 @@ class SearchViewModel
 
     @AssistedFactory
     interface SearchViewModelFactory {
-        fun create(@Assisted("query") query: String, @Assisted("artistId") artistId: String?, allowPending: Boolean, tabs: TabRepository, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): SearchViewModel
+        fun create(
+            @Assisted("query") query: String,
+            @Assisted("artistId") artistId: String?,
+            @Assisted("allowPending") allowPending: Boolean,
+            @Assisted("letUserChooseTypes") letUserChooseTypes: Boolean,
+            tabs: TabRepository,
+            settings: SettingsRepository,
+            ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+        ): SearchViewModel
     }
 
     //#endregion
 
     //#region view state
 
-    /**
-     * The search results returned by this query
-     */
-    override val results: MutableLiveData<List<Tab>> = MutableLiveData(listOf())
+    override val results: MutableLiveData<List<SongSearchResult>> = MutableLiveData(listOf())
+
+    override val selectedTypes: MutableLiveData<Set<TabType>?> = MutableLiveData(null)
 
     /**
      * The current state of this search. Will be [LoadingState.Loading] if more search results are
@@ -68,7 +85,29 @@ class SearchViewModel
 
     //#region private data
 
-    private val search = tabs.search(query, artistId)
+    /**
+     * The search being shown, or null until the types to search for are known. Replaced when the
+     * user changes the types.
+     */
+    @Volatile
+    private var search: TabRepository.Search? = null
+
+    /**
+     * The kinds of tab [search] returns
+     */
+    @Volatile
+    private var activeTypes: Set<TabType> = TabType.DEFAULT_SEARCH_TYPES
+
+    /**
+     * Every tab on the pages of [search] loaded so far, in ranked order
+     */
+    private val pageTabs = mutableListOf<Tab>()
+
+    /**
+     * Tabs whose song is named exactly [query], of every type
+     */
+    @Volatile
+    private var exactMatchTabs: List<Tab> = emptyList()
 
     private var searchMutex = Mutex(locked = false)
 
@@ -94,20 +133,28 @@ class SearchViewModel
      * on error)
      */
     fun onMoreSearchResultsNeeded(retryOnTimeout: Boolean = true) {
+        val currentSearch = search ?: return  // not started yet
         if (searchMutex.tryLock()) {  // only fetch one page of search results at a time
             val fetchSearchResultsJob = CoroutineScope(ioDispatcher).async {
                 searchState.postValue(LoadingState.Loading)
-                val newSearchResults = search.nextPage()
-                val currentResults = results.value
+                val newSearchResults = currentSearch.nextPage()
+                if (currentSearch !== search) return@async  // the user changed the types meanwhile
+
                 if (newSearchResults.isNotEmpty()) {
-                    val updatedResults = currentResults?.toMutableList() ?: mutableListOf()
-                    updatedResults.addAll(newSearchResults)
-                    results.postValue(updatedResults.distinct())
+                    synchronized(pageTabs) { pageTabs.addAll(newSearchResults) }
+                    publishResults()
                 } else {
                     allResultsLoaded.postValue(true)
                 }
             }
             fetchSearchResultsJob.invokeOnCompletion { ex ->
+                if (currentSearch !== search) {
+                    // this page was for a search that's been replaced; load the new one instead
+                    searchMutex.unlock()
+                    onMoreSearchResultsNeeded()
+                    return@invokeOnCompletion
+                }
+
                 when (ex) {
                     null -> {
                         // success
@@ -148,6 +195,45 @@ class SearchViewModel
         }
     }
 
+    /**
+     * Include or leave out [type] in the results, and remember the choice for later searches. The
+     * last selected type can't be left out.
+     */
+    fun onTypeToggled(type: TabType) {
+        if (!letUserChooseTypes) return
+        val updated = if (type in activeTypes) activeTypes - type else activeTypes + type
+        if (updated.isEmpty()) return
+
+        startSearch(updated)
+        viewModelScope.launch(ioDispatcher) { settings.setSearchTabTypes(updated) }
+    }
+
+    //#endregion
+
+    //#region private methods
+
+    /**
+     * Replace the shown results with a new search for [types]
+     */
+    private fun startSearch(types: Set<TabType>) {
+        activeTypes = types
+        if (letUserChooseTypes) selectedTypes.postValue(types)
+        synchronized(pageTabs) { pageTabs.clear() }
+        search = tabs.search(query, artistId, types)
+        publishResults()
+        allResultsLoaded.postValue(false)
+        onMoreSearchResultsNeeded()
+    }
+
+    /**
+     * Show the songs found so far
+     */
+    private fun publishResults() {
+        val found = synchronized(pageTabs) { pageTabs.toList() }
+        val exact = exactMatchTabs.filter { it.tabType in activeTypes }
+        results.postValue(SongSearchResult.groupBySong(found + exact))
+    }
+
     //#endregion
 
     //#region init
@@ -166,14 +252,19 @@ class SearchViewModel
 
         viewModelScope.launch {
             exactMatches.collect {
-                if (it.isNotEmpty()) {
-                    val previousResults = results.value?.toMutableList() ?: mutableListOf()
-                    results.postValue((previousResults + it).distinct())
-                }
+                exactMatchTabs = it
+                publishResults()
             }
         }
 
-        onMoreSearchResultsNeeded()  // preload the first page of search results
+        // load the first page of search results
+        if (letUserChooseTypes) {
+            viewModelScope.launch {
+                startSearch(settings.current().searchTabTypes)
+            }
+        } else {
+            startSearch(TabType.entries.toSet())
+        }
     }
 
     //#endregion

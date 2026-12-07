@@ -5,13 +5,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.viewmodel.TabSearchBarViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -25,23 +28,60 @@ data class SongVersionUiState(
     val songName: String = "",
 
     /**
-     * The song's versions, most voted first
+     * How many versions the song has of each type, in [TabType] order. Types it has none of are
+     * left out.
+     */
+    val typeCounts: Map<TabType, Int> = emptyMap(),
+
+    /**
+     * The type whose versions are shown, or null until the versions load
+     */
+    val selectedType: TabType? = null,
+
+    /**
+     * The song's versions of [selectedType], most voted first
      */
     val versions: List<Tab> = emptyList(),
 )
 
 /**
- * Lists every version of one song
+ * Lists every version of one song, one type at a time
+ *
+ * @param [initialType] the type to show first, if the song has any versions of it
  */
-class SongVersionViewModel(private val songId: String, private val tabs: TabRepository) : ViewModel() {
+class SongVersionViewModel(
+    private val songId: String,
+    private val tabs: TabRepository,
+    initialType: TabType? = null,
+) : ViewModel() {
 
     private val versions = tabs.observeVersions(songId)
 
-    val state: StateFlow<SongVersionUiState> = versions
-        .map { versions -> SongVersionUiState(songName = versions.firstOrNull()?.songName.orEmpty(), versions = versions.sortedByDescending { it.votes }) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongVersionUiState())
+    /**
+     * The type the user picked, or null to show the song's first type
+     */
+    private val chosenType = MutableStateFlow(initialType)
+
+    val state: StateFlow<SongVersionUiState> = combine(versions, chosenType) { versions, chosen ->
+        val byType = versions.filter { it.tabType != null }.groupBy { it.tabType!! }
+        val typeCounts = TabType.entries.filter { it in byType }.associateWith { byType.getValue(it).size }
+        val selected = chosen?.takeIf { it in byType } ?: typeCounts.keys.firstOrNull()
+        SongVersionUiState(
+            songName = versions.firstOrNull()?.songName.orEmpty(),
+            typeCounts = typeCounts,
+            selectedType = selected,
+            versions = byType[selected].orEmpty().sortedByDescending { it.votes },
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongVersionUiState())
 
     val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, scope = viewModelScope)
+
+    /**
+     * Show the versions of [type]
+     */
+    fun onTypeSelected(type: TabType) {
+        chosenType.value = type
+    }
 
     init {
         // search results only include some versions; this adds the rest, including ones users created
