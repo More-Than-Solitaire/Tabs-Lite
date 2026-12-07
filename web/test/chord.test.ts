@@ -47,6 +47,12 @@ describe('transposeContent', () => {
       '[tab]{ch:F#m7}  Today {ch:A}is[/tab] G',
     );
   });
+
+  it('moves tablature fret numbers along with the chords', () => {
+    expect(transposeContent('Intro {ch:Am}\n[tab]e|--9--|\nB|--8--|[/tab]', 2, false)).toBe(
+      'Intro {ch:Bm}\n[tab]e|--11--|\nB|--10--|[/tab]',
+    );
+  });
 });
 
 describe('normalizeTranspose', () => {

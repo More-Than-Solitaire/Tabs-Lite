@@ -1,3 +1,5 @@
+import { transposeTablature } from './tablature';
+
 /**
  * Chord name transposition. Same results as the Android `Chord.transposeChord`: each part of a
  * slash chord (e.g. G/B) is moved by the given number of half steps, then written with sharps or
@@ -42,9 +44,12 @@ export function enharmonic(chord: string): string | null {
 
 const CHORD_TAG = /\{ch:([^}]+?)\}/g;
 
-/** Transposes every `{ch:X}` tag in tab content, like `TabViewModel.transposedContentString`. */
+/**
+ * Transposes the tablature fret numbers and every `{ch:X}` tag in tab content, like
+ * `TabViewModel.transposedContentString`.
+ */
 export function transposeContent(content: string, halfSteps: number, useFlats: boolean): string {
-  return content.replace(CHORD_TAG, (_, chord: string) => `{ch:${transposeChord(chord, halfSteps, useFlats)}}`);
+  return transposeTablature(content, halfSteps).replace(CHORD_TAG,(_, chord: string) => `{ch:${transposeChord(chord, halfSteps, useFlats)}}`);
 }
 
 /** Keeps the transposition in -11..11, like the app's `% 12`. */
