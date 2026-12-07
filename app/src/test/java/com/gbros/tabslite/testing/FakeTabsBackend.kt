@@ -49,6 +49,7 @@ class FakeTabsBackend : TabsBackend {
     var failure: Failure? = null
 
     private val tabs = linkedMapOf<String, Tab>()
+    private val takenDown = mutableSetOf<String>()  // tab IDs search lists but Firestore doesn't have
     private val songs = linkedMapOf<String, SongRequestType>()
     private val artists = linkedMapOf<String, String>()  // artist ID to name
     private val chords = mutableMapOf<Pair<String, Instrument>, MutableList<ChordVariation>>()
@@ -122,6 +123,15 @@ class FakeTabsBackend : TabsBackend {
     }
 
     /**
+     * Take a tab down, as at a copyright holder's request: search still lists it, but its content
+     * can't be downloaded any more.
+     */
+    @Synchronized
+    fun takeDown(tabId: String) {
+        takenDown += tabId
+    }
+
+    /**
      * Put a chord fingering online.
      *
      * @param [frets] the fret held on each string, low to high; -1 for a muted string, 0 for open
@@ -186,7 +196,7 @@ class FakeTabsBackend : TabsBackend {
     }
 
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> = respond {
-        val found = tabIds.mapNotNull { tabs[it] }
+        val found = tabIds.filter { it !in takenDown }.mapNotNull { tabs[it] }
         if (found.isEmpty()) throw NotFoundException("Tabs (${tabIds.joinToString()}) not found")
         found
     }
@@ -199,13 +209,13 @@ class FakeTabsBackend : TabsBackend {
 
     override suspend fun fetchTabsBySongId(songId: String): List<Tab> = respond {
         tabs.values
-            .filter { it.songId == songId && it.status == "approved" && it.content.isNotBlank() }
+            .filter { it.songId == songId && it.status == "approved" && it.content.isNotBlank() && it.tabId !in takenDown }
     }
 
     override suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean): List<Tab> = respond {
         val allowedStatuses = if (allowPending) setOf("approved", "pending") else setOf("approved")
         tabs.values
-            .filter { it.songName == songName && it.status in allowedStatuses && it.content.isNotBlank() }
+            .filter { it.songName == songName && it.status in allowedStatuses && it.content.isNotBlank() && it.tabId !in takenDown }
     }
 
     override suspend fun fetchChordVariations(chordIds: List<CharSequence>, instrument: Instrument): Map<String, List<ChordVariation>> = respond {

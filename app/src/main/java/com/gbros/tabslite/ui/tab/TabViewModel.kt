@@ -75,6 +75,11 @@ private const val MAX_FONT_SIZE_SP = 42f
 private const val MIN_CHORDS_TO_FOLLOW = 4
 
 /**
+ * The start of the ID of every tab that came from ultimate-guitar.com
+ */
+private const val UG_TAB_ID_PREFIX = "7567-"
+
+/**
  * The user playlist a tab was opened from
  */
 data class TabPlaylistUiState(
@@ -606,9 +611,16 @@ class TabViewModel(
                 Log.i(TAG, "Tab $tabId / playlist entry $entryId unavailable for legal reasons.")
                 LoadingState.Error(R.string.message_tab_unavailable_for_legal_reasons)
             } catch (ex: NotFoundException) {
-                // this shouldn't happen. We only get to this page through the app; it's strange to have a tab ID somewhere else, but not found here.
-                Log.e(TAG, "Tab $tabId / playlist entry $entryId not found.", ex)
-                if (entryId != null) LoadingState.Error(R.string.message_tab_playlist_entry_not_found) else LoadingState.Error(R.string.message_tab_not_found)
+                if (resolvedTabId?.startsWith(UG_TAB_ID_PREFIX) == true) {
+                    // Ultimate Guitar search still lists tabs that were taken down (usually at the copyright
+                    // holder's request), but their content was never stored in Firestore, so this is expected
+                    Log.i(TAG, "Tab $resolvedTabId / playlist entry $entryId not found; probably taken down.")
+                    LoadingState.Error(R.string.message_tab_unavailable_for_legal_reasons)
+                } else {
+                    // this shouldn't happen. Tabs Lite's own tabs are only ever opened from IDs the app got from Firestore.
+                    Log.e(TAG, "Tab $resolvedTabId / playlist entry $entryId not found.", ex)
+                    if (entryId != null) LoadingState.Error(R.string.message_tab_playlist_entry_not_found) else LoadingState.Error(R.string.message_tab_not_found)
+                }
             } catch (ex: Exception) {
                 Log.e(TAG, "Unexpected error loading tab $tabId / playlist entry $entryId: ${ex.message}", ex)
                 LoadingState.Error(R.string.message_tab_load_unexpected_error, ex.message.toString())
