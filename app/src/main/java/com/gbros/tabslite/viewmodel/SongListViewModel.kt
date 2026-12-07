@@ -2,7 +2,7 @@ package com.gbros.tabslite.viewmodel
 
 import androidx.lifecycle.LiveData
 import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.utilities.combine
 import com.gbros.tabslite.view.songlist.ISongListViewState
 import com.gbros.tabslite.view.songlist.SortBy
@@ -31,12 +31,12 @@ class SongListViewModel(
     /**
      * The tabs to display in this song list
      */
-    override val songs: LiveData<List<TabWithDataPlaylistEntry>> = dataAccess.getPlaylistTabs(playlistId).combine(sortBy) { playlistTabs, currentSortBy ->
+    override val songs: LiveData<List<PlaylistTab>> = dataAccess.getPlaylistTabs(playlistId).combine(sortBy) { playlistTabs, currentSortBy ->
         when(currentSortBy) {
-            SortBy.Name -> playlistTabs?.sortedBy { it.songName } ?: listOf()
-            SortBy.Popularity -> playlistTabs?.sortedByDescending { it.votes } ?: listOf()
-            SortBy.ArtistName -> playlistTabs?.sortedBy { it.artistName } ?: listOf()
-            SortBy.DateAdded -> playlistTabs?.sortedByDescending { it.dateAdded } ?: listOf()
+            SortBy.Name -> playlistTabs?.sortedBy { it.tab.songName } ?: listOf()
+            SortBy.Popularity -> playlistTabs?.sortedByDescending { it.tab.votes } ?: listOf()
+            SortBy.ArtistName -> playlistTabs?.sortedBy { it.tab.artistName } ?: listOf()
+            SortBy.DateAdded -> playlistTabs?.sortedByDescending { it.entry.dateAdded } ?: listOf()
             null -> playlistTabs ?: listOf()
         }
     }

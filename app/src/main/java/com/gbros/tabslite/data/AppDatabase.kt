@@ -9,11 +9,11 @@ import androidx.room.migration.Migration
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gbros.tabslite.data.chord.ChordVariation
-import com.gbros.tabslite.data.playlist.DataPlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.SyncState
-import com.gbros.tabslite.data.tab.TabDataType
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabSettings
 
 const val DATABASE_NAME = "local-tabs-db"
@@ -21,7 +21,7 @@ const val DATABASE_NAME = "local-tabs-db"
 /**
  * The Room database for this app
  */
-@Database(entities = [TabDataType::class, ChordVariation::class, Playlist::class, DataPlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class], version = 18)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class], version = 18)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dataAccess(): DataAccess
@@ -33,10 +33,10 @@ abstract class AppDatabase : RoomDatabase() {
      * Insert the passed tabs, replacing any that are already stored, in a single transaction. Every
      * column is written, so this has the same effect as Room's `@Upsert`.
      */
-    suspend fun upsertTabs(tabs: List<TabDataType>) {
+    suspend fun upsertTabs(tabs: List<Tab>) {
         if (tabs.isEmpty()) return
         withTransaction {
-            openHelper.writableDatabase.insertRows("tabs", TabDataType.COLUMNS, tabs.map { it.toBindArgs() }, "REPLACE")
+            openHelper.writableDatabase.insertRows("tabs", Tab.COLUMNS, tabs.map { it.toBindArgs() }, "REPLACE")
         }
     }
 
@@ -45,7 +45,7 @@ abstract class AppDatabase : RoomDatabase() {
      * transaction. Tabs that aren't in the database yet are inserted (without content) so they
      * show up in the Popular list.
      */
-    suspend fun replaceTopTabs(tabs: List<TabDataType>) {
+    suspend fun replaceTopTabs(tabs: List<Tab>) {
         withTransaction {
             val db = openHelper.writableDatabase
 
@@ -53,7 +53,7 @@ abstract class AppDatabase : RoomDatabase() {
             // inserting them to get IDs and then updating each one's links
             val firstEntryId = nextPlaylistEntryId(db)
             dataAccess().clearPlaylist(Playlist.TOP_TABS_PLAYLIST_ID)
-            db.insertRows("tabs", TabDataType.COLUMNS, tabs.map { it.toBindArgs() }, "IGNORE")
+            db.insertRows("tabs", Tab.COLUMNS, tabs.map { it.toBindArgs() }, "IGNORE")
 
             val now = System.currentTimeMillis()
             val entries = tabs.mapIndexed { index, tab ->

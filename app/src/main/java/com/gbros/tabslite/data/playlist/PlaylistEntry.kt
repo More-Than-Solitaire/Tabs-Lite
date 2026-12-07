@@ -1,0 +1,123 @@
+package com.gbros.tabslite.data.playlist
+
+import android.util.Log
+import androidx.room.ColumnInfo
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.utilities.TAG
+
+/**
+ * A tab in a playlist (a tab can be in a playlist more than once). Playlists are doubly linked
+ * lists of entries, so inserting, removing or reordering entries must keep both links right.
+ * Playlist ID -1 is a special playlist for Favorites.
+ */
+@Entity(tableName = "playlist_entry")
+data class PlaylistEntry(
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "entry_id") val entryId: Int = 0,
+
+    /**
+     * The playlist this entry is in
+     */
+    @ColumnInfo(name = "playlist_id") val playlistId: Int,
+    @ColumnInfo(name = "tab_id") val tabId: String,
+
+    /**
+     * The next entry in this playlist, or null if this is the last one
+     */
+    @ColumnInfo(name = "next_entry_id") val nextEntryId: Int?,
+
+    /**
+     * The previous entry in this playlist, or null if this is the first one
+     */
+    @ColumnInfo(name = "prev_entry_id") val prevEntryId: Int?,
+
+    /**
+     * When this entry was added to the playlist, in milliseconds ([System.currentTimeMillis])
+     */
+    @ColumnInfo(name = "date_added") val dateAdded: Long,
+
+    /**
+     * Each entry saves its own transposition, so transposing a tab in one playlist doesn't
+     * transpose it everywhere
+     */
+    @ColumnInfo(name = "transpose") val transpose: Int,
+) {
+    companion object {
+        /**
+         * Order [items] by following their entries' links from the first entry.
+         *
+         * @throws BrokenLinkedListException if the links don't form one list, with a best-effort order
+         */
+        fun <T> sortLinkedList(items: List<T>, entryOf: (T) -> PlaylistEntry): List<T> {
+            val itemsById = items.associateBy { entryOf(it).entryId }
+            val sorted = mutableListOf<T>()
+            val usedIds = mutableSetOf<Int>()
+
+            var current = items.firstOrNull { entryOf(it).prevEntryId == null }
+            while (current != null) {
+                val entry = entryOf(current)
+                sorted.add(current)
+                usedIds.add(entry.entryId)
+
+                val nextId = entry.nextEntryId
+                if (nextId != null && nextId in usedIds) {
+                    val errorMessage = "Error!  Playlist ${entry.playlistId} linked list is broken: circular reference"
+                    Log.e(TAG, errorMessage)
+                    throw BrokenLinkedListException(errorMessage, items.map { entryOf(it).entryId })
+                }
+                current = itemsById[nextId]
+            }
+
+            if (sorted.size < items.size) {
+                // add any remaining elements
+                val remaining = items.filter { entryOf(it).entryId !in usedIds }
+                val errorString = buildString {
+                    append("Error! Playlist ${entryOf(items[0]).playlistId} linked list is broken. Elements remaining after list traversal:\n")
+                    for (item in remaining) {
+                        val e = entryOf(item)
+                        append("{playlistId: ${e.playlistId}, entryId: ${e.entryId}, nextEntryId: ${e.nextEntryId}, prevEntryId: ${e.prevEntryId}},\n")
+                    }
+                }
+                Log.e(TAG, errorString)
+                sorted.addAll(remaining)
+                throw BrokenLinkedListException(errorString, sorted.map { entryOf(it).entryId })
+            }
+
+            return sorted
+        }
+
+        fun sortLinkedList(entries: List<PlaylistEntry>): List<PlaylistEntry> = sortLinkedList(entries) { it }
+    }
+}
+
+/**
+ * A playlist entry with its tab
+ */
+data class PlaylistTab(
+    @Embedded val tab: Tab,
+    @Embedded val entry: PlaylistEntry,
+)
+
+/**
+ * Thrown when a playlist's links don't form one list: a circular reference, no first entry, or
+ * entries that can't be reached from the first one
+ */
+class BrokenLinkedListException(
+    message: String,
+
+    /**
+     * The entry IDs in the best order that could be found
+     */
+    val orderedEntryIds: List<Int>,
+) : Exception(message)
+
+/**
+ * A tab suggested while typing a search, with the playlist entry it's in, if it's in one
+ */
+data class TabSuggestion(
+    @Embedded val tab: Tab,
+    @ColumnInfo(name = "entry_id") val entryId: Int?,
+    @ColumnInfo(name = "playlist_id") val playlistId: Int?,
+)

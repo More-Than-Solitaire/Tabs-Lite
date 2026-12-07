@@ -22,13 +22,14 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.Playlist.Companion.FAVORITES_PLAYLIST_ID
 import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
-import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.data.playlist.TabSuggestion
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 
 @Composable
 fun SuggestedTab(
     modifier: Modifier = Modifier,
-    tab: TabWithDataPlaylistEntry,
+    suggestion: TabSuggestion,
     onClick: () -> Unit,
 ) {
     Card(modifier = modifier.clickable(onClick = onClick)) {
@@ -38,9 +39,9 @@ fun SuggestedTab(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             val icon = when {
-                tab.playlistId == FAVORITES_PLAYLIST_ID -> Icons.Default.Favorite
-                tab.playlistId == TOP_TABS_PLAYLIST_ID -> Icons.Default.Person
-                tab.entryId > 0 -> ImageVector.vectorResource(id = R.drawable.ic_playlist_play)
+                suggestion.playlistId == FAVORITES_PLAYLIST_ID -> Icons.Default.Favorite
+                suggestion.playlistId == TOP_TABS_PLAYLIST_ID -> Icons.Default.Person
+                (suggestion.entryId ?: 0) > 0 -> ImageVector.vectorResource(id = R.drawable.ic_playlist_play)
                 else -> ImageVector.vectorResource(id = R.drawable.ic_search_activity)
             }
             Icon(
@@ -50,7 +51,7 @@ fun SuggestedTab(
                 contentDescription = null
             )
             Text(
-                text = tab.songName,
+                text = suggestion.tab.songName,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1
             )
@@ -58,7 +59,7 @@ fun SuggestedTab(
             Spacer(modifier = Modifier.weight(1f, fill=true))
 
             Text(
-                text = tab.artistName,
+                text = suggestion.tab.artistName,
                 fontStyle = FontStyle.Italic,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
@@ -72,14 +73,13 @@ fun SuggestedTab(
 @Composable
 @Preview
 private fun SuggestedTabPreview() {
-    val suggestion = TabWithDataPlaylistEntry(
-        tabId = "0",
+    val suggestion = previewSuggestion(
         songName = "Three Little Birds",
         artistName = "Bob Marley"
     )
     AppTheme {
         SuggestedTab(
-            tab = suggestion,
+            suggestion = suggestion,
             onClick = {}
         )
     }
@@ -88,15 +88,14 @@ private fun SuggestedTabPreview() {
 @Composable
 @Preview
 private fun SuggestedTabPreviewFavorite() {
-    val suggestion = TabWithDataPlaylistEntry(
-        tabId = "0",
+    val suggestion = previewSuggestion(
         playlistId = -1,
         songName = "Three Little Birds",
         artistName = "Bob Marley"
     )
     AppTheme {
         SuggestedTab(
-            tab = suggestion,
+            suggestion = suggestion,
             onClick = {}
         )
     }
@@ -105,15 +104,14 @@ private fun SuggestedTabPreviewFavorite() {
 @Composable
 @Preview
 private fun SuggestedTabPreviewPopular() {
-    val suggestion = TabWithDataPlaylistEntry(
-        tabId = "0",
+    val suggestion = previewSuggestion(
         playlistId = -2,
         songName = "Three Little Birds",
         artistName = "Bob Marley"
     )
     AppTheme {
         SuggestedTab(
-            tab = suggestion,
+            suggestion = suggestion,
             onClick = {}
         )
     }
@@ -122,15 +120,14 @@ private fun SuggestedTabPreviewPopular() {
 @Composable
 @Preview
 private fun SuggestedTabPreviewPlaylist() {
-    val suggestion = TabWithDataPlaylistEntry(
-        tabId = "0",
+    val suggestion = previewSuggestion(
         entryId = 1,
         songName = "Three Little Birds",
         artistName = "Bob Marley"
     )
     AppTheme {
         SuggestedTab(
-            tab = suggestion,
+            suggestion = suggestion,
             onClick = {}
         )
     }
@@ -139,14 +136,13 @@ private fun SuggestedTabPreviewPlaylist() {
 @Composable
 @Preview
 private fun SuggestedTabPreviewTextOverflow() {
-    val suggestion = TabWithDataPlaylistEntry(
-        tabId = "0",
+    val suggestion = previewSuggestion(
         songName = "Three Little Birds and a lot lot more long title",
         artistName = "Bob Marley with a long artist name as well"
     )
     AppTheme {
         SuggestedTab(
-            tab = suggestion,
+            suggestion = suggestion,
             onClick = {}
         )
     }
@@ -155,14 +151,13 @@ private fun SuggestedTabPreviewTextOverflow() {
 @Composable
 @Preview
 private fun SuggestedTabPreviewTextOverflowTitleOnly() {
-    val suggestion = TabWithDataPlaylistEntry(
-        tabId = "0",
+    val suggestion = previewSuggestion(
         songName = "Three Little Birds and a lot lot more long title",
         artistName = "Bob"
     )
     AppTheme {
         SuggestedTab(
-            tab = suggestion,
+            suggestion = suggestion,
             onClick = {}
         )
     }
@@ -171,15 +166,17 @@ private fun SuggestedTabPreviewTextOverflowTitleOnly() {
 @Composable
 @Preview
 private fun SuggestedTabPreviewTextOverflowArtistOnly() {
-    val suggestion = TabWithDataPlaylistEntry(
-        tabId = "0",
+    val suggestion = previewSuggestion(
         songName = "Birds",
         artistName = "Bob with a very very long artist name that should overflow"
     )
     AppTheme {
         SuggestedTab(
-            tab = suggestion,
+            suggestion = suggestion,
             onClick = {}
         )
     }
 }
+
+private fun previewSuggestion(songName: String, artistName: String, playlistId: Int? = null, entryId: Int? = null) =
+    TabSuggestion(Tab(tabId = "0", songName = songName, artistName = artistName), entryId = entryId, playlistId = playlistId)

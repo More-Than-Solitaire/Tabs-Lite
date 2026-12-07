@@ -1,6 +1,6 @@
 package com.gbros.tabslite.data.servertypes
 
-import com.gbros.tabslite.data.tab.TabDataType
+import com.gbros.tabslite.data.tab.Tab
 
 class SearchRequestType(private var tabs: List<SearchResultTab>, private var artists: List<String>){
     class SearchResultTab(var id: Int, var song_id: Int, var song_name: String, val artist_id: Int, var artist_name: String,
@@ -9,11 +9,11 @@ class SearchRequestType(private var tabs: List<SearchResultTab>, private var art
                           var preset_id: Int, var tab_access_type: String = "", var tp_version: Int, var tonality_name: String = "",
                           val version_description: String? = "", var verified: Int = 0
     ) {
-        fun tabFull(): TabDataType {
+        fun toTab(): Tab {
             val dateToUse = if (date.isNullOrEmpty()) 0 else date!!.toLong()
             val versionDscToUse = if (version_description.isNullOrEmpty()) "" else version_description
 
-            return TabDataType(
+            return Tab(
                 tabId = "7567-$id", // todo: fix when search returns prefixed ids
                 songId = "7567-$song_id",
                 songName = song_name,
@@ -46,19 +46,19 @@ class SearchRequestType(private var tabs: List<SearchResultTab>, private var art
     // region private data
 
     private lateinit var songs: LinkedHashMap<String, MutableList<String>>  // songId, List<tabId>
-    private lateinit var tabFulls: HashMap<String, TabDataType>          // tabId, TabBasic
+    private lateinit var tabFulls: HashMap<String, Tab>          // tabId, TabBasic
 
     // endregion
 
     // region public methods
 
-    fun getAllTabs(): List<TabDataType> {
+    fun getAllTabs(): List<Tab> {
         return tabFulls.values.toList()
     }
 
-    fun getSongs(): List<TabDataType> {
+    fun getSongs(): List<Tab> {
         initTabs()
-        val result: ArrayList<TabDataType> = ArrayList()
+        val result: ArrayList<Tab> = ArrayList()
 
         for(tabIdList in songs.values){
             result.add(tabFulls[tabIdList.first()]!!)  // add the first tab for each song
@@ -100,16 +100,10 @@ class SearchRequestType(private var tabs: List<SearchResultTab>, private var art
         initSongs()
         indexNewSongs(newTabs)
 
-        val tabs: ArrayList<TabDataType> = ArrayList()
         for (srTab in newTabs) {
-            tabs.add(srTab.tabFull())
-        }
-
-        for (tb in tabs) {
-            if (songs[tb.songId]?.size != null){
-                tb.versionsCount = songs[tb.songId]?.size!!
-            }
-            tabFulls[tb.tabId] = tb
+            val tab = srTab.toTab()
+            val versionsCount = songs[tab.songId]?.size
+            tabFulls[tab.tabId] = if (versionsCount != null) tab.copy(versionsCount = versionsCount) else tab
         }
     }
 

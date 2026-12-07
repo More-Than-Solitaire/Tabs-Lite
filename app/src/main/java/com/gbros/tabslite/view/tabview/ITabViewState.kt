@@ -9,7 +9,7 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.data.tab.ITab
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.view.usermessage.UserMessage
 
@@ -40,7 +40,10 @@ interface ITabViewState {
 
     val tuning: LiveData<String>
 
-    fun getCapoText(context: Context): LiveData<String>
+    /**
+     * The capo fret, or 0 for no capo
+     */
+    val capo: LiveData<Int>
 
     val key: LiveData<String>
 
@@ -65,7 +68,7 @@ interface ITabViewState {
 
     val version: LiveData<Int>
 
-    val songVersions: LiveData<List<ITab>>
+    val songVersions: LiveData<List<Tab>>
 
     /**
      * How many steps up or down this tab's content is transposed

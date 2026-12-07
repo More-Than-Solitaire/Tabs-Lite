@@ -9,10 +9,10 @@ import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.playlist.IDataPlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.sync.SharedPlaylist
-import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.PlaylistShareManager
 import com.gbros.tabslite.utilities.TAG
@@ -70,7 +70,7 @@ class PlaylistViewModel
     /**
      * The ordered list of songs in the playlist
      */
-    override val songs: LiveData<List<TabWithDataPlaylistEntry>> = dataAccess.getSortedPlaylistTabs(playlistId)
+    override val songs: LiveData<List<PlaylistTab>> = dataAccess.getSortedPlaylistTabs(playlistId)
 
     override val isPlus: LiveData<Boolean> = AccountManager.isPlus.asLiveData()
 
@@ -131,8 +131,8 @@ class PlaylistViewModel
         val currentSongs = songs.value
         if (currentSongs != null) {
             CoroutineScope(ioDispatcher).launch {
-                Log.d(TAG, "Moving ${currentSongs[fromIndex].songName} to ${if (toIndex > fromIndex) "after" else "before"} ${currentSongs[toIndex].songName}")
-                entryMoved(currentSongs[fromIndex], currentSongs[toIndex], toIndex > fromIndex)
+                Log.d(TAG, "Moving ${currentSongs[fromIndex].tab.songName} to ${if (toIndex > fromIndex) "after" else "before"} ${currentSongs[toIndex].tab.songName}")
+                entryMoved(currentSongs[fromIndex].entry, currentSongs[toIndex].entry, toIndex > fromIndex)
             }
 
         } else {
@@ -143,7 +143,7 @@ class PlaylistViewModel
     /**
      * Rearrange playlist entries
      */
-    private suspend fun entryMoved(src: IDataPlaylistEntry, dest: IDataPlaylistEntry, moveAfter: Boolean) {
+    private suspend fun entryMoved(src: PlaylistEntry, dest: PlaylistEntry, moveAfter: Boolean) {
         if (moveAfter) {
             dataAccess.moveEntryAfter(src, dest)
         } else {
@@ -154,7 +154,7 @@ class PlaylistViewModel
     /**
      * Remove an entry from the playlist
      */
-    fun entryRemoved(entry: IDataPlaylistEntry) {
+    fun entryRemoved(entry: PlaylistEntry) {
         CoroutineScope(ioDispatcher).launch {
             dataAccess.removeEntryFromPlaylist(entry)
         }

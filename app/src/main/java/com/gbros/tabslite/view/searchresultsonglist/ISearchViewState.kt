@@ -2,7 +2,7 @@ package com.gbros.tabslite.view.searchresultsonglist
 
 import androidx.lifecycle.LiveData
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.data.tab.ITab
+import com.gbros.tabslite.data.tab.Tab
 
 interface ISearchViewState {
     /**
@@ -13,7 +13,7 @@ interface ISearchViewState {
     /**
      * The search results returned by this query
      */
-    val results: LiveData<List<ITab>>
+    val results: LiveData<List<Tab>>
 
     /**
      * The current state of this search. Will be [LoadingState.Loading] if more search results are

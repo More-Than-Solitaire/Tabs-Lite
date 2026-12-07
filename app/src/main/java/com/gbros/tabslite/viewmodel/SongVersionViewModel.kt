@@ -5,7 +5,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.map
 import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.tab.ITab
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.songversionlist.ISongVersionViewState
@@ -42,7 +42,7 @@ class SongVersionViewModel
     /**
      * The versions of the selected song to be displayed
      */
-    override val songVersions: LiveData<List<ITab>> = dataAccess.getTabsBySongId(songId).map { tabList -> tabList }
+    override val songVersions: LiveData<List<Tab>> = dataAccess.getTabsBySongId(songId).map { tabList -> tabList }
 
     /**
      * The search query to be displayed in the search bar

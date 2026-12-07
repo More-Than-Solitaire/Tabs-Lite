@@ -1,7 +1,6 @@
 package com.gbros.tabslite.data
 
 import android.util.Log
-import com.gbros.tabslite.data.tab.ITab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
@@ -59,7 +58,7 @@ class Search(
      *
      * @throws [SearchDidYouMeanException] if no results, but there's a suggested query
      */
-    private suspend fun getSearchResults(page: Int, query: String, artistId: String?): List<ITab> {
+    private suspend fun getSearchResults(page: Int, query: String, artistId: String?): List<Tab> {
         Log.d(TAG, "starting search '$query' page $page artist $artistId")
         val hasQuery = query.isNotBlank()
         val hasArtistFilter = !artistId.isNullOrBlank() && artistId != "0"
@@ -82,7 +81,7 @@ class Search(
             dataAccess.insertTabsIfMissing(searchResult.getAllTabs())
 
             Log.d(TAG, "Successful search for $query page $page.  Results: ${searchResult.getSongs().size}")
-            Tab.fromTabDataType(searchResult.getSongs())
+            searchResult.getSongs()
         }
     }
 
@@ -96,7 +95,7 @@ class Search(
      *
      * @return The next page of results, or an empty list if no further results exist, even in suggested Did You Mean queries.
      */
-    suspend fun fetchNextSearchResults(): List<ITab> {
+    suspend fun fetchNextSearchResults(): List<Tab> {
 
         var retriesLeft = 3
         while (retriesLeft-- > 0) {

@@ -68,10 +68,8 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.data.tab.ITab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
-import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.utilities.OnHardwareKeyEvent
@@ -427,7 +425,7 @@ fun TabScreen(
             TabSummary(
                 difficulty = viewState.difficulty.observeAsState("").value,
                 tuning = viewState.tuning.observeAsState("").value,
-                capo = viewState.getCapoText(context = LocalContext.current).observeAsState("").value,
+                capo = viewState.capo.observeAsState(0).value,
                 key = viewState.key.observeAsState("").value,
                 author = viewState.author.observeAsState("").value,
                 version = viewState.version.observeAsState(-1).value,
@@ -584,10 +582,11 @@ private fun TabViewPreview() {
         override val playlistPreviousSongButtonEnabled: LiveData<Boolean>,
         override val difficulty: LiveData<String>,
         override val tuning: LiveData<String>,
+        override val capo: LiveData<Int>,
         override val key: LiveData<String>,
         override val author: LiveData<String>,
         override val version: LiveData<Int>,
-        override val songVersions: LiveData<List<ITab>>,
+        override val songVersions: LiveData<List<Tab>>,
         override val transpose: LiveData<Int>,
         override val content: LiveData<List<TabContentBlock>>,
         override val state: LiveData<LoadingState>,
@@ -615,7 +614,7 @@ private fun TabViewPreview() {
         override val userMessage: LiveData<UserMessage?>,
         override val pageTurnerMode: LiveData<PageTurnerMode>
     ) : ITabViewState {
-        constructor(tab: ITab): this(
+        constructor(tab: Tab): this(
             tabId = MutableLiveData(tab.tabId),
             songId = MutableLiveData(tab.songId),
             songName = MutableLiveData(tab.songName),
@@ -626,11 +625,12 @@ private fun TabViewPreview() {
             playlistPreviousSongButtonEnabled = MutableLiveData(false),
             difficulty = MutableLiveData(tab.difficulty),
             tuning = MutableLiveData(tab.tuning),
+            capo = MutableLiveData(tab.capo),
             key = MutableLiveData(tab.tonalityName),
             author = MutableLiveData(tab.artistName),
             version = MutableLiveData(tab.version),
             songVersions = MutableLiveData(listOf()),
-            transpose = MutableLiveData(tab.transpose),
+            transpose = MutableLiveData(0),
             content = MutableLiveData(listOf(TabContentBlock(AnnotatedString(tab.content), tab = true))),
             state = MutableLiveData(LoadingState.Success),
             autoscrollPaused = MutableLiveData(true),
@@ -657,10 +657,6 @@ private fun TabViewPreview() {
             userMessage = MutableLiveData(null),
             pageTurnerMode = MutableLiveData(PageTurnerMode.Autoscroll)
         )
-
-        override fun getCapoText(context: Context): LiveData<String> {
-            return MutableLiveData("4th fret")
-        }
 
         override fun getShareTitle(context: Context): LiveData<String> {
             return MutableLiveData("Song Name by Author (test)")
@@ -696,7 +692,7 @@ private fun TabViewPreview() {
         [tab]            [ch]G[/ch]
         I’m by your side.[/tab]    """.trimIndent()
 
-    val tabForTest = TabWithDataPlaylistEntry(1, 1, "1", 1, 1, 1234, "0", "Long Time Ago", "rock","CoolGuyz", "1", false, 5, "Chords", "", 1, 4, 3.6, 1234, "" , "public", "C", "E A D G B E", false, ArrayList(), "expert", playlistDateCreated = 12345, playlistDateModified = 12345, playlistDescription = "Description of our awesome playlist", playlistTitle = "My Playlist", playlistUserCreated = true, capo = 2, contributorUserName = "Joe Blow")
+    val tabForTest = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
 
 
     AppTheme {

@@ -7,17 +7,15 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.RewriteQueriesToDropUnusedColumns
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
-import com.gbros.tabslite.data.playlist.DataPlaylistEntry
-import com.gbros.tabslite.data.playlist.IDataPlaylistEntry
-import com.gbros.tabslite.data.playlist.IPlaylist
-import com.gbros.tabslite.data.playlist.IPlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistTab
+import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.Playlist.Companion.FAVORITES_PLAYLIST_ID
 import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
@@ -25,10 +23,9 @@ import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.data.tab.TabDataType
 import com.gbros.tabslite.data.tab.TabName
 import com.gbros.tabslite.data.tab.TabSettings
-import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.data.tab.TabWithTranspose
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,16 +39,20 @@ import kotlinx.coroutines.launch
 interface DataAccess {
     //#region tab table
 
-    @RewriteQueriesToDropUnusedColumns
-    @Query("SELECT * FROM tabs LEFT JOIN (SELECT IFNULL(transpose, null) as transpose, tab_id FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID) ON tab_id = id WHERE id = :tabId")
-    fun getTab(tabId: String): LiveData<Tab>
+    /**
+     * The tab with this ID, with the transposition saved with it in Favorites (null if it isn't a favorite)
+     */
+    @Query("SELECT tabs.*, favorites.transpose FROM tabs LEFT JOIN (SELECT tab_id, transpose FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID) AS favorites ON favorites.tab_id = tabs.id WHERE tabs.id = :tabId LIMIT 1")
+    fun getTabWithFavoriteTranspose(tabId: String): LiveData<TabWithTranspose?>
 
     @Query("SELECT * FROM tabs WHERE id = :tabId")
-    suspend fun getTabInstance(tabId: String): TabDataType
+    suspend fun getTabInstance(tabId: String): Tab
 
-    @RewriteQueriesToDropUnusedColumns
-    @Query("SELECT * FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id LEFT JOIN (SELECT id AS playlist_id, user_created, title, date_created, date_modified, description FROM playlist ) AS playlist ON playlist_entry.playlist_id = playlist.playlist_id WHERE playlist_entry.entry_id = :playlistEntryId")
-    fun getTabFromPlaylistEntryId(playlistEntryId: Int): LiveData<TabWithDataPlaylistEntry?>
+    /**
+     * The playlist entry with this ID and its tab. Emits null until the tab is stored.
+     */
+    @Query("SELECT tabs.*, playlist_entry.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.entry_id = :playlistEntryId")
+    fun getPlaylistTab(playlistEntryId: Int): LiveData<PlaylistTab?>
 
     @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE tabs.content is NULL OR tabs.content is ''")
     suspend fun getEmptyPlaylistTabIds(): List<String>
@@ -61,72 +62,69 @@ interface DataAccess {
 
     @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.playlist_id = :playlistId AND (tabs.id is NULL OR tabs.content is NULL OR tabs.content is '')")
     suspend fun getEmptyPlaylistTabIds(playlistId: Int): List<String>
-    
-    @RewriteQueriesToDropUnusedColumns
-    @Query("SELECT * FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id INNER JOIN playlist ON playlist_entry.playlist_id = playlist.id WHERE playlist_entry.playlist_id = :playlistId")
-    fun getPlaylistTabs(playlistId: Int): LiveData<List<TabWithDataPlaylistEntry>>
 
-    @RewriteQueriesToDropUnusedColumns
-    fun getSortedPlaylistTabs(playlistId: Int): LiveData<List<TabWithDataPlaylistEntry>> = getPlaylistTabs(playlistId).map { unsorted ->
+    @Query("SELECT tabs.*, playlist_entry.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id INNER JOIN playlist ON playlist_entry.playlist_id = playlist.id WHERE playlist_entry.playlist_id = :playlistId")
+    fun getPlaylistTabs(playlistId: Int): LiveData<List<PlaylistTab>>
+
+    fun getSortedPlaylistTabs(playlistId: Int): LiveData<List<PlaylistTab>> = getPlaylistTabs(playlistId).map { unsorted ->
         try {
-            DataPlaylistEntry.sortLinkedList(unsorted)
+            PlaylistEntry.sortLinkedList(unsorted) { it.entry }
         }
         catch (ex: BrokenLinkedListException) {
             Log.w(TAG, "Caught broken linked list sorting playlist ${playlistId}. Attempting to recover")
+            val byId = unsorted.associateBy { it.entry.entryId }
+            val ordered = ex.orderedEntryIds.mapNotNull { byId[it] }
             CoroutineScope(Dispatchers.IO).launch {
                 // attempt to fix the broken linked list: clear and re-add all tabs
                 clearPlaylist(playlistId)
-                appendAll(ex.list)
+                appendAll(ordered.map { it.entry })
             }
 
             // return the broken list in whatever order it's in, in an attempt to recover from the exception
-            if (ex.list.isNotEmpty() && ex.list[0] is TabWithDataPlaylistEntry) {
-                ex.list as List<TabWithDataPlaylistEntry>
-            } else {
-                listOf()
-            }
+            ordered
         }
     }
 
     @Query("SELECT EXISTS(SELECT 1 FROM tabs WHERE id = :tabId AND content != '' LIMIT 1)")
     suspend fun existsWithContent(tabId: String): Boolean
 
-    @Query("SELECT *, 0 as transpose FROM tabs WHERE song_id = :songId")
+    @Query("SELECT * FROM tabs WHERE song_id = :songId")
     fun getTabsBySongId(songId: String): LiveData<List<Tab>>
 
-    @Query("SELECT *, 0 as transpose FROM tabs WHERE song_name = :songName AND (:allowPending OR status == 'approved')")
+    @Query("SELECT * FROM tabs WHERE song_name = :songName AND (:allowPending OR status == 'approved')")
     fun getTabsBySongName(songName: String, allowPending: Boolean = false): Flow<List<Tab>>
 
-    @Query("SELECT *, 0 as transpose FROM tabs WHERE song_id = :songId LIMIT 1")
+    @Query("SELECT * FROM tabs WHERE song_id = :songId LIMIT 1")
     fun getFirstTabBySongId(songId: String): LiveData<Tab?>
 
     @Upsert
-    suspend fun upsert(tab: TabDataType)
+    suspend fun upsert(tab: Tab)
 
     @Upsert
-    suspend fun upsertAll(tabs: List<TabDataType>)
+    suspend fun upsertAll(tabs: List<Tab>)
 
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(tab: TabDataType)
+    suspend fun insert(tab: Tab)
 
     /**
      * Insert any of the passed tabs that aren't already in the database, in a single transaction.
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertTabsIfMissing(tabs: List<TabDataType>)
+    suspend fun insertTabsIfMissing(tabs: List<Tab>)
 
     /**
-     * Get top 7 downloaded tabs whose id, title, or artist matches the provided query
+     * Get top 7 downloaded tabs whose id, title, or artist matches the provided query, with the
+     * playlist entry each is in, if any
      */
     @Query("SELECT * FROM (" +
-            "SELECT id as tab_id, * FROM tabs " +
+            "SELECT tabs.*, playlist_entry.entry_id, playlist_entry.playlist_id FROM tabs " +
             "LEFT JOIN playlist_entry ON tabs.id = playlist_entry.tab_id " +
-            "LEFT JOIN (SELECT id AS playlist_id, user_created, title, date_created, date_modified, description FROM playlist ) AS playlist ON playlist_entry.playlist_id = playlist.playlist_id " +
-            "WHERE content != '' AND (id = :query OR song_name LIKE '%' || :query || '%' OR artist_name LIKE '%' || :query || '%')" +
-            "ORDER BY playlist.playlist_id DESC, tabs.votes DESC" + // start with the most recently created user playlists, then sort by popularity so for recent songs the one that shows up is the most popular
+            "LEFT JOIN playlist ON playlist_entry.playlist_id = playlist.id " +
+            "WHERE content != '' AND (tabs.id = :query OR song_name LIKE '%' || :query || '%' OR artist_name LIKE '%' || :query || '%')" +
+            "ORDER BY playlist.id DESC, tabs.votes DESC" + // start with the most recently created user playlists, then sort by popularity so for recent songs the one that shows up is the most popular
             ") as q GROUP BY song_id LIMIT 7") // only show one version of each song; user can navigate to a different version if they want
-    fun findMatchingSongs(query: String): LiveData<List<TabWithDataPlaylistEntry>>
+    fun findMatchingSongs(query: String): LiveData<List<TabSuggestion>>
 
     //#endregion
 
@@ -167,10 +165,10 @@ interface DataAccess {
     //#region playlist entry table
 
     @Query("SELECT * FROM playlist_entry WHERE playlist_id = :playlistId AND next_entry_id IS NULL")
-    suspend fun getLastEntryInPlaylist(playlistId: Int): DataPlaylistEntry?
+    suspend fun getLastEntryInPlaylist(playlistId: Int): PlaylistEntry?
 
     @Query("SELECT * FROM playlist_entry WHERE entry_id = :entryId")
-    suspend fun getEntryById(entryId: Int): DataPlaylistEntry?
+    suspend fun getEntryById(entryId: Int): PlaylistEntry?
 
     @Query("UPDATE playlist_entry SET next_entry_id = :nextEntryId WHERE entry_id = :thisEntryId")
     suspend fun setNextEntryId(thisEntryId: Int?, nextEntryId: Int?)
@@ -197,19 +195,19 @@ interface DataAccess {
     /**
      * Move an entry to before another entry
      */
-    suspend fun moveEntryBefore(entry: IDataPlaylistEntry, beforeEntry: IDataPlaylistEntry) {
+    suspend fun moveEntryBefore(entry: PlaylistEntry, beforeEntry: PlaylistEntry) {
         moveEntry(entry.prevEntryId, entry.nextEntryId, entry.entryId, beforeEntry.prevEntryId, beforeEntry.entryId)
     }
 
     /**
      * Move an entry to after another entry
      */
-    suspend fun moveEntryAfter(entry: IDataPlaylistEntry, afterEntry: IDataPlaylistEntry) {
+    suspend fun moveEntryAfter(entry: PlaylistEntry, afterEntry: PlaylistEntry) {
         moveEntry(entry.prevEntryId, entry.nextEntryId, entry.entryId, afterEntry.entryId, afterEntry.nextEntryId)
     }
 
     @Transaction
-    suspend fun removeEntryFromPlaylist(entry: IDataPlaylistEntry) {
+    suspend fun removeEntryFromPlaylist(entry: PlaylistEntry) {
         if (entry.prevEntryId != null) {
             // Update the next entry ID of the previous entry to skip the removed entry
             setNextEntryId(entry.prevEntryId, entry.nextEntryId)
@@ -225,7 +223,7 @@ interface DataAccess {
     }
 
     @Update
-    fun update(entry: DataPlaylistEntry)
+    fun update(entry: PlaylistEntry)
 
     @Query("INSERT INTO playlist_entry (playlist_id, tab_id, next_entry_id, prev_entry_id, date_added, transpose) VALUES (:playlistId, :tabId, :nextEntryId, :prevEntryId, :dateAdded, :transpose)")
     suspend fun insert(playlistId: Int, tabId: String, nextEntryId: Int?, prevEntryId: Int?, dateAdded: Long, transpose: Int)
@@ -236,17 +234,17 @@ interface DataAccess {
     @Transaction
     suspend fun appendToPlaylist(playlistId: Int, tabId: String, transpose: Int) {
         val lastEntry = getLastEntryInPlaylist(playlistId = playlistId)
-        val newEntry = DataPlaylistEntry(entryId = 0, playlistId = playlistId, tabId = tabId, nextEntryId = null, prevEntryId = lastEntry?.entryId, dateAdded = System.currentTimeMillis(), transpose = transpose )
+        val newEntry = PlaylistEntry(entryId = 0, playlistId = playlistId, tabId = tabId, nextEntryId = null, prevEntryId = lastEntry?.entryId, dateAdded = System.currentTimeMillis(), transpose = transpose )
         val newEntryId = insert(newEntry).toInt()
 
         if (lastEntry != null) {
-            val updatedLastEntry = DataPlaylistEntry(entryId = lastEntry.entryId, playlistId = lastEntry.playlistId, tabId = lastEntry.tabId, nextEntryId = newEntryId, prevEntryId = lastEntry.prevEntryId, dateAdded = lastEntry.dateAdded, transpose = lastEntry.transpose)
+            val updatedLastEntry = PlaylistEntry(entryId = lastEntry.entryId, playlistId = lastEntry.playlistId, tabId = lastEntry.tabId, nextEntryId = newEntryId, prevEntryId = lastEntry.prevEntryId, dateAdded = lastEntry.dateAdded, transpose = lastEntry.transpose)
             update(updatedLastEntry)
         }
     }
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insert(entry: DataPlaylistEntry): Long
+    suspend fun insert(entry: PlaylistEntry): Long
 
     @Query("DELETE FROM playlist_entry WHERE entry_id = :entryId")
     suspend fun deleteEntry(entryId: Int)
@@ -263,7 +261,7 @@ interface DataAccess {
      * Append the tabs in the passed list to their playlist(s). Does not respect passed ordering.
      */
     @Transaction
-    suspend fun appendAll(playlistEntries: List<IDataPlaylistEntry>) {
+    suspend fun appendAll(playlistEntries: List<PlaylistEntry>) {
         for (entry in playlistEntries) {
             appendToPlaylist(entry.playlistId, entry.tabId, entry.transpose)
         }
@@ -272,31 +270,29 @@ interface DataAccess {
     suspend fun clearTopTabsPlaylist() = clearPlaylist(TOP_TABS_PLAYLIST_ID)
 
     @Query("SELECT * FROM playlist_entry WHERE playlist_id = :playlistId")
-    suspend fun getAllEntriesInPlaylist(playlistId: Int): List<DataPlaylistEntry>
+    suspend fun getAllEntriesInPlaylist(playlistId: Int): List<PlaylistEntry>
 
-    suspend fun getSortedEntriesInPlaylist(playlistId: Int): List<IPlaylistEntry> {
+    suspend fun getSortedEntriesInPlaylist(playlistId: Int): List<PlaylistEntry> {
         val allEntries = getAllEntriesInPlaylist(playlistId = playlistId)
         try {
-            return DataPlaylistEntry.sortLinkedList(allEntries)
+            return PlaylistEntry.sortLinkedList(allEntries)
         }
         catch (ex: BrokenLinkedListException) {
             Log.w(TAG, "Caught broken linked list getting sorted entries for playlist ${playlistId}. Attempting to recover")
             // attempt to fix the broken linked list: clear and re-add all tabs
+            val byId = allEntries.associateBy { it.entryId }
+            val ordered = ex.orderedEntryIds.mapNotNull { byId[it] }
             clearPlaylist(playlistId)
-            appendAll(ex.list)
+            appendAll(ordered)
 
             // return the broken list in whatever order it's in, in an attempt to recover from the exception
-            return ex.list
+            return ordered
         }
     }
 
-    suspend fun getSelfContainedPlaylists(playlists: List<IPlaylist>): List<SelfContainedPlaylist> {
-        val selfContainedPlaylists: MutableList<SelfContainedPlaylist> = mutableListOf()
-        for (playlist in playlists) {
-            selfContainedPlaylists.add(SelfContainedPlaylist(playlist, getSortedEntriesInPlaylist(playlist.playlistId)))
-        }
-
-        return selfContainedPlaylists
+    suspend fun getSelfContainedPlaylists(playlists: List<Playlist>): List<SelfContainedPlaylist> = playlists.map { playlist ->
+        val entries = getSortedEntriesInPlaylist(playlist.playlistId).map { SelfContainedPlaylist.Entry(it.tabId, it.transpose) }
+        SelfContainedPlaylist(playlist, entries)
     }
 
     @Query("SELECT EXISTS(SELECT * FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId)")
@@ -418,14 +414,14 @@ interface DataAccess {
      * entry IDs and dates (unlike [getSortedEntriesInPlaylist], which re-adds every entry).
      */
     @Transaction
-    suspend fun getOrderedEntriesInPlaylist(playlistId: Int): List<DataPlaylistEntry> {
+    suspend fun getOrderedEntriesInPlaylist(playlistId: Int): List<PlaylistEntry> {
         val allEntries = getAllEntriesInPlaylist(playlistId)
         return try {
-            DataPlaylistEntry.sortLinkedList(allEntries)
+            PlaylistEntry.sortLinkedList(allEntries)
         } catch (ex: BrokenLinkedListException) {
             Log.w(TAG, "Relinking broken linked list for playlist $playlistId")
             val byId = allEntries.associateBy { it.entryId }
-            val ordered = ex.list.mapNotNull { byId[it.entryId] }.distinctBy { it.entryId }
+            val ordered = ex.orderedEntryIds.mapNotNull { byId[it] }.distinctBy { it.entryId }
             relink(ordered.map { it.entryId })
             ordered
         }
@@ -466,7 +462,7 @@ interface DataAccess {
             when (slot) {
                 is PlaylistSync.EntryChanges.Slot.Keep -> slot.entryId
                 is PlaylistSync.EntryChanges.Slot.Insert -> insert(
-                    DataPlaylistEntry(playlistId, slot.entry.tabId, null, null, slot.entry.dateAdded, slot.entry.transpose)
+                    PlaylistEntry(playlistId = playlistId, tabId = slot.entry.tabId, nextEntryId = null, prevEntryId = null, dateAdded = slot.entry.dateAdded, transpose = slot.entry.transpose)
                 ).toInt()
             }
         }

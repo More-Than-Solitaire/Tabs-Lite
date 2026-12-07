@@ -1,7 +1,7 @@
 package com.gbros.tabslite.view.songversionlist
 
 import androidx.lifecycle.LiveData
-import com.gbros.tabslite.data.tab.ITab
+import com.gbros.tabslite.data.tab.Tab
 
 interface ISongVersionViewState {
     /**
@@ -12,5 +12,5 @@ interface ISongVersionViewState {
     /**
      * The versions of the selected song to be displayed
      */
-    val songVersions: LiveData<List<ITab>>
+    val songVersions: LiveData<List<Tab>>
 }

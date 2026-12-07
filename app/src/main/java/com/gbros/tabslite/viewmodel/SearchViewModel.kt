@@ -8,7 +8,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.Search
-import com.gbros.tabslite.data.tab.ITab
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.searchresultsonglist.ISearchViewState
@@ -52,7 +52,7 @@ class SearchViewModel
     /**
      * The search results returned by this query
      */
-    override val results: MutableLiveData<List<ITab>> = MutableLiveData(listOf())
+    override val results: MutableLiveData<List<Tab>> = MutableLiveData(listOf())
 
     /**
      * The current state of this search. Will be [LoadingState.Loading] if more search results are

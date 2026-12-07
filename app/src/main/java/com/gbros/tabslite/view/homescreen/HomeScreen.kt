@@ -67,7 +67,8 @@ import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistTab
+import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.playlists.PlaylistsSortBy
 import com.gbros.tabslite.view.songlist.ISongListViewState
@@ -490,14 +491,14 @@ private class HomeViewStateForTest(
 ) : IHomeViewState
 
 private class SongListViewStateForTest(
-    override val songs: LiveData<List<TabWithDataPlaylistEntry>>,
+    override val songs: LiveData<List<PlaylistTab>>,
     override val sortBy: LiveData<SortBy>
 ) : ISongListViewState
 
 private class TabSearchBarViewStateForTest(
     override val query: LiveData<String>,
     override val searchSuggestions: LiveData<List<String>>,
-    override val tabSuggestions: LiveData<List<TabWithDataPlaylistEntry>>,
+    override val tabSuggestions: LiveData<List<TabSuggestion>>,
     override val loadingState: LiveData<LoadingState>
 ) : ITabSearchBarViewState
 

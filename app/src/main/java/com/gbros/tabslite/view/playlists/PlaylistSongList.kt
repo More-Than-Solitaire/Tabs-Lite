@@ -28,7 +28,9 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistTab
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.card.InfoCard
@@ -42,10 +44,10 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  */
 @Composable
 fun PlaylistSongList(
-    songs: List<TabWithDataPlaylistEntry>,
+    songs: List<PlaylistTab>,
     navigateToTabByPlaylistEntryId: (entryId: Int) -> Unit,
     onReorder: (fromIndex: Int, toIndex: Int) -> Unit,
-    onRemove: (tabToRemove: TabWithDataPlaylistEntry) -> Unit
+    onRemove: (tabToRemove: PlaylistTab) -> Unit
 ) {
     // Use remember to create a MutableState object with a mutable collection type
     var reorderedSongsForDisplay by remember { mutableStateOf(songs) }
@@ -97,15 +99,15 @@ fun PlaylistSongList(
         ) {
             // key by entry ID, not the entry itself: lazy list keys are kept in saved instance state, and
             // the entry includes the full tab content, which overflows the binder limit for big playlists
-            items(reorderedSongsForDisplay, key = { it.entryId }) {
-                ReorderableItem(reorderableLazyListState, key = it.entryId) { isDragging ->
+            items(reorderedSongsForDisplay, key = { it.entry.entryId }) {
+                ReorderableItem(reorderableLazyListState, key = it.entry.entryId) { isDragging ->
                     val interactionSource = remember { MutableInteractionSource() }
                     MaterialSwipeToDismiss(
                         onRemove = { onRemove(it) },
                         enable = !isDragging,
                         content = {
                             Card(
-                                onClick = { navigateToTabByPlaylistEntryId(it.entryId) },
+                                onClick = { navigateToTabByPlaylistEntryId(it.entry.entryId) },
                                 interactionSource = interactionSource
                             ) {
                                 Row {
@@ -129,7 +131,7 @@ fun PlaylistSongList(
                                             contentDescription = stringResource(R.string.generic_action_drag_to_reorder)
                                         )
                                     }
-                                    SongListItem(song = it)
+                                    SongListItem(song = it.tab)
                                 }
                             }
                         }
@@ -143,13 +145,13 @@ fun PlaylistSongList(
 /**
  * Check equality of two playlists. Checks that the entries are the same entries, not just the contents
  */
-private fun equals (playlist1: List<TabWithDataPlaylistEntry>, playlist2: List<TabWithDataPlaylistEntry>): Boolean {
+private fun equals (playlist1: List<PlaylistTab>, playlist2: List<PlaylistTab>): Boolean {
     if (playlist1.size != playlist2.size) {
         return false
     }
 
     for (i in playlist1.indices) {
-        if (playlist1[i].entryId != playlist2[i].entryId) {
+        if (playlist1[i].entry.entryId != playlist2[i].entry.entryId) {
             return false
         }
     }
@@ -176,16 +178,13 @@ private fun EmptyPlaylistSongListPreview() {
     }
 }
 
-private fun createListOfTabWithPlaylistEntry(size: Int): List<TabWithDataPlaylistEntry> {
-    val listOfEntries = mutableListOf<TabWithDataPlaylistEntry>()
+private fun createListOfTabWithPlaylistEntry(size: Int): List<PlaylistTab> {
+    val listOfEntries = mutableListOf<PlaylistTab>()
     for (id in 0..size) {
-        listOfEntries.add(TabWithDataPlaylistEntry(entryId = id, playlistId = 1, tabId = (id * 20).toString(), nextEntryId = if(id<size) id+1 else null,
-            prevEntryId = if(id>0) id-1 else null, dateAdded = 0, songId = "12", songName = "Song $id", artistName ="Artist name",
-            isVerified = false, versionsCount = 4, type = "Chords", part = "part", version = 2, votes = 0,
-            rating = 0.0, date = 0, status = "", tabAccessType = "public",
-            tonalityName = "D", versionDescription = "version desc", recommended = arrayListOf(),
-            playlistUserCreated = false, playlistTitle = "playlist title", playlistDateCreated = 0, playlistDescription = "playlist desc",
-            playlistDateModified = 0))
+        listOfEntries.add(PlaylistTab(
+            tab = Tab(tabId = (id * 20).toString(), songId = "12", songName = "Song $id", artistName = "Artist name", versionsCount = 4, type = "Chords", part = "part", version = 2, tonalityName = "D", versionDescription = "version desc"),
+            entry = PlaylistEntry(entryId = id, playlistId = 1, tabId = (id * 20).toString(), nextEntryId = if (id < size) id + 1 else null, prevEntryId = if (id > 0) id - 1 else null, dateAdded = 0, transpose = 0),
+        ))
     }
 
     return listOfEntries

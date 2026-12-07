@@ -23,17 +23,17 @@ data class Playlist(
     /**
      * The identifier for this playlist
      */
-    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") override val playlistId: Int = 0,
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val playlistId: Int = 0,
 
     /**
      * Whether this playlist was system generated (false, e.g. the Favorites playlist) or user created (true).
      */
-    @ColumnInfo(name = "user_created") override val userCreated: Boolean,
+    @ColumnInfo(name = "user_created") val userCreated: Boolean,
 
     /**
      * The human-readable title of this playlist
      */
-    @ColumnInfo(name = "title") override val title: String,
+    @ColumnInfo(name = "title") val title: String,
 
     /**
      * The date/time this playlist was created in milliseconds ([System.currentTimeMillis])
@@ -48,14 +48,14 @@ data class Playlist(
     /**
      * The human-readable description of this playlist
      */
-    @ColumnInfo(name = "description") override val description: String,
+    @ColumnInfo(name = "description") val description: String,
 
     /**
      * The ID that identifies this playlist on every device in a Tabs Lite Plus account
      * (`users/{uid}/playlists/{syncId}`). Unlike [playlistId], it's the same on every device.
      */
     @ColumnInfo(name = "sync_id", defaultValue = "''") val syncId: String = newSyncId(playlistId)
-): IPlaylist {
+) {
     override fun toString() = title
 
     companion object {

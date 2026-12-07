@@ -7,7 +7,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
-import com.gbros.tabslite.data.tab.TabDataType
+import com.gbros.tabslite.data.tab.Tab
 
 /**
  * Everything the app fetches from or sends to the network. [BackendConnection] is the real
@@ -43,31 +43,31 @@ interface TabsBackend {
      *
      * @throws NotFoundException if none of the tabs exist
      */
-    suspend fun fetchTabs(tabIds: List<String>): List<TabDataType>
+    suspend fun fetchTabs(tabIds: List<String>): List<Tab>
 
     /**
      * Download one tab.
      *
      * @throws NotFoundException if the tab doesn't exist
      */
-    suspend fun fetchTab(tabId: String): TabDataType = fetchTabs(listOf(tabId)).first()
+    suspend fun fetchTab(tabId: String): Tab = fetchTabs(listOf(tabId)).first()
 
     /**
      * Today's most popular tabs, most popular first
      */
-    suspend fun fetchTopTabs(): List<TabDataType>
+    suspend fun fetchTopTabs(): List<Tab>
 
     /**
      * All approved chord tabs of the song with [songId], including user-created ones
      */
-    suspend fun fetchTabsBySongId(songId: String): List<TabDataType>
+    suspend fun fetchTabsBySongId(songId: String): List<Tab>
 
     /**
      * Tabs whose song is named exactly [songName]
      *
      * @param [allowPending] also return tabs that haven't been approved yet
      */
-    suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean = false): List<TabDataType>
+    suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean = false): List<Tab>
 
     /**
      * Fingerings for each of [chordIds] on [instrument].
@@ -93,7 +93,7 @@ interface TabsBackend {
      *
      * @return The created tab
      */
-    suspend fun createTab(tab: TabRequestType): TabDataType
+    suspend fun createTab(tab: TabRequestType): Tab
 
     /**
      * @return The ID of the artist named [artistName]

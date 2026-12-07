@@ -119,4 +119,9 @@ class TestTabScreen internal constructor(
      * Pick which instrument chord diagrams are shown for
      */
     fun chooseInstrument(instrument: Instrument) = viewModel.onInstrumentSelected(instrument)
+
+    /**
+     * Transpose the tab up a half step
+     */
+    fun transposeUp() = viewModel.onTransposeUpClick()
 }

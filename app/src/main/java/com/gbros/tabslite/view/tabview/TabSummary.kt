@@ -36,7 +36,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.tab.ITab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.ratingicon.ProportionallyFilledStar
@@ -48,11 +47,14 @@ import java.util.Locale
 fun TabSummary(
     difficulty: String,
     tuning: String,
-    capo: String,
+    /**
+     * The capo fret, or 0 for no capo
+     */
+    capo: Int,
     key: String,
     author: String,
     version: Int,
-    songVersions: List<ITab>,
+    songVersions: List<Tab>,
     onNavigateToTabById: (String) -> Unit) {
     var versionDropdownExpanded by remember { mutableStateOf(false) }
 
@@ -85,7 +87,7 @@ fun TabSummary(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = stringResource(id = R.string.tab_capo, capo),
+                    text = stringResource(id = R.string.tab_capo, capoText(capo)),
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
@@ -167,12 +169,30 @@ private fun TabSummaryPreview() {
         TabSummary(
             difficulty = "expert",
             tuning = "E A D G B E",
-            capo = "2nd Fret",
+            capo = 2,
             key = "C",
             author = "Joe Blow",
             version = 1,
             songVersions = listOf(tab),
             onNavigateToTabById = {}
         )
+    }
+}
+
+/**
+ * The capo position as text, with an ordinal number (e.g. "2nd Fret")
+ */
+@Composable
+private fun capoText(capo: Int): String {
+    val capoNumber = capo.toString()
+    return when {
+        capo == 0 -> "None"
+        capo == 11 -> stringResource(R.string.capo_11, capoNumber) // 11th, 12th, 13th are exceptions
+        capo == 12 -> stringResource(R.string.capo_12, capoNumber)
+        capo == 13 -> stringResource(R.string.capo_13, capoNumber)
+        capo % 10 == 1 -> stringResource(R.string.capo_number_ending_in_1, capoNumber)
+        capo % 10 == 2 -> stringResource(R.string.capo_number_ending_in_2, capoNumber)
+        capo % 10 == 3 -> stringResource(R.string.capo_number_ending_in_3, capoNumber)
+        else -> stringResource(R.string.capo_generic, capoNumber)
     }
 }

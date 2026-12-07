@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.SettingsRepository
@@ -268,7 +269,7 @@ class HomeViewModel
             try {
                 playlist.importToDatabase(
                     dataAccess = dataAccess,
-                    backend = backend,
+                    tabRepository = TabRepository(dataAccess, backend),
                     onProgressChange = { progress ->
                         playlistImportProgress.postValue(progressFromPreviouslyImportedPlaylists + (progress * progressForThisPlaylist))
                     })
