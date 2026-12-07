@@ -264,6 +264,7 @@ private fun TabDestination(
             onUserMessageShown = viewModel::onUserMessageShown,
             onRate = viewModel::onRate,
             onSignInToRate = onNavigateToAccount,
+            onSaveNote = viewModel::onSaveNote,
             onEditTabClick = onNavigateToEditTab,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
@@ -310,13 +311,18 @@ fun TabScreen(
     onExportToPdfClick: (exportFile: Uri, contentResolver: ContentResolver) -> Unit,
     onUserMessageShown: () -> Unit,
     onRate: (stars: Int) -> Unit,
+    /**
+     * Opens the account screen, for signing in to rate the tab or write a note on it
+     */
     onSignInToRate: () -> Unit,
     onEditTabClick: (songId: String, tabId: String) -> Unit,
+    onSaveNote: (text: String) -> Unit = {},
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
 ) {
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
+    var showNoteDialog by rememberSaveable { mutableStateOf(false) }
     // handle autoscroll
     val scrollState = rememberLazyListState()
     val tab = state.tab
@@ -439,7 +445,10 @@ fun TabScreen(
                     } else {
                         Log.w(TAG, "onEditTabClick called before the tab loaded")
                     }
-                }
+                },
+                hasNote = state.myNote != null,
+                canEditNote = state.canEditNote,
+                onNoteClick = { if (state.canEditNote) showNoteDialog = true else onSignInToRate() },
             )
 
             Text(  // Tab title
@@ -475,6 +484,15 @@ fun TabScreen(
                     { modifier -> SimplifyChordsButton(state = state.chords.simplify, onClick = { showSimplifySheet = true }, modifier = modifier) }
                 } else null,
             )
+
+            val note = state.myNote
+            if (note != null && state.canEditNote) {
+                TabNote(
+                    note = note,
+                    onClick = { showNoteDialog = true },
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
 
             if (hasChords) {
                 TabTransposeSection(
@@ -568,6 +586,17 @@ fun TabScreen(
 
     if (showSimplifySheet) {
         SimplifyChordsSheet(state = state.chords.simplify, actions = simplifyActions, onDismiss = { showSimplifySheet = false })
+    }
+
+    if (showNoteDialog && state.canEditNote) {
+        NoteDialog(
+            note = state.myNote,
+            onSave = { text ->
+                showNoteDialog = false
+                onSaveNote(text)
+            },
+            onDismiss = { showNoteDialog = false }
+        )
     }
 
     // chord bottom sheet display if a chord was clicked
@@ -694,6 +723,8 @@ private fun TabViewPreview() {
                 isFavorite = true,
                 myRating = 4,
                 canRate = true,
+                myNote = "Capo 2 when playing with Sam.",
+                canEditNote = true,
                 fontSizeSp = FALLBACK_FONT_SIZE_SP,
                 chords = TabChordsUiState(pinned = true),
             ),

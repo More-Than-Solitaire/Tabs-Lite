@@ -23,6 +23,8 @@ import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
 import com.gbros.tabslite.utilities.TabsBackend.UnavailableForLegalReasonsException
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
 import com.google.firebase.firestore.toObjects
@@ -515,6 +517,34 @@ object BackendConnection : TabsBackend {
         val uid = Firebase.auth.currentUser?.uid ?: return@withContext null
         val snapshot = db.collection("ratings").document(uid).collection("tabs").document(tabId).get().await()
         snapshot.getLong("stars")?.toInt()
+    }
+
+    //#endregion
+
+    //#region notes
+
+    private fun myNoteDocument(tabId: String): DocumentReference {
+        val uid = Firebase.auth.currentUser?.uid ?: throw IllegalStateException("Sign in to write notes")
+        return db.collection("notes").document(uid).collection("tabs").document(tabId)
+    }
+
+    override suspend fun fetchMyNote(tabId: String): String? = withContext(Dispatchers.IO) {
+        if (Firebase.auth.currentUser == null) return@withContext null
+        // Falls back to Firestore's local cache when offline, which includes notes saved offline
+        myNoteDocument(tabId).get().await().getString("text")
+    }
+
+    override suspend fun saveMyNote(tabId: String, text: String) = withContext(Dispatchers.IO) {
+        val document = myNoteDocument(tabId)
+        // Firestore applies the write to its local cache at once and sends it when online, so it isn't
+        // lost if the screen closes or the device is offline. Awaiting only reports a rejection.
+        val write = if (text.isBlank()) {
+            document.delete()
+        } else {
+            document.set(mapOf("text" to text, "updatedAt" to FieldValue.serverTimestamp()))
+        }
+        write.await()
+        Unit
     }
 
     //#endregion

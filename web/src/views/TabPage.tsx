@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { artistUrl } from '../data/songs';
 import { fetchMyRating, rateTab } from '../data/ratings';
+import { fetchMyNote, saveMyNote } from '../data/notes';
+import { MAX_NOTE_LENGTH, normalizeNote } from '../model/note';
 import { cacheTab, fetchTab, OfflineError, type Tab } from '../data/tabs';
 import { normalizeTranspose, transposeContent } from '../model/chord';
 import { effectiveProfile, simplifyContent } from '../model/chordSimplify';
@@ -296,6 +298,8 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         </div>
       </div>
 
+      <TabNote tabId={tab.id} />
+
       <div class="tab-content" style={{ fontSize: `${settings.fontSize}px` }}>
         <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} />
       </div>
@@ -394,6 +398,115 @@ function TabRating({ tab }: { tab: Tab }) {
       )}
       <span class="summary">{ratingSummary(summary.rating, summary.votes)}</span>
       {error &&<span class="status error">{error}</span>}
+    </div>
+  );
+}
+
+/**
+ * The signed in user's private note on the tab, shown before the tab's content, with an editor. Like
+ * ratings, any signed in user can write one (not just Pro); the app shows the same note.
+ */
+function TabNote({ tabId }: { tabId: string }) {
+  const { ready, user } = useAccount();
+  const uid = user?.uid ?? null;
+  const [note, setNote] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(null); // the editor's text while it's open
+  const [error, setError] = useState('');
+  // Set once the user saves, so a slower load of their earlier note doesn't overwrite it.
+  const savedRef = useRef(false);
+
+  useEffect(() => {
+    setNote(null);
+    setDraft(null);
+    setError('');
+    savedRef.current = false;
+    if (!uid) return;
+    let cancelled = false;
+    fetchMyNote(uid, tabId)
+      .then((text) => {
+        if (!cancelled && !savedRef.current) setNote(text);
+      })
+      .catch((e: unknown) => console.warn("Couldn't load your note", e));
+    return () => {
+      cancelled = true;
+    };
+  }, [uid, tabId]);
+
+  const save = async (text: string) => {
+    if (!uid) return;
+    const previous = note;
+    savedRef.current = true;
+    setNote(normalizeNote(text));
+    setDraft(null);
+    setError('');
+    try {
+      setNote(await saveMyNote(uid, tabId, text));
+    } catch (e) {
+      console.warn("Couldn't save the note", e);
+      setNote(previous);
+      setError("Couldn't save your note. Please try again.");
+    }
+  };
+
+  if (!ready) return null;
+  if (!uid) {
+    return (
+      <div class="tab-note">
+        <a href="/account">Sign in to add a note</a>
+      </div>
+    );
+  }
+  if (draft !== null) {
+    return (
+      <form
+        class="tab-note editing"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save(draft);
+        }}
+      >
+        <label for="tab-note-text">Your note</label>
+        <textarea
+          id="tab-note-text"
+          rows={4}
+          maxLength={MAX_NOTE_LENGTH}
+          placeholder="Only you can see this note"
+          value={draft}
+          onInput={(e) => setDraft(e.currentTarget.value)}
+          autoFocus
+        />
+        <div class="actions">
+          {note !== null && (
+            <button type="button" onClick={() => void save('')}>
+              Delete
+            </button>
+          )}
+          <button type="button" onClick={() => setDraft(null)}>
+            Cancel
+          </button>
+          <button type="submit" class="primary">
+            Save
+          </button>
+        </div>
+      </form>
+    );
+  }
+  return (
+    <div class="tab-note">
+      {note !== null ? (
+        <>
+          <span class="label">Your note</span>
+          <p class="text">{note}</p>
+          <button type="button" onClick={() => setDraft(note)}>
+            Edit note
+          </button>
+        </>
+      ) : (
+        <button type="button" onClick={() => setDraft('')}>
+          Add note
+        </button>
+      )}
+      {error && <span class="status error">{error}</span>}
     </div>
   );
 }

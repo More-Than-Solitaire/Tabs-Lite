@@ -54,6 +54,7 @@ class FakeTabsBackend : TabsBackend {
     private val chords = mutableMapOf<Pair<String, Instrument>, MutableList<ChordVariation>>()
     private val suggestionsByPrefix = mutableMapOf<String, List<String>>()
     private val ratings = mutableMapOf<Pair<String, String>, Int>()  // (user ID, tab ID) to stars
+    private val notes = mutableMapOf<Pair<String, String>, String>()  // (user ID, tab ID) to note
 
     /**
      * The user the server sees as signed in, or null if nobody is. Set by [TestApp.signIn].
@@ -264,6 +265,18 @@ class FakeTabsBackend : TabsBackend {
 
     override suspend fun fetchMyRating(tabId: String): Int? = respond {
         signedInUid?.let { uid -> ratings[uid to tabId] }
+    }
+
+    override suspend fun fetchMyNote(tabId: String): String? = respond {
+        signedInUid?.let { uid -> notes[uid to tabId] }
+    }
+
+    override suspend fun saveMyNote(tabId: String, text: String): Unit = respond {
+        // like firestore.rules: only the signed in user's own note, non-empty and at most 2000 characters
+        val uid = signedInUid ?: throw IllegalStateException("Fake server: permission-denied")
+        if (text.length > 2000) throw IllegalArgumentException("Fake server: permission-denied")
+        if (text.isBlank()) notes.remove(uid to tabId) else notes[uid to tabId] = text
+        Unit
     }
 
     //#endregion

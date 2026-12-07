@@ -239,6 +239,16 @@ data class TabUiState(
     val myRating: Int? = null,
     val canRate: Boolean = false,
 
+    /**
+     * The signed in user's private note on this tab, if they've written one
+     */
+    val myNote: String? = null,
+
+    /**
+     * Whether someone is signed in, which notes need
+     */
+    val canEditNote: Boolean = false,
+
     val fontSizeSp: Float = 14f,
     val fontStyle: FontStyle = Settings().fontStyle,
 
@@ -330,6 +340,7 @@ class TabViewModel(
         val instrumentChosenHere: Instrument? = null,
         val selectedPlaylist: Playlist? = null,
         val myRating: Int? = null,
+        val myNote: String? = null,
         val userMessage: UserMessage? = null,
 
         /**
@@ -535,7 +546,7 @@ class TabViewModel(
         ) { display, mode, uid -> Triple(display, mode, uid != null) },
         combine(playlists.observePlaylists(), followPart) { allPlaylists, follow -> allPlaylists to follow },
         screen,
-    ) { (tabPart, savedTranspose), (chords, chordDetails), (display, pageTurnerMode, canRate), (allPlaylists, follow), screen ->
+    ) { (tabPart, savedTranspose), (chords, chordDetails), (display, pageTurnerMode, signedIn), (allPlaylists, follow), screen ->
         val (fontStyle, buttonOpacity, hideSystemBars) = display
         val (sequence, autoscrollMode, canFollowChords) = follow
         val followState = screen.followState.takeIf { screen.listening }
@@ -544,7 +555,9 @@ class TabViewModel(
             loadingState = if (tabPart.content.isNotEmpty()) LoadingState.Success else screen.loadingState,
             transpose = savedTranspose ?: screen.unsavedTranspose,
             myRating = screen.myRating,
-            canRate = canRate,
+            canRate = signedIn,
+            myNote = screen.myNote,
+            canEditNote = signedIn,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = fontStyle,
             pageTurnerMode = pageTurnerMode,
@@ -875,6 +888,39 @@ class TabViewModel(
         }
     }
 
+    /**
+     * Loads the user's note on this tab, so a newer load or a saved note can cancel it
+     */
+    private var myNoteLoad: Job? = null
+
+    /**
+     * Save [text] as the user's private note on this tab; a blank note deletes it. Shows the new
+     * note right away, and puts the old one back if saving it fails.
+     */
+    fun onSaveNote(text: String) {
+        val tabId = source.value?.tab?.tabId
+        if (tabId == null || account.signedInUid.value == null) {
+            Log.w(TAG, "Note ignored: tab loaded ${tabId != null}, signed in ${account.signedInUid.value != null}")
+            return
+        }
+        // a note that's still loading would overwrite this one
+        myNoteLoad?.cancel()
+        val previous = screen.value.myNote
+        val note = TabRepository.normalizeNote(text)
+        if (note == previous) return
+        screen.update { it.copy(myNote = note) }
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                tabs.saveNote(tabId, text)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Log.w(TAG, "Couldn't save the note on tab $tabId", ex)
+                screen.update { it.copy(myNote = previous, userMessage = UserMessage(R.string.message_note_failed, isError = true)) }
+            }
+        }
+    }
+
     fun onAddPlaylistDialogPlaylistSelected(selection: Playlist) {
         screen.update { it.copy(selectedPlaylist = selection) }
     }
@@ -1023,6 +1069,28 @@ class TabViewModel(
                                 throw ex
                             } catch (ex: Exception) {
                                 Log.w(TAG, "Couldn't load the user's rating of tab $id", ex)
+                            }
+                        }
+                    }
+                }
+        }
+
+        // load the signed in user's note on this tab, again whenever the tab or the user changes
+        viewModelScope.launch {
+            combine(source.map { it?.tab?.tabId }, account.signedInUid) { id, uid -> id to uid }
+                .distinctUntilChanged()
+                .collect { (id, uid) ->
+                    myNoteLoad?.cancel()
+                    screen.update { it.copy(myNote = null) }
+                    if (id != null && uid != null) {
+                        myNoteLoad = viewModelScope.launch(ioDispatcher) {
+                            try {
+                                val note = tabs.myNote(id)
+                                screen.update { it.copy(myNote = note) }
+                            } catch (ex: CancellationException) {
+                                throw ex
+                            } catch (ex: Exception) {
+                                Log.w(TAG, "Couldn't load the user's note on tab $id", ex)
                             }
                         }
                     }

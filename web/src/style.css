@@ -793,6 +793,43 @@ button[aria-pressed='true'] {
   color: var(--primary);
 }
 
+/* The user's private note, before the tab content */
+.tab-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.tab-note .label {
+  font-weight: 600;
+}
+
+.tab-note .text {
+  flex-basis: 100%;
+  order: 1;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tab-note .status {
+  flex-basis: 100%;
+  order: 2;
+}
+
+.tab-note.editing {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.tab-note.editing .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
 .toolbar {
   position: sticky;
   top: 0;
@@ -1178,6 +1215,7 @@ button[aria-pressed='true'] {
   .pin-button,
   .tab-actions,
   .tab-rating,
+  .tab-note,
   .playlist-nav,
   .site-header,
   .app-banner {
