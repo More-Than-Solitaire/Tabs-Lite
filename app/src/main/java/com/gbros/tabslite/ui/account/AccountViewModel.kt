@@ -51,6 +51,12 @@ data class AccountUiState(
     val plusPrice: String? = null,
 
     /**
+     * Whether buying Pro through Google Play just failed, so the screen points to buying it on the
+     * website instead
+     */
+    val purchaseFailed: Boolean = false,
+
+    /**
      * Whether this device bought Pro but it hasn't been linked to an account yet
      */
     val hasUnlinkedPurchase: Boolean = false,
@@ -90,7 +96,12 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
     /**
      * What this screen keeps track of itself, rather than reading from the account
      */
-    private data class Progress(val emailLinkSentTo: String? = null, val isBusy: Boolean = false, val errorMessage: String? = null)
+    private data class Progress(
+        val emailLinkSentTo: String? = null,
+        val isBusy: Boolean = false,
+        val errorMessage: String? = null,
+        val purchaseLaunchFailed: Boolean = false,
+    )
 
     private val progress = MutableStateFlow(Progress())
 
@@ -108,12 +119,13 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
     val state: StateFlow<AccountUiState> = combine(
         signedIn,
         account.plusProduct,
-        account.purchase,
+        combine(account.purchase, account.purchaseFailed, ::Pair),
         combine(account.linkState, account.pendingEmailLink, ::Pair),
         progress,
-    ) { signedIn, product, purchase, (linkState, pendingEmailLink), progress ->
+    ) { signedIn, product, (purchase, purchaseFailed), (linkState, pendingEmailLink), progress ->
         signedIn.copy(
             plusPrice = product?.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice,
+            purchaseFailed = purchaseFailed || progress.purchaseLaunchFailed,
             hasUnlinkedPurchase = purchase != null && !signedIn.isPlus,
             linkState = linkState,
             needsEmailToFinishSignIn = pendingEmailLink != null,
@@ -129,7 +141,9 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
      */
     fun subscribe(activity: Activity) {
         val started = account.launchPurchase(activity)
-        progress.update { it.copy(errorMessage = if (started) null else "Google Play couldn't start the purchase") }
+        progress.update {
+            it.copy(errorMessage = if (started) null else "Google Play couldn't start the purchase", purchaseLaunchFailed = !started)
+        }
     }
 
     fun signInWithGoogle(activityContext: Context) = runBusy {

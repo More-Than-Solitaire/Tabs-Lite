@@ -73,6 +73,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.HideSystemBars
 import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.SafeUriHandler
@@ -356,6 +357,7 @@ fun TabScreen(
     val firstBlockItemIndex = if (chordsPinned) 2 else 1
 
     KeepScreenOn()
+    HideSystemBars(hidden = state.autoscroll.systemBarsHidden)
 
     // handle Bluetooth page turners / foot pedals (they act as keyboards)
     val lineHeightPx = with(LocalDensity.current) { state.fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR

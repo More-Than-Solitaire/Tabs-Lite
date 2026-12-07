@@ -88,6 +88,12 @@ data class Preference(
         const val AUTOSCROLL_BUTTON_OPACITY: String = "AUTOSCROLL_BUTTON_OPACITY"
 
         /**
+         * The preference name for whether the status and navigation bars are hidden on the tab
+         * screen while autoscroll runs
+         */
+        const val AUTOSCROLL_HIDE_SYSTEM_BARS: String = "AUTOSCROLL_HIDE_SYSTEM_BARS"
+
+        /**
          * The email address a passwordless sign-in link was last sent to, so the link can finish
          * signing in when it opens the app. Empty when no sign-in is pending.
          */

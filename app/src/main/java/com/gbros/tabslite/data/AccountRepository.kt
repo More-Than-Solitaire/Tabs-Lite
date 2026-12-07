@@ -167,6 +167,12 @@ class AccountRepository(context: Context, private val dataAccess: DataAccess, pr
     val purchase: StateFlow<Purchase?> get() = billing.purchase
 
     /**
+     * Whether the last Play purchase of Pro failed (not cancelled), so the user can be pointed to
+     * buying it on the website instead
+     */
+    val purchaseFailed: StateFlow<Boolean> get() = billing.purchaseFailed
+
+    /**
      * Start watching the signed in user and their entitlement, and link any unlinked Play purchase
      * once someone is signed in. Safe to call more than once.
      */
