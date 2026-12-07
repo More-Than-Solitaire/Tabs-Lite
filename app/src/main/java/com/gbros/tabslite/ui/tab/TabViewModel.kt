@@ -109,7 +109,17 @@ data class AutoscrollUiState(
      * through it) to 1
      */
     val buttonOpacity: Float = Settings().autoscrollButtonOpacity,
+
+    /**
+     * Whether the user wants the status and navigation bars hidden while autoscroll runs
+     */
+    val hideSystemBars: Boolean = Settings().autoscrollHideSystemBars,
 ) {
+    /**
+     * Whether the status and navigation bars should be hidden now
+     */
+    val systemBarsHidden: Boolean get() = hideSystemBars && !paused
+
     /**
      * The delay between 1px scrolls for [sliderPosition]
      */
@@ -471,11 +481,18 @@ class TabViewModel(
     val state: StateFlow<TabUiState> = combine(
         tabPart,
         chords,
-        combine(settings.observe { it.fontStyle to it.autoscrollButtonOpacity }, pageTurnerMode, account.signedInUid) { style, mode, uid -> Triple(style, mode, uid != null) },
+        combine(
+            // hiding the system bars is a Tabs Lite Pro setting
+            combine(settings.settings, account.isPlus) { settings, isPlus ->
+                Triple(settings.fontStyle, settings.autoscrollButtonOpacity, settings.autoscrollHideSystemBars && isPlus)
+            }.distinctUntilChanged(),
+            pageTurnerMode,
+            account.signedInUid
+        ) { display, mode, uid -> Triple(display, mode, uid != null) },
         combine(playlists.observePlaylists(), followPart) { allPlaylists, follow -> allPlaylists to follow },
         screen,
-    ) { (tabPart, savedTranspose), (chords, chordDetails), (styleAndOpacity, pageTurnerMode, canRate), (allPlaylists, follow), screen ->
-        val (fontStyle, buttonOpacity) = styleAndOpacity
+    ) { (tabPart, savedTranspose), (chords, chordDetails), (display, pageTurnerMode, canRate), (allPlaylists, follow), screen ->
+        val (fontStyle, buttonOpacity, hideSystemBars) = display
         val (sequence, autoscrollMode, canFollowChords) = follow
         val followState = screen.followState.takeIf { screen.listening }
         tabPart.copy(
@@ -487,7 +504,7 @@ class TabViewModel(
             fontSizeSp = screen.fontSizeSp,
             fontStyle = fontStyle,
             pageTurnerMode = pageTurnerMode,
-            autoscroll = screen.autoscroll.copy(mode = autoscrollMode, canFollowChords = canFollowChords, followStatus = followState?.status, buttonOpacity = buttonOpacity),
+            autoscroll = screen.autoscroll.copy(mode = autoscrollMode, canFollowChords = canFollowChords, followStatus = followState?.status, buttonOpacity = buttonOpacity, hideSystemBars = hideSystemBars),
             chords = chords,
             chordDetails = chordDetails,
             addToPlaylist = AddToPlaylistUiState(allPlaylists, screen.selectedPlaylist ?: allPlaylists.firstOrNull()),

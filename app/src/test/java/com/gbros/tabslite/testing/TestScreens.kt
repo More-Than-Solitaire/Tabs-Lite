@@ -254,6 +254,8 @@ class TestAdvancedSettingsScreen internal constructor(
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
+
+    fun setAutoscrollHideSystemBars(hide: Boolean) = viewModel.setAutoscrollHideSystemBars(hide)
 }
 
 /**

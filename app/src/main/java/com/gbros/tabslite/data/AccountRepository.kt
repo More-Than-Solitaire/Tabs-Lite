@@ -118,6 +118,15 @@ class AccountRepository(context: Context, private val dataAccess: DataAccess, pr
         _signedInUid.value = uid
     }
 
+    /**
+     * Pretend the signed in account does or doesn't have Pro, for tests, which don't load the
+     * entitlement from Firestore
+     */
+    @VisibleForTesting
+    fun setPlusForTesting(isPlus: Boolean) {
+        _isPlus.value = isPlus
+    }
+
     private val _entitlement = MutableStateFlow<Entitlement?>(null)
 
     /**
@@ -156,6 +165,12 @@ class AccountRepository(context: Context, private val dataAccess: DataAccess, pr
      * account automatically.
      */
     val purchase: StateFlow<Purchase?> get() = billing.purchase
+
+    /**
+     * Whether the last Play purchase of Pro failed (not cancelled), so the user can be pointed to
+     * buying it on the website instead
+     */
+    val purchaseFailed: StateFlow<Boolean> get() = billing.purchaseFailed
 
     /**
      * Start watching the signed in user and their entitlement, and link any unlinked Play purchase
