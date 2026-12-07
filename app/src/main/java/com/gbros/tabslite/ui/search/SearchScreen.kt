@@ -56,9 +56,9 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.TAG
-import com.gbros.tabslite.view.card.ErrorCard
-import com.gbros.tabslite.view.card.InfoCard
-import com.gbros.tabslite.view.tabtype.label
+import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.label
 import kotlinx.serialization.Serializable
 
 

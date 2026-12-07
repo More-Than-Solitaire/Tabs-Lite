@@ -25,9 +25,9 @@ import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.search.SongVersionUiState
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
+import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.settings.AdvancedSettingsUiState
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
-import com.gbros.tabslite.view.songlist.SortBy
 import com.gbros.tabslite.ui.tab.TabUiState
 import com.gbros.tabslite.ui.home.HomeUiState
 import com.gbros.tabslite.ui.home.HomeViewModel

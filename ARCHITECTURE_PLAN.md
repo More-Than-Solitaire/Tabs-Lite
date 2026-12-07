@@ -6,8 +6,6 @@ just to follow a pattern.
 
 **Status: done.** All six steps below have landed. The sections below are kept as the record of
 why the app is shaped this way; "Where things stand" describes the app before the work started.
-Left over from the package plan: the shared components are still in `view/` rather than
-`ui/common/`.
 
 ## Where things stand
 

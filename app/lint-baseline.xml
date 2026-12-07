@@ -73,7 +73,7 @@
         errorLine1="    val screenHeight = LocalConfiguration.current.screenWidthDp"
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/gbros/tabslite/view/chorddisplay/ChordModalBottomSheet.kt"
+            file="src/main/java/com/gbros/tabslite/ui/tab/ChordModalBottomSheet.kt"
             line="54"
             column="24"/>
     </issue>

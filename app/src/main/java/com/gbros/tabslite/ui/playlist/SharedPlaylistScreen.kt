@@ -41,8 +41,8 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.view.card.ErrorCard
-import com.gbros.tabslite.view.card.InfoCard
+import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.InfoCard
 import kotlinx.serialization.Serializable
 
 /**

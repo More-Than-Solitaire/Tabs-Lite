@@ -5,8 +5,8 @@ import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.testing.TestApp
-import com.gbros.tabslite.view.playlists.PlaylistsSortBy
-import com.gbros.tabslite.view.songlist.SortBy
+import com.gbros.tabslite.ui.common.PlaylistsSortBy
+import com.gbros.tabslite.ui.common.SortBy
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

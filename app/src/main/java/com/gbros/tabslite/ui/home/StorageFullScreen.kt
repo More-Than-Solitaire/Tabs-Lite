@@ -19,7 +19,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.view.card.InfoCard
+import com.gbros.tabslite.ui.common.InfoCard
 
 /**
  * Shown instead of the app when the device has no free storage, since the local database can't be

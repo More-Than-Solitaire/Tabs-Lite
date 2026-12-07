@@ -33,9 +33,8 @@ import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.TAG
-import com.gbros.tabslite.view.card.InfoCard
-import com.gbros.tabslite.view.songlist.SongListItem
-import com.gbros.tabslite.view.swipetodismiss.MaterialSwipeToDismiss
+import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.SongListItem
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 

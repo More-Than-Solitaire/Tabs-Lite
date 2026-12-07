@@ -50,8 +50,8 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.SongGenre
-import com.gbros.tabslite.view.card.ErrorCard
-import com.gbros.tabslite.view.card.InfoCard
+import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.InfoCard
 
 /**
  * Adding a song that doesn't exist yet, starting with the name the user searched for

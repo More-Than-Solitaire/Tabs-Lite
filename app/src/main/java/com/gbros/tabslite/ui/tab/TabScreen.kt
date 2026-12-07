@@ -74,9 +74,8 @@ import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.SafeUriHandler
 import com.gbros.tabslite.utilities.TAG
-import com.gbros.tabslite.view.card.ErrorCard
-import com.gbros.tabslite.view.chorddisplay.ChordModalBottomSheet
-import com.gbros.tabslite.view.usermessage.UserMessageSnackbarHost
+import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
