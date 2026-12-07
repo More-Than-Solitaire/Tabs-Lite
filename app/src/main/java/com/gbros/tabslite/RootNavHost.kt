@@ -12,14 +12,13 @@ import androidx.navigation.compose.rememberNavController
 import com.gbros.tabslite.ui.account.AccountRoute
 import com.gbros.tabslite.ui.account.accountScreen
 import com.gbros.tabslite.ui.account.navigateToAccount
-import com.gbros.tabslite.view.createtab.createSongScreen
-import com.gbros.tabslite.view.createtab.createTabContentPrefilledScreen
-import com.gbros.tabslite.view.createtab.createTabContentScreen
-import com.gbros.tabslite.view.createtab.createTabScreen
-import com.gbros.tabslite.view.createtab.navigateToCreateSong
-import com.gbros.tabslite.view.createtab.navigateToCreateTabContent
-import com.gbros.tabslite.view.createtab.navigateToCreateTab
-import com.gbros.tabslite.view.createtab.navigateToPrefilledCreateTabContent
+import com.gbros.tabslite.ui.create.createSongScreen
+import com.gbros.tabslite.ui.create.createTabContentScreen
+import com.gbros.tabslite.ui.create.createTabScreen
+import com.gbros.tabslite.ui.create.navigateToCreateSong
+import com.gbros.tabslite.ui.create.navigateToCreateTabContent
+import com.gbros.tabslite.ui.create.navigateToCreateTab
+import com.gbros.tabslite.ui.create.navigateToPrefilledCreateTabContent
 import com.gbros.tabslite.view.homescreen.HOME_ROUTE
 import com.gbros.tabslite.view.homescreen.homeScreen
 import com.gbros.tabslite.view.homescreen.popUpToHome
@@ -167,9 +166,5 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateBack = navController::popBackStack
         )
 
-        createTabContentPrefilledScreen(
-            onNavigateToTabByTabId = navController::navigateToTab,
-            onNavigateBack = navController::popBackStack
-        )
     }
 }

@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.createtab
+package com.gbros.tabslite.ui.create
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,23 +36,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import kotlinx.serialization.Serializable
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
 import com.gbros.tabslite.ui.search.TabsSearchBar
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 
-const val CREATE_TAB_ROUTE = "createtab"
+/**
+ * The first step of writing a new tab: picking its song
+ */
+@Serializable
+data object CreateTabRoute
 
 fun NavController.navigateToCreateTab() {
-    navigate(CREATE_TAB_ROUTE)
+    navigate(CreateTabRoute)
 }
 
 fun NavGraphBuilder.createTabScreen(
     onNavigateBack: () -> Unit,
     onNavigateToSongSelection: (query: String) -> Unit
 ) {
-    composable(CREATE_TAB_ROUTE) {
+    composable<CreateTabRoute> {
         val app = LocalContext.current.appContainer
         val scope = rememberCoroutineScope()
         val viewModel = remember { TabSearchBarViewModel(tabs = app.tabs, scope = scope) }

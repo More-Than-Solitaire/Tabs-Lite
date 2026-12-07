@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.createtab
+package com.gbros.tabslite.ui.create
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures

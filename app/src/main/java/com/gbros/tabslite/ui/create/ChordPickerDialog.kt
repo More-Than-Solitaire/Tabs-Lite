@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.createtab
+package com.gbros.tabslite.ui.create
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

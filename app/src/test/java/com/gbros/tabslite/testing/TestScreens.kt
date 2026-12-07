@@ -6,6 +6,13 @@ import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabType
+import androidx.compose.ui.text.input.TextFieldValue
+import com.gbros.tabslite.data.tab.SongGenre
+import com.gbros.tabslite.ui.create.CreateSongUiState
+import com.gbros.tabslite.ui.create.CreateSongViewModel
+import com.gbros.tabslite.ui.create.CreateTabActions
+import com.gbros.tabslite.ui.create.CreateTabUiState
+import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountUiState
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistUiState
@@ -232,6 +239,58 @@ class TestAccountScreen internal constructor(
      * Dismiss the error card
      */
     fun dismissError() = viewModel.dismissError()
+}
+
+/**
+ * Adding a song that doesn't exist yet
+ */
+class TestCreateSongScreen internal constructor(
+    private val viewModel: CreateSongViewModel,
+) : OpenScreen() {
+
+    val state: StateFlow<CreateSongUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    /**
+     * What's typed in the song name field
+     */
+    val songName: String get() = viewModel.songName
+
+    fun typeSongName(name: String) = viewModel.songNameUpdated(name)
+
+    /**
+     * Type [name] into the artist field and leave it, which looks the artist up
+     */
+    fun enterArtist(name: String) = viewModel.artistNameUpdated(name)
+
+    fun createArtist() = viewModel.createNewArtist()
+
+    fun chooseGenre(genre: SongGenre) = viewModel.songGenreUpdated(genre)
+
+    fun create() = viewModel.createSong()
+}
+
+/**
+ * Writing a new version of a song
+ */
+class TestCreateTabScreen internal constructor(
+    private val viewModel: CreateTabViewModel,
+) : OpenScreen(), CreateTabActions by viewModel {
+
+    val state: StateFlow<CreateTabUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    /**
+     * The content in the text editor
+     */
+    val content: String get() = viewModel.content.text
+
+    /**
+     * Type [text] into the text editor, replacing what's there
+     */
+    fun typeContent(text: String) = viewModel.contentUpdated(TextFieldValue(text))
 }
 
 /**
