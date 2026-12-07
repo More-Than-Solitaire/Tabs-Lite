@@ -11,6 +11,7 @@ import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.PlaylistRepository.ImportStatus
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -127,8 +129,27 @@ class HomeViewModel(
         )
     }
 
-    val state: StateFlow<HomeUiState> = combine(songLists, playlists.sharedSyncIds, account.isPlus, progress) { state, shared, isPlus, progress ->
-        state.copy(sharedPlaylistSyncIds = shared, isPlus = isPlus, importProgress = progress.importProgress, userMessage = progress.userMessage)
+    /**
+     * The import, which runs in the app's scope, so it carries on (and is shown here) after the
+     * screen that started it is gone. Each outcome's message is made once, since the screen shows
+     * every new message.
+     */
+    private val import = playlists.importStatus.map { status ->
+        when (status) {
+            is ImportStatus.Running -> Progress(importProgress = status.progress.coerceAtLeast(JUST_VISIBLE_PROGRESS))
+            is ImportStatus.Finished -> Progress(userMessage = status.result.toUserMessage())
+            ImportStatus.Failed -> Progress(userMessage = UserMessage(R.string.message_playlist_import_export_unexpected_error, isError = true))
+            ImportStatus.Idle -> Progress()
+        }
+    }
+
+    val state: StateFlow<HomeUiState> = combine(songLists, playlists.sharedSyncIds, account.isPlus, progress, import) { state, shared, isPlus, progress, import ->
+        state.copy(
+            sharedPlaylistSyncIds = shared,
+            isPlus = isPlus,
+            importProgress = if (import.importProgress > 0f) import.importProgress else progress.importProgress,
+            userMessage = progress.userMessage ?: import.userMessage,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, scope = viewModelScope)
@@ -209,29 +230,32 @@ class HomeViewModel(
     }
 
     /**
-     * Import user playlists (including Favorites) from the specified file. Also fetches each imported
-     * tab from the internet.
+     * Import user playlists (including Favorites) from the specified file, and download each
+     * imported tab. The import itself runs in the app's scope (see [PlaylistRepository.startImport]),
+     * so it carries on if this screen closes or the screen turns off.
      */
     fun importPlaylists(sourceFile: Uri, contentResolver: ContentResolver) {
-        // a just-visible value to show the import has started
-        progress.update { it.copy(importProgress = 0.05f) }
+        progress.update { it.copy(importProgress = JUST_VISIBLE_PROGRESS) }
         viewModelScope.launch {
             val message = try {
-                importPlaylistsFromFile(sourceFile, contentResolver)
+                startImportFromFile(sourceFile, contentResolver)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 Log.e(TAG, "Unexpected error during playlist import: ${ex.message}", ex)
                 UserMessage(R.string.message_playlist_import_export_unexpected_error, isError = true)
             }
+            // from here, the import's progress and outcome come from the repository
             progress.value = Progress(userMessage = message)
         }
     }
 
     /**
-     * Import the playlists in [sourceFile], returning the message that tells the user how it went
+     * Read [sourceFile] and start importing its playlists
+     *
+     * @return The message telling the user why nothing was imported, or null if the import started
      */
-    private suspend fun importPlaylistsFromFile(sourceFile: Uri, contentResolver: ContentResolver): UserMessage {
+    private suspend fun startImportFromFile(sourceFile: Uri, contentResolver: ContentResolver): UserMessage? {
         val fileContent = try {
             withContext(ioDispatcher) { contentResolver.openInputStream(sourceFile)?.use { it.reader().readText() } }
         } catch (ex: CancellationException) {
@@ -247,25 +271,29 @@ class HomeViewModel(
             return nothingImportedMessage(backup)
         }
 
-        val result = playlists.importBackup(backup.playlists) { importProgress -> progress.update { it.copy(importProgress = importProgress) } }
-
-        // pause at 100% for a moment before the progress goes away
-        progress.update { it.copy(importProgress = 1f) }
-        delay(700)
-
-        return result.toUserMessage()
+        playlists.startImport(backup.playlists)
+        return null
     }
 
     /**
      * Called once the screen has shown the user message, so it isn't shown again
      */
     fun onUserMessageShown() {
-        progress.update { it.copy(userMessage = null) }
+        if (progress.value.userMessage != null) {
+            progress.update { it.copy(userMessage = null) }
+        } else {
+            playlists.onImportOutcomeShown()
+        }
     }
 
     //#endregion
 
     companion object {
+        /**
+         * Progress that shows an import or export has started
+         */
+        private const val JUST_VISIBLE_PROGRESS = 0.05f
+
         fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy): List<PlaylistTab> = when (sortBy) {
             SortBy.Name -> songs.sortedBy { it.tab.songName }
             SortBy.Popularity -> songs.sortedByDescending { it.tab.votes }
