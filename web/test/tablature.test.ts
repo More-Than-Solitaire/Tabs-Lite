@@ -29,14 +29,20 @@ describe('transposeTablature', () => {
     expect(transposeRaw(['[tab]e|--9-|', 'B|--8-|[/tab]'], 2)).toEqual(['[tab]e|--11-|', 'B|--10-|[/tab]']);
   });
 
-  it('leaves chord charts as they are', () => {
-    // no bar, so not tablature (#292)
-    const chart = ['G     3-5-5-4-3-3', 'B     7-9-9-8-7-7', 'Cm    8-10-10-8-8-8'];
-    expect(transpose(chart, 2)).toEqual(chart);
+  it('does not treat string names followed by spaces as frets', () => {
+    expect(transpose(['G     3-5-5-4-3-3', 'B     7-9-9-8-7-7'], 2)).toEqual([
+      'G     5-7--7--6--5-5',
+      'B     9-11-11-10-9-9',
+    ]);
   });
 
-  it('does not treat lines without a bar as tablature', () => {
-    expect(transpose(['e---3---5---'], 2)).toEqual(['e---3---5---']);
+  it('treats stave lines without bars as tablature', () => {
+    expect(transpose(['E:--0-5h7--', '---3---5---'], 2)).toEqual(['E:--2-7h9--', '---5---7---']);
+  });
+
+  it('leaves chord charts outside a tab block alone', () => {
+    const chart = ['G     3-5-5-4-3-3', 'Cm    8-10-10-8-8-8'];
+    expect(transposeRaw(chart, 2)).toEqual(chart);
   });
 
   it('leaves tablature outside a tab block alone', () => {

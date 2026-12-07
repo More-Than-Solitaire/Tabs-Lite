@@ -6,9 +6,8 @@ package com.gbros.tabslite.data.tab
  *
  * - A tablature line is inside a `[tab]` block, and is an optional string name (`e`, `D#`) followed only by
  *   tab characters (dashes, fret numbers, bars and techniques such as `h`, `p`, `/`, `x`), with at least
- *   two dashes and a bar (`|`). Anything else, such as a chord chart (`Cm  8-10-10-8-8-8`), is left as
- *   it's written. Consecutive
- *   tablature lines form a stave. A repeat count after the last bar (`| x4`) isn't a fret. Chord tags
+ *   two dashes. Text outside `[tab]` blocks is left as it's written. Consecutive tablature lines form a
+ *   stave. A repeat count after the last bar (`| x4`) isn't a fret. Chord tags
  *   inside a line (`e|--{ch:G}3--|`) are kept next to the note they were above.
  * - The whole tab moves by one shift so the melody keeps its shape: [halfSteps] up, or for more than six
  *   half steps up, an octave lower than that when no fret would go below 0.
@@ -125,7 +124,7 @@ object TablatureTranspose {
         val to = REPEAT.find(text, from)?.range?.first?.plus(1) ?: text.length
         val body = text.substring(from, to)
         // a string with no notes (e|-----|) is still part of its stave and has to stay lined up with it
-        if (!TAB_BODY.matches(body) || body.count { it == '-' } < 2 || '|' !in body) return null
+        if (!TAB_BODY.matches(body) || body.count { it == '-' } < 2) return null
 
         // a run of more than two digits isn't a single fret (it's ambiguous), so it's left alone
         val frets = DIGITS.findAll(body).map { it.range }.filter { it.last - it.first < 2 }.map { (it.first + from)..(it.last + from) }.toList()

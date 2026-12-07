@@ -3,9 +3,7 @@
  *
  * - A tablature line is inside a `[tab]` block, and is an optional string name (`e`, `D#`) followed only
  *   by tab characters (dashes, fret numbers, bars and techniques such as `h`, `p`, `/`, `x`), with at
- *   least two dashes and a bar (`|`). Anything else, such as a chord chart (`Cm  8-10-10-8-8-8`), is
- *   left as it's written.
- *   Consecutive tablature lines form a stave. A repeat count after the last bar (`| x4`) isn't a fret.
+ *   least two dashes. Text outside `[tab]` blocks is left as it's written. Consecutive tablature lines form a stave. A repeat count after the last bar (`| x4`) isn't a fret.
  *   Chord tags inside a line (`e|--{ch:G}3--|`) are kept next to the note they were above.
  * - The whole tab moves by one shift so the melody keeps its shape: `halfSteps` up, or for more than six
  *   half steps up, an octave lower than that when no fret would go below 0.
@@ -89,7 +87,7 @@ function parseLine(line: string): TabLine | null {
   const to = repeat ? from + repeat.index + 1 : text.length;
   const body = text.slice(from, to);
   // a string with no notes (e|-----|) is still part of its stave and has to stay lined up with it
-  if (!TAB_BODY.test(body) || (body.match(/-/g)?.length ?? 0) < 2 || !body.includes('|')) return null;
+  if (!TAB_BODY.test(body) || (body.match(/-/g)?.length ?? 0) < 2) return null;
 
   // a run of more than two digits isn't a single fret (it's ambiguous), so it's left alone
   const frets: Span[] = [];

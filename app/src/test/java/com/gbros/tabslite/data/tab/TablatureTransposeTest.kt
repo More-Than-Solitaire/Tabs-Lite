@@ -52,15 +52,22 @@ class TablatureTransposeTest {
     }
 
     @Test
-    fun chordChartsAreLeftAsTheyAre() {
-        // no bar, so not tablature (#292)
-        val chart = arrayOf("G     3-5-5-4-3-3", "B     7-9-9-8-7-7", "Cm    8-10-10-8-8-8")
-        assertEquals(chart.toList(), transpose(*chart, halfSteps = 2))
+    fun stringNamesFollowedBySpacesAreNotFrets() {
+        assertEquals(
+            listOf("G     5-7--7--6--5-5", "B     9-11-11-10-9-9"),
+            transpose("G     3-5-5-4-3-3", "B     7-9-9-8-7-7", halfSteps = 2),
+        )
     }
 
     @Test
-    fun linesWithoutABarAreNotTablature() {
-        assertEquals(listOf("e---3---5---"), transpose("e---3---5---", halfSteps = 2))
+    fun staveLinesWithoutBarsAreTablature() {
+        assertEquals(listOf("E:--2-7h9--", "---5---7---"), transpose("E:--0-5h7--", "---3---5---", halfSteps = 2))
+    }
+
+    @Test
+    fun chordChartsOutsideATabBlockAreLeftAlone() {
+        val chart = arrayOf("G     3-5-5-4-3-3", "Cm    8-10-10-8-8-8")
+        assertEquals(chart.toList(), transposeRaw(*chart, halfSteps = 2))
     }
 
     @Test
