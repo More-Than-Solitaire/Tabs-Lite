@@ -1,6 +1,7 @@
-package com.gbros.tabslite.utilities
+package com.gbros.tabslite.data
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
@@ -9,8 +10,9 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.NoCredentialException
-import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.Preference
+import com.gbros.tabslite.utilities.TAG
+import com.android.billingclient.api.ProductDetails
+import com.android.billingclient.api.Purchase
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.Firebase
@@ -23,8 +25,6 @@ import com.google.firebase.firestore.firestore
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.functions
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,27 +41,17 @@ import java.util.Date
  * Anyone can sign in for free; Plus only gates features. The backend writes `entitlements/{uid}`
  * after verifying a purchase (`linkPlayPurchase` for Play; other stores later), and [isPlus] is the
  * gate every Plus feature checks. When a subscription ends the account stays, it just loses Plus.
+ *
+ * Firebase is only touched once [start] is called (or an action needs it), so this can be created
+ * where Firebase isn't set up, such as in tests.
  */
-object AccountManager {
-    /**
-     * Where an email sign-in link continues to when it's opened somewhere the app doesn't handle it,
-     * such as a computer. That page (docs/sign-in.md) shows a QR code to finish on a phone, or an
-     * Open in Tabs Lite button on Android; the app handles tabslite.com links, so either way the
-     * link ends up here. Must be an authorized domain in Firebase Auth (tabslite.com is).
-     *
-     * The link itself is on the project's default Firebase Hosting domain,
-     * tabslite.firebaseapp.com/__/auth/links, which the manifest's intent filter opens in the app.
-     * Dynamic Links was shut down, so that's where email links live now. ActionCodeSettings'
-     * linkDomain must not be set to that default domain; it's only for custom Hosting domains, and
-     * Firebase rejects the default one there.
-     */
-    private const val EMAIL_LINK_CONTINUE_URL = "https://tabslite.com/sign-in/"
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+class AccountRepository(context: Context, private val dataAccess: DataAccess, private val scope: CoroutineScope) {
+    private val context = context.applicationContext
     private val auth by lazy { Firebase.auth }
     private var entitlementListener: ListenerRegistration? = null
     private var initialized = false
     private val attemptedPurchaseTokens = mutableSetOf<String>()
+    private val billing = PlayBilling(context.applicationContext, scope)
 
     /**
      * The Plus entitlement stored by the backend for the signed in account
@@ -139,14 +129,26 @@ object AccountManager {
     val linkState: StateFlow<LinkState> = _linkState.asStateFlow()
 
     /**
+     * The Plus subscription's Play listing, including its localized price. Null until it loads, or
+     * if Play Billing isn't available.
+     */
+    val plusProduct: StateFlow<ProductDetails?> get() = billing.plusProduct
+
+    /**
+     * The completed Plus purchase on this device's Play account, if any. It's linked to the signed in
+     * account automatically.
+     */
+    val purchase: StateFlow<Purchase?> get() = billing.purchase
+
+    /**
      * Start watching the signed in user and their entitlement, and link any unlinked Play purchase
      * once someone is signed in. Safe to call more than once.
      */
-    fun init(context: Context) {
+    fun start() {
         if (initialized) return
         initialized = true
 
-        BillingManager.init(context)
+        billing.start()
 
         auth.addAuthStateListener { firebaseAuth ->
             val user = firebaseAuth.currentUser
@@ -159,7 +161,7 @@ object AccountManager {
         // link this device's purchase to the account whenever both exist and the account doesn't
         // have Plus yet. This covers buying before signing in, signing in later, and app restarts.
         scope.launch {
-            combine(currentUser, BillingManager.purchase, isPlus, entitlementLoaded) { user, purchase, plus, loaded ->
+            combine(currentUser, billing.purchase, isPlus, entitlementLoaded) { user, purchase, plus, loaded ->
                 if (user != null && purchase != null && !plus && loaded) purchase else null
             }.collect { purchase ->
                 // wait for the entitlement to load so already-linked accounts aren't re-linked on every start
@@ -204,22 +206,6 @@ object AccountManager {
     }
 
     /**
-     * Whether Google sign-in is configured in this build. It needs an OAuth client in
-     * google-services.json, which generates the `default_web_client_id` string.
-     */
-    fun isGoogleSignInAvailable(context: Context): Boolean = googleWebClientId(context) != null
-
-    /**
-     * Look up the Google web client ID generated from google-services.json. Looked up by name so the
-     * app still builds before an OAuth client has been added to the Firebase project.
-     */
-    @SuppressLint("DiscouragedApi")
-    private fun googleWebClientId(context: Context): String? {
-        val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-        return if (id != 0) context.getString(id) else null
-    }
-
-    /**
      * Sign in with a Google account using Credential Manager
      *
      * @param activityContext An activity context, which Credential Manager needs to show its UI
@@ -258,7 +244,7 @@ object AccountManager {
      *
      * @return null on success, otherwise an error message
      */
-    suspend fun sendEmailSignInLink(context: Context, dataAccess: DataAccess, email: String): String? {
+    suspend fun sendEmailSignInLink(email: String): String? {
         val settings = ActionCodeSettings.newBuilder()
             .setUrl(EMAIL_LINK_CONTINUE_URL)
             .setHandleCodeInApp(true)
@@ -307,7 +293,7 @@ object AccountManager {
      * device, the address it was sent to is remembered and sign-in finishes right away; otherwise
      * the link waits in [pendingEmailLink] for the user to enter their address.
      */
-    suspend fun completeEmailSignIn(dataAccess: DataAccess, link: String): EmailLinkResult {
+    suspend fun completeEmailSignIn(link: String): EmailLinkResult {
         val email = dataAccess.getPreferenceValue(Preference.PENDING_SIGN_IN_EMAIL)
         if (email.isNullOrBlank()) {
             // the account screen only asks for an address while signed out
@@ -317,7 +303,7 @@ object AccountManager {
             _pendingEmailLink.value = link
             return EmailLinkResult.NeedsEmail
         }
-        return when (val error = signInWithEmailLink(dataAccess, email, link)) {
+        return when (val error = signInWithEmailLink(email, link)) {
             null -> EmailLinkResult.SignedIn
             else -> EmailLinkResult.Failed(error)
         }
@@ -329,12 +315,12 @@ object AccountManager {
      *
      * @return null on success, otherwise an error message
      */
-    suspend fun completeEmailSignInWithAddress(dataAccess: DataAccess, email: String): String? {
+    suspend fun completeEmailSignInWithAddress(email: String): String? {
         val link = _pendingEmailLink.value ?: return "This sign-in link has already been used"
-        return signInWithEmailLink(dataAccess, email.trim(), link)
+        return signInWithEmailLink(email.trim(), link)
     }
 
-    private suspend fun signInWithEmailLink(dataAccess: DataAccess, email: String, link: String): String? {
+    private suspend fun signInWithEmailLink(email: String, link: String): String? {
         return try {
             auth.signInWithEmailLink(email, link).await()
             dataAccess.upsert(Preference(Preference.PENDING_SIGN_IN_EMAIL, ""))
@@ -353,7 +339,7 @@ object AccountManager {
         _linkState.value = LinkState.Linking
         try {
             Firebase.functions.getHttpsCallable("linkPlayPurchase")
-                .call(mapOf("purchaseToken" to purchaseToken, "productId" to BillingManager.PLUS_PRODUCT_ID))
+                .call(mapOf("purchaseToken" to purchaseToken, "productId" to PLUS_PRODUCT_ID))
                 .await()
             _linkState.value = LinkState.Linked
         } catch (ex: FirebaseFunctionsException) {
@@ -372,10 +358,20 @@ object AccountManager {
     }
 
     /**
+     * Start the Play purchase flow for Plus, tied to the signed in account
+     *
+     * @return false if it couldn't start (nobody is signed in, or Play Billing isn't available)
+     */
+    fun launchPurchase(activity: Activity): Boolean {
+        val accountId = obfuscatedAccountId() ?: return false
+        return billing.launchPurchase(activity, accountId)
+    }
+
+    /**
      * A one-way hash of the signed in account's ID to attach to Play purchases, or null if nobody is
      * signed in. Matches what the backend computes, so it can check who bought a subscription.
      */
-    fun obfuscatedAccountId(): String? {
+    private fun obfuscatedAccountId(): String? {
         val uid = currentUser.value?.uid ?: return null
         return MessageDigest.getInstance("SHA-256").digest(uid.toByteArray())
             .joinToString("") { byte -> "%02x".format(byte) }
@@ -385,7 +381,7 @@ object AccountManager {
      * Retry linking this device's purchase after a failure
      */
     fun retryLink() {
-        val purchase = BillingManager.purchase.value ?: return
+        val purchase = billing.purchase.value ?: return
         if (currentUser.value == null) return
         scope.launch {
             attemptedPurchaseTokens.add(purchase.purchaseToken)
@@ -396,7 +392,7 @@ object AccountManager {
     /**
      * Sign out of the account on this device. Local favorites and playlists are kept.
      */
-    suspend fun signOut(context: Context) {
+    suspend fun signOut() {
         auth.signOut()
         attemptedPurchaseTokens.clear()
         _linkState.value = LinkState.Idle
@@ -413,14 +409,51 @@ object AccountManager {
      *
      * @return null on success, otherwise an error message
      */
-    suspend fun deleteAccount(context: Context): String? {
+    suspend fun deleteAccount(): String? {
         return try {
             Firebase.functions.getHttpsCallable("deleteAccount").call().await()
-            signOut(context)
+            signOut()
             null
         } catch (ex: Exception) {
             Log.w(TAG, "Couldn't delete the account", ex)
             ex.localizedMessage ?: ex.toString()
+        }
+    }
+
+    companion object {
+        /**
+         * The Play Console product ID of the yearly Tabs Lite Plus subscription
+         */
+        const val PLUS_PRODUCT_ID = "tabslite_plus_yearly"
+
+        /**
+         * Where an email sign-in link continues to when it's opened somewhere the app doesn't handle it,
+         * such as a computer. That page (docs/sign-in.md) shows a QR code to finish on a phone, or an
+         * Open in Tabs Lite button on Android; the app handles tabslite.com links, so either way the
+         * link ends up here. Must be an authorized domain in Firebase Auth (tabslite.com is).
+         *
+         * The link itself is on the project's default Firebase Hosting domain,
+         * tabslite.firebaseapp.com/__/auth/links, which the manifest's intent filter opens in the app.
+         * Dynamic Links was shut down, so that's where email links live now. ActionCodeSettings'
+         * linkDomain must not be set to that default domain; it's only for custom Hosting domains, and
+         * Firebase rejects the default one there.
+         */
+        private const val EMAIL_LINK_CONTINUE_URL = "https://tabslite.com/sign-in/"
+
+        /**
+         * Whether Google sign-in is configured in this build. It needs an OAuth client in
+         * google-services.json, which generates the `default_web_client_id` string.
+         */
+        fun isGoogleSignInAvailable(context: Context): Boolean = googleWebClientId(context) != null
+
+        /**
+         * Look up the Google web client ID generated from google-services.json. Looked up by name so the
+         * app still builds before an OAuth client has been added to the Firebase project.
+         */
+        @SuppressLint("DiscouragedApi")
+        private fun googleWebClientId(context: Context): String? {
+            val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+            return if (id != 0) context.getString(id) else null
         }
     }
 }

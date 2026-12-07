@@ -5,12 +5,12 @@ import android.content.res.Resources.NotFoundException
 import android.database.sqlite.SQLiteException
 import android.util.Log
 import androidx.lifecycle.asFlow
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
-import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.PlaylistShareManager
 import com.gbros.tabslite.utilities.PlaylistSyncManager
@@ -43,14 +43,16 @@ class AppContainer(private val context: Context) {
 
     val backend: TabsBackend = BackendConnection
 
-    val settings: SettingsRepository by lazy { SettingsRepository(dataAccess) }
-
-    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend) }
-
     /**
      * For work that should outlive any one screen
      */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val settings: SettingsRepository by lazy { SettingsRepository(dataAccess) }
+
+    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend) }
+
+    val account: AccountRepository by lazy { AccountRepository(context, dataAccess, appScope) }
 
     private val backgroundWorkStarted = AtomicBoolean(false)
 
@@ -63,9 +65,9 @@ class AppContainer(private val context: Context) {
     fun startBackgroundWork() {
         if (!backgroundWorkStarted.compareAndSet(false, true)) return
 
-        AccountManager.init(context)
-        PlaylistSyncManager.start(dataAccess)
-        PlaylistShareManager.start()
+        account.start()
+        PlaylistSyncManager.start(dataAccess, account)
+        PlaylistShareManager.start(account)
 
         appScope.launch {
             // these writes are the first database access on startup, so they're where a full or

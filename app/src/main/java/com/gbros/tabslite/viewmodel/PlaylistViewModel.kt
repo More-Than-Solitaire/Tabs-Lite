@@ -8,12 +8,12 @@ import androidx.lifecycle.asFlow
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.data.playlist.PlaylistTab
-import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.PlaylistShareManager
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.playlists.IPlaylistViewState
@@ -37,6 +37,7 @@ class PlaylistViewModel
 @AssistedInject constructor(
     @Assisted private val playlistId: Int,
     @Assisted private val dataAccess: DataAccess,
+    @Assisted private val account: AccountRepository,
     @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), IPlaylistViewState {
 
@@ -44,7 +45,7 @@ class PlaylistViewModel
 
     @AssistedFactory
     interface PlaylistViewModelFactory {
-        fun create(playlistId: Int, dataAccess: DataAccess, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): PlaylistViewModel
+        fun create(playlistId: Int, dataAccess: DataAccess, account: AccountRepository, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): PlaylistViewModel
     }
 
     //#endregion
@@ -72,7 +73,7 @@ class PlaylistViewModel
      */
     override val songs: LiveData<List<PlaylistTab>> = dataAccess.getSortedPlaylistTabs(playlistId)
 
-    override val isPlus: LiveData<Boolean> = AccountManager.isPlus.asLiveData()
+    override val isPlus: LiveData<Boolean> = account.isPlus.asLiveData()
 
     override val shareLink: LiveData<String?> = playlist.asFlow()
         .map { p -> p?.syncId }

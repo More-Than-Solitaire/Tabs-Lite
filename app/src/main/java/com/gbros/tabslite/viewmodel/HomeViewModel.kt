@@ -8,6 +8,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.FontStyle
@@ -17,7 +18,6 @@ import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.data.playlist.PlaylistFileExportType
-import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.combine
@@ -41,6 +41,7 @@ class HomeViewModel
 @AssistedInject constructor(
     @Assisted private val dataAccess: DataAccess,
     @Assisted private val tabs: TabRepository,
+    @Assisted private val account: AccountRepository,
     @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), IHomeViewState {
 
@@ -48,7 +49,7 @@ class HomeViewModel
 
     @AssistedFactory
     interface HomeViewModelFactory {
-        fun create(dataAccess: DataAccess, tabs: TabRepository, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): HomeViewModel
+        fun create(dataAccess: DataAccess, tabs: TabRepository, account: AccountRepository, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): HomeViewModel
     }
 
     //#endregion
@@ -104,7 +105,7 @@ class HomeViewModel
     /**
      * Whether the signed in account has Tabs Lite Plus
      */
-    override val isPlus: LiveData<Boolean> = AccountManager.isPlus.asLiveData()
+    override val isPlus: LiveData<Boolean> = account.isPlus.asLiveData()
 
     //#endregion
 

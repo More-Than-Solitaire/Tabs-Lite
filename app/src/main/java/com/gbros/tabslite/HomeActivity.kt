@@ -16,10 +16,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
-import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.homescreen.StorageFullScreen
@@ -51,8 +50,7 @@ class HomeActivity : ComponentActivity() {
         }
 
         appContainer.startBackgroundWork()
-        val dataAccess = appContainer.dataAccess
-        handleEmailSignInLink(intent, dataAccess)
+        handleEmailSignInLink(intent)
         val appTheme = appContainer.settings.observe { settings -> settings.appTheme }
 
         val composeView = ComposeView(this).apply {
@@ -86,23 +84,23 @@ class HomeActivity : ComponentActivity() {
             setIntent(intent)
             return
         }
-        handleEmailSignInLink(intent, appContainer.dataAccess)
+        handleEmailSignInLink(intent)
         newIntents.tryEmit(intent)
     }
 
     /**
      * Finish signing in if this activity was opened by an emailed sign-in link
      */
-    private fun handleEmailSignInLink(intent: Intent?, dataAccess: DataAccess) {
+    private fun handleEmailSignInLink(intent: Intent?) {
         val link = intent?.data?.toString()
-        if (!AccountManager.isEmailSignInLink(link)) return
+        if (!appContainer.account.isEmailSignInLink(link)) return
 
         lifecycleScope.launch {
-            val message = when (val result = AccountManager.completeEmailSignIn(dataAccess, link!!)) {
-                AccountManager.EmailLinkResult.SignedIn -> getString(R.string.account_email_sign_in_succeeded)
+            val message = when (val result = appContainer.account.completeEmailSignIn(link!!)) {
+                AccountRepository.EmailLinkResult.SignedIn -> getString(R.string.account_email_sign_in_succeeded)
                 // the navigation graph opens the account screen, which asks for the address
-                AccountManager.EmailLinkResult.NeedsEmail -> return@launch
-                is AccountManager.EmailLinkResult.Failed -> getString(R.string.account_email_sign_in_failed, result.message)
+                AccountRepository.EmailLinkResult.NeedsEmail -> return@launch
+                is AccountRepository.EmailLinkResult.Failed -> getString(R.string.account_email_sign_in_failed, result.message)
             }
             Toast.makeText(this@HomeActivity, message, Toast.LENGTH_LONG).show()
         }

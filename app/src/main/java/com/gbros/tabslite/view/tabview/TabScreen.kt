@@ -135,6 +135,7 @@ fun NavGraphBuilder.tabScreen(
             defaultFontSize = defaultFontSizeInSp,
             dataAccess = app.dataAccess,
             tabs = app.tabs,
+            account = app.account,
             urlHandler = urlHandler,
             navigateToPlaylistEntryById = { /* ignore playlist navigation because we're not in a playlist */ }
         )}
@@ -215,6 +216,7 @@ fun NavGraphBuilder.playlistEntryScreen(
             defaultFontSize = defaultFontSizeInSp,
             dataAccess = app.dataAccess,
             tabs = app.tabs,
+            account = app.account,
             urlHandler = urlHandler,
             navigateToPlaylistEntryById = { entryId ->
                 // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),

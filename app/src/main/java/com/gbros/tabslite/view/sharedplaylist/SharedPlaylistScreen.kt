@@ -40,7 +40,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.AppDatabase
+import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.card.ErrorCard
@@ -65,9 +65,9 @@ fun NavGraphBuilder.sharedPlaylistScreen(
         deepLinks = listOf(navDeepLink { uriPattern = SharedPlaylist.LINK_PATTERN }),
     ) { navBackStackEntry ->
         val shareId = navBackStackEntry.arguments!!.getString(SHARE_ID_NAV_ARG)!!
-        val db = AppDatabase.getInstance(LocalContext.current)
+        val app = LocalContext.current.appContainer
         val viewModel: SharedPlaylistViewModel = hiltViewModel<SharedPlaylistViewModel, SharedPlaylistViewModel.SharedPlaylistViewModelFactory> { factory ->
-            factory.create(shareId, db.dataAccess())
+            factory.create(shareId, app.dataAccess, app.account)
         }
 
         SharedPlaylistScreen(

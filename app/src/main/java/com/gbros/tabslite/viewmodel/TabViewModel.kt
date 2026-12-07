@@ -22,6 +22,7 @@ import androidx.lifecycle.map
 import androidx.lifecycle.switchMap
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
@@ -38,7 +39,6 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.tab.TabWithTranspose
-import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -69,6 +69,7 @@ class TabViewModel
     @Assisted private val defaultFontSize: Float,
     @Assisted private val dataAccess: DataAccess,
     @Assisted private val tabs: TabRepository,
+    @Assisted private val account: AccountRepository,
     @Assisted private val urlHandler: UriHandler,
     @Assisted private val onNavigateToPlaylistEntry: (Int) -> Unit,
     @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -78,7 +79,7 @@ class TabViewModel
 
     @AssistedFactory
     interface TabViewModelFactory {
-        fun create(tabId: String? = null, entryId: Int? = null, defaultFontSize: Float, dataAccess: DataAccess, tabs: TabRepository, urlHandler: UriHandler, navigateToPlaylistEntryById: (Int) -> Unit, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TabViewModel
+        fun create(tabId: String? = null, entryId: Int? = null, defaultFontSize: Float, dataAccess: DataAccess, tabs: TabRepository, account: AccountRepository, urlHandler: UriHandler, navigateToPlaylistEntryById: (Int) -> Unit, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TabViewModel
     }
 
     //#endregion
@@ -482,7 +483,7 @@ class TabViewModel
      * so presses are ignored without Plus.
      */
     override val pageTurnerMode: LiveData<PageTurnerMode> = settings.observe { it.pageTurnerMode }.asLiveData()
-        .combine(AccountManager.isPlus.asLiveData()) { mode, isPlus ->
+        .combine(account.isPlus.asLiveData()) { mode, isPlus ->
             if (isPlus == true) mode ?: PageTurnerMode.Autoscroll else PageTurnerMode.Off
         }
 

@@ -1,6 +1,7 @@
 package com.gbros.tabslite.utilities
 
 import android.util.Log
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.playlist.Playlist
@@ -50,12 +51,12 @@ object PlaylistSyncManager {
     /**
      * Start syncing whenever a Plus account is signed in. Safe to call more than once.
      */
-    fun start(dataAccess: DataAccess) {
+    fun start(dataAccess: DataAccess, account: AccountRepository) {
         if (started) return
         started = true
 
         scope.launch {
-            combine(AccountManager.currentUser, AccountManager.isPlus) { user, plus -> if (plus) user?.uid else null }
+            combine(account.currentUser, account.isPlus) { user, plus -> if (plus) user?.uid else null }
                 .distinctUntilChanged()
                 .collectLatest { uid ->
                     // collectLatest cancels the previous account's sync when this changes

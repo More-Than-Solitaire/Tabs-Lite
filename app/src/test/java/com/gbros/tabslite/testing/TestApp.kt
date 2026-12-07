@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
@@ -73,6 +74,7 @@ class TestApp : TestRule {
     private lateinit var database: AppDatabase
     private val dataAccess: DataAccess get() = database.dataAccess()
     private lateinit var tabs: TabRepository
+    private lateinit var account: AccountRepository
 
     private val viewModels = ViewModelStore()
     private val openScreens = mutableListOf<OpenScreen>()
@@ -116,7 +118,7 @@ class TestApp : TestRule {
      * Open the home screen (Favorites, Popular, playlists)
      */
     fun newHome(): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(dataAccess = dataAccess, tabs = tabs, ioDispatcher = dispatcher))
+        val viewModel = keep(HomeViewModel(dataAccess = dataAccess, tabs = tabs, account = account, ioDispatcher = dispatcher))
         return TestHomeScreen(viewModel).also(::open)
     }
 
@@ -148,6 +150,7 @@ class TestApp : TestRule {
                 defaultFontSize = DEFAULT_FONT_SIZE_SP,
                 dataAccess = dataAccess,
                 tabs = tabs,
+                account = account,
                 urlHandler = object : UriHandler {
                     override fun openUri(uri: String) {
                         openedLinks.add(uri)
@@ -204,12 +207,15 @@ class TestApp : TestRule {
 
         // run database work inline, on whichever (test) coroutine asked for it, so settle() covers it
         val inline = Executor { it.run() }
-        database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .setQueryExecutor(inline)
             .setTransactionExecutor(inline)
             .build()
         tabs = TabRepository(dataAccess, backend)
+        // never started, so nobody is signed in and Firebase isn't touched
+        account = AccountRepository(context, dataAccess, TestScope(dispatcher))
 
         // what the app inserts on first launch
         TestScope(dispatcher).launch { DefaultData.insert(dataAccess) }

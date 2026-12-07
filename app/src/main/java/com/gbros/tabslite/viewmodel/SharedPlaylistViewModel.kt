@@ -6,9 +6,9 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.PlaylistShareManager
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.sharedplaylist.ISharedPlaylistViewState
@@ -31,14 +31,15 @@ import kotlinx.coroutines.launch
 class SharedPlaylistViewModel
 @AssistedInject constructor(
     @Assisted private val shareId: String,
-    @Assisted private val dataAccess: DataAccess
+    @Assisted private val dataAccess: DataAccess,
+    @Assisted private val account: AccountRepository
 ) : ViewModel(), ISharedPlaylistViewState {
 
     //#region dependency injection factory
 
     @AssistedFactory
     interface SharedPlaylistViewModelFactory {
-        fun create(shareId: String, dataAccess: DataAccess): SharedPlaylistViewModel
+        fun create(shareId: String, dataAccess: DataAccess, account: AccountRepository): SharedPlaylistViewModel
     }
 
     //#endregion
@@ -48,7 +49,7 @@ class SharedPlaylistViewModel
     //#region view state
 
     override val state: LiveData<SharedPlaylistState> =
-        combine(AccountManager.currentUser.map { it?.uid }.distinctUntilChanged(), AccountManager.isPlus, reloads) { uid, plus, _ -> uid to plus }
+        combine(account.currentUser.map { it?.uid }.distinctUntilChanged(), account.isPlus, reloads) { uid, plus, _ -> uid to plus }
             .transformLatest { (uid, plus) ->
                 when {
                     uid == null -> emit(SharedPlaylistState.NeedsSignIn)

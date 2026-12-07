@@ -8,9 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
-import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.utilities.AccountManager
-import com.gbros.tabslite.utilities.BillingManager
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.view.account.IAccountViewState
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -23,44 +21,44 @@ import java.util.Date
 @HiltViewModel(assistedFactory = AccountViewModel.AccountViewModelFactory::class)
 class AccountViewModel
 @AssistedInject constructor(
-    @Assisted private val dataAccess: DataAccess
+    @Assisted private val account: AccountRepository
 ) : ViewModel(), IAccountViewState {
 
     //#region dependency injection factory
 
     @AssistedFactory
     interface AccountViewModelFactory {
-        fun create(dataAccess: DataAccess): AccountViewModel
+        fun create(account: AccountRepository): AccountViewModel
     }
 
     //#endregion
 
     //#region view state
 
-    override val signedInEmail: LiveData<String?> = AccountManager.currentUser.asLiveData().map { it?.email }
+    override val signedInEmail: LiveData<String?> = account.currentUser.asLiveData().map { it?.email }
 
-    override val isSignedIn: LiveData<Boolean> = AccountManager.currentUser.asLiveData().map { it != null }
+    override val isSignedIn: LiveData<Boolean> = account.currentUser.asLiveData().map { it != null }
 
-    override val isPlus: LiveData<Boolean> = AccountManager.isPlus.asLiveData()
+    override val isPlus: LiveData<Boolean> = account.isPlus.asLiveData()
 
-    override val plusExpiresAt: LiveData<Date?> = AccountManager.entitlement.asLiveData().map { it?.expiresAt }
+    override val plusExpiresAt: LiveData<Date?> = account.entitlement.asLiveData().map { it?.expiresAt }
 
-    override val plusHasNoEndDate: LiveData<Boolean> = AccountManager.entitlement.asLiveData().map { it?.hasNoEndDate ?: false }
+    override val plusHasNoEndDate: LiveData<Boolean> = account.entitlement.asLiveData().map { it?.hasNoEndDate ?: false }
 
-    override val hasPlaySubscription: LiveData<Boolean> = AccountManager.entitlement.asLiveData().map { it?.hasPlaySubscription ?: false }
+    override val hasPlaySubscription: LiveData<Boolean> = account.entitlement.asLiveData().map { it?.hasPlaySubscription ?: false }
 
-    override val plusPrice: LiveData<String?> = BillingManager.plusProduct.asLiveData().map { product ->
+    override val plusPrice: LiveData<String?> = account.plusProduct.asLiveData().map { product ->
         product?.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice
     }
 
     override val hasUnlinkedPurchase: LiveData<Boolean> =
-        combine(BillingManager.purchase, AccountManager.isPlus) { purchase, plus -> purchase != null && !plus }.asLiveData()
+        combine(account.purchase, account.isPlus) { purchase, plus -> purchase != null && !plus }.asLiveData()
 
-    override val linkState: LiveData<AccountManager.LinkState> = AccountManager.linkState.asLiveData()
+    override val linkState: LiveData<AccountRepository.LinkState> = account.linkState.asLiveData()
 
     override val emailLinkSentTo = MutableLiveData<String?>(null)
 
-    override val needsEmailToFinishSignIn: LiveData<Boolean> = AccountManager.pendingEmailLink.asLiveData().map { it != null }
+    override val needsEmailToFinishSignIn: LiveData<Boolean> = account.pendingEmailLink.asLiveData().map { it != null }
 
     override val isBusy = MutableLiveData(false)
 
@@ -76,38 +74,37 @@ class AccountViewModel
      */
     fun subscribe(activity: Activity) {
         errorMessage.value = null
-        val accountId = AccountManager.obfuscatedAccountId() ?: return
-        if (!BillingManager.launchPurchase(activity, accountId)) {
+        if (!account.launchPurchase(activity)) {
             errorMessage.value = "Google Play couldn't start the purchase"
         }
     }
 
     fun signInWithGoogle(activityContext: Context) = runBusy {
-        AccountManager.signInWithGoogle(activityContext)
+        account.signInWithGoogle(activityContext)
     }
 
-    fun sendEmailLink(context: Context, email: String) = runBusy {
-        val error = AccountManager.sendEmailSignInLink(context, dataAccess, email)
+    fun sendEmailLink(email: String) = runBusy {
+        val error = account.sendEmailSignInLink(email)
         if (error == null) emailLinkSentTo.postValue(email.trim())
         error
     }
 
     fun finishEmailSignIn(email: String) = runBusy {
-        AccountManager.completeEmailSignInWithAddress(dataAccess, email)
+        account.completeEmailSignInWithAddress(email)
     }
 
     fun retryLink() {
-        AccountManager.retryLink()
+        account.retryLink()
     }
 
-    fun signOut(context: Context) = runBusy {
-        AccountManager.signOut(context)
+    fun signOut() = runBusy {
+        account.signOut()
         emailLinkSentTo.postValue(null)
         null
     }
 
-    fun deleteAccount(context: Context) = runBusy {
-        AccountManager.deleteAccount(context)
+    fun deleteAccount() = runBusy {
+        account.deleteAccount()
     }
 
     fun dismissError() {

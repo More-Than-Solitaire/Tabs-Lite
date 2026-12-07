@@ -53,10 +53,9 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.AppDatabase
+import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.utilities.AccountManager
-import com.gbros.tabslite.utilities.BillingManager
 import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.view.card.ErrorCard
 import com.gbros.tabslite.view.card.InfoCard
@@ -73,22 +72,22 @@ fun NavController.navigateToAccount() {
 
 fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
     composable(ACCOUNT_ROUTE) {
-        val db = AppDatabase.getInstance(LocalContext.current)
+        val account = LocalContext.current.appContainer.account
         val viewModel: AccountViewModel = hiltViewModel<AccountViewModel, AccountViewModel.AccountViewModelFactory> { factory ->
-            factory.create(dataAccess = db.dataAccess())
+            factory.create(account = account)
         }
         val context = LocalContext.current
         AccountScreen(
             viewState = viewModel,
-            isGoogleSignInAvailable = AccountManager.isGoogleSignInAvailable(context),
+            isGoogleSignInAvailable = AccountRepository.isGoogleSignInAvailable(context),
             onNavigateBack = onNavigateBack,
             onSubscribe = { context.findActivity()?.let(viewModel::subscribe) },
             onSignInWithGoogle = { viewModel.signInWithGoogle(context) },
-            onSendEmailLink = { email -> viewModel.sendEmailLink(context, email) },
+            onSendEmailLink = { email -> viewModel.sendEmailLink(email) },
             onFinishEmailSignIn = viewModel::finishEmailSignIn,
             onRetryLink = viewModel::retryLink,
-            onSignOut = { viewModel.signOut(context) },
-            onDeleteAccount = { viewModel.deleteAccount(context) },
+            onSignOut = { viewModel.signOut() },
+            onDeleteAccount = { viewModel.deleteAccount() },
             onDismissError = viewModel::dismissError
         )
     }
@@ -308,7 +307,7 @@ private fun SignedInContent(
     val hasPlaySubscription by viewState.hasPlaySubscription.observeAsState(false)
     val price by viewState.plusPrice.observeAsState(null)
     val hasUnlinkedPurchase by viewState.hasUnlinkedPurchase.observeAsState(false)
-    val linkState by viewState.linkState.observeAsState(AccountManager.LinkState.Idle)
+    val linkState by viewState.linkState.observeAsState(AccountRepository.LinkState.Idle)
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
@@ -324,8 +323,8 @@ private fun SignedInContent(
         }
     } else if (hasUnlinkedPurchase) {
         when (linkState) {
-            is AccountManager.LinkState.BelongsToAnotherAccount -> ErrorCard(text = stringResource(id = R.string.account_link_other_account))
-            is AccountManager.LinkState.Failed -> {
+            is AccountRepository.LinkState.BelongsToAnotherAccount -> ErrorCard(text = stringResource(id = R.string.account_link_other_account))
+            is AccountRepository.LinkState.Failed -> {
                 ErrorCard(text = stringResource(id = R.string.account_link_failed))
                 Button(modifier = Modifier.fillMaxWidth(), onClick = onRetryLink) {
                     Text(text = stringResource(id = R.string.account_action_retry))
@@ -356,7 +355,7 @@ private fun SignedInContent(
         OutlinedButton(
             modifier = Modifier.fillMaxWidth(),
             onClick = {
-                uriHandler.tryOpenUri("https://play.google.com/store/account/subscriptions?sku=${BillingManager.PLUS_PRODUCT_ID}&package=${context.packageName}")
+                uriHandler.tryOpenUri("https://play.google.com/store/account/subscriptions?sku=${AccountRepository.PLUS_PRODUCT_ID}&package=${context.packageName}")
             }
         ) {
             Text(text = stringResource(id = R.string.account_action_manage_subscription))
@@ -398,7 +397,7 @@ private fun SignedInContent(
  * short account reference instead of the full account ID.
  */
 private fun supportEmailUri(context: Context): String {
-    val accountReference = AccountManager.currentUser.value?.uid?.take(8) ?: ""
+    val accountReference = context.appContainer.account.currentUser.value?.uid?.take(8) ?: ""
     val appVersion = try {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
     } catch (_: Exception) {
@@ -453,7 +452,7 @@ private class AccountViewStatePreview(signedIn: Boolean) : IAccountViewState {
     override val hasPlaySubscription: LiveData<Boolean> = MutableLiveData(signedIn)
     override val plusPrice: LiveData<String?> = MutableLiveData("$7.00")
     override val hasUnlinkedPurchase: LiveData<Boolean> = MutableLiveData(false)
-    override val linkState: LiveData<AccountManager.LinkState> = MutableLiveData(AccountManager.LinkState.Idle)
+    override val linkState: LiveData<AccountRepository.LinkState> = MutableLiveData(AccountRepository.LinkState.Idle)
     override val emailLinkSentTo: LiveData<String?> = MutableLiveData(null)
     override val needsEmailToFinishSignIn: LiveData<Boolean> = MutableLiveData(false)
     override val isBusy: LiveData<Boolean> = MutableLiveData(false)

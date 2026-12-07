@@ -1,6 +1,7 @@
 package com.gbros.tabslite.utilities
 
 import android.util.Log
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.sync.SharedPlaylist
@@ -34,6 +35,7 @@ import kotlinx.coroutines.withTimeout
  * [PlaylistSyncManager] calls [republish] after each sync so the snapshots follow playlist edits.
  */
 object PlaylistShareManager {
+    private lateinit var account: AccountRepository
     private const val WRITE_TIMEOUT_MS = 15_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -55,12 +57,13 @@ object PlaylistShareManager {
     /**
      * Watch the signed-in account's published snapshots. Safe to call more than once.
      */
-    fun start() {
+    fun start(account: AccountRepository) {
+        this.account = account
         if (started) return
         started = true
 
         scope.launch {
-            AccountManager.currentUser.map { user -> user?.uid }.distinctUntilChanged().collectLatest { uid ->
+            account.currentUser.map { user -> user?.uid }.distinctUntilChanged().collectLatest { uid ->
                 _published.value = emptyList()
                 if (uid != null) {
                     publishedBy(uid).collect { _published.value = it }
@@ -97,8 +100,8 @@ object PlaylistShareManager {
      * @throws ShareException if it couldn't be shared
      */
     suspend fun share(dataAccess: DataAccess, playlistId: Int): String {
-        val uid = AccountManager.currentUser.value?.uid ?: throw ShareException("Sign in to share playlists")
-        if (!AccountManager.isPlus.value) throw ShareException("Sharing playlists needs Tabs Lite Plus")
+        val uid = account.currentUser.value?.uid ?: throw ShareException("Sign in to share playlists")
+        if (!account.isPlus.value) throw ShareException("Sharing playlists needs Tabs Lite Plus")
         val playlist = dataAccess.getPlaylist(playlistId)
         published.value.firstOrNull { it.syncId == playlist.syncId }?.let { return SharedPlaylist.link(it.shareId) }
 
