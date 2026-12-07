@@ -746,6 +746,11 @@ button[aria-pressed='true'] {
   gap: 0.5rem;
 }
 
+.actions > .full-row {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .modal .actions {
   justify-content: flex-end;
 }
