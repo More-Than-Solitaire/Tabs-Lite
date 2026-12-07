@@ -15,6 +15,8 @@
   /* The bright yellow of the app icon and store listing */
   --brand: #f8bd2a;
   --on-brand: #261a00;
+  /* Dropdown arrow, stroked in --fg (a data URI can't use currentColor) */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231e1b16' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: light dark;
 }
@@ -35,6 +37,7 @@
     --chord: var(--primary);
     --hero-bg: var(--primary-container);
     --hero-fg: var(--on-primary-container);
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23e9e1d8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
 
@@ -54,6 +57,7 @@
   --chord: var(--primary);
   --hero-bg: var(--primary-container);
   --hero-fg: var(--on-primary-container);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23e9e1d8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 
@@ -1087,6 +1091,17 @@ select {
   border: 1px solid var(--border);
   border-radius: 0.5rem;
   padding: 0.4rem 0.6rem;
+}
+
+/* Draw our own chevron so it sits clear of the rounded border; the native arrow
+   ignores padding in some browsers and ends up against the edge. */
+select {
+  appearance: none;
+  padding-right: 2.2rem;
+  background-image: var(--select-chevron);
+  background-position: right 0.8rem center;
+  background-size: 0.75rem 0.5rem;
+  background-repeat: no-repeat;
 }
 
 .settings fieldset {
