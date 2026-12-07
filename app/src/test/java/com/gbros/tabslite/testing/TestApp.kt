@@ -18,6 +18,7 @@ import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.viewmodel.HomeViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
@@ -183,6 +184,14 @@ class TestApp : TestRule {
     fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
         val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, initialType = type))
         return TestSongVersionScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Open the Tabs Lite Pro account screen. Nobody is signed in: tests never start the account.
+     */
+    fun newAccountScreen(): TestAccountScreen {
+        val viewModel = keep(AccountViewModel(account))
+        return TestAccountScreen(viewModel).also(::open)
     }
 
     /**
