@@ -24,7 +24,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
-import com.gbros.tabslite.data.Preference
+import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
@@ -80,6 +80,8 @@ class TabViewModel
     }
 
     //#endregion
+
+    private val settings = SettingsRepository(dataAccess)
 
     //#region private methods
 
@@ -392,7 +394,7 @@ class TabViewModel
      */
     private var currentChordToDisplay: MutableLiveData<String> = MutableLiveData("")
 
-    override val chordInstrument: LiveData<Instrument> = dataAccess.getLivePreference(Preference.INSTRUMENT).map { p -> if (p != null) Instrument.valueOf(p.value) else Instrument.Guitar }
+    override val chordInstrument: LiveData<Instrument> = settings.observe { it.instrument }.asLiveData()
 
     private val currentChordInstrumentCombo: LiveData<Pair<String?, Instrument?>> =
         currentChordToDisplay.combine(chordInstrument) { chord, instrument ->
@@ -423,9 +425,9 @@ class TabViewModel
 
     override val artistId: LiveData<String?> = tab.map { t -> t?.artistId }
 
-    override val useFlats: LiveData<Boolean> = dataAccess.getLivePreference(Preference.USE_FLATS).map { p -> p?.value?.toBoolean() == true }
+    override val useFlats: LiveData<Boolean> = settings.observe { it.useFlats }.asLiveData()
 
-    override val chordsPinned: LiveData<Boolean> = dataAccess.getLivePreference(Preference.PIN_CHORDS).map { p -> p?.value?.toBoolean() == true }
+    override val chordsPinned: LiveData<Boolean> = settings.observe { it.pinChords }.asLiveData()
 
     override val songName: LiveData<String> = tab.map { t -> t?.songName ?: "" }
 
@@ -460,17 +462,15 @@ class TabViewModel
 
     override val artist: LiveData<String> = tab.map { t -> t?.artistName ?: "" }
 
-    override val fontStylePreference: LiveData<FontStyle> = dataAccess.getLivePreference(Preference.FONT_STYLE).map { p ->
-        if (p != null) FontStyle.valueOf(p.value) else FontStyle.Modern
-    }
+    override val fontStylePreference: LiveData<FontStyle> = settings.observe { it.fontStyle }.asLiveData()
 
     /**
      * What a page turner / foot pedal press does. Page turner support is a Tabs Lite Plus feature,
      * so presses are ignored without Plus.
      */
-    override val pageTurnerMode: LiveData<PageTurnerMode> = dataAccess.getLivePreference(Preference.PAGE_TURNER_MODE)
-        .combine(AccountManager.isPlus.asLiveData()) { p, isPlus ->
-            if (isPlus == true) PageTurnerMode.fromPreferenceValue(p?.value) else PageTurnerMode.Off
+    override val pageTurnerMode: LiveData<PageTurnerMode> = settings.observe { it.pageTurnerMode }.asLiveData()
+        .combine(AccountManager.isPlus.asLiveData()) { mode, isPlus ->
+            if (isPlus == true) mode ?: PageTurnerMode.Autoscroll else PageTurnerMode.Off
         }
 
 
@@ -724,7 +724,7 @@ class TabViewModel
     fun onAutoscrollSliderValueChangeFinished() {
         val sliderPosition = autoScrollSpeedSliderPosition.value ?: return
         CoroutineScope(ioDispatcher).launch {
-            dataAccess.upsert(Preference(Preference.AUTOSCROLL_DELAY, sliderPosition.toString()))
+            settings.setAutoscrollSpeed(sliderPosition)
             getTabIdForSettings()?.let { tabId -> dataAccess.setTabAutoscrollPosition(tabId, sliderPosition) }
         }
         UsageMetrics.tabAutoscrollSpeedChanged(currentDisplayState())
@@ -819,7 +819,7 @@ class TabViewModel
     fun onInstrumentSelected(instrument: Instrument) {
         _chordDetailsState.value = LoadingState.Loading
         CoroutineScope(ioDispatcher).launch {
-            dataAccess.upsert(Preference(Preference.INSTRUMENT, instrument.name))
+            settings.setInstrument(instrument)
             _chordDetailsState.postValue(LoadingState.Success)
         }
     }
@@ -834,7 +834,7 @@ class TabViewModel
         currentChordToDisplay.value = Chord.transposeChord(currentChordToDisplay.value.toString(), 0, useFlats)
 
         CoroutineScope(ioDispatcher).launch {
-            dataAccess.upsert(Preference(Preference.USE_FLATS, useFlats.toString()))
+            settings.setUseFlats(useFlats)
         }
     }
 
@@ -843,7 +843,7 @@ class TabViewModel
      */
     fun onChordsPinnedToggled(pinChords: Boolean) {
         CoroutineScope(ioDispatcher).launch {
-            dataAccess.upsert(Preference(Preference.PIN_CHORDS, pinChords.toString()))
+            settings.setPinChords(pinChords)
         }
     }
 
@@ -861,20 +861,19 @@ class TabViewModel
         // Don't overwrite anything the user has already adjusted while this was loading.
         scope.launch {
             try {
-                val settings = getTabIdForSettings()?.let { tabId -> dataAccess.getTabSettings(tabId) }
+                val tabSettings = getTabIdForSettings()?.let { tabId -> dataAccess.getTabSettings(tabId) }
 
-                val savedFontSize = settings?.fontSizeSp
+                val savedFontSize = tabSettings?.fontSizeSp
                 if (savedFontSize != null && !userAdjustedZoom) {
                     zoomRestored = true
                     fontSizeSp.postValue(savedFontSize.coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP))
                 }
 
-                val savedSliderPosition = settings?.autoscrollSliderPosition
-                val sliderPosition = savedSliderPosition
-                    ?: dataAccess.getPreferenceValue(Preference.AUTOSCROLL_DELAY)?.toFloatOrNull()
+                val savedSliderPosition = tabSettings?.autoscrollSliderPosition
+                val sliderPosition = savedSliderPosition ?: settings.current().autoscrollSpeed
                 if (!userAdjustedAutoscroll) {
                     autoscrollRestored = savedSliderPosition != null
-                    _autoscrollSpeedSliderPosition.postValue(sliderPosition ?: 0.5f)
+                    _autoscrollSpeedSliderPosition.postValue(sliderPosition)
                 }
             } catch (ex: Exception) {
                 Log.e(TAG, "Couldn't load saved tab settings: ${ex.message}", ex)

@@ -5,12 +5,13 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.map
+import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabDifficulty
@@ -147,9 +148,7 @@ class CreateTabViewModel @AssistedInject constructor(
 
     val createdTabId: MutableStateFlow<String> = MutableStateFlow("")
 
-    val fontStylePreference: LiveData<FontStyle> = dataAccess.getLivePreference(com.gbros.tabslite.data.Preference.FONT_STYLE).map { p ->
-        if (p != null) FontStyle.valueOf(p.value) else FontStyle.Modern
-    }
+    val fontStylePreference: LiveData<FontStyle> = SettingsRepository(dataAccess).observe { it.fontStyle }.asLiveData()
 
     //#endregion view state
 

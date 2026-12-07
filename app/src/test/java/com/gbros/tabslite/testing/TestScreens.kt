@@ -2,9 +2,12 @@ package com.gbros.tabslite.testing
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
+import com.gbros.tabslite.data.ThemeSelection
+import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.view.homescreen.IHomeViewState
 import com.gbros.tabslite.view.searchresultsonglist.ISearchViewState
 import com.gbros.tabslite.view.songlist.ISongListViewState
+import com.gbros.tabslite.view.songlist.SortBy
 import com.gbros.tabslite.view.tabview.ITabViewState
 import com.gbros.tabslite.viewmodel.HomeViewModel
 import com.gbros.tabslite.viewmodel.SearchViewModel
@@ -66,6 +69,16 @@ class TestHomeScreen internal constructor(
         favorites to ISongListViewState::class.java,
         popular to ISongListViewState::class.java,
     )
+
+    /**
+     * Pick the app theme in the settings menu
+     */
+    fun chooseTheme(theme: ThemeSelection) = viewModel.setAppTheme(theme)
+
+    /**
+     * Change how the Favorites list is sorted
+     */
+    fun sortFavorites(sortBy: SortBy) = viewModel.favoriteSongListViewModel.onSortSelectionChange(sortBy)
 }
 
 /**
@@ -101,4 +114,9 @@ class TestTabScreen internal constructor(
      * Pull down to reload the tab from the internet
      */
     fun reload() = viewModel.onReload()
+
+    /**
+     * Pick which instrument chord diagrams are shown for
+     */
+    fun chooseInstrument(instrument: Instrument) = viewModel.onInstrumentSelected(instrument)
 }

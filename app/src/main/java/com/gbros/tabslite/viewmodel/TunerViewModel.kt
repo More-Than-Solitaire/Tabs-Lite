@@ -17,9 +17,8 @@ import com.gbros.tabslite.audio.PitchTracker
 import com.gbros.tabslite.audio.ReferenceTonePlayer
 import com.gbros.tabslite.audio.TunerReading
 import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.Preference
+import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.tuner.Note
-import com.gbros.tabslite.data.tuner.StoredCustomTuning
 import com.gbros.tabslite.data.tuner.TunerMode
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.data.tuner.TuningPresets
@@ -40,15 +39,12 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.util.UUID
 
 @HiltViewModel(assistedFactory = TunerViewModel.TunerViewModelFactory::class)
 class TunerViewModel
 @AssistedInject constructor(
-    @Assisted private val dataAccess: DataAccess,
+    @Assisted dataAccess: DataAccess,
     @Assisted private val audioInput: AudioInput,
 ) : ViewModel(), ITunerViewState {
 
@@ -61,6 +57,8 @@ class TunerViewModel
 
     //#endregion
 
+    private val settings = SettingsRepository(dataAccess)
+
     //#region view state
 
     override val reading = MutableLiveData<TunerReading?>(null)
@@ -69,34 +67,30 @@ class TunerViewModel
 
     override val isPlus: LiveData<Boolean> = AccountManager.isPlus.asLiveData()
 
-    override val customTunings: LiveData<List<Tuning>> = dataAccess.getLivePreference(Preference.TUNER_CUSTOM_TUNINGS).map { pref ->
-        parseCustomTunings(pref?.value)
-    }
+    override val customTunings: LiveData<List<Tuning>> = settings.observe { it.customTunings }.asLiveData()
 
-    private val savedTuningId: LiveData<String?> = dataAccess.getLivePreference(Preference.TUNER_TUNING_ID).map { it?.value }
+    private val savedTuningId: LiveData<String?> = settings.observe { it.tunerTuningId }.asLiveData()
 
     override val tuning: LiveData<Tuning> = savedTuningId.combine(customTunings, isPlus) { id, custom, plus ->
         val saved = TuningPresets.byId(id) ?: custom?.firstOrNull { it.id == id } ?: TuningPresets.GUITAR_STANDARD
         if (saved.isAvailable(plus == true)) saved else TuningPresets.freeFallback(saved)
     }
 
-    override val mode: LiveData<TunerMode> = dataAccess.getLivePreference(Preference.TUNER_MODE).map { TunerMode.fromName(it?.value) }
+    override val mode: LiveData<TunerMode> = settings.observe { it.tunerMode }.asLiveData()
 
     override val selectedString = MutableLiveData(0)
 
     override val tunedStrings = MutableLiveData<Set<Int>>(emptySet())
 
-    private val savedA4: LiveData<Double> = dataAccess.getLivePreference(Preference.TUNER_A4).map { pref ->
-        pref?.value?.toDoubleOrNull()?.coerceIn(Note.MIN_A4_HZ, Note.MAX_A4_HZ) ?: Note.DEFAULT_A4_HZ
-    }
+    private val savedA4: LiveData<Double> = settings.observe { it.tunerA4Hz }.asLiveData()
 
     override val a4Hz: LiveData<Double> = savedA4.combine(isPlus) { a4, plus ->
         if (plus == true) a4 ?: Note.DEFAULT_A4_HZ else Note.DEFAULT_A4_HZ
     }
 
-    override val hapticsEnabled: LiveData<Boolean> = dataAccess.getLivePreference(Preference.TUNER_HAPTICS).map { it?.value?.toBooleanStrictOrNull() ?: true }
+    override val hapticsEnabled: LiveData<Boolean> = settings.observe { it.tunerHaptics }.asLiveData()
 
-    override val useFlats: LiveData<Boolean> = dataAccess.getLivePreference(Preference.USE_FLATS).map { it?.value?.toBooleanStrictOrNull() ?: false }
+    override val useFlats: LiveData<Boolean> = settings.observe { it.useFlats }.asLiveData()
 
     override val microphoneError = MutableLiveData(false)
 
@@ -181,7 +175,7 @@ class TunerViewModel
     }
 
     fun setMode(newMode: TunerMode) {
-        savePreference(Preference.TUNER_MODE, newMode.name)
+        save { setTunerMode(newMode) }
     }
 
     /**
@@ -195,7 +189,7 @@ class TunerViewModel
     }
 
     fun selectTuning(tuning: Tuning) {
-        savePreference(Preference.TUNER_TUNING_ID, tuning.id)
+        save { setTunerTuningId(tuning.id) }
     }
 
     /**
@@ -220,11 +214,11 @@ class TunerViewModel
 
     fun setA4(hz: Double) {
         if (isPlus.value != true) return
-        savePreference(Preference.TUNER_A4, hz.coerceIn(Note.MIN_A4_HZ, Note.MAX_A4_HZ).toString())
+        save { setTunerA4Hz(hz) }
     }
 
     fun setHapticsEnabled(enabled: Boolean) {
-        savePreference(Preference.TUNER_HAPTICS, enabled.toString())
+        save { setTunerHaptics(enabled) }
     }
 
     /**
@@ -308,23 +302,13 @@ class TunerViewModel
         return if (lowestHz < LOW_NOTE_HZ) LARGE_WINDOW else SMALL_WINDOW
     }
 
-    private fun parseCustomTunings(json: String?): List<Tuning> {
-        if (json.isNullOrBlank()) return emptyList()
-        return try {
-            Json.decodeFromString<List<StoredCustomTuning>>(json).mapNotNull { it.toTuning() }
-        } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't read custom tunings: ${ex.message}", ex)
-            emptyList()
-        }
-    }
-
     private fun writeCustomTunings(tunings: List<Tuning>) {
-        savePreference(Preference.TUNER_CUSTOM_TUNINGS, Json.encodeToString(tunings.map { it.toStored() }))
+        save { setCustomTunings(tunings) }
     }
 
-    private fun savePreference(name: String, value: String) {
+    private fun save(change: suspend SettingsRepository.() -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            dataAccess.upsert(Preference(name, value))
+            settings.change()
         }
     }
 

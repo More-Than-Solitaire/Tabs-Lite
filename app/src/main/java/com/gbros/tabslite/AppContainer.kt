@@ -8,6 +8,7 @@ import androidx.lifecycle.asFlow
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
+import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.PlaylistShareManager
@@ -41,6 +42,8 @@ class AppContainer(private val context: Context) {
 
     val backend: TabsBackend = BackendConnection
 
+    val settings: SettingsRepository by lazy { SettingsRepository(dataAccess) }
+
     /**
      * For work that should outlive any one screen
      */
@@ -67,7 +70,7 @@ class AppContainer(private val context: Context) {
             try {
                 DefaultData.insert(dataAccess)
             } catch (ex: SQLiteException) {
-                Log.e(TAG, "Couldn't insert the default preferences and playlists: ${ex.message}", ex)
+                Log.e(TAG, "Couldn't insert the default playlists: ${ex.message}", ex)
             }
         }
 
