@@ -11,16 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -45,6 +41,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordQuality
+import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.roundToInt
 
@@ -148,10 +145,9 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
 
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.simplify_customize), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (!state.isPlus) {
-                Icon(Icons.Default.Lock, contentDescription = stringResource(R.string.tuner_plus_locked), modifier = Modifier.padding(end = 8.dp).size(18.dp))
-            }
+            Text(stringResource(R.string.simplify_customize), style = MaterialTheme.typography.titleMedium)
+            ProBadge(isPlus = state.isPlus, modifier = Modifier.padding(start = 8.dp))
+            Spacer(Modifier.weight(1f))
             Switch(checked = state.customize, onCheckedChange = actions.onCustomizeToggled)
         }
 
