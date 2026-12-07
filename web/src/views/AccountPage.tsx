@@ -11,7 +11,7 @@ import {
 } from '../account/account';
 import { getSyncStatus, requestSync, subscribeSyncStatus, type SyncStatus } from '../account/sync';
 import { Modal } from './components/Modal';
-import { PlusPurchase } from './components/PlusPurchase';
+import { ManageWebSubscription, PlusPurchase } from './components/PlusPurchase';
 
 const SUPPORT_EMAIL = 'support@tabslite.com';
 const PLAY_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions?package=com.gbros.tabslite';
@@ -130,6 +130,7 @@ function SignedIn({ account }: { account: AccountState }) {
             <a class="button" href={supportHref}>
               Contact priority support
             </a>
+            <ManageWebSubscription account={account} />
           </div>
         )}
         <PlusPurchase account={account} />
