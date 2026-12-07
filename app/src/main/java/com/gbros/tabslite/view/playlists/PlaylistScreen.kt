@@ -116,7 +116,8 @@ fun PlaylistScreen(
                     shareLink != null -> shareDialogShowing = true
                     else -> sharePlaylist { link -> sendPlaylistLink(context, link, title) }
                 }
-            }
+            },
+            isShared = shareLink != null,
         )
 
         if (isUpdatingShare) {
@@ -175,7 +176,7 @@ private fun PlaylistViewPreview() {
             description = MutableLiveData("Playlist description"),
             songs = MutableLiveData(createListOfTabWithPlaylistEntry(3)),
             isPlus = MutableLiveData(true),
-            shareLink = MutableLiveData(null),
+            shareLink = MutableLiveData("https://tabslite.com/playlist/abc123"),
             isUpdatingShare = MutableLiveData(false),
             shareError = MutableLiveData(null)
         )

@@ -18,6 +18,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.data.playlist.PlaylistFileExportType
 import com.gbros.tabslite.utilities.AccountManager
+import com.gbros.tabslite.utilities.PlaylistShareManager
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.combine
@@ -33,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -85,6 +87,12 @@ class HomeViewModel
             null -> playlists ?: listOf()
         }
     }
+
+    /**
+     * The sync IDs of the playlists the signed in account shares with a link
+     */
+    override val sharedPlaylistSyncIds: LiveData<Set<String>> =
+        PlaylistShareManager.published.map { shares -> shares.map { it.syncId }.toSet() }.asLiveData()
 
     /**
      * The user's selected app-wide theme. Defaults to System, but can be forced to light or dark

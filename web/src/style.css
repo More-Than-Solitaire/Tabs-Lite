@@ -767,6 +767,27 @@ button.primary,
   color: var(--muted);
 }
 
+/* Marks a playlist that's shared with a link */
+.shared-status {
+  margin: 0 0 0.5rem;
+}
+
+.shared-status .link-button {
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.shared-badge {
+  display: inline-block;
+  margin-right: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 /* Forms */
 
 .stack {

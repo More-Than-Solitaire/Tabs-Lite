@@ -349,6 +349,7 @@ fun HomeScreen(
                 // Playlists page
                 2 -> PlaylistListView(
                     livePlaylists = viewState.playlists,
+                    sharedSyncIds = viewState.sharedPlaylistSyncIds,
                     onCreatePlaylist = onCreatePlaylist,
                     navigateToPlaylistById = navigateToPlaylistById
                 )
@@ -432,6 +433,7 @@ private fun HomeScreenPreview() {
         userMessage = MutableLiveData(null),
         playlistImportProgress = MutableLiveData(0.6f),
         playlists = MutableLiveData(listOf()),
+        sharedPlaylistSyncIds = MutableLiveData(setOf()),
         playlistsSortBy = MutableLiveData(PlaylistsSortBy.Name),
         selectedAppTheme = MutableLiveData(ThemeSelection.System),
         selectedFontStyle = MutableLiveData(FontStyle.Modern),
@@ -483,6 +485,7 @@ private class HomeViewStateForTest(
     override val playlistImportProgress: LiveData<Float>,
     override val userMessage: LiveData<UserMessage?>,
     override val playlists: LiveData<List<Playlist>>,
+    override val sharedPlaylistSyncIds: LiveData<Set<String>>,
     override val playlistsSortBy: LiveData<PlaylistsSortBy>,
     override val selectedAppTheme: LiveData<ThemeSelection>,
     override val selectedFontStyle: LiveData<FontStyle>,

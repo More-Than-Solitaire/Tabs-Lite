@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useSharedSyncIds } from '../account/sharing';
 import { createPlaylist, importPlaylistFile, parsePlaylistFile, toPlaylistFile, type Playlist } from '../model/playlists';
 import { navigate } from '../router';
 import { getLibrary, updateLibrary, useLibrary } from '../store/library';
@@ -6,6 +7,7 @@ import { Modal } from './components/Modal';
 
 export function PlaylistsPage() {
   const library = useLibrary();
+  const shared = useSharedSyncIds();
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -71,7 +73,7 @@ export function PlaylistsPage() {
         {[...library.playlists]
           .sort((a, b) => a.title.localeCompare(b.title))
           .map((p) => (
-            <PlaylistRow key={p.id} playlist={p} />
+            <PlaylistRow key={p.id} playlist={p} shared={shared.has(p.id)} />
           ))}
       </ul>
       {library.playlists.length === 0 && <p class="status">No playlists yet. Create one, or add a tab to a playlist from the tab page.</p>}
@@ -94,7 +96,7 @@ export function PlaylistsPage() {
   );
 }
 
-function PlaylistRow({ playlist, title }: { playlist: Playlist; title?: string }) {
+function PlaylistRow({ playlist, title, shared }: { playlist: Playlist; title?: string; shared?: boolean }) {
   const count = playlist.entries.length;
   return (
     <li>
@@ -102,7 +104,14 @@ function PlaylistRow({ playlist, title }: { playlist: Playlist; title?: string }
         <span class="song-name">{title ?? (playlist.title || 'Untitled playlist')}</span>
         {playlist.description && <span class="song-artist">{playlist.description}</span>}
       </a>
-      <span class="song-meta">{count === 1 ? '1 tab' : `${count} tabs`}</span>
+      <span class="song-meta">
+        {shared && (
+          <span class="shared-badge" title="Shared with a link">
+            🔗 Shared
+          </span>
+        )}
+        {count === 1 ? '1 tab' : `${count} tabs`}
+      </span>
     </li>
   );
 }
