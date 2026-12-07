@@ -70,8 +70,10 @@ class SettingsScenarioTest {
 
     @Test
     fun theSystemBarsHideOnlyWhileAutoscrollingWhenChosen() = app.scenario {
+        signInWithPro("pro-user")
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         val advanced = newAdvancedSettings()
+        assertEquals(true, advanced.state.shown().isPlus)
         assertEquals(false, advanced.state.shown().autoscrollHideSystemBars)
 
         // off by default: autoscrolling leaves the bars alone
@@ -89,6 +91,33 @@ class SettingsScenarioTest {
         settle()
         assertEquals(true, tab.state.shown().autoscroll.systemBarsHidden)
 
+        tab.tapAutoscroll()
+        settle()
+        assertEquals(false, tab.state.shown().autoscroll.systemBarsHidden)
+    }
+
+    @Test
+    fun hidingTheSystemBarsNeedsPro() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        val advanced = newAdvancedSettings()
+        assertEquals(false, advanced.state.shown().isPlus)
+
+        // without Pro the switch does nothing
+        advanced.setAutoscrollHideSystemBars(true)
+        settle()
+        assertEquals(false, advanced.state.shown().autoscrollHideSystemBars)
+        tab.tapAutoscroll()
+        settle()
+        assertEquals(false, tab.state.shown().autoscroll.systemBarsHidden)
+        tab.tapAutoscroll()
+
+        // turned on with Pro, then the subscription ends: the bars stay put
+        signInWithPro("pro-user")
+        advanced.setAutoscrollHideSystemBars(true)
+        settle()
+        assertEquals(true, advanced.state.shown().autoscrollHideSystemBars)
+        losePro()
+        assertEquals(false, advanced.state.shown().autoscrollHideSystemBars)
         tab.tapAutoscroll()
         settle()
         assertEquals(false, tab.state.shown().autoscroll.systemBarsHidden)

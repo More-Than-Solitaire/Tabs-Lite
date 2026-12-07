@@ -121,6 +121,24 @@ class TestApp : TestRule {
         settle()
     }
 
+    /**
+     * Sign in as the user with [uid], with a Tabs Lite Pro subscription
+     */
+    fun signInWithPro(uid: String) {
+        backend.signedInUid = uid
+        account.signInForTesting(uid)
+        account.setPlusForTesting(true)
+        settle()
+    }
+
+    /**
+     * End the signed in user's Tabs Lite Pro subscription, keeping them signed in
+     */
+    fun losePro() {
+        account.setPlusForTesting(false)
+        settle()
+    }
+
     //#endregion
 
     //#region screens
@@ -179,7 +197,7 @@ class TestApp : TestRule {
      * Open the advanced settings screen, as from the settings dialog
      */
     fun newAdvancedSettings(): TestAdvancedSettingsScreen {
-        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess)))
+        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess), account))
         return TestAdvancedSettingsScreen(viewModel).also(::open)
     }
 

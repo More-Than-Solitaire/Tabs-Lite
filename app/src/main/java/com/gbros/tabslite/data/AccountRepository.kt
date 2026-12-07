@@ -118,6 +118,15 @@ class AccountRepository(context: Context, private val dataAccess: DataAccess, pr
         _signedInUid.value = uid
     }
 
+    /**
+     * Pretend the signed in account does or doesn't have Pro, for tests, which don't load the
+     * entitlement from Firestore
+     */
+    @VisibleForTesting
+    fun setPlusForTesting(isPlus: Boolean) {
+        _isPlus.value = isPlus
+    }
+
     private val _entitlement = MutableStateFlow<Entitlement?>(null)
 
     /**
