@@ -17,6 +17,7 @@ import {
   type TabSettings,
 } from '../store/settings';
 import { ChordDialog } from './components/ChordDialog';
+import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
 import { createTabUrl } from './CreateTabPage';
 
@@ -150,7 +151,8 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
     tab.contributor && `By ${tab.contributor}`,
   ].filter(Boolean);
 
-  const transposeLabel = transpose > 0 ? `+${transpose}` : String(transpose);
+  const pinChords = prefs.pinChords && parsed.chords.length > 0;
+  const transposeLabel =transpose > 0 ? `+${transpose}` : String(transpose);
 
   return (
     <article>
@@ -194,89 +196,92 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         {shareMessage && <span class="status">{shareMessage}</span>}
       </div>
 
-      <div class="toolbar" role="toolbar" aria-label="Tab controls">
-        <div class="group" role="group" aria-label="Transpose">
-          <button
-            type="button"
-            aria-label="Transpose down"
-            onClick={() => setTranspose((t) => t - 1)}
-          >
-            −
-          </button>
-          <button
-            type="button"
-            class="value"
-            title="Reset transpose"
-            disabled={transpose === 0}
-            onClick={() => setTranspose(() => 0)}
-          >
-            <span class="wide-only">Transpose </span>
-            {transposeLabel}
-          </button>
-          <button
-            type="button"
-            aria-label="Transpose up"
-            onClick={() => setTranspose((t) => t + 1)}
-          >
-            +
-          </button>
-        </div>
-        <button
-          type="button"
-          aria-pressed={prefs.useFlats}
-          title="Use flats instead of sharps"
-          onClick={() => updatePrefs((p) => ({ useFlats: !p.useFlats }))}
-        >
-          {prefs.useFlats ? '♭' : '♯'}
-        </button>
-        <div class="group" role="group" aria-label="Text size">
-          <button
-            type="button"
-            aria-label="Smaller text"
-            disabled={settings.fontSize <= MIN_FONT}
-            onClick={() => updateSettings((s) => ({ fontSize: Math.max(MIN_FONT, s.fontSize - 1) }))}
-          >
-            A−
-          </button>
-          <button
-            type="button"
-            aria-label="Larger text"
-            disabled={settings.fontSize >= MAX_FONT}
-            onClick={() => updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, s.fontSize + 1) }))}
-          >
-            A+
-          </button>
-        </div>
-        <div class="group" role="group" aria-label="Autoscroll">
-          <button type="button" aria-pressed={scrolling} onClick={() => setScrolling(!scrolling)}>
-            {scrolling ? '❚❚ Pause' : '▶ Scroll'}
-          </button>
-          <input
-            type="range"
-            min={MIN_SPEED}
-            max={MAX_SPEED}
-            value={settings.scrollSpeed}
-            aria-label="Autoscroll speed"
-            onInput={(e) => {
-              const scrollSpeed = Number(e.currentTarget.value);
-              updateSettings(() => ({ scrollSpeed }));
-            }}
+      {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
+      <div class={pinChords ? 'tab-controls pinned' : 'tab-controls'}>
+        {parsed.chords.length > 0 && (
+          <ChordStrip
+            chords={parsed.chords}
+            instrument={prefs.instrument}
+            useFlats={prefs.useFlats}
+            pinned={prefs.pinChords}
+            onPinnedChange={(pinned) => updatePrefs(() => ({ pinChords: pinned }))}
+            onChord={setOpenChord}
           />
-        </div>
-        <button type="button" class="print" onClick={() => window.print()}>
-          Print
-        </button>
-      </div>
-
-      {parsed.chords.length > 0 && (
-        <div class={prefs.pinChords ? 'chords-bar pinned' : 'chords-bar'} aria-label="Chords in this tab">
-          {parsed.chords.map((chord) => (
-            <button key={chord} type="button" class="chord" onClick={() => setOpenChord(chord)}>
-              {chord}
+        )}
+        <div class="toolbar" role="toolbar" aria-label="Tab controls">
+          <div class="group" role="group" aria-label="Transpose">
+            <button
+              type="button"
+              aria-label="Transpose down"
+              onClick={() => setTranspose((t) => t - 1)}
+            >
+              −
             </button>
-          ))}
+            <button
+              type="button"
+              class="value"
+              title="Reset transpose"
+              disabled={transpose === 0}
+              onClick={() => setTranspose(() => 0)}
+            >
+              <span class="wide-only">Transpose </span>
+              {transposeLabel}
+            </button>
+            <button
+              type="button"
+              aria-label="Transpose up"
+              onClick={() => setTranspose((t) => t + 1)}
+            >
+              +
+            </button>
+          </div>
+          <button
+            type="button"
+            aria-pressed={prefs.useFlats}
+            title="Use flats instead of sharps"
+            onClick={() => updatePrefs((p) => ({ useFlats: !p.useFlats }))}
+          >
+            {prefs.useFlats ? '♭' : '♯'}
+          </button>
+          <div class="group" role="group" aria-label="Text size">
+            <button
+              type="button"
+              aria-label="Smaller text"
+              disabled={settings.fontSize <= MIN_FONT}
+              onClick={() => updateSettings((s) => ({ fontSize: Math.max(MIN_FONT, s.fontSize - 1) }))}
+            >
+              A−
+            </button>
+            <button
+              type="button"
+              aria-label="Larger text"
+              disabled={settings.fontSize >= MAX_FONT}
+              onClick={() => updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, s.fontSize + 1) }))}
+            >
+              A+
+            </button>
+          </div>
+          <div class="group" role="group" aria-label="Autoscroll">
+            <button type="button" aria-pressed={scrolling} onClick={() => setScrolling(!scrolling)}>
+              {scrolling ? '❚❚ Pause' : '▶ Scroll'}
+            </button>
+            <input
+              type="range"
+              min={MIN_SPEED}
+              max={MAX_SPEED}
+              value={settings.scrollSpeed}
+              aria-label="Autoscroll speed"
+              onInput={(e) => {
+                const scrollSpeed = Number(e.currentTarget.value);
+                updateSettings(() => ({ scrollSpeed }));
+              }}
+            />
+          </div>
+          <button type="button" class="print" onClick={() => window.print()}>
+            Print
+          </button>
         </div>
-      )}
+      </div>
 
       <div class="tab-content" style={{ fontSize: `${settings.fontSize}px` }}>
         <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} />
