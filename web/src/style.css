@@ -799,15 +799,6 @@ button.primary,
 }
 
 /* Marks a playlist that's shared with a link */
-.shared-status {
-  margin: 0 0 0.5rem;
-}
-
-.shared-status .link-button {
-  text-decoration: none;
-  font-weight: 600;
-}
-
 .shared-badge {
   display: inline-block;
   margin-right: 0.5rem;

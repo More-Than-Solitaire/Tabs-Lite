@@ -18,9 +18,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [sortBy, setSortBy] = useState<SortBy>(() => loadPreferences().favoritesSort);
-  const [shareOpen, setShareOpen] = useState(false);
-  const shareLinkValue = useShareLink(playlistId);
-  const isShared = !isFavorites && shareLinkValue !== null;
 
   const ids = useMemo(() => playlist?.entries.map((e) => e.tabId) ?? [], [playlist]);
   const idKey = ids.join(',');
@@ -92,7 +89,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             </label>
           ) : (
             <>
-              <ShareButton playlistId={playlistId} title={playlist.title} open={shareOpen} setOpen={setShareOpen} />
+              <ShareButton playlistId={playlistId} title={playlist.title} />
               <button type="button" onClick={() => setEditing(true)}>
                 Edit
               </button>
@@ -111,13 +108,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
           )}
         </div>
       </div>
-      {isShared && (
-        <p class="shared-status">
-          <button type="button" class="link-button" onClick={() => setShareOpen(true)}>
-            🔗 Shared with a link
-          </button>
-        </p>
-      )}
       {playlist.description && <p class="description">{playlist.description}</p>}
       {error && <p class="status error">Couldn't load some tab details. Check your connection.</p>}
       {rows.length === 0 && (
@@ -209,27 +199,13 @@ function EntryRow({
 }
 
 /** Shares a playlist with a link, like the app: Pro only, and the link follows later edits. */
-function ShareButton({
-  playlistId,
-  title,
-  open,
-  setOpen,
-}: {
-  playlistId: string;
-  title: string;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-}) {
+function ShareButton({ playlistId, title }: { playlistId: string; title: string }) {
   const account = useAccount();
   const link = useShareLink(playlistId);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-
-  // The dialog can also be opened from the "Shared with a link" status, so reset it on every open
-  useEffect(() => {
-    if (open) setCopied(false);
-  }, [open]);
 
   const run = async (action: () => Promise<unknown>): Promise<boolean> => {
     setBusy(true);
