@@ -14,9 +14,10 @@ export function TabContentBlocks({ blocks, onChord }: { blocks: ContentBlock[]; 
 }
 
 function Block({ block, onChord }: { block: ContentBlock; onChord: (chord: string) => void }) {
+  const space = block.spaceBefore ? ' space-before' : '';
   if (block.tab) {
     return (
-      <div class="block tab-block">
+      <div class={`block tab-block${space}`}>
         {block.lines.map((line, i) => (
           <LyricLine key={i} line={line} onChord={onChord} />
         ))}
@@ -24,7 +25,7 @@ function Block({ block, onChord }: { block: ContentBlock; onChord: (chord: strin
     );
   }
   return (
-    <div class="block inline-block">
+    <div class={`block inline-block${space}`}>
       {block.lines.map((parts, i) => (
         <div key={i} class={parts.some((p) => p.kind === 'text' && isTablatureLine(p.text)) ? 'line tablature' : 'line'}>
           {parts.length ? parts.map((part, j) => <Part key={j} part={part} onChord={onChord} />) : ' '}

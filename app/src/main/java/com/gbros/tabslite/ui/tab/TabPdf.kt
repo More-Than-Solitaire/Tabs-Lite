@@ -67,10 +67,11 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String) 
         color = android.graphics.Color.BLACK
     }
 
-    // Each block is a separate line (or group of lines) with its surrounding line breaks trimmed, so join them with newlines
+    // Each block is a separate line (or group of lines) with its surrounding line breaks trimmed, so join them with newlines,
+    // keeping the blank line before a block that starts a new paragraph
     val annotatedContent: AnnotatedString = buildAnnotatedString {
         TabContent(transposedContent).contentBlocks.forEachIndexed { index, block ->
-            if (index > 0) append('\n')
+            if (index > 0) append(if (block.spaceBefore) "\n\n" else "\n")
             append(block.content)
         }
     }

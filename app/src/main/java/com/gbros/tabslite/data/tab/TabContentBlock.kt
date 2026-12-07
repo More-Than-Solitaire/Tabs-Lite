@@ -22,5 +22,11 @@ data class TabContentBlock(
      * or a chord fingering chart. A single `[tab]` line is a lyric line with its chords attached to characters, so it needs no alignment.
      * Monospace blocks are always shown in a monospace font, not wrapped, and scaled down to fit the screen width.
      */
-    val monospace: Boolean = false
+    val monospace: Boolean = false,
+
+    /**
+     * Whether a blank line came before this block, so it starts a new paragraph (usually a verse in a song that has no
+     * `[Verse]` headings) and is shown with a gap above it.
+     */
+    val spaceBefore: Boolean = false
 )

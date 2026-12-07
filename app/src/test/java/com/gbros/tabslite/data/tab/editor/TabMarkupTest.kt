@@ -27,18 +27,22 @@ class TabMarkupTest {
      * and chord annotations (offsets relative to the line). Lines rather than blocks, since [TabMarkup.serialize]
      * gives each lyric line its own `[tab]` block.
      */
-    private fun rendered(content: String): List<Triple<String, Boolean, List<Pair<String, Int>>>> {
+    private fun rendered(content: String): List<RenderedLine> {
         return TabContent(content.replace("\r\n", "\n")).contentBlocks.flatMap { block ->
             var lineStart = 0
             block.content.text.split('\n').map { line ->
                 val chords = block.content.getStringAnnotations("chord", lineStart, lineStart + line.length)
                     .filter { it.start >= lineStart }
                     .map { it.item to it.start - lineStart }
+                val gapBefore = block.spaceBefore && lineStart == 0
                 lineStart += line.length + 1
-                Triple(line, block.tab, chords)
+                RenderedLine(line, block.tab, chords, gapBefore)
             }
         }
     }
+
+    /** A line the tab screen shows, and whether there's a gap above it */
+    private data class RenderedLine(val text: String, val tab: Boolean, val chords: List<Pair<String, Int>>, val gapBefore: Boolean)
 
     /**
      * The text and monospace flag of each block the tab screen shows
@@ -83,15 +87,15 @@ class TabMarkupTest {
     fun afterEditingChordsStillShowAboveTheLetterTheyWereTypedBefore() {
         val serialized = TabMarkup.serialize(TabMarkup.parse("[tab]{ch:C}Hello {ch:G}world{ch:Am}[/tab]"))
         // compare the visible text: the screen may pad a space so the last chord has a letter to sit over
-        val shown = rendered(serialized).map { (text, inTab, chords) -> Triple(text.trimEnd(), inTab, chords) }
+        val shown = rendered(serialized).map { Triple(it.text.trimEnd(), it.tab, it.chords) }
         assertEquals(listOf(Triple("Hello world", true, listOf("C" to 0, "G" to 6, "Am" to 11))), shown)
     }
 
     @Test
     fun tablatureAndBrokenChordMarkupSurviveEditingExactlyAsTyped() {
         val lines = rendered(TabMarkup.serialize(TabMarkup.parse("[tab]e|--0--|\n{ch:C oops\nlyrics[/tab]")))
-        assertEquals(listOf("e|--0--|", "{ch:C oops", "lyrics"), lines.map { it.first }.filter { it.isNotEmpty() })
-        assertTrue(lines.all { it.third.isEmpty() })
+        assertEquals(listOf("e|--0--|", "{ch:C oops", "lyrics"), lines.map { it.text }.filter { it.isNotEmpty() })
+        assertTrue(lines.all { it.chords.isEmpty() })
     }
 
     @Test
@@ -108,11 +112,39 @@ class TabMarkupTest {
 
     @Test
     fun lyricLinesGetTheirOwnTabBlock() {
-        val doc = TabMarkup.parse("[tab]{ch:Bb}Even if the {ch:F}sun refused to shine\n\nEven if we {ch:Gm}lived[/tab]")
+        val doc = TabMarkup.parse("[tab]{ch:Bb}Even if the {ch:F}sun refused to shine\nEven if we {ch:Gm}lived[/tab]")
         assertEquals(
             "[tab]{ch:Bb}Even if the {ch:F}sun refused to shine[/tab]\n[tab]Even if we {ch:Gm}lived[/tab]",
             TabMarkup.serialize(doc)
         )
+    }
+
+    @Test
+    fun blankLineBetweenLyricLinesIsKeptAsAGap() {
+        val doc = TabMarkup.parse("[tab]{ch:Bb}Even if the {ch:F}sun refused to shine\n\n\nEven if we {ch:Gm}lived[/tab]")
+        assertEquals(
+            "[tab]{ch:Bb}Even if the {ch:F}sun refused to shine[/tab]\n\n[tab]Even if we {ch:Gm}lived[/tab]",
+            TabMarkup.serialize(doc)
+        )
+    }
+
+    @Test
+    fun versesSeparatedByBlankLinesSurviveEditing() {
+        // from issue #181: a hymn without [Verse] headings, whose verses are only separated by a blank line
+        val content = "Words by someone\r\n\r\n[tab]{ch:A}Rock of Ages,[/tab]\r\n[tab]let me {ch:E}hide[/tab]\r\n\r\n[tab]{ch:A}Not the labors[/tab]\r\n\r\nOutro"
+        val serialized = TabMarkup.serialize(TabMarkup.parse(content))
+        assertEquals(
+            "Words by someone\n\n[tab]{ch:A}Rock of Ages,[/tab]\n[tab]let me {ch:E}hide[/tab]\n\n[tab]{ch:A}Not the labors[/tab]\n\nOutro",
+            serialized
+        )
+        assertRoundTripRendersSame(content)
+    }
+
+    @Test
+    fun blankLinesAtTheStartAndEndAreDropped() {
+        assertEquals("[tab]a[/tab]", TabMarkup.serialize(TabMarkup.parse("\n\n[tab]a[/tab]\n\n")))
+        val doc = TabDocument(listOf(EditorBlock(true, listOf(ChordLine(""), ChordLine("a"), ChordLine("")))))
+        assertEquals("[tab]a[/tab]", TabMarkup.serialize(doc))
     }
 
     @Test

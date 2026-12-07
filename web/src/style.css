@@ -992,6 +992,11 @@ button[aria-pressed='true'] {
   margin-top: 0.75em;
 }
 
+/* A blank line in the content before this block: a new verse, in songs without [Verse] headings. */
+.block + .block.space-before {
+  margin-top: 2em;
+}
+
 /* Lines with chords get room above every row (including wrapped rows) for the chords. */
 .lyric-line.has-chords {
   line-height: 2.8;

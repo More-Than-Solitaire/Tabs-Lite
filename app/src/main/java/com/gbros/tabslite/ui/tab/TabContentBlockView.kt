@@ -78,7 +78,7 @@ fun TabContentBlockView(
     val selectedChordFontFamily = remember(fontStyle) { if (fontStyle == FontStyle.Mono) Font(R.font.roboto_mono_bold).toFontFamily() else null }
 
     Column(modifier = modifier) {
-        val spacerSize = if (block.tab) 4.dp else 24.dp
+        val spacerSize = if (block.tab && !block.spaceBefore) 4.dp else 24.dp
         Spacer(modifier = Modifier.height(spacerSize))
 
         ChordAnnotatedText(
@@ -150,7 +150,7 @@ private fun MonospaceBlockView(
         }
 
         Column {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (block.spaceBefore) 24.dp else 8.dp))
 
             Box(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 ChordAnnotatedText(
