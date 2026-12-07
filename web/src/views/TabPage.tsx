@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { artistUrl } from '../data/songs';
-import { fetchTab, type Tab } from '../data/tabs';
+import { fetchTab, OfflineError, type Tab } from '../data/tabs';
 import { normalizeTranspose, transposeContent } from '../model/chord';
 import { pageTurnerAction } from '../model/pageTurner';
 import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist } from '../model/playlists';
@@ -20,7 +20,12 @@ import { ChordDialog } from './components/ChordDialog';
 import { TabContentBlocks } from './components/TabContentBlocks';
 import { createTabUrl } from './CreateTabPage';
 
-type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error'; message: string } | { kind: 'loaded'; tab: Tab };
+type State =
+  | { kind: 'loading' }
+  | { kind: 'notFound' }
+  | { kind: 'offline' }
+  | { kind: 'error'; message: string }
+  | { kind: 'loaded'; tab: Tab };
 
 /** Where the tab was opened from, when it's part of a playlist (?playlist=<id>&i=<index>). */
 export interface PlaylistContext {
@@ -36,7 +41,7 @@ export function TabPage({ tabId, context }: { tabId: string; context?: PlaylistC
     setState({ kind: 'loading' });
     fetchTab(tabId)
       .then((tab) => !cancelled && setState(tab ? { kind: 'loaded', tab } : { kind: 'notFound' }))
-      .catch((e: unknown) => !cancelled && setState({ kind: 'error', message: String(e) }));
+      .catch((e: unknown) => !cancelled && setState(e instanceof OfflineError ? { kind: 'offline' } : { kind: 'error', message: String(e) }));
     return () => {
       cancelled = true;
     };
@@ -51,6 +56,13 @@ export function TabPage({ tabId, context }: { tabId: string; context?: PlaylistC
       return <p class="status">Loading…</p>;
     case 'notFound':
       return <p class="status">This tab couldn't be found.</p>;
+    case 'offline':
+      return (
+        <p class="status">
+          This tab isn't saved on this device yet. Connect to the internet to open it. Tabs in your favorites and playlists are saved
+          automatically.
+        </p>
+      );
     case 'error':
       return <p class="status error">Couldn't load this tab: {state.message}</p>;
     case 'loaded':

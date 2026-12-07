@@ -2,6 +2,7 @@ import { collection, getDocs, limit, query, where, type DocumentData } from 'fir
 import { db } from '../firebase';
 import { enharmonic } from '../model/chord';
 import type { ChordShape } from '../model/chordDiagram';
+import { getSavedChordShapes, saveChordShapes } from '../store/offline';
 
 export type Instrument = 'guitar' | 'ukulele';
 
@@ -13,15 +14,24 @@ const TUNINGS: Record<Instrument, string> = {
 
 const cache = new Map<string, Promise<ChordShape[]>>();
 
-/** Shapes for a chord, trying the other spelling (A#m ↔ Bbm) if the first has none. */
+export const chordKey = (chord: string, instrument: Instrument) => `${instrument}:${chord}`;
+
+/**
+ * Shapes for a chord, trying the other spelling (A#m ↔ Bbm) if the first has none. Shapes are saved
+ * on this device so chord diagrams work offline.
+ */
 export function fetchChordShapes(chord: string, instrument: Instrument): Promise<ChordShape[]> {
-  const key = `${instrument}:${chord}`;
+  const key = chordKey(chord, instrument);
   let result = cache.get(key);
   if (!result) {
     result = (async () => {
-      const shapes = await queryShapes(chord, instrument);
+      const saved = await getSavedChordShapes(key);
+      if (saved) return saved;
+      let shapes = await queryShapes(chord, instrument);
       const other = enharmonic(chord);
-      return shapes.length || !other ? shapes : queryShapes(other, instrument);
+      if (!shapes.length && other) shapes = await queryShapes(other, instrument);
+      await saveChordShapes(key, shapes);
+      return shapes;
     })();
     result.catch(() => cache.delete(key)); // don't cache failures
     cache.set(key, result);

@@ -1507,3 +1507,13 @@ fieldset.card legend {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+/* Offline */
+.offline-banner {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0.5rem 1rem;
+  background: var(--secondary-container, var(--surface));
+  color: var(--on-secondary-container, var(--fg));
+  font-size: 0.9rem;
+}
