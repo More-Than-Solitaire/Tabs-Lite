@@ -9,7 +9,7 @@
     },
     "sentry": {
       "type": "http",
-      "url": "https://mcp.sentry.dev/mcp/more-than-solitaire/android"
+      "url": "https://mcp.sentry.dev/mcp/more-than-solitaire"
     }
   }
 }
