@@ -5,16 +5,23 @@ import androidx.lifecycle.Observer
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.ui.search.SongVersionUiState
+import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.view.homescreen.IHomeViewState
 import com.gbros.tabslite.view.playlists.IPlaylistViewState
 import com.gbros.tabslite.view.searchresultsonglist.ISearchViewState
 import com.gbros.tabslite.view.songlist.ISongListViewState
 import com.gbros.tabslite.view.songlist.SortBy
+import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
 import com.gbros.tabslite.view.tabview.ITabViewState
 import com.gbros.tabslite.viewmodel.HomeViewModel
 import com.gbros.tabslite.viewmodel.PlaylistViewModel
 import com.gbros.tabslite.viewmodel.SearchViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 /**
  * A screen the test has opened. While open, it observes all of its view state, like the composable
@@ -24,12 +31,20 @@ abstract class OpenScreen {
     /**
      * The view state objects whose `LiveData` this screen shows, with the interface that defines it
      */
-    protected abstract val viewStates: List<Pair<Any, Class<*>>>
+    protected open val viewStates: List<Pair<Any, Class<*>>> = emptyList()
+
+    /**
+     * The state this screen collects, for screens whose view model exposes a `StateFlow`
+     */
+    protected open val stateFlows: List<StateFlow<*>> = emptyList()
+
+    private val collectors = mutableListOf<Job>()
 
     private val observed = mutableListOf<LiveData<*>>()
     private val observer = Observer<Any?> { }
 
-    internal fun startObserving() {
+    internal fun startObserving(scope: CoroutineScope) {
+        stateFlows.forEach { flow -> collectors.add(scope.launch { flow.collect { } }) }
         for ((viewState, viewStateInterface) in viewStates) {
             viewStateInterface.methods
                 .filter { it.parameterCount == 0 && LiveData::class.java.isAssignableFrom(it.returnType) }
@@ -43,6 +58,8 @@ abstract class OpenScreen {
     }
 
     internal fun stopObserving() {
+        collectors.forEach { it.cancel() }
+        collectors.clear()
         @Suppress("UNCHECKED_CAST")
         observed.forEach { (it as LiveData<Any?>).removeObserver(observer) }
         observed.clear()
@@ -122,6 +139,28 @@ class TestSearchScreen internal constructor(
      * Scroll to the bottom of the results, loading the next page
      */
     fun scrollToEnd() = viewModel.onMoreSearchResultsNeeded()
+}
+
+/**
+ * Every version of one song
+ */
+class TestSongVersionScreen internal constructor(
+    private val viewModel: SongVersionViewModel,
+) : OpenScreen() {
+
+    /**
+     * What the screen shows
+     */
+    val state: StateFlow<SongVersionUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    override val viewStates: List<Pair<Any, Class<*>>> = listOf(viewModel.tabSearchBarViewModel to ITabSearchBarViewState::class.java)
+
+    /**
+     * The query in the search bar at the top
+     */
+    val searchBarQuery: LiveData<String> = viewModel.tabSearchBarViewModel.query
 }
 
 /**

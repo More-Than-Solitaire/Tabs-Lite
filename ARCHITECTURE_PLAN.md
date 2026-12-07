@@ -75,12 +75,17 @@ class AppContainer(context: Context) {
 }
 ```
 
-ViewModels are created with the lifecycle library's `viewModelFactory` and read nav args from
-`SavedStateHandle`, so there are no factory interfaces:
+ViewModels are created with the lifecycle library's `viewModel { }` initializer, so there are no
+factory interfaces. The destination reads its typed route and passes the plain values, which keeps
+the ViewModel easy to build in tests (`SongVersionScreen.kt` is the template):
 
 ```kotlin
-val vm: SongVersionViewModel = viewModel {
-    SongVersionViewModel(createSavedStateHandle(), app().tabs)
+composable<SongVersionRoute> { entry ->
+    val songId = entry.toRoute<SongVersionRoute>().songId
+    val app = LocalContext.current.appContainer
+    val viewModel = viewModel { SongVersionViewModel(songId, app.tabs) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    SongVersionScreen(state, ...)
 }
 ```
 
@@ -103,9 +108,7 @@ data class SongVersionUiState(
     val versions: List<Tab> = emptyList(),
 )
 
-class SongVersionViewModel(saved: SavedStateHandle, private val tabs: TabRepository) : ViewModel() {
-    private val songId = saved.toRoute<SongVersionRoute>().songId
-
+class SongVersionViewModel(private val songId: String, private val tabs: TabRepository) : ViewModel() {
     val state = tabs.observeVersions(songId)
         .map { versions -> SongVersionUiState(versions.firstOrNull()?.songName.orEmpty(), versions.sortedByDescending { it.votes }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongVersionUiState())
@@ -247,7 +250,9 @@ and new styles coexist for a while; that's fine.
 5. **Screens, smallest first**, each in one PR: move to `ui/<feature>/`, `StateFlow` +
    `XxxUiState`, `viewModelScope`, type-safe route, delete its `I*ViewState`. Suggested order:
    SongVersion (sets the template), Playlist, SharedPlaylist, Search, Account, Create*, Home,
-   Tuner, Tab.
+   Tuner, Tab. SongVersion is done (`ui/search/`); its `TestSongVersionScreen` shows how a
+   `StateFlow` screen is opened in tests. The shared search bar (`TabSearchBarViewModel`) moves with
+   Search.
 6. **Clean up.** Remove Hilt (plugin, KSP, dependencies), `LiveDataExtensions.kt`, the LiveData
    libraries, `lifecycle-extensions`, and the unused `navigation-fragment`/`navigation-ui`
    artifacts. Update the Architecture section of `CLAUDE.md`.

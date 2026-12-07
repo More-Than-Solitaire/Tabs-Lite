@@ -81,7 +81,7 @@ class SearchViewModel
     val tabSearchBarViewModel = TabSearchBarViewModel(
         initialQuery = query,
         tabs = tabs,
-        ioDispatcher = ioDispatcher
+        scope = viewModelScope,
     )
 
     //#endregion
