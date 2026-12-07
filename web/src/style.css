@@ -783,6 +783,123 @@ button[aria-pressed='true'] {
   width: 6rem;
 }
 
+/* Chord diagrams above the toolbar. Unpinned, the wrapper disappears from layout so the toolbar
+   sticks on its own; pinned, the wrapper sticks and carries the diagrams and the toolbar with it. */
+.tab-controls {
+  display: contents;
+}
+
+.tab-controls.pinned {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0.5rem -1rem 0;
+  padding: 0 1rem;
+  background: var(--bg);
+}
+
+.tab-controls.pinned .toolbar {
+  position: static;
+}
+
+/* The pinned wrapper sticks at the very top, so the diagrams get their spacing from padding. */
+.tab-controls.pinned .chord-strip {
+  margin-top: 0;
+  padding-top: 0.5rem;
+}
+
+.chord-strip + .toolbar {
+  margin-top: 0.25rem;
+}
+
+.chord-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin-top: 1rem;
+}
+
+.chord-strip-list {
+  flex: 1;
+  display: flex;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0.25rem;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.chord-strip-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.25rem 0.4rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--fg);
+}
+
+.chord-strip-item:hover {
+  background: var(--secondary-container);
+}
+
+.chord-strip-name {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--chord);
+  white-space: nowrap;
+}
+
+.chord-strip .chord-diagram,
+.chord-strip-missing {
+  width: auto;
+  height: 5rem;
+}
+
+.chord-strip .piano {
+  width: auto;
+  height: 3.5rem;
+}
+
+.chord-strip-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.5rem;
+  color: var(--muted);
+}
+
+.pin-button {
+  flex: none;
+  display: flex;
+  padding: 0.4rem;
+  color: var(--muted);
+}
+
+.pin-button[aria-pressed='true'] {
+  background: none;
+  border: none;
+  color: var(--chord);
+}
+
+.pin-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+
+.pin-icon.filled {
+  fill: currentColor;
+}
+
 /* Phones: keep the sticky toolbar short so it doesn't eat the screen. */
 @media (max-width: 600px) {
   .toolbar {
@@ -803,22 +920,23 @@ button[aria-pressed='true'] {
     width: 4.5rem;
   }
 
+  .chord-strip {
+    margin-top: 0.5rem;
+  }
+
+  .chord-strip .chord-diagram,
+  .chord-strip-missing {
+    height: 3.75rem;
+  }
+
+  .chord-strip .piano {
+    height: 2.75rem;
+  }
+
   .toolbar .print,
   .toolbar .wide-only {
     display: none;
   }
-
-  .chords-bar.pinned {
-    top: 2.7rem;
-  }
-}
-
-.chords-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  margin-top: 0.75rem;
-  font-family: var(--mono);
 }
 
 /* Tab content */
@@ -996,12 +1114,21 @@ button[aria-pressed='true'] {
 
 @media print {
   .toolbar,
-  .chords-bar,
+  .pin-button,
   .tab-actions,
   .playlist-nav,
   .site-header,
   .app-banner {
     display: none;
+  }
+
+  .tab-controls.pinned {
+    position: static;
+  }
+
+  .chord-strip-list {
+    flex-wrap: wrap;
+    overflow: visible;
   }
 
   :root {
@@ -1258,14 +1385,6 @@ select {
 
 .playlist-nav > :first-child {
   justify-self: start;
-}
-
-.chords-bar.pinned {
-  position: sticky;
-  top: 3.1rem;
-  z-index: 1;
-  padding: 0.35rem 0;
-  background: var(--bg);
 }
 
 /* Modern font: proportional lyrics, but tablature keeps its columns */
