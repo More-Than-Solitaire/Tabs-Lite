@@ -96,17 +96,15 @@ export function SettingsPage() {
             Source code
           </a>{' '}
           ·{' '}
-          <a href="https://tabslite.com/Privacy" target="_blank" rel="noopener noreferrer">
-            Privacy policy
-          </a>{' '}
+          <a href="/Privacy">Privacy policy</a>{' '}
           ·{' '}
           <a href="https://play.google.com/store/apps/details?id=com.gbros.tabslite" target="_blank" rel="noopener noreferrer">
             Android app
           </a>{' '}
           ·{' '}
-          <a href="https://tabslite.com/Acknowledgements" target="_blank" rel="noopener noreferrer">
-            Acknowledgements
-          </a>
+          <a href="/Acknowledgements">Acknowledgements</a>{' '}
+          ·{' '}
+          <a href="/delete-account/">Delete your account</a>
         </p>
       </fieldset>
     </section>
