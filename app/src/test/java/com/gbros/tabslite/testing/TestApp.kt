@@ -175,6 +175,19 @@ class TestApp : TestRule {
         settle()
     }
 
+    /**
+     * The system lets the app use the network again, but the server can't be reached for a little
+     * longer (as when Firestore is still reconnecting). Runs [whileUnreachableMs] of the app's work
+     * before the server answers again.
+     */
+    fun reconnectBeforeTheServerIsReachable(whileUnreachableMs: Long) {
+        playlists.onNetworkStateChanged(PlaylistRepository.NetworkState.Available)
+        dispatcher.scheduler.advanceTimeBy(whileUnreachableMs)
+        dispatcher.scheduler.runCurrent()
+        backend.failure = null
+        settle()
+    }
+
     //#endregion
 
     //#region screens

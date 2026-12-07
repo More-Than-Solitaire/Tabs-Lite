@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Favorites, Popular and the user's playlists: their entries and order, backups, sharing, and
@@ -151,8 +152,42 @@ class PlaylistRepository(
      * to the foreground
      */
     fun retryMissingTabDownloads() {
+        automaticRetries.set(0)
+        retryFailedDownloads()
+    }
+
+    private fun retryFailedDownloads() {
         downloads.update { it.copy(failed = emptySet(), waitingForInternet = false) }
         downloadRetries.update { it + 1 }
+    }
+
+    /**
+     * How many automatic retries there have been since downloads last worked or were retried for a reason
+     */
+    private val automaticRetries = AtomicInteger(0)
+    private val automaticRetryScheduled = AtomicBoolean(false)
+
+    /**
+     * After a download fails for lack of internet while the system says the device is connected,
+     * try again a few times, waiting longer each time. That happens right after the network comes
+     * back, while Firestore is still reconnecting, and on phones that cut off apps in the background
+     * without telling them. Otherwise a network change or the app coming to the foreground retries.
+     */
+    private fun scheduleAutomaticRetry() {
+        if (networkState.value != NetworkState.Available) return
+        val attempt = automaticRetries.get()
+        if (attempt >= AUTOMATIC_RETRY_DELAYS_MS.size) return
+        if (!automaticRetryScheduled.compareAndSet(false, true)) return
+
+        scope.launch {
+            delay(AUTOMATIC_RETRY_DELAYS_MS[attempt])
+            automaticRetries.incrementAndGet()
+            automaticRetryScheduled.set(false)
+            if (networkState.value == NetworkState.Available && downloads.value.waitingForInternet) {
+                Log.i(TAG, "Retrying the playlist tab downloads that failed for lack of internet (attempt ${attempt + 1})")
+                retryFailedDownloads()
+            }
+        }
     }
 
     /**
@@ -215,6 +250,11 @@ class PlaylistRepository(
                     unavailable = state.unavailable + unavailable,
                     waitingForInternet = waitingForInternet ?: state.waitingForInternet,
                 )
+            }
+            when (waitingForInternet) {
+                true -> scheduleAutomaticRetry()
+                false -> automaticRetries.set(0)
+                null -> {}
             }
         }
     }
@@ -579,5 +619,11 @@ class PlaylistRepository(
          * the rest
          */
         private const val ADDING_ENTRIES_PROGRESS = 0.4f
+
+        /**
+         * How long to wait before each automatic retry of downloads that failed for lack of internet
+         * while the device was connected (see [scheduleAutomaticRetry])
+         */
+        private val AUTOMATIC_RETRY_DELAYS_MS = listOf(2_000L, 4_000L, 8_000L, 16_000L, 32_000L, 60_000L)
     }
 }

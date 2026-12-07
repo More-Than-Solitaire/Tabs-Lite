@@ -76,6 +76,22 @@ class PlaylistImportTest {
     }
 
     @Test
+    fun theImportCarriesOnWhenTheServerTakesAMomentToBeReachableAfterTheNetworkIsBack() = app.scenario {
+        val backup = backupOf("Gig", "Creep", "Wonderwall")
+        val home = newHome()
+
+        blockNetwork()
+        home.importPlaylists(backup)
+        assertImporting(home)
+
+        // the first download after the network is back fails, with nothing else to trigger a retry
+        reconnectBeforeTheServerIsReachable(whileUnreachableMs = 1_000)
+
+        assertEquals(R.string.message_playlist_import_success, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(setOf("Creep", "Wonderwall"), songsIn("Gig").toSet())
+    }
+
+    @Test
     fun theImportCarriesOnWhenTheUserComesBackEvenIfTheSystemDidntSayTheNetworkWasBlocked() = app.scenario {
         val backup = backupOf("Gig", "Creep", "Wonderwall")
         val home = newHome()
