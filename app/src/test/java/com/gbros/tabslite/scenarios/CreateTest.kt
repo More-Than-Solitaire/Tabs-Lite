@@ -68,11 +68,26 @@ class CreateTest {
 
     @Test
     fun aTabCanStartFromAnotherVersion() = app.scenario {
-        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Intro]\n{ch:Em7} {ch:G}", capo = 2)
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Intro]\n{ch:Em7} {ch:G}", capo = 2, versionDescription = "Played with a capo on 2")
 
         val screen = newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId)
 
         assertEquals("[Intro]\n{ch:Em7} {ch:G}", screen.content)
         assertEquals(2, screen.state.shown().capo)
+        assertEquals("Played with a capo on 2", screen.description)
+    }
+
+    @Test
+    fun aSubmittedTabShowsItsDescription() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.versionDescriptionUpdated("Recorded in 1995. This version leaves out the cello part.")
+
+        screen.submitTab()
+        val createdTabId = screen.state.shown().createdTabId!!
+
+        assertEquals("Recorded in 1995. This version leaves out the cello part.", newTabScreen(createdTabId).state.shown().tab?.versionDescription)
     }
 }

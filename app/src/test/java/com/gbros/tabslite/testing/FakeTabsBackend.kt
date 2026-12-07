@@ -90,6 +90,7 @@ class FakeTabsBackend : TabsBackend {
         tonalityName: String = "",
         type: String = "Chords",
         status: String = "approved",
+        versionDescription: String = "",
     ): Tab {
         val artistId = artists.entries.firstOrNull { it.value == artistName }?.key
             ?: "7567-${nextId++}".also { artists[it] = artistName }
@@ -113,6 +114,7 @@ class FakeTabsBackend : TabsBackend {
             tuning = tuning,
             capo = capo,
             content = content,
+            versionDescription = versionDescription,
         )
         tabs[tab.tabId] = tab
         return tab

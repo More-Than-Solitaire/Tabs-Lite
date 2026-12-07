@@ -306,6 +306,11 @@ class TestCreateTabScreen internal constructor(
     val content: String get() = viewModel.content.text
 
     /**
+     * The text in the Description field
+     */
+    val description: String get() = viewModel.versionDescription
+
+    /**
      * Type [text] into the text editor, replacing what's there
      */
     fun typeContent(text: String) = viewModel.contentUpdated(TextFieldValue(text))

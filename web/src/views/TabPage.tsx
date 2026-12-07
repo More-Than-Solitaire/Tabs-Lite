@@ -23,6 +23,7 @@ import {
 import { ChordDialog } from './components/ChordDialog';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
+import { TabDescription } from './components/TabDescription';
 import { createTabUrl } from './CreateTabPage';
 
 type State =
@@ -179,7 +180,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
           )}
         </p>
         <p class="details">{details.join(' · ')}</p>
-        {tab.versionDescription && <p class="description">{tab.versionDescription}</p>}
+        <TabDescription key={tab.id} text={tab.versionDescription} />
       </header>
 
       <div class="tab-actions">

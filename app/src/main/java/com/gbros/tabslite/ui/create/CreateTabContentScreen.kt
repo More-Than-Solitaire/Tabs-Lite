@@ -198,7 +198,9 @@ fun CreateTabContentScreen(
                             value = versionDescription,
                             onValueChange = actions::versionDescriptionUpdated,
                             label = { Text(stringResource(id = R.string.label_create_tab_version_description)) },
+                            supportingText = { Text(stringResource(id = R.string.hint_create_tab_version_description)) },
                             singleLine = false,
+                            minLines = 2,
                             modifier = Modifier.fillMaxWidth()
                         )
 
