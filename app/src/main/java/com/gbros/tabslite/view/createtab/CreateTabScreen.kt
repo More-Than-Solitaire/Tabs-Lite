@@ -32,17 +32,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.appContainer
-import com.gbros.tabslite.data.TabRepository
-import com.gbros.tabslite.utilities.BackendConnection
-import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
-import com.gbros.tabslite.view.tabsearchbar.TabsSearchBar
-import com.gbros.tabslite.viewmodel.TabSearchBarViewModel
+import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
+import com.gbros.tabslite.ui.search.TabsSearchBar
+import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 
 const val CREATE_TAB_ROUTE = "createtab"
 
@@ -61,7 +59,8 @@ fun NavGraphBuilder.createTabScreen(
 
         CreateTabScreen(
             navigateBack = onNavigateBack,
-            searchBarViewState = viewModel,
+            searchBarQuery = viewModel.query,
+            searchBarSuggestions = viewModel.suggestions.collectAsStateWithLifecycle().value,
             onQueryChange = viewModel::onQueryChange,
             onNavigateToSongSelection = onNavigateToSongSelection
         )
@@ -72,7 +71,8 @@ fun NavGraphBuilder.createTabScreen(
 @Composable
 fun CreateTabScreen(
     navigateBack: () -> Unit,
-    searchBarViewState: ITabSearchBarViewState,
+    searchBarQuery: String,
+    searchBarSuggestions: SearchSuggestionsUiState,
     onQueryChange: (newQuery: String) -> Unit,
     onNavigateToSongSelection: (query: String) -> Unit
 ) {
@@ -110,7 +110,8 @@ fun CreateTabScreen(
                 Spacer(Modifier.height(16.dp))
                 TabsSearchBar(
                     leadingIcon = {},
-                    viewState = searchBarViewState,
+                    query = searchBarQuery,
+                    suggestions = searchBarSuggestions,
                     onQueryChange = onQueryChange,
                     onSearch = onNavigateToSongSelection
                 )
@@ -183,7 +184,8 @@ fun CreateTabScreenPreview() {
     AppTheme {
         CreateTabScreen(
             navigateBack = {},
-            searchBarViewState = TabSearchBarViewModel(tabs = TabRepository(AppDatabase.getInstance(LocalContext.current).dataAccess(), BackendConnection), scope = rememberCoroutineScope()),
+            searchBarQuery = "",
+            searchBarSuggestions = SearchSuggestionsUiState(),
             onQueryChange = {},
             onNavigateToSongSelection = {}
         )

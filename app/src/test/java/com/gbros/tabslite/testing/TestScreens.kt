@@ -8,16 +8,17 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.playlist.PlaylistUiState
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
+import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
+import com.gbros.tabslite.ui.search.SearchUiState
+import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.search.SongVersionUiState
 import com.gbros.tabslite.ui.search.SongVersionViewModel
+import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 import com.gbros.tabslite.view.homescreen.IHomeViewState
-import com.gbros.tabslite.view.searchresultsonglist.ISearchViewState
 import com.gbros.tabslite.view.songlist.ISongListViewState
 import com.gbros.tabslite.view.songlist.SortBy
-import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
 import com.gbros.tabslite.view.tabview.ITabViewState
 import com.gbros.tabslite.viewmodel.HomeViewModel
-import com.gbros.tabslite.viewmodel.SearchViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -143,13 +144,40 @@ class TestPlaylistScreen internal constructor(
 }
 
 /**
- * Search results for a query. Its view state is [ISearchViewState].
+ * The search bar at the top of a screen
+ */
+class TestSearchBar internal constructor(private val searchBar: TabSearchBarViewModel) {
+    /**
+     * What's typed in the search bar
+     */
+    val query: String get() = searchBar.query
+
+    /**
+     * The songs and searches it suggests for [query]
+     */
+    val suggestions: StateFlow<SearchSuggestionsUiState> = searchBar.suggestions
+
+    /**
+     * Type [text] into the search bar, replacing what's there
+     */
+    fun type(text: String) = searchBar.onQueryChange(text)
+}
+
+/**
+ * Search results for a query
  */
 class TestSearchScreen internal constructor(
     private val viewModel: SearchViewModel,
-) : OpenScreen(), ISearchViewState by viewModel {
+) : OpenScreen() {
 
-    override val viewStates: List<Pair<Any, Class<*>>> = listOf(viewModel to ISearchViewState::class.java)
+    /**
+     * What the screen shows
+     */
+    val state: StateFlow<SearchUiState> = viewModel.state
+
+    val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
 
     /**
      * Scroll to the bottom of the results, loading the next page
@@ -174,14 +202,9 @@ class TestSongVersionScreen internal constructor(
      */
     val state: StateFlow<SongVersionUiState> = viewModel.state
 
-    override val stateFlows: List<StateFlow<*>> = listOf(state)
+    val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
 
-    override val viewStates: List<Pair<Any, Class<*>>> = listOf(viewModel.tabSearchBarViewModel to ITabSearchBarViewState::class.java)
-
-    /**
-     * The query in the search bar at the top
-     */
-    val searchBarQuery: LiveData<String> = viewModel.tabSearchBarViewModel.query
+    override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
 
     /**
      * Tap the tab for [type], showing the versions of that type

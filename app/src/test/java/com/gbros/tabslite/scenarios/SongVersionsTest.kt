@@ -29,6 +29,6 @@ class SongVersionsTest {
     fun theSearchBarShowsTheSongName() = app.scenario {
         val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
 
-        assertEquals("Creep", newSongVersions(tab.songId).searchBarQuery.shown())
+        assertEquals("Creep", newSongVersions(tab.songId).searchBar.query)
     }
 }

@@ -22,8 +22,8 @@ class SearchByTypeTest {
 
         val search = newSearch("Wonderwall")
 
-        assertEquals(setOf(TabType.Chords), search.selectedTypes.shown())
-        val results = search.results.shown()!!
+        assertEquals(setOf(TabType.Chords), search.state.shown().selectedTypes)
+        val results = search.state.shown().results
         assertEquals(listOf("Oasis"), results.map { it.song.artistName })
         assertEquals(mapOf(TabType.Chords to 1), results.single().typeCounts)
     }
@@ -38,8 +38,8 @@ class SearchByTypeTest {
         val search = newSearch("Wonderwall")
         search.tapTypeChip(TabType.Tabs)
 
-        assertEquals(setOf(TabType.Chords, TabType.Tabs), search.selectedTypes.shown())
-        val results = search.results.shown()!!
+        assertEquals(setOf(TabType.Chords, TabType.Tabs), search.state.shown().selectedTypes)
+        val results = search.state.shown().results
         assertEquals(listOf("Oasis", "Paul Anka"), results.map { it.song.artistName })
         assertEquals(mapOf(TabType.Chords to 2, TabType.Tabs to 1), results[0].typeCounts)
         assertEquals(mapOf(TabType.Tabs to 1), results[1].typeCounts)
@@ -54,7 +54,7 @@ class SearchByTypeTest {
         search.tapTypeChip(TabType.Bass)
         search.tapTypeChip(TabType.Chords)
 
-        assertEquals(mapOf(TabType.Bass to 1), search.results.shown()!!.single().typeCounts)
+        assertEquals(mapOf(TabType.Bass to 1), search.state.shown().results.single().typeCounts)
     }
 
     @Test
@@ -64,8 +64,8 @@ class SearchByTypeTest {
         val search = newSearch("Creep")
         search.tapTypeChip(TabType.Chords)
 
-        assertEquals(setOf(TabType.Chords), search.selectedTypes.shown())
-        assertEquals(1, search.results.shown()!!.size)
+        assertEquals(setOf(TabType.Chords), search.state.shown().selectedTypes)
+        assertEquals(1, search.state.shown().results.size)
     }
 
     @Test
@@ -75,7 +75,7 @@ class SearchByTypeTest {
             tapTypeChip(TabType.Chords)
         }
 
-        assertEquals(setOf(TabType.Ukulele), newSearch("something else").selectedTypes.shown())
+        assertEquals(setOf(TabType.Ukulele), newSearch("something else").state.shown().selectedTypes)
     }
 
     @Test

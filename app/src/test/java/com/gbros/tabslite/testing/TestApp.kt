@@ -21,7 +21,7 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.viewmodel.HomeViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
-import com.gbros.tabslite.viewmodel.SearchViewModel
+import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -163,7 +163,6 @@ class TestApp : TestRule {
                 letUserChooseTypes = true,
                 tabs = tabs,
                 settings = SettingsRepository(dataAccess),
-                ioDispatcher = dispatcher,
             )
         )
         return TestSearchScreen(viewModel).also(::open)

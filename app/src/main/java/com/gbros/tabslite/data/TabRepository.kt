@@ -1,8 +1,6 @@
 package com.gbros.tabslite.data
 
 import android.util.Log
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.map
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.servertypes.SongRequestType
@@ -14,6 +12,7 @@ import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * Tabs, songs, search and chord shapes: what's stored, and fetching what isn't. Everything fetched
@@ -174,12 +173,12 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
     /**
      * Up to 7 downloaded songs matching [query], with the playlist entry each is in, if any
      */
-    fun tabSuggestions(query: String): LiveData<List<TabSuggestion>> = dataAccess.findMatchingSongs(query)
+    fun tabSuggestions(query: String): Flow<List<TabSuggestion>> = dataAccess.findMatchingSongs(query)
 
     /**
      * The stored search suggestions for [query]. Fetch them with [refreshSearchSuggestions].
      */
-    fun searchSuggestions(query: String): LiveData<List<String>> =
+    fun searchSuggestions(query: String): Flow<List<String>> =
         dataAccess.getRawSearchSuggestions(suggestionKey(query)).map { stored -> matchingSuggestions(stored?.suggestedSearches, query) }
 
     /**
