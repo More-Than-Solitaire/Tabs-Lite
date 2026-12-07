@@ -55,7 +55,12 @@ fun TabSummary(
     author: String,
     version: Int,
     songVersions: List<Tab>,
-    onNavigateToTabById: (String) -> Unit) {
+    onNavigateToTabById: (String) -> Unit,
+    /**
+     * Shown under the version dropdown, as wide as it (the simplify chords button), or null for nothing
+     */
+    belowVersions: (@Composable (Modifier) -> Unit)? = null,
+) {
     var versionDropdownExpanded by remember { mutableStateOf(false) }
 
     Column(
@@ -95,49 +100,52 @@ fun TabSummary(
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
-            // versions dropdown to switch versions of this song
-            ExposedDropdownMenuBox(
-                expanded = versionDropdownExpanded,
-                onExpandedChange = { versionDropdownExpanded = !versionDropdownExpanded },
-                modifier = Modifier
-                    .width(200.dp)
-                    .padding(start = 8.dp)
-            ) {
-                TextField(
-                    value = "Version $version",
-                    onValueChange = {},
-                    readOnly = true,
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionDropdownExpanded) },
-                    colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
-                )
-                ExposedDropdownMenu(
+            Column(modifier = Modifier
+                .width(200.dp)
+                .padding(start = 8.dp)) {
+                // versions dropdown to switch versions of this song
+                ExposedDropdownMenuBox(
                     expanded = versionDropdownExpanded,
-                    onDismissRequest = { versionDropdownExpanded = false }
+                    onExpandedChange = { versionDropdownExpanded = !versionDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    songVersions.forEach { selectionOption ->
-                        DropdownMenuItem(
-                            text = {
-                                Row (
-                                    modifier = Modifier.height(24.dp)
-                                ) {
-                                    Text(stringResource(R.string.tab_version_number, selectionOption.version))
-                                    if (selectionOption.votes > 0) {
-                                        Spacer(Modifier.weight(1f))
-                                        val numStars = String.format(LocalConfiguration.current.locales[0], "%.1f", selectionOption.rating)
-                                        Text(numStars, modifier = Modifier.padding(horizontal = 4.dp))
-                                        ProportionallyFilledStar(fillPercentage = (selectionOption.rating / 5.0).toFloat().coerceIn(0f, 1f), modifier = Modifier.width(18.dp))
-                                        Text("(${roundToThousands(selectionOption.votes)})", modifier = Modifier.padding(start = 4.dp))
+                    TextField(
+                        value = "Version $version",
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionDropdownExpanded) },
+                        colors = ExposedDropdownMenuDefaults.textFieldColors(),
+                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = versionDropdownExpanded,
+                        onDismissRequest = { versionDropdownExpanded = false }
+                    ) {
+                        songVersions.forEach { selectionOption ->
+                            DropdownMenuItem(
+                                text = {
+                                    Row (
+                                        modifier = Modifier.height(24.dp)
+                                    ) {
+                                        Text(stringResource(R.string.tab_version_number, selectionOption.version))
+                                        if (selectionOption.votes > 0) {
+                                            Spacer(Modifier.weight(1f))
+                                            val numStars = String.format(LocalConfiguration.current.locales[0], "%.1f", selectionOption.rating)
+                                            Text(numStars, modifier = Modifier.padding(horizontal = 4.dp))
+                                            ProportionallyFilledStar(fillPercentage = (selectionOption.rating / 5.0).toFloat().coerceIn(0f, 1f), modifier = Modifier.width(18.dp))
+                                            Text("(${roundToThousands(selectionOption.votes)})", modifier = Modifier.padding(start = 4.dp))
+                                        }
                                     }
+                                },
+                                onClick = {
+                                    onNavigateToTabById(selectionOption.tabId)
+                                    versionDropdownExpanded = false
                                 }
-                            },
-                            onClick = {
-                                onNavigateToTabById(selectionOption.tabId)
-                                versionDropdownExpanded = false
-                            }
-                        )
+                            )
+                        }
                     }
                 }
+                belowVersions?.invoke(Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
 

@@ -244,9 +244,8 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
             </button>
           </div>
           {parsed.chords.length > 0 || simplify ? (
-            <button type="button" title="Simplify chords" onClick={() => setSimplifying(true)}>
-              <span class="wide-only">Chords: </span>
-              {simplifyLabel(prefs, isPlus)}
+            <button type="button" title="Simplify chords" aria-pressed={simplify !== null} onClick={() => setSimplifying(true)}>
+              {simplifyLabel(prefs, isPlus, simplify !== null)}
             </button>
           ) : null}
           <button

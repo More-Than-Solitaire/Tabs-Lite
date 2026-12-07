@@ -164,6 +164,11 @@ data class SimplifyChordsUiState(
      * The chords the checkboxes show: the level's chords with the user's changes on top
      */
     val customProfile: ChordProfile get() = customization.applyTo(ChordProfile.forLevel(level))
+
+    /**
+     * Whether chords are shown other than as written
+     */
+    val active: Boolean get() = ChordProfile.effective(level, customization.takeIf { customize && isPlus }) != null
 }
 
 /**

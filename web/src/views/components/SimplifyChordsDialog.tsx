@@ -14,9 +14,16 @@ import type { Preferences } from '../../store/settings';
 import { Modal } from './Modal';
 import { ProBadge } from './ProBadge';
 
-/** The label for the button that opens this dialog, e.g. "Chords: Majors and minors". */
-export function simplifyLabel(prefs: Preferences, isPlus: boolean): string {
-  return prefs.simplifyCustom && isPlus ? 'Custom' : LEVEL_NAMES[prefs.simplifyLevel] ?? LEVEL_NAMES[ORIGINAL_LEVEL];
+const SHORT_NAMES = ['Majors only', 'Majors & minors', '7ths & sus', 'With bass notes'];
+
+/**
+ * The label for the button that opens this dialog, like the app's: "Simplify" while chords are
+ * shown as written, otherwise a couple of words saying how they're simplified.
+ */
+export function simplifyLabel(prefs: Preferences, isPlus: boolean, active: boolean): string {
+  if (!active) return 'Simplify';
+  if (prefs.simplifyCustom && isPlus) return 'Custom';
+  return SHORT_NAMES[prefs.simplifyLevel] ?? 'Simplify';
 }
 
 /**

@@ -1,35 +1,29 @@
 package com.gbros.tabslite.ui.tab
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -44,8 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.chord.ChordCustomization
@@ -85,28 +79,26 @@ private fun levelDescription(level: Int): Int = when (level) {
 }
 
 /**
- * The row under Transpose that shows how far chords are simplified, and opens the simplify sheet
+ * The button under the version picker that opens the simplify sheet: "Simplify" while chords are
+ * shown as written, otherwise a couple of words saying how they're simplified
  */
 @Composable
-fun TabSimplifyChordsRow(state: SimplifyChordsUiState, onClick: () -> Unit) {
-    val name = if (state.customize && state.isPlus) stringResource(R.string.simplify_custom) else stringResource(levelName(state.level))
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets(
-                left = WindowInsets.safeDrawing.asPaddingValues().calculateStartPadding(LayoutDirection.Ltr),
-                right = WindowInsets.safeDrawing.asPaddingValues().calculateEndPadding(LayoutDirection.Ltr)
-            ))
-            .clickable(onClick = onClick)
-    ) {
-        Text(
-            text = stringResource(R.string.tab_simplify_chords, name),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(vertical = 12.dp)
-        )
-        Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(R.string.simplify_title), tint = MaterialTheme.colorScheme.primary)
+fun SimplifyChordsButton(state: SimplifyChordsUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    if (!state.active) {
+        OutlinedButton(onClick = onClick, modifier = modifier) {
+            Text(stringResource(R.string.tab_simplify), maxLines = 1)
+        }
+    } else {
+        val label = when {
+            state.customize && state.isPlus -> R.string.simplify_custom
+            state.level == 0 -> R.string.simplify_short_0
+            state.level == 1 -> R.string.simplify_short_1
+            state.level == 2 -> R.string.simplify_short_2
+            else -> R.string.simplify_short_3
+        }
+        FilledTonalButton(onClick = onClick, modifier = modifier) {
+            Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

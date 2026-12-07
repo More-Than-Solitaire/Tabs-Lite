@@ -196,7 +196,11 @@
     <string name="tab_rating_summary" translation_description="The tab's average rating and number of ratings, e.g. 4.3 (120). %1$s is the average, %2$s the number of ratings">%1$s (%2$s)</string>
     <string name="message_rating_failed" translation_description="Error message shown when saving the user's rating of a tab failed">Couldn\'t save your rating. Please try again.</string>
     <string name="tab_transpose">Transpose: %d</string>
-    <string name="tab_simplify_chords" translation_description="Label of the row under Transpose that opens the simplify chords options. %s is the chosen level, e.g. Majors and minors">Chords: %s</string>
+    <string name="tab_simplify" translation_description="Button under a tab's version picker that opens the simplify chords options, shown while chords aren't simplified">Simplify</string>
+    <string name="simplify_short_0" translation_description="Very short label on the simplify button while chords are simplified to major chords only">Majors only</string>
+    <string name="simplify_short_1" translation_description="Very short label on the simplify button while chords are simplified to major and minor chords">Majors &amp; minors</string>
+    <string name="simplify_short_2" translation_description="Very short label on the simplify button while chords are simplified to major, minor, seventh and sus chords">7ths &amp; sus</string>
+    <string name="simplify_short_3" translation_description="Very short label on the simplify button while chords are simplified but slash chords keep their bass notes">With bass notes</string>
     <string name="simplify_title" translation_description="Title of the sheet where the user picks how much to simplify a tab's chords">Simplify chords</string>
     <string name="simplify_beginner" translation_description="Label at the left (simplest) end of the simplify chords slider">Beginner</string>
     <string name="simplify_advanced" translation_description="Label at the right (every chord as written) end of the simplify chords slider">Advanced</string>

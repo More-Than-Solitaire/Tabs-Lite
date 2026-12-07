@@ -468,7 +468,10 @@ fun TabScreen(
                 author = tab?.contributorUserName.orEmpty(),
                 version = tab?.version ?: 0,
                 songVersions = state.songVersions,
-                onNavigateToTabById = onNavigateToTabByTabId
+                onNavigateToTabById = onNavigateToTabByTabId,
+                belowVersions = if (hasChords) {
+                    { modifier -> SimplifyChordsButton(state = state.chords.simplify, onClick = { showSimplifySheet = true }, modifier = modifier) }
+                } else null,
             )
 
             if (hasChords) {
@@ -477,9 +480,7 @@ fun TabScreen(
                     onTransposeResetClick = onTransposeResetClick,
                     onTransposeUpClick = onTransposeUpClick,
                     onTransposeDownClick = onTransposeDownClick
-                )
-                TabSimplifyChordsRow(state = state.chords.simplify, onClick = { showSimplifySheet = true })
-            }
+                )            }
         }
 
         // Sticky pinned chords header
