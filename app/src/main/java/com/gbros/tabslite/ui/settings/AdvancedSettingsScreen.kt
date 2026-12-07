@@ -1,0 +1,168 @@
+package com.gbros.tabslite.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import com.gbros.tabslite.R
+import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.ui.theme.AppTheme
+import kotlin.math.roundToInt
+import kotlinx.serialization.Serializable
+
+/**
+ * The advanced settings screen
+ */
+@Serializable
+data object AdvancedSettingsRoute
+
+fun NavController.navigateToAdvancedSettings() {
+    navigate(AdvancedSettingsRoute)
+}
+
+fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit) {
+    composable<AdvancedSettingsRoute> {
+        val settings = LocalContext.current.appContainer.settings
+        val viewModel = viewModel { AdvancedSettingsViewModel(settings) }
+        val state by viewModel.state.collectAsStateWithLifecycle()
+        AdvancedSettingsScreen(
+            state = state,
+            onNavigateBack = onNavigateBack,
+            onAutoscrollButtonOpacityChange = viewModel::setAutoscrollButtonOpacity
+        )
+    }
+}
+
+/**
+ * Settings most people won't need to change
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AdvancedSettingsScreen(
+    state: AdvancedSettingsUiState,
+    onNavigateBack: () -> Unit,
+    onAutoscrollButtonOpacityChange: (Float) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(text = stringResource(id = R.string.advanced_settings_title)) },
+            navigationIcon = {
+                IconButton(onClick = onNavigateBack) {
+                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.generic_action_back))
+                }
+            }
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            AutoscrollButtonOpacitySetting(
+                opacity = state.autoscrollButtonOpacity,
+                onOpacityChange = onAutoscrollButtonOpacityChange
+            )
+        }
+    }
+}
+
+@Composable
+private fun AutoscrollButtonOpacitySetting(opacity: Float, onOpacityChange: (Float) -> Unit) {
+    // follow the finger while dragging, and only save once it's let go
+    var draggedOpacity by remember { mutableStateOf<Float?>(null) }
+    val shownOpacity = draggedOpacity ?: opacity
+    val percent = (shownOpacity * 100).roundToInt()
+
+    Column(modifier = Modifier.widthIn(max = 600.dp)) {
+        Text(text = stringResource(id = R.string.autoscroll_button_opacity_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(id = R.string.autoscroll_button_opacity_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 8.dp)
+        ) {
+            Slider(
+                value = shownOpacity,
+                onValueChange = { draggedOpacity = (it * 100).roundToInt() / 100f },
+                onValueChangeFinished = {
+                    draggedOpacity?.let(onOpacityChange)
+                    draggedOpacity = null
+                },
+                valueRange = 0f..1f,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = stringResource(id = R.string.autoscroll_button_opacity_percent, percent),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.widthIn(min = 48.dp)
+            )
+            // what the button will look like; the padding leaves room in the faded layer for its shadow
+            Box(
+                modifier = Modifier
+                    .alpha(shownOpacity)
+                    .padding(8.dp)
+                    .clearAndSetSemantics { }
+            ) {
+                FloatingActionButton(onClick = {}) {
+                    Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_pause), contentDescription = null)
+                }
+            }
+        }
+    }
+}
+
+@Composable @Preview
+private fun AdvancedSettingsScreenPreview() {
+    AppTheme {
+        AdvancedSettingsScreen(
+            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f),
+            onNavigateBack = {},
+            onAutoscrollButtonOpacityChange = {}
+        )
+    }
+}

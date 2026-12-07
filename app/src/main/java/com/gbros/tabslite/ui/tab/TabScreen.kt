@@ -575,6 +575,8 @@ fun TabScreen(
         canFollowChords = state.autoscroll.canFollowChords,
         followStatus = state.autoscroll.followStatus,
         onModeChange = onAutoscrollModeChange,
+        runningOpacity = state.autoscroll.buttonOpacity,
+        revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused),
     )
 
     // one-time messages to the user (e.g. PDF export result); drawn last so it's on top of the content

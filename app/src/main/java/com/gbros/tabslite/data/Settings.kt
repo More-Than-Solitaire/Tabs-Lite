@@ -37,6 +37,12 @@ data class Settings(
     val autoscrollMode: AutoscrollMode = AutoscrollMode.Timed,
 
     /**
+     * How opaque the autoscroll button is while autoscroll runs, from 0 (hidden, and taps pass
+     * through it) to 1
+     */
+    val autoscrollButtonOpacity: Float = 0.5f,
+
+    /**
      * The id of the tuning selected in the tuner, or null if none has been picked yet
      */
     val tunerTuningId: String? = null,
@@ -68,6 +74,8 @@ data class Settings(
                 fontStyle = values[Preference.FONT_STYLE].toEnumOr(defaults.fontStyle),
                 pageTurnerMode = values[Preference.PAGE_TURNER_MODE].toEnumOr(defaults.pageTurnerMode),
                 autoscrollMode = values[Preference.AUTOSCROLL_MODE].toEnumOr(defaults.autoscrollMode),
+                autoscrollButtonOpacity = values[Preference.AUTOSCROLL_BUTTON_OPACITY]?.toFloatOrNull()?.takeIf { !it.isNaN() }?.coerceIn(0f, 1f)
+                    ?: defaults.autoscrollButtonOpacity,
                 tunerTuningId = values[Preference.TUNER_TUNING_ID],
                 tunerMode = values[Preference.TUNER_MODE].toEnumOr(defaults.tunerMode),
                 tunerA4Hz = values[Preference.TUNER_A4]?.toDoubleOrNull()?.coerceIn(Note.MIN_A4_HZ, Note.MAX_A4_HZ) ?: defaults.tunerA4Hz,
@@ -129,6 +137,8 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setFontStyle(style: FontStyle) = save(Preference.FONT_STYLE, style.name)
     suspend fun setPageTurnerMode(mode: PageTurnerMode) = save(Preference.PAGE_TURNER_MODE, mode.name)
     suspend fun setAutoscrollMode(mode: AutoscrollMode) = save(Preference.AUTOSCROLL_MODE, mode.name)
+    suspend fun setAutoscrollButtonOpacity(opacity: Float) =
+        save(Preference.AUTOSCROLL_BUTTON_OPACITY, opacity.coerceIn(0f, 1f).toString())
     suspend fun setTunerTuningId(tuningId: String) = save(Preference.TUNER_TUNING_ID, tuningId)
     suspend fun setTunerMode(mode: TunerMode) = save(Preference.TUNER_MODE, mode.name)
     suspend fun setTunerA4Hz(hz: Double) = save(Preference.TUNER_A4, hz.coerceIn(Note.MIN_A4_HZ, Note.MAX_A4_HZ).toString())

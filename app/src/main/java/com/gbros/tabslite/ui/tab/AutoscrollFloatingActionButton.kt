@@ -1,10 +1,12 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
@@ -33,10 +36,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -57,6 +62,10 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.audio.ChordFollowStatus
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.ui.theme.AppTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
 
 /**
  * Shortest delay between 1px autoscrolls (fastest speed), in milliseconds
@@ -100,6 +109,9 @@ fun autoscrollDelayMs(sliderPosition: Float): Float {
  * While playing, a toggle above the button switches between scrolling at the slider's speed and
  * following the chords being played ([mode]), if the tab can be followed ([canFollowChords]). The
  * slider only shows for timed scrolling.
+ *
+ * While playing, the controls are drawn at [runningOpacity], or at least half opaque while
+ * [revealed]. At 0 they're left out entirely, so taps reach the tab underneath.
  */
 @Composable
 fun AutoscrollFloatingActionButton(
@@ -113,11 +125,28 @@ fun AutoscrollFloatingActionButton(
     canFollowChords: Boolean = false,
     followStatus: ChordFollowStatus? = null,
     onModeChange: (AutoscrollMode) -> Unit = {},
+    runningOpacity: Float = 0.5f,
+    revealed: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val buttonIsTouched by interactionSource.collectIsPressedAsState()
     var sliderIsTouched by remember { mutableStateOf(false) }
     val layoutDirection = LocalLayoutDirection.current
+
+    val targetOpacity = when {
+        buttonIsTouched || sliderIsTouched || paused -> 1f
+        revealed -> maxOf(runningOpacity, REVEALED_MIN_OPACITY)
+        else -> runningOpacity
+    }
+    val animatedOpacity = remember { Animatable(targetOpacity) }
+    LaunchedEffect(targetOpacity) {
+        val fadeMs = if (targetOpacity > animatedOpacity.value) FADE_IN_MS else FADE_OUT_MS
+        animatedOpacity.animateTo(targetOpacity, tween(durationMillis = fadeMs))
+    }
+    val opacity = animatedOpacity.value
+
+    // fully transparent: leave the controls out so taps reach the tab underneath
+    if (targetOpacity == 0f && opacity == 0f) return
 
     Box(
         modifier = Modifier
@@ -127,7 +156,7 @@ fun AutoscrollFloatingActionButton(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .alpha(if (buttonIsTouched || sliderIsTouched || paused) 1f else 0.5f)
+                .alpha(opacity)
                 .align(alignment)
                 .padding(
                     // in landscape the navigation bar can be on either side; leave room between it and the button
@@ -201,6 +230,45 @@ fun AutoscrollFloatingActionButton(
             }
         }
     }
+}
+
+/**
+ * While scrolling by hand, the button shows at least this opaque even if it's set fainter
+ */
+private const val REVEALED_MIN_OPACITY = 0.5f
+
+/**
+ * How long the button stays revealed after scrolling by hand stops
+ */
+private const val REVEAL_AFTER_SCROLL_MS = 1_000L
+private const val FADE_IN_MS = 150
+private const val FADE_OUT_MS = 400
+
+/**
+ * Whether the user is scrolling [scrollState] by hand, or stopped less than a second ago, while
+ * [enabled]. Scrolling done by the app (autoscroll, following chords) doesn't count.
+ */
+@Composable
+fun rememberRevealOnManualScroll(scrollState: LazyListState, enabled: Boolean): Boolean {
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(scrollState, enabled) {
+        revealed = false
+        if (!enabled) return@LaunchedEffect
+        scrollState.interactionSource.interactions
+            .filterIsInstance<DragInteraction>()
+            .collectLatest { interaction ->
+                when (interaction) {
+                    is DragInteraction.Start -> revealed = true
+                    is DragInteraction.Stop, is DragInteraction.Cancel -> {
+                        // let a fling finish, then keep showing the button for a moment
+                        snapshotFlow { scrollState.isScrollInProgress }.first { !it }
+                        delay(REVEAL_AFTER_SCROLL_MS)
+                        revealed = false
+                    }
+                }
+            }
+    }
+    return revealed
 }
 
 /**

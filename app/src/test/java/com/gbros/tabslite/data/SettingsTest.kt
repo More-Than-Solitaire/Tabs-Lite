@@ -26,6 +26,7 @@ class SettingsTest {
         assertEquals(FontStyle.Modern, settings.fontStyle)
         assertEquals(PageTurnerMode.Autoscroll, settings.pageTurnerMode)
         assertEquals(AutoscrollMode.Timed, settings.autoscrollMode)
+        assertEquals(0.5f, settings.autoscrollButtonOpacity)
 
         assertEquals(null, settings.tunerTuningId)
         assertEquals(TunerMode.Auto, settings.tunerMode)
@@ -44,6 +45,7 @@ class SettingsTest {
             Preference.APP_THEME to "ForceDark",
             Preference.PAGE_TURNER_MODE to "PageDown",
             Preference.AUTOSCROLL_MODE to "FollowChords",
+            Preference.AUTOSCROLL_BUTTON_OPACITY to "0.0",
             Preference.TUNER_TUNING_ID to "drop-d",
             Preference.TUNER_A4 to "432.0",
             Preference.TUNER_HAPTICS to "false",
@@ -57,6 +59,7 @@ class SettingsTest {
         assertEquals(ThemeSelection.ForceDark, settings.appTheme)
         assertEquals(PageTurnerMode.PageDown, settings.pageTurnerMode)
         assertEquals(AutoscrollMode.FollowChords, settings.autoscrollMode)
+        assertEquals(0f, settings.autoscrollButtonOpacity)
         assertEquals("drop-d", settings.tunerTuningId)
         assertEquals(432.0, settings.tunerA4Hz, 0.0)
         assertEquals(false, settings.tunerHaptics)
@@ -86,5 +89,12 @@ class SettingsTest {
     fun theTunerReferencePitchStaysInRange() {
         assertEquals(Note.MAX_A4_HZ, Settings.fromPreferences(mapOf(Preference.TUNER_A4 to "1000")).tunerA4Hz, 0.0)
         assertEquals(Note.MIN_A4_HZ, Settings.fromPreferences(mapOf(Preference.TUNER_A4 to "1")).tunerA4Hz, 0.0)
+    }
+
+    @Test
+    fun theAutoscrollButtonOpacityStaysInRange() {
+        assertEquals(1f, Settings.fromPreferences(mapOf(Preference.AUTOSCROLL_BUTTON_OPACITY to "3")).autoscrollButtonOpacity)
+        assertEquals(0f, Settings.fromPreferences(mapOf(Preference.AUTOSCROLL_BUTTON_OPACITY to "-1")).autoscrollButtonOpacity)
+        assertEquals(0.5f, Settings.fromPreferences(mapOf(Preference.AUTOSCROLL_BUTTON_OPACITY to "NaN")).autoscrollButtonOpacity)
     }
 }
