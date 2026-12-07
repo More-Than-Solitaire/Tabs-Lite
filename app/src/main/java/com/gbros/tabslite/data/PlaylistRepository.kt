@@ -325,6 +325,11 @@ class PlaylistRepository(
     //#region sharing
 
     /**
+     * The sync IDs of the playlists the signed in account shares with a link
+     */
+    val sharedSyncIds: Flow<Set<String>> = sharing.published.map { shares -> shares.map { it.syncId }.toSet() }
+
+    /**
      * The link a playlist is shared at, or null if it isn't shared
      */
     @OptIn(ExperimentalCoroutinesApi::class)

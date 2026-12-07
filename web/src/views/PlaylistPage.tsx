@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
-import { useAccount } from '../account/account';
-import { sharePlaylist, ShareError, stopSharing, useShareLink } from '../account/sharing';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fetchTabs, type Tab } from '../data/tabs';
 import { deletePlaylist, FAVORITES_ID, getPlaylist, moveEntry, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
 import { navigate } from '../router';
 import { updateLibrary, useLibrary } from '../store/library';
 import { loadPreferences, updatePreferences, type SortBy } from '../store/settings';
 import { CreatePlaylistDialog } from './PlaylistsPage';
-import { Modal } from './components/Modal';
+import { occurrenceKeys } from '../model/reorder';
+import { ShareButton } from './components/ShareButton';
+import { useDragReorder } from './components/useDragReorder';
 
 /** Favorites (`/favorites`) or one playlist (`/playlist/:id`). */
 export function PlaylistPage({ playlistId }: { playlistId: string }) {
@@ -21,6 +21,10 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
 
   const ids = useMemo(() => playlist?.entries.map((e) => e.tabId) ?? [], [playlist]);
   const idKey = ids.join(',');
+  const listRef = useRef<HTMLOListElement>(null);
+  const reorder = useDragReorder(listRef, ids.length, (from, to) =>
+    updateLibrary((lib) => updatePlaylist(lib, playlistId, (p) => moveEntry(p, from, to))),
+  );
 
   useEffect(() => {
     document.title = `${isFavorites ? 'Favorites' : playlist?.title || 'Playlist'} · Tabs Lite`;
@@ -52,7 +56,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   }
 
   // Favorites can be sorted like the app's Favorites tab; playlists keep their own order.
-  const rows = playlist.entries.map((entry, index) => ({ entry, index, tab: tabs?.get(entry.tabId) }));
+  const keys = occurrenceKeys(ids);
+  const rows = playlist.entries.map((entry, index) => ({ entry, index, key: keys[index], tab: tabs?.get(entry.tabId) }));
   if (isFavorites) {
     const name = (r: (typeof rows)[number]) => (sortBy === 'artistName' ? r.tab?.artistName : r.tab?.songName) ?? '';
     rows.sort((a, b) => (sortBy === 'dateAdded' ? b.entry.dateAdded - a.entry.dateAdded : name(a).localeCompare(name(b))));
@@ -116,20 +121,24 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
         </p>
       )}
 
-      <ol class="song-list entry-list">
-        {rows.map(({ entry, index, tab }, position) => (
+      <ol ref={listRef} class={`song-list entry-list${reorder.drag ? ' reordering' : ''}`}>
+        {rows.map(({ entry, index, key, tab }) => (
           <EntryRow
-            key={`${entry.tabId}-${index}`}
+            key={key}
             entry={entry}
             tab={tab}
             loading={!tabs}
             href={`/tab/${encodeURIComponent(entry.tabId)}${query(index)}`}
             onRemove={() => edit((p) => removeEntry(p, index))}
-            onUp={isFavorites || position === 0 ? undefined : () => edit((p) => moveEntry(p, index, index - 1))}
-            onDown={isFavorites || position === rows.length - 1 ? undefined : () => edit((p) => moveEntry(p, index, index + 1))}
+            dragging={reorder.drag?.from === index}
+            style={reorder.itemStyle(index)}
+            handle={isFavorites || rows.length < 2 ? undefined : reorder.handleProps(index)}
           />
         ))}
       </ol>
+      <p class="visually-hidden" aria-live="polite">
+        {reorder.announcement}
+      </p>
 
       {editing && (
         <CreatePlaylistDialog
@@ -149,22 +158,33 @@ function EntryRow({
   loading,
   href,
   onRemove,
-  onUp,
-  onDown,
+  dragging,
+  style,
+  handle,
 }: {
   entry: PlaylistEntry;
   tab?: Tab;
   loading: boolean;
   href: string;
   onRemove: () => void;
-  onUp?: () => void;
-  onDown?: () => void;
+  dragging: boolean;
+  style?: { transform: string };
+  /** Props for the drag handle; without them the row can't be moved (Favorites are sorted instead). */
+  handle?: ReturnType<ReturnType<typeof useDragReorder>['handleProps']>;
 }) {
   const transpose = entry.transpose ? ` · ${entry.transpose > 0 ? '+' : ''}${entry.transpose}` : '';
+  const name = tab?.songName ?? (loading ? 'Loading…' : entry.tabId);
   return (
-    <li>
+    <li class={dragging ? 'dragging' : undefined} style={style}>
+      {handle && (
+        <button type="button" class="icon-button drag-handle" aria-label={`Reorder ${name}`} title="Drag to reorder, or use the arrow keys" {...handle}>
+          <svg viewBox="160 280 640 400" width="20" height="20" aria-hidden="true">
+            <path fill="currentColor" d="M160 600v-80h640v80H160Zm0-160v-80h640v80H160Z" />
+          </svg>
+        </button>
+      )}
       <a href={href}>
-        <span class="song-name">{tab?.songName ?? (loading ? 'Loading…' : entry.tabId)}</span>
+        <span class="song-name">{name}</span>
         {tab && <span class="song-artist">{tab.artistName}</span>}
         {tab && (
           <span class="song-meta">
@@ -175,16 +195,6 @@ function EntryRow({
         )}
       </a>
       <span class="row-actions">
-        {onUp && (
-          <button type="button" class="icon-button" aria-label="Move up" onClick={onUp}>
-            ↑
-          </button>
-        )}
-        {onDown && (
-          <button type="button" class="icon-button" aria-label="Move down" onClick={onDown}>
-            ↓
-          </button>
-        )}
         <button
           type="button"
           class="icon-button"
@@ -195,97 +205,5 @@ function EntryRow({
         </button>
       </span>
     </li>
-  );
-}
-
-/** Shares a playlist with a link, like the app: Pro only, and the link follows later edits. */
-function ShareButton({ playlistId, title }: { playlistId: string; title: string }) {
-  const account = useAccount();
-  const link = useShareLink(playlistId);
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  const run = async (action: () => Promise<unknown>): Promise<boolean> => {
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-      return true;
-    } catch (e) {
-      setError(e instanceof ShareError ? e.message : "Something went wrong. Try again.");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const onClick = () => {
-    setCopied(false);
-    setError(null);
-    if (!account.user || !account.isPlus) return navigate('/account');
-    setOpen(true);
-    if (!link) void run(() => sharePlaylist(playlistId));
-  };
-
-  const copy = async () => {
-    if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    } catch {
-      setError("Couldn't copy the link. Select it and copy it instead.");
-    }
-  };
-
-  return (
-    <>
-      <button type="button" onClick={onClick} title={account.isPlus ? undefined : 'Sharing playlists is part of Tabs Lite Pro'}>
-        Share
-      </button>
-      {open && (
-        <Modal title="Shared playlist" onClose={() => setOpen(false)}>
-          {link ? (
-            <>
-              <p>Anyone with this link can view this playlist and save a copy. The link shows your latest changes.</p>
-              <p>
-                <input class="share-link" type="text" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Link" />
-              </p>
-            </>
-          ) : (
-            <p class="status">{busy ? 'Sharing…' : ''}</p>
-          )}
-          {error && <p class="status error">{error}</p>}
-          <div class="actions">
-            {link && (
-              <>
-                <button type="button" class="primary" onClick={copy} disabled={busy}>
-                  {copied ? 'Copied' : 'Copy link'}
-                </button>
-                {typeof navigator.share === 'function' && (
-                  <button type="button" disabled={busy} onClick={() => navigator.share({ title, url: link }).catch(() => undefined)}>
-                    Send link
-                  </button>
-                )}
-                <button
-                  type="button"
-                  class="danger"
-                  disabled={busy}
-                  onClick={() => void run(() => stopSharing(playlistId)).then((ok) => ok && setOpen(false))}
-                >
-                  Stop sharing
-                </button>
-              </>
-            )}
-            {!link && !busy && error && (
-              <button type="button" class="primary" onClick={() => void run(() => sharePlaylist(playlistId))}>
-                Try again
-              </button>
-            )}
-          </div>
-        </Modal>
-      )}
-    </>
   );
 }

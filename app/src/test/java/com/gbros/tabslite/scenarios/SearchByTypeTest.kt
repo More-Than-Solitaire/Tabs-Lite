@@ -1,0 +1,146 @@
+package com.gbros.tabslite.scenarios
+
+import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.testing.TestApp
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class SearchByTypeTest {
+    @get:Rule
+    val app = TestApp()
+
+    @Test
+    fun searchShowsOnlyChordsUntilTheUserPicksOtherTypes() = app.scenario {
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Chords")
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Tabs")
+        backend.addTab(songName = "Wonderwall", artistName = "Paul Anka", type = "Tabs")
+
+        val search = newSearch("Wonderwall")
+
+        assertEquals(setOf(TabType.Chords), search.state.shown().selectedTypes)
+        val results = search.state.shown().results
+        assertEquals(listOf("Oasis"), results.map { it.song.artistName })
+        assertEquals(mapOf(TabType.Chords to 1), results.single().typeCounts)
+    }
+
+    @Test
+    fun pickingAnotherTypeAddsItsVersions() = app.scenario {
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Chords")
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Chords", version = 2)
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Tabs")
+        backend.addTab(songName = "Wonderwall", artistName = "Paul Anka", type = "Tabs")
+
+        val search = newSearch("Wonderwall")
+        search.tapTypeChip(TabType.Tabs)
+
+        assertEquals(setOf(TabType.Chords, TabType.Tabs), search.state.shown().selectedTypes)
+        val results = search.state.shown().results
+        assertEquals(listOf("Oasis", "Paul Anka"), results.map { it.song.artistName })
+        assertEquals(mapOf(TabType.Chords to 2, TabType.Tabs to 1), results[0].typeCounts)
+        assertEquals(mapOf(TabType.Tabs to 1), results[1].typeCounts)
+    }
+
+    @Test
+    fun leavingOutChordsShowsOnlyTheOtherTypes() = app.scenario {
+        backend.addTab(songName = "Creep", artistName = "Radiohead", type = "Chords")
+        backend.addTab(songName = "Creep", artistName = "Radiohead", type = "Bass Tabs")
+
+        val search = newSearch("Creep")
+        search.tapTypeChip(TabType.Bass)
+        search.tapTypeChip(TabType.Chords)
+
+        assertEquals(mapOf(TabType.Bass to 1), search.state.shown().results.single().typeCounts)
+    }
+
+    @Test
+    fun theLastTypeCantBeLeftOut() = app.scenario {
+        backend.addTab(songName = "Creep", artistName = "Radiohead", type = "Chords")
+
+        val search = newSearch("Creep")
+        search.tapTypeChip(TabType.Chords)
+
+        assertEquals(setOf(TabType.Chords), search.state.shown().selectedTypes)
+        assertEquals(1, search.state.shown().results.size)
+    }
+
+    @Test
+    fun thePickedTypesAreRememberedForTheNextSearch() = app.scenario {
+        newSearch("anything").apply {
+            tapTypeChip(TabType.Ukulele)
+            tapTypeChip(TabType.Chords)
+        }
+
+        assertEquals(setOf(TabType.Ukulele), newSearch("something else").state.shown().selectedTypes)
+    }
+
+    @Test
+    fun aSongsVersionsAreShownOneTypeAtATime() = app.scenario {
+        val chords = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Chords", votes = 5)
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Chords", version = 2, votes = 9)
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Tabs", version = 1)
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Guitar Pro", version = 1)
+
+        val versions = newSongVersions(chords.songId)
+        var state = versions.state.shown()
+
+        assertEquals(mapOf(TabType.Chords to 2, TabType.Tabs to 1), state.typeCounts)
+        assertEquals(TabType.Chords, state.selectedType)
+        assertEquals(listOf(2, 1), state.versions.map { it.version })
+
+        versions.chooseType(TabType.Tabs)
+        state = versions.state.shown()
+        assertEquals(TabType.Tabs, state.selectedType)
+        assertEquals(listOf("Tabs"), state.versions.map { it.type })
+    }
+
+    @Test
+    fun aSongOpenedFromSearchShowsTheTypeItWasFoundAs() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", artistName = "Paul Anka", type = "Tabs")
+        backend.addTab(songName = "Wonderwall", artistName = "Paul Anka", type = "Chords")
+
+        assertEquals(TabType.Tabs, newSongVersions(tab.songId, TabType.Tabs).state.shown().selectedType)
+    }
+
+    @Test
+    fun aSongWithoutVersionsOfTheRequestedTypeShowsItsFirstType() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", artistName = "Paul Anka", type = "Tabs")
+
+        assertEquals(TabType.Tabs, newSongVersions(tab.songId, TabType.Chords).state.shown().selectedType)
+    }
+
+    @Test
+    fun ukuleleChordTabsShowUkuleleChords() = app.scenario {
+        val tab = backend.addTab(songName = "Riptide", artistName = "Vance Joy", type = "Ukulele Chords")
+
+        val screen = newTabScreen(tab.tabId)
+        assertEquals(Instrument.Ukulele, screen.chordInstrument.shown())
+
+        // the user can still pick guitar for this tab
+        screen.chooseInstrument(Instrument.Guitar)
+        assertEquals(Instrument.Guitar, screen.chordInstrument.shown())
+    }
+
+    @Test
+    fun aTabsVersionPickerOnlyListsVersionsOfItsType() = app.scenario {
+        val chords = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Chords", version = 1)
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Chords", version = 2)
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Bass Tabs", version = 1)
+        newSongVersions(chords.songId).state.shown()  // stores every version
+
+        assertEquals(setOf("Chords"), newTabScreen(chords.tabId).songVersions.shown()!!.map { it.type }.toSet())
+    }
+
+    @Test
+    fun tabsWithoutChordsDontShowTheChordTools() = app.scenario {
+        val bass = backend.addTab(songName = "Seven Nation Army", artistName = "The White Stripes", type = "Bass Tabs", content = "[tab]G|-----7-7-10-7-5-3-2-|[/tab]")
+        val chords = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Verse]\n{ch:G}Some lyrics")
+
+        assertEquals(false, newTabScreen(bass.tabId).hasChords.shown())
+        assertEquals(true, newTabScreen(chords.tabId).hasChords.shown())
+    }
+}

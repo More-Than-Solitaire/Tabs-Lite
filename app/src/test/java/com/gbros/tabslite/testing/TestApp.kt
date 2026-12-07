@@ -15,7 +15,9 @@ import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.viewmodel.HomeViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
@@ -145,7 +147,14 @@ class TestApp : TestRule {
      */
     fun newSearch(query: String): TestSearchScreen {
         val viewModel = keep(
-            SearchViewModel(query = query, artistId = null, allowPending = false, tabs = tabs)
+            SearchViewModel(
+                query = query,
+                artistId = null,
+                allowPending = false,
+                letUserChooseTypes = true,
+                tabs = tabs,
+                settings = SettingsRepository(dataAccess),
+            )
         )
         return TestSearchScreen(viewModel).also(::open)
     }
@@ -159,10 +168,11 @@ class TestApp : TestRule {
     }
 
     /**
-     * Open the versions of the song with [songId], as from search results
+     * Open the versions of the song with [songId], as from search results, showing the versions of
+     * [type] first if it has any
      */
-    fun newSongVersions(songId: String): TestSongVersionScreen {
-        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs))
+    fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
+        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, initialType = type))
         return TestSongVersionScreen(viewModel).also(::open)
     }
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.Observer
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.playlist.PlaylistUiState
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
@@ -182,6 +183,11 @@ class TestSearchScreen internal constructor(
      * Scroll to the bottom of the results, loading the next page
      */
     fun scrollToEnd() = viewModel.onMoreSearchResultsNeeded()
+
+    /**
+     * Tap the filter chip for [type], including or leaving out tabs of that type
+     */
+    fun tapTypeChip(type: TabType) = viewModel.onTypeToggled(type)
 }
 
 /**
@@ -199,6 +205,11 @@ class TestSongVersionScreen internal constructor(
     val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
 
     override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
+
+    /**
+     * Tap the tab for [type], showing the versions of that type
+     */
+    fun chooseType(type: TabType) = viewModel.onTypeSelected(type)
 }
 
 /**

@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.search
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,12 +13,17 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,12 +50,15 @@ import androidx.navigation.toRoute
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tab.SongSearchResult
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.card.ErrorCard
 import com.gbros.tabslite.view.card.InfoCard
+import com.gbros.tabslite.view.tabtype.label
 import kotlinx.serialization.Serializable
 
 
@@ -88,7 +97,7 @@ fun NavController.navigateToSongSelection(query: String) {
  * Search by title (the normal search)
  */
 fun NavGraphBuilder.searchByTitleScreen(
-    onNavigateToSongId: (String) -> Unit,
+    onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
     onNavigateToSearch: (String) -> Unit,
     onNavigateToTabByTabId: (tabId: String) -> Unit,
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
@@ -110,7 +119,7 @@ fun NavGraphBuilder.searchByTitleScreen(
  * Every song by an artist
  */
 fun NavGraphBuilder.listSongsByArtistIdScreen(
-    onNavigateToSongId: (String) -> Unit,
+    onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
     onNavigateToSearch: (String) -> Unit,
     onNavigateToTabByTabId: (tabId: String) -> Unit,
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
@@ -141,7 +150,8 @@ fun NavGraphBuilder.selectSongByTitleScreen(
         SearchDestination(
             query = navBackStackEntry.toRoute<SongSelectionRoute>().query,
             allowPending = true,
-            onNavigateToSongId = onNavigateToSongId,
+            letUserChooseTypes = false,
+            onNavigateToSongId = { songId, _ -> onNavigateToSongId(songId) },
             onNavigateToSearch = onNavigateToSearch,
             onNavigateBack = onNavigateBack,
             onNavigateToCreateNewSong = onNavigateToCreateNewSong,
@@ -157,7 +167,8 @@ private fun SearchDestination(
     query: String = "",
     artistId: String? = null,
     allowPending: Boolean = false,
-    onNavigateToSongId: (String) -> Unit,
+    letUserChooseTypes: Boolean = true,
+    onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
     onNavigateToSearch: (String) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToTabByTabId: ((tabId: String) -> Unit)? = null,
@@ -165,7 +176,7 @@ private fun SearchDestination(
     onNavigateToCreateNewSong: ((String) -> Unit)? = null,
 ) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, app.tabs) }
+    val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, letUserChooseTypes, app.tabs, app.settings) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
 
@@ -181,6 +192,7 @@ private fun SearchDestination(
         onNavigateToTabByTabId = onNavigateToTabByTabId,
         onNavigateToPlaylistEntryByEntryId = onNavigateToPlaylistEntryByEntryId,
         onNavigateToCreateNewSong = onNavigateToCreateNewSong,
+        onTypeToggled = viewModel::onTypeToggled,
     )
 }
 
@@ -191,12 +203,13 @@ fun SearchScreen(
     searchBarSuggestions: SearchSuggestionsUiState,
     onMoreSearchResultsNeeded: () -> Unit,
     onTabSearchBarQueryChange: (newQuery: String) -> Unit,
-    onNavigateToSongVersionsBySongId: (songId: String) -> Unit,
+    onNavigateToSongVersionsBySongId: (songId: String, type: TabType?) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToSearch: (query: String) -> Unit,
     onNavigateToTabByTabId: ((tabId: String) -> Unit)? = null,
     onNavigateToPlaylistEntryByEntryId: ((playlistEntryId: Int) -> Unit)? = null,
-    onNavigateToCreateNewSong: ((String) -> Unit)? = null
+    onNavigateToCreateNewSong: ((String) -> Unit)? = null,
+    onTypeToggled: (TabType) -> Unit = {},
 ) {
     val lazyColumnState = rememberLazyListState()
     var needMoreSearchResults by remember { mutableStateOf(true) }
@@ -224,6 +237,10 @@ fun SearchScreen(
             onNavigateToTabById = onNavigateToTabByTabId,
             onNavigateToPlaylistEntryById = onNavigateToPlaylistEntryByEntryId
         )
+
+        state.selectedTypes?.let { selectedTypes ->
+            TabTypeFilter(selectedTypes = selectedTypes, onTypeToggled = onTypeToggled)
+        }
 
         if (onNavigateToCreateNewSong != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -255,9 +272,9 @@ fun SearchScreen(
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), state = lazyColumnState) {
-                items(items = state.results) { song ->
-                    SearchResultCard(song) {
-                        onNavigateToSongVersionsBySongId(song.songId)
+                items(items = state.results, key = { it.song.songId }) { result ->
+                    SearchResultCard(result) {
+                        onNavigateToSongVersionsBySongId(result.song.songId, result.firstType)
                     }
                 }
 
@@ -293,20 +310,52 @@ fun SearchScreen(
 }
 
 
+/**
+ * Chips that pick which kinds of tab the results include
+ */
+@Composable
+private fun TabTypeFilter(selectedTypes: Set<TabType>, onTypeToggled: (TabType) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (type in TabType.entries) {
+            val selected = type in selectedTypes
+            FilterChip(
+                selected = selected,
+                onClick = { onTypeToggled(type) },
+                label = { Text(type.label()) },
+                leadingIcon = if (selected) {
+                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                } else null,
+            )
+        }
+    }
+}
+
 //#region preview
 
 private val tabForPreview = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
+
+private val resultsForPreview = listOf(
+    SongSearchResult(tabForPreview, mapOf(TabType.Chords to 6, TabType.Tabs to 3)),
+    SongSearchResult(tabForPreview.copy(tabId = "2", songId = "1", artistName = "Other Band"), mapOf(TabType.Chords to 2)),
+    SongSearchResult(tabForPreview.copy(tabId = "3", songId = "2", artistName = "Third Band"), mapOf(TabType.Tabs to 1)),
+)
 
 @Composable
 @Preview
 private fun SearchScreenPreview() {
     AppTheme {
         SearchScreen(
-            state = SearchUiState(query = "my song", results = listOf(tabForPreview, tabForPreview.copy(tabId = "2"), tabForPreview.copy(tabId = "3"))),
+            state = SearchUiState(query = "my song", results = resultsForPreview, selectedTypes = setOf(TabType.Chords, TabType.Tabs)),
             searchBarQuery = "my song",
             searchBarSuggestions = SearchSuggestionsUiState(tabs = listOf(TabSuggestion(Tab("0"), entryId = null, playlistId = null))),
             onMoreSearchResultsNeeded = {},
-            onNavigateToSongVersionsBySongId = {},
+            onNavigateToSongVersionsBySongId = { _, _ -> },
             onNavigateBack = {},
             onNavigateToSearch = {},
             onTabSearchBarQueryChange = {},
@@ -322,11 +371,11 @@ private fun SearchScreenPreview() {
 private fun SearchScreenPreviewError() {
     AppTheme {
         SearchScreen(
-            state = SearchUiState(query = "my song", results = listOf(tabForPreview), loadingState = LoadingState.Error(R.string.error)),
+            state = SearchUiState(query = "my song", results = resultsForPreview.take(1), loadingState = LoadingState.Error(R.string.error)),
             searchBarQuery = "my song",
             searchBarSuggestions = SearchSuggestionsUiState(),
             onMoreSearchResultsNeeded = {},
-            onNavigateToSongVersionsBySongId = {},
+            onNavigateToSongVersionsBySongId = { _, _ -> },
             onNavigateBack = {},
             onNavigateToSearch = {},
             onTabSearchBarQueryChange = {},

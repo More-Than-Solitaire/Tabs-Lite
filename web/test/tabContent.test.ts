@@ -83,27 +83,55 @@ describe('toLyricUnits', () => {
           { column: 2, chord: 'G' },
         ],
       }),
-    ).toEqual([{ pieces: [{ chord: 'Em7', text: '  ', pad: 2 }] }, { pieces: [{ chord: 'G', text: '  ' }] }]);
+    ).toEqual([{ pieces: [{ chord: 'Em7', text: '  ', reserve: true }] }, { pieces: [{ chord: 'G', text: '  ' }] }]);
   });
 
-  it('pads only where the next chord would overlap', () => {
-    // Dsus4 needs 6 columns but A7 starts 4 later (pad 2). G is far enough from A7 (no pad).
+  it('gives each far-apart chord over spaces its own unit', () => {
+    expect(
+      toLyricUnits({
+        text: ' '.repeat(16),
+        chords: [
+          { column: 0, chord: 'C' },
+          { column: 8, chord: 'G' },
+        ],
+      }),
+    ).toEqual([{ pieces: [{ chord: 'C', text: ' '.repeat(8) }] }, { pieces: [{ chord: 'G', text: ' '.repeat(8) }] }]);
+  });
+
+  it('reserves room for a chord up to a close next chord, keeping the text between together', () => {
+    // "...j  a h" with Am on "j", C on "a" and Am on "h": narrow in a proportional font
     const units = toLyricUnits({
-      text: 'one two three four',
+      text: 'lelu-j  a h',
       chords: [
-        { column: 0, chord: 'Dsus4' },
-        { column: 4, chord: 'A7' },
-        { column: 8, chord: 'G' },
+        { column: 5, chord: 'Am' },
+        { column: 8, chord: 'C' },
+        { column: 10, chord: 'Am' },
       ],
     });
     expect(units).toEqual([
-      { pieces: [{ chord: 'Dsus4', text: 'one', pad: 2 }] },
+      { pieces: [{ text: 'lelu-' }, { chord: 'Am', text: 'j  ', reserve: true }] },
+      { pieces: [{ chord: 'C', text: 'a ', reserve: true }] },
+      { pieces: [{ chord: 'Am', text: 'h' }] },
+    ]);
+  });
+
+  it('leaves chords far from the next one unreserved', () => {
+    // G is 10 columns before D: more than 3 × ("G" + a space)
+    const units = toLyricUnits({
+      text: 'one two three four',
+      chords: [
+        { column: 4, chord: 'G' },
+        { column: 14, chord: 'D' },
+      ],
+    });
+    expect(units).toEqual([
+      { text: 'one' },
       { text: ' ' },
-      { pieces: [{ chord: 'A7', text: 'two' }] },
+      { pieces: [{ chord: 'G', text: 'two' }] },
       { text: ' ' },
-      { pieces: [{ chord: 'G', text: 'three' }] },
+      { text: 'three' },
       { text: ' ' },
-      { text: 'four' },
+      { pieces: [{ chord: 'D', text: 'four' }] },
     ]);
   });
 

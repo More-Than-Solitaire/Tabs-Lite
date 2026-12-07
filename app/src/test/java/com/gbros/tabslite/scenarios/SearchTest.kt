@@ -26,7 +26,7 @@ class SearchTest {
 
         val results = newSearch("Wonderwall").state.shown().results
 
-        assertEquals(listOf("Oasis", "Ryan Adams"), results.map { it.artistName }.sorted())
+        assertEquals(listOf("Oasis", "Ryan Adams"), results.map { it.song.artistName }.sorted())
     }
 
     @Test

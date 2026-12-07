@@ -67,7 +67,7 @@ export function SettingsPage() {
         </label>
         <label class="check">
           <input type="checkbox" checked={prefs.pinChords} onChange={(e) => set({ pinChords: e.currentTarget.checked })} /> Pin the
-          chord list to the top while scrolling
+          chord diagrams to the top while scrolling
         </label>
         <label>
           Chord diagrams for{' '}

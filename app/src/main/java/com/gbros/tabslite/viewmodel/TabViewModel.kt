@@ -14,6 +14,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.lifecycle.LiveData
+import androidx.lifecycle.MediatorLiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
@@ -39,6 +40,8 @@ import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabLink
+import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.data.tab.TabWithTranspose
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
@@ -53,6 +56,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -402,7 +406,27 @@ class TabViewModel
      */
     private var currentChordToDisplay: MutableLiveData<String> = MutableLiveData("")
 
-    override val chordInstrument: LiveData<Instrument> = settings.observe { it.instrument }.asLiveData()
+    /**
+     * The instrument the user picked while viewing this tab, if they did
+     */
+    private val instrumentChosenHere = MutableLiveData<Instrument>()
+
+    /**
+     * The instrument from the settings, except that ukulele chord tabs show ukulele chords to
+     * someone who'd otherwise see guitar ones, until they pick an instrument here
+     */
+    override val chordInstrument: LiveData<Instrument> = MediatorLiveData<Instrument>().apply {
+        val preferred = settings.observe { it.instrument }.asLiveData()
+        fun update() {
+            val fromSettings = preferred.value ?: return  // wait for the settings to load
+            val instrument = instrumentChosenHere.value
+                ?: if (tab.value?.tabType == TabType.Ukulele && fromSettings == Instrument.Guitar) Instrument.Ukulele else fromSettings
+            if (instrument != value) value = instrument
+        }
+        addSource(preferred) { update() }
+        addSource(tab) { update() }
+        addSource(instrumentChosenHere) { update() }
+    }
 
     private val currentChordInstrumentCombo: LiveData<Pair<String?, Instrument?>> =
         currentChordToDisplay.combine(chordInstrument) { chord, instrument ->
@@ -441,7 +465,10 @@ class TabViewModel
 
     override val version: LiveData<Int> = tab.map { t -> t?.version ?: 0 }
 
-    override val songVersions: LiveData<List<Tab>> = tab.switchMap { t -> if(t == null) MutableLiveData(listOf()) else tabs.observeVersions(t.songId).asLiveData() }
+    // only versions of the same type, so a chords tab's version picker doesn't list bass or drum tabs
+    override val songVersions: LiveData<List<Tab>> = tab.switchMap { t ->
+        if (t == null) MutableLiveData(listOf()) else tabs.observeVersions(t.songId).map { versions -> versions.filter { it.type == t.type } }.asLiveData()
+    }
 
     override val isFavorite: LiveData<Boolean> = if (entryId != null) dataAccess.playlistEntryExistsInFavorites(entryId) else if (providedTabId != null) dataAccess.tabExistsInFavoritesLive(providedTabId) else MutableLiveData(false)
 
@@ -512,6 +539,8 @@ class TabViewModel
     private val tabContent: LiveData<TabContent> = transposedContentString.map { transposed -> TabContent(urlHandler::openUri, transposed) }
     // transposed content converted to a list of TabContentBlock (tags are stripped and chords are annotations not text)
     override val content: LiveData<List<TabContentBlock>> = tabContent.map { tc -> tc.contentBlocks }
+
+    override val hasChords: LiveData<Boolean> = tabContent.map { tc -> tc.chords.isNotEmpty() }
 
     override val pinnedChordVariations: LiveData<List<ChordVariation>> = tabContent
         .map{c -> c.chords.toList() }
@@ -822,6 +851,7 @@ class TabViewModel
      * Handle user selecting a different instrument to display tabs for
      */
     fun onInstrumentSelected(instrument: Instrument) {
+        instrumentChosenHere.value = instrument
         _chordDetailsState.value = LoadingState.Loading
         CoroutineScope(ioDispatcher).launch {
             settings.setInstrument(instrument)

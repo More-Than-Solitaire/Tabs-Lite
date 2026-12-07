@@ -15,6 +15,8 @@
   /* The bright yellow of the app icon and store listing */
   --brand: #f8bd2a;
   --on-brand: #261a00;
+  /* Dropdown arrow, stroked in --fg (a data URI can't use currentColor) */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231e1b16' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: light dark;
 }
@@ -35,6 +37,7 @@
     --chord: var(--primary);
     --hero-bg: var(--primary-container);
     --hero-fg: var(--on-primary-container);
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23e9e1d8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
 
@@ -54,6 +57,7 @@
   --chord: var(--primary);
   --hero-bg: var(--primary-container);
   --hero-fg: var(--on-primary-container);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23e9e1d8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 
@@ -239,10 +243,234 @@ button[aria-pressed='true'] {
   height: 1.5rem;
 }
 
-.search-box.large button {
+.search-box.large > button[type='submit'] {
   padding: 0.85rem 1.4rem;
   font-size: 1.05rem;
   border-radius: 1.75rem;
+}
+
+/* The field and its suggestions dropdown, which opens out of the pill as one panel */
+.search-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  --field-bg: var(--surface);
+}
+
+.search-box.large .search-field {
+  --field-bg: var(--bg);
+}
+
+.search-box .search-field input {
+  background: var(--field-bg);
+}
+
+.search-field.open input {
+  border-color: var(--primary);
+  border-bottom-color: transparent;
+  border-radius: 1.5rem 1.5rem 0 0;
+  box-shadow: none;
+}
+
+.search-suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: 0 0 0.5rem;
+  background: var(--field-bg);
+  color: var(--fg);
+  border: 1px solid var(--primary);
+  border-top: none;
+  border-radius: 0 0 1.5rem 1.5rem;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.2);
+  overflow: hidden;
+}
+
+.search-suggestions::before {
+  content: '';
+  display: block;
+  margin: 0 1rem 0.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.search-suggestions-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.25rem 1rem 0.25rem 1.1rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.search-suggestions-header .link-button {
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.search-suggestions ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.search-suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0.5rem 0.3rem 0.9rem;
+  cursor: pointer;
+}
+
+.search-box.large .search-suggestions li {
+  padding-left: 1.1rem;
+}
+
+.search-suggestions li:hover,
+.search-suggestions li.active {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+.suggestion-icon {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: var(--muted);
+}
+
+.search-box.large .suggestion-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.suggestion-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.05rem;
+}
+
+/* The part already typed is plain; the completion stands out */
+.suggestion-text span {
+  color: var(--muted);
+}
+
+.suggestion-text strong {
+  font-weight: 600;
+}
+
+.suggestion-action {
+  flex: none;
+  display: flex;
+  padding: 0.4rem;
+  border: none;
+  border-radius: 50%;
+  background: none;
+}
+
+.suggestion-action svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: var(--muted);
+}
+
+.suggestion-action:hover {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+.search-back {
+  display: none;
+}
+
+/* On phones an open search takes the whole screen, like Google's mobile search: a back arrow, the
+   field, and full-width suggestions covering the page */
+@media (max-width: 40rem) {
+  .search-box.open {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    margin: 0;
+    padding: 0.5rem 0.75rem 0 0.25rem;
+    gap: 0.25rem;
+    align-items: flex-start;
+    background: var(--bg);
+    color: var(--fg);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .search-box.open .search-back {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 3rem;
+    padding: 0;
+  }
+
+  .search-back svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    fill: var(--fg);
+  }
+
+  /* the field on one row, the suggestions on the next */
+  .search-box.open .search-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  /* the back arrow takes the magnifier's place */
+  .search-box.open .search-icon {
+    display: none;
+  }
+
+  .search-box.open .search-field input {
+    width: 100%;
+    height: 3rem;
+    padding: 0 1.1rem;
+    font-size: 1.05rem;
+    background: var(--surface);
+    border-color: var(--primary);
+    border-radius: 1.5rem;
+    box-shadow: none;
+  }
+
+  /* bleeds to both edges of the screen, under the back arrow too */
+  .search-box.open .search-suggestions {
+    position: static;
+    margin: 0.5rem -0.75rem 0 -3.25rem;
+    padding: 0 0 1rem;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .search-box.open .search-suggestions::before {
+    display: none;
+  }
+
+  .search-box.open .search-suggestions-header {
+    padding: 0.25rem 1.25rem;
+  }
+
+  .search-box.open .search-suggestions li {
+    padding: 0.5rem 0.75rem 0.5rem 1.25rem;
+    gap: 1rem;
+  }
+
+  .search-box.open .suggestion-icon {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
 }
 
 /* Home */
@@ -312,7 +540,7 @@ button[aria-pressed='true'] {
   }
 
   /* the keyboard's search key submits; the field gets the whole width */
-  .search-box.large button {
+  .search-box > button[type='submit'] {
     display: none;
   }
 
@@ -555,6 +783,123 @@ button[aria-pressed='true'] {
   width: 6rem;
 }
 
+/* Chord diagrams above the toolbar. Unpinned, the wrapper disappears from layout so the toolbar
+   sticks on its own; pinned, the wrapper sticks and carries the diagrams and the toolbar with it. */
+.tab-controls {
+  display: contents;
+}
+
+.tab-controls.pinned {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0.5rem -1rem 0;
+  padding: 0 1rem;
+  background: var(--bg);
+}
+
+.tab-controls.pinned .toolbar {
+  position: static;
+}
+
+/* The pinned wrapper sticks at the very top, so the diagrams get their spacing from padding. */
+.tab-controls.pinned .chord-strip {
+  margin-top: 0;
+  padding-top: 0.5rem;
+}
+
+.chord-strip + .toolbar {
+  margin-top: 0.25rem;
+}
+
+.chord-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin-top: 1rem;
+}
+
+.chord-strip-list {
+  flex: 1;
+  display: flex;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0.25rem;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.chord-strip-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.25rem 0.4rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--fg);
+}
+
+.chord-strip-item:hover {
+  background: var(--secondary-container);
+}
+
+.chord-strip-name {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--chord);
+  white-space: nowrap;
+}
+
+.chord-strip .chord-diagram,
+.chord-strip-missing {
+  width: auto;
+  height: 5rem;
+}
+
+.chord-strip .piano {
+  width: auto;
+  height: 3.5rem;
+}
+
+.chord-strip-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.5rem;
+  color: var(--muted);
+}
+
+.pin-button {
+  flex: none;
+  display: flex;
+  padding: 0.4rem;
+  color: var(--muted);
+}
+
+.pin-button[aria-pressed='true'] {
+  background: none;
+  border: none;
+  color: var(--chord);
+}
+
+.pin-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+
+.pin-icon.filled {
+  fill: currentColor;
+}
+
 /* Phones: keep the sticky toolbar short so it doesn't eat the screen. */
 @media (max-width: 600px) {
   .toolbar {
@@ -575,22 +920,23 @@ button[aria-pressed='true'] {
     width: 4.5rem;
   }
 
+  .chord-strip {
+    margin-top: 0.5rem;
+  }
+
+  .chord-strip .chord-diagram,
+  .chord-strip-missing {
+    height: 3.75rem;
+  }
+
+  .chord-strip .piano {
+    height: 2.75rem;
+  }
+
   .toolbar .print,
   .toolbar .wide-only {
     display: none;
   }
-
-  .chords-bar.pinned {
-    top: 2.7rem;
-  }
-}
-
-.chords-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  margin-top: 0.75rem;
-  font-family: var(--mono);
 }
 
 /* Tab content */
@@ -621,6 +967,24 @@ button[aria-pressed='true'] {
 /* Text with a chord floating above its first character */
 .anchor {
   position: relative;
+}
+
+/* Text followed closely by the next chord: at least as wide as this chord's name plus a space */
+.anchor.reserve {
+  display: inline-grid;
+  /* As tall as the text, like an inline anchor, so its chord sits at the same height */
+  line-height: 1.4;
+}
+
+.anchor.reserve > span,
+.anchor.reserve::after {
+  grid-area: 1 / 1;
+}
+
+.anchor.reserve::after {
+  content: attr(data-chord) '\a0';
+  font-weight: 700;
+  visibility: hidden;
 }
 
 .anchor .chord {
@@ -737,16 +1101,52 @@ button[aria-pressed='true'] {
   gap: 1rem;
 }
 
+.pager button {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pager button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* a fixed-width label so the buttons don't move as the count changes */
+.pager span {
+  min-width: 6.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Printing: just the song */
 
 @media print {
   .toolbar,
-  .chords-bar,
+  .pin-button,
   .tab-actions,
   .playlist-nav,
   .site-header,
   .app-banner {
     display: none;
+  }
+
+  .tab-controls.pinned {
+    position: static;
+  }
+
+  .chord-strip-list {
+    flex-wrap: wrap;
+    overflow: visible;
   }
 
   :root {
@@ -796,6 +1196,33 @@ button.primary,
 .hint,
 .description {
   color: var(--muted);
+}
+
+/* Marks a playlist that's shared with a link */
+.shared-badge {
+  display: inline-block;
+  margin-right: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* On the Playlists page the badge is a button that opens the share dialog */
+button.shared-badge {
+  margin-right: 0;
+  border: 1px solid var(--secondary-container);
+  line-height: inherit;
+}
+
+/* The same pill for a playlist that isn't shared yet */
+button.share-action {
+  background: none;
+  border-color: var(--border);
+  color: var(--fg);
+  font-weight: normal;
 }
 
 /* Marks a Tabs Lite Pro feature (components/ProBadge.tsx) */
@@ -865,6 +1292,17 @@ select {
   padding: 0.4rem 0.6rem;
 }
 
+/* Draw our own chevron so it sits clear of the rounded border; the native arrow
+   ignores padding in some browsers and ends up against the edge. */
+select {
+  appearance: none;
+  padding-right: 2.2rem;
+  background-image: var(--select-chevron);
+  background-position: right 0.8rem center;
+  background-size: 0.75rem 0.5rem;
+  background-repeat: no-repeat;
+}
+
 .settings fieldset {
   display: flex;
   flex-direction: column;
@@ -924,6 +1362,38 @@ select {
   color: var(--muted);
 }
 
+/* Playlist reordering: drag a row by its handle (or focus the handle and use the arrow keys). */
+.entry-list .drag-handle {
+  display: flex;
+  align-self: center;
+  margin-left: -0.5rem;
+  margin-block: -0.4rem;
+  padding: 0.4rem 0.5rem;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.entry-list.reordering,
+.entry-list.reordering * {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.entry-list.reordering li {
+  position: relative;
+  transition: transform 150ms ease;
+}
+
+.entry-list li.dragging {
+  z-index: 2;
+  transition: none;
+  background: var(--surface);
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+
 .tab-actions {
   display: flex;
   flex-wrap: wrap;
@@ -948,14 +1418,6 @@ select {
 
 .playlist-nav > :first-child {
   justify-self: start;
-}
-
-.chords-bar.pinned {
-  position: sticky;
-  top: 3.1rem;
-  z-index: 1;
-  padding: 0.35rem 0;
-  background: var(--bg);
 }
 
 /* Modern font: proportional lyrics, but tablature keeps its columns */

@@ -114,5 +114,10 @@ data class Preference(
          */
         const val TUNER_CUSTOM_TUNINGS: String = "TUNER_CUSTOM_TUNINGS"
 
+        /**
+         * Which kinds of tab search shows, as comma-separated [com.gbros.tabslite.data.tab.TabType] names
+         */
+        const val SEARCH_TAB_TYPES: String = "SEARCH_TAB_TYPES"
+
     }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { ShareButton } from './components/ShareButton';
 import { createPlaylist, importPlaylistFile, parsePlaylistFile, toPlaylistFile, type Playlist } from '../model/playlists';
 import { navigate } from '../router';
 import { getLibrary, updateLibrary, useLibrary } from '../store/library';
@@ -102,6 +103,7 @@ function PlaylistRow({ playlist }: { playlist: Playlist }) {
         {playlist.description && <span class="song-artist">{playlist.description}</span>}
       </a>
       <span class="song-meta">{count === 1 ? '1 tab' : `${count} tabs`}</span>
+      <ShareButton playlistId={playlist.id} title={playlist.title} compact />
     </li>
   );
 }

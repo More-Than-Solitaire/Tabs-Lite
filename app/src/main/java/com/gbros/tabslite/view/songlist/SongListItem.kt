@@ -14,6 +14,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.tabType
+import com.gbros.tabslite.view.tabtype.TabTypeBadge
+import com.gbros.tabslite.view.tabtype.label
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
@@ -44,8 +47,8 @@ fun SongListItem(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Column {
-                Text(text = song.type)
+            Column(horizontalAlignment = Alignment.End) {
+                TabTypeBadge(text = song.tabType?.label() ?: song.type)
                 Text(
                     text = String.format(
                         stringResource(id = R.string.tab_version_abbreviation),
