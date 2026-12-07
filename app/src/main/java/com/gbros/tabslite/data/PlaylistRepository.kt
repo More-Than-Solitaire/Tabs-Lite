@@ -14,21 +14,30 @@ import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.data.tab.TabWithTranspose
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import java.util.Collections
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Favorites, Popular and the user's playlists: their entries and order, backups, sharing, and
@@ -87,42 +96,127 @@ class PlaylistRepository(
     }
 
     /**
+     * Whether the device can reach the internet, as the system reports it
+     */
+    enum class NetworkState {
+        /** Connected, as far as the system knows */
+        Available,
+
+        /**
+         * Connected, but the system blocks this app's network access for now, e.g. while the screen
+         * is off (Doze, app standby) or because of Data Saver
+         */
+        Blocked,
+
+        /** Not connected */
+        None,
+    }
+
+    /**
+     * Where downloading the tabs in playlists that haven't been downloaded yet stands
+     *
+     * @param fetching Tabs being downloaded right now
+     * @param failed Tabs whose last download failed for lack of internet or unexpectedly. They're
+     * tried again by [retryMissingTabDownloads].
+     * @param unavailable Tabs the server doesn't have or won't return. They aren't tried again
+     * until the app restarts.
+     * @param waitingForInternet Whether the last download failed for lack of internet
+     */
+    private data class MissingTabDownloads(
+        val fetching: Set<String> = emptySet(),
+        val failed: Set<String> = emptySet(),
+        val unavailable: Set<String> = emptySet(),
+        val waitingForInternet: Boolean = false,
+    )
+
+    private val downloads = MutableStateFlow(MissingTabDownloads())
+    private val downloadRetries = MutableStateFlow(0)
+    private val networkState = MutableStateFlow(NetworkState.Available)
+    private val downloaderStarted = AtomicBoolean(false)
+
+    /**
+     * Tell the playlists how the device's connection changed, so downloads that failed for lack of
+     * internet start again once it's back
+     */
+    fun onNetworkStateChanged(state: NetworkState) {
+        val previous = networkState.getAndUpdate { state }
+        Log.d(TAG, "Network state changed from $previous to $state")
+        if (state == NetworkState.Available && previous != NetworkState.Available) {
+            retryMissingTabDownloads()
+        }
+    }
+
+    /**
+     * Try again to download the playlist tabs whose download failed, e.g. when the app comes back
+     * to the foreground
+     */
+    fun retryMissingTabDownloads() {
+        downloads.update { it.copy(failed = emptySet(), waitingForInternet = false) }
+        downloadRetries.update { it + 1 }
+    }
+
+    /**
      * Watch for tabs that are in a playlist but haven't been downloaded, and download them in
      * batches. Adding a tab to a playlist only needs to insert the entry; this fills in the content.
+     * Safe to call more than once; only the first call does anything.
      */
     @OptIn(FlowPreview::class)
     private fun downloadMissingTabsInBackground() {
-        val currentlyFetching = Collections.synchronizedSet(mutableSetOf<String>())
+        if (!downloaderStarted.compareAndSet(false, true)) return
 
-        dataAccess.observeEmptyPlaylistTabIds()
-            .distinctUntilChanged()
+        combine(dataAccess.observeEmptyPlaylistTabIds().distinctUntilChanged(), downloadRetries) { emptyIds, _ -> emptyIds }
             .debounce(500) // batch changes that arrive together
-            .filter { it.isNotEmpty() }
-            .onEach { allEmptyIds ->
-                val idsToFetch = allEmptyIds.filter { it !in currentlyFetching }
+            .onEach { emptyIds ->
+                var idsToFetch = emptyList<String>()
+                downloads.update { state ->
+                    idsToFetch = emptyIds.filter { it !in state.fetching && it !in state.failed && it !in state.unavailable }
+                    state.copy(fetching = state.fetching + idsToFetch)
+                }
                 if (idsToFetch.isEmpty()) return@onEach
 
-                currentlyFetching.addAll(idsToFetch)
-                Log.d(TAG, "New empty tabs to fetch: ${idsToFetch.size}. Total pending: ${currentlyFetching.size}")
-
+                Log.d(TAG, "New empty tabs to fetch: ${idsToFetch.size}")
                 // firestore allows at most 30 disjunctions, and each tab counts twice for status in [approved, pending]
-                idsToFetch.chunked(15).forEach { batch ->
-                    scope.launch {
-                        try {
-                            Log.i(TAG, "Fetching batch of ${batch.size} empty tabs.")
-                            // one statement per batch, rather than Room's per-tab upsert
-                            database.upsertTabs(backend.fetchTabs(batch))
-                        } catch (ex: TabsBackend.NoInternetException) {
-                            Log.i(TAG, "Empty tab fetch failed: no internet. Will retry later.", ex)
-                        } catch (ex: Exception) {
-                            Log.e(TAG, "Exception during empty tab fetch: ${ex.message}", ex)
-                        } finally {
-                            currentlyFetching.removeAll(batch.toSet())
-                        }
-                    }
-                }
+                idsToFetch.chunked(15).forEach { batch -> scope.launch { downloadTabs(batch) } }
             }
             .launchIn(scope)
+    }
+
+    /**
+     * Download and store one batch of playlist tabs, recording how it went in [downloads]
+     */
+    private suspend fun downloadTabs(batch: List<String>) {
+        var failed = emptySet<String>()
+        var unavailable = emptySet<String>()
+        var waitingForInternet: Boolean? = null
+        try {
+            Log.i(TAG, "Fetching batch of ${batch.size} empty tabs.")
+            val tabs = backend.fetchTabs(batch)
+            // one statement per batch, rather than Room's per-tab upsert
+            database.upsertTabs(tabs)
+            unavailable = batch.toSet() - tabs.filter { it.content.isNotBlank() }.map { it.tabId }.toSet()
+            waitingForInternet = false
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: TabsBackend.NoInternetException) {
+            Log.i(TAG, "Empty tab fetch failed: no internet. Will retry once the internet is back.", ex)
+            failed = batch.toSet()
+            waitingForInternet = true
+        } catch (ex: NotFoundException) {  // includes UnavailableForLegalReasonsException
+            Log.w(TAG, "Empty tabs not found: ${ex.message}")
+            unavailable = batch.toSet()
+        } catch (ex: Exception) {
+            Log.e(TAG, "Exception during empty tab fetch: ${ex.message}", ex)
+            failed = batch.toSet()
+        } finally {
+            downloads.update { state ->
+                state.copy(
+                    fetching = state.fetching - batch.toSet(),
+                    failed = state.failed + failed,
+                    unavailable = state.unavailable + unavailable,
+                    waitingForInternet = waitingForInternet ?: state.waitingForInternet,
+                )
+            }
+        }
     }
 
     //#endregion
@@ -261,44 +355,116 @@ class PlaylistRepository(
      * How importing a backup went
      *
      * @param failedPlaylists How many playlists in the backup couldn't be imported
-     * @param waitingForInternet Whether the tabs were added but couldn't be downloaded for lack of internet access
+     * @param waitingForInternet Whether the tabs were added but couldn't be downloaded for lack of
+     * internet access. They're downloaded once the internet is back.
      */
     data class ImportResult(val failedPlaylists: Int, val waitingForInternet: Boolean)
 
     /**
-     * Add the playlists from a backup, and download their tabs. Favorites from the backup are added
-     * to Favorites; every other playlist is added as a new playlist.
+     * Where importing a backup stands
+     */
+    sealed interface ImportStatus {
+        /** No import is running, or the last one's outcome has been shown */
+        data object Idle : ImportStatus
+
+        /** Importing, with the progress so far from 0 to 1 */
+        data class Running(val progress: Float) : ImportStatus
+
+        /** The import finished */
+        data class Finished(val result: ImportResult) : ImportStatus
+
+        /** The import stopped because of an unexpected error */
+        data object Failed : ImportStatus
+    }
+
+    private val _importStatus = MutableStateFlow<ImportStatus>(ImportStatus.Idle)
+
+    /**
+     * Where importing a backup stands. The import runs in the app's scope, so this outlives the
+     * screen that started it.
+     */
+    val importStatus: StateFlow<ImportStatus> = _importStatus.asStateFlow()
+
+    /**
+     * Import a backup (see [importBackup]) in the app's scope, so it carries on when the screen that
+     * started it closes or the screen turns off. Follow it with [importStatus]. Does nothing if an
+     * import is already running.
+     */
+    fun startImport(playlists: List<SelfContainedPlaylist>) {
+        var started = false
+        _importStatus.update { status ->
+            started = status !is ImportStatus.Running
+            if (started) ImportStatus.Running(0f) else status
+        }
+        if (!started) return
+
+        scope.launch {
+            _importStatus.value = try {
+                val result = importBackup(playlists) { progress -> _importStatus.value = ImportStatus.Running(progress) }
+                // pause at 100% for a moment before the progress goes away
+                _importStatus.value = ImportStatus.Running(1f)
+                delay(700)
+                ImportStatus.Finished(result)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Log.e(TAG, "Unexpected error during playlist import: ${ex.message}", ex)
+                ImportStatus.Failed
+            }
+        }
+    }
+
+    /**
+     * Called once the outcome of the last import has been shown, so it isn't shown again
+     */
+    fun onImportOutcomeShown() {
+        _importStatus.update { if (it is ImportStatus.Finished || it is ImportStatus.Failed) ImportStatus.Idle else it }
+    }
+
+    /**
+     * Add the playlists from a backup, and wait for their tabs to download. Favorites from the
+     * backup are added to Favorites; every other playlist is added as a new playlist.
+     *
+     * The tabs are downloaded by the background download of playlist tabs. While the system blocks
+     * the app's network access (e.g. the screen is off), this waits for it to come back rather than
+     * giving up.
      *
      * @param onProgressChange Called with the progress so far, from 0 to 1
      */
     suspend fun importBackup(playlists: List<SelfContainedPlaylist>, onProgressChange: (progress: Float) -> Unit): ImportResult {
+        downloadMissingTabsInBackground()  // in case the background work hasn't started
+
         // at least 1 so a backup of only empty playlists doesn't divide by zero
         val totalEntries = playlists.sumOf { it.entries.size }.coerceAtLeast(1).toFloat()
-        var progressBeforeThisPlaylist = 0f
+        var entriesDone = 0
         var failedPlaylists = 0
-        var waitingForInternet = false
+        val importedTabIds = mutableSetOf<String>()
 
         for (playlist in playlists) {
-            val shareOfProgress = playlist.entries.size / totalEntries
             try {
-                import(playlist) { progress -> onProgressChange(progressBeforeThisPlaylist + progress * shareOfProgress) }
-            } catch (_: TabsBackend.NoInternetException) {
-                // the entries are saved; their tabs are downloaded once the app is next started with internet access
-                waitingForInternet = true
-                Log.i(TAG, "Import of playlist ${playlist.title} (id: ${playlist.playlistId}) completed without internet access.")
+                importedTabIds += import(playlist) { onProgressChange(++entriesDone / totalEntries * ADDING_ENTRIES_PROGRESS) }
+            } catch (ex: CancellationException) {
+                throw ex
             } catch (ex: Exception) {
                 failedPlaylists++
                 Log.e(TAG, "Import of playlist ${playlist.title} (id: ${playlist.playlistId}) failed: ${ex.message}", ex)
             }
-            progressBeforeThisPlaylist += shareOfProgress
         }
+
+        val waitingForInternet = awaitDownloads(importedTabIds) { progress ->
+            onProgressChange(ADDING_ENTRIES_PROGRESS + progress * (1 - ADDING_ENTRIES_PROGRESS))
+        }
+        if (waitingForInternet) Log.i(TAG, "Playlist import completed without internet access.")
         return ImportResult(failedPlaylists, waitingForInternet)
     }
 
     /**
      * Add one playlist from a backup. Tabs already in Favorites aren't added to it again.
+     *
+     * @param onEntryAdded Called after each entry is added
+     * @return The IDs of the tabs added
      */
-    private suspend fun import(playlist: SelfContainedPlaylist, onProgressChange: (progress: Float) -> Unit) {
+    private suspend fun import(playlist: SelfContainedPlaylist, onEntryAdded: () -> Unit): List<String> {
         // backups from before tab IDs had a source prefix only have numbers; those are all UG tabs
         val compatibilityMode = !playlist.entries.any { e -> e.tabId.contains(Regex("[A-Za-z\\-]")) }
         val entries = if (compatibilityMode) playlist.entries.map { it.copy(tabId = "7567-${it.tabId}") } else playlist.entries
@@ -314,38 +480,38 @@ class PlaylistRepository(
             newPlaylistId to entries
         }
 
-        // adding the entries is the first 40% of the progress, downloading their tabs the rest
-        entriesToImport.forEachIndexed { index, entry ->
-            onProgressChange((index + 1) / entriesToImport.size.toFloat() * 0.4f)
+        entriesToImport.forEach { entry ->
             addToPlaylist(targetPlaylistId, entry.tabId, entry.transpose)
+            onEntryAdded()
         }
-        downloadMissingTabs(targetPlaylistId) { progress -> onProgressChange(0.4f + progress * 0.6f) }
+        return entriesToImport.map { it.tabId }
     }
 
     /**
-     * Download the tabs in a playlist whose content hasn't been downloaded yet, one at a time. Stops
-     * at the first tab that fails for lack of internet; other failures skip that tab.
+     * Wait until the background download has downloaded [tabIds], or can't for now
+     *
+     * @param onProgressChange Called with the share of [tabIds] downloaded so far, from 0 to 1
+     * @return Whether some of them couldn't be downloaded because the device isn't connected to the
+     * internet
      */
-    private suspend fun downloadMissingTabs(playlistId: Int, onProgressChange: (progress: Float) -> Unit) {
-        val emptyTabs = dataAccess.getEmptyPlaylistTabIds(playlistId)
-        Log.d(TAG, "Found ${emptyTabs.size} empty tabs in playlist $playlistId to fetch")
-        emptyTabs.forEachIndexed { index, tabId ->
-            try {
-                onProgressChange((index + 1) / emptyTabs.size.toFloat())
-                dataAccess.upsert(backend.fetchTab(tabId))
-            } catch (ex: TabsBackend.NoInternetException) {
-                Log.i(TAG, "Not connected to the internet during empty tab fetch for tab $tabId for playlist $playlistId: ${ex.message}. Skipping the rest of the tabs in this playlist.")
-                throw ex  // exit the fetch if we're not connected to the internet
-            } catch (ex: TabsBackend.UnavailableForLegalReasonsException) { // must be before catch for NotFoundException since this is a type of NotFoundException
-                Log.i(TAG, "Tab $tabId unavailable for legal reasons.")
-            } catch (ex: NotFoundException) {
-                Log.e(TAG, "Tab NOT FOUND during fetch of empty tab $tabId for playlist $playlistId")
-            } catch (ex: Exception) {
-                Log.w(TAG, "Fetch of empty tab $tabId for playlist $playlistId failed: ${ex.message}", ex)
+    private suspend fun awaitDownloads(tabIds: Set<String>, onProgressChange: (progress: Float) -> Unit): Boolean {
+        var tabsToDownload: Int? = null
+        return combine(dataAccess.observeEmptyPlaylistTabIds(), downloads, networkState) { emptyIds, state, network ->
+            val remaining = emptyIds.filter { it in tabIds && it !in state.unavailable }
+            val total = tabsToDownload ?: remaining.size.coerceAtLeast(1).also { tabsToDownload = it }
+            onProgressChange((1f - remaining.size.toFloat() / total).coerceIn(0f, 1f))
+
+            when {
+                remaining.isEmpty() -> false
+                // still downloading, or not started yet
+                remaining.any { it !in state.failed } -> null
+                // the system blocks the app's network access (e.g. the screen is off), or says the
+                // device is connected: they're downloaded again once the network is back
+                state.waitingForInternet && network != NetworkState.None -> null
+                // failed unexpectedly, or not connected. They're tried again later.
+                else -> state.waitingForInternet
             }
-        }
-        onProgressChange(1f)
-        Log.i(TAG, "Done fetching ${emptyTabs.size} empty tabs")
+        }.filterNotNull().first()
     }
 
     //#endregion
@@ -406,4 +572,12 @@ class PlaylistRepository(
     }
 
     //#endregion
+
+    companion object {
+        /**
+         * The share of an import's progress taken by adding the entries; downloading their tabs is
+         * the rest
+         */
+        private const val ADDING_ENTRIES_PROGRESS = 0.4f
+    }
 }

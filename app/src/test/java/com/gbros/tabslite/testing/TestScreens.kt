@@ -32,6 +32,10 @@ import com.gbros.tabslite.ui.tab.TabUiState
 import com.gbros.tabslite.ui.home.HomeUiState
 import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
+import android.content.Context
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
@@ -93,6 +97,22 @@ class TestHomeScreen internal constructor(
      * Create a new, empty playlist from the Playlists tab
      */
     fun createPlaylist(title: String, description: String = "") = viewModel.createPlaylist(title, description)
+
+    /**
+     * Import a playlist backup file containing [fileContent], as from the settings menu
+     */
+    fun importPlaylists(fileContent: String) {
+        val file = File.createTempFile("playlist-backup", ".json").apply {
+            writeText(fileContent)
+            deleteOnExit()
+        }
+        viewModel.importPlaylists(Uri.fromFile(file), ApplicationProvider.getApplicationContext<Context>().contentResolver)
+    }
+
+    /**
+     * Dismiss the message the screen is showing (e.g. how an import went)
+     */
+    fun dismissMessage() = viewModel.onUserMessageShown()
 }
 
 /**

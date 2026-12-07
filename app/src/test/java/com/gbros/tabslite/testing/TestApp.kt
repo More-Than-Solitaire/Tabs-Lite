@@ -121,6 +121,42 @@ class TestApp : TestRule {
         settle()
     }
 
+    /**
+     * The system blocks the app's network access, as it does in Doze or app standby while the
+     * screen is off: the device is still connected, but the app's requests fail
+     */
+    fun blockNetwork() {
+        backend.failure = FakeTabsBackend.Failure.Offline
+        playlists.onNetworkStateChanged(PlaylistRepository.NetworkState.Blocked)
+        settle()
+    }
+
+    /**
+     * The device loses its internet connection
+     */
+    fun disconnect() {
+        backend.failure = FakeTabsBackend.Failure.Offline
+        playlists.onNetworkStateChanged(PlaylistRepository.NetworkState.None)
+        settle()
+    }
+
+    /**
+     * The device is connected again, and the app may use the network
+     */
+    fun reconnect() {
+        backend.failure = null
+        playlists.onNetworkStateChanged(PlaylistRepository.NetworkState.Available)
+        settle()
+    }
+
+    /**
+     * The user comes back to the app, e.g. turns the screen back on
+     */
+    fun bringToForeground() {
+        playlists.retryMissingTabDownloads()
+        settle()
+    }
+
     //#endregion
 
     //#region screens

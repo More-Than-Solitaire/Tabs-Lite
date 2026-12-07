@@ -2,12 +2,15 @@ package com.gbros.tabslite
 
 import android.content.Context
 import android.database.sqlite.SQLiteException
+import android.net.ConnectivityManager
+import android.net.Network
 import android.util.Log
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.PlaylistRepository.NetworkState
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.utilities.BackendConnection
@@ -59,6 +62,7 @@ class AppContainer(private val context: Context) {
 
         account.start()
         playlists.start()
+        watchNetwork()
 
         appScope.launch {
             // these writes are the first database access on startup, so they're where a full or
@@ -68,6 +72,38 @@ class AppContainer(private val context: Context) {
             } catch (ex: SQLiteException) {
                 Log.e(TAG, "Couldn't insert the default playlists: ${ex.message}", ex)
             }
+        }
+    }
+
+    /**
+     * Called when the app comes to the foreground. Downloads that failed while it was in the
+     * background (where the system may block its network access) are tried again.
+     */
+    fun onAppForeground() {
+        if (backgroundWorkStarted.get()) playlists.retryMissingTabDownloads()
+    }
+
+    /**
+     * Tell the playlists when the device's connection changes, including when the system blocks or
+     * unblocks the app's network access (e.g. Doze while the screen is off), so downloads carry on
+     * once the internet is back
+     */
+    private fun watchNetwork() {
+        val connectivityManager = context.getSystemService(ConnectivityManager::class.java) ?: return
+        try {
+            if (connectivityManager.activeNetwork == null) playlists.onNetworkStateChanged(NetworkState.None)
+            connectivityManager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = playlists.onNetworkStateChanged(NetworkState.Available)
+
+                override fun onLost(network: Network) = playlists.onNetworkStateChanged(NetworkState.None)
+
+                // only called on Android 10+ (API 29)
+                override fun onBlockedStatusChanged(network: Network, blocked: Boolean) =
+                    playlists.onNetworkStateChanged(if (blocked) NetworkState.Blocked else NetworkState.Available)
+            })
+        } catch (ex: RuntimeException) {
+            // e.g. a SecurityException on some devices, or too many callbacks registered
+            Log.w(TAG, "Couldn't watch the network state: ${ex.message}", ex)
         }
     }
 }
