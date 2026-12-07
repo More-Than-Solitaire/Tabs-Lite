@@ -42,7 +42,7 @@ Releases are built in CI: pushing a `v<versionName>` tag runs `.github/workflows
 - **ultimate-guitar.com API**: search, search suggestions and top tabs, using a device ID + MD5-derived API key (`authenticatedStream`, `updateApiKey`).
 - **Firebase Firestore** (`songs`, `tabs` collections): tab content, user-created songs/tabs, chord variations. Tab queries must filter `status in [approved, pending]` to satisfy security rules, and `whereIn` batches are capped (Firestore allows at most 30 disjunctions), which is why fetches are chunked by 15.
 
-`data/servertypes/` holds the wire DTOs (`*RequestType`), which are converted to Room entities. `HomeActivity` runs a background flow that watches for playlist entries whose tab content hasn't been downloaded yet and fetches them in batches, so adding a tab to a playlist only needs to insert the entry.
+`data/servertypes/` holds the wire DTOs (`*RequestType`), which are converted to Room entities. App-wide background work lives in `AppContainer` (one per process, owned by `TabsLiteApplication`, reached with `context.appContainer`): `startBackgroundWork()`, called by `HomeActivity` once storage is known to be free, starts account and playlist sync, inserts the default rows, refreshes the Popular tabs, and watches for playlist entries whose tab content hasn't been downloaded yet and fetches them in batches, so adding a tab to a playlist only needs to insert the entry. The direction for the app's architecture, and the order of the remaining refactoring steps, is in `ARCHITECTURE_PLAN.md`.
 
 **Tab rendering.** Tab content is parsed into `TabContentBlock`s and rendered by `view/tabview/`; transposition, chord lookup (`data/chord/`, chord diagrams via `chrynan.chords`) and autoscroll are handled by `TabViewModel`.
 
