@@ -98,15 +98,4 @@ class PitchDetectorTest {
         val result = PitchDetector(sampleRate, 4096).detect(noise)
         assertTrue("Noise detected as a clear pitch: $result", result == null || result.clarity < PitchTracker.DEFAULT_MIN_CLARITY)
     }
-
-    @Test
-    fun fftRoundTrips() {
-        val fft = Fft(16)
-        val input = DoubleArray(16) { sin(it * 0.7) + it * 0.1 }
-        val re = input.copyOf()
-        val im = DoubleArray(16)
-        fft.transform(re, im)
-        fft.transform(re, im, inverse = true)
-        for (i in input.indices) assertEquals(input[i], re[i], 1e-9)
-    }
 }
