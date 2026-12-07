@@ -172,7 +172,6 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         </p>
         <p class="details">{details.join(' · ')}</p>
         {tab.versionDescription && <p class="description">{tab.versionDescription}</p>}
-        <TabRating tab={tab} />
       </header>
 
       <div class="tab-actions">
@@ -285,6 +284,9 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} />
       </div>
 
+      {/* rate the tab once you've seen all of it */}
+      <TabRating tab={tab} />
+
       {playlist && context && entry && <PlaylistNavigation playlistId={context.playlistId} index={context.index} />}
 
       {addingToPlaylist && <AddToPlaylistDialog tabId={tab.id} transpose={transpose} onClose={() => setAddingToPlaylist(false)} />}
@@ -351,7 +353,6 @@ function TabRating({ tab }: { tab: Tab }) {
 
   return (
     <div class="tab-rating">
-      <span class="summary">{ratingSummary(summary.rating, summary.votes)}</span>
       {uid ? (
         <span class="rating-picker" role="group" aria-label="Your rating">
           <span class="label">Your rating:</span>
@@ -371,7 +372,8 @@ function TabRating({ tab }: { tab: Tab }) {
       ) : (
         ready && <a href="/account">Sign in to rate</a>
       )}
-      {error && <span class="status error">{error}</span>}
+      <span class="summary">{ratingSummary(summary.rating, summary.votes)}</span>
+      {error &&<span class="status error">{error}</span>}
     </div>
   );
 }

@@ -441,12 +441,6 @@ fun TabScreen(
                 author = viewState.author.observeAsState("").value,
                 version = viewState.version.observeAsState(-1).value,
                 songVersions = viewState.songVersions.observeAsState(listOf(Tab(tabId = "198052", version = 3))).value,
-                rating = viewState.rating.observeAsState(0.0).value,
-                votes = viewState.votes.observeAsState(0).value,
-                myRating = viewState.myRating.observeAsState(null).value,
-                canRate = viewState.canRate.observeAsState(false).value,
-                onRate = onRate,
-                onSignInToRate = onSignInToRate,
                 onNavigateToTabById = onNavigateToTabByTabId
             )
 
@@ -484,6 +478,16 @@ fun TabScreen(
                 )
             }
             item {
+                // rate the tab once you've seen all of it
+                TabRating(
+                    rating = viewState.rating.observeAsState(0.0).value,
+                    votes = viewState.votes.observeAsState(0).value,
+                    myRating = viewState.myRating.observeAsState(null).value,
+                    canRate = viewState.canRate.observeAsState(false).value,
+                    onRate = onRate,
+                    onSignInToRate = onSignInToRate,
+                    modifier = Modifier.padding(top = 32.dp)
+                )
                 Spacer(modifier = Modifier.padding(vertical = 24.dp))
                 if (isPlaylistEntry) {
                     TabPlaylistNavigation(

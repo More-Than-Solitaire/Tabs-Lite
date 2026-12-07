@@ -24,14 +24,12 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -41,7 +39,6 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.ratingicon.ProportionallyFilledStar
-import com.gbros.tabslite.view.ratingicon.RatingPicker
 import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 
@@ -58,24 +55,6 @@ fun TabSummary(
     author: String,
     version: Int,
     songVersions: List<Tab>,
-    /**
-     * The tab's average rating from all users (0-5)
-     */
-    rating: Double,
-    /**
-     * How many users have rated the tab
-     */
-    votes: Int,
-    /**
-     * The signed in user's rating of this tab, or null if they haven't rated it
-     */
-    myRating: Int?,
-    /**
-     * Whether the user can rate the tab (they're signed in)
-     */
-    canRate: Boolean,
-    onRate: (stars: Int) -> Unit,
-    onSignInToRate: () -> Unit,
     onNavigateToTabById: (String) -> Unit) {
     var versionDropdownExpanded by remember { mutableStateOf(false) }
 
@@ -167,34 +146,6 @@ fun TabSummary(
             text = stringResource(id = R.string.tab_author, author),
             color = MaterialTheme.colorScheme.onBackground
         )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(id = R.string.tab_your_rating),
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(end = 4.dp)
-            )
-            if (canRate) {
-                RatingPicker(stars = myRating, onRate = onRate)
-            } else {
-                TextButton(onClick = onSignInToRate) {
-                    Text(stringResource(id = R.string.tab_sign_in_to_rate))
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            if (votes > 0) {
-                val averageRating = String.format(LocalConfiguration.current.locales[0], "%.1f", rating)
-                Text(
-                    text = stringResource(id = R.string.tab_rating_summary, averageRating, roundToThousands(votes)),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(end = 4.dp)
-                )
-                ProportionallyFilledStar(fillPercentage = (rating / 5.0).toFloat().coerceIn(0f, 1f), modifier = Modifier.width(24.dp))
-            }
-        }
     }
 }
 
@@ -215,41 +166,16 @@ private fun TabSummaryPreview() {
     )
 
     AppTheme {
-        Column {
-            TabSummary(
-                difficulty = "expert",
-                tuning = "E A D G B E",
-                capo = 2,
-                key = "C",
-                author = "Joe Blow",
-                version = 1,
-                songVersions = listOf(tab),
-                rating = 4.3,
-                votes = 1250,
-                myRating = 4,
-                canRate = true,
-                onRate = {},
-                onSignInToRate = {},
-                onNavigateToTabById = {}
-            )
-            // signed out
-            TabSummary(
-                difficulty = "expert",
-                tuning = "E A D G B E",
-                capo = 2,
-                key = "C",
-                author = "Joe Blow",
-                version = 1,
-                songVersions = listOf(tab),
-                rating = 0.0,
-                votes = 0,
-                myRating = null,
-                canRate = false,
-                onRate = {},
-                onSignInToRate = {},
-                onNavigateToTabById = {}
-            )
-        }
+        TabSummary(
+            difficulty = "expert",
+            tuning = "E A D G B E",
+            capo = 2,
+            key = "C",
+            author = "Joe Blow",
+            version = 1,
+            songVersions = listOf(tab),
+            onNavigateToTabById = {}
+        )
     }
 }
 

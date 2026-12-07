@@ -527,12 +527,15 @@ button[aria-pressed='true'] {
   color: var(--muted);
 }
 
+/* After the tab content, so it's rated once it's been seen */
 .tab-rating {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: 0.25rem 1rem;
-  margin: 0.25rem 0;
+  gap: 0.35rem;
+  margin: 2rem 0 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
 }
 
 .tab-rating .summary {
@@ -778,6 +781,7 @@ button[aria-pressed='true'] {
   .toolbar,
   .chords-bar,
   .tab-actions,
+  .tab-rating,
   .playlist-nav,
   .site-header,
   .app-banner {
