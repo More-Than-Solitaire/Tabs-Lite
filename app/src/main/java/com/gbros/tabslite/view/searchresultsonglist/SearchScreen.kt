@@ -48,8 +48,8 @@ import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AppDatabase
-import com.gbros.tabslite.data.tab.ITab
-import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.card.ErrorCard
@@ -316,7 +316,7 @@ fun SearchScreen(
 
 private class SearchViewStateForTest(
     override val query: String,
-    override val results: LiveData<List<ITab>>,
+    override val results: LiveData<List<Tab>>,
     override val searchState: LiveData<LoadingState>,
     override val allResultsLoaded: LiveData<Boolean>
 ) : ISearchViewState
@@ -324,7 +324,7 @@ private class SearchViewStateForTest(
 private class TabSearchBarViewStateForTest(
     override val query: LiveData<String>,
     override val searchSuggestions: LiveData<List<String>>,
-    override val tabSuggestions: LiveData<List<TabWithDataPlaylistEntry>>,
+    override val tabSuggestions: LiveData<List<TabSuggestion>>,
     override val loadingState: LiveData<LoadingState>
 ): ITabSearchBarViewState
 
@@ -359,12 +359,12 @@ private fun SearchScreenPreview() {
           Listen to my voice it’s my disguise, [/tab]
         [tab]            [ch]G[/ch]
         I’m by your side.[/tab]    """.trimIndent()
-    val tabForTest = TabWithDataPlaylistEntry(1, 1, "1", 1, 1, 1234, "0", "Long Time Ago", "rock","CoolGuyz", "1", false, 5, "Chords", "", 1, 4, 3.6, 1234, "" , "public", "C", "E A D G B E", false, ArrayList(), "expert", playlistDateCreated = 12345, playlistDateModified = 12345, playlistDescription = "Description of our awesome playlist", playlistTitle = "My Playlist", playlistUserCreated = true, capo = 2, contributorUserName = "Joe Blow")
+    val tabForTest = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
     val state = SearchViewStateForTest("my song", MutableLiveData(listOf(tabForTest, tabForTest, tabForTest)), MutableLiveData(LoadingState.Loading), MutableLiveData(false))
     val tabSearchBarViewState = TabSearchBarViewStateForTest(
         query = MutableLiveData("my song"),
         searchSuggestions = MutableLiveData(listOf()),
-        tabSuggestions = MutableLiveData(listOf(TabWithDataPlaylistEntry(0))),
+        tabSuggestions = MutableLiveData(listOf(TabSuggestion(Tab("0"), entryId = null, playlistId = null))),
         loadingState = MutableLiveData()
     )
 
@@ -415,13 +415,13 @@ private fun SearchScreenPreviewError() {
           Listen to my voice it’s my disguise, [/tab]
         [tab]            [ch]G[/ch]
         I’m by your side.[/tab]    """.trimIndent()
-    val tabForTest = TabWithDataPlaylistEntry(1, 1, "1", 1, 1, 1234, "0", "Long Time Ago", "rock","CoolGuyz", "1", false, 5, "Chords", "", 1, 4, 3.6, 1234, "" , "public", "C", "E A D G B E", false, ArrayList(), "expert", playlistDateCreated = 12345, playlistDateModified = 12345, playlistDescription = "Description of our awesome playlist", playlistTitle = "My Playlist", playlistUserCreated = true, capo = 2, contributorUserName = "Joe Blow")
+    val tabForTest = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
     val state = SearchViewStateForTest("my song", MutableLiveData(listOf(tabForTest, tabForTest, tabForTest)), MutableLiveData(LoadingState.Error(R.string.error)), MutableLiveData(false))
 
     val tabSearchBarViewState = TabSearchBarViewStateForTest(
         query = MutableLiveData("my song"),
         searchSuggestions = MutableLiveData(listOf()),
-        tabSuggestions = MutableLiveData(listOf(TabWithDataPlaylistEntry(0))),
+        tabSuggestions = MutableLiveData(listOf(TabSuggestion(Tab("0"), entryId = null, playlistId = null))),
         loadingState = MutableLiveData()
     )
 

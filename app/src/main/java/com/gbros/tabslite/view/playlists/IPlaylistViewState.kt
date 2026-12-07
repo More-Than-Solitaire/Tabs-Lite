@@ -1,7 +1,7 @@
 package com.gbros.tabslite.view.playlists
 
 import androidx.lifecycle.LiveData
-import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistTab
 
 interface IPlaylistViewState {
     /**
@@ -17,7 +17,7 @@ interface IPlaylistViewState {
     /**
      * The ordered list of songs in the playlist
      */
-    val songs: LiveData<List<TabWithDataPlaylistEntry>>
+    val songs: LiveData<List<PlaylistTab>>
 
     /**
      * Whether the signed in account has Tabs Lite Plus, which sharing needs

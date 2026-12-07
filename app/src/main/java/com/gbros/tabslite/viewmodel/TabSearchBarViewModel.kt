@@ -8,7 +8,7 @@ import androidx.lifecycle.switchMap
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
@@ -50,7 +50,7 @@ class TabSearchBarViewModel(
     /**
      * A couple suggested tabs already loaded in the database
      */
-    override val tabSuggestions: LiveData<List<TabWithDataPlaylistEntry>> = query.switchMap { currentQuery ->
+    override val tabSuggestions: LiveData<List<TabSuggestion>> = query.switchMap { currentQuery ->
         dataAccess.findMatchingSongs(currentQuery).map { a -> a }
     }
 

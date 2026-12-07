@@ -7,7 +7,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
-import com.gbros.tabslite.data.tab.TabDataType
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.awaitCancellation
 
@@ -46,7 +46,7 @@ class FakeTabsBackend : TabsBackend {
     @Volatile
     var failure: Failure? = null
 
-    private val tabs = linkedMapOf<String, TabDataType>()
+    private val tabs = linkedMapOf<String, Tab>()
     private val songs = linkedMapOf<String, SongRequestType>()
     private val artists = linkedMapOf<String, String>()  // artist ID to name
     private val chords = mutableMapOf<Pair<String, Instrument>, MutableList<ChordVariation>>()
@@ -81,14 +81,14 @@ class FakeTabsBackend : TabsBackend {
         tonalityName: String = "",
         type: String = "Chords",
         status: String = "approved",
-    ): TabDataType {
+    ): Tab {
         val artistId = artists.entries.firstOrNull { it.value == artistName }?.key
             ?: "7567-${nextId++}".also { artists[it] = artistName }
         val song = songs.values.firstOrNull { it.song_name == songName && it.artist_name == artistName }
             ?: SongRequestType(song_id = "7567-${nextId++}", song_name = songName, artist_name = artistName, artist_id = artistId, status = "approved")
                 .also { songs[it.song_id] = it }
 
-        val tab = TabDataType(
+        val tab = Tab(
             tabId = "7567-${nextId++}",  // ultimate-guitar.com style IDs, so search results can refer to it
             songId = song.song_id,
             songName = songName,
@@ -106,7 +106,7 @@ class FakeTabsBackend : TabsBackend {
             content = content,
         )
         tabs[tab.tabId] = tab
-        return tab.copy()
+        return tab
     }
 
     /**
@@ -144,7 +144,7 @@ class FakeTabsBackend : TabsBackend {
      * The tabs of the song named [songName] that exist online (for example, after the user submitted one)
      */
     @Synchronized
-    fun tabsOf(songName: String): List<TabDataType> = tabs.values.filter { it.songName == songName }.map { it.copy() }
+    fun tabsOf(songName: String): List<Tab> = tabs.values.filter { it.songName == songName }
 
     //#endregion
 
@@ -171,29 +171,27 @@ class FakeTabsBackend : TabsBackend {
         if (suggestions.isEmpty()) null else SearchSuggestions(prefix, suggestions)
     }
 
-    override suspend fun fetchTabs(tabIds: List<String>): List<TabDataType> = respond {
-        val found = tabIds.mapNotNull { tabs[it]?.copy() }
+    override suspend fun fetchTabs(tabIds: List<String>): List<Tab> = respond {
+        val found = tabIds.mapNotNull { tabs[it] }
         if (found.isEmpty()) throw NotFoundException("Tabs (${tabIds.joinToString()}) not found")
         found
     }
 
-    override suspend fun fetchTopTabs(): List<TabDataType> = respond {
+    override suspend fun fetchTopTabs(): List<Tab> = respond {
         val ids = topTabIds ?: tabs.values.sortedByDescending { it.votes }.map { it.tabId }
         // like the real server, Popular lists tabs without their content
         ids.mapNotNull { tabs[it]?.copy(content = "") }
     }
 
-    override suspend fun fetchTabsBySongId(songId: String): List<TabDataType> = respond {
+    override suspend fun fetchTabsBySongId(songId: String): List<Tab> = respond {
         tabs.values
             .filter { it.songId == songId && it.status == "approved" && it.type == "Chords" && it.content.isNotBlank() }
-            .map { it.copy() }
     }
 
-    override suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean): List<TabDataType> = respond {
+    override suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean): List<Tab> = respond {
         val allowedStatuses = if (allowPending) setOf("approved", "pending") else setOf("approved")
         tabs.values
             .filter { it.songName == songName && it.status in allowedStatuses && it.content.isNotBlank() }
-            .map { it.copy() }
     }
 
     override suspend fun fetchChordVariations(chordIds: List<CharSequence>, instrument: Instrument): Map<String, List<ChordVariation>> = respond {
@@ -214,7 +212,7 @@ class FakeTabsBackend : TabsBackend {
         songs[songId]?.copy()
     }
 
-    override suspend fun createTab(tab: TabRequestType): TabDataType = respond {
+    override suspend fun createTab(tab: TabRequestType): Tab = respond {
         val song = songs[tab.song_id] ?: throw NotFoundException("Song ${tab.song_id} not found")
         tab.artist_id = song.artist_id
         tab.artist_name = song.artist_name
@@ -222,9 +220,9 @@ class FakeTabsBackend : TabsBackend {
         tab.song_name = song.song_name
         tab.date = System.currentTimeMillis()
         tab.id = "fake-tab-${nextId++}"
-        val created = tab.getTabFull()
+        val created = tab.toTab()
         tabs[created.tabId] = created
-        created.copy()
+        created
     }
 
     override suspend fun fetchArtistId(artistName: String): String = respond {
@@ -256,7 +254,7 @@ class FakeTabsBackend : TabsBackend {
         return synchronized(this) { answer() }
     }
 
-    private fun TabDataType.toSearchResult() = SearchRequestType.SearchResultTab(
+    private fun Tab.toSearchResult() = SearchRequestType.SearchResultTab(
         id = tabId.removePrefix("7567-").toInt(),
         song_id = songId.removePrefix("7567-").toInt(),
         song_name = songName,

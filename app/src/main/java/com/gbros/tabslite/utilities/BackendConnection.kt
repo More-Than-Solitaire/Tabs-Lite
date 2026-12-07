@@ -13,7 +13,7 @@ import com.gbros.tabslite.data.servertypes.SearchSuggestionType
 import com.gbros.tabslite.data.servertypes.ServerTimestampType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
-import com.gbros.tabslite.data.tab.TabDataType
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.BackendConnection.apiKey
 import com.gbros.tabslite.utilities.BackendConnection.deviceId
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
@@ -168,7 +168,7 @@ object BackendConnection : TabsBackend {
      *
      * @return The ID of the created tab
      */
-    override suspend fun createTab(tab: TabRequestType): TabDataType {
+    override suspend fun createTab(tab: TabRequestType): Tab {
         // fetch song info to insert into tab
         val songDetails = db.collection("songs").document(tab.song_id).get().await().data
             ?: throw NotFoundException("Song ${tab.song_id} not found in database")
@@ -185,7 +185,7 @@ object BackendConnection : TabsBackend {
         tab.id = newTabRef.id
         newTabRef.set(tab).await()
         Log.v(TAG, "Created tab ${newTabRef.id}")
-        return tab.getTabFull()
+        return tab.toTab()
     }
 
     /**
@@ -359,7 +359,7 @@ object BackendConnection : TabsBackend {
     /**
      * Today's most popular tabs
      */
-    override suspend fun fetchTopTabs(): List<TabDataType> = withContext(Dispatchers.IO) {
+    override suspend fun fetchTopTabs(): List<Tab> = withContext(Dispatchers.IO) {
         // 'type[]=300' means just chords (all instruments? use 300, 400, 700, and 800)
         // 'order=hits_daily' means get top tabs today not overall.  For overall use 'hits'
         val topTabSearchResults = authenticatedStream("https://api.ultimate-guitar.com/api/v1/tab/explore?date=0&genre=0&level=0&order=hits_daily&page=1&type=0&official=0").use { inputStream ->
@@ -371,7 +371,7 @@ object BackendConnection : TabsBackend {
                 typeToken
             ) as List<SearchRequestType.SearchResultTab>)
         }
-        return@withContext topTabSearchResults.map { t -> t.tabFull() }
+        return@withContext topTabSearchResults.map { t -> t.toTab() }
     }
 
     /**
@@ -381,7 +381,7 @@ object BackendConnection : TabsBackend {
      */
     override suspend fun fetchTabs(
         tabIds: List<String>,
-    ): List<TabDataType> = withContext(Dispatchers.IO) {
+    ): List<Tab> = withContext(Dispatchers.IO) {
         Log.v(TAG, "Loading tabs ${tabIds.joinToString()}.")
 
         val tabCollection = db.collection("tabs")
@@ -396,7 +396,7 @@ object BackendConnection : TabsBackend {
             val requestResponse = tabDocs.toObjects<TabRequestType>()
             Log.v(TAG, "Parsed response for tabs ${requestResponse.joinToString { tab -> "${tab.id} (${tab.song_name})" }}")
 
-            return@withContext requestResponse.map { requestType -> requestType.getTabFull() }
+            return@withContext requestResponse.map { requestType -> requestType.toTab() }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -411,7 +411,7 @@ object BackendConnection : TabsBackend {
      *
      * @param songId The ID of the song to fetch tabs for
      */
-    override suspend fun fetchTabsBySongId(songId: String): List<TabDataType> = withContext(Dispatchers.IO) {
+    override suspend fun fetchTabsBySongId(songId: String): List<Tab> = withContext(Dispatchers.IO) {
         val tabCollectionRef = db.collection("tabs")
         val query = tabCollectionRef
                         .whereEqualTo("status", "approved")
@@ -429,7 +429,7 @@ object BackendConnection : TabsBackend {
             val tabs = querySnapshot.documents.mapNotNull { document ->
                 try {
                     val tabRequest = document.toObject<TabRequestType>()
-                    val tab = tabRequest?.getTabFull()
+                    val tab = tabRequest?.toTab()
                     if (tab?.content?.isBlank() == false) {
                         tab
                     } else {
@@ -452,7 +452,7 @@ object BackendConnection : TabsBackend {
     /**
      * Fetch all tabs from Firestore with the passed song name.
      */
-    override suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean): List<TabDataType> = withContext(Dispatchers.IO) {
+    override suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean): List<Tab> = withContext(Dispatchers.IO) {
         val tabCollectionRef = db.collection("tabs")
         val allowedStatuses = if (allowPending) listOf("approved", "pending") else listOf("approved")
         val query = tabCollectionRef
@@ -470,7 +470,7 @@ object BackendConnection : TabsBackend {
             val tabs = querySnapshot.documents.mapNotNull { document ->
                 try {
                     val tabRequest = document.toObject<TabRequestType>()
-                    val tab = tabRequest?.getTabFull()
+                    val tab = tabRequest?.toTab()
                     if (tab?.content?.isBlank() == false) {
                         tab
                     } else {

@@ -17,6 +17,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
+import androidx.lifecycle.distinctUntilChanged
 import androidx.lifecycle.map
 import androidx.lifecycle.switchMap
 import com.gbros.tabslite.LoadingState
@@ -25,17 +26,18 @@ import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.data.tab.ITab
+import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabLink
-import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.data.tab.TabWithTranspose
 import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
@@ -99,8 +101,9 @@ class TabViewModel
 
             // if tab is in a playlist or favorite, save the transposition preference to the db
             CoroutineScope(ioDispatcher).launch {
-                if (currentTab is TabWithDataPlaylistEntry) {
-                    dataAccess.updateEntryTransposition(currentTab.entryId, newTranspose)
+                val currentEntry = playlistTab.value?.entry
+                if (currentEntry != null) {
+                    dataAccess.updateEntryTransposition(currentEntry.entryId, newTranspose)
                 } else if (dataAccess.tabExistsInFavorites(currentTab.tabId)) {
                     dataAccess.updateFavoriteTabTransposition(
                         currentTab.tabId,
@@ -194,26 +197,26 @@ class TabViewModel
     private fun load(forceReload: Boolean = false) {
         _state.postValue(LoadingState.Loading)
         val reloadJob = CoroutineScope(ioDispatcher).async {
-            var currentTab = tab.value
-            if (!tab.isInitialized || currentTab == null) {
+            var tabId = tab.value?.tabId
+            if (tabId == null) {
                 // tab hasn't loaded yet. try to load the tab via the passed ID
                 if (entryId != null) {
-                    val tabId = dataAccess.getEntryById(entryId)?.tabId
+                    tabId = dataAccess.getEntryById(entryId)?.tabId
                     if (tabId == null) {
-                        Log.e(TAG, "Couldn't get tab from playlist entry ${this@TabViewModel.providedTabId}")
+                        Log.e(TAG, "Couldn't get tab from playlist entry $entryId")
                         _state.postValue(LoadingState.Error(R.string.message_tab_load_from_playlist_unexpected_error))
-                    } else {
-                        currentTab = Tab(tabId)
                     }
-                }
-                else if (providedTabId != null)
-                    currentTab = Tab(providedTabId)
+                } else if (providedTabId != null) {
+                    tabId = providedTabId
                 } else {
                     Log.e(TAG, "Couldn't load tab in TabViewModel. Both tabId and entryId were null.")
                     _state.postValue(LoadingState.Error(R.string.message_tab_load_unexpected_error, "tabId and entryId both null"))
                 }
+            }
 
-            currentTab?.load(dataAccess = dataAccess, backend = backend, forceInternetFetch = forceReload)
+            if (tabId != null) {
+                tabRepository.load(tabId, forceDownload = forceReload)
+            }
         }
         reloadJob.invokeOnCompletion { ex ->
             when (ex) {
@@ -387,7 +390,19 @@ class TabViewModel
 
     //#region private data
 
-    private val tab: LiveData<out ITab?> = if (entryId != null) dataAccess.getTabFromPlaylistEntryId(entryId) else if (providedTabId != null) dataAccess.getTab(providedTabId) else MutableLiveData(null)
+    private val tabRepository = TabRepository(dataAccess, backend)
+
+    /**
+     * The playlist entry this tab was opened from, with its tab; null if it wasn't opened from a playlist
+     */
+    private val playlistTab: LiveData<PlaylistTab?> = if (entryId != null) dataAccess.getPlaylistTab(entryId) else MutableLiveData(null)
+
+    /**
+     * The tab, if it wasn't opened from a playlist, with its transposition saved in Favorites
+     */
+    private val favoriteTab: LiveData<TabWithTranspose?> = if (entryId == null && providedTabId != null) dataAccess.getTabWithFavoriteTranspose(providedTabId) else MutableLiveData(null)
+
+    private val tab: LiveData<Tab?> = if (entryId != null) playlistTab.map { pt -> pt?.tab } else favoriteTab.map { ft -> ft?.tab }
 
     /**
      * The chord name to look up in the database and display
@@ -433,28 +448,28 @@ class TabViewModel
 
     override val version: LiveData<Int> = tab.map { t -> t?.version ?: 0 }
 
-    override val songVersions: LiveData<List<ITab>> = tab.switchMap { t -> if(t == null) MutableLiveData(listOf()) else dataAccess.getTabsBySongId(t.songId).map { t -> t } }
+    override val songVersions: LiveData<List<Tab>> = tab.switchMap { t -> if(t == null) MutableLiveData(listOf()) else dataAccess.getTabsBySongId(t.songId) }
 
     override val isFavorite: LiveData<Boolean> = if (entryId != null) dataAccess.playlistEntryExistsInFavorites(entryId) else if (providedTabId != null) dataAccess.tabExistsInFavoritesLive(providedTabId) else MutableLiveData(false)
 
     /**
      * Whether to display the playlist navigation bar
      */
-    override val isPlaylistEntry: LiveData<Boolean> = tab.map { t -> t is TabWithDataPlaylistEntry && t.playlistId > 0 }
+    override val isPlaylistEntry: LiveData<Boolean> = playlistTab.map { pt -> pt != null && pt.entry.playlistId > 0 }
 
-    override val playlistTitle: LiveData<String> = tab.map { t ->
-        if (t is TabWithDataPlaylistEntry && t.playlistTitle != null) t.playlistTitle!! else ""
+    override val playlistTitle: LiveData<String> = playlistTab.map { pt -> pt?.entry?.playlistId }.distinctUntilChanged().switchMap { playlistId ->
+        if (playlistId == null) MutableLiveData("") else dataAccess.getLivePlaylist(playlistId).map { playlist -> playlist?.title ?: "" }
     }
 
-    override val playlistNextSongButtonEnabled = tab.map { t -> t is TabWithDataPlaylistEntry && t.nextEntryId != null }
+    override val playlistNextSongButtonEnabled = playlistTab.map { pt -> pt?.entry?.nextEntryId != null }
 
-    override val playlistPreviousSongButtonEnabled = tab.map { t -> t is TabWithDataPlaylistEntry && t.prevEntryId != null }
+    override val playlistPreviousSongButtonEnabled = playlistTab.map { pt -> pt?.entry?.prevEntryId != null }
 
     override val difficulty: LiveData<String> = tab.map { t -> t?.difficulty ?: "" }
 
     override val tuning: LiveData<String> = tab.map { t -> t?.tuning ?: "" }
 
-    override fun getCapoText(context: Context): LiveData<String> = tab.map { t -> t?.getCapoText(context) ?: "" }
+    override val capo: LiveData<Int> = tab.map { t -> t?.capo ?: 0 }
 
     override val key: LiveData<String> = tab.map { t -> t?.tonalityName ?: "" }
     
@@ -473,13 +488,17 @@ class TabViewModel
             if (isPlus == true) mode ?: PageTurnerMode.Autoscroll else PageTurnerMode.Off
         }
 
-
     /**
-     * Fallback method of saving transposition while this tab is open, if this tab is not in a playlist or favorites. This is only used when the tab.transpose value from the database is null
+     * Fallback method of saving transposition while this tab is open, if this tab is not in a playlist or favorites. This is only used when no transposition is saved
      */
     private val nonPlaylistTranspose: MutableLiveData<Int> = MutableLiveData(0)
-    override val transpose: LiveData<Int> = tab.combine(nonPlaylistTranspose) { t, nonPlaylistTranspose ->
-        t?.transpose ?: nonPlaylistTranspose ?: 0
+
+    /**
+     * The transposition saved with the playlist entry, or with the tab in Favorites; null if neither
+     */
+    private val savedTranspose: LiveData<Int?> = if (entryId != null) playlistTab.map { pt -> pt?.entry?.transpose } else favoriteTab.map { ft -> ft?.transpose }
+    override val transpose: LiveData<Int> = savedTranspose.combine(nonPlaylistTranspose) { saved, nonPlaylistTranspose ->
+        saved ?: nonPlaylistTranspose ?: 0
     }
 
     // tab content after transposition and useFlats
@@ -638,9 +657,9 @@ class TabViewModel
     }
 
     fun onPlaylistNextSongClick() {
-        val currentTab = tab.value
-        if (currentTab != null && currentTab is TabWithDataPlaylistEntry) {
-            val entryIdToNavigateTo = currentTab.nextEntryId
+        val currentEntry = playlistTab.value?.entry
+        if (currentEntry != null) {
+            val entryIdToNavigateTo = currentEntry.nextEntryId
             if (entryIdToNavigateTo != null) {
                 onNavigateToPlaylistEntry(entryIdToNavigateTo)
             } else {
@@ -652,9 +671,9 @@ class TabViewModel
     }
 
     fun onPlaylistPreviousSongClick() {
-        val currentTab = tab.value
-        if (currentTab != null && currentTab is TabWithDataPlaylistEntry) {
-            val entryIdToNavigateTo = currentTab.prevEntryId
+        val currentEntry = playlistTab.value?.entry
+        if (currentEntry != null) {
+            val entryIdToNavigateTo = currentEntry.prevEntryId
             if (entryIdToNavigateTo != null) {
                 onNavigateToPlaylistEntry(entryIdToNavigateTo)
             } else {

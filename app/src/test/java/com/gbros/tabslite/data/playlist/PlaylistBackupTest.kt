@@ -23,12 +23,24 @@ class PlaylistBackupTest {
     }
 
     @Test
+    fun theExportFormatDoesNotChange() {
+        // older and newer versions of the app need to be able to read each other's backups
+        val exported = Json.encodeToString(
+            PlaylistFileExportType(listOf(SelfContainedPlaylist(3, "Gig", "Friday", true, listOf(SelfContainedPlaylist.Entry("7567-2", 2)))))
+        )
+        assertEquals(
+            """{"playlists":[{"playlistId":3,"title":"Gig","description":"Friday","userCreated":true,"entries":[{"tabId":"7567-2","transpose":2}]}]}""",
+            exported,
+        )
+    }
+
+    @Test
     fun readsAnExport() {
         val exported = Json.encodeToString(
             PlaylistFileExportType(
                 listOf(
-                    SelfContainedPlaylist(-1, "Favorites", "", false, listOf(IPlaylistEntry("7567-1", 0))),
-                    SelfContainedPlaylist(3, "Gig", "Friday", true, listOf(IPlaylistEntry("7567-2", 2), IPlaylistEntry("7567-3", 0))),
+                    SelfContainedPlaylist(-1, "Favorites", "", false, listOf(SelfContainedPlaylist.Entry("7567-1", 0))),
+                    SelfContainedPlaylist(3, "Gig", "Friday", true, listOf(SelfContainedPlaylist.Entry("7567-2", 2), SelfContainedPlaylist.Entry("7567-3", 0))),
                 )
             )
         )

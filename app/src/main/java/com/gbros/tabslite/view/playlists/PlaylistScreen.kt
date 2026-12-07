@@ -28,9 +28,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AppDatabase
-import com.gbros.tabslite.data.playlist.IDataPlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.data.tab.TabWithDataPlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistTab
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.viewmodel.PlaylistViewModel
 
@@ -77,7 +78,7 @@ fun PlaylistScreen(
     titleChanged: (newTitle: String) -> Unit,
     descriptionChanged: (newDescription: String) -> Unit,
     entryMoved: (fromIndex: Int, toIndex: Int) -> Unit,
-    entryRemoved: (entry: IDataPlaylistEntry) -> Unit,
+    entryRemoved: (entry: PlaylistEntry) -> Unit,
     playlistDeleted: () -> Unit,
     sharePlaylist: (onShared: (link: String) -> Unit) -> Unit,
     stopSharing: () -> Unit,
@@ -129,7 +130,7 @@ fun PlaylistScreen(
                 navigateToTabByPlaylistEntryId(entryId)
             },
             onReorder = entryMoved,
-            onRemove = entryRemoved
+            onRemove = { entryRemoved(it.entry) }
         )
     }
 
@@ -199,24 +200,21 @@ private fun PlaylistViewPreview() {
 private class PlaylistViewStateForTest(
     override val title: LiveData<String>,
     override val description: LiveData<String>,
-    override val songs: LiveData<List<TabWithDataPlaylistEntry>>,
+    override val songs: LiveData<List<PlaylistTab>>,
     override val isPlus: LiveData<Boolean>,
     override val shareLink: LiveData<String?>,
     override val isUpdatingShare: LiveData<Boolean>,
     override val shareError: LiveData<String?>,
 ) : IPlaylistViewState
 
-private fun createListOfTabWithPlaylistEntry(size: Int): List<TabWithDataPlaylistEntry> {
-    val listOfEntries = mutableListOf<TabWithDataPlaylistEntry>()
+private fun createListOfTabWithPlaylistEntry(size: Int): List<PlaylistTab> {
+    val listOfEntries = mutableListOf<PlaylistTab>()
     for (id in 0..size) {
         listOfEntries.add(
-            TabWithDataPlaylistEntry(entryId = id, playlistId = 1, tabId = (id * 20).toString(), nextEntryId = if(id<size) id+1 else null,
-            prevEntryId = if(id>0) id-1 else null, dateAdded = 0, songId = "12", songName = "Song $id", artistName ="Artist name",
-            isVerified = false, versionsCount = 4, type = "Chords", part = "part", version = 2, votes = 0,
-            rating = 0.0, date = 0, status = "", tabAccessType = "public",
-            tonalityName = "D", versionDescription = "version desc", recommended = arrayListOf(),
-            playlistUserCreated = false, playlistTitle = "playlist title", playlistDateCreated = 0, playlistDescription = "playlist desc",
-            playlistDateModified = 0)
+            PlaylistTab(
+            tab = Tab(tabId = (id * 20).toString(), songId = "12", songName = "Song $id", artistName = "Artist name", versionsCount = 4, type = "Chords", part = "part", version = 2, tonalityName = "D", versionDescription = "version desc"),
+            entry = PlaylistEntry(entryId = id, playlistId = 1, tabId = (id * 20).toString(), nextEntryId = if (id < size) id + 1 else null, prevEntryId = if (id > 0) id - 1 else null, dateAdded = 0, transpose = 0),
+        )
         )
     }
 

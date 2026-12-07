@@ -16,8 +16,8 @@ behind state interfaces, and pure logic already pulled out and tested (`Playlist
 | ~40 `CoroutineScope(Dispatchers.IO).launch` calls instead of `viewModelScope` | VMs, `HomeActivity`, `DataAccess` | Work isn't cancelled when a screen closes; results are posted from background threads |
 | State is dozens of separate `LiveData` fields per screen (`ITabViewState` has 45), joined with a hand-written `combine` | `viewmodel/`, `utilities/LiveDataExtensions.kt` | 124 `observeAsState` calls; `observeForever` leaks in `SongVersionViewModel` and `TunerViewModel` |
 | A one-file-per-concept `I*ViewState` interface for every screen | `view/*/I*ViewState.kt` | 11 extra files that only exist so previews can fake a VM |
-| Four copies of the tab model: `Tab`, `TabDataType` (same fields), `TabWithDataPlaylistEntry` (same fields again plus entry columns), and `ITab`; plus `IPlaylist`, `IPlaylistEntry` and `IDataPlaylistEntry` (an `open class` named like an interface) | `data/tab/`, `data/playlist/` | Every new tab field means editing 4 places |
-| Model objects still orchestrate I/O: `ITab.load(dataAccess, backend)`, `Search(dataAccess, backend)`. (#249 already made `TabsBackend` return data instead of writing to the database) | `data/` | Hard to follow where data comes from |
+| Four copies of the tab model: `Tab`, `TabDataType` (same fields), `TabWithDataPlaylistEntry` (same fields again plus entry columns), and `ITab`; plus `IPlaylist`, `IPlaylistEntry` and `IDataPlaylistEntry` (an `open class` named like an interface). **Fixed by step 3** | `data/tab/`, `data/playlist/` | Every new tab field means editing 4 places |
+| Model objects still orchestrate I/O: `ITab.load(dataAccess, backend)`, `Search(dataAccess, backend)`. (#249 already made `TabsBackend` return data instead of writing to the database). **Step 3 moved loading into `TabRepository`; `Search` moves in step 4** | `data/` | Hard to follow where data comes from |
 | Global `object` singletons for the account and sync (`AccountManager`, `PlaylistSyncManager`, `PlaylistShareManager`, `BillingManager`). `BackendConnection` is an `object` too, but it's now behind the `TabsBackend` interface that tests fake | `utilities/` | Hidden dependencies; all of `utilities/` is really the data layer |
 | Startup work (default rows, top tabs, the empty-tab downloader) lives in `HomeActivity`. **Fixed by step 1** | `HomeActivity.kt` | Runs again on every activity recreate, each time adding another downloader that's never cancelled |
 | `TabViewModel` is 904 lines: tab display, PDF rendering, autoscroll curve math, chord sheet, add-to-playlist dialog | `viewmodel/TabViewModel.kt` | And its 25 callbacks are wired twice, once per route |
@@ -142,9 +142,9 @@ One-off feedback stays as it is now: a `userMessage: UserMessage?` field in the 
   etc.); the joined playlist title can be an extra nullable field if any screen still needs it.
 - Delete `ITab`, `IPlaylist`, `IPlaylistEntry`, `IDataPlaylistEntry`. Code that accepted "any tab"
   takes `Tab`; code that needs the entry takes `PlaylistTab`.
-- Model classes do no I/O. `ITab.load()`, `Tab.fetchAllEmptyPlaylistTabsFromInternet()` and
-  `Search` move into `TabRepository`. `getCapoText(context)` becomes a `@Composable` helper or a
-  string-resource function in the UI.
+- Model classes do no I/O. `ITab.load()` and `Tab.fetchAllEmptyPlaylistTabsFromInternet()` move
+  into a first `TabRepository` (`Search` isn't a model class, so it moves with the rest in step 4).
+  `getCapoText(context)` becomes a `@Composable` helper in the UI.
 - Wire DTOs in `data/servertypes/` stay; each gets a `toTab()`.
 
 The exported schema in `app/schemas` (added in #249) must come out unchanged, which proves the

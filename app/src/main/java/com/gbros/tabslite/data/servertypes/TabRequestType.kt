@@ -6,9 +6,8 @@ import com.chrynan.chords.model.FretNumber
 import com.chrynan.chords.model.StringNumber
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
-import com.gbros.tabslite.data.tab.TabDataType
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabTuning
-import com.google.firebase.firestore.Exclude
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.PropertyName
 
@@ -160,9 +159,8 @@ class TabRequestType(
         }
     }
 
-    @Exclude // don't create a property `tabFull` when writing to firestore
-    fun getTabFull(): TabDataType {
-        val tab = TabDataType(
+    fun toTab(): Tab {
+        val tab = Tab(
             tabId = id,
             songId = song_id,
             songName = song_name,
