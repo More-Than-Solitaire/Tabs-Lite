@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import android.annotation.SuppressLint
 import android.content.ContentResolver
 import android.net.Uri
 import android.util.Log
@@ -16,7 +17,7 @@ import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -59,6 +62,8 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.audio.AudioInput
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.Tab
@@ -191,6 +196,7 @@ private fun TabDestination(
         FALLBACK_FONT_SIZE_SP
     }
 
+    val appContext = LocalContext.current.applicationContext
     val viewModel = viewModel {
         TabViewModel(
             tabId = tabId,
@@ -200,9 +206,19 @@ private fun TabDestination(
             playlists = app.playlists,
             account = app.account,
             settings = app.settings,
+            audioInput = AudioInput(appContext),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    ChordFollowMicrophone(
+        wantsMicrophone = state.wantsMicrophone,
+        sequence = state.chordSequence,
+        onMicrophonePermissionResult = viewModel::onMicrophonePermissionResult,
+        // only called once the permission is granted
+        startListening = { @SuppressLint("MissingPermission") viewModel.startListening() },
+        stopListening = viewModel::stopListening,
+    )
 
     fun navigateToEntry(id: Int?) {
         // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),
@@ -245,7 +261,9 @@ private fun TabDestination(
             onUserMessageShown = viewModel::onUserMessageShown,
             onRate = viewModel::onRate,
             onSignInToRate = onNavigateToAccount,
-            onEditTabClick = onNavigateToEditTab
+            onEditTabClick = onNavigateToEditTab,
+            onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
+            onFollowPositionSet = viewModel::onFollowPositionSet,
         )
     }
 }
@@ -282,7 +300,9 @@ fun TabScreen(
     onUserMessageShown: () -> Unit,
     onRate: (stars: Int) -> Unit,
     onSignInToRate: () -> Unit,
-    onEditTabClick: (songId: String, tabId: String) -> Unit
+    onEditTabClick: (songId: String, tabId: String) -> Unit,
+    onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
+    onFollowPositionSet: (eventIndex: Int) -> Unit = {},
 ) {
     // handle autoscroll
     val scrollState = rememberLazyListState()
@@ -315,6 +335,14 @@ fun TabScreen(
     val hasChords = state.hasChords
     val chordsPinned = state.chords.pinned && hasChords
 
+    // chord following
+    val followingChords = state.wantsMicrophone
+    val currentChord = state.currentChord
+    val followedChordPosition = remember { FollowedChordPosition() }
+    // the header is the first item, then the pinned chords if they're shown
+    val stickyHeaderItemIndex = if (chordsPinned) 1 else null
+    val firstBlockItemIndex = if (chordsPinned) 2 else 1
+
     KeepScreenOn()
 
     // handle Bluetooth page turners / foot pedals (they act as keyboards)
@@ -336,6 +364,7 @@ fun TabScreen(
     LazyColumn (
         state = scrollState,
         modifier = Modifier
+            .onGloballyPositioned { followedChordPosition.listTop = it.positionInWindow().y }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     var zooming = false
@@ -455,11 +484,14 @@ fun TabScreen(
         val loadingState = state.loadingState
         if (loadingState is LoadingState.Success) {
             // content
-            items(items = state.content) {
+            itemsIndexed(items = state.content) { blockIndex, block ->
+                val playingChord = currentChord?.takeIf { it.blockIndex == blockIndex }
                 TabContentBlockView(
-                    block = it,
+                    block = block,
                     fontSizeSp = state.fontSizeSp,
                     fontStyle = state.fontStyle,
+                    highlightedChordOffset = playingChord?.charOffset,
+                    onHighlightedChordPositioned = { y -> playingChord?.let { followedChordPosition.chord = it to y } },
                     onChordClick = onTextClick
                 )
             }
@@ -540,6 +572,10 @@ fun TabScreen(
         onValueChange = onAutoscrollSliderValueChange,
         paused = state.autoscroll.paused,
         onValueChangeFinished = onAutoscrollSliderValueChangeFinished,
+        mode = state.autoscroll.mode,
+        canFollowChords = state.autoscroll.canFollowChords,
+        followStatus = state.autoscroll.followStatus,
+        onModeChange = onAutoscrollModeChange,
     )
 
     // one-time messages to the user (e.g. PDF export result); drawn last so it's on top of the content
@@ -548,8 +584,20 @@ fun TabScreen(
         onMessageShown = onUserMessageShown
     )
 
-    // scroll if autoscroll isn't paused
-    if (!state.autoscroll.paused) {
+    // keep the chord being played in view while following chords
+    FollowChordsScroll(
+        scrollState = scrollState,
+        following = followingChords,
+        currentChord = currentChord,
+        sequence = state.chordSequence,
+        firstBlockItemIndex = firstBlockItemIndex,
+        stickyHeaderItemIndex = stickyHeaderItemIndex,
+        position = followedChordPosition,
+        onFollowPositionSet = onFollowPositionSet,
+    )
+
+    // scroll at the set speed if timed autoscroll isn't paused
+    if (!state.autoscroll.paused && state.autoscroll.mode == AutoscrollMode.Timed) {
         val autoscrollDelay = state.autoscroll.delayMs
         LaunchedEffect(key1 = autoscrollDelay) {
             while (isActive) {

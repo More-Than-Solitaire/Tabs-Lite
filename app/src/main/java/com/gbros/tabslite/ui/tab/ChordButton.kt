@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
@@ -21,15 +22,21 @@ fun ChordButton(
     text: String,
     fontSizeSp: Float,
     fontFamily: FontFamily? = null,
+    highlighted: Boolean = false,
     onClick: () -> Unit
 ){
     BasicText(
         text = text,
         modifier = modifier
+            .then(
+                // the chord being played, while following chords
+                if (highlighted) Modifier.background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.extraSmall)
+                else Modifier
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 3.dp, vertical = 0.dp),
         style = TextStyle(
-            color = MaterialTheme.colorScheme.primary,
+            color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
             fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),
             fontWeight = FontWeight.Bold,
             fontFamily = fontFamily

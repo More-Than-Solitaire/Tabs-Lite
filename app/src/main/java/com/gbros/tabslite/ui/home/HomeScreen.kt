@@ -62,6 +62,7 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
@@ -119,6 +120,7 @@ fun NavGraphBuilder.homeScreen(
             onThemeSelectionChange = viewModel::setAppTheme,
             onFontStyleSelectionChange = viewModel::setTextStyle,
             onPageTurnerModeSelectionChange = viewModel::setPageTurnerMode,
+            onAutoscrollModeSelectionChange = viewModel::setAutoscrollMode,
             navigateToPlaylistById = onNavigateToPlaylist,
             navigateToTabByTabId = onNavigateToTab,
             navigateToPlaylistEntryById = onNavigateToPlaylistEntry,
@@ -146,6 +148,7 @@ fun HomeScreen(
     onThemeSelectionChange: (ThemeSelection) -> Unit,
     onFontStyleSelectionChange: (FontStyle) -> Unit,
     onPageTurnerModeSelectionChange: (PageTurnerMode) -> Unit,
+    onAutoscrollModeSelectionChange: (AutoscrollMode) -> Unit,
     navigateToTabByTabId: (id: String) -> Unit,
     navigateToPlaylistById: (id: Int) -> Unit,
     navigateToPlaylistEntryById: (id: Int) -> Unit,
@@ -188,6 +191,7 @@ fun HomeScreen(
             selectedTheme = state.appTheme,
             selectedFontStyle = state.fontStyle,
             selectedPageTurnerMode = state.pageTurnerMode,
+            selectedAutoscrollMode = state.autoscrollMode,
             isPlus = state.isPlus,
             onDismissRequest = { showAboutDialog = false },
             onNavigateToAccount = {
@@ -218,7 +222,8 @@ fun HomeScreen(
                 onNavigateToTuner()
             },
             onSwitchFontStyle = onFontStyleSelectionChange,
-            onSwitchPageTurnerMode = onPageTurnerModeSelectionChange
+            onSwitchPageTurnerMode = onPageTurnerModeSelectionChange,
+            onSwitchAutoscrollMode = onAutoscrollModeSelectionChange
         )
     }
 
@@ -445,6 +450,7 @@ private fun HomeScreenPreview() {
             onThemeSelectionChange = {},
             onFontStyleSelectionChange = {},
             onPageTurnerModeSelectionChange = {},
+            onAutoscrollModeSelectionChange = {},
             navigateToTabByTabId = {},
             navigateToPlaylistById = {},
             navigateToPlaylistEntryById = {},

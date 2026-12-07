@@ -19,6 +19,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -55,10 +57,19 @@ fun TabContentBlockView(
     block: TabContentBlock,
     fontSizeSp: Float,
     fontStyle: FontStyle,
+    highlightedChordOffset: Int? = null,
+    onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onChordClick: (chord: String) -> Unit
 ) {
     if (block.monospace) {
-        MonospaceBlockView(modifier = modifier, block = block, fontSizeSp = fontSizeSp, onChordClick = onChordClick)
+        MonospaceBlockView(
+            modifier = modifier,
+            block = block,
+            fontSizeSp = fontSizeSp,
+            highlightedChordOffset = highlightedChordOffset,
+            onHighlightedChordPositioned = onHighlightedChordPositioned,
+            onChordClick = onChordClick
+        )
         return
     }
 
@@ -84,6 +95,8 @@ fun TabContentBlockView(
             chordFontFamily = selectedChordFontFamily,
             chordFontSizeSp = fontSizeSp,
             softWrap = true,
+            highlightedChordOffset = highlightedChordOffset,
+            onHighlightedChordPositioned = onHighlightedChordPositioned,
             onChordClick = onChordClick
         )
     }
@@ -100,6 +113,8 @@ private fun MonospaceBlockView(
     modifier: Modifier = Modifier,
     block: TabContentBlock,
     fontSizeSp: Float,
+    highlightedChordOffset: Int? = null,
+    onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onChordClick: (chord: String) -> Unit
 ) {
     val contentFontFamily = remember { Font(R.font.roboto_mono_regular).toFontFamily() }
@@ -151,6 +166,8 @@ private fun MonospaceBlockView(
                     chordFontFamily = chordFontFamily,
                     chordFontSizeSp = fittedFontSizeSp,
                     softWrap = false,
+                    highlightedChordOffset = highlightedChordOffset,
+                    onHighlightedChordPositioned = onHighlightedChordPositioned,
                     onChordClick = onChordClick
                 )
             }
@@ -169,6 +186,8 @@ private fun ChordAnnotatedText(
     chordFontFamily: FontFamily?,
     chordFontSizeSp: Float,
     softWrap: Boolean,
+    highlightedChordOffset: Int? = null,
+    onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onChordClick: (chord: String) -> Unit
 ) {
     val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -190,10 +209,14 @@ private fun ChordAnnotatedText(
 
             for (annotation in chordAnnotations) {
                 val chord = if (annotation.item.startsWith("{il}")) annotation.item.substring(4) else annotation.item
+                val highlighted = annotation.start == highlightedChordOffset
                 ChordButton(
                     text = chord,
                     fontFamily = chordFontFamily,
                     fontSizeSp = chordFontSizeSp,
+                    highlighted = highlighted,
+                    // report where the chord being played is, so the tab can scroll to keep it in view
+                    modifier = if (highlighted) Modifier.onGloballyPositioned { onHighlightedChordPositioned(it.positionInWindow().y) } else Modifier,
                 ) {
                     onChordClick(chord)
                 }
