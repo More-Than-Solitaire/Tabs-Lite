@@ -1,6 +1,8 @@
 package com.gbros.tabslite.data
 
 import android.util.Log
+import com.gbros.tabslite.data.chord.ChordCustomization
+import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.Note
@@ -55,7 +57,25 @@ data class Settings(
      * Which kinds of tab search shows. Never empty.
      */
     val searchTabTypes: Set<TabType> = TabType.DEFAULT_SEARCH_TYPES,
+
+    /**
+     * How far chords are simplified, from 0 (majors only) to [ChordProfile.ORIGINAL_LEVEL] (every
+     * chord as written)
+     */
+    val chordSimplifyLevel: Int = ChordProfile.ORIGINAL_LEVEL,
+
+    /**
+     * Whether [chordCustomization] is on. It only applies with Tabs Lite Pro.
+     */
+    val chordSimplifyCustom: Boolean = false,
+    val chordCustomization: ChordCustomization = ChordCustomization(),
 ) {
+    /**
+     * The chords to show with these settings, or null for every chord as written
+     */
+    fun chordProfile(isPlus: Boolean): ChordProfile? =
+        ChordProfile.effective(chordSimplifyLevel, chordCustomization.takeIf { chordSimplifyCustom && isPlus })
+
     companion object {
         /**
          * Read settings from the stored preference values, keyed by [Preference] name
@@ -82,6 +102,10 @@ data class Settings(
                 tunerHaptics = values[Preference.TUNER_HAPTICS]?.toBooleanStrictOrNull() ?: defaults.tunerHaptics,
                 customTunings = parseCustomTunings(values[Preference.TUNER_CUSTOM_TUNINGS]),
                 searchTabTypes = parseTabTypes(values[Preference.SEARCH_TAB_TYPES]) ?: defaults.searchTabTypes,
+                chordSimplifyLevel = values[Preference.CHORD_SIMPLIFY_LEVEL]?.toIntOrNull()?.takeIf { it in 0..ChordProfile.ORIGINAL_LEVEL }
+                    ?: defaults.chordSimplifyLevel,
+                chordSimplifyCustom = values[Preference.CHORD_SIMPLIFY_CUSTOM]?.toBooleanStrictOrNull() ?: defaults.chordSimplifyCustom,
+                chordCustomization = parseChordCustomization(values[Preference.CHORD_SIMPLIFY_CUSTOMIZATION]),
             )
         }
 
@@ -103,6 +127,16 @@ data class Settings(
             } catch (ex: Exception) {
                 Log.w("tabslite.Settings", "Couldn't read custom tunings: ${ex.message}", ex)
                 emptyList()
+            }
+        }
+
+        private fun parseChordCustomization(json: String?): ChordCustomization {
+            if (json.isNullOrBlank()) return ChordCustomization()
+            return try {
+                Json.decodeFromString<ChordCustomization>(json)
+            } catch (ex: Exception) {
+                Log.w("tabslite.Settings", "Couldn't read chord customization: ${ex.message}", ex)
+                ChordCustomization()
             }
         }
     }
@@ -150,6 +184,12 @@ class SettingsRepository(private val dataAccess: DataAccess) {
         require(types.isNotEmpty()) { "Search needs at least one tab type" }
         save(Preference.SEARCH_TAB_TYPES, TabType.entries.filter { it in types }.joinToString(",") { it.name })
     }
+
+    suspend fun setChordSimplifyLevel(level: Int) =
+        save(Preference.CHORD_SIMPLIFY_LEVEL, level.coerceIn(0, ChordProfile.ORIGINAL_LEVEL).toString())
+    suspend fun setChordSimplifyCustom(enabled: Boolean) = save(Preference.CHORD_SIMPLIFY_CUSTOM, enabled.toString())
+    suspend fun setChordCustomization(customization: ChordCustomization) =
+        save(Preference.CHORD_SIMPLIFY_CUSTOMIZATION, Json.encodeToString(customization))
 
     private suspend fun save(name: String, value: String) = dataAccess.upsert(Preference(name, value))
 }

@@ -134,6 +134,15 @@ class AccountRepository(context: Context, private val dataAccess: DataAccess, pr
     val isPlus: StateFlow<Boolean> = _isPlus.asStateFlow()
 
     /**
+     * Pretend the signed in account has (or doesn't have) Tabs Lite Pro, for tests, which don't
+     * start Firebase
+     */
+    @VisibleForTesting
+    fun setPlusForTesting(isPlus: Boolean) {
+        _isPlus.value = isPlus
+    }
+
+    /**
      * Whether the signed in account's entitlement has loaded (from the server or Firestore's cache)
      */
     private val entitlementLoaded = MutableStateFlow(false)

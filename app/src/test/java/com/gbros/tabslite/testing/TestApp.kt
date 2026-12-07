@@ -121,6 +121,15 @@ class TestApp : TestRule {
         settle()
     }
 
+    /**
+     * Sign in as the user with [uid], with a Tabs Lite Pro subscription
+     */
+    fun signInWithPro(uid: String) {
+        signIn(uid)
+        account.setPlusForTesting(true)
+        settle()
+    }
+
     //#endregion
 
     //#region screens

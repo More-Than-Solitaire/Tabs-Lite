@@ -196,6 +196,26 @@
     <string name="tab_rating_summary" translation_description="The tab's average rating and number of ratings, e.g. 4.3 (120). %1$s is the average, %2$s the number of ratings">%1$s (%2$s)</string>
     <string name="message_rating_failed" translation_description="Error message shown when saving the user's rating of a tab failed">Couldn\'t save your rating. Please try again.</string>
     <string name="tab_transpose">Transpose: %d</string>
+    <string name="tab_simplify_chords" translation_description="Label of the row under Transpose that opens the simplify chords options. %s is the chosen level, e.g. Majors and minors">Chords: %s</string>
+    <string name="simplify_title" translation_description="Title of the sheet where the user picks how much to simplify a tab's chords">Simplify chords</string>
+    <string name="simplify_beginner" translation_description="Label at the left (simplest) end of the simplify chords slider">Beginner</string>
+    <string name="simplify_advanced" translation_description="Label at the right (every chord as written) end of the simplify chords slider">Advanced</string>
+    <string name="simplify_level_0" translation_description="Simplify chords level that turns every chord into a major chord">Majors only</string>
+    <string name="simplify_level_0_description" translation_description="Explains the Majors only level of simplifying chords">Every chord is played as a major chord: Am7 and D7/G become A and D.</string>
+    <string name="simplify_level_1" translation_description="Simplify chords level that keeps major and minor chords">Majors and minors</string>
+    <string name="simplify_level_1_description" translation_description="Explains the Majors and minors level of simplifying chords">Chords become major or minor: Am7 becomes Am, and D7/G becomes D.</string>
+    <string name="simplify_level_2" translation_description="Simplify chords level that also keeps seventh and suspended chords">Sevenths and sus</string>
+    <string name="simplify_level_2_description" translation_description="Explains the Sevenths and sus level of simplifying chords">Also keeps 7, m7 and sus chords. Bigger chords are cut down (G9 becomes G7) and bass notes are dropped (D7/G becomes D7).</string>
+    <string name="simplify_level_3" translation_description="Simplify chords level that also keeps the bass notes of slash chords like D/F#">Bass notes</string>
+    <string name="simplify_level_3_description" translation_description="Explains the Bass notes level of simplifying chords">Also keeps the bass notes of slash chords like D/F#.</string>
+    <string name="simplify_level_4" translation_description="Simplify chords level that shows every chord as written">Every chord</string>
+    <string name="simplify_level_4_description" translation_description="Explains the top level of simplifying chords, where nothing is simplified">Chords are shown as written.</string>
+    <string name="simplify_customize" translation_description="Switch in the simplify chords sheet that shows checkboxes for picking exactly which kinds of chord to keep (a Tabs Lite Pro feature)">Customize</string>
+    <string name="simplify_custom" translation_description="Shown as the chosen simplify chords level when the user has customized which chords to keep">Custom</string>
+    <string name="simplify_customize_description" translation_description="Explains the Customize section of the simplify chords sheet">Pick the kinds of chord to keep, starting from the slider\'s level. Other chords become the closest kind you keep.</string>
+    <string name="simplify_keep_bass" translation_description="Checkbox: keep the bass notes of slash chords like D/F#">Keep bass notes (D/F#)</string>
+    <string name="simplify_keep_repeats" translation_description="Checkbox: when simplifying turns two chords in a row into the same chord, keep both instead of removing the second">Keep repeated chords</string>
+    <string name="simplify_plus_needed" translation_description="Shown in the simplify chords sheet to someone without Tabs Lite Pro">Customizing needs Tabs Lite Pro. Until then, the slider\'s level is used.</string>
     <string name="tab_version_number">Version %d</string>
     <string name="tab_version_abbreviation" translation_description="Shortened version number for display in places where space is limited (like in search results)">ver. %s</string>
     <string name="tab_favorite_button_accessibility_text" translation_description="Accessibility text used for the favorite button">Favorite</string>
@@ -209,6 +229,7 @@
     <string name="plus_benefit_pedal" translation_description="Tabs Lite Pro benefit: Bluetooth page turner and foot pedal support">Bluetooth page turner and foot pedal support</string>
     <string name="plus_benefit_support" translation_description="Tabs Lite Pro benefit: support requests are answered first">Priority support</string>
     <string name="plus_benefit_tuner" translation_description="Tabs Lite Pro benefit: extra features in the instrument tuner">Alternate and custom tunings, more instruments, and pitch calibration in the tuner</string>
+    <string name="plus_benefit_simplify" translation_description="Tabs Lite Pro benefit: the user picks exactly which kinds of chord simplified tabs keep">Pick exactly which chords simplified tabs keep</string>
     <string name="plus_action_subscribe" translation_description="Button to buy the yearly Tabs Lite Pro subscription. %1$s is the localized yearly price, e.g. $7.00">Subscribe for %1$s / year</string>
     <string name="plus_action_get" translation_description="Short button that opens the Tabs Lite Pro screen, shown next to features that need Pro">Get Pro</string>
     <string name="account_sign_in_prompt" translation_description="Shown above the sign-in options to signed out users. Accounts are free; Tabs Lite Pro is bought after signing in">Sign in with a free Tabs Lite account to subscribe, or to use a Pro subscription you already have.</string>

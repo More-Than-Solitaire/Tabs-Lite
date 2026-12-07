@@ -2,6 +2,7 @@ package com.gbros.tabslite.testing
 
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.ThemeSelection
+import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabType
@@ -341,6 +342,21 @@ class TestTabScreen internal constructor(
      * Transpose the tab up a half step
      */
     fun transposeUp() = viewModel.onTransposeUpClick()
+
+    /**
+     * Move the simplify chords slider to [level], from 0 (majors only) to 4 (every chord as written)
+     */
+    fun setSimplifyLevel(level: Int) = viewModel.onSimplifyLevelChange(level)
+
+    /**
+     * Flip the Customize switch in the simplify chords sheet
+     */
+    fun setCustomizeSimplify(customize: Boolean) = viewModel.onSimplifyCustomizeToggled(customize)
+
+    /**
+     * Tap a chord kind's chip in the simplify chords sheet's Customize section
+     */
+    fun keepChordQuality(quality: ChordQuality, keep: Boolean) = viewModel.onSimplifyQualityToggled(quality, keep)
 
     /**
      * Press the autoscroll play/pause button

@@ -1,0 +1,119 @@
+import { useState } from 'preact/hooks';
+import {
+  applyCustomization,
+  LEVEL_DESCRIPTIONS,
+  LEVEL_NAMES,
+  ORIGINAL_LEVEL,
+  profileForLevel,
+  QUALITIES,
+  SUFFIX,
+  withQuality,
+  type ChordCustomization,
+} from '../../model/chordSimplify';
+import type { Preferences } from '../../store/settings';
+import { Modal } from './Modal';
+import { ProBadge } from './ProBadge';
+
+/** The label for the button that opens this dialog, e.g. "Chords: Majors and minors". */
+export function simplifyLabel(prefs: Preferences, isPlus: boolean): string {
+  return prefs.simplifyCustom && isPlus ? 'Custom' : LEVEL_NAMES[prefs.simplifyLevel] ?? LEVEL_NAMES[ORIGINAL_LEVEL];
+}
+
+/**
+ * Pick how far chords are simplified, like the app's simplify chords sheet: a slider from Beginner
+ * to Advanced, and (with Tabs Lite Pro) exactly which kinds of chord to keep.
+ */
+export function SimplifyChordsDialog({
+  prefs,
+  isPlus,
+  onChange,
+  onClose,
+}: {
+  prefs: Preferences;
+  isPlus: boolean;
+  onChange: (change: Partial<Preferences>) => void;
+  onClose: () => void;
+}) {
+  // the slider shows its level as it's dragged; the level is saved when it's let go
+  const [level, setLevel] = useState(prefs.simplifyLevel);
+  const customization = prefs.chordCustomization;
+  // without Pro, the chips show what the slider's level keeps, which is what applies
+  const profile = isPlus ? applyCustomization(customization, profileForLevel(level)) : profileForLevel(level);
+  const customize = (change: (c: ChordCustomization) => ChordCustomization) => {
+    if (isPlus) onChange({ chordCustomization: change(customization) });
+  };
+
+  return (
+    <Modal title="Simplify chords" onClose={onClose}>
+      <div class="simplify-dialog stack">
+        <label>
+          <strong>{LEVEL_NAMES[level]}</strong>
+          <input
+            type="range"
+            min={0}
+            max={ORIGINAL_LEVEL}
+            step={1}
+            value={level}
+            onInput={(e) => setLevel(Number(e.currentTarget.value))}
+            onChange={(e) => onChange({ simplifyLevel: Number(e.currentTarget.value) })}
+          />
+        </label>
+        <div class="simplify-ends" aria-hidden="true">
+          <span>Beginner</span>
+          <span>Advanced</span>
+        </div>
+        <p class="hint">{LEVEL_DESCRIPTIONS[level]}</p>
+
+        <label class="simplify-check">
+          <input type="checkbox" checked={prefs.simplifyCustom} onChange={(e) => onChange({ simplifyCustom: e.currentTarget.checked })} />
+          Customize <ProBadge isPro={isPlus} />
+        </label>
+
+        {prefs.simplifyCustom && (
+          <>
+            <p class="hint">Pick the kinds of chord to keep, starting from the slider's level. Other chords become the closest kind you keep.</p>
+            <div class="simplify-chips" role="group" aria-label="Chord kinds to keep">
+              {QUALITIES.map((quality) => {
+                const kept = profile.kept.has(quality);
+                return (
+                  <button
+                    key={quality}
+                    type="button"
+                    aria-pressed={kept}
+                    disabled={!isPlus || quality === 'MAJOR'}
+                    onClick={() => customize((c) => withQuality(c, quality, !kept))}
+                  >
+                    C{SUFFIX[quality]}
+                  </button>
+                );
+              })}
+            </div>
+            <label class="simplify-check">
+              <input
+                type="checkbox"
+                checked={profile.keepBass}
+                disabled={!isPlus}
+                onChange={(e) => customize((c) => ({ ...c, keepBass: e.currentTarget.checked }))}
+              />
+              Keep bass notes (D/F#)
+            </label>
+            <label class="simplify-check">
+              <input
+                type="checkbox"
+                checked={isPlus && customization.keepRepeats}
+                disabled={!isPlus}
+                onChange={(e) => customize((c) => ({ ...c, keepRepeats: e.currentTarget.checked }))}
+              />
+              Keep repeated chords
+            </label>
+            {!isPlus && (
+              <p class="hint">
+                Customizing needs <a href="/account">Tabs Lite Pro</a>. Until then, the slider's level is used.
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}

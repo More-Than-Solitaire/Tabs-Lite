@@ -25,7 +25,10 @@ import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.chord.Chord
+import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordEvent
+import com.gbros.tabslite.data.chord.ChordProfile
+import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.ChordSequence
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
@@ -137,7 +140,31 @@ data class TabChordsUiState(
      * One voicing for each chord in the tab, for piano
      */
     val pinnedPianoChords: List<PianoChordVoicing> = emptyList(),
+    val simplify: SimplifyChordsUiState = SimplifyChordsUiState(),
 )
+
+/**
+ * How far chords are simplified
+ */
+data class SimplifyChordsUiState(
+    /**
+     * The simplify slider, from 0 (majors only) to [ChordProfile.ORIGINAL_LEVEL] (every chord as written)
+     */
+    val level: Int = Settings().chordSimplifyLevel,
+
+    /**
+     * Whether the user's changes to the level's chords are shown. Anyone can turn them on, but
+     * they only apply with Tabs Lite Pro.
+     */
+    val customize: Boolean = Settings().chordSimplifyCustom,
+    val customization: ChordCustomization = Settings().chordCustomization,
+    val isPlus: Boolean = false,
+) {
+    /**
+     * The chords the checkboxes show: the level's chords with the user's changes on top
+     */
+    val customProfile: ChordProfile get() = customization.applyTo(ChordProfile.forLevel(level))
+}
 
 /**
  * The sheet showing every shape of a chord the user tapped
@@ -326,18 +353,24 @@ class TabViewModel(
     private fun currentTranspose(): Int = source.value?.savedTranspose ?: screen.value.unsavedTranspose
 
     /**
-     * The tab's content after transposition (of both tablature fret numbers and chords) and useFlats
+     * The tab's content after transposition (of both tablature fret numbers and chords), useFlats
+     * and simplifying chords
      */
     private data class TransposedContent(val text: String, val content: TabContent)
+
+    private data class ContentOptions(val content: String, val transpose: Int, val useFlats: Boolean, val simplify: ChordProfile?)
 
     private val transposed: StateFlow<TransposedContent?> = combine(
         source,
         screen.map { it.unsavedTranspose }.distinctUntilChanged(),
         settings.observe { it.useFlats },
-    ) { source, unsavedTranspose, useFlats ->
-        Triple(source?.tab?.content.orEmpty(), source?.savedTranspose ?: unsavedTranspose, useFlats)
-    }.distinctUntilChanged().map { (content, transpose, useFlats) ->
-        val text = TabContent.transpose(content, transpose, useFlats)
+        combine(settings.settings, account.isPlus) { settings, isPlus -> settings.chordProfile(isPlus) }.distinctUntilChanged(),
+    ) { source, unsavedTranspose, useFlats, simplify ->
+        ContentOptions(source?.tab?.content.orEmpty(), source?.savedTranspose ?: unsavedTranspose, useFlats, simplify)
+    }.distinctUntilChanged().map { (content, transpose, useFlats, simplify) ->
+        // transposing first, so a simplified chord is spelled like the transposed one
+        val transposedText = TabContent.transpose(content, transpose, useFlats)
+        val text = if (simplify == null) transposedText else TabContent.simplify(transposedText, simplify)
         TransposedContent(text, TabContent(text))
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -381,13 +414,19 @@ class TabViewModel(
         }
     }
 
-    private val chords: Flow<Pair<TabChordsUiState, ChordDetailsUiState?>> = combine(settings.settings, instrument, pinnedChords, chordDetails) { settings, instrument, pinned, details ->
+    private val chords: Flow<Pair<TabChordsUiState, ChordDetailsUiState?>> = combine(settings.settings, instrument, pinnedChords, chordDetails, account.isPlus) { settings, instrument, pinned, details, isPlus ->
         TabChordsUiState(
             instrument = instrument,
             useFlats = settings.useFlats,
             pinned = settings.pinChords,
             pinnedVariations = pinned.first,
             pinnedPianoChords = pinned.second,
+            simplify = SimplifyChordsUiState(
+                level = settings.chordSimplifyLevel,
+                customize = settings.chordSimplifyCustom,
+                customization = settings.chordCustomization,
+                isPlus = isPlus,
+            ),
         ) to details
     }
 
@@ -874,6 +913,44 @@ class TabViewModel(
 
     fun onChordsPinnedToggled(pinChords: Boolean) {
         viewModelScope.launch(ioDispatcher) { settings.setPinChords(pinChords) }
+    }
+
+    /**
+     * Simplify chords to a level of the slider, from 0 (majors only) to
+     * [ChordProfile.ORIGINAL_LEVEL] (every chord as written), here and in other tabs
+     */
+    fun onSimplifyLevelChange(level: Int) {
+        viewModelScope.launch(ioDispatcher) { settings.setChordSimplifyLevel(level) }
+    }
+
+    /**
+     * Turn the user's changes to the slider level's chords on or off. Anyone can open them to see
+     * what they'd do; they only apply with Tabs Lite Pro.
+     */
+    fun onSimplifyCustomizeToggled(customize: Boolean) {
+        viewModelScope.launch(ioDispatcher) { settings.setChordSimplifyCustom(customize) }
+    }
+
+    /**
+     * Keep chords of [quality] or not, on top of what the slider level keeps (Tabs Lite Pro)
+     */
+    fun onSimplifyQualityToggled(quality: ChordQuality, keep: Boolean) = customize { it.withQuality(quality, keep) }
+
+    /**
+     * Keep slash chords' bass notes or not, whatever the slider level does (Tabs Lite Pro)
+     */
+    fun onSimplifyKeepBassToggled(keep: Boolean) = customize { it.copy(keepBass = keep) }
+
+    /**
+     * Keep a chord that's the same as the one before it, rather than removing it (Tabs Lite Pro)
+     */
+    fun onSimplifyKeepRepeatsToggled(keep: Boolean) = customize { it.copy(keepRepeats = keep) }
+
+    private fun customize(change: (ChordCustomization) -> ChordCustomization) {
+        if (!account.isPlus.value) return
+        viewModelScope.launch(ioDispatcher) {
+            settings.setChordCustomization(change(settings.current().chordCustomization))
+        }
     }
 
     //#endregion

@@ -1,5 +1,8 @@
 package com.gbros.tabslite.data
 
+import com.gbros.tabslite.data.chord.ChordCustomization
+import com.gbros.tabslite.data.chord.ChordProfile
+import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.TunerInstrument
@@ -96,5 +99,38 @@ class SettingsTest {
         assertEquals(1f, Settings.fromPreferences(mapOf(Preference.AUTOSCROLL_BUTTON_OPACITY to "3")).autoscrollButtonOpacity)
         assertEquals(0f, Settings.fromPreferences(mapOf(Preference.AUTOSCROLL_BUTTON_OPACITY to "-1")).autoscrollButtonOpacity)
         assertEquals(0.5f, Settings.fromPreferences(mapOf(Preference.AUTOSCROLL_BUTTON_OPACITY to "NaN")).autoscrollButtonOpacity)
+    }
+
+    @Test
+    fun chordsAreShownAsWrittenByDefault() {
+        val settings = Settings.fromPreferences(emptyMap())
+        assertEquals(ChordProfile.ORIGINAL_LEVEL, settings.chordSimplifyLevel)
+        assertEquals(false, settings.chordSimplifyCustom)
+        assertEquals(ChordCustomization(), settings.chordCustomization)
+        assertEquals(null, settings.chordProfile(isPlus = true))
+    }
+
+    @Test
+    fun chordSimplifySettingsAreRead() {
+        val settings = Settings.fromPreferences(mapOf(
+            Preference.CHORD_SIMPLIFY_LEVEL to "1",
+            Preference.CHORD_SIMPLIFY_CUSTOM to "true",
+            Preference.CHORD_SIMPLIFY_CUSTOMIZATION to """{"added":["DOM7"],"keepRepeats":true}""",
+        ))
+        assertEquals(1, settings.chordSimplifyLevel)
+        assertEquals(ChordCustomization(added = setOf(ChordQuality.DOM7), keepRepeats = true), settings.chordCustomization)
+        assertEquals(ChordCustomization(added = setOf(ChordQuality.DOM7), keepRepeats = true).applyTo(ChordProfile.forLevel(1)), settings.chordProfile(isPlus = true))
+        // without Pro, only the level applies
+        assertEquals(ChordProfile.forLevel(1), settings.chordProfile(isPlus = false))
+    }
+
+    @Test
+    fun unreadableChordSimplifySettingsFallBackToTheDefaults() {
+        val settings = Settings.fromPreferences(mapOf(
+            Preference.CHORD_SIMPLIFY_LEVEL to "9",
+            Preference.CHORD_SIMPLIFY_CUSTOMIZATION to """{"added":["NOT_A_CHORD"]}""",
+        ))
+        assertEquals(ChordProfile.ORIGINAL_LEVEL, settings.chordSimplifyLevel)
+        assertEquals(ChordCustomization(), settings.chordCustomization)
     }
 }

@@ -1,4 +1,5 @@
 import type { Instrument } from '../data/chords';
+import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, type ChordCustomization } from '../model/chordSimplify';
 
 /** Settings remembered per tab, like the app does (#209). */
 export interface TabSettings {
@@ -25,6 +26,11 @@ export interface Preferences {
   pageTurnerMode: PageTurnerMode;
   pinChords: boolean;
   favoritesSort: SortBy;
+  /** How far chords are simplified, from 0 (majors only) to ORIGINAL_LEVEL (every chord as written). */
+  simplifyLevel: number;
+  /** Whether `chordCustomization` is on. It only applies with Tabs Lite Pro. */
+  simplifyCustom: boolean;
+  chordCustomization: ChordCustomization;
 }
 
 export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, fontSize: 15, scrollSpeed: 5 };
@@ -36,6 +42,9 @@ const DEFAULT_PREFERENCES: Preferences = {
   pageTurnerMode: 'autoscroll',
   pinChords: false,
   favoritesSort: 'dateAdded',
+  simplifyLevel: ORIGINAL_LEVEL,
+  simplifyCustom: false,
+  chordCustomization: NO_CUSTOMIZATION,
 };
 
 export function loadTabSettings(tabId: string): TabSettings {

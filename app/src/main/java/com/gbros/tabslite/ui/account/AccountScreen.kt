@@ -175,6 +175,7 @@ private fun PlusBenefits() {
                 R.string.plus_benefit_share,
                 R.string.plus_benefit_pedal,
                 R.string.plus_benefit_tuner,
+                R.string.plus_benefit_simplify,
                 R.string.plus_benefit_support
             ).forEach { benefit ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
