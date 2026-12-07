@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -18,7 +17,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -52,6 +50,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
@@ -152,10 +151,12 @@ private fun AutoscrollHideSystemBarsSetting(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = stringResource(id = R.string.autoscroll_hide_system_bars_title), style = MaterialTheme.typography.titleMedium)
-                    if (!isPlus) {
-                        Icon(imageVector = Icons.Default.Lock, contentDescription = stringResource(id = R.string.plus_setting_locked), modifier = Modifier.size(18.dp))
-                    }
+                    Text(
+                        text = stringResource(id = R.string.autoscroll_hide_system_bars_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    ProBadge(isPlus = isPlus)
                 }
                 Text(
                     text = stringResource(id = R.string.autoscroll_hide_system_bars_description),
