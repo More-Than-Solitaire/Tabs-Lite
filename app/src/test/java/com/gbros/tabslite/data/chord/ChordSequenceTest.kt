@@ -1,13 +1,13 @@
 package com.gbros.tabslite.data.chord
 
-import com.gbros.tabslite.viewmodel.TabContent
+import com.gbros.tabslite.data.tab.TabContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChordSequenceTest {
     private fun sequence(content: String): ChordSequence =
-        ChordSequence.from(TabContent(urlHandler = {}, content = content).contentBlocks)
+        ChordSequence.from(TabContent(content).contentBlocks)
 
     @Test
     fun chordsAreInPlayingOrder() {
@@ -31,7 +31,7 @@ class ChordSequenceTest {
 
     @Test
     fun chordPositionsPointAtTheAnnotatedCharacter() {
-        val blocks = TabContent(urlHandler = {}, content = "[Verse]\n[tab]Hey {ch:G}there[/tab]").contentBlocks
+        val blocks = TabContent("[Verse]\n[tab]Hey {ch:G}there[/tab]").contentBlocks
         val event = ChordSequence.from(blocks).events.single()
         assertEquals(1, event.blockIndex)
         assertEquals('t', blocks[1].content.text[event.charOffset])

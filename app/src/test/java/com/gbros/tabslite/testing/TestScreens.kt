@@ -1,12 +1,13 @@
 package com.gbros.tabslite.testing
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.Observer
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tuner.Tuning
+import com.gbros.tabslite.ui.tuner.TunerUiState
+import com.gbros.tabslite.ui.tuner.TunerViewModel
 import androidx.compose.ui.text.input.TextFieldValue
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.ui.create.CreateSongUiState
@@ -26,57 +27,35 @@ import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsUiState
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
-import com.gbros.tabslite.view.homescreen.IHomeViewState
-import com.gbros.tabslite.view.songlist.ISongListViewState
 import com.gbros.tabslite.view.songlist.SortBy
-import com.gbros.tabslite.view.tabview.ITabViewState
-import com.gbros.tabslite.viewmodel.HomeViewModel
-import com.gbros.tabslite.viewmodel.TabViewModel
+import com.gbros.tabslite.ui.tab.TabUiState
+import com.gbros.tabslite.ui.home.HomeUiState
+import com.gbros.tabslite.ui.home.HomeViewModel
+import com.gbros.tabslite.ui.tab.TabViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * A screen the test has opened. While open, it observes all of its view state, like the composable
- * does while it's visible (some state is only computed while observed, and some actions read it).
+ * A screen the test has opened. While open, it collects its state, like the composable does while
+ * it's visible (some state is only computed while collected, and some actions read it).
  */
 abstract class OpenScreen {
     /**
-     * The view state objects whose `LiveData` this screen shows, with the interface that defines it
-     */
-    protected open val viewStates: List<Pair<Any, Class<*>>> = emptyList()
-
-    /**
-     * The state this screen collects, for screens whose view model exposes a `StateFlow`
+     * The state this screen collects
      */
     protected open val stateFlows: List<StateFlow<*>> = emptyList()
 
     private val collectors = mutableListOf<Job>()
 
-    private val observed = mutableListOf<LiveData<*>>()
-    private val observer = Observer<Any?> { }
-
     internal fun startObserving(scope: CoroutineScope) {
         stateFlows.forEach { flow -> collectors.add(scope.launch { flow.collect { } }) }
-        for ((viewState, viewStateInterface) in viewStates) {
-            viewStateInterface.methods
-                .filter { it.parameterCount == 0 && LiveData::class.java.isAssignableFrom(it.returnType) }
-                .forEach { getter ->
-                    @Suppress("UNCHECKED_CAST")
-                    val liveData = getter.invoke(viewState) as LiveData<Any?>
-                    liveData.observeForever(observer)
-                    observed.add(liveData)
-                }
-        }
     }
 
     internal fun stopObserving() {
         collectors.forEach { it.cancel() }
         collectors.clear()
-        @Suppress("UNCHECKED_CAST")
-        observed.forEach { (it as LiveData<Any?>).removeObserver(observer) }
-        observed.clear()
     }
 }
 
@@ -86,23 +65,14 @@ abstract class OpenScreen {
  */
 class TestHomeScreen internal constructor(
     private val viewModel: HomeViewModel,
-) : OpenScreen(), IHomeViewState by viewModel {
+) : OpenScreen() {
 
     /**
-     * The Favorites list
+     * What the screen shows: Favorites, Popular, the playlists and the settings
      */
-    val favorites: ISongListViewState = viewModel.favoriteSongListViewModel
+    val state: StateFlow<HomeUiState> = viewModel.state
 
-    /**
-     * The Popular list
-     */
-    val popular: ISongListViewState = viewModel.popularSongListViewModel
-
-    override val viewStates: List<Pair<Any, Class<*>>> = listOf(
-        viewModel to IHomeViewState::class.java,
-        favorites to ISongListViewState::class.java,
-        popular to ISongListViewState::class.java,
-    )
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
 
     /**
      * Pick the app theme in the settings menu
@@ -117,7 +87,7 @@ class TestHomeScreen internal constructor(
     /**
      * Change how the Favorites list is sorted
      */
-    fun sortFavorites(sortBy: SortBy) = viewModel.favoriteSongListViewModel.onSortSelectionChange(sortBy)
+    fun sortFavorites(sortBy: SortBy) = viewModel.sortFavorites(sortBy)
 
     /**
      * Create a new, empty playlist from the Playlists tab
@@ -319,13 +289,33 @@ class TestCreateTabScreen internal constructor(
 }
 
 /**
- * A tab being viewed. Its view state is [ITabViewState]; the methods are what the user can do.
+ * The instrument tuner, not listening (tests have no microphone)
+ */
+class TestTunerScreen internal constructor(
+    private val viewModel: TunerViewModel,
+) : OpenScreen() {
+
+    val state: StateFlow<TunerUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    fun chooseTuning(tuning: Tuning) = viewModel.selectTuning(tuning)
+
+    fun tapString(index: Int) = viewModel.selectString(index)
+
+    fun setA4(hz: Double) = viewModel.setA4(hz)
+}
+
+/**
+ * A tab being viewed. [state] is what it shows; the methods are what the user can do.
  */
 class TestTabScreen internal constructor(
     private val viewModel: TabViewModel,
-) : OpenScreen(), ITabViewState by viewModel {
+) : OpenScreen() {
 
-    override val viewStates: List<Pair<Any, Class<*>>> = listOf(viewModel to ITabViewState::class.java)
+    val state: StateFlow<TabUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
 
     /**
      * Tap the heart, adding this tab to Favorites (or removing it if it's already there)
@@ -366,11 +356,6 @@ class TestTabScreen internal constructor(
      * Answer the request for the microphone
      */
     fun answerMicrophoneRequest(allow: Boolean) = viewModel.onMicrophonePermissionResult(allow)
-
-    /**
-     * Whether the screen wants to listen to the microphone
-     */
-    val wantsMicrophone get() = viewModel.wantsMicrophone
 
     /**
      * Add this tab to [playlist] with the Add to playlist dialog

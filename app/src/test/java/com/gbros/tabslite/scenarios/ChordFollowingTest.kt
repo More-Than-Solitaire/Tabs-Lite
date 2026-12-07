@@ -19,9 +19,9 @@ class ChordFollowingTest {
     @Test
     fun autoscrollStartsTimed() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
-        assertEquals(AutoscrollMode.Timed, tab.autoscrollMode.shown())
-        assertEquals(true, tab.canFollowChords.shown())
-        assertEquals(listOf("C", "G", "Am", "F"), tab.chordSequence.shown()!!.events.map { it.name })
+        assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
+        assertEquals(true, tab.state.shown().autoscroll.canFollowChords)
+        assertEquals(listOf("C", "G", "Am", "F"), tab.state.shown().chordSequence.events.map { it.name })
     }
 
     @Test
@@ -29,11 +29,11 @@ class ChordFollowingTest {
         val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
         tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
         settle()
-        assertEquals(AutoscrollMode.FollowChords, tab.autoscrollMode.shown())
+        assertEquals(AutoscrollMode.FollowChords, tab.state.shown().autoscroll.mode)
 
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead", content = chordTab).tabId)
-        assertEquals(AutoscrollMode.FollowChords, otherTab.autoscrollMode.shown())
-        assertEquals(AutoscrollMode.FollowChords, newHome().selectedAutoscrollMode.shown())
+        assertEquals(AutoscrollMode.FollowChords, otherTab.state.shown().autoscroll.mode)
+        assertEquals(AutoscrollMode.FollowChords, newHome().state.shown().autoscrollMode)
     }
 
     @Test
@@ -41,15 +41,15 @@ class ChordFollowingTest {
         val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
         tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
         settle()
-        assertEquals(false, tab.wantsMicrophone.shown())
+        assertEquals(false, tab.state.shown().wantsMicrophone)
         tab.tapAutoscroll()
         settle()
-        assertEquals(true, tab.wantsMicrophone.shown())
+        assertEquals(true, tab.state.shown().wantsMicrophone)
         // not listening yet, so nothing is highlighted
-        assertNull(tab.currentChord.shown())
+        assertNull(tab.state.shown().currentChord)
         tab.tapAutoscroll()
         settle()
-        assertEquals(false, tab.wantsMicrophone.shown())
+        assertEquals(false, tab.state.shown().wantsMicrophone)
     }
 
     @Test
@@ -60,14 +60,14 @@ class ChordFollowingTest {
         tab.tapAutoscroll()
         tab.answerMicrophoneRequest(allow = false)
         settle()
-        assertEquals(AutoscrollMode.Timed, tab.autoscrollMode.shown())
-        assertEquals(false, tab.wantsMicrophone.shown())
-        assertEquals(true, tab.userMessage.shown() != null)
+        assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
+        assertEquals(false, tab.state.shown().wantsMicrophone)
+        assertEquals(true, tab.state.shown().userMessage != null)
 
         // picking it again tries again
         tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
         settle()
-        assertEquals(AutoscrollMode.FollowChords, tab.autoscrollMode.shown())
+        assertEquals(AutoscrollMode.FollowChords, tab.state.shown().autoscroll.mode)
     }
 
     @Test
@@ -75,7 +75,7 @@ class ChordFollowingTest {
         newHome().chooseAutoscrollMode(AutoscrollMode.FollowChords)
         settle()
         val bassTab = newTabScreen(backend.addTab(songName = "Seven Nation Army", artistName = "The White Stripes", content = "[tab]G|-----------|\nD|-7-7-10-7-5-3-2-|[/tab]").tabId)
-        assertEquals(false, bassTab.canFollowChords.shown())
-        assertEquals(AutoscrollMode.Timed, bassTab.autoscrollMode.shown())
+        assertEquals(false, bassTab.state.shown().autoscroll.canFollowChords)
+        assertEquals(AutoscrollMode.Timed, bassTab.state.shown().autoscroll.mode)
     }
 }

@@ -1,10 +1,6 @@
 package com.gbros.tabslite.testing
 
 import android.content.Context
-import androidx.arch.core.executor.testing.InstantTaskExecutorRule
-import androidx.compose.ui.platform.UriHandler
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -18,15 +14,17 @@ import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.audio.AudioInput
+import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.search.SongVersionViewModel
-import com.gbros.tabslite.viewmodel.HomeViewModel
+import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
-import com.gbros.tabslite.viewmodel.TabViewModel
+import com.gbros.tabslite.ui.tab.TabViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +33,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
@@ -72,11 +69,6 @@ class TestApp : TestRule {
     val backend = FakeTabsBackend()
 
     /**
-     * Links the app opened (in a browser or another app)
-     */
-    val openedLinks = mutableListOf<String>()
-
-    /**
      * Runs all of the app's background work. Advanced by [settle].
      */
     val dispatcher = StandardTestDispatcher()
@@ -105,20 +97,6 @@ class TestApp : TestRule {
      */
     fun settle() {
         dispatcher.scheduler.advanceUntilIdle()
-    }
-
-    /**
-     * What this piece of view state shows once the app has settled
-     */
-    fun <T> LiveData<T>.shown(): T? {
-        val observer = Observer<T> { }
-        observeForever(observer)
-        try {
-            settle()
-            return value
-        } finally {
-            removeObserver(observer)
-        }
     }
 
     /**
@@ -151,7 +129,7 @@ class TestApp : TestRule {
      * Open the home screen (Favorites, Popular, playlists)
      */
     fun newHome(): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(dataAccess = dataAccess, tabs = tabs, playlistRepository = playlists, account = account, ioDispatcher = dispatcher))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), ioDispatcher = dispatcher))
         return TestHomeScreen(viewModel).also(::open)
     }
 
@@ -222,6 +200,15 @@ class TestApp : TestRule {
     }
 
     /**
+     * Open the tuner
+     */
+    fun newTuner(): TestTunerScreen {
+        val audioInput = AudioInput(ApplicationProvider.getApplicationContext())
+        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, audioInput))
+        return TestTunerScreen(viewModel).also(::open)
+    }
+
+    /**
      * Open the tab with [tabId], as from search results or a link
      */
     fun newTabScreen(tabId: String): TestTabScreen = openTabScreen(tabId = tabId, entryId = null)
@@ -234,19 +221,13 @@ class TestApp : TestRule {
     private fun openTabScreen(tabId: String?, entryId: Int?): TestTabScreen {
         val viewModel = keep(
             TabViewModel(
-                providedTabId = tabId,
+                tabId = tabId,
                 entryId = entryId,
                 defaultFontSize = DEFAULT_FONT_SIZE_SP,
-                dataAccess = dataAccess,
                 tabs = tabs,
                 playlists = playlists,
                 account = account,
-                urlHandler = object : UriHandler {
-                    override fun openUri(uri: String) {
-                        openedLinks.add(uri)
-                    }
-                },
-                onNavigateToPlaylistEntry = { },
+                settings = SettingsRepository(dataAccess),
                 ioDispatcher = dispatcher,
             )
         )
@@ -275,21 +256,15 @@ class TestApp : TestRule {
 
     //#region setup and teardown
 
-    override fun apply(base: Statement, description: Description): Statement {
-        val app = object : TestRule {
-            override fun apply(base: Statement, description: Description) = object : Statement() {
-                override fun evaluate() {
-                    start()
-                    try {
-                        base.evaluate()
-                    } finally {
-                        stop()
-                    }
-                }
+    override fun apply(base: Statement, description: Description): Statement = object : Statement() {
+        override fun evaluate() {
+            start()
+            try {
+                base.evaluate()
+            } finally {
+                stop()
             }
         }
-        // LiveData updates synchronously and on "the main thread", like a running app's UI sees them
-        return RuleChain.outerRule(InstantTaskExecutorRule()).around(app).apply(base, description)
     }
 
     private fun start() {

@@ -3,7 +3,7 @@ package com.gbros.tabslite.data.tab.editor
 /**
  * Converts between stored tab markup and [TabDocument].
  *
- * Markup format (as read by [com.gbros.tabslite.viewmodel.TabContent]):
+ * Markup format (as read by [com.gbros.tabslite.data.tab.TabContent]):
  * - `{ch:NAME}` marks a chord. Inside a `[tab]...[/tab]` block it is drawn above the character that follows it;
  *   outside one it is drawn inline.
  * - Text between blocks is trimmed before rendering, as is the text inside each `[tab]` block.

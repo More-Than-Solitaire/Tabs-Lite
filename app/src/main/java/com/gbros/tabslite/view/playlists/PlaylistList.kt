@@ -13,14 +13,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.card.InfoCard
@@ -28,13 +25,12 @@ import com.gbros.tabslite.view.card.InfoCard
 @Composable
 fun PlaylistList(
     modifier: Modifier = Modifier,
-    livePlaylists: LiveData<List<Playlist>>,
-    sharedSyncIds: LiveData<Set<String>>,
+    playlists: List<Playlist>,
+    sharedSyncIds: Set<String>,
     navigateToPlaylistById: (Int) -> Unit,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(4.dp),
 ) {
-    val playlists by livePlaylists.observeAsState(listOf())
-    val shared by sharedSyncIds.observeAsState(setOf())
+    val shared = sharedSyncIds
 
     if (playlists.isEmpty()) {
         // no playlists
@@ -76,9 +72,9 @@ fun PlaylistList(
 @Composable @Preview
 private fun PlaylistListPreview() {
     val playlistForTest = Playlist(1, true, "My amazing playlist 1.0.1", 12345, 12345, "The playlist that I'm going to use to test this playlist entry item thing with lots of text.")
-    val list = MutableLiveData(listOf(playlistForTest, playlistForTest, playlistForTest ,playlistForTest, playlistForTest))
+    val list = listOf(playlistForTest, playlistForTest, playlistForTest ,playlistForTest, playlistForTest)
 
     AppTheme {
-        PlaylistList(livePlaylists = list, sharedSyncIds = MutableLiveData(setOf(playlistForTest.syncId)), navigateToPlaylistById = {})
+        PlaylistList(playlists = list, sharedSyncIds = setOf(playlistForTest.syncId), navigateToPlaylistById = {})
     }
 }

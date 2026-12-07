@@ -2,7 +2,7 @@ package com.gbros.tabslite.audio
 
 import com.gbros.tabslite.data.chord.ChordSequence
 import com.gbros.tabslite.data.chord.PianoChord
-import com.gbros.tabslite.viewmodel.TabContent
+import com.gbros.tabslite.data.tab.TabContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,7 +15,7 @@ class ChordFollowerTest {
     private var nowMs = 0L
 
     private fun sequence(content: String): ChordSequence =
-        ChordSequence.from(TabContent(urlHandler = {}, content = content).contentBlocks)
+        ChordSequence.from(TabContent(content).contentBlocks)
 
     /**
      * Roughly what the microphone hears for a chord: its notes, a bit of their harmonics, and noise

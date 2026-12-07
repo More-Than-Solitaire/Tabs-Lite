@@ -16,15 +16,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
@@ -38,7 +35,7 @@ import com.gbros.tabslite.view.card.InfoCard
 @Composable
 fun SongListView(
     modifier: Modifier = Modifier,
-    viewState: ISongListViewState,
+    songs: List<PlaylistTab>,
     navigateByPlaylistEntryId: Boolean,
     navigateToTabByPlaylistEntryId: (playlistEntryId: Int) -> Unit,
     navigateToTabById: (id: String) -> Unit,
@@ -46,8 +43,7 @@ fun SongListView(
     emptyListText: String = stringResource(id = R.string.message_empty_list),
 ){
     Column {
-        val songs = viewState.songs.observeAsState(listOf())
-        if (songs.value.isEmpty()) {
+        if (songs.isEmpty()) {
             // no songs
             Box(
                 contentAlignment = Alignment.Center,
@@ -68,7 +64,7 @@ fun SongListView(
                         top = WindowInsets.safeDrawing.getTop(LocalDensity.current),
                     )))
                 }
-                items(songs.value) { song ->
+                items(songs) { song ->
                     SongListItem(
                         modifier = Modifier.clickable {
                             if (navigateByPlaylistEntryId) {
@@ -93,24 +89,14 @@ fun SongListView(
 private fun SongListViewPreview(){
     val tabForTest1 = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
     val tabForTest2 = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
-    val tabListForTest = MutableLiveData(listOf(tabForTest1, tabForTest2).mapIndexed { i, tab -> PlaylistTab(tab, PlaylistEntry(entryId = i, playlistId = 1, tabId = tab.tabId, nextEntryId = null, prevEntryId = null, dateAdded = 1234, transpose = 0)) })
-
-    val viewState = SongListViewStateForTest(
-        songs = tabListForTest,
-        sortBy = MutableLiveData(SortBy.Name)
-    )
+    val tabListForTest = listOf(tabForTest1, tabForTest2).mapIndexed { i, tab -> PlaylistTab(tab, PlaylistEntry(entryId = i, playlistId = 1, tabId = tab.tabId, nextEntryId = null, prevEntryId = null, dateAdded = 1234, transpose = 0)) }
 
     AppTheme {
         SongListView(
-            viewState = viewState,
+            songs = tabListForTest,
             navigateToTabById = {},
             navigateToTabByPlaylistEntryId = {},
             navigateByPlaylistEntryId = false
         )
     }
 }
-
-private class SongListViewStateForTest(
-    override val songs: LiveData<List<PlaylistTab>>,
-    override val sortBy: LiveData<SortBy>
-) : ISongListViewState

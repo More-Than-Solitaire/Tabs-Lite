@@ -37,7 +37,7 @@ import com.gbros.tabslite.data.tab.editor.removeChord
 import com.gbros.tabslite.data.tab.editor.renameChord
 import com.gbros.tabslite.data.tab.editor.splitLine
 import com.gbros.tabslite.utilities.TAG
-import com.gbros.tabslite.viewmodel.TabContent
+import com.gbros.tabslite.data.tab.TabContent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -152,7 +152,7 @@ class CreateTabViewModel(
     private val contentText = MutableStateFlow("")
     private val versionDescriptionLength = MutableStateFlow(0)
 
-    private val preview = contentText.map { text -> TabContent(urlHandler = {}, content = text).contentBlocks }
+    private val preview = contentText.map { text -> TabContent(text).contentBlocks }
 
     val state: StateFlow<CreateTabUiState> = combine(
         form,

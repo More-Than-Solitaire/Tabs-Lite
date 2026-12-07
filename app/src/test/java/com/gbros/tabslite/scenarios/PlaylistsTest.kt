@@ -17,7 +17,7 @@ class PlaylistsTest {
      */
     private fun TestApp.playlistOf(title: String, vararg songs: String): Int {
         newHome().createPlaylist(title)
-        val playlist = newHome().playlists.shown()!!.single { it.title == title }
+        val playlist = newHome().state.shown().playlists.single { it.title == title }
         for (song in songs) {
             val tab = backend.addTab(songName = song, artistName = "Artist")
             newTabScreen(tab.tabId).addToPlaylist(playlist)
@@ -67,7 +67,7 @@ class PlaylistsTest {
         assertEquals(listOf("Creep", "Wonderwall"), songsIn(gig))
         // and songs added afterwards go at the end
         val yesterday = backend.addTab(songName = "Yesterday", artistName = "The Beatles")
-        newTabScreen(yesterday.tabId).addToPlaylist(newHome().playlists.shown()!!.single())
+        newTabScreen(yesterday.tabId).addToPlaylist(newHome().state.shown().playlists.single())
         settle()
         assertEquals(listOf("Creep", "Wonderwall", "Yesterday"), songsIn(gig))
     }
@@ -80,7 +80,7 @@ class PlaylistsTest {
         settle()
 
         assertEquals("Friday gig", newPlaylistScreen(gig).state.shown().title)
-        assertEquals(listOf("Friday gig"), newHome().playlists.shown()?.map { it.title })
+        assertEquals(listOf("Friday gig"), newHome().state.shown().playlists.map { it.title })
     }
 
     @Test
@@ -91,6 +91,6 @@ class PlaylistsTest {
         newPlaylistScreen(gig).delete()
         settle()
 
-        assertEquals(listOf("Practice"), newHome().playlists.shown()?.map { it.title })
+        assertEquals(listOf("Practice"), newHome().state.shown().playlists.map { it.title })
     }
 }

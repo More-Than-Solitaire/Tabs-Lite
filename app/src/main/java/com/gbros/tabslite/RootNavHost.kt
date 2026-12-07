@@ -19,9 +19,9 @@ import com.gbros.tabslite.ui.create.navigateToCreateSong
 import com.gbros.tabslite.ui.create.navigateToCreateTabContent
 import com.gbros.tabslite.ui.create.navigateToCreateTab
 import com.gbros.tabslite.ui.create.navigateToPrefilledCreateTabContent
-import com.gbros.tabslite.view.homescreen.HOME_ROUTE
-import com.gbros.tabslite.view.homescreen.homeScreen
-import com.gbros.tabslite.view.homescreen.popUpToHome
+import com.gbros.tabslite.ui.home.HomeRoute
+import com.gbros.tabslite.ui.home.homeScreen
+import com.gbros.tabslite.ui.home.popUpToHome
 import com.gbros.tabslite.ui.playlist.navigateToPlaylistDetail
 import com.gbros.tabslite.ui.playlist.playlistDetailScreen
 import com.gbros.tabslite.ui.search.listSongsByArtistIdScreen
@@ -35,15 +35,14 @@ import com.gbros.tabslite.ui.search.navigateToSongVersion
 import com.gbros.tabslite.ui.search.songVersionScreen
 import com.gbros.tabslite.ui.settings.advancedSettingsScreen
 import com.gbros.tabslite.ui.settings.navigateToAdvancedSettings
-import com.gbros.tabslite.view.tabview.navigateToPlaylistEntry
-import com.gbros.tabslite.view.tabview.navigateToTab
-import com.gbros.tabslite.view.tabview.playlistEntryScreen
-import com.gbros.tabslite.view.tabview.swapToTab
-import com.gbros.tabslite.view.tabview.tabScreen
+import com.gbros.tabslite.ui.tab.navigateToPlaylistEntry
+import com.gbros.tabslite.ui.tab.navigateToTab
+import com.gbros.tabslite.ui.tab.swapToTab
+import com.gbros.tabslite.ui.tab.tabScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import com.gbros.tabslite.view.tuner.navigateToTuner
-import com.gbros.tabslite.view.tuner.tunerScreen
+import com.gbros.tabslite.ui.tuner.navigateToTuner
+import com.gbros.tabslite.ui.tuner.tunerScreen
 
 /**
  * This nav graph is a collection of all pages in the app, and has the responsibility of passing nav
@@ -70,7 +69,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         }
     }
 
-    NavHost(navController = navController, startDestination = HOME_ROUTE) {
+    NavHost(navController = navController, startDestination = HomeRoute) {
         homeScreen(
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTab = navController::navigateToTab,
@@ -105,19 +104,11 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToAccount = navController::navigateToAccount
         )
 
-        tabScreen (
+        tabScreen(
             onNavigateBack = navController::popBackStack,
             onNavigateToArtistIdSongList = navController::navigateToArtistIdSongList,
             onNavigateToTabVersionById = navController::swapToTab,
-            onNavigateToEditTab = navController::navigateToPrefilledCreateTabContent,
-            onNavigateToAccount = navController::navigateToAccount
-        )
-
-        playlistEntryScreen (
             onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
-            onNavigateBack = navController::popBackStack,
-            onNavigateToArtistIdSongList = navController::navigateToArtistIdSongList,
-            onNavigateToTabVersionById = navController::swapToTab,
             onNavigateToEditTab = navController::navigateToPrefilledCreateTabContent,
             onNavigateToAccount = navController::navigateToAccount
         )

@@ -1,6 +1,6 @@
 package com.gbros.tabslite.data.tab.editor
 
-import com.gbros.tabslite.viewmodel.TabContent
+import com.gbros.tabslite.data.tab.TabContent
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
@@ -28,7 +28,7 @@ class TabMarkupTest {
      * gives each lyric line its own `[tab]` block.
      */
     private fun rendered(content: String): List<Triple<String, Boolean, List<Pair<String, Int>>>> {
-        return TabContent(urlHandler = {}, content = content.replace("\r\n", "\n")).contentBlocks.flatMap { block ->
+        return TabContent(content.replace("\r\n", "\n")).contentBlocks.flatMap { block ->
             var lineStart = 0
             block.content.text.split('\n').map { line ->
                 val chords = block.content.getStringAnnotations("chord", lineStart, lineStart + line.length)
@@ -44,7 +44,7 @@ class TabMarkupTest {
      * The text and monospace flag of each block the tab screen shows
      */
     private fun monospaceBlocks(content: String): List<Pair<String, Boolean>> {
-        return TabContent(urlHandler = {}, content = content).contentBlocks.map { it.content.text to it.monospace }
+        return TabContent(content).contentBlocks.map { it.content.text to it.monospace }
     }
 
     private fun assertRoundTripRendersSame(content: String) {
