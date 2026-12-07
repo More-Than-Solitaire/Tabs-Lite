@@ -6,7 +6,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.provider.Settings
@@ -75,7 +74,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -94,6 +92,7 @@ import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
+import com.gbros.tabslite.utilities.hasMicrophonePermission
 import com.gbros.tabslite.viewmodel.TunerViewModel
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -487,9 +486,6 @@ private fun TunerMode.labelRes(): Int = when (this) {
     TunerMode.Manual -> R.string.tuner_mode_manual
     TunerMode.Chromatic -> R.string.tuner_mode_chromatic
 }
-
-private fun Context.hasMicrophonePermission(): Boolean =
-    ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

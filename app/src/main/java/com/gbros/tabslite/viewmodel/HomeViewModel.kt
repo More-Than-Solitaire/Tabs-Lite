@@ -13,6 +13,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
@@ -21,6 +22,7 @@ import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.utilities.combine
 import com.gbros.tabslite.view.homescreen.IHomeViewState
 import com.gbros.tabslite.view.playlists.PlaylistsSortBy
@@ -110,6 +112,11 @@ class HomeViewModel
     override val selectedPageTurnerMode: LiveData<PageTurnerMode> = settings.observe { it.pageTurnerMode }.asLiveData()
 
     /**
+     * Whether autoscroll scrolls at a set speed or follows the chords being played
+     */
+    override val selectedAutoscrollMode: LiveData<AutoscrollMode> = settings.observe { it.autoscrollMode }.asLiveData()
+
+    /**
      * Whether the signed in account has Tabs Lite Pro
      */
     override val isPlus: LiveData<Boolean> = account.isPlus.asLiveData()
@@ -168,6 +175,14 @@ class HomeViewModel
      */
     fun setPageTurnerMode(mode: PageTurnerMode) {
         CoroutineScope(ioDispatcher).launch { settings.setPageTurnerMode(mode) }
+    }
+
+    /**
+     * Set whether autoscroll scrolls at a set speed or follows the chords being played
+     */
+    fun setAutoscrollMode(mode: AutoscrollMode) {
+        CoroutineScope(ioDispatcher).launch { settings.setAutoscrollMode(mode) }
+        UsageMetrics.tabAutoscrollModeChanged(mode)
     }
 
     /**

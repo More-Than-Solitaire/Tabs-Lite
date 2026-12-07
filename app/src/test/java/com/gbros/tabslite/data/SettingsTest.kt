@@ -25,6 +25,7 @@ class SettingsTest {
         assertEquals(false, settings.pinChords)
         assertEquals(FontStyle.Modern, settings.fontStyle)
         assertEquals(PageTurnerMode.Autoscroll, settings.pageTurnerMode)
+        assertEquals(AutoscrollMode.Timed, settings.autoscrollMode)
 
         assertEquals(null, settings.tunerTuningId)
         assertEquals(TunerMode.Auto, settings.tunerMode)
@@ -42,6 +43,7 @@ class SettingsTest {
             Preference.USE_FLATS to "true",
             Preference.APP_THEME to "ForceDark",
             Preference.PAGE_TURNER_MODE to "PageDown",
+            Preference.AUTOSCROLL_MODE to "FollowChords",
             Preference.TUNER_TUNING_ID to "drop-d",
             Preference.TUNER_A4 to "432.0",
             Preference.TUNER_HAPTICS to "false",
@@ -54,6 +56,7 @@ class SettingsTest {
         assertEquals(true, settings.useFlats)
         assertEquals(ThemeSelection.ForceDark, settings.appTheme)
         assertEquals(PageTurnerMode.PageDown, settings.pageTurnerMode)
+        assertEquals(AutoscrollMode.FollowChords, settings.autoscrollMode)
         assertEquals("drop-d", settings.tunerTuningId)
         assertEquals(432.0, settings.tunerA4Hz, 0.0)
         assertEquals(false, settings.tunerHaptics)

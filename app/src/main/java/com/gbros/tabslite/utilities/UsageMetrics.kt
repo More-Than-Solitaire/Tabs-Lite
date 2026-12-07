@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.WindowManager
+import com.gbros.tabslite.data.AutoscrollMode
 import io.sentry.Sentry
 import io.sentry.SentryAttribute
 import io.sentry.SentryAttributes
@@ -81,8 +82,35 @@ object UsageMetrics {
     /**
      * The user started autoscroll
      */
-    fun tabAutoscrollStarted(state: TabDisplayState) {
-        count("tab.autoscroll.started", state)
+    fun tabAutoscrollStarted(state: TabDisplayState, mode: AutoscrollMode) {
+        count("tab.autoscroll.started", state, listOf(SentryAttribute.stringAttribute("mode", mode.name)))
+    }
+
+    /**
+     * The user switched between timed autoscroll and following the chords
+     */
+    fun tabAutoscrollModeChanged(mode: AutoscrollMode) {
+        count("tab.autoscroll.mode_changed", null, listOf(SentryAttribute.stringAttribute("mode", mode.name)))
+    }
+
+    /**
+     * Chord following stopped listening (paused, left the tab, or the app went to the background)
+     *
+     * @param seconds How long it listened
+     * @param chordsFollowed How many times the position moved
+     * @param keyOffsetFound Whether it worked out the key the player was in
+     */
+    fun tabChordFollowEnded(seconds: Double, chordsFollowed: Int, keyOffsetFound: Boolean) {
+        distribution(
+            "tab.chord_follow.seconds",
+            seconds,
+            MetricsUnit.Duration.SECOND,
+            null,
+            listOf(
+                SentryAttribute.integerAttribute("chords_followed", chordsFollowed),
+                SentryAttribute.booleanAttribute("key_found", keyOffsetFound),
+            )
+        )
     }
 
     /**
