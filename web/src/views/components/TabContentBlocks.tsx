@@ -49,10 +49,18 @@ function Unit({ unit, onChord }: { unit: LyricUnit; onChord: (chord: string) => 
     <span class="word">
       {unit.pieces.map((piece, i) =>
         piece.chord ? (
-          <span key={i} class="anchor" style={piece.pad ? { paddingRight: `${piece.pad}ch` } : undefined}>
-            <ChordButton chord={piece.chord} onChord={onChord} />
-            {piece.text}
-          </span>
+          piece.reserve ? (
+            // The chord name is drawn again, invisibly, under the text so the text is at least as wide.
+            <span key={i} class="anchor reserve" data-chord={piece.chord}>
+              <ChordButton chord={piece.chord} onChord={onChord} />
+              <span>{piece.text}</span>
+            </span>
+          ) : (
+            <span key={i} class="anchor">
+              <ChordButton chord={piece.chord} onChord={onChord} />
+              {piece.text}
+            </span>
+          )
         ) : (
           <span key={i}>{piece.text}</span>
         ),

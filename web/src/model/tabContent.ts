@@ -140,11 +140,18 @@ export interface LyricPiece {
   chord?: string;
   text: string;
   /**
-   * Extra space (in characters) to add after the text so the next chord doesn't overlap this one.
-   * Only set when the chords are closer together than this chord is wide.
+   * The next chord starts right after this text and might overlap this one, so the text must take up
+   * at least this chord's width plus a space. The view measures it, since in a proportional font the
+   * lyrics can be much narrower than the (bold) chord names above them.
    */
-  pad?: number;
+  reserve?: boolean;
 }
+
+/**
+ * Chords closer than this many times their own length (plus a space) to the next chord get room
+ * reserved. Generous, because narrow letters in a proportional font can be a third of a chord letter.
+ */
+const CLOSE_CHORD_FACTOR = 3;
 
 /**
  * A unit the browser may wrap between. Plain text wraps normally. Pieces are kept together on one
@@ -157,41 +164,44 @@ export type LyricUnit = { text: string } | { pieces: LyricPiece[] };
  * each chord stays above the character it belongs to.
  */
 export function toLyricUnits(line: TabLine): LyricUnit[] {
-  // Space each chord needs before the next one starts: its name plus one blank.
-  const pads = line.chords.map(({ column, chord }, i) => {
-    const next = line.chords[i + 1];
-    return next ? Math.max(0, chord.length + 1 - (next.column - column)) : 0;
+  const { text } = line;
+  const chords = line.chords.filter(({ column }) => column < text.length);
+  const close = chords.map(({ column, chord }, i) => {
+    const next = chords[i + 1];
+    return next !== undefined && next.column - column <= CLOSE_CHORD_FACTOR * (chord.length + 1);
+  });
+
+  // Where the line may wrap: between words and spaces, and at a chord over spaces. Never inside a
+  // word, and never between a chord and a close next chord (the text between them reserves room).
+  const breaks = new Set<number>([text.length]);
+  for (const run of text.matchAll(/\s+|\S+/g)) breaks.add(run.index);
+  for (const { column } of chords) if (/\s/.test(text[column])) breaks.add(column);
+  chords.forEach(({ column }, i) => {
+    if (!close[i]) return;
+    for (const b of breaks) if (b > column && b < chords[i + 1].column) breaks.delete(b);
   });
 
   const units: LyricUnit[] = [];
   let c = 0; // index of the next chord to place
-  for (const run of line.text.matchAll(/\s+|\S+/g)) {
-    const start = run.index;
-    const end = start + run[0].length;
+  let start = 0;
+  for (const end of [...breaks].sort((a, b) => a - b)) {
+    if (end <= start) continue;
     const first = c;
-    while (c < line.chords.length && line.chords[c].column < end) c++;
-    const chordsInRun = line.chords.slice(first, c);
-
-    if (chordsInRun.length === 0) {
-      units.push({ text: run[0] });
-      continue;
-    }
-
-    const pieces: LyricPiece[] = [];
-    if (chordsInRun[0].column > start) pieces.push({ text: line.text.substring(start, chordsInRun[0].column) });
-    chordsInRun.forEach(({ column, chord }, i) => {
-      const next = i + 1 < chordsInRun.length ? chordsInRun[i + 1].column : end;
-      const pad = pads[first + i];
-      pieces.push(pad ? { chord, text: line.text.substring(column, next), pad } : { chord, text: line.text.substring(column, next) });
-    });
-
-    if (/\S/.test(run[0])) {
-      // A word: keep it whole so a chord in the middle of it can't be split off.
-      units.push({ pieces });
+    while (c < chords.length && chords[c].column < end) c++;
+    if (first === c) {
+      units.push({ text: text.substring(start, end) });
     } else {
-      // Spaces: each chord is its own unit, so the line can still wrap between chords.
-      for (const piece of pieces) units.push(piece.chord ? { pieces: [piece] } : { text: piece.text });
+      const pieces: LyricPiece[] = [];
+      if (chords[first].column > start) pieces.push({ text: text.substring(start, chords[first].column) });
+      for (let i = first; i < c; i++) {
+        const { column, chord } = chords[i];
+        const piece: LyricPiece = { chord, text: text.substring(column, i + 1 < c ? chords[i + 1].column : end) };
+        if (close[i]) piece.reserve = true;
+        pieces.push(piece);
+      }
+      units.push({ pieces });
     }
+    start = end;
   }
   return units;
 }

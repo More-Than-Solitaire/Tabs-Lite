@@ -969,6 +969,24 @@ button[aria-pressed='true'] {
   position: relative;
 }
 
+/* Text followed closely by the next chord: at least as wide as this chord's name plus a space */
+.anchor.reserve {
+  display: inline-grid;
+  /* As tall as the text, like an inline anchor, so its chord sits at the same height */
+  line-height: 1.4;
+}
+
+.anchor.reserve > span,
+.anchor.reserve::after {
+  grid-area: 1 / 1;
+}
+
+.anchor.reserve::after {
+  content: attr(data-chord) '\a0';
+  font-weight: 700;
+  visibility: hidden;
+}
+
 .anchor .chord {
   position: absolute;
   left: 0;
