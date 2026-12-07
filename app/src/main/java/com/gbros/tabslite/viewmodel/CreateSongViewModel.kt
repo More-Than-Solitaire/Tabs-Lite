@@ -8,9 +8,9 @@ import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.tab.SongGenre
-import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.combine
 import com.gbros.tabslite.view.createtab.ICreateSongViewState
 import dagger.assisted.Assisted
@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel(assistedFactory = CreateSongViewModel.CreateSongViewModelFactory::class)
 class CreateSongViewModel @AssistedInject constructor(
     @Assisted initialSongName: String,
-    @Assisted private val backend: TabsBackend,
+    @Assisted private val tabs: TabRepository,
     @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), ICreateSongViewState {
 
@@ -34,7 +34,7 @@ class CreateSongViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface CreateSongViewModelFactory {
-        fun create(initialSongName: String = "", backend: TabsBackend, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): CreateSongViewModel
+        fun create(initialSongName: String = "", tabs: TabRepository, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): CreateSongViewModel
     }
 
     //#endregion dependency injection factory
@@ -75,7 +75,7 @@ class CreateSongViewModel @AssistedInject constructor(
                 versions_count = 0,
                 status = "pending"
             )
-            val songId = backend.createSong(song)
+            val songId = tabs.createSong(song)
             newSongId.postValue(songId)
             songCreationState.postValue(LoadingState.Success)
         }.invokeOnCompletion { throwable ->
@@ -106,7 +106,7 @@ class CreateSongViewModel @AssistedInject constructor(
         // attempt to fetch an artist ID for the artist name
         CoroutineScope(ioDispatcher).launch {
             try {
-                artistId.postValue(backend.fetchArtistId(name.trim()))
+                artistId.postValue(tabs.findArtistId(name.trim()))
                 artistFetchState.postValue(LoadingState.Success)
             } catch (ex: Resources.NotFoundException) {
                 artistFetchState.postValue(LoadingState.Error(messageStringRef = R.string.message_artist_name_not_found))
@@ -121,7 +121,7 @@ class CreateSongViewModel @AssistedInject constructor(
             artistFetchState.value = LoadingState.Loading
 
             CoroutineScope(ioDispatcher).async {
-                val newArtistId = backend.createArtist(artistName.value ?: "")
+                val newArtistId = tabs.createArtist(artistName.value ?: "")
                 artistId.postValue(newArtistId)
                 artistFetchState.postValue(LoadingState.Success)
             }.invokeOnCompletion { throwable ->

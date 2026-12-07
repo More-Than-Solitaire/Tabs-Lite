@@ -5,7 +5,7 @@ import java.security.MessageDigest
 /**
  * The pure decision logic for syncing playlists with the account's Firestore copy
  * (`users/{uid}/playlists/{syncId}`). Nothing here touches Android, Room or Firestore, so it's
- * unit tested directly; [com.gbros.tabslite.utilities.PlaylistSyncManager] carries out the actions.
+ * unit tested directly; [PlaylistSyncer] carries out the actions.
  *
  * Each playlist is compared three ways: the local copy, the remote copy, and the content hash both
  * had the last time they were in sync (stored per playlist in [SyncState]). Whichever side differs

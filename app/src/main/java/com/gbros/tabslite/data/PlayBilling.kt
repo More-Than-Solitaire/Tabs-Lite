@@ -1,4 +1,4 @@
-package com.gbros.tabslite.utilities
+package com.gbros.tabslite.data
 
 import android.app.Activity
 import android.content.Context
@@ -17,9 +17,8 @@ import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.acknowledgePurchase
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
+import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,18 +28,12 @@ import kotlinx.coroutines.launch
  * Google Play Billing for the Tabs Lite Pro subscription.
  *
  * Play only tells us that this device bought the subscription. Whether an account has Pro is
- * decided by the backend once [AccountManager] links the purchase token to the signed in account,
+ * decided by the backend once [AccountRepository] links the purchase token to the signed in account,
  * so this class never grants anything itself. If Play Billing isn't available (e.g. a GitHub
  * release APK, or a device without Google Play), [isAvailable] stays false and the app only offers
- * signing in to an account that already has Pro.
+ * signing in to an account that already has Pro. Owned by [AccountRepository].
  */
-object BillingManager : PurchasesUpdatedListener {
-    /**
-     * The Play Console product ID of the yearly Tabs Lite Pro subscription
-     */
-    const val PLUS_PRODUCT_ID = "tabslite_plus_yearly"
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+class PlayBilling(private val context: Context, private val scope: CoroutineScope) : PurchasesUpdatedListener {
     private var billingClient: BillingClient? = null
 
     private val _isAvailable = MutableStateFlow(false)
@@ -60,7 +53,7 @@ object BillingManager : PurchasesUpdatedListener {
     private val _purchase = MutableStateFlow<Purchase?>(null)
 
     /**
-     * The completed Pro purchase on this device's Play account, if any. [AccountManager] links its
+     * The completed Pro purchase on this device's Play account, if any. [AccountRepository] links its
      * token to the signed in account.
      */
     val purchase: StateFlow<Purchase?> = _purchase.asStateFlow()
@@ -69,7 +62,7 @@ object BillingManager : PurchasesUpdatedListener {
      * Connect to Play Billing and load the Pro product and any existing purchase. Safe to call
      * more than once.
      */
-    fun init(context: Context) {
+    fun start() {
         if (billingClient != null) return
 
         val client = BillingClient.newBuilder(context.applicationContext)
@@ -162,7 +155,7 @@ object BillingManager : PurchasesUpdatedListener {
             .setProductList(
                 listOf(
                     QueryProductDetailsParams.Product.newBuilder()
-                        .setProductId(PLUS_PRODUCT_ID)
+                        .setProductId(AccountRepository.PLUS_PRODUCT_ID)
                         .setProductType(BillingClient.ProductType.SUBS)
                         .build()
                 )
@@ -170,7 +163,7 @@ object BillingManager : PurchasesUpdatedListener {
             .build()
         try {
             val result = client.queryProductDetails(params)
-            val product = result.productDetailsList?.firstOrNull { it.productId == PLUS_PRODUCT_ID }
+            val product = result.productDetailsList?.firstOrNull { it.productId == AccountRepository.PLUS_PRODUCT_ID }
             _plusProduct.value = product
             _isAvailable.value = product != null
             if (product == null) {
@@ -184,7 +177,7 @@ object BillingManager : PurchasesUpdatedListener {
 
     private suspend fun handlePurchases(purchases: List<Purchase>) {
         val plusPurchase = purchases.firstOrNull { purchase ->
-            purchase.products.contains(PLUS_PRODUCT_ID) && purchase.purchaseState == Purchase.PurchaseState.PURCHASED
+            purchase.products.contains(AccountRepository.PLUS_PRODUCT_ID) && purchase.purchaseState == Purchase.PurchaseState.PURCHASED
         }
 
         if (plusPurchase != null && !plusPurchase.isAcknowledged) {

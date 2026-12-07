@@ -9,7 +9,7 @@ import { getAccount, subscribeAccount } from './account';
 
 /**
  * Publishes read-only snapshots of playlists that Pro subscribers share with a link, like the
- * app's PlaylistShareManager. The account's shares are found by querying for its `ownerUid`, so
+ * app's PlaylistSharing. The account's shares are found by querying for its `ownerUid`, so
  * the web and the app see the same shares. Account sync calls [republish] after each sync so the
  * snapshots follow playlist edits made here.
  */

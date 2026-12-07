@@ -2,7 +2,6 @@ package com.gbros.tabslite.data
 
 import android.util.Log
 import androidx.lifecycle.LiveData
-import androidx.lifecycle.map
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -19,7 +18,6 @@ import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.Playlist.Companion.FAVORITES_PLAYLIST_ID
 import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
-import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.Tab
@@ -27,10 +25,7 @@ import com.gbros.tabslite.data.tab.TabName
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabWithTranspose
 import com.gbros.tabslite.utilities.TAG
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 
 /**
  * The Data Access Object for the Tab Full class.
@@ -54,9 +49,6 @@ interface DataAccess {
     @Query("SELECT tabs.*, playlist_entry.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.entry_id = :playlistEntryId")
     fun getPlaylistTab(playlistEntryId: Int): LiveData<PlaylistTab?>
 
-    @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE tabs.content is NULL OR tabs.content is ''")
-    suspend fun getEmptyPlaylistTabIds(): List<String>
-
     @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE tabs.content is NULL OR tabs.content is '' ORDER BY playlist_entry.playlist_id DESC, playlist_entry.entry_id ASC")
     fun getEmptyPlaylistTabIdsLive(): LiveData<List<String>>
 
@@ -65,25 +57,6 @@ interface DataAccess {
 
     @Query("SELECT tabs.*, playlist_entry.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id INNER JOIN playlist ON playlist_entry.playlist_id = playlist.id WHERE playlist_entry.playlist_id = :playlistId")
     fun getPlaylistTabs(playlistId: Int): LiveData<List<PlaylistTab>>
-
-    fun getSortedPlaylistTabs(playlistId: Int): LiveData<List<PlaylistTab>> = getPlaylistTabs(playlistId).map { unsorted ->
-        try {
-            PlaylistEntry.sortLinkedList(unsorted) { it.entry }
-        }
-        catch (ex: BrokenLinkedListException) {
-            Log.w(TAG, "Caught broken linked list sorting playlist ${playlistId}. Attempting to recover")
-            val byId = unsorted.associateBy { it.entry.entryId }
-            val ordered = ex.orderedEntryIds.mapNotNull { byId[it] }
-            CoroutineScope(Dispatchers.IO).launch {
-                // attempt to fix the broken linked list: clear and re-add all tabs
-                clearPlaylist(playlistId)
-                appendAll(ordered.map { it.entry })
-            }
-
-            // return the broken list in whatever order it's in, in an attempt to recover from the exception
-            ordered
-        }
-    }
 
     @Query("SELECT EXISTS(SELECT 1 FROM tabs WHERE id = :tabId AND content != '' LIMIT 1)")
     suspend fun existsWithContent(tabId: String): Boolean
@@ -176,6 +149,10 @@ interface DataAccess {
     @Query("UPDATE playlist_entry SET prev_entry_id = :prevEntryId WHERE entry_id = :thisEntryId")
     suspend fun setPrevEntryId(thisEntryId: Int?, prevEntryId: Int?)
 
+    /**
+     * Move entry [src] to between [destPrv] and [destNxt], relinking its old and new neighbours in
+     * one statement. [srcPrv] and [srcNxt] are its current links.
+     */
     @Query("""
             UPDATE playlist_entry SET next_entry_id = (CASE entry_id
                     when :srcPrv then :srcNxt
@@ -191,20 +168,6 @@ interface DataAccess {
                     END)
             """)
     suspend fun moveEntry(srcPrv: Int?, srcNxt: Int?, src: Int, destPrv: Int?, destNxt: Int?)
-
-    /**
-     * Move an entry to before another entry
-     */
-    suspend fun moveEntryBefore(entry: PlaylistEntry, beforeEntry: PlaylistEntry) {
-        moveEntry(entry.prevEntryId, entry.nextEntryId, entry.entryId, beforeEntry.prevEntryId, beforeEntry.entryId)
-    }
-
-    /**
-     * Move an entry to after another entry
-     */
-    suspend fun moveEntryAfter(entry: PlaylistEntry, afterEntry: PlaylistEntry) {
-        moveEntry(entry.prevEntryId, entry.nextEntryId, entry.entryId, afterEntry.entryId, afterEntry.nextEntryId)
-    }
 
     @Transaction
     suspend fun removeEntryFromPlaylist(entry: PlaylistEntry) {
@@ -228,9 +191,6 @@ interface DataAccess {
     @Query("INSERT INTO playlist_entry (playlist_id, tab_id, next_entry_id, prev_entry_id, date_added, transpose) VALUES (:playlistId, :tabId, :nextEntryId, :prevEntryId, :dateAdded, :transpose)")
     suspend fun insert(playlistId: Int, tabId: String, nextEntryId: Int?, prevEntryId: Int?, dateAdded: Long, transpose: Int)
 
-    suspend fun insertToFavorites(tabId: String, transpose: Int)
-            = appendToPlaylist(FAVORITES_PLAYLIST_ID, tabId, transpose)
-
     @Transaction
     suspend fun appendToPlaylist(playlistId: Int, tabId: String, transpose: Int) {
         val lastEntry = getLastEntryInPlaylist(playlistId = playlistId)
@@ -252,48 +212,11 @@ interface DataAccess {
     @Query("DELETE FROM playlist_entry WHERE playlist_id = :playlistId AND tab_id = :tabId")
     suspend fun deleteTabFromPlaylist(tabId: String, playlistId: Int)
 
-    suspend fun deleteTabFromFavorites(tabId: String) = deleteTabFromPlaylist(tabId, FAVORITES_PLAYLIST_ID)
-
     @Query("DELETE FROM playlist_entry WHERE playlist_id = :playlistId")
     suspend fun clearPlaylist(playlistId: Int)
 
-    /**
-     * Append the tabs in the passed list to their playlist(s). Does not respect passed ordering.
-     */
-    @Transaction
-    suspend fun appendAll(playlistEntries: List<PlaylistEntry>) {
-        for (entry in playlistEntries) {
-            appendToPlaylist(entry.playlistId, entry.tabId, entry.transpose)
-        }
-    }
-
-    suspend fun clearTopTabsPlaylist() = clearPlaylist(TOP_TABS_PLAYLIST_ID)
-
     @Query("SELECT * FROM playlist_entry WHERE playlist_id = :playlistId")
     suspend fun getAllEntriesInPlaylist(playlistId: Int): List<PlaylistEntry>
-
-    suspend fun getSortedEntriesInPlaylist(playlistId: Int): List<PlaylistEntry> {
-        val allEntries = getAllEntriesInPlaylist(playlistId = playlistId)
-        try {
-            return PlaylistEntry.sortLinkedList(allEntries)
-        }
-        catch (ex: BrokenLinkedListException) {
-            Log.w(TAG, "Caught broken linked list getting sorted entries for playlist ${playlistId}. Attempting to recover")
-            // attempt to fix the broken linked list: clear and re-add all tabs
-            val byId = allEntries.associateBy { it.entryId }
-            val ordered = ex.orderedEntryIds.mapNotNull { byId[it] }
-            clearPlaylist(playlistId)
-            appendAll(ordered)
-
-            // return the broken list in whatever order it's in, in an attempt to recover from the exception
-            return ordered
-        }
-    }
-
-    suspend fun getSelfContainedPlaylists(playlists: List<Playlist>): List<SelfContainedPlaylist> = playlists.map { playlist ->
-        val entries = getSortedEntriesInPlaylist(playlist.playlistId).map { SelfContainedPlaylist.Entry(it.tabId, it.transpose) }
-        SelfContainedPlaylist(playlist, entries)
-    }
 
     @Query("SELECT EXISTS(SELECT * FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId)")
     fun tabExistsInFavoritesLive(tabId: String): LiveData<Boolean>
@@ -411,7 +334,7 @@ interface DataAccess {
 
     /**
      * A playlist's entries in order. If the linked list is broken, it's relinked in place, keeping
-     * entry IDs and dates (unlike [getSortedEntriesInPlaylist], which re-adds every entry).
+     * entry IDs and dates.
      */
     @Transaction
     suspend fun getOrderedEntriesInPlaylist(playlistId: Int): List<PlaylistEntry> {
@@ -516,16 +439,11 @@ interface DataAccess {
     suspend fun upsert(searchSuggestions: SearchSuggestions)
 
     /**
-     * Gets raw search suggestion data from the database. Note that the query string must be 5
-     * characters or fewer - no search suggestions. You should probably use [getSearchSuggestions]
-     * unless you specifically need this function
+     * The suggestions stored for a query's first 5 characters. Read them through
+     * [TabRepository.searchSuggestions], which filters them to the whole query.
      */
     @Query("SELECT * FROM search_suggestions WHERE `query` = :query")
     fun getRawSearchSuggestions(query: String): LiveData<SearchSuggestions?>
-
-    fun getSearchSuggestions(query: String): LiveData<List<String>> = getRawSearchSuggestions(query.take(5)).map { s ->
-        s?.suggestedSearches?.filter { suggestion -> suggestion.contains(other = query, ignoreCase = true) } ?: listOf()
-    }
 
     //#endregion
 }

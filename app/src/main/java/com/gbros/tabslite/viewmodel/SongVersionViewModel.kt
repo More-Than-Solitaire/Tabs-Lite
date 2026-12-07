@@ -4,9 +4,8 @@ import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.map
-import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.songversionlist.ISongVersionViewState
 import dagger.assisted.Assisted
@@ -23,8 +22,7 @@ import kotlinx.coroutines.launch
 class SongVersionViewModel
 @AssistedInject constructor(
     @Assisted songId: String,
-    @Assisted dataAccess: DataAccess,
-    @Assisted backend: TabsBackend,
+    @Assisted tabs: TabRepository,
     @Assisted ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), ISongVersionViewState {
 
@@ -32,7 +30,7 @@ class SongVersionViewModel
 
     @AssistedFactory
     interface SongVersionViewModelFactory {
-        fun create(songId: String, dataAccess: DataAccess, backend: TabsBackend, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): SongVersionViewModel
+        fun create(songId: String, tabs: TabRepository, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): SongVersionViewModel
     }
 
     //#endregion
@@ -42,7 +40,7 @@ class SongVersionViewModel
     /**
      * The versions of the selected song to be displayed
      */
-    override val songVersions: LiveData<List<Tab>> = dataAccess.getTabsBySongId(songId).map { tabList -> tabList }
+    override val songVersions: LiveData<List<Tab>> = tabs.observeVersions(songId)
 
     /**
      * The search query to be displayed in the search bar
@@ -55,8 +53,7 @@ class SongVersionViewModel
 
     val tabSearchBarViewModel = TabSearchBarViewModel(
         initialQuery = songName.value ?: "",
-        dataAccess = dataAccess,
-        backend = backend,
+        tabs = tabs,
         ioDispatcher = ioDispatcher
     )
 
@@ -70,7 +67,7 @@ class SongVersionViewModel
         songName.observeForever { name -> tabSearchBarViewModel.onQueryChange(name) }
 
         // fetch all songs with this song ID. Basic song info is fetched by search query already, but this will include user-generated songs
-        CoroutineScope(ioDispatcher).async { dataAccess.upsertAll(backend.fetchTabsBySongId(songId)) }
+        CoroutineScope(ioDispatcher).async { tabs.refreshVersions(songId) }
             .invokeOnCompletion { throwable -> if (throwable != null) Log.e(TAG, "Error fetching all tabs for song $songId", throwable) }
     }
 

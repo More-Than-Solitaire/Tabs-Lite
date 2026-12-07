@@ -8,17 +8,16 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
-import com.gbros.tabslite.data.playlist.PlaylistFileExportType
-import com.gbros.tabslite.utilities.AccountManager
-import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.combine
 import com.gbros.tabslite.view.homescreen.IHomeViewState
@@ -34,13 +33,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 
 @HiltViewModel(assistedFactory = HomeViewModel.HomeViewModelFactory::class)
 class HomeViewModel
 @AssistedInject constructor(
     @Assisted private val dataAccess: DataAccess,
-    @Assisted private val backend: TabsBackend,
+    @Assisted private val tabs: TabRepository,
+    @Assisted private val playlistRepository: PlaylistRepository,
+    @Assisted private val account: AccountRepository,
     @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), IHomeViewState {
 
@@ -48,7 +48,7 @@ class HomeViewModel
 
     @AssistedFactory
     interface HomeViewModelFactory {
-        fun create(dataAccess: DataAccess, backend: TabsBackend, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): HomeViewModel
+        fun create(dataAccess: DataAccess, tabs: TabRepository, playlistRepository: PlaylistRepository, account: AccountRepository, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): HomeViewModel
     }
 
     //#endregion
@@ -104,7 +104,7 @@ class HomeViewModel
     /**
      * Whether the signed in account has Tabs Lite Pro
      */
-    override val isPlus: LiveData<Boolean> = AccountManager.isPlus.asLiveData()
+    override val isPlus: LiveData<Boolean> = account.isPlus.asLiveData()
 
     //#endregion
 
@@ -113,7 +113,7 @@ class HomeViewModel
     /**
      * The view model for the TabSearchBar
      */
-    val tabSearchBarViewModel = TabSearchBarViewModel(dataAccess = dataAccess, backend = backend, ioDispatcher = ioDispatcher)
+    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, ioDispatcher = ioDispatcher)
 
     /**
      * The view model for the list of favorited songs ("Favorites" tab)
@@ -176,23 +176,7 @@ class HomeViewModel
         playlistImportProgress.postValue(0.2f)
 
         val exportJob = CoroutineScope(ioDispatcher).async {
-            val allUserPlaylists = dataAccess.getPlaylists()
-                .filter { playlist -> playlist.playlistId != Playlist.TOP_TABS_PLAYLIST_ID }
-            val allPlaylists = mutableListOf(
-                Playlist(
-                    -1,
-                    false,
-                    "Favorites",
-                    0,
-                    0,
-                    ""
-                )
-            ) // add the Favorites playlist
-            allPlaylists.addAll(allUserPlaylists)
-            playlistImportProgress.postValue(0.6f)
-            val allSelfContainedPlaylists = dataAccess.getSelfContainedPlaylists(allPlaylists)
-            val playlistsAndEntries =
-                Json.encodeToString(PlaylistFileExportType(playlists = allSelfContainedPlaylists))
+            val playlistsAndEntries = playlistRepository.exportBackup()
             playlistImportProgress.postValue(0.8f)
 
             val outputStream = contentResolver.openOutputStream(destinationFile)
@@ -255,44 +239,13 @@ class HomeViewModel
             return nothingImportedMessage(backup)
         }
 
-        // at least 1 so a backup of only empty playlists doesn't divide by zero
-        val totalEntriesToImport = backup.playlists.sumOf { pl -> pl.entries.size }.coerceAtLeast(1).toFloat()
-
-        // track the amount of progress used by previous playlists, used to add current progress to
-        var progressFromPreviouslyImportedPlaylists = 0f
-        var failedPlaylists = 0
-        var waitingForInternet = false
-
-        for (playlist in backup.playlists) {
-            val progressForThisPlaylist =
-                playlist.entries.size.toFloat() / totalEntriesToImport  // available portion of 100% to use for this playlist
-            try {
-                playlist.importToDatabase(
-                    dataAccess = dataAccess,
-                    tabRepository = TabRepository(dataAccess, backend),
-                    onProgressChange = { progress ->
-                        playlistImportProgress.postValue(progressFromPreviouslyImportedPlaylists + (progress * progressForThisPlaylist))
-                    })
-            } catch (_: TabsBackend.NoInternetException) {
-                // the entries are saved; their tabs are downloaded once the app is next started with internet access
-                waitingForInternet = true
-                Log.i(TAG, "Import of playlist ${playlist.title} (id: ${playlist.playlistId}) completed without internet access.")
-            } catch (ex: Exception) {
-                failedPlaylists++
-                Log.e(TAG, "Import of playlist ${playlist.title} (id: ${playlist.playlistId}) failed: ${ex.message}", ex)
-            }
-
-            progressFromPreviouslyImportedPlaylists += progressForThisPlaylist
-        }
+        val result = playlistRepository.importBackup(backup.playlists) { progress -> playlistImportProgress.postValue(progress) }
 
         // pause at 100% progress for a moment before setting progress to 0
         playlistImportProgress.postValue(1f)
         delay(700)
 
-        return PlaylistImportOutcome(
-            failedPlaylists = failedPlaylists,
-            waitingForInternet = waitingForInternet
-        ).toUserMessage()
+        return result.toUserMessage()
     }
 
     /**
@@ -307,8 +260,7 @@ class HomeViewModel
      */
     fun createPlaylist(title: String, description: String) {
         CoroutineScope(ioDispatcher).launch {
-            val newPlaylist = Playlist(userCreated = true, title = title, description = description, dateCreated = System.currentTimeMillis(), dateModified = System.currentTimeMillis())
-            dataAccess.upsert(newPlaylist)
+            playlistRepository.createPlaylist(title, description)
         }
     }
 

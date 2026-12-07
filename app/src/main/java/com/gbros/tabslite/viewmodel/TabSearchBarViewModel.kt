@@ -3,11 +3,10 @@ package com.gbros.tabslite.viewmodel
 import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.map
 import androidx.lifecycle.switchMap
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
@@ -28,14 +27,9 @@ class TabSearchBarViewModel(
     initialQuery: String = "",
 
     /**
-     * The data access element, for fetching and putting search suggestions
+     * Where suggestions come from
      */
-    private val dataAccess: DataAccess,
-
-    /**
-     * Where to fetch search suggestions from
-     */
-    private val backend: TabsBackend,
+    private val tabs: TabRepository,
 
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ITabSearchBarViewState {
@@ -51,14 +45,14 @@ class TabSearchBarViewModel(
      * A couple suggested tabs already loaded in the database
      */
     override val tabSuggestions: LiveData<List<TabSuggestion>> = query.switchMap { currentQuery ->
-        dataAccess.findMatchingSongs(currentQuery).map { a -> a }
+        tabs.tabSuggestions(currentQuery)
     }
 
     /**
      * The current search suggestions to be displayed
      */
     override val searchSuggestions: LiveData<List<String>> = query.switchMap { currentQuery ->
-        dataAccess.getSearchSuggestions(currentQuery)
+        tabs.searchSuggestions(currentQuery)
     }
 
     override val loadingState: MutableLiveData<LoadingState> = MutableLiveData(LoadingState.Success)
@@ -76,7 +70,7 @@ class TabSearchBarViewModel(
 
         CoroutineScope(ioDispatcher).launch {
             try {
-                backend.searchSuggest(newQuery)?.let { suggestions -> dataAccess.upsert(suggestions) }
+                tabs.refreshSearchSuggestions(newQuery)
             } catch (ex: TabsBackend.NoInternetException) {
                 // no internet access to fetch search results.
                 loadingState.postValue(LoadingState.Error(R.string.message_search_suggestion_no_internet))

@@ -12,11 +12,44 @@ const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.gbros.tabsli
  */
 export const webPaymentsEnabled = import.meta.env.VITE_STRIPE_ENABLED === 'true';
 
-export function PlusPurchase({ account }: { account: AccountState }) {
+/** Opens a Stripe Checkout or customer portal session created by the backend. */
+function useStripeRedirect() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const open = async (name: 'createStripeCheckout' | 'createStripePortal') => {
+    setBusy(true);
+    setError('');
+    try {
+      const { url } = await callFunction<{ url: string }>(name, { returnUrl: `${location.origin}/account` });
+      location.assign(url);
+    } catch (err) {
+      setError(`Couldn't open the payment page: ${describeAuthError(err)}`);
+      setBusy(false);
+    }
+  };
+  return { busy, error, open };
+}
+
+/**
+ * The "Manage web subscription" button, for subscribers who bought Pro on the web. It goes in the
+ * account card's row of actions, so it returns the button (and any error) without a wrapper.
+ */
+export function ManageWebSubscription({ account }: { account: AccountState }) {
+  const { busy, error, open } = useStripeRedirect();
+  if (!account.entitlement?.hasStripeSubscription || !webPaymentsEnabled) return null;
+  return (
+    <>
+      <button type="button" disabled={busy} onClick={() => open('createStripePortal')}>
+        Manage web subscription
+      </button>
+      {error && <p class="status error full-row">{error}</p>}
+    </>
+  );
+}
+
+export function PlusPurchase({ account }: { account: AccountState }) {
+  const { busy, error, open } = useStripeRedirect();
   const [waiting, setWaiting] = useState(() => new URLSearchParams(location.search).get('checkout') === 'success');
-  const e = account.entitlement;
 
   // Back from Stripe Checkout: the webhook usually lands within seconds, so poll briefly.
   useEffect(() => {
@@ -38,30 +71,7 @@ export function PlusPurchase({ account }: { account: AccountState }) {
     return () => clearInterval(timer);
   }, [waiting, account.isPlus]);
 
-  const open = async (name: 'createStripeCheckout' | 'createStripePortal') => {
-    setBusy(true);
-    setError('');
-    try {
-      const { url } = await callFunction<{ url: string }>(name, { returnUrl: `${location.origin}/account` });
-      location.assign(url);
-    } catch (err) {
-      setError(`Couldn't open the payment page: ${describeAuthError(err)}`);
-      setBusy(false);
-    }
-  };
-
   if (waiting) return <p class="status">Finishing your subscription… This page updates when it's ready.</p>;
-
-  if (e?.hasStripeSubscription && webPaymentsEnabled) {
-    return (
-      <div class="actions">
-        <button type="button" disabled={busy} onClick={() => open('createStripePortal')}>
-          Manage web subscription
-        </button>
-        {error && <p class="status error">{error}</p>}
-      </div>
-    );
-  }
 
   if (account.isPlus) return null;
 

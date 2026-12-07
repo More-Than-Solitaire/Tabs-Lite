@@ -1,0 +1,74 @@
+package com.gbros.tabslite.scenarios
+
+import com.gbros.tabslite.testing.TestApp
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class PlaylistsTest {
+    @get:Rule
+    val app = TestApp()
+
+    /**
+     * A playlist named [title] holding [songs], added in that order from each tab's screen
+     */
+    private fun TestApp.playlistOf(title: String, vararg songs: String): Int {
+        newHome().createPlaylist(title)
+        val playlist = newHome().playlists.shown()!!.single { it.title == title }
+        for (song in songs) {
+            val tab = backend.addTab(songName = song, artistName = "Artist")
+            newTabScreen(tab.tabId).addToPlaylist(playlist)
+            settle()
+        }
+        return playlist.playlistId
+    }
+
+    private fun TestApp.songsIn(playlistId: Int) = newPlaylistScreen(playlistId).songs.shown()?.map { it.tab.songName }
+
+    @Test
+    fun songsStayInTheOrderTheyWereAdded() = app.scenario {
+        val gig = playlistOf("Gig", "Creep", "Hallelujah", "Wonderwall")
+
+        assertEquals(listOf("Creep", "Hallelujah", "Wonderwall"), songsIn(gig))
+    }
+
+    @Test
+    fun draggingASongMovesIt() = app.scenario {
+        val gig = playlistOf("Gig", "Creep", "Hallelujah", "Wonderwall")
+
+        newPlaylistScreen(gig).apply {
+            songs.shown()
+            drag(fromIndex = 0, toIndex = 2)
+        }
+        settle()
+        assertEquals(listOf("Hallelujah", "Wonderwall", "Creep"), songsIn(gig))
+
+        newPlaylistScreen(gig).apply {
+            songs.shown()
+            drag(fromIndex = 2, toIndex = 1)
+        }
+        settle()
+        assertEquals(listOf("Hallelujah", "Creep", "Wonderwall"), songsIn(gig))
+    }
+
+    @Test
+    fun removingASongKeepsTheRestInOrder() = app.scenario {
+        val gig = playlistOf("Gig", "Creep", "Hallelujah", "Wonderwall")
+
+        newPlaylistScreen(gig).apply {
+            songs.shown()
+            remove(1)
+        }
+        settle()
+
+        assertEquals(listOf("Creep", "Wonderwall"), songsIn(gig))
+        // and songs added afterwards go at the end
+        val yesterday = backend.addTab(songName = "Yesterday", artistName = "The Beatles")
+        newTabScreen(yesterday.tabId).addToPlaylist(newHome().playlists.shown()!!.single())
+        settle()
+        assertEquals(listOf("Creep", "Wonderwall", "Yesterday"), songsIn(gig))
+    }
+}
