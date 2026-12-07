@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
@@ -382,8 +384,14 @@ fun TabScreen(
             }
             .windowInsetsPadding(
                 WindowInsets(
-                    left = max(4.dp, WindowInsets.safeDrawing.asPaddingValues().calculateLeftPadding(LocalLayoutDirection.current)),
-                    right = max(4.dp, WindowInsets.safeDrawing.asPaddingValues().calculateRightPadding(LocalLayoutDirection.current))
+                    left = max(
+                        max(4.dp, WindowInsets.safeDrawing.asPaddingValues().calculateLeftPadding(LocalLayoutDirection.current)),
+                        sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateLeftPadding(LocalLayoutDirection.current))
+                    ),
+                    right = max(
+                        max(4.dp, WindowInsets.safeDrawing.asPaddingValues().calculateRightPadding(LocalLayoutDirection.current)),
+                        sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateRightPadding(LocalLayoutDirection.current))
+                    )
                 )
             )
             .fillMaxWidth()
@@ -580,6 +588,13 @@ fun TabScreen(
         }
     }
 }
+
+/**
+ * In landscape the navigation bar is on the side of the screen. Leave a gap between it and the
+ * content so controls (like the version dropdown) don't run right up against it.
+ */
+private fun sideNavigationBarMargin(navigationBarWidth: Dp): Dp =
+    if (navigationBarWidth > 0.dp) navigationBarWidth + 16.dp else 0.dp
 
 private fun List<PointerInputChange>.calculateZoom(): Float {
     if (size < 2) return 1f

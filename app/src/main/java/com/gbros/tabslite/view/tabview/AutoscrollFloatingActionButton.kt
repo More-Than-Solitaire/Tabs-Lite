@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
@@ -61,6 +62,7 @@ fun AutoscrollFloatingActionButton(
     val interactionSource = remember { MutableInteractionSource() }
     val buttonIsTouched by interactionSource.collectIsPressedAsState()
     var sliderIsTouched by remember { mutableStateOf(false) }
+    val layoutDirection = LocalLayoutDirection.current
 
     Box(
         modifier = Modifier
@@ -72,10 +74,15 @@ fun AutoscrollFloatingActionButton(
                 .alpha(if (buttonIsTouched || sliderIsTouched || paused) 1f else 0.5f)
                 .align(alignment)
                 .padding(
-                    start = max(16.dp, WindowInsets.safeContent.asPaddingValues().calculateStartPadding(
-                        LocalLayoutDirection.current)),
-                    end = max(16.dp, WindowInsets.safeContent.asPaddingValues().calculateEndPadding(
-                        LocalLayoutDirection.current)),
+                    // in landscape the navigation bar can be on either side; leave room between it and the button
+                    start = max(
+                        WindowInsets.navigationBars.asPaddingValues().calculateStartPadding(layoutDirection) + 16.dp,
+                        WindowInsets.safeContent.asPaddingValues().calculateStartPadding(layoutDirection)
+                    ),
+                    end = max(
+                        WindowInsets.navigationBars.asPaddingValues().calculateEndPadding(layoutDirection) + 16.dp,
+                        WindowInsets.safeContent.asPaddingValues().calculateEndPadding(layoutDirection)
+                    ),
                     top = max(16.dp, WindowInsets.safeContent.asPaddingValues().calculateTopPadding()),
                     bottom = max(WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 16.dp,  // leave room between the navigation bar
                         WindowInsets.safeContent.asPaddingValues().calculateBottomPadding())  // if we're just leaving room for gestures, that's fine
