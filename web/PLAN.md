@@ -200,8 +200,8 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
    webhook writing the `stripe` entitlement source. Hidden behind `VITE_STRIPE_ENABLED` until the
    backend side is deployed and Stripe is set up. *Backend:* `createStripeCheckout`,
    `createStripePortal`, `stripeWebhook` and `onStripeCustomerDeleted` are in the backend repo
-   (PR 5 there), listed as `notForProduction` until the Stripe account, secrets and webhook exist
-   (setup steps in its README).
+   (PR 5 there). *Done:* the Stripe account (product "Tabs Lite Plus", $7/year), secrets and
+   webhook are set up, the functions are live, and `web/.env` sets `VITE_STRIPE_ENABLED=true`.
 3d. Tuner. *Done:* `/tuner` ports `PitchDetector`, `PitchTracker`, `Note` and `TuningPresets`
    with their tests. It uses Web Audio for the microphone (voice processing off) and reference
    tones, and has auto/manual/chromatic modes and custom tunings. Plus gating matches the app.
