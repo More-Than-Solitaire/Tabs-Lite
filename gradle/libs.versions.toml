@@ -17,6 +17,9 @@ fragmentKtx = "1.9.1"
 googleId = "1.2.1"
 gson = "2.15.0"
 junit = "4.13.2"
+androidxTestCore = "1.7.0"
+archCoreTesting = "2.2.0"
+robolectric = "4.18.1"
 hiltNavigationCompose = "1.4.0"
 kotlin = "2.4.21"
 kotlinCoroutines = "1.11.0"
@@ -41,6 +44,11 @@ sentry = "6.28.0"
 
 [libraries]
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+androidx-arch-core-testing = { group = "androidx.arch.core", name = "core-testing", version.ref = "archCoreTesting" }
+androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
+org-jetbrains-kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinCoroutines" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-compose-material = { group = "androidx.compose.material", name = "material-icons-core", version.ref = "composeMaterial" }

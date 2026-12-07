@@ -1,0 +1,104 @@
+package com.gbros.tabslite.testing
+
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
+import com.gbros.tabslite.view.homescreen.IHomeViewState
+import com.gbros.tabslite.view.searchresultsonglist.ISearchViewState
+import com.gbros.tabslite.view.songlist.ISongListViewState
+import com.gbros.tabslite.view.tabview.ITabViewState
+import com.gbros.tabslite.viewmodel.HomeViewModel
+import com.gbros.tabslite.viewmodel.SearchViewModel
+import com.gbros.tabslite.viewmodel.TabViewModel
+
+/**
+ * A screen the test has opened. While open, it observes all of its view state, like the composable
+ * does while it's visible (some state is only computed while observed, and some actions read it).
+ */
+abstract class OpenScreen {
+    /**
+     * The view state objects whose `LiveData` this screen shows, with the interface that defines it
+     */
+    protected abstract val viewStates: List<Pair<Any, Class<*>>>
+
+    private val observed = mutableListOf<LiveData<*>>()
+    private val observer = Observer<Any?> { }
+
+    internal fun startObserving() {
+        for ((viewState, viewStateInterface) in viewStates) {
+            viewStateInterface.methods
+                .filter { it.parameterCount == 0 && LiveData::class.java.isAssignableFrom(it.returnType) }
+                .forEach { getter ->
+                    @Suppress("UNCHECKED_CAST")
+                    val liveData = getter.invoke(viewState) as LiveData<Any?>
+                    liveData.observeForever(observer)
+                    observed.add(liveData)
+                }
+        }
+    }
+
+    internal fun stopObserving() {
+        @Suppress("UNCHECKED_CAST")
+        observed.forEach { (it as LiveData<Any?>).removeObserver(observer) }
+        observed.clear()
+    }
+}
+
+/**
+ * The home screen. Its view state is [IHomeViewState]; the Favorites and Popular lists are
+ * [favorites] and [popular].
+ */
+class TestHomeScreen internal constructor(
+    private val viewModel: HomeViewModel,
+) : OpenScreen(), IHomeViewState by viewModel {
+
+    /**
+     * The Favorites list
+     */
+    val favorites: ISongListViewState = viewModel.favoriteSongListViewModel
+
+    /**
+     * The Popular list
+     */
+    val popular: ISongListViewState = viewModel.popularSongListViewModel
+
+    override val viewStates: List<Pair<Any, Class<*>>> = listOf(
+        viewModel to IHomeViewState::class.java,
+        favorites to ISongListViewState::class.java,
+        popular to ISongListViewState::class.java,
+    )
+}
+
+/**
+ * Search results for a query. Its view state is [ISearchViewState].
+ */
+class TestSearchScreen internal constructor(
+    private val viewModel: SearchViewModel,
+) : OpenScreen(), ISearchViewState by viewModel {
+
+    override val viewStates: List<Pair<Any, Class<*>>> = listOf(viewModel to ISearchViewState::class.java)
+
+    /**
+     * Scroll to the bottom of the results, loading the next page
+     */
+    fun scrollToEnd() = viewModel.onMoreSearchResultsNeeded()
+}
+
+/**
+ * A tab being viewed. Its view state is [ITabViewState]; the methods are what the user can do.
+ */
+class TestTabScreen internal constructor(
+    private val viewModel: TabViewModel,
+) : OpenScreen(), ITabViewState by viewModel {
+
+    override val viewStates: List<Pair<Any, Class<*>>> = listOf(viewModel to ITabViewState::class.java)
+
+    /**
+     * Tap the heart, adding this tab to Favorites (or removing it if it's already there)
+     */
+    fun tapFavorite() = viewModel.onFavoriteButtonClick()
+
+    /**
+     * Pull down to reload the tab from the internet
+     */
+    fun reload() = viewModel.onReload()
+}

@@ -33,13 +33,14 @@ import com.gbros.tabslite.data.tab.editor.moveChord
 import com.gbros.tabslite.data.tab.editor.removeChord
 import com.gbros.tabslite.data.tab.editor.renameChord
 import com.gbros.tabslite.data.tab.editor.splitLine
-import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.createtab.IVisualTabEditorActions
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -57,6 +58,11 @@ class CreateTabViewModel @AssistedInject constructor(
     @Assisted private val dataAccess: DataAccess,
 
     /**
+     * Where to send the new tab
+     */
+    @Assisted private val backend: TabsBackend,
+
+    /**
      * The ID of the song to create a version of
      */
     @Assisted("selectedSongId") private val selectedSongId: String,
@@ -64,14 +70,16 @@ class CreateTabViewModel @AssistedInject constructor(
     /**
      * (Optional) Pre-fill the content field with the content of the tab with this ID.
      */
-    @Assisted("startingContentTabId") private val startingContentTabId: String? = null
+    @Assisted("startingContentTabId") private val startingContentTabId: String? = null,
+
+    @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), IVisualTabEditorActions {
 
     //#region dependency injection factory
 
     @AssistedFactory
     interface CreateTabViewModelFactory {
-        fun create(dataAccess: DataAccess, @Assisted("selectedSongId") selectedSongId: String, @Assisted("startingContentTabId") startingContentTabId: String? = null): CreateTabViewModel
+        fun create(dataAccess: DataAccess, backend: TabsBackend, @Assisted("selectedSongId") selectedSongId: String, @Assisted("startingContentTabId") startingContentTabId: String? = null, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): CreateTabViewModel
     }
 
     //#endregion dependency injection factory
@@ -255,8 +263,8 @@ class CreateTabViewModel @AssistedInject constructor(
                 capo = capo,
             )
 
-            CoroutineScope(Dispatchers.IO).async {
-                val completedTab = BackendConnection.createTab(tab = newTab)
+            CoroutineScope(ioDispatcher).async {
+                val completedTab = backend.createTab(tab = newTab)
                 createdTabId.value = completedTab.tabId
                 dataAccess.upsert(completedTab)
                 dataAccess.insertToFavorites(completedTab.tabId, 0)
@@ -281,7 +289,7 @@ class CreateTabViewModel @AssistedInject constructor(
 
     init {
         if (startingContentTabId != null) {
-            CoroutineScope(Dispatchers.IO).async {
+            CoroutineScope(ioDispatcher).async {
                 val tabContent = dataAccess.getTabInstance(startingContentTabId)
                 content.value = TextFieldValue(tabContent.content)
                 document.value = TabMarkup.parse(tabContent.content)
@@ -297,9 +305,9 @@ class CreateTabViewModel @AssistedInject constructor(
         }
 
         // ensure that the song name has been fetched
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(ioDispatcher).launch {
             try {
-                val songDetails = BackendConnection.fetchSongDetails(selectedSongId)
+                val songDetails = backend.fetchSongDetails(selectedSongId)
                 if (songDetails == null) {
                     Log.e(TAG, "Error fetching song details for tab creation")
                     selectedSongName.value = "Error: $selectedSongId not found."

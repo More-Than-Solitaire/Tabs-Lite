@@ -1,0 +1,137 @@
+package com.gbros.tabslite.utilities
+
+import android.content.res.Resources.NotFoundException
+import com.gbros.tabslite.data.SearchSuggestions
+import com.gbros.tabslite.data.chord.ChordVariation
+import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.servertypes.SearchRequestType
+import com.gbros.tabslite.data.servertypes.SongRequestType
+import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.tab.TabDataType
+
+/**
+ * Everything the app fetches from or sends to the network. [BackendConnection] is the real
+ * implementation; tests use an in-memory fake.
+ *
+ * Methods only fetch or send: none of them write to the local database. Callers decide what to
+ * store.
+ */
+interface TabsBackend {
+    /**
+     * Search for tabs whose title matches [title].
+     *
+     * @param [artistId] (Optional) only return songs by this artist. Can be paired with an empty
+     * [title] to list an artist's songs.
+     * @param [page] The 1-indexed page of results to fetch
+     *
+     * @return The results on that page, an empty [SearchRequestType] past the last page, or a
+     * [SearchRequestType] with only [SearchRequestType.didYouMean] set when there are no results
+     * but there's a suggested query
+     */
+    suspend fun search(title: String, artistId: String? = null, page: Int): SearchRequestType
+
+    /**
+     * Fetch search suggestions for [query].
+     *
+     * @return The suggestions, keyed by the (possibly shortened) query they were fetched for, or
+     * null if there are none
+     */
+    suspend fun searchSuggest(query: String): SearchSuggestions?
+
+    /**
+     * Download the passed tabs (at most 15, see the Firestore disjunction limit).
+     *
+     * @throws NotFoundException if none of the tabs exist
+     */
+    suspend fun fetchTabs(tabIds: List<String>): List<TabDataType>
+
+    /**
+     * Download one tab.
+     *
+     * @throws NotFoundException if the tab doesn't exist
+     */
+    suspend fun fetchTab(tabId: String): TabDataType = fetchTabs(listOf(tabId)).first()
+
+    /**
+     * Today's most popular tabs, most popular first
+     */
+    suspend fun fetchTopTabs(): List<TabDataType>
+
+    /**
+     * All approved chord tabs of the song with [songId], including user-created ones
+     */
+    suspend fun fetchTabsBySongId(songId: String): List<TabDataType>
+
+    /**
+     * Tabs whose song is named exactly [songName]
+     *
+     * @param [allowPending] also return tabs that haven't been approved yet
+     */
+    suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean = false): List<TabDataType>
+
+    /**
+     * Fingerings for each of [chordIds] on [instrument].
+     *
+     * @return Map from chord name to its fingerings. Chords that couldn't be fetched are left out.
+     */
+    suspend fun fetchChordVariations(chordIds: List<CharSequence>, instrument: Instrument): Map<String, List<ChordVariation>>
+
+    /**
+     * Create a new song, or find the existing one with the same name, artist and genre.
+     *
+     * @return The song's ID
+     */
+    suspend fun createSong(song: SongRequestType): String
+
+    /**
+     * @return The song with [songId], or null if there isn't one
+     */
+    suspend fun fetchSongDetails(songId: String): SongRequestType?
+
+    /**
+     * Create a new tab. The song details (name, artist, genre) are filled in from the tab's song.
+     *
+     * @return The created tab
+     */
+    suspend fun createTab(tab: TabRequestType): TabDataType
+
+    /**
+     * @return The ID of the artist named [artistName]
+     *
+     * @throws NotFoundException if there's no artist with that name
+     */
+    suspend fun fetchArtistId(artistName: String): String
+
+    /**
+     * Create a new artist named [artistName].
+     *
+     * @return The new artist's ID
+     */
+    suspend fun createArtist(artistName: String): String
+
+    //#region errors
+
+    /**
+     * The device isn't connected to the internet (or the server couldn't be reached)
+     */
+    class NoInternetException : Exception {
+        constructor() : super()
+        constructor(message: String) : super(message)
+        constructor(message: String, cause: Throwable) : super(message, cause)
+        constructor(cause: Throwable) : super(cause)
+    }
+
+    class SearchException(message: String, cause: Throwable) : Exception(message, cause)
+
+    open class TabFetchException : Exception {
+        constructor(message: String) : super(message)
+        constructor(message: String, cause: Throwable) : super(message, cause)
+    }
+
+    /**
+     * The server won't return this content for legal reasons (HTTP 451)
+     */
+    class UnavailableForLegalReasonsException(message: String) : NotFoundException(message)
+
+    //#endregion
+}

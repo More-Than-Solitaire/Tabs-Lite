@@ -3,7 +3,7 @@ package com.gbros.tabslite.data
 import android.util.Log
 import com.gbros.tabslite.data.tab.ITab
 import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 
@@ -25,7 +25,12 @@ class Search(
     /**
      * The data access object interface into the data layer, for caching results and returning cached results
      */
-    private val dataAccess: DataAccess
+    private val dataAccess: DataAccess,
+
+    /**
+     * Where to fetch search results from
+     */
+    private val backend: TabsBackend
 ) {
 
     //#region private data
@@ -59,7 +64,7 @@ class Search(
         val hasQuery = query.isNotBlank()
         val hasArtistFilter = !artistId.isNullOrBlank() && artistId != "0"
         val searchResult = try {
-            BackendConnection.search(query, artistId, page)  // always search the next page that hasn't been loaded yet
+            backend.search(query, artistId, page)  // always search the next page that hasn't been loaded yet
         } catch (ex: Exception) {
             UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.ERROR, resultCount = 0)
             throw ex

@@ -4,13 +4,13 @@ import android.util.Log
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.chord.Chord.useFlats
 import com.gbros.tabslite.utilities.TAG
-import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.utilities.TabsBackend
 import kotlin.math.abs
 
 object Chord {
     // region public methods
 
-    suspend fun ensureAllChordsDownloaded(chords: List<String>, instrument: Instrument, dataAccess: DataAccess) {
+    suspend fun ensureAllChordsDownloaded(chords: List<String>, instrument: Instrument, dataAccess: DataAccess, backend: TabsBackend) {
         if (instrument == Instrument.Piano) return  // piano chords are generated locally, nothing to download
 
         // find chords that aren't in the database
@@ -19,8 +19,7 @@ object Chord {
 
         // download
         if (chordsToDownload.isNotEmpty()) {
-            BackendConnection.updateChordVariations(chordsToDownload, dataAccess, Instrument.Guitar)
-            BackendConnection.updateChordVariations(chordsToDownload, dataAccess, Instrument.Ukulele)
+            downloadChords(chordsToDownload, dataAccess, backend)
         }
     }
 
@@ -53,18 +52,26 @@ object Chord {
         return chordParts.joinToString("/")
     }
 
-    suspend fun getChord(chord: String, instrument: Instrument, dataAccess: DataAccess) {
+    suspend fun getChord(chord: String, instrument: Instrument, dataAccess: DataAccess, backend: TabsBackend) {
         if (instrument == Instrument.Piano) return  // piano chords are generated locally, nothing to download
 
         dataAccess.getChordVariations(chord, instrument).ifEmpty {
-            BackendConnection.updateChordVariations(listOf(chord), dataAccess, Instrument.Guitar)
-            BackendConnection.updateChordVariations(listOf(chord), dataAccess, Instrument.Ukulele)
+            downloadChords(listOf(chord), dataAccess, backend)
         }
     }
 
     // endregion
 
     // region private methods
+
+    /**
+     * Download the guitar and ukulele fingerings for [chords] and save them to the database
+     */
+    private suspend fun downloadChords(chords: List<String>, dataAccess: DataAccess, backend: TabsBackend) {
+        for (instrument in listOf(Instrument.Guitar, Instrument.Ukulele)) {
+            dataAccess.insertAll(backend.fetchChordVariations(chords, instrument).values.flatten())
+        }
+    }
 
     /**
      * Helper function to convert chords to the correct form (flats or sharps), depending on user

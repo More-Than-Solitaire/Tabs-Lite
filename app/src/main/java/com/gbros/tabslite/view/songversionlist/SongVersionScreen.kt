@@ -23,6 +23,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
@@ -50,7 +51,7 @@ fun NavGraphBuilder.songVersionScreen(
     ) { navBackStackEntry ->
         val songId = navBackStackEntry.arguments!!.getString(SONG_VERSION_NAV_ARG)!!
         val db = AppDatabase.getInstance(LocalContext.current)
-        val viewModel: SongVersionViewModel = hiltViewModel<SongVersionViewModel, SongVersionViewModel.SongVersionViewModelFactory> { factory -> factory.create(songId, db.dataAccess()) }
+        val viewModel: SongVersionViewModel = hiltViewModel<SongVersionViewModel, SongVersionViewModel.SongVersionViewModelFactory> { factory -> factory.create(songId, db.dataAccess(), BackendConnection) }
 
         SongVersionScreen(
             viewState = viewModel,

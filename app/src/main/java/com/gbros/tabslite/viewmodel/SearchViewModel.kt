@@ -9,7 +9,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.Search
 import com.gbros.tabslite.data.tab.ITab
-import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.searchresultsonglist.ISearchViewState
 import dagger.assisted.Assisted
@@ -17,6 +17,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -32,14 +33,16 @@ class SearchViewModel
     @Assisted("query") override val query: String,
     @Assisted("artistId") val artistId: String?,
     @Assisted private val allowPending: Boolean,
-    @Assisted dataAccess: DataAccess
+    @Assisted private val dataAccess: DataAccess,
+    @Assisted private val backend: TabsBackend,
+    @Assisted private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), ISearchViewState {
 
     //#region dependency injection factory
 
     @AssistedFactory
     interface SearchViewModelFactory {
-        fun create(@Assisted("query") query: String, @Assisted("artistId") artistId: String?, allowPending: Boolean, dataAccess: DataAccess): SearchViewModel
+        fun create(@Assisted("query") query: String, @Assisted("artistId") artistId: String?, allowPending: Boolean, dataAccess: DataAccess, backend: TabsBackend, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): SearchViewModel
     }
 
     //#endregion
@@ -70,7 +73,7 @@ class SearchViewModel
     /**
      * The last page of search results that's been fetched from the server
      */
-    private var searchSession = Search(query, artistId, dataAccess)
+    private var searchSession = Search(query, artistId, dataAccess, backend)
 
     private var searchMutex = Mutex(locked = false)
 
@@ -82,7 +85,9 @@ class SearchViewModel
 
     val tabSearchBarViewModel = TabSearchBarViewModel(
         initialQuery = query,
-        dataAccess = dataAccess
+        dataAccess = dataAccess,
+        backend = backend,
+        ioDispatcher = ioDispatcher
     )
 
     //#endregion
@@ -96,7 +101,7 @@ class SearchViewModel
      */
     fun onMoreSearchResultsNeeded(retryOnTimeout: Boolean = true) {
         if (searchMutex.tryLock()) {  // only fetch one page of search results at a time
-            val fetchSearchResultsJob = CoroutineScope(Dispatchers.IO).async {
+            val fetchSearchResultsJob = CoroutineScope(ioDispatcher).async {
                 searchState.postValue(LoadingState.Loading)
                 val newSearchResults = searchSession.fetchNextSearchResults()
                 val currentResults = results.value
@@ -114,7 +119,7 @@ class SearchViewModel
                         // success
                         searchState.postValue(LoadingState.Success)
                     }
-                    is BackendConnection.NoInternetException -> {
+                    is TabsBackend.NoInternetException -> {
                         searchState.postValue(LoadingState.Error(R.string.message_search_no_internet))
                     }
                     is CancellationException -> {
@@ -131,7 +136,7 @@ class SearchViewModel
             }
 
             // as a backup, if search takes more than 15 seconds to load, cancel and retry
-            val searchTimeoutJob = CoroutineScope(Dispatchers.Default).async {
+            val searchTimeoutJob = CoroutineScope(ioDispatcher).async {
                 // wait 15 seconds before cancelling the search job
                 delay(15.seconds)
             }
@@ -157,7 +162,7 @@ class SearchViewModel
         viewModelScope.launch {
             // fetch exact matches for the query. Best effort: the main search results don't depend on this
             try {
-                BackendConnection.fetchAllTabsBySongName(query, dataAccess, allowPending)
+                dataAccess.upsertAll(backend.fetchTabsBySongName(query, allowPending))
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {

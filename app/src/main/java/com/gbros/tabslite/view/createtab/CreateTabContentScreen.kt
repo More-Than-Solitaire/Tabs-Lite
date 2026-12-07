@@ -52,6 +52,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AppDatabase
@@ -78,7 +79,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
         val songId = navBackStackEntry.arguments!!.getString(CREATE_TAB_SONG_ID_NAV_ARG, "")
         val db = AppDatabase.getInstance(LocalContext.current)
         val createTabViewModel: CreateTabViewModel = hiltViewModel<CreateTabViewModel, CreateTabViewModel.CreateTabViewModelFactory> { factory ->
-            factory.create(dataAccess = db.dataAccess(), selectedSongId = songId)
+            factory.create(dataAccess = db.dataAccess(), backend = BackendConnection, selectedSongId = songId)
         }
 
         CreateTabContentScreen(
@@ -115,7 +116,7 @@ fun NavGraphBuilder.createTabContentPrefilledScreen(onNavigateBack: () -> Unit, 
         val tabId = navBackStackEntry.arguments!!.getString(CREATE_TAB_PREFILLED_TAB_ID_NAV_ARG, "")
         val db = AppDatabase.getInstance(LocalContext.current)
         val createTabViewModel: CreateTabViewModel = hiltViewModel<CreateTabViewModel, CreateTabViewModel.CreateTabViewModelFactory> { factory ->
-            factory.create(dataAccess = db.dataAccess(), selectedSongId = songId, startingContentTabId = tabId)
+            factory.create(dataAccess = db.dataAccess(), backend = BackendConnection, selectedSongId = songId, startingContentTabId = tabId)
         }
 
         CreateTabContentScreen(

@@ -3,6 +3,7 @@ package com.gbros.tabslite.data.tab
 import android.os.Parcelable
 import androidx.room.ColumnInfo
 import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.data.playlist.DataPlaylistEntry
 import com.gbros.tabslite.data.playlist.IDataPlaylistEntry
 import com.gbros.tabslite.data.playlist.Playlist
@@ -85,7 +86,7 @@ data class TabWithDataPlaylistEntry(
      *
      * @return this object, for joining calls together
      */
-    override suspend fun load(dataAccess: DataAccess, forceInternetFetch: Boolean): TabWithDataPlaylistEntry {
+    override suspend fun load(dataAccess: DataAccess, backend: TabsBackend, forceInternetFetch: Boolean): TabWithDataPlaylistEntry {
         // fetch playlist entry
         val loadedPlaylistEntry = dataAccess.getEntryById(entryId)
         if (loadedPlaylistEntry == null) {
@@ -99,7 +100,7 @@ data class TabWithDataPlaylistEntry(
         set(loadedPlaylistDetail)
 
         // fetch tab
-        val loadedTab = Tab(tabId).load(dataAccess, forceInternetFetch)
+        val loadedTab = Tab(tabId).load(dataAccess, backend, forceInternetFetch)
         set(loadedTab)
         return this
     }
