@@ -23,6 +23,8 @@ import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
 import com.gbros.tabslite.utilities.TabsBackend.UnavailableForLegalReasonsException
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
 import com.google.firebase.firestore.toObjects
@@ -393,7 +395,16 @@ object BackendConnection : TabsBackend {
         val tabQuery = tabCollection
             .whereIn("status", listOf("approved", "pending")) // must filter so firestore rules know that this is a valid query
             .whereIn("id", tabIds)
-        val tabDocs = tabQuery.get().await()
+        // from the server only: offline, the default falls back to Firestore's (usually empty) cache,
+        // which looks like the tabs don't exist rather than like there's no internet
+        val tabDocs = try {
+            tabQuery.get(Source.SERVER).await()
+        } catch (ex: FirebaseFirestoreException) {
+            if (ex.code == FirebaseFirestoreException.Code.UNAVAILABLE) {
+                throw NoInternetException("Can't fetch tabs (${tabIds.joinToString()}). No internet access.", ex)
+            }
+            throw ex
+        }
         if (tabDocs.isEmpty) {
             throw NotFoundException("Tabs (${tabIds.joinToString()}) not found in database")
         }

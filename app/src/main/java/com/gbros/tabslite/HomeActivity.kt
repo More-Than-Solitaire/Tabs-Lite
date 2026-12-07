@@ -74,6 +74,12 @@ class HomeActivity : ComponentActivity() {
         rootLayout.requestFocus()
     }
 
+    override fun onStart() {
+        super.onStart()
+        // retry downloads that failed while the system blocked the app's network in the background
+        appContainer.onAppForeground()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // the storage full screen is showing and the database can't be opened. Keep the link so
