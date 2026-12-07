@@ -136,5 +136,22 @@ data class Preference(
          */
         const val SEARCH_TAB_TYPES: String = "SEARCH_TAB_TYPES"
 
+        /**
+         * How far chords are simplified, from 0 (majors only) to 4 (every chord as written)
+         */
+        const val CHORD_SIMPLIFY_LEVEL: String = "CHORD_SIMPLIFY_LEVEL"
+
+        /**
+         * Whether the user's changes to the simplify level's chords are on. They only apply with
+         * Tabs Lite Pro.
+         */
+        const val CHORD_SIMPLIFY_CUSTOM: String = "CHORD_SIMPLIFY_CUSTOM"
+
+        /**
+         * The user's changes to the simplify level's chords, as JSON of a
+         * [com.gbros.tabslite.data.chord.ChordCustomization]
+         */
+        const val CHORD_SIMPLIFY_CUSTOMIZATION: String = "CHORD_SIMPLIFY_CUSTOMIZATION"
+
     }
 }

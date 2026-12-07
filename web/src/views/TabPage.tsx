@@ -3,6 +3,8 @@ import { artistUrl } from '../data/songs';
 import { fetchMyRating, rateTab } from '../data/ratings';
 import { cacheTab, fetchTab, OfflineError, type Tab } from '../data/tabs';
 import { normalizeTranspose, transposeContent } from '../model/chord';
+import { effectiveProfile, simplifyContent } from '../model/chordSimplify';
+import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
 import { pageTurnerAction } from '../model/pageTurner';
 import { ratingSummary } from '../model/rating';
 import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist } from '../model/playlists';
@@ -87,6 +89,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
   const [openChord, setOpenChord] = useState<string | null>(null);
   const [scrolling, setScrolling] = useState(false);
   const [addingToPlaylist, setAddingToPlaylist] = useState(false);
+  const [simplifying, setSimplifying] = useState(false);
   const [shareMessage, setShareMessage] = useState('');
   const library = useLibrary();
   const favorite = isFavorite(library, tab.id);
@@ -119,14 +122,17 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
       return next;
     });
 
-  const parsed = useMemo(
-    () => parseTabContent(transposeContent(tab.content, transpose, prefs.useFlats)),
-    [tab.content, transpose, prefs.useFlats],
-  );
+  // Customizing which chords simplifying keeps is a Pro feature, like page turner support.
+  const { isPlus } = useAccount();
+  const simplify = effectiveProfile(prefs.simplifyLevel, prefs.simplifyCustom && isPlus ? prefs.chordCustomization : null);
+  const parsed = useMemo(() => {
+    // transposing first, so a simplified chord is spelled like the transposed one
+    const transposed = transposeContent(tab.content, transpose, prefs.useFlats);
+    return parseTabContent(simplify ? simplifyContent(transposed, simplify) : transposed);
+  }, [tab.content, transpose, prefs.useFlats, prefs.simplifyLevel, prefs.simplifyCustom, prefs.chordCustomization, isPlus]);
 
   useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), () => setScrolling(false));
   // Page turner and foot pedal support is a Pro feature, like in the app.
-  const { isPlus } = useAccount();
   usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', settings.fontSize, () => setScrolling((s) => !s));
 
   const share = async () => {
@@ -237,6 +243,11 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
               +
             </button>
           </div>
+          {parsed.chords.length > 0 || simplify ? (
+            <button type="button" title="Simplify chords" aria-pressed={simplify !== null} onClick={() => setSimplifying(true)}>
+              {simplifyLabel(prefs, isPlus, simplify !== null)}
+            </button>
+          ) : null}
           <button
             type="button"
             aria-pressed={prefs.useFlats}
@@ -293,6 +304,10 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
       <TabRating tab={tab} />
 
       {playlist && context && entry && <PlaylistNavigation playlistId={context.playlistId} index={context.index} />}
+
+      {simplifying && (
+        <SimplifyChordsDialog prefs={prefs} isPlus={isPlus} onChange={(change) => updatePrefs(() => change)} onClose={() => setSimplifying(false)} />
+      )}
 
       {addingToPlaylist && <AddToPlaylistDialog tabId={tab.id} transpose={transpose} onClose={() => setAddingToPlaylist(false)} />}
 

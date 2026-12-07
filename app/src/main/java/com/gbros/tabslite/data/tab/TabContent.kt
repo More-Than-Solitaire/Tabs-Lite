@@ -10,6 +10,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withAnnotation
 import androidx.compose.ui.text.withStyle
 import com.gbros.tabslite.data.chord.Chord
+import com.gbros.tabslite.data.chord.ChordProfile
+import com.gbros.tabslite.data.chord.ChordSimplifier
 import com.gbros.tabslite.utilities.TAG
 
 /**
@@ -208,6 +210,26 @@ class TabContent(content: String) {
         fun transpose(content: String, halfSteps: Int, useFlats: Boolean): String =
             CHORD_TAG.replace(TablatureTranspose.transpose(content, halfSteps)) {
                 "{ch:" + Chord.transposeChord(it.groupValues[1], halfSteps, useFlats) + "}"
+            }
+
+        /**
+         * Simplify the chords in [content] to what [profile] keeps. If the profile removes repeats,
+         * a chord that's the same as the chord before it on its line is removed (A Am → A). Chords
+         * take up no space in the text (they're drawn above the character after them), so nothing
+         * else moves.
+         */
+        fun simplify(content: String, profile: ChordProfile): String =
+            content.split('\n').joinToString("\n") { line ->
+                var previous: String? = null
+                CHORD_TAG.replace(line) {
+                    val chord = ChordSimplifier.simplify(it.groupValues[1], profile)
+                    if (profile.removeRepeats && chord == previous) {
+                        ""
+                    } else {
+                        previous = chord
+                        "{ch:$chord}"
+                    }
+                }
             }
 
         private val URL_PATTERN = Regex(

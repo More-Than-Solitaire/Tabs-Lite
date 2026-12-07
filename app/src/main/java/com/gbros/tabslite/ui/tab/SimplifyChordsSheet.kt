@@ -1,0 +1,214 @@
+package com.gbros.tabslite.ui.tab
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.gbros.tabslite.R
+import com.gbros.tabslite.data.chord.ChordCustomization
+import com.gbros.tabslite.data.chord.ChordProfile
+import com.gbros.tabslite.data.chord.ChordQuality
+import com.gbros.tabslite.ui.common.ProBadge
+import com.gbros.tabslite.ui.theme.AppTheme
+import kotlin.math.roundToInt
+
+/**
+ * What the user can do in the simplify chords sheet
+ */
+data class SimplifyChordsActions(
+    val onLevelChange: (level: Int) -> Unit = {},
+    val onCustomizeToggled: (customize: Boolean) -> Unit = {},
+    val onQualityToggled: (quality: ChordQuality, keep: Boolean) -> Unit = { _, _ -> },
+    val onKeepBassToggled: (keep: Boolean) -> Unit = {},
+    val onKeepRepeatsToggled: (keep: Boolean) -> Unit = {},
+    val onNavigateToAccount: () -> Unit = {},
+)
+
+@StringRes
+private fun levelName(level: Int): Int = when (level) {
+    0 -> R.string.simplify_level_0
+    1 -> R.string.simplify_level_1
+    2 -> R.string.simplify_level_2
+    3 -> R.string.simplify_level_3
+    else -> R.string.simplify_level_4
+}
+
+@StringRes
+private fun levelDescription(level: Int): Int = when (level) {
+    0 -> R.string.simplify_level_0_description
+    1 -> R.string.simplify_level_1_description
+    2 -> R.string.simplify_level_2_description
+    3 -> R.string.simplify_level_3_description
+    else -> R.string.simplify_level_4_description
+}
+
+/**
+ * The button under the version picker that opens the simplify sheet: "Simplify" while chords are
+ * shown as written, otherwise a couple of words saying how they're simplified
+ */
+@Composable
+fun SimplifyChordsButton(state: SimplifyChordsUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    if (!state.active) {
+        OutlinedButton(onClick = onClick, modifier = modifier) {
+            Text(stringResource(R.string.tab_simplify), maxLines = 1)
+        }
+    } else {
+        val label = when {
+            state.customize && state.isPlus -> R.string.simplify_custom
+            state.level == 0 -> R.string.simplify_short_0
+            state.level == 1 -> R.string.simplify_short_1
+            state.level == 2 -> R.string.simplify_short_2
+            else -> R.string.simplify_short_3
+        }
+        FilledTonalButton(onClick = onClick, modifier = modifier) {
+            Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/**
+ * Pick how far chords are simplified: a slider from Beginner to Advanced, and (with Tabs Lite Pro)
+ * exactly which kinds of chord to keep
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SimplifyChordsSheet(state: SimplifyChordsUiState, actions: SimplifyChordsActions, onDismiss: () -> Unit) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        SimplifyChordsContent(state, actions)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: SimplifyChordsActions) {
+    // the slider moves as it's dragged, and the level is saved when it's let go
+    var sliderLevel by remember { mutableIntStateOf(state.level) }
+    LaunchedEffect(state.level) { sliderLevel = state.level }
+
+    Column(
+        modifier = Modifier
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        Text(stringResource(R.string.simplify_title), style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(16.dp))
+
+        Text(stringResource(levelName(sliderLevel)), style = MaterialTheme.typography.titleMedium)
+        Slider(
+            value = sliderLevel.toFloat(),
+            onValueChange = { sliderLevel = it.roundToInt() },
+            onValueChangeFinished = { if (sliderLevel != state.level) actions.onLevelChange(sliderLevel) },
+            valueRange = 0f..ChordProfile.ORIGINAL_LEVEL.toFloat(),
+            steps = ChordProfile.ORIGINAL_LEVEL - 1,
+        )
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.simplify_beginner), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.simplify_advanced), style = MaterialTheme.typography.labelMedium)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(levelDescription(sliderLevel)), style = MaterialTheme.typography.bodyMedium)
+
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.simplify_customize), style = MaterialTheme.typography.titleMedium)
+            ProBadge(isPlus = state.isPlus, modifier = Modifier.padding(start = 8.dp))
+            Spacer(Modifier.weight(1f))
+            Switch(checked = state.customize, onCheckedChange = actions.onCustomizeToggled)
+        }
+
+        if (state.customize) {
+            // without Pro, the checkboxes show what the slider's level keeps, which is what applies
+            val profile = if (state.isPlus) state.copy(level = sliderLevel).customProfile else ChordProfile.forLevel(sliderLevel)
+            Text(stringResource(R.string.simplify_customize_description), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChordQuality.entries.forEach { quality ->
+                    val kept = quality in profile.kept
+                    FilterChip(
+                        selected = kept,
+                        // major chords are always kept, so that chip stays on
+                        onClick = { if (quality != ChordQuality.MAJOR) actions.onQualityToggled(quality, !kept) },
+                        label = { Text("C" + quality.suffix) },
+                        enabled = state.isPlus,
+                    )
+                }
+            }
+            CheckboxRow(R.string.simplify_keep_bass, profile.keepBass, state.isPlus, actions.onKeepBassToggled)
+            CheckboxRow(R.string.simplify_keep_repeats, state.isPlus && state.customization.keepRepeats, state.isPlus, actions.onKeepRepeatsToggled)
+            if (!state.isPlus) {
+                Text(stringResource(R.string.simplify_plus_needed), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = actions.onNavigateToAccount) {
+                    Text(stringResource(R.string.plus_action_get))
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun CheckboxRow(@StringRes label: Int, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable @Preview(showBackground = true)
+private fun SimplifyChordsPreview() {
+    AppTheme {
+        SimplifyChordsContent(SimplifyChordsUiState(level = 1), SimplifyChordsActions())
+    }
+}
+
+@Composable @Preview(showBackground = true)
+private fun SimplifyChordsCustomPreview() {
+    AppTheme {
+        SimplifyChordsContent(
+            SimplifyChordsUiState(level = 1, customize = true, customization = ChordCustomization(added = setOf(ChordQuality.DOM7, ChordQuality.DIM)), isPlus = true),
+            SimplifyChordsActions(),
+        )
+    }
+}
+
+@Composable @Preview(showBackground = true)
+private fun SimplifyChordsLockedPreview() {
+    AppTheme {
+        SimplifyChordsContent(SimplifyChordsUiState(level = 2, customize = true), SimplifyChordsActions())
+    }
+}

@@ -37,6 +37,7 @@ export function PlusBenefits() {
         <li>Share playlists with a link</li>
         <li>Bluetooth page turner and foot pedal support</li>
         <li>Alternate and custom tunings, more instruments, and pitch calibration in the tuner</li>
+        <li>Pick exactly which chords simplified tabs keep</li>
         <li>Priority support</li>
       </ul>
     </div>

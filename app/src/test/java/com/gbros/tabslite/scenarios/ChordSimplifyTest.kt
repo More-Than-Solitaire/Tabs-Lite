@@ -1,0 +1,91 @@
+package com.gbros.tabslite.scenarios
+
+import com.gbros.tabslite.data.chord.ChordQuality
+import com.gbros.tabslite.testing.TestApp
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class ChordSimplifyTest {
+    @get:Rule
+    val app = TestApp()
+
+    private val content = "[Verse]\n[tab]{ch:D7/G}Today is {ch:Am7}gonna be {ch:A}the day[/tab]\n[tab]{ch:G9}That they're gonna[/tab]"
+
+    @Test
+    fun chordsAreShownAsWrittenByDefault() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        val screen = newTabScreen(tab.tabId)
+        assertEquals(listOf("D7/G", "Am7", "A", "G9"), screen.state.shown().chordSequence.events.map { it.name })
+    }
+
+    @Test
+    fun aBeginnerSeesSimplerChordsWithoutRepeats() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        val screen = newTabScreen(tab.tabId)
+        screen.setSimplifyLevel(0)
+
+        // Am7 becomes A, the same as the chord after it, so that one is dropped
+        assertEquals(listOf("D", "A", "G"), screen.state.shown().chordSequence.events.map { it.name })
+        assertEquals(0, screen.state.shown().chords.simplify.level)
+    }
+
+    @Test
+    fun theLevelIsRememberedForOtherTabs() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        newTabScreen(tab.tabId).setSimplifyLevel(2)
+        settle()
+
+        val other = newTabScreen(tab.tabId)
+        assertEquals(listOf("D7", "Am7", "A", "G7"), other.state.shown().chordSequence.events.map { it.name })
+    }
+
+    @Test
+    fun customizingNeedsPro() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        signIn("free-user")
+        val screen = newTabScreen(tab.tabId)
+        screen.setSimplifyLevel(1)
+        screen.setCustomizeSimplify(true)
+        settle()
+        screen.keepChordQuality(ChordQuality.DOM7, keep = true)
+
+        // the switch is on, but only the slider's level applies
+        assertEquals(true, screen.state.shown().chords.simplify.customize)
+        assertEquals(listOf("D", "Am", "A", "G"), screen.state.shown().chordSequence.events.map { it.name })
+    }
+
+    @Test
+    fun aProUserCanPickTheChordsToKeep() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        signInWithPro("pro-user")
+        val screen = newTabScreen(tab.tabId)
+        screen.setSimplifyLevel(1)
+        screen.setCustomizeSimplify(true)
+        settle()
+        screen.keepChordQuality(ChordQuality.DOM7, keep = true)
+        settle()
+        screen.keepChordQuality(ChordQuality.MINOR, keep = false)
+
+        assertEquals(listOf("D7", "A", "G7"), screen.state.shown().chordSequence.events.map { it.name })
+    }
+
+    @Test
+    fun customChangesStayWhenTheSliderMoves() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        signInWithPro("pro-user")
+        val screen = newTabScreen(tab.tabId)
+        screen.setSimplifyLevel(0)
+        screen.setCustomizeSimplify(true)
+        settle()
+        screen.keepChordQuality(ChordQuality.DOM7, keep = true)
+        settle()
+        assertEquals(listOf("D7", "A", "G7"), screen.state.shown().chordSequence.events.map { it.name })
+
+        screen.setSimplifyLevel(1)
+        assertEquals(listOf("D7", "Am", "A", "G7"), screen.state.shown().chordSequence.events.map { it.name })
+    }
+}

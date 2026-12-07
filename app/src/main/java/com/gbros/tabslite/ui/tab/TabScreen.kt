@@ -26,8 +26,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -264,6 +267,14 @@ private fun TabDestination(
             onEditTabClick = onNavigateToEditTab,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
+            simplifyActions = SimplifyChordsActions(
+                onLevelChange = viewModel::onSimplifyLevelChange,
+                onCustomizeToggled = viewModel::onSimplifyCustomizeToggled,
+                onQualityToggled = viewModel::onSimplifyQualityToggled,
+                onKeepBassToggled = viewModel::onSimplifyKeepBassToggled,
+                onKeepRepeatsToggled = viewModel::onSimplifyKeepRepeatsToggled,
+                onNavigateToAccount = onNavigateToAccount,
+            ),
         )
     }
 }
@@ -303,7 +314,9 @@ fun TabScreen(
     onEditTabClick: (songId: String, tabId: String) -> Unit,
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
+    simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
 ) {
+    var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     // handle autoscroll
     val scrollState = rememberLazyListState()
     val tab = state.tab
@@ -457,7 +470,10 @@ fun TabScreen(
                 author = tab?.contributorUserName.orEmpty(),
                 version = tab?.version ?: 0,
                 songVersions = state.songVersions,
-                onNavigateToTabById = onNavigateToTabByTabId
+                onNavigateToTabById = onNavigateToTabByTabId,
+                belowVersions = if (hasChords) {
+                    { modifier -> SimplifyChordsButton(state = state.chords.simplify, onClick = { showSimplifySheet = true }, modifier = modifier) }
+                } else null,
             )
 
             if (hasChords) {
@@ -466,8 +482,7 @@ fun TabScreen(
                     onTransposeResetClick = onTransposeResetClick,
                     onTransposeUpClick = onTransposeUpClick,
                     onTransposeDownClick = onTransposeDownClick
-                )
-            }
+                )            }
         }
 
         // Sticky pinned chords header
@@ -549,6 +564,10 @@ fun TabScreen(
                 }
             }
         }
+    }
+
+    if (showSimplifySheet) {
+        SimplifyChordsSheet(state = state.chords.simplify, actions = simplifyActions, onDismiss = { showSimplifySheet = false })
     }
 
     // chord bottom sheet display if a chord was clicked

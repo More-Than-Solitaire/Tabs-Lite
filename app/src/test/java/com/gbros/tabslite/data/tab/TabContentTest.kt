@@ -1,5 +1,7 @@
 package com.gbros.tabslite.data.tab
 
+import com.gbros.tabslite.data.chord.ChordCustomization
+import com.gbros.tabslite.data.chord.ChordProfile
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -107,5 +109,41 @@ class TabContentTransposeTest {
     @Test
     fun textAroundChordsIsUnchanged() {
         assertEquals("[Verse]\n{ch:D}Today is {ch:E}gonna be", TabContent.transpose("[Verse]\n{ch:C}Today is {ch:D}gonna be", 2, useFlats = false))
+    }
+}
+
+class TabContentSimplifyTest {
+    private val majorsOnly = ChordProfile.forLevel(0)
+
+    @Test
+    fun chordsBecomeSimpler() {
+        assertEquals("{ch:D}Today is {ch:Am}gonna be", TabContent.simplify("{ch:D7/G}Today is {ch:Am7}gonna be", ChordProfile.forLevel(1)))
+    }
+
+    @Test
+    fun aChordThatRepeatsTheOneBeforeItIsRemoved() {
+        assertEquals("[tab]{ch:A}   Hello world[/tab]", TabContent.simplify("[tab]{ch:A}   {ch:Am}Hello world[/tab]", majorsOnly))
+    }
+
+    @Test
+    fun onlyRepeatsNextToEachOtherAreRemoved() {
+        assertEquals("{ch:A} {ch:D} {ch:A}", TabContent.simplify("{ch:A} {ch:D} {ch:Am}", majorsOnly))
+    }
+
+    @Test
+    fun repeatsOnDifferentLinesAreKept() {
+        assertEquals("{ch:A}one\n{ch:A}two", TabContent.simplify("{ch:A}one\n{ch:Am}two", majorsOnly))
+    }
+
+    @Test
+    fun repeatsCanBeKept() {
+        val profile = ChordCustomization(keepRepeats = true).applyTo(majorsOnly)
+        assertEquals("{ch:A} {ch:A}", TabContent.simplify("{ch:A} {ch:Am}", profile))
+    }
+
+    @Test
+    fun transposedChordsAreSimplified() {
+        val transposed = TabContent.transpose("{ch:C7/E} {ch:Am7}", 2, useFlats = false)
+        assertEquals("{ch:D} {ch:Bm}", TabContent.simplify(transposed, ChordProfile.forLevel(1)))
     }
 }

@@ -2089,3 +2089,29 @@ fieldset.card legend {
   color: var(--on-secondary-container, var(--fg));
   font-size: 0.9rem;
 }
+
+/* Simplify chords dialog */
+
+.simplify-dialog input[type='range'] {
+  width: 100%;
+}
+
+.simplify-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.simplify-dialog .simplify-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.simplify-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
