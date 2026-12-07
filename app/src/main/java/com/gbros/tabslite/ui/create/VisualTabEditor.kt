@@ -78,7 +78,7 @@ import com.gbros.tabslite.data.tab.editor.TabDocument
 import com.gbros.tabslite.data.tab.editor.TabMarkup
 import com.gbros.tabslite.data.tab.editor.previousAddress
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.view.tabview.ChordButton
+import com.gbros.tabslite.ui.tab.ChordButton
 import kotlin.math.floor
 
 private const val EDITOR_FONT_SIZE_SP = 16f

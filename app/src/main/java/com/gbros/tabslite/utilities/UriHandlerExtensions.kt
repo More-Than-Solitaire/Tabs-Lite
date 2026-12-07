@@ -18,3 +18,11 @@ fun UriHandler.tryOpenUri(uri: String) {
         Log.w(TAG, "Not allowed to open '$uri'", ex)
     }
 }
+
+/**
+ * Opens links with [uriHandler], logging instead of crashing when one can't be opened (see
+ * [tryOpenUri]). Provide it as `LocalUriHandler` around text with links.
+ */
+class SafeUriHandler(private val uriHandler: UriHandler) : UriHandler {
+    override fun openUri(uri: String) = uriHandler.tryOpenUri(uri)
+}

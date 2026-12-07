@@ -1,11 +1,13 @@
 package com.gbros.tabslite.data
 
 import android.util.Log
+import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.RatingResult
 import com.gbros.tabslite.utilities.TAG
@@ -82,6 +84,19 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
      * or nobody is signed in
      */
     suspend fun myRating(tabId: String): Int? = backend.fetchMyRating(tabId)
+
+    //#endregion
+
+    //#region per-tab settings
+
+    /**
+     * The zoom level and autoscroll speed saved for the tab with [tabId], or null if neither was saved
+     */
+    suspend fun tabSettings(tabId: String): TabSettings? = dataAccess.getTabSettings(tabId)
+
+    suspend fun saveFontSize(tabId: String, fontSizeSp: Float) = dataAccess.setTabFontSize(tabId, fontSizeSp)
+
+    suspend fun saveAutoscrollPosition(tabId: String, sliderPosition: Float) = dataAccess.setTabAutoscrollPosition(tabId, sliderPosition)
 
     //#endregion
 
@@ -191,6 +206,16 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
     //#endregion
 
     //#region chords
+
+    /**
+     * The stored shapes of [chord] for [instrument]
+     */
+    fun observeChordVariations(chord: String, instrument: Instrument): Flow<List<ChordVariation>> = dataAccess.observeChordVariations(chord, instrument)
+
+    /**
+     * One stored shape for each of [chords] that has any, for [instrument]
+     */
+    fun observeFirstChordVariations(chords: List<String>, instrument: Instrument): Flow<List<ChordVariation>> = dataAccess.observeFirstChordVariations(chords, instrument)
 
     /**
      * Make sure the shapes for each of [chords] are stored for [instrument], downloading the ones

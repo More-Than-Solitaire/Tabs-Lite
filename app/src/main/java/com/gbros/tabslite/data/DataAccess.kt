@@ -1,7 +1,6 @@
 package com.gbros.tabslite.data
 
 import android.util.Log
-import androidx.lifecycle.LiveData
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -38,7 +37,7 @@ interface DataAccess {
      * The tab with this ID, with the transposition saved with it in Favorites (null if it isn't a favorite)
      */
     @Query("SELECT tabs.*, favorites.transpose FROM tabs LEFT JOIN (SELECT tab_id, transpose FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID) AS favorites ON favorites.tab_id = tabs.id WHERE tabs.id = :tabId LIMIT 1")
-    fun getTabWithFavoriteTranspose(tabId: String): LiveData<TabWithTranspose?>
+    fun observeTabWithFavoriteTranspose(tabId: String): Flow<TabWithTranspose?>
 
     @Query("SELECT * FROM tabs WHERE id = :tabId")
     suspend fun getTabInstance(tabId: String): Tab
@@ -47,10 +46,10 @@ interface DataAccess {
      * The playlist entry with this ID and its tab. Emits null until the tab is stored.
      */
     @Query("SELECT tabs.*, playlist_entry.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.entry_id = :playlistEntryId")
-    fun getPlaylistTab(playlistEntryId: Int): LiveData<PlaylistTab?>
+    fun observePlaylistTab(playlistEntryId: Int): Flow<PlaylistTab?>
 
     @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE tabs.content is NULL OR tabs.content is '' ORDER BY playlist_entry.playlist_id DESC, playlist_entry.entry_id ASC")
-    fun getEmptyPlaylistTabIdsLive(): LiveData<List<String>>
+    fun observeEmptyPlaylistTabIds(): Flow<List<String>>
 
     @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.playlist_id = :playlistId AND (tabs.id is NULL OR tabs.content is NULL OR tabs.content is '')")
     suspend fun getEmptyPlaylistTabIds(playlistId: Int): List<String>
@@ -66,9 +65,6 @@ interface DataAccess {
 
     @Query("SELECT * FROM tabs WHERE song_name = :songName AND (:allowPending OR status == 'approved')")
     fun getTabsBySongName(songName: String, allowPending: Boolean = false): Flow<List<Tab>>
-
-    @Query("SELECT * FROM tabs WHERE song_id = :songId LIMIT 1")
-    fun getFirstTabBySongId(songId: String): LiveData<Tab?>
 
     @Upsert
     suspend fun upsert(tab: Tab)
@@ -104,7 +100,7 @@ interface DataAccess {
     //#region playlist table
 
     @Query("SELECT * FROM playlist WHERE id != $FAVORITES_PLAYLIST_ID AND id != $TOP_TABS_PLAYLIST_ID")
-    fun getLivePlaylists(): LiveData<List<Playlist>>
+    fun observePlaylists(): Flow<List<Playlist>>
 
     @Query("SELECT * FROM playlist WHERE id != $FAVORITES_PLAYLIST_ID AND id != $TOP_TABS_PLAYLIST_ID")
     suspend fun getPlaylists(): List<Playlist>
@@ -219,10 +215,10 @@ interface DataAccess {
     suspend fun getAllEntriesInPlaylist(playlistId: Int): List<PlaylistEntry>
 
     @Query("SELECT EXISTS(SELECT * FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId)")
-    fun tabExistsInFavoritesLive(tabId: String): LiveData<Boolean>
+    fun observeTabIsFavorite(tabId: String): Flow<Boolean>
 
     @Query("SELECT EXISTS(SELECT * FROM playlist_entry as favorites INNER JOIN (SELECT * FROM playlist_entry WHERE entry_id = :entryId) AS source ON source.tab_id = favorites.tab_id WHERE favorites.playlist_id = $FAVORITES_PLAYLIST_ID)")
-    fun playlistEntryExistsInFavorites(entryId: Int): LiveData<Boolean>
+    fun observeEntryIsFavorite(entryId: Int): Flow<Boolean>
 
     @Query("SELECT EXISTS(SELECT * FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId)")
     suspend fun tabExistsInFavorites(tabId: String): Boolean
@@ -279,10 +275,10 @@ interface DataAccess {
      * Get one variation for each chordId
      */
     @Query("SELECT * FROM chord_variation WHERE chord_id IN (:chordIds) AND instrument = :instrument GROUP BY chord_id")
-    fun getFirstChordVariations(chordIds: List<String>, instrument: Instrument): LiveData<List<ChordVariation>>
+    fun observeFirstChordVariations(chordIds: List<String>, instrument: Instrument): Flow<List<ChordVariation>>
 
     @Query("SELECT * FROM chord_variation WHERE chord_id = :chordId AND instrument = :instrument")
-    fun chordVariations(chordId: String, instrument: Instrument): LiveData<List<ChordVariation>>
+    fun observeChordVariations(chordId: String, instrument: Instrument): Flow<List<ChordVariation>>
 
     @Query("SELECT DISTINCT chord_id FROM chord_variation WHERE chord_id IN (:chordIds) AND instrument = :instrument")
     suspend fun findAll(chordIds: List<String>, instrument: Instrument): List<String>

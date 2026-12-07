@@ -2,7 +2,6 @@ package com.gbros.tabslite.data
 
 import android.content.res.Resources.NotFoundException
 import android.util.Log
-import androidx.lifecycle.asFlow
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -12,6 +11,7 @@ import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
 import com.gbros.tabslite.data.sync.PlaylistSharing
 import com.gbros.tabslite.data.sync.PlaylistSyncer
 import com.gbros.tabslite.data.sync.SharedPlaylist
+import com.gbros.tabslite.data.tab.TabWithTranspose
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.CoroutineScope
@@ -94,7 +94,7 @@ class PlaylistRepository(
     private fun downloadMissingTabsInBackground() {
         val currentlyFetching = Collections.synchronizedSet(mutableSetOf<String>())
 
-        dataAccess.getEmptyPlaylistTabIdsLive().asFlow()
+        dataAccess.observeEmptyPlaylistTabIds()
             .distinctUntilChanged()
             .debounce(500) // batch changes that arrive together
             .filter { it.isNotEmpty() }
@@ -154,9 +154,37 @@ class PlaylistRepository(
     }
 
     /**
+     * The user's playlists (not Favorites or Popular)
+     */
+    fun observePlaylists(): Flow<List<Playlist>> = dataAccess.observePlaylists()
+
+    /**
      * A playlist, or null once it's deleted
      */
     fun observePlaylist(playlistId: Int): Flow<Playlist?> = dataAccess.observePlaylist(playlistId)
+
+    /**
+     * The playlist entry with [entryId] and its tab; null until the tab is stored
+     */
+    fun observeEntry(entryId: Int): Flow<PlaylistTab?> = dataAccess.observePlaylistTab(entryId)
+
+    /**
+     * The ID of the tab in the playlist entry with [entryId], or null if there's no such entry
+     */
+    suspend fun entryTabId(entryId: Int): String? = dataAccess.getEntryById(entryId)?.tabId
+
+    /**
+     * The stored tab with [tabId], with the transposition saved with it in Favorites (null if it
+     * isn't a favorite); null until the tab is stored
+     */
+    fun observeTabWithFavoriteTranspose(tabId: String): Flow<TabWithTranspose?> = dataAccess.observeTabWithFavoriteTranspose(tabId)
+
+    fun observeIsFavorite(tabId: String): Flow<Boolean> = dataAccess.observeTabIsFavorite(tabId)
+
+    /**
+     * Whether the tab in the playlist entry with [entryId] is in Favorites
+     */
+    fun observeEntryIsFavorite(entryId: Int): Flow<Boolean> = dataAccess.observeEntryIsFavorite(entryId)
 
     /**
      * Create an empty playlist

@@ -20,11 +20,11 @@ class RatingTest {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3, rating = 4.0)
 
         val tabScreen = newTabScreen(wonderwall.tabId)
-        assertEquals(false, tabScreen.canRate.shown())
+        assertEquals(false, tabScreen.state.shown().canRate)
 
         tabScreen.rate(5)
-        assertNull(tabScreen.myRating.shown())
-        assertEquals(3, tabScreen.votes.shown())
+        assertNull(tabScreen.state.shown().myRating)
+        assertEquals(3, tabScreen.state.shown().tab?.votes)
     }
 
     @Test
@@ -33,14 +33,14 @@ class RatingTest {
         signIn("free-user")
 
         val tabScreen = newTabScreen(wonderwall.tabId)
-        assertEquals(true, tabScreen.canRate.shown())
-        assertNull(tabScreen.myRating.shown())
+        assertEquals(true, tabScreen.state.shown().canRate)
+        assertNull(tabScreen.state.shown().myRating)
 
         tabScreen.rate(2)
 
-        assertEquals(2, tabScreen.myRating.shown())
-        assertEquals(4, tabScreen.votes.shown())
-        assertEquals(3.5, tabScreen.rating.shown()!!, 0.0001)  // (4.0 * 3 + 2) / 4
+        assertEquals(2, tabScreen.state.shown().myRating)
+        assertEquals(4, tabScreen.state.shown().tab?.votes)
+        assertEquals(3.5, tabScreen.state.shown().tab!!.rating, 0.0001)  // (4.0 * 3 + 2) / 4
     }
 
     @Test
@@ -53,9 +53,9 @@ class RatingTest {
 
         tabScreen.rate(5)
 
-        assertEquals(5, tabScreen.myRating.shown())
-        assertEquals(4, tabScreen.votes.shown())
-        assertEquals(4.25, tabScreen.rating.shown()!!, 0.0001)  // (3.5 * 4 - 2 + 5) / 4
+        assertEquals(5, tabScreen.state.shown().myRating)
+        assertEquals(4, tabScreen.state.shown().tab?.votes)
+        assertEquals(4.25, tabScreen.state.shown().tab!!.rating, 0.0001)  // (3.5 * 4 - 2 + 5) / 4
     }
 
     @Test
@@ -65,11 +65,11 @@ class RatingTest {
         newTabScreen(wonderwall.tabId).rate(4)
         settle()
 
-        assertEquals(4, newTabScreen(wonderwall.tabId).myRating.shown())
+        assertEquals(4, newTabScreen(wonderwall.tabId).state.shown().myRating)
 
         // and not to someone else
         signIn("someone-else")
-        assertNull(newTabScreen(wonderwall.tabId).myRating.shown())
+        assertNull(newTabScreen(wonderwall.tabId).state.shown().myRating)
     }
 
     @Test
@@ -81,8 +81,8 @@ class RatingTest {
         backend.failure = FakeTabsBackend.Failure.Offline
         tabScreen.rate(1)
 
-        assertNull(tabScreen.myRating.shown())
-        assertEquals(3, tabScreen.votes.shown())
-        assertNotNull(tabScreen.userMessage.shown())
+        assertNull(tabScreen.state.shown().myRating)
+        assertEquals(3, tabScreen.state.shown().tab?.votes)
+        assertNotNull(tabScreen.state.shown().userMessage)
     }
 }

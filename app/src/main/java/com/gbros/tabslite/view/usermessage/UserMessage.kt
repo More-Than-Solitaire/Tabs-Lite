@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 /**
  * A short, one-time message to show the user (e.g. the result of an action). Displayed by [UserMessageSnackbarHost].
  *
- * ViewModels expose the current message as `LiveData<UserMessage?>` and clear it once the UI reports that it has been
+ * ViewModels expose the current message in their UI state and clear it once the UI reports that it has been
  * shown, so it isn't shown again on recomposition or configuration change.
  *
  * @param messageStringRef The string resource for the message text
