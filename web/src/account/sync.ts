@@ -9,7 +9,7 @@ import { deleteSharesOf, republish } from './sharing';
 /**
  * Keeps this browser's Favorites and playlists in sync with a signed-in Plus account
  * (`users/{uid}/playlists/{syncId}`), using the same reconciliation as the app's
- * PlaylistSyncManager. Firestore Lite has no realtime listeners, so it syncs when it starts, a
+ * PlaylistSyncer. Firestore Lite has no realtime listeners, so it syncs when it starts, a
  * moment after each local change, when the page regains focus, and every minute while visible.
  */
 

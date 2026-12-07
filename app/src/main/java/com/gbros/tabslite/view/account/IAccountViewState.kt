@@ -1,7 +1,7 @@
 package com.gbros.tabslite.view.account
 
 import androidx.lifecycle.LiveData
-import com.gbros.tabslite.utilities.AccountManager
+import com.gbros.tabslite.data.AccountRepository
 import java.util.Date
 
 interface IAccountViewState {
@@ -48,7 +48,7 @@ interface IAccountViewState {
     /**
      * Progress of linking this device's purchase to the signed in account
      */
-    val linkState: LiveData<AccountManager.LinkState>
+    val linkState: LiveData<AccountRepository.LinkState>
 
     /**
      * The address a sign-in link was just emailed to, or null if none was sent
