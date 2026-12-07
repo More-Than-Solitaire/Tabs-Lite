@@ -500,20 +500,14 @@ interface DataAccess {
 
     //#region preference table
 
-    @Query("SELECT * FROM preferences WHERE name = :name")
-    fun getLivePreference(name: String): LiveData<Preference?>
+    /**
+     * Every stored preference. Read them as [Settings] through [SettingsRepository].
+     */
+    @Query("SELECT * FROM preferences")
+    fun observePreferences(): Flow<List<Preference>>
 
     @Query("SELECT value FROM preferences WHERE name = :name")
     suspend fun getPreferenceValue(name: String): String?
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(pref: Preference)
-
-    /**
-     * Insert any of these preferences that aren't already set, in a single transaction
-     */
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertPreferences(prefs: List<Preference>)
 
     @Upsert
     suspend fun upsert(preference: Preference)

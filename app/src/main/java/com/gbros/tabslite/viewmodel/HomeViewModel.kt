@@ -7,12 +7,11 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
-import androidx.lifecycle.map
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
-import com.gbros.tabslite.data.Preference
+import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
@@ -23,7 +22,6 @@ import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.combine
 import com.gbros.tabslite.view.homescreen.IHomeViewState
 import com.gbros.tabslite.view.playlists.PlaylistsSortBy
-import com.gbros.tabslite.view.songlist.SortBy
 import com.gbros.tabslite.view.usermessage.UserMessage
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -68,12 +66,12 @@ class HomeViewModel
      */
     override val userMessage: LiveData<UserMessage?> = _userMessage
 
+    private val settings = SettingsRepository(dataAccess)
+
     /**
      * How the playlists are currently sorted
      */
-    override val playlistsSortBy: LiveData<PlaylistsSortBy> = dataAccess.getLivePreference(Preference.PLAYLIST_SORT).map { sortByPreference ->
-        sortByPreference?.let { PlaylistsSortBy.valueOf(sortByPreference.value) } ?: PlaylistsSortBy.Name
-    }
+    override val playlistsSortBy: LiveData<PlaylistsSortBy> = settings.observe { it.playlistSort }.asLiveData()
 
     /**
      * The user's saved playlists, sorted by [playlistsSortBy]
@@ -90,23 +88,17 @@ class HomeViewModel
     /**
      * The user's selected app-wide theme. Defaults to System, but can be forced to light or dark
      */
-    override val selectedAppTheme: LiveData<ThemeSelection> = dataAccess.getLivePreference(Preference.APP_THEME).map { themePreference ->
-        themePreference?.let { ThemeSelection.valueOf(themePreference.value) } ?: ThemeSelection.System
-    }
+    override val selectedAppTheme: LiveData<ThemeSelection> = settings.observe { it.appTheme }.asLiveData()
 
     /**
      * The user's selected font style. Defaults to modern
      */
-    override val selectedFontStyle: LiveData<FontStyle> = dataAccess.getLivePreference(Preference.FONT_STYLE).map { stylePreference ->
-        stylePreference?.let { FontStyle.valueOf(stylePreference.value) } ?: FontStyle.Modern
-    }
+    override val selectedFontStyle: LiveData<FontStyle> = settings.observe { it.fontStyle }.asLiveData()
 
     /**
      * The user's selected page turner / foot pedal behavior. Defaults to autoscroll
      */
-    override val selectedPageTurnerMode: LiveData<PageTurnerMode> = dataAccess.getLivePreference(Preference.PAGE_TURNER_MODE).map { modePreference ->
-        PageTurnerMode.fromPreferenceValue(modePreference?.value)
-    }
+    override val selectedPageTurnerMode: LiveData<PageTurnerMode> = settings.observe { it.pageTurnerMode }.asLiveData()
 
     /**
      * Whether the signed in account has Tabs Lite Plus
@@ -127,8 +119,8 @@ class HomeViewModel
      */
     val favoriteSongListViewModel = SongListViewModel(
         playlistId = Playlist.FAVORITES_PLAYLIST_ID,
-        defaultSortBy = SortBy.DateAdded,
-        sortPreferenceName = Preference.FAVORITES_SORT,
+        sortBy = settings.observe { it.favoritesSort }.asLiveData(),
+        saveSortBy = settings::setFavoritesSort,
         dataAccess = dataAccess,
         ioDispatcher = ioDispatcher
     )
@@ -138,8 +130,8 @@ class HomeViewModel
      */
     val popularSongListViewModel = SongListViewModel(
         playlistId = Playlist.TOP_TABS_PLAYLIST_ID,
-        defaultSortBy = SortBy.Popularity,
-        sortPreferenceName = Preference.POPULAR_SORT,
+        sortBy = settings.observe { it.popularSort }.asLiveData(),
+        saveSortBy = settings::setPopularSort,
         dataAccess = dataAccess,
         ioDispatcher = ioDispatcher
     )
@@ -149,39 +141,31 @@ class HomeViewModel
     //#region public methods
 
     /**
-     * Set the app-wide theme (light, dark, or system) by saving it to preferences
+     * Set the app-wide theme (light, dark, or system)
      */
     fun setAppTheme(theme: ThemeSelection) {
-        CoroutineScope(ioDispatcher).launch {
-            dataAccess.upsert(Preference(Preference.APP_THEME, theme.name))
-        }
+        CoroutineScope(ioDispatcher).launch { settings.setAppTheme(theme) }
     }
 
     /**
-     * Set the font style (modern or mono) by saving it to preferences
+     * Set the font style (modern or mono)
      */
     fun setTextStyle(style: FontStyle) {
-        CoroutineScope(ioDispatcher).launch {
-            dataAccess.upsert(Preference(Preference.FONT_STYLE, style.name))
-        }
+        CoroutineScope(ioDispatcher).launch { settings.setFontStyle(style) }
     }
 
     /**
-     * Set what a page turner / foot pedal press does on the tab screen by saving it to preferences
+     * Set what a page turner / foot pedal press does on the tab screen
      */
     fun setPageTurnerMode(mode: PageTurnerMode) {
-        CoroutineScope(ioDispatcher).launch {
-            dataAccess.upsert(Preference(Preference.PAGE_TURNER_MODE, mode.name))
-        }
+        CoroutineScope(ioDispatcher).launch { settings.setPageTurnerMode(mode) }
     }
 
     /**
      * handle playlist sorting
      */
     fun sortPlaylists(sortBy: PlaylistsSortBy){
-        CoroutineScope(ioDispatcher).launch {
-            dataAccess.upsert(Preference(Preference.PLAYLIST_SORT, sortBy.name))
-        }
+        CoroutineScope(ioDispatcher).launch { settings.setPlaylistSort(sortBy) }
     }
 
     /**

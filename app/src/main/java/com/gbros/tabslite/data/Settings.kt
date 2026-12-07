@@ -1,0 +1,122 @@
+package com.gbros.tabslite.data
+
+import android.util.Log
+import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.tuner.Note
+import com.gbros.tabslite.data.tuner.StoredCustomTuning
+import com.gbros.tabslite.data.tuner.TunerMode
+import com.gbros.tabslite.data.tuner.Tuning
+import com.gbros.tabslite.view.playlists.PlaylistsSortBy
+import com.gbros.tabslite.view.songlist.SortBy
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+
+/**
+ * The user's settings, with their defaults. Stored as rows in the [Preference] table; a missing or
+ * unreadable row means the default.
+ */
+data class Settings(
+    val favoritesSort: SortBy = SortBy.DateAdded,
+    val popularSort: SortBy = SortBy.Popularity,
+    val playlistSort: PlaylistsSortBy = PlaylistsSortBy.Name,
+
+    /**
+     * The last-used autoscroll speed slider position (0 to 1), for tabs without their own saved speed
+     */
+    val autoscrollSpeed: Float = 0.5f,
+    val instrument: Instrument = Instrument.Guitar,
+    val useFlats: Boolean = false,
+    val appTheme: ThemeSelection = ThemeSelection.System,
+    val pinChords: Boolean = false,
+    val fontStyle: FontStyle = FontStyle.Modern,
+    val pageTurnerMode: PageTurnerMode = PageTurnerMode.Autoscroll,
+
+    /**
+     * The id of the tuning selected in the tuner, or null if none has been picked yet
+     */
+    val tunerTuningId: String? = null,
+    val tunerMode: TunerMode = TunerMode.Auto,
+    val tunerA4Hz: Double = Note.DEFAULT_A4_HZ,
+    val tunerHaptics: Boolean = true,
+    val customTunings: List<Tuning> = emptyList(),
+) {
+    companion object {
+        /**
+         * Read settings from the stored preference values, keyed by [Preference] name
+         */
+        fun fromPreferences(values: Map<String, String>): Settings {
+            val defaults = Settings()
+            return Settings(
+                favoritesSort = values[Preference.FAVORITES_SORT].toEnumOr(defaults.favoritesSort),
+                popularSort = values[Preference.POPULAR_SORT].toEnumOr(defaults.popularSort),
+                playlistSort = values[Preference.PLAYLIST_SORT].toEnumOr(defaults.playlistSort),
+                autoscrollSpeed = values[Preference.AUTOSCROLL_DELAY]?.toFloatOrNull() ?: defaults.autoscrollSpeed,
+                instrument = values[Preference.INSTRUMENT].toEnumOr(defaults.instrument),
+                useFlats = values[Preference.USE_FLATS]?.toBooleanStrictOrNull() ?: defaults.useFlats,
+                appTheme = values[Preference.APP_THEME].toEnumOr(defaults.appTheme),
+                pinChords = values[Preference.PIN_CHORDS]?.toBooleanStrictOrNull() ?: defaults.pinChords,
+                fontStyle = values[Preference.FONT_STYLE].toEnumOr(defaults.fontStyle),
+                pageTurnerMode = values[Preference.PAGE_TURNER_MODE].toEnumOr(defaults.pageTurnerMode),
+                tunerTuningId = values[Preference.TUNER_TUNING_ID],
+                tunerMode = values[Preference.TUNER_MODE].toEnumOr(defaults.tunerMode),
+                tunerA4Hz = values[Preference.TUNER_A4]?.toDoubleOrNull()?.coerceIn(Note.MIN_A4_HZ, Note.MAX_A4_HZ) ?: defaults.tunerA4Hz,
+                tunerHaptics = values[Preference.TUNER_HAPTICS]?.toBooleanStrictOrNull() ?: defaults.tunerHaptics,
+                customTunings = parseCustomTunings(values[Preference.TUNER_CUSTOM_TUNINGS]),
+            )
+        }
+
+        private inline fun <reified T : Enum<T>> String?.toEnumOr(default: T): T =
+            enumValues<T>().firstOrNull { it.name == this } ?: default
+
+        private fun parseCustomTunings(json: String?): List<Tuning> {
+            if (json.isNullOrBlank()) return emptyList()
+            return try {
+                Json.decodeFromString<List<StoredCustomTuning>>(json).mapNotNull { it.toTuning() }
+            } catch (ex: Exception) {
+                Log.w("tabslite.Settings", "Couldn't read custom tunings: ${ex.message}", ex)
+                emptyList()
+            }
+        }
+    }
+}
+
+/**
+ * Reads and saves the user's [Settings]
+ */
+class SettingsRepository(private val dataAccess: DataAccess) {
+    /**
+     * The current settings, updated whenever one changes
+     */
+    val settings: Flow<Settings> = dataAccess.observePreferences()
+        .map { rows -> Settings.fromPreferences(rows.associate { row -> row.name to row.value }) }
+        .distinctUntilChanged()
+
+    /**
+     * One setting, updated only when that setting changes
+     */
+    fun <T> observe(setting: (Settings) -> T): Flow<T> = settings.map(setting).distinctUntilChanged()
+
+    suspend fun current(): Settings = settings.first()
+
+    suspend fun setFavoritesSort(sortBy: SortBy) = save(Preference.FAVORITES_SORT, sortBy.name)
+    suspend fun setPopularSort(sortBy: SortBy) = save(Preference.POPULAR_SORT, sortBy.name)
+    suspend fun setPlaylistSort(sortBy: PlaylistsSortBy) = save(Preference.PLAYLIST_SORT, sortBy.name)
+    suspend fun setAutoscrollSpeed(sliderPosition: Float) = save(Preference.AUTOSCROLL_DELAY, sliderPosition.toString())
+    suspend fun setInstrument(instrument: Instrument) = save(Preference.INSTRUMENT, instrument.name)
+    suspend fun setUseFlats(useFlats: Boolean) = save(Preference.USE_FLATS, useFlats.toString())
+    suspend fun setAppTheme(theme: ThemeSelection) = save(Preference.APP_THEME, theme.name)
+    suspend fun setPinChords(pinChords: Boolean) = save(Preference.PIN_CHORDS, pinChords.toString())
+    suspend fun setFontStyle(style: FontStyle) = save(Preference.FONT_STYLE, style.name)
+    suspend fun setPageTurnerMode(mode: PageTurnerMode) = save(Preference.PAGE_TURNER_MODE, mode.name)
+    suspend fun setTunerTuningId(tuningId: String) = save(Preference.TUNER_TUNING_ID, tuningId)
+    suspend fun setTunerMode(mode: TunerMode) = save(Preference.TUNER_MODE, mode.name)
+    suspend fun setTunerA4Hz(hz: Double) = save(Preference.TUNER_A4, hz.coerceIn(Note.MIN_A4_HZ, Note.MAX_A4_HZ).toString())
+    suspend fun setTunerHaptics(enabled: Boolean) = save(Preference.TUNER_HAPTICS, enabled.toString())
+    suspend fun setCustomTunings(tunings: List<Tuning>) =
+        save(Preference.TUNER_CUSTOM_TUNINGS, Json.encodeToString(tunings.map { it.toStored() }))
+
+    private suspend fun save(name: String, value: String) = dataAccess.upsert(Preference(name, value))
+}

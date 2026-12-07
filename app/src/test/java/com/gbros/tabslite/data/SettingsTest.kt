@@ -1,0 +1,87 @@
+package com.gbros.tabslite.data
+
+import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.tuner.Note
+import com.gbros.tabslite.data.tuner.TunerInstrument
+import com.gbros.tabslite.data.tuner.TunerMode
+import com.gbros.tabslite.view.playlists.PlaylistsSortBy
+import com.gbros.tabslite.view.songlist.SortBy
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SettingsTest {
+    @Test
+    fun aFreshInstallUsesTheDefaults() {
+        val settings = Settings.fromPreferences(emptyMap())
+
+        // the values that used to be inserted as rows on every launch
+        assertEquals(SortBy.DateAdded, settings.favoritesSort)
+        assertEquals(SortBy.Popularity, settings.popularSort)
+        assertEquals(PlaylistsSortBy.Name, settings.playlistSort)
+        assertEquals(0.5f, settings.autoscrollSpeed)
+        assertEquals(Instrument.Guitar, settings.instrument)
+        assertEquals(false, settings.useFlats)
+        assertEquals(ThemeSelection.System, settings.appTheme)
+        assertEquals(false, settings.pinChords)
+        assertEquals(FontStyle.Modern, settings.fontStyle)
+        assertEquals(PageTurnerMode.Autoscroll, settings.pageTurnerMode)
+
+        assertEquals(null, settings.tunerTuningId)
+        assertEquals(TunerMode.Auto, settings.tunerMode)
+        assertEquals(Note.DEFAULT_A4_HZ, settings.tunerA4Hz, 0.0)
+        assertEquals(true, settings.tunerHaptics)
+        assertEquals(emptyList<Any>(), settings.customTunings)
+    }
+
+    @Test
+    fun storedValuesAreRead() {
+        val settings = Settings.fromPreferences(mapOf(
+            Preference.FAVORITES_SORT to "ArtistName",
+            Preference.AUTOSCROLL_DELAY to "0.8",
+            Preference.INSTRUMENT to "Ukulele",
+            Preference.USE_FLATS to "true",
+            Preference.APP_THEME to "ForceDark",
+            Preference.PAGE_TURNER_MODE to "PageDown",
+            Preference.TUNER_TUNING_ID to "drop-d",
+            Preference.TUNER_A4 to "432.0",
+            Preference.TUNER_HAPTICS to "false",
+            Preference.TUNER_CUSTOM_TUNINGS to """[{"id":"c1","instrument":"Guitar","name":"Open G","strings":[38,43,50,55,59,62]}]""",
+        ))
+
+        assertEquals(SortBy.ArtistName, settings.favoritesSort)
+        assertEquals(0.8f, settings.autoscrollSpeed)
+        assertEquals(Instrument.Ukulele, settings.instrument)
+        assertEquals(true, settings.useFlats)
+        assertEquals(ThemeSelection.ForceDark, settings.appTheme)
+        assertEquals(PageTurnerMode.PageDown, settings.pageTurnerMode)
+        assertEquals("drop-d", settings.tunerTuningId)
+        assertEquals(432.0, settings.tunerA4Hz, 0.0)
+        assertEquals(false, settings.tunerHaptics)
+        assertEquals(listOf("Open G"), settings.customTunings.map { it.customName })
+        assertEquals(TunerInstrument.Guitar, settings.customTunings.single().instrument)
+    }
+
+    @Test
+    fun unreadableValuesFallBackToTheDefaults() {
+        // e.g. a value written by a newer version, or an option that was renamed
+        val settings = Settings.fromPreferences(mapOf(
+            Preference.INSTRUMENT to "Banjo",
+            Preference.USE_FLATS to "yes",
+            Preference.AUTOSCROLL_DELAY to "fast",
+            Preference.APP_THEME to "",
+            Preference.TUNER_CUSTOM_TUNINGS to "not json",
+        ))
+
+        assertEquals(Instrument.Guitar, settings.instrument)
+        assertEquals(false, settings.useFlats)
+        assertEquals(0.5f, settings.autoscrollSpeed)
+        assertEquals(ThemeSelection.System, settings.appTheme)
+        assertEquals(emptyList<Any>(), settings.customTunings)
+    }
+
+    @Test
+    fun theTunerReferencePitchStaysInRange() {
+        assertEquals(Note.MAX_A4_HZ, Settings.fromPreferences(mapOf(Preference.TUNER_A4 to "1000")).tunerA4Hz, 0.0)
+        assertEquals(Note.MIN_A4_HZ, Settings.fromPreferences(mapOf(Preference.TUNER_A4 to "1")).tunerA4Hz, 0.0)
+    }
+}

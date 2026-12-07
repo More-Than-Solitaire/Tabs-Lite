@@ -12,13 +12,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.map
 import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AccountManager
@@ -55,13 +53,11 @@ class HomeActivity : ComponentActivity() {
         appContainer.startBackgroundWork()
         val dataAccess = appContainer.dataAccess
         handleEmailSignInLink(intent, dataAccess)
-        val darkModePref = dataAccess.getLivePreference(Preference.APP_THEME).map { themePref ->
-            return@map ThemeSelection.valueOf(themePref?.value ?: ThemeSelection.System.name)
-        }
+        val appTheme = appContainer.settings.observe { settings -> settings.appTheme }
 
         val composeView = ComposeView(this).apply {
             setContent {
-                AppTheme(theme = darkModePref.observeAsState(ThemeSelection.System).value) {
+                AppTheme(theme = appTheme.collectAsState(ThemeSelection.System).value) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
