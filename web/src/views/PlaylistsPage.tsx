@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useSharedSyncIds } from '../account/sharing';
+import { ShareButton } from './components/ShareButton';
 import { createPlaylist, importPlaylistFile, parsePlaylistFile, toPlaylistFile, type Playlist } from '../model/playlists';
 import { navigate } from '../router';
 import { getLibrary, updateLibrary, useLibrary } from '../store/library';
@@ -7,7 +7,6 @@ import { Modal } from './components/Modal';
 
 export function PlaylistsPage() {
   const library = useLibrary();
-  const shared = useSharedSyncIds();
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -72,7 +71,7 @@ export function PlaylistsPage() {
         {[...library.playlists]
           .sort((a, b) => a.title.localeCompare(b.title))
           .map((p) => (
-            <PlaylistRow key={p.id} playlist={p} shared={shared.has(p.id)} />
+            <PlaylistRow key={p.id} playlist={p} />
           ))}
       </ul>
       {library.playlists.length === 0 && <p class="status">No playlists yet. Create one, or add a tab to a playlist from the tab page.</p>}
@@ -95,7 +94,7 @@ export function PlaylistsPage() {
   );
 }
 
-function PlaylistRow({ playlist, shared }: { playlist: Playlist; shared?: boolean }) {
+function PlaylistRow({ playlist }: { playlist: Playlist }) {
   const count = playlist.entries.length;
   return (
     <li>
@@ -103,14 +102,8 @@ function PlaylistRow({ playlist, shared }: { playlist: Playlist; shared?: boolea
         <span class="song-name">{playlist.title || 'Untitled playlist'}</span>
         {playlist.description && <span class="song-artist">{playlist.description}</span>}
       </a>
-      <span class="song-meta">
-        {shared && (
-          <span class="shared-badge" title="Shared with a link">
-            🔗 Shared
-          </span>
-        )}
-        {count === 1 ? '1 tab' : `${count} tabs`}
-      </span>
+      <span class="song-meta">{count === 1 ? '1 tab' : `${count} tabs`}</span>
+      <ShareButton playlistId={playlist.id} title={playlist.title} compact />
     </li>
   );
 }

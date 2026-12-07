@@ -1192,6 +1192,21 @@ button.primary,
   font-weight: 600;
 }
 
+/* On the Playlists page the badge is a button that opens the share dialog */
+button.shared-badge {
+  margin-right: 0;
+  border: 1px solid var(--secondary-container);
+  line-height: inherit;
+}
+
+/* The same pill for a playlist that isn't shared yet */
+button.share-action {
+  background: none;
+  border-color: var(--border);
+  color: var(--fg);
+  font-weight: normal;
+}
+
 /* Marks a Tabs Lite Pro feature (components/ProBadge.tsx) */
 .pro-badge {
   display: inline-flex;
