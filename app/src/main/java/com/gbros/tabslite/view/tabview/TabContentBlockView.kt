@@ -200,7 +200,7 @@ private fun ChordAnnotatedText(
             }
         }
     ) { measurables, constraints ->
-        placeChordButtons(chordAnnotations, textLayoutResult, measurables, constraints)
+        placeChordButtons(chordAnnotations, textLayoutResult, measurables, constraints, softWrap)
     }
 }
 
@@ -208,7 +208,8 @@ private fun MeasureScope.placeChordButtons(
     chordAnnotations: List<AnnotatedString.Range<String>>,
     textLayoutResult: MutableState<TextLayoutResult?>,
     measurables: List<Measurable>,
-    constraints: Constraints
+    constraints: Constraints,
+    softWrap: Boolean
 ): MeasureResult {
     val basicTextPlaceable = measurables[0].measure(constraints)
 
@@ -216,32 +217,27 @@ private fun MeasureScope.placeChordButtons(
         basicTextPlaceable.placeRelative(0, 0)
 
         textLayoutResult.value?.let { layoutResult ->
-            var lastButtonRightEdge = 0
-            var lastButtonLine = -1
+            val chordButtons = chordAnnotations.indices.map { i -> measurables[i + 1].measure(Constraints()) } // Unconstrained button size
+            // the annotation tells us which chord goes above this place in the text
+            val boundingBoxes = chordAnnotations.map { layoutResult.getBoundingBox(it.start) }
+            val slots = chordAnnotations.indices.map { i ->
+                ChordSlot(
+                    line = layoutResult.getLineForOffset(chordAnnotations[i].start),
+                    letterLeft = boundingBoxes[i].left.toInt(),
+                    width = chordButtons[i].width
+                )
+            }
+            // wrapping text keeps chords on screen; text that doesn't wrap scrolls horizontally instead
+            val maxWidth = if (softWrap && constraints.hasBoundedWidth) constraints.maxWidth else null
+            val xs = placeChords(slots, maxWidth)
 
             for (i in chordAnnotations.indices) {
-                val chordButton = measurables[i + 1].measure(Constraints()) // Unconstrained button size
-
-                // the annotation tells us which chord goes above this place in the text
-                val boundingBox = layoutResult.getBoundingBox(chordAnnotations[i].start)
-                val currentButtonLine = layoutResult.getLineForOffset(chordAnnotations[i].start)
-
-                // If we're on a new line, reset the tracking of the last button's edge
-                if (currentButtonLine != lastButtonLine) {
-                    lastButtonRightEdge = 0
-                    lastButtonLine = currentButtonLine
-                }
-
+                val chordButton = chordButtons[i]
+                val boundingBox = boundingBoxes[i]
                 val inline = chordAnnotations[i].item.startsWith("{il}")
-
-                // Determine the horizontal position, ensuring it doesn't overlap the previous button
-                val x = maxOf(boundingBox.left.toInt(), lastButtonRightEdge)
                 val y = if (inline) boundingBox.bottom.toInt() - chordButton.height
                         else boundingBox.top.toInt() + (chordButton.height.toDouble() * 0.25).toInt()
-                chordButton.placeRelative(x, y)
-
-                // Update the right edge for the next button on this line
-                lastButtonRightEdge = x + chordButton.width + 16 // 16 is some extra space between buttons
+                chordButton.placeRelative(xs[i], y)
             }
         }
     }
