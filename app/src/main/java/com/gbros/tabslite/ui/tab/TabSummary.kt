@@ -183,10 +183,10 @@ private fun TabSummaryPreview() {
  * The capo position as text, with an ordinal number (e.g. "2nd Fret")
  */
 @Composable
-private fun capoText(capo: Int): String {
+internal fun capoText(capo: Int): String {
     val capoNumber = capo.toString()
     return when {
-        capo == 0 -> "None"
+        capo == 0 -> stringResource(R.string.capo_zero)
         capo == 11 -> stringResource(R.string.capo_11, capoNumber) // 11th, 12th, 13th are exceptions
         capo == 12 -> stringResource(R.string.capo_12, capoNumber)
         capo == 13 -> stringResource(R.string.capo_13, capoNumber)

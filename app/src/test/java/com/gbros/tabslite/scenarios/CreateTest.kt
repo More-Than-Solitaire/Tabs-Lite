@@ -2,6 +2,7 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.create.CreateTabMode
+import com.gbros.tabslite.ui.create.SubmitProblem
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.testing.TestApp
@@ -86,6 +87,7 @@ class CreateTest {
         assertFalse(screen.state.shown().canSubmit)
 
         screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        assertEquals(listOf(SubmitProblem.NoDifficulty), screen.state.shown().problems)
         screen.difficultyUpdated(TabDifficulty.novice)
         assertTrue(screen.state.shown().canSubmit)
 
@@ -135,7 +137,7 @@ class CreateTest {
         assertEquals(TabDifficulty.intermediate, opened.difficulty)
         assertEquals(2, opened.capo)
         assertFalse(opened.hasPendingFix)
-        assertFalse(opened.canSubmit)  // nothing changed yet
+        assertEquals(listOf(SubmitProblem.NothingChanged), opened.problems)
 
         screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
         screen.summaryUpdated("Fixed a typo")

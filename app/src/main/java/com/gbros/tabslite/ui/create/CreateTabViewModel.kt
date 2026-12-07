@@ -66,6 +66,22 @@ enum class CreateTabMode {
 }
 
 /**
+ * Something that stops the tab from being submitted, which the review sheet lists
+ */
+enum class SubmitProblem {
+    /** The song's name and artist haven't loaded, or the song wasn't found */
+    SongNotLoaded,
+    NoContent,
+    NoDifficulty,
+    CapoOutOfRange,
+    DescriptionTooLong,
+    SummaryTooLong,
+
+    /** Suggesting a fix, but nothing differs from the tab */
+    NothingChanged,
+}
+
+/**
  * What the create tab screen shows, apart from the text the user is typing (the content in the text
  * editor, the version description and the summary of a fix), which [CreateTabViewModel] keeps as
  * Compose state
@@ -108,9 +124,9 @@ data class CreateTabUiState(
     val createdTabId: String? = null,
 
     /**
-     * Whether everything needed to submit has been filled in (and, for a fix, something was changed)
+     * What still has to be done before the tab can be submitted, in the order the review sheet lists it
      */
-    val canSubmit: Boolean = false,
+    val problems: List<SubmitProblem> = listOf(SubmitProblem.SongNotLoaded, SubmitProblem.NoContent, SubmitProblem.NoDifficulty),
 
     /**
      * Whether someone is signed in. Tabs and fixes can only be submitted while signed in.
@@ -122,7 +138,12 @@ data class CreateTabUiState(
      * filled in instead of the tab
      */
     val hasPendingFix: Boolean = false,
-)
+) {
+    /**
+     * Whether everything needed to submit has been filled in (and, for a fix, something was changed)
+     */
+    val canSubmit: Boolean get() = problems.isEmpty()
+}
 
 /**
  * What the user can do on the create tab screen
@@ -228,10 +249,16 @@ class CreateTabViewModel(
         settings.observe { it.fontStyle },
         account.signedInUid,
     ) { form, texts, preview, fontStyle, uid ->
-        val filledIn = texts.content.isNotEmpty() && form.songName.isNotEmpty() && form.artistName.isNotEmpty() &&
-            form.difficulty != TabDifficulty.NotSet && texts.versionDescription.length <= MAX_DESCRIPTION_LENGTH &&
-            form.capo in CAPO_RANGE && texts.summaryLength <= MAX_SUMMARY_LENGTH
         val changed = form.original == null || form.original != Original(texts.content, texts.versionDescription, form.difficulty, form.tuning, form.capo)
+        val problems = buildList {
+            if (form.songName.isEmpty() || form.artistName.isEmpty()) add(SubmitProblem.SongNotLoaded)
+            if (texts.content.isBlank()) add(SubmitProblem.NoContent)
+            if (form.difficulty == TabDifficulty.NotSet) add(SubmitProblem.NoDifficulty)
+            if (form.capo !in CAPO_RANGE) add(SubmitProblem.CapoOutOfRange)
+            if (texts.versionDescription.length > MAX_DESCRIPTION_LENGTH) add(SubmitProblem.DescriptionTooLong)
+            if (texts.summaryLength > MAX_SUMMARY_LENGTH) add(SubmitProblem.SummaryTooLong)
+            if (mode == CreateTabMode.SuggestFix && !changed) add(SubmitProblem.NothingChanged)
+        }
         CreateTabUiState(
             mode = mode,
             songName = form.songName,
@@ -246,7 +273,7 @@ class CreateTabViewModel(
             fontStyle = fontStyle,
             submissionStatus = form.submissionStatus,
             createdTabId = form.createdTabId,
-            canSubmit = filledIn && (mode != CreateTabMode.SuggestFix || changed),
+            problems = problems,
             isSignedIn = uid != null,
             hasPendingFix = form.hasPendingFix,
         )
@@ -325,7 +352,7 @@ class CreateTabViewModel(
     override fun submitTab() {
         val current = form.value
         val problem = when {
-            content.text.isEmpty() -> "Content is empty"
+            content.text.isBlank() -> "Content is empty"
             current.songName.isEmpty() -> "Song name is empty"
             current.artistName.isEmpty() -> "Artist name is empty"
             current.difficulty == TabDifficulty.NotSet -> "Difficulty is not set"
@@ -468,7 +495,7 @@ class CreateTabViewModel(
             }
             if (songDetails == null) {
                 Log.e(TAG, "Couldn't find song $selectedSongId for tab creation")
-                form.update { it.copy(songName = "Error: $selectedSongId not found.", artistName = "") }
+                form.update { it.copy(songName = "", artistName = "") }
             } else {
                 form.update { it.copy(songName = songDetails.song_name, artistName = songDetails.artist_name) }
             }
@@ -478,6 +505,6 @@ class CreateTabViewModel(
     companion object {
         private const val MAX_DESCRIPTION_LENGTH = 10000
         private const val MAX_SUMMARY_LENGTH = 500
-        private val CAPO_RANGE = 0..30
+        val CAPO_RANGE = 0..30
     }
 }
