@@ -88,6 +88,12 @@ class HomeViewModel
     }
 
     /**
+     * The sync IDs of the playlists the signed in account shares with a link
+     */
+    override val sharedPlaylistSyncIds: LiveData<Set<String>> =
+        playlistRepository.sharedSyncIds.asLiveData()
+
+    /**
      * The user's selected app-wide theme. Defaults to System, but can be forced to light or dark
      */
     override val selectedAppTheme: LiveData<ThemeSelection> = settings.observe { it.appTheme }.asLiveData()

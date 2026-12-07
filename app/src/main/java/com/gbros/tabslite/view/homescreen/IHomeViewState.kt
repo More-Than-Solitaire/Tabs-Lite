@@ -25,6 +25,11 @@ interface IHomeViewState {
     val playlists: LiveData<List<Playlist>>
 
     /**
+     * The sync IDs of the playlists the signed in account shares with a link
+     */
+    val sharedPlaylistSyncIds: LiveData<Set<String>>
+
+    /**
      * The selected sort option for playlists
      */
     val playlistsSortBy: LiveData<PlaylistsSortBy>

@@ -26,8 +26,15 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.card.InfoCard
 
 @Composable
-fun PlaylistList(modifier: Modifier = Modifier, livePlaylists: LiveData<List<Playlist>>, navigateToPlaylistById: (Int) -> Unit, verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(4.dp)){
+fun PlaylistList(
+    modifier: Modifier = Modifier,
+    livePlaylists: LiveData<List<Playlist>>,
+    sharedSyncIds: LiveData<Set<String>>,
+    navigateToPlaylistById: (Int) -> Unit,
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(4.dp),
+) {
     val playlists by livePlaylists.observeAsState(listOf())
+    val shared by sharedSyncIds.observeAsState(setOf())
 
     if (playlists.isEmpty()) {
         // no playlists
@@ -52,7 +59,7 @@ fun PlaylistList(modifier: Modifier = Modifier, livePlaylists: LiveData<List<Pla
                 )))
             }
             items(playlists) { playlist ->
-                PlaylistListItem(playlist = playlist) {
+                PlaylistListItem(playlist = playlist, isShared = playlist.syncId in shared) {
                     navigateToPlaylistById(playlist.playlistId)
                 }
             }
@@ -72,6 +79,6 @@ private fun PlaylistListPreview() {
     val list = MutableLiveData(listOf(playlistForTest, playlistForTest, playlistForTest ,playlistForTest, playlistForTest))
 
     AppTheme {
-        PlaylistList(livePlaylists = list, navigateToPlaylistById = {})
+        PlaylistList(livePlaylists = list, sharedSyncIds = MutableLiveData(setOf(playlistForTest.syncId)), navigateToPlaylistById = {})
     }
 }
