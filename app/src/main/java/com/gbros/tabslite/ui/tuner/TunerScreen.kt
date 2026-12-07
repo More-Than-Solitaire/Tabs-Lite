@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.tuner
+package com.gbros.tabslite.ui.tuner
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -51,7 +51,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,14 +74,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.core.content.ContextCompat
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import kotlinx.serialization.Serializable
 import com.gbros.tabslite.R
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.TunerReading
@@ -94,15 +93,18 @@ import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
-import com.gbros.tabslite.viewmodel.TunerViewModel
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private const val TUNER_ROUTE = "tuner"
+/**
+ * The instrument tuner
+ */
+@Serializable
+data object TunerRoute
 
 fun NavController.navigateToTuner() {
-    navigate(TUNER_ROUTE)
+    navigate(TunerRoute)
 }
 
 /**
@@ -123,13 +125,12 @@ fun NavGraphBuilder.tunerScreen(
     onNavigateBack: () -> Unit,
     onNavigateToAccount: () -> Unit,
 ) {
-    composable(TUNER_ROUTE) {
+    composable<TunerRoute> {
         val context = LocalContext.current
         val app = context.appContainer
         val audioInput = remember { AudioInput(context) }
-        val viewModel: TunerViewModel = hiltViewModel<TunerViewModel, TunerViewModel.TunerViewModelFactory> { factory ->
-            factory.create(dataAccess = app.dataAccess, account = app.account, audioInput = audioInput)
-        }
+        val viewModel = viewModel { TunerViewModel(app.settings, app.account, audioInput) }
+        val state by viewModel.state.collectAsStateWithLifecycle()
 
         var permission by rememberSaveable { mutableStateOf(if (context.hasMicrophonePermission()) MicrophonePermission.Granted else MicrophonePermission.NotRequested) }
         val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -156,7 +157,7 @@ fun NavGraphBuilder.tunerScreen(
         KeepScreenOn()
 
         TunerScreen(
-            viewState = viewModel,
+            state = state,
             permission = permission,
             onNavigateBack = onNavigateBack,
             onNavigateToAccount = onNavigateToAccount,
@@ -186,7 +187,7 @@ fun NavGraphBuilder.tunerScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TunerScreen(
-    viewState: ITunerViewState,
+    state: TunerUiState,
     permission: MicrophonePermission,
     onNavigateBack: () -> Unit,
     onNavigateToAccount: () -> Unit,
@@ -201,18 +202,18 @@ fun TunerScreen(
     onA4Change: (Double) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
 ) {
-    val reading by viewState.reading.observeAsState(null)
-    val trail by viewState.trail.observeAsState(emptyList())
-    val tuning by viewState.tuning.observeAsState(TuningPresets.GUITAR_STANDARD)
-    val customTunings by viewState.customTunings.observeAsState(emptyList())
-    val mode by viewState.mode.observeAsState(TunerMode.Auto)
-    val selectedString by viewState.selectedString.observeAsState(0)
-    val tunedStrings by viewState.tunedStrings.observeAsState(emptySet())
-    val a4Hz by viewState.a4Hz.observeAsState(Note.DEFAULT_A4_HZ)
-    val hapticsEnabled by viewState.hapticsEnabled.observeAsState(true)
-    val useFlats by viewState.useFlats.observeAsState(false)
-    val isPlus by viewState.isPlus.observeAsState(false)
-    val microphoneError by viewState.microphoneError.observeAsState(false)
+    val reading = state.reading
+    val trail = state.trail
+    val tuning = state.tuning
+    val customTunings = state.customTunings
+    val mode = state.mode
+    val selectedString = state.selectedString
+    val tunedStrings = state.tunedStrings
+    val a4Hz = state.a4Hz
+    val hapticsEnabled = state.hapticsEnabled
+    val useFlats = state.useFlats
+    val isPlus = state.isPlus
+    val microphoneError = state.microphoneError
 
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -499,27 +500,19 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 //#region previews
 
-private class TunerViewStateForTest(
-    override val reading: LiveData<TunerReading?> = MutableLiveData(TunerReading(110.3, 45, 4.2, 1, inTune = false)),
-    override val trail: LiveData<List<Float?>> = MutableLiveData(List(140) { i -> 30f * kotlin.math.sin(i / 10f) * (1f - i / 140f) + 4f }),
-    override val tuning: LiveData<Tuning> = MutableLiveData(TuningPresets.GUITAR_STANDARD),
-    override val customTunings: LiveData<List<Tuning>> = MutableLiveData(emptyList()),
-    override val mode: LiveData<TunerMode> = MutableLiveData(TunerMode.Auto),
-    override val selectedString: LiveData<Int> = MutableLiveData(0),
-    override val tunedStrings: LiveData<Set<Int>> = MutableLiveData(setOf(0)),
-    override val a4Hz: LiveData<Double> = MutableLiveData(440.0),
-    override val hapticsEnabled: LiveData<Boolean> = MutableLiveData(true),
-    override val useFlats: LiveData<Boolean> = MutableLiveData(false),
-    override val isPlus: LiveData<Boolean> = MutableLiveData(false),
-    override val microphoneError: LiveData<Boolean> = MutableLiveData(false),
-) : ITunerViewState
+private fun tunerStateForPreview() = TunerUiState(
+    reading = TunerReading(110.3, 45, 4.2, 1, inTune = false),
+    trail = List(140) { i -> 30f * kotlin.math.sin(i / 10f) * (1f - i / 140f) + 4f },
+    tunedStrings = setOf(0),
+    a4Hz = 440.0,
+)
 
 @Composable
 private fun TunerScreenForPreview(permission: MicrophonePermission) {
     AppTheme {
         Surface {
             TunerScreen(
-                viewState = TunerViewStateForTest(),
+                state = tunerStateForPreview(),
                 permission = permission,
                 onNavigateBack = {},
                 onNavigateToAccount = {},

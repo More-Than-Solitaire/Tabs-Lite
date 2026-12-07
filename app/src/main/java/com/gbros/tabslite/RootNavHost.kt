@@ -40,8 +40,8 @@ import com.gbros.tabslite.view.tabview.swapToTab
 import com.gbros.tabslite.view.tabview.tabScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import com.gbros.tabslite.view.tuner.navigateToTuner
-import com.gbros.tabslite.view.tuner.tunerScreen
+import com.gbros.tabslite.ui.tuner.navigateToTuner
+import com.gbros.tabslite.ui.tuner.tunerScreen
 
 /**
  * This nav graph is a collection of all pages in the app, and has the responsibility of passing nav

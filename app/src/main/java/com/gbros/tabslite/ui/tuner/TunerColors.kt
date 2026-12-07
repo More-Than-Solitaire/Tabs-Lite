@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.tuner
+package com.gbros.tabslite.ui.tuner
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable

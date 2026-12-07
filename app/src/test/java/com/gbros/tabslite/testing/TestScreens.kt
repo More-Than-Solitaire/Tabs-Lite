@@ -6,6 +6,9 @@ import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tuner.Tuning
+import com.gbros.tabslite.ui.tuner.TunerUiState
+import com.gbros.tabslite.ui.tuner.TunerViewModel
 import androidx.compose.ui.text.input.TextFieldValue
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.ui.create.CreateSongUiState
@@ -281,6 +284,24 @@ class TestCreateTabScreen internal constructor(
      * Type [text] into the text editor, replacing what's there
      */
     fun typeContent(text: String) = viewModel.contentUpdated(TextFieldValue(text))
+}
+
+/**
+ * The instrument tuner, not listening (tests have no microphone)
+ */
+class TestTunerScreen internal constructor(
+    private val viewModel: TunerViewModel,
+) : OpenScreen() {
+
+    val state: StateFlow<TunerUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    fun chooseTuning(tuning: Tuning) = viewModel.selectTuning(tuning)
+
+    fun tapString(index: Int) = viewModel.selectString(index)
+
+    fun setA4(hz: Double) = viewModel.setA4(hz)
 }
 
 /**

@@ -18,6 +18,8 @@ import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.audio.AudioInput
+import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
@@ -210,6 +212,15 @@ class TestApp : TestRule {
     fun newCreateTab(songId: String, startingTabId: String? = null): TestCreateTabScreen {
         val viewModel = keep(CreateTabViewModel(songId, startingTabId, tabs, playlists, SettingsRepository(dataAccess)))
         return TestCreateTabScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Open the tuner
+     */
+    fun newTuner(): TestTunerScreen {
+        val audioInput = AudioInput(ApplicationProvider.getApplicationContext())
+        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, audioInput))
+        return TestTunerScreen(viewModel).also(::open)
     }
 
     /**
