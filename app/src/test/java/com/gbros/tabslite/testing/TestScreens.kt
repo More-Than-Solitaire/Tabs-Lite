@@ -4,12 +4,15 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.view.homescreen.IHomeViewState
+import com.gbros.tabslite.view.playlists.IPlaylistViewState
 import com.gbros.tabslite.view.searchresultsonglist.ISearchViewState
 import com.gbros.tabslite.view.songlist.ISongListViewState
 import com.gbros.tabslite.view.songlist.SortBy
 import com.gbros.tabslite.view.tabview.ITabViewState
 import com.gbros.tabslite.viewmodel.HomeViewModel
+import com.gbros.tabslite.viewmodel.PlaylistViewModel
 import com.gbros.tabslite.viewmodel.SearchViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
 
@@ -79,6 +82,31 @@ class TestHomeScreen internal constructor(
      * Change how the Favorites list is sorted
      */
     fun sortFavorites(sortBy: SortBy) = viewModel.favoriteSongListViewModel.onSortSelectionChange(sortBy)
+
+    /**
+     * Create a new, empty playlist from the Playlists tab
+     */
+    fun createPlaylist(title: String, description: String = "") = viewModel.createPlaylist(title, description)
+}
+
+/**
+ * A playlist. Its view state is [IPlaylistViewState].
+ */
+class TestPlaylistScreen internal constructor(
+    private val viewModel: PlaylistViewModel,
+) : OpenScreen(), IPlaylistViewState by viewModel {
+
+    override val viewStates: List<Pair<Any, Class<*>>> = listOf(viewModel to IPlaylistViewState::class.java)
+
+    /**
+     * Drag the song at [fromIndex] to [toIndex]
+     */
+    fun drag(fromIndex: Int, toIndex: Int) = viewModel.reorderPlaylistEntry(fromIndex, toIndex)
+
+    /**
+     * Remove the song at [index] from the playlist
+     */
+    fun remove(index: Int) = viewModel.entryRemoved(songs.value!![index].entry)
 }
 
 /**
@@ -124,4 +152,12 @@ class TestTabScreen internal constructor(
      * Transpose the tab up a half step
      */
     fun transposeUp() = viewModel.onTransposeUpClick()
+
+    /**
+     * Add this tab to [playlist] with the Add to playlist dialog
+     */
+    fun addToPlaylist(playlist: Playlist) {
+        viewModel.onAddPlaylistDialogPlaylistSelected(playlist)
+        viewModel.onAddToPlaylist()
+    }
 }

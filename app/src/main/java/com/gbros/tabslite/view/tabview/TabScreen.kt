@@ -58,9 +58,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
-import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
@@ -118,7 +117,7 @@ fun NavGraphBuilder.tabScreen(
         deepLinks = listOf(navDeepLink { uriPattern = TabLink.LINK_PATTERN })
     ) { navBackStackEntry ->
         val id = navBackStackEntry.arguments!!.getString(TAB_NAV_ARG)?.let(TabLink::normalizeTabId)
-        val db = AppDatabase.getInstance(LocalContext.current)
+        val app = LocalContext.current.appContainer
 
         // default the font size to whatever the user default font size is.  This respects system font settings.
         val defaultFontSize = MaterialTheme.typography.bodyLarge.fontSize
@@ -134,8 +133,10 @@ fun NavGraphBuilder.tabScreen(
         val viewModel: TabViewModel = hiltViewModel<TabViewModel, TabViewModel.TabViewModelFactory> { factory -> factory.create(
             tabId = id,
             defaultFontSize = defaultFontSizeInSp,
-            dataAccess = db.dataAccess(),
-            backend = BackendConnection,
+            dataAccess = app.dataAccess,
+            tabs = app.tabs,
+            playlists = app.playlists,
+            account = app.account,
             urlHandler = urlHandler,
             navigateToPlaylistEntryById = { /* ignore playlist navigation because we're not in a playlist */ }
         )}
@@ -198,7 +199,7 @@ fun NavGraphBuilder.playlistEntryScreen(
         arguments = listOf(navArgument(PLAYLIST_ENTRY_NAV_ARG) { type = NavType.IntType } )
     ) { navBackStackEntry ->
         val id = navBackStackEntry.arguments!!.getInt(PLAYLIST_ENTRY_NAV_ARG)
-        val db = AppDatabase.getInstance(LocalContext.current)
+        val app = LocalContext.current.appContainer
 
         // default the font size to whatever the user default font size is.  This respects system font settings.
         val defaultFontSize = MaterialTheme.typography.bodyLarge.fontSize
@@ -214,8 +215,10 @@ fun NavGraphBuilder.playlistEntryScreen(
         val viewModel: TabViewModel = hiltViewModel<TabViewModel, TabViewModel.TabViewModelFactory> { factory -> factory.create(
             entryId = id,
             defaultFontSize = defaultFontSizeInSp,
-            dataAccess = db.dataAccess(),
-            backend = BackendConnection,
+            dataAccess = app.dataAccess,
+            tabs = app.tabs,
+            playlists = app.playlists,
+            account = app.account,
             urlHandler = urlHandler,
             navigateToPlaylistEntryById = { entryId ->
                 // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),

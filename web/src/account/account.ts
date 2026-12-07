@@ -4,7 +4,7 @@ import { doc, getDoc, Timestamp } from 'firebase/firestore/lite';
 import { app, db, useEmulators } from '../firebase';
 
 /**
- * Tabs Lite accounts on the web, mirroring the app's AccountManager: Firebase sign-in (Google or an
+ * Tabs Lite accounts on the web, mirroring the app's AccountRepository: Firebase sign-in (Google or an
  * emailed link), the account's Plus entitlement (`entitlements/{uid}`, written only by the backend)
  * and account deletion. Firebase Auth is loaded on demand so pages don't pay for it until someone
  * has signed in on this browser.

@@ -44,10 +44,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -95,8 +94,8 @@ fun NavGraphBuilder.searchByTitleScreen(
             // dangling. Use the query as-is in that case.
             rawQuery
         }
-        val db = AppDatabase.getInstance(LocalContext.current)
-        val viewModel: SearchViewModel = hiltViewModel<SearchViewModel, SearchViewModel.SearchViewModelFactory> { factory -> factory.create(query, null, false, db.dataAccess(), BackendConnection) }
+        val app = LocalContext.current.appContainer
+        val viewModel: SearchViewModel = hiltViewModel<SearchViewModel, SearchViewModel.SearchViewModelFactory> { factory -> factory.create(query, null, false, app.tabs) }
         SearchScreen(
             viewState = viewModel,
             tabSearchBarViewState = viewModel.tabSearchBarViewModel,
@@ -142,8 +141,8 @@ fun NavGraphBuilder.listSongsByArtistIdScreen(
         arguments = listOf(navArgument(ARTIST_SONG_LIST_NAV_ARG) { type = NavType.StringType } )
     ) { navBackStackEntry ->
         val artistId = navBackStackEntry.arguments!!.getString(ARTIST_SONG_LIST_NAV_ARG)
-        val db = AppDatabase.getInstance(LocalContext.current)
-        val viewModel: SearchViewModel = hiltViewModel<SearchViewModel, SearchViewModel.SearchViewModelFactory> { factory -> factory.create("", artistId, false, db.dataAccess(), BackendConnection) }
+        val app = LocalContext.current.appContainer
+        val viewModel: SearchViewModel = hiltViewModel<SearchViewModel, SearchViewModel.SearchViewModelFactory> { factory -> factory.create("", artistId, false, app.tabs) }
         SearchScreen(
             viewState = viewModel,
             tabSearchBarViewState = viewModel.tabSearchBarViewModel,
@@ -186,8 +185,8 @@ fun NavGraphBuilder.selectSongByTitleScreen(
         route = SONG_SELECTION_ROUTE_TEMPLATE.format("{$SONG_SELECTION_NAV_ARG}")
     ) { navBackStackEntry ->
         val query = navBackStackEntry.arguments!!.getString(SONG_SELECTION_NAV_ARG, "")
-        val db = AppDatabase.getInstance(LocalContext.current)
-        val viewModel: SearchViewModel = hiltViewModel<SearchViewModel, SearchViewModel.SearchViewModelFactory> { factory -> factory.create(query, null, true, db.dataAccess(), BackendConnection) }
+        val app = LocalContext.current.appContainer
+        val viewModel: SearchViewModel = hiltViewModel<SearchViewModel, SearchViewModel.SearchViewModelFactory> { factory -> factory.create(query, null, true, app.tabs) }
         SearchScreen(
             viewState = viewModel,
             tabSearchBarViewState = viewModel.tabSearchBarViewModel,
