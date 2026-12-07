@@ -26,11 +26,37 @@ describe('transposeTablature', () => {
     expect(transpose(['[tab]e|--9-|', 'B|--8-|[/tab]'], 2)).toEqual(['[tab]e|--11-|', 'B|--10-|[/tab]']);
   });
 
-  it('does not treat string names followed by spaces as frets', () => {
-    expect(transpose(['G     3-5-5-4-3-3', 'B     7-9-9-8-7-7'], 2)).toEqual([
-      'G     5-7--7--6--5-5',
-      'B     9-11-11-10-9-9',
-    ]);
+  // renames chords one half step up, with sharps, like transposeChord
+  const upOne: Record<string, string> = { G: 'G#', B: 'C', C: 'C#', Cm: 'C#m', Am: 'A#m' };
+  const chart = (lines: string[], halfSteps: number, rename: (chord: string) => string) =>
+    transposeTablature(lines.join('\n'), halfSteps, rename).split('\n');
+
+  it('transposes chord chart rows as chord shapes and renames them', () => {
+    // Radiohead, Creep: each row is its own chord shape, renamed to match the song's chords
+    expect(
+      chart(['G       3-5-5-4-3-3', 'B       7-9-9-8-7-7', 'C       8-10-10-9-8-8', 'Cm      8-10-10-8-8-8'], 1, (c) => upOne[c]),
+    ).toEqual(['G#      4-6-6-5-4-4', 'C       8-10-10-9-8-8', 'C#      9-11-11-10-9-9', 'C#m     9-11-11-9-9-9']);
+  });
+
+  it('moves chord chart rows an octave lower when their frets allow it', () => {
+    expect(chart(['A  5-7-7-6-5-5'], 10, () => 'G')).toEqual(['G  3-5-5-4-3-3']);
+    // an open string can't go lower, so this shape goes up
+    expect(chart(['A  x-0-2-2-1-0'], 10, () => 'G')).toEqual(['G  x-10-12-12-11-10']);
+  });
+
+  it('keeps chord chart rows written one character per string in that form', () => {
+    expect(chart(['[tab]Am  x02210[/tab]'], 1, (c) => upOne[c])).toEqual(['[tab]A#m x13321[/tab]']);
+    // until a fret reaches 10
+    expect(chart(['D   xx0232'], 8, () => 'Bb')).toEqual(['Bb  x-x-8-10-11-10']);
+  });
+
+  it('leaves chord tags in chord chart rows for the chord transposer', () => {
+    // the space after the tag is measured with the name it'll get, so the frets stay where they were
+    expect(chart(['{ch:G}  3-5-5-4-3-3'], 1, () => 'G#')).toEqual(['{ch:G} 4-6-6-5-4-4']);
+  });
+
+  it('treats a row that looks like a chord shape next to tablature as a string', () => {
+    expect(chart(['e|--3--|', 'B 1-3-1-3-1-3'], 2, () => 'renamed')).toEqual(['e|--5--|', 'B 3-5-3-5-3-5']);
   });
 
   it('goes an octave lower for large shifts when the frets allow it', () => {

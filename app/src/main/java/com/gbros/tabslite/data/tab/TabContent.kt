@@ -181,10 +181,11 @@ class TabContent(content: String) {
 
         /**
          * Transpose [content] by [halfSteps]: its chords, and the fret numbers in its tablature.
-         * Chords are written with flats if [useFlats], otherwise with sharps.
+         * Chords (including the names in chord charts) are written with flats if [useFlats], otherwise with
+         * sharps.
          */
         fun transpose(content: String, halfSteps: Int, useFlats: Boolean): String =
-            CHORD_TAG.replace(TablatureTranspose.transpose(content, halfSteps)) {
+            CHORD_TAG.replace(TablatureTranspose.transpose(content, halfSteps) { Chord.transposeChord(it, halfSteps, useFlats) }) {
                 "{ch:" + Chord.transposeChord(it.groupValues[1], halfSteps, useFlats) + "}"
             }
 
