@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -21,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -35,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -67,7 +70,8 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit) {
         AdvancedSettingsScreen(
             state = state,
             onNavigateBack = onNavigateBack,
-            onAutoscrollButtonOpacityChange = viewModel::setAutoscrollButtonOpacity
+            onAutoscrollButtonOpacityChange = viewModel::setAutoscrollButtonOpacity,
+            onAutoscrollHideSystemBarsChange = viewModel::setAutoscrollHideSystemBars,
         )
     }
 }
@@ -81,6 +85,7 @@ fun AdvancedSettingsScreen(
     state: AdvancedSettingsUiState,
     onNavigateBack: () -> Unit,
     onAutoscrollButtonOpacityChange: (Float) -> Unit,
+    onAutoscrollHideSystemBarsChange: (Boolean) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -102,7 +107,36 @@ fun AdvancedSettingsScreen(
                 opacity = state.autoscrollButtonOpacity,
                 onOpacityChange = onAutoscrollButtonOpacityChange
             )
+            AutoscrollHideSystemBarsSetting(
+                hide = state.autoscrollHideSystemBars,
+                onHideChange = onAutoscrollHideSystemBarsChange,
+                modifier = Modifier.padding(top = 24.dp)
+            )
         }
+    }
+}
+
+@Composable
+private fun AutoscrollHideSystemBarsSetting(hide: Boolean, onHideChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier
+            .widthIn(max = 600.dp)
+            .fillMaxWidth()
+            .toggleable(value = hide, role = Role.Switch, onValueChange = onHideChange)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(id = R.string.autoscroll_hide_system_bars_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = stringResource(id = R.string.autoscroll_hide_system_bars_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        // the whole row toggles it, so the switch itself takes no clicks
+        Switch(checked = hide, onCheckedChange = null)
     }
 }
 
@@ -162,7 +196,8 @@ private fun AdvancedSettingsScreenPreview() {
         AdvancedSettingsScreen(
             state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f),
             onNavigateBack = {},
-            onAutoscrollButtonOpacityChange = {}
+            onAutoscrollButtonOpacityChange = {},
+            onAutoscrollHideSystemBarsChange = {},
         )
     }
 }

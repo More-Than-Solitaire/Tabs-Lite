@@ -18,6 +18,11 @@ data class AdvancedSettingsUiState(
      * How opaque the autoscroll button is while autoscroll runs, from 0 to 1
      */
     val autoscrollButtonOpacity: Float = Settings().autoscrollButtonOpacity,
+
+    /**
+     * Whether the status and navigation bars are hidden on the tab screen while autoscroll runs
+     */
+    val autoscrollHideSystemBars: Boolean = Settings().autoscrollHideSystemBars,
 )
 
 /**
@@ -25,10 +30,19 @@ data class AdvancedSettingsUiState(
  */
 class AdvancedSettingsViewModel(private val settings: SettingsRepository) : ViewModel() {
     val state: StateFlow<AdvancedSettingsUiState> = settings.settings
-        .map { AdvancedSettingsUiState(autoscrollButtonOpacity = it.autoscrollButtonOpacity) }
+        .map {
+            AdvancedSettingsUiState(
+                autoscrollButtonOpacity = it.autoscrollButtonOpacity,
+                autoscrollHideSystemBars = it.autoscrollHideSystemBars,
+            )
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState())
 
     fun setAutoscrollButtonOpacity(opacity: Float) {
         viewModelScope.launch { settings.setAutoscrollButtonOpacity(opacity) }
+    }
+
+    fun setAutoscrollHideSystemBars(hide: Boolean) {
+        viewModelScope.launch { settings.setAutoscrollHideSystemBars(hide) }
     }
 }

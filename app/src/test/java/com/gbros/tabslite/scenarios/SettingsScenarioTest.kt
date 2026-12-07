@@ -67,4 +67,30 @@ class SettingsScenarioTest {
         assertEquals(0f, advanced.state.shown().autoscrollButtonOpacity)
         assertEquals(0f, tab.state.shown().autoscroll.buttonOpacity)
     }
+
+    @Test
+    fun theSystemBarsHideOnlyWhileAutoscrollingWhenChosen() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        val advanced = newAdvancedSettings()
+        assertEquals(false, advanced.state.shown().autoscrollHideSystemBars)
+
+        // off by default: autoscrolling leaves the bars alone
+        tab.tapAutoscroll()
+        settle()
+        assertEquals(false, tab.state.shown().autoscroll.systemBarsHidden)
+        tab.tapAutoscroll()
+
+        advanced.setAutoscrollHideSystemBars(true)
+        settle()
+        assertEquals(true, advanced.state.shown().autoscrollHideSystemBars)
+        assertEquals(false, tab.state.shown().autoscroll.systemBarsHidden)
+
+        tab.tapAutoscroll()
+        settle()
+        assertEquals(true, tab.state.shown().autoscroll.systemBarsHidden)
+
+        tab.tapAutoscroll()
+        settle()
+        assertEquals(false, tab.state.shown().autoscroll.systemBarsHidden)
+    }
 }
