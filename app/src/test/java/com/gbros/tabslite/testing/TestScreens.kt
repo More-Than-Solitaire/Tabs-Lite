@@ -1,7 +1,5 @@
 package com.gbros.tabslite.testing
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.Observer
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
@@ -37,45 +35,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * A screen the test has opened. While open, it observes all of its view state, like the composable
- * does while it's visible (some state is only computed while observed, and some actions read it).
+ * A screen the test has opened. While open, it collects its state, like the composable does while
+ * it's visible (some state is only computed while collected, and some actions read it).
  */
 abstract class OpenScreen {
     /**
-     * The view state objects whose `LiveData` this screen shows, with the interface that defines it
-     */
-    protected open val viewStates: List<Pair<Any, Class<*>>> = emptyList()
-
-    /**
-     * The state this screen collects, for screens whose view model exposes a `StateFlow`
+     * The state this screen collects
      */
     protected open val stateFlows: List<StateFlow<*>> = emptyList()
 
     private val collectors = mutableListOf<Job>()
 
-    private val observed = mutableListOf<LiveData<*>>()
-    private val observer = Observer<Any?> { }
-
     internal fun startObserving(scope: CoroutineScope) {
         stateFlows.forEach { flow -> collectors.add(scope.launch { flow.collect { } }) }
-        for ((viewState, viewStateInterface) in viewStates) {
-            viewStateInterface.methods
-                .filter { it.parameterCount == 0 && LiveData::class.java.isAssignableFrom(it.returnType) }
-                .forEach { getter ->
-                    @Suppress("UNCHECKED_CAST")
-                    val liveData = getter.invoke(viewState) as LiveData<Any?>
-                    liveData.observeForever(observer)
-                    observed.add(liveData)
-                }
-        }
     }
 
     internal fun stopObserving() {
         collectors.forEach { it.cancel() }
         collectors.clear()
-        @Suppress("UNCHECKED_CAST")
-        observed.forEach { (it as LiveData<Any?>).removeObserver(observer) }
-        observed.clear()
     }
 }
 

@@ -22,8 +22,6 @@ import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.playlists.PlaylistsSortBy
 import com.gbros.tabslite.view.songlist.SortBy
 import com.gbros.tabslite.view.usermessage.UserMessage
-import com.gbros.tabslite.viewmodel.nothingImportedMessage
-import com.gbros.tabslite.viewmodel.toUserMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers

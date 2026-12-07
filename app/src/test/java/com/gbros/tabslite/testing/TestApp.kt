@@ -1,9 +1,6 @@
 package com.gbros.tabslite.testing
 
 import android.content.Context
-import androidx.arch.core.executor.testing.InstantTaskExecutorRule
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -35,7 +32,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
@@ -100,20 +96,6 @@ class TestApp : TestRule {
      */
     fun settle() {
         dispatcher.scheduler.advanceUntilIdle()
-    }
-
-    /**
-     * What this piece of view state shows once the app has settled
-     */
-    fun <T> LiveData<T>.shown(): T? {
-        val observer = Observer<T> { }
-        observeForever(observer)
-        try {
-            settle()
-            return value
-        } finally {
-            removeObserver(observer)
-        }
     }
 
     /**
@@ -265,21 +247,15 @@ class TestApp : TestRule {
 
     //#region setup and teardown
 
-    override fun apply(base: Statement, description: Description): Statement {
-        val app = object : TestRule {
-            override fun apply(base: Statement, description: Description) = object : Statement() {
-                override fun evaluate() {
-                    start()
-                    try {
-                        base.evaluate()
-                    } finally {
-                        stop()
-                    }
-                }
+    override fun apply(base: Statement, description: Description): Statement = object : Statement() {
+        override fun evaluate() {
+            start()
+            try {
+                base.evaluate()
+            } finally {
+                stop()
             }
         }
-        // LiveData updates synchronously and on "the main thread", like a running app's UI sees them
-        return RuleChain.outerRule(InstantTaskExecutorRule()).around(app).apply(base, description)
     }
 
     private fun start() {

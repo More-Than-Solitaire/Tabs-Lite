@@ -4,6 +4,11 @@ A plan for moving the Android app to a plain, readable MVVM. The aim is less cod
 concepts, not more layers. No use-case classes, no domain/data mapper layers, no splitting files
 just to follow a pattern.
 
+**Status: done.** All six steps below have landed. The sections below are kept as the record of
+why the app is shaped this way; "Where things stand" describes the app before the work started.
+Left over from the package plan: the shared components are still in `view/` rather than
+`ui/common/`.
+
 ## Where things stand
 
 The app works and has good bones: Compose, one `NavHost`, Room as the source of truth, ViewModels
@@ -250,14 +255,15 @@ and new styles coexist for a while; that's fine.
 5. **Screens, smallest first**, each in one PR: move to `ui/<feature>/`, `StateFlow` +
    `XxxUiState`, `viewModelScope`, type-safe route, delete its `I*ViewState`. Suggested order:
    SongVersion (sets the template), Playlist, SharedPlaylist, Search, Account, Create*, Home,
-   Tuner, Tab. Done so far: SongVersion, Playlist, SharedPlaylist and Search (`ui/search/`,
-   `ui/playlist/`). `TestSongVersionScreen` shows how a `StateFlow` screen is opened in tests. The
-   shared search bar keeps its query as Compose state (so the text field never lags) and its
-   suggestions in a `StateFlow`. Edits that must outlive the screen go through
-   `PlaylistRepository.edit`.
+   Tuner, Tab. **Done** (every screen is in `ui/<feature>/`). `TestSongVersionScreen` shows how a
+   `StateFlow` screen is opened in tests. The shared search bar keeps its query as Compose state
+   (so the text field never lags) and its suggestions in a `StateFlow`. Edits that must outlive
+   the screen go through `PlaylistRepository.edit`.
 6. **Clean up.** Remove Hilt (plugin, KSP, dependencies), `LiveDataExtensions.kt`, the LiveData
    libraries, `lifecycle-extensions`, and the unused `navigation-fragment`/`navigation-ui`
-   artifacts. Update the Architecture section of `CLAUDE.md`.
+   artifacts. Update the Architecture section of `CLAUDE.md`. **Done** (along with the unused
+   view-era libraries: RecyclerView, ViewPager2, ConstraintLayout, legacy-support and fragment-ktx;
+   Room still uses KSP).
 
 ## Testing as we go
 

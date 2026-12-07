@@ -2,7 +2,6 @@ package com.gbros.tabslite.data
 
 import android.content.res.Resources.NotFoundException
 import android.util.Log
-import androidx.lifecycle.asFlow
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -95,7 +94,7 @@ class PlaylistRepository(
     private fun downloadMissingTabsInBackground() {
         val currentlyFetching = Collections.synchronizedSet(mutableSetOf<String>())
 
-        dataAccess.getEmptyPlaylistTabIdsLive().asFlow()
+        dataAccess.observeEmptyPlaylistTabIds()
             .distinctUntilChanged()
             .debounce(500) // batch changes that arrive together
             .filter { it.isNotEmpty() }
