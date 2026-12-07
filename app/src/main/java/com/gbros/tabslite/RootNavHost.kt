@@ -6,11 +6,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
-import com.gbros.tabslite.view.account.ACCOUNT_ROUTE
-import com.gbros.tabslite.view.account.accountScreen
-import com.gbros.tabslite.view.account.navigateToAccount
+import com.gbros.tabslite.ui.account.AccountRoute
+import com.gbros.tabslite.ui.account.accountScreen
+import com.gbros.tabslite.ui.account.navigateToAccount
 import com.gbros.tabslite.view.createtab.createSongScreen
 import com.gbros.tabslite.view.createtab.createTabContentPrefilledScreen
 import com.gbros.tabslite.view.createtab.createTabContentScreen
@@ -63,7 +64,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     // email address to finish signing in
     val pendingEmailLink by LocalContext.current.appContainer.account.pendingEmailLink.collectAsState()
     LaunchedEffect(pendingEmailLink) {
-        if (pendingEmailLink != null && navController.currentDestination?.route != ACCOUNT_ROUTE) {
+        if (pendingEmailLink != null && navController.currentDestination?.hasRoute<AccountRoute>() != true) {
             navController.navigateToAccount()
         }
     }

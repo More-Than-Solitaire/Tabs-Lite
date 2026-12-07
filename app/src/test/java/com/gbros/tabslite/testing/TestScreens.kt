@@ -6,6 +6,8 @@ import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.ui.account.AccountUiState
+import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistUiState
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
@@ -210,6 +212,26 @@ class TestSongVersionScreen internal constructor(
      * Tap the tab for [type], showing the versions of that type
      */
     fun chooseType(type: TabType) = viewModel.onTypeSelected(type)
+}
+
+/**
+ * The Tabs Lite Pro account screen
+ */
+class TestAccountScreen internal constructor(
+    private val viewModel: AccountViewModel,
+) : OpenScreen() {
+
+    /**
+     * What the screen shows
+     */
+    val state: StateFlow<AccountUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    /**
+     * Dismiss the error card
+     */
+    fun dismissError() = viewModel.dismissError()
 }
 
 /**

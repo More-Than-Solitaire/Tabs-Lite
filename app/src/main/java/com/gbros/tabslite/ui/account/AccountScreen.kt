@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.account
+package com.gbros.tabslite.ui.account
 
 import android.app.Activity
 import android.content.Context
@@ -33,7 +33,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,9 +45,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -59,26 +57,30 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.view.card.ErrorCard
 import com.gbros.tabslite.view.card.InfoCard
-import com.gbros.tabslite.viewmodel.AccountViewModel
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.serialization.Serializable
 
-const val ACCOUNT_ROUTE = "account"
+/**
+ * The Tabs Lite Pro account screen
+ */
+@Serializable
+data object AccountRoute
+
 private const val SUPPORT_EMAIL = "support@tabslite.com"
 
 fun NavController.navigateToAccount() {
-    navigate(ACCOUNT_ROUTE)
+    navigate(AccountRoute)
 }
 
 fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
-    composable(ACCOUNT_ROUTE) {
+    composable<AccountRoute> {
         val account = LocalContext.current.appContainer.account
-        val viewModel: AccountViewModel = hiltViewModel<AccountViewModel, AccountViewModel.AccountViewModelFactory> { factory ->
-            factory.create(account = account)
-        }
+        val viewModel = viewModel { AccountViewModel(account) }
+        val state by viewModel.state.collectAsStateWithLifecycle()
         val context = LocalContext.current
         AccountScreen(
-            viewState = viewModel,
+            state = state,
             isGoogleSignInAvailable = AccountRepository.isGoogleSignInAvailable(context),
             onNavigateBack = onNavigateBack,
             onSubscribe = { context.findActivity()?.let(viewModel::subscribe) },
@@ -99,7 +101,7 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountScreen(
-    viewState: IAccountViewState,
+    state: AccountUiState,
     isGoogleSignInAvailable: Boolean,
     onNavigateBack: () -> Unit,
     onSubscribe: () -> Unit,
@@ -111,9 +113,7 @@ fun AccountScreen(
     onDeleteAccount: () -> Unit,
     onDismissError: () -> Unit
 ) {
-    val isSignedIn by viewState.isSignedIn.observeAsState(false)
-    val isBusy by viewState.isBusy.observeAsState(false)
-    val errorMessage by viewState.errorMessage.observeAsState(null)
+    val isBusy = state.isBusy
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -134,14 +134,14 @@ fun AccountScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            errorMessage?.let { message ->
+            state.errorMessage?.let { message ->
                 ErrorCard(text = stringResource(id = R.string.account_error, message))
                 TextButton(onClick = onDismissError) { Text(stringResource(id = R.string.generic_action_dismiss)) }
             }
 
-            if (isSignedIn) {
+            if (state.isSignedIn) {
                 SignedInContent(
-                    viewState = viewState,
+                    state = state,
                     isBusy = isBusy,
                     onSubscribe = onSubscribe,
                     onRetryLink = onRetryLink,
@@ -150,7 +150,7 @@ fun AccountScreen(
                 )
             } else {
                 SignedOutContent(
-                    viewState = viewState,
+                    state = state,
                     isBusy = isBusy,
                     isGoogleSignInAvailable = isGoogleSignInAvailable,
                     onSignInWithGoogle = onSignInWithGoogle,
@@ -230,17 +230,15 @@ private fun FinishEmailSignIn(isBusy: Boolean, onFinishEmailSignIn: (email: Stri
 
 @Composable
 private fun SignedOutContent(
-    viewState: IAccountViewState,
+    state: AccountUiState,
     isBusy: Boolean,
     isGoogleSignInAvailable: Boolean,
     onSignInWithGoogle: () -> Unit,
     onSendEmailLink: (email: String) -> Unit,
     onFinishEmailSignIn: (email: String) -> Unit
 ) {
-    val hasUnlinkedPurchase by viewState.hasUnlinkedPurchase.observeAsState(false)
-    val needsEmailToFinishSignIn by viewState.needsEmailToFinishSignIn.observeAsState(false)
 
-    if (needsEmailToFinishSignIn) {
+    if (state.needsEmailToFinishSignIn) {
         FinishEmailSignIn(isBusy, onFinishEmailSignIn)
         return
     }
@@ -249,20 +247,19 @@ private fun SignedOutContent(
 
     // accounts are free; subscribing happens after signing in so the purchase belongs to the account
     InfoCard(
-        text = stringResource(id = if (hasUnlinkedPurchase) R.string.plus_finish_setup else R.string.account_sign_in_prompt)
+        text = stringResource(id = if (state.hasUnlinkedPurchase) R.string.plus_finish_setup else R.string.account_sign_in_prompt)
     )
-    SignInOptions(viewState, isBusy, isGoogleSignInAvailable, onSignInWithGoogle, onSendEmailLink)
+    SignInOptions(state, isBusy, isGoogleSignInAvailable, onSignInWithGoogle, onSendEmailLink)
 }
 
 @Composable
 private fun SignInOptions(
-    viewState: IAccountViewState,
+    state: AccountUiState,
     isBusy: Boolean,
     isGoogleSignInAvailable: Boolean,
     onSignInWithGoogle: () -> Unit,
     onSendEmailLink: (email: String) -> Unit
 ) {
-    val emailLinkSentTo by viewState.emailLinkSentTo.observeAsState(null)
     var email by rememberSaveable { mutableStateOf("") }
 
     if (isGoogleSignInAvailable) {
@@ -286,28 +283,28 @@ private fun SignInOptions(
     ) {
         Text(text = stringResource(id = R.string.account_action_send_email_link))
     }
-    emailLinkSentTo?.let { sentTo ->
+    state.emailLinkSentTo?.let { sentTo ->
         InfoCard(text = stringResource(id = R.string.account_email_link_sent, sentTo))
     }
 }
 
 @Composable
 private fun SignedInContent(
-    viewState: IAccountViewState,
+    state: AccountUiState,
     isBusy: Boolean,
     onSubscribe: () -> Unit,
     onRetryLink: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit
 ) {
-    val email by viewState.signedInEmail.observeAsState(null)
-    val isPlus by viewState.isPlus.observeAsState(false)
-    val expiresAt by viewState.plusExpiresAt.observeAsState(null)
-    val hasNoEndDate by viewState.plusHasNoEndDate.observeAsState(false)
-    val hasPlaySubscription by viewState.hasPlaySubscription.observeAsState(false)
-    val price by viewState.plusPrice.observeAsState(null)
-    val hasUnlinkedPurchase by viewState.hasUnlinkedPurchase.observeAsState(false)
-    val linkState by viewState.linkState.observeAsState(AccountRepository.LinkState.Idle)
+    val email = state.signedInEmail
+    val isPlus = state.isPlus
+    val expiresAt = state.plusExpiresAt
+    val hasNoEndDate = state.plusHasNoEndDate
+    val hasPlaySubscription = state.hasPlaySubscription
+    val price = state.plusPrice
+    val hasUnlinkedPurchase = state.hasUnlinkedPurchase
+    val linkState = state.linkState
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
@@ -423,7 +420,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 private fun AccountScreenSignedOutPreview() {
     AppTheme {
         AccountScreen(
-            viewState = AccountViewStatePreview(signedIn = false),
+            state = accountStateForPreview(signedIn = false),
             isGoogleSignInAvailable = true,
             onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
             onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {}
@@ -435,7 +432,7 @@ private fun AccountScreenSignedOutPreview() {
 private fun AccountScreenSignedInPreview() {
     AppTheme {
         AccountScreen(
-            viewState = AccountViewStatePreview(signedIn = true),
+            state = accountStateForPreview(signedIn = true),
             isGoogleSignInAvailable = true,
             onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
             onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {}
@@ -443,18 +440,11 @@ private fun AccountScreenSignedInPreview() {
     }
 }
 
-private class AccountViewStatePreview(signedIn: Boolean) : IAccountViewState {
-    override val signedInEmail: LiveData<String?> = MutableLiveData(if (signedIn) "player@example.com" else null)
-    override val isSignedIn: LiveData<Boolean> = MutableLiveData(signedIn)
-    override val isPlus: LiveData<Boolean> = MutableLiveData(signedIn)
-    override val plusExpiresAt: LiveData<Date?> = MutableLiveData(Date())
-    override val plusHasNoEndDate: LiveData<Boolean> = MutableLiveData(false)
-    override val hasPlaySubscription: LiveData<Boolean> = MutableLiveData(signedIn)
-    override val plusPrice: LiveData<String?> = MutableLiveData("$7.00")
-    override val hasUnlinkedPurchase: LiveData<Boolean> = MutableLiveData(false)
-    override val linkState: LiveData<AccountRepository.LinkState> = MutableLiveData(AccountRepository.LinkState.Idle)
-    override val emailLinkSentTo: LiveData<String?> = MutableLiveData(null)
-    override val needsEmailToFinishSignIn: LiveData<Boolean> = MutableLiveData(false)
-    override val isBusy: LiveData<Boolean> = MutableLiveData(false)
-    override val errorMessage: LiveData<String?> = MutableLiveData(null)
-}
+private fun accountStateForPreview(signedIn: Boolean) = AccountUiState(
+    signedInEmail = if (signedIn) "player@example.com" else null,
+    isSignedIn = signedIn,
+    isPlus = signedIn,
+    plusExpiresAt = Date(),
+    hasPlaySubscription = signedIn,
+    plusPrice = "$7.00",
+)
