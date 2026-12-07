@@ -55,7 +55,6 @@ private const val SHARED_PLAYLIST_ROUTE = "shared-playlist/{$SHARE_ID_NAV_ARG}"
  */
 fun NavGraphBuilder.sharedPlaylistScreen(
     onNavigateToTab: (tabId: String) -> Unit,
-    onNavigateToPlus: () -> Unit,
     onSavedCopy: (playlistId: Int) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
@@ -75,7 +74,6 @@ fun NavGraphBuilder.sharedPlaylistScreen(
             onTabClick = onNavigateToTab,
             onSaveCopy = { viewModel.saveCopy(onSavedCopy) },
             onRetry = viewModel::retry,
-            onNavigateToPlus = onNavigateToPlus,
             onNavigateBack = onNavigateBack,
         )
     }
@@ -88,7 +86,6 @@ fun SharedPlaylistScreen(
     onTabClick: (tabId: String) -> Unit,
     onSaveCopy: () -> Unit,
     onRetry: () -> Unit,
-    onNavigateToPlus: () -> Unit,
     onNavigateBack: () -> Unit,
 ) {
     val state = viewState.state.observeAsState(SharedPlaylistState.Loading).value
@@ -115,15 +112,6 @@ fun SharedPlaylistScreen(
             SharedPlaylistState.Loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            SharedPlaylistState.NeedsSignIn, SharedPlaylistState.NeedsPlus -> Message(
-                text = stringResource(
-                    if (state == SharedPlaylistState.NeedsSignIn) R.string.shared_playlist_needs_sign_in else R.string.shared_playlist_needs_plus
-                ),
-                actionLabel = stringResource(
-                    if (state == SharedPlaylistState.NeedsSignIn) R.string.shared_playlist_action_sign_in else R.string.plus_action_get
-                ),
-                onAction = onNavigateToPlus,
-            )
             SharedPlaylistState.NotFound -> Message(text = stringResource(R.string.shared_playlist_not_found))
             SharedPlaylistState.Error -> Message(
                 text = stringResource(R.string.shared_playlist_load_failed),
@@ -217,13 +205,13 @@ private fun SharedPlaylistScreenPreview() {
                 SharedPlaylist.Entry("3", 0, "", ""),
             ),
         )
-        SharedPlaylistScreen(SharedPlaylistViewStateForTest(MutableLiveData(SharedPlaylistState.Loaded(playlist))), {}, {}, {}, {}, {})
+        SharedPlaylistScreen(SharedPlaylistViewStateForTest(MutableLiveData(SharedPlaylistState.Loaded(playlist))), {}, {}, {}, {})
     }
 }
 
 @Composable @Preview
-private fun SharedPlaylistScreenNeedsPlusPreview() {
+private fun SharedPlaylistScreenNotFoundPreview() {
     AppTheme {
-        SharedPlaylistScreen(SharedPlaylistViewStateForTest(MutableLiveData(SharedPlaylistState.NeedsPlus)), {}, {}, {}, {}, {})
+        SharedPlaylistScreen(SharedPlaylistViewStateForTest(MutableLiveData(SharedPlaylistState.NotFound)), {}, {}, {}, {})
     }
 }

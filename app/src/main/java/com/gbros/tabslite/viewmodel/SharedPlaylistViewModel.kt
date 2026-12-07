@@ -8,7 +8,6 @@ import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.utilities.AccountManager
 import com.gbros.tabslite.utilities.PlaylistShareManager
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.sharedplaylist.ISharedPlaylistViewState
@@ -20,9 +19,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
@@ -47,17 +43,12 @@ class SharedPlaylistViewModel
 
     //#region view state
 
+    /** Anyone with the link can open a shared playlist, signed in or not */
     override val state: LiveData<SharedPlaylistState> =
-        combine(AccountManager.currentUser.map { it?.uid }.distinctUntilChanged(), AccountManager.isPlus, reloads) { uid, plus, _ -> uid to plus }
-            .transformLatest { (uid, plus) ->
-                when {
-                    uid == null -> emit(SharedPlaylistState.NeedsSignIn)
-                    !plus -> emit(SharedPlaylistState.NeedsPlus)
-                    else -> {
-                        emit(SharedPlaylistState.Loading)
-                        emit(load())
-                    }
-                }
+        reloads
+            .transformLatest {
+                emit(SharedPlaylistState.Loading)
+                emit(load())
             }
             .asLiveData()
 

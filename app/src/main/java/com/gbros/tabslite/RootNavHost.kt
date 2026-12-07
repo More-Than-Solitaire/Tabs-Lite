@@ -85,7 +85,6 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
         sharedPlaylistScreen(
             onNavigateToTab = navController::navigateToTab,
-            onNavigateToPlus = navController::navigateToAccount,
             onSavedCopy = { playlistId ->
                 // replace the shared playlist with the saved copy, so Back doesn't return to it
                 navController.popBackStack()

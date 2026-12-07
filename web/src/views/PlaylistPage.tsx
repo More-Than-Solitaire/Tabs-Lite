@@ -248,7 +248,7 @@ function ShareButton({ playlistId, title }: { playlistId: string; title: string 
         <Modal title="Shared playlist" onClose={() => setOpen(false)}>
           {link ? (
             <>
-              <p>Anyone with this link and Tabs Lite Plus can view this playlist and save a copy. The link shows your latest changes.</p>
+              <p>Anyone with this link can view this playlist and save a copy. The link shows your latest changes.</p>
               <p>
                 <input class="share-link" type="text" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Link" />
               </p>
