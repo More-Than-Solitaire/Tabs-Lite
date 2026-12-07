@@ -2,9 +2,7 @@ package com.gbros.tabslite.data
 
 import android.content.res.Resources.NotFoundException
 import android.util.Log
-import androidx.lifecycle.LiveData
 import androidx.lifecycle.asFlow
-import androidx.lifecycle.map
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -129,13 +127,21 @@ class PlaylistRepository(
 
     //#endregion
 
+    /**
+     * Make a change in the app's scope rather than the screen's, so it's saved even if the screen
+     * closes right away (deleting a playlist goes back; leaving saves an edited title)
+     */
+    fun edit(change: suspend PlaylistRepository.() -> Unit) {
+        scope.launch { change() }
+    }
+
     //#region playlists
 
     /**
      * A playlist's tabs in order. If its links are broken, it's shown in the best order that can be
      * recovered and relinked in that order.
      */
-    fun observePlaylistTabs(playlistId: Int): LiveData<List<PlaylistTab>> = dataAccess.getPlaylistTabs(playlistId).map { unsorted ->
+    fun observePlaylistTabs(playlistId: Int): Flow<List<PlaylistTab>> = dataAccess.getPlaylistTabs(playlistId).map { unsorted ->
         try {
             PlaylistEntry.sortLinkedList(unsorted) { it.entry }
         } catch (ex: BrokenLinkedListException) {
@@ -150,7 +156,7 @@ class PlaylistRepository(
     /**
      * A playlist, or null once it's deleted
      */
-    fun observePlaylist(playlistId: Int): LiveData<Playlist?> = dataAccess.getLivePlaylist(playlistId)
+    fun observePlaylist(playlistId: Int): Flow<Playlist?> = dataAccess.observePlaylist(playlistId)
 
     /**
      * Create an empty playlist
@@ -322,7 +328,7 @@ class PlaylistRepository(
      * The link a playlist is shared at, or null if it isn't shared
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeShareLink(playlistId: Int): Flow<String?> = dataAccess.getLivePlaylist(playlistId).asFlow()
+    fun observeShareLink(playlistId: Int): Flow<String?> = dataAccess.observePlaylist(playlistId)
         .map { playlist -> playlist?.syncId }
         .distinctUntilChanged()
         .flatMapLatest { syncId -> if (syncId == null) flowOf(null) else sharing.shareIdFor(syncId) }

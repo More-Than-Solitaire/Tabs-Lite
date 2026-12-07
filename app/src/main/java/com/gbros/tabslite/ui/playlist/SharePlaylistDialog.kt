@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.playlists
+package com.gbros.tabslite.ui.playlist
 
 import android.content.Context
 import android.content.Intent

@@ -451,7 +451,7 @@ class TabViewModel
     override val isPlaylistEntry: LiveData<Boolean> = playlistTab.map { pt -> pt != null && pt.entry.playlistId > 0 }
 
     override val playlistTitle: LiveData<String> = playlistTab.map { pt -> pt?.entry?.playlistId }.distinctUntilChanged().switchMap { playlistId ->
-        if (playlistId == null) MutableLiveData("") else dataAccess.getLivePlaylist(playlistId).map { playlist -> playlist?.title ?: "" }
+        if (playlistId == null) MutableLiveData("") else dataAccess.observePlaylist(playlistId).asLiveData().map { playlist -> playlist?.title ?: "" }
     }
 
     override val playlistNextSongButtonEnabled = playlistTab.map { pt -> pt?.entry?.nextEntryId != null }

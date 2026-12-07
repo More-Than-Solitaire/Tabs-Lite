@@ -18,7 +18,7 @@ import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.viewmodel.HomeViewModel
-import com.gbros.tabslite.viewmodel.PlaylistViewModel
+import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.viewmodel.SearchViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.Dispatchers
@@ -154,7 +154,7 @@ class TestApp : TestRule {
      * Open a playlist, as from the Playlists tab
      */
     fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
-        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account, ioDispatcher = dispatcher))
+        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account))
         return TestPlaylistScreen(viewModel).also(::open)
     }
 

@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.playlists
+package com.gbros.tabslite.ui.playlist
 
 import android.util.Log
 import androidx.compose.foundation.interaction.MutableInteractionSource

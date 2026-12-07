@@ -26,7 +26,7 @@ class PlaylistsTest {
         return playlist.playlistId
     }
 
-    private fun TestApp.songsIn(playlistId: Int) = newPlaylistScreen(playlistId).songs.shown()?.map { it.tab.songName }
+    private fun TestApp.songsIn(playlistId: Int) = newPlaylistScreen(playlistId).state.shown().songs.map { it.tab.songName }
 
     @Test
     fun songsStayInTheOrderTheyWereAdded() = app.scenario {
@@ -40,14 +40,14 @@ class PlaylistsTest {
         val gig = playlistOf("Gig", "Creep", "Hallelujah", "Wonderwall")
 
         newPlaylistScreen(gig).apply {
-            songs.shown()
+            state.shown()
             drag(fromIndex = 0, toIndex = 2)
         }
         settle()
         assertEquals(listOf("Hallelujah", "Wonderwall", "Creep"), songsIn(gig))
 
         newPlaylistScreen(gig).apply {
-            songs.shown()
+            state.shown()
             drag(fromIndex = 2, toIndex = 1)
         }
         settle()
@@ -59,7 +59,7 @@ class PlaylistsTest {
         val gig = playlistOf("Gig", "Creep", "Hallelujah", "Wonderwall")
 
         newPlaylistScreen(gig).apply {
-            songs.shown()
+            state.shown()
             remove(1)
         }
         settle()
@@ -70,5 +70,27 @@ class PlaylistsTest {
         newTabScreen(yesterday.tabId).addToPlaylist(newHome().playlists.shown()!!.single())
         settle()
         assertEquals(listOf("Creep", "Wonderwall", "Yesterday"), songsIn(gig))
+    }
+
+    @Test
+    fun renamingAPlaylistShowsTheNewTitleEverywhere() = app.scenario {
+        val gig = playlistOf("Gig", "Creep")
+
+        newPlaylistScreen(gig).rename("Friday gig")
+        settle()
+
+        assertEquals("Friday gig", newPlaylistScreen(gig).state.shown().title)
+        assertEquals(listOf("Friday gig"), newHome().playlists.shown()?.map { it.title })
+    }
+
+    @Test
+    fun aDeletedPlaylistIsGone() = app.scenario {
+        val gig = playlistOf("Gig", "Creep")
+        playlistOf("Practice", "Hallelujah")
+
+        newPlaylistScreen(gig).delete()
+        settle()
+
+        assertEquals(listOf("Practice"), newHome().playlists.shown()?.map { it.title })
     }
 }
