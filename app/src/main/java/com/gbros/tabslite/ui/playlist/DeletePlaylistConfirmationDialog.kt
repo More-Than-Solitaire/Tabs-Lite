@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.playlists
+package com.gbros.tabslite.ui.playlist
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import com.gbros.tabslite.view.playlists.RemovePlaylistEntryConfirmationDialog
 import com.gbros.tabslite.ui.theme.AppTheme
 
 @Composable

@@ -15,10 +15,12 @@ import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.viewmodel.HomeViewModel
-import com.gbros.tabslite.viewmodel.PlaylistViewModel
+import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.viewmodel.SearchViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.Dispatchers
@@ -154,7 +156,15 @@ class TestApp : TestRule {
      */
     fun newSearch(query: String): TestSearchScreen {
         val viewModel = keep(
-            SearchViewModel(query = query, artistId = null, allowPending = false, tabs = tabs, ioDispatcher = dispatcher)
+            SearchViewModel(
+                query = query,
+                artistId = null,
+                allowPending = false,
+                letUserChooseTypes = true,
+                tabs = tabs,
+                settings = SettingsRepository(dataAccess),
+                ioDispatcher = dispatcher,
+            )
         )
         return TestSearchScreen(viewModel).also(::open)
     }
@@ -163,15 +173,16 @@ class TestApp : TestRule {
      * Open a playlist, as from the Playlists tab
      */
     fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
-        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account, ioDispatcher = dispatcher))
+        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account))
         return TestPlaylistScreen(viewModel).also(::open)
     }
 
     /**
-     * Open the versions of the song with [songId], as from search results
+     * Open the versions of the song with [songId], as from search results, showing the versions of
+     * [type] first if it has any
      */
-    fun newSongVersions(songId: String): TestSongVersionScreen {
-        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs))
+    fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
+        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, initialType = type))
         return TestSongVersionScreen(viewModel).also(::open)
     }
 

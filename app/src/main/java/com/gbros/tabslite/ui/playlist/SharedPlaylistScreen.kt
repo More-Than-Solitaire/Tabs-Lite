@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.sharedplaylist
+package com.gbros.tabslite.ui.playlist
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -23,7 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,46 +31,41 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavType
 import androidx.navigation.compose.composable
-import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import androidx.navigation.toRoute
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.card.ErrorCard
 import com.gbros.tabslite.view.card.InfoCard
-import com.gbros.tabslite.viewmodel.SharedPlaylistViewModel
-
-private const val SHARE_ID_NAV_ARG = "shareId"
-private const val SHARED_PLAYLIST_ROUTE = "shared-playlist/{$SHARE_ID_NAV_ARG}"
+import kotlinx.serialization.Serializable
 
 /**
  * A playlist someone shared, opened from its `https://tabslite.com/playlist/{shareId}` link
  */
+@Serializable
+data class SharedPlaylistRoute(val shareId: String)
+
 fun NavGraphBuilder.sharedPlaylistScreen(
     onNavigateToTab: (tabId: String) -> Unit,
     onSavedCopy: (playlistId: Int) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
-    composable(
-        route = SHARED_PLAYLIST_ROUTE,
-        arguments = listOf(navArgument(SHARE_ID_NAV_ARG) { type = NavType.StringType }),
+    composable<SharedPlaylistRoute>(
         deepLinks = listOf(navDeepLink { uriPattern = SharedPlaylist.LINK_PATTERN }),
     ) { navBackStackEntry ->
-        val shareId = navBackStackEntry.arguments!!.getString(SHARE_ID_NAV_ARG)!!
+        val shareId = navBackStackEntry.toRoute<SharedPlaylistRoute>().shareId
         val app = LocalContext.current.appContainer
-        val viewModel: SharedPlaylistViewModel = hiltViewModel<SharedPlaylistViewModel, SharedPlaylistViewModel.SharedPlaylistViewModelFactory> { factory ->
-            factory.create(shareId, app.playlists)
-        }
+        val viewModel = viewModel { SharedPlaylistViewModel(shareId, app.playlists) }
+        val state by viewModel.state.collectAsStateWithLifecycle()
 
         SharedPlaylistScreen(
-            viewState = viewModel,
+            state = state,
             onTabClick = onNavigateToTab,
             onSaveCopy = { viewModel.saveCopy(onSavedCopy) },
             onRetry = viewModel::retry,
@@ -82,19 +77,18 @@ fun NavGraphBuilder.sharedPlaylistScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedPlaylistScreen(
-    viewState: ISharedPlaylistViewState,
+    state: SharedPlaylistUiState,
     onTabClick: (tabId: String) -> Unit,
     onSaveCopy: () -> Unit,
     onRetry: () -> Unit,
     onNavigateBack: () -> Unit,
 ) {
-    val state = viewState.state.observeAsState(SharedPlaylistState.Loading).value
-    val isSaving = viewState.isSaving.observeAsState(false).value
+    val status = state.status
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
-                val title = (state as? SharedPlaylistState.Loaded)?.playlist?.title
+                val title = (status as? SharedPlaylistUiState.Status.Loaded)?.playlist?.title
                 Text(
                     text = if (title.isNullOrBlank()) stringResource(R.string.shared_playlist_title) else title,
                     maxLines = 1,
@@ -108,18 +102,18 @@ fun SharedPlaylistScreen(
             },
         )
 
-        when (state) {
-            SharedPlaylistState.Loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        when (status) {
+            SharedPlaylistUiState.Status.Loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            SharedPlaylistState.NotFound -> Message(text = stringResource(R.string.shared_playlist_not_found))
-            SharedPlaylistState.Error -> Message(
+            SharedPlaylistUiState.Status.NotFound -> Message(text = stringResource(R.string.shared_playlist_not_found))
+            SharedPlaylistUiState.Status.Error -> Message(
                 text = stringResource(R.string.shared_playlist_load_failed),
                 isError = true,
                 actionLabel = stringResource(R.string.generic_action_try_again),
                 onAction = onRetry,
             )
-            is SharedPlaylistState.Loaded -> LoadedPlaylist(state.playlist, isSaving, onTabClick, onSaveCopy)
+            is SharedPlaylistUiState.Status.Loaded -> LoadedPlaylist(status.playlist, state.isSaving, onTabClick, onSaveCopy)
         }
     }
 
@@ -188,11 +182,6 @@ private fun LoadedPlaylist(
     }
 }
 
-private class SharedPlaylistViewStateForTest(
-    override val state: LiveData<SharedPlaylistState>,
-    override val isSaving: LiveData<Boolean> = MutableLiveData(false),
-) : ISharedPlaylistViewState
-
 @Composable @Preview
 private fun SharedPlaylistScreenPreview() {
     AppTheme {
@@ -205,13 +194,13 @@ private fun SharedPlaylistScreenPreview() {
                 SharedPlaylist.Entry("3", 0, "", ""),
             ),
         )
-        SharedPlaylistScreen(SharedPlaylistViewStateForTest(MutableLiveData(SharedPlaylistState.Loaded(playlist))), {}, {}, {}, {})
+        SharedPlaylistScreen(SharedPlaylistUiState(SharedPlaylistUiState.Status.Loaded(playlist)), {}, {}, {}, {})
     }
 }
 
 @Composable @Preview
 private fun SharedPlaylistScreenNotFoundPreview() {
     AppTheme {
-        SharedPlaylistScreen(SharedPlaylistViewStateForTest(MutableLiveData(SharedPlaylistState.NotFound)), {}, {}, {}, {})
+        SharedPlaylistScreen(SharedPlaylistUiState(SharedPlaylistUiState.Status.NotFound), {}, {}, {}, {})
     }
 }

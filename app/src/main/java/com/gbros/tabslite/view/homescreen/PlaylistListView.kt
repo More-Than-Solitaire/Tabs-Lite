@@ -26,13 +26,14 @@ import com.gbros.tabslite.view.playlists.PlaylistList
 @Composable
 fun PlaylistListView(
     livePlaylists: LiveData<List<Playlist>>,
+    sharedSyncIds: LiveData<Set<String>>,
     onCreatePlaylist: (title: String, description: String) -> Unit,
     navigateToPlaylistById: (id: Int) -> Unit
 ) {
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        PlaylistList(livePlaylists = livePlaylists, navigateToPlaylistById = navigateToPlaylistById)
+        PlaylistList(livePlaylists = livePlaylists, sharedSyncIds = sharedSyncIds, navigateToPlaylistById = navigateToPlaylistById)
 
         FloatingActionButton(
             onClick = {
@@ -70,6 +71,7 @@ private fun PlaylistPagePreview() {
                     playlistForTest
                 )
             ),
+            sharedSyncIds = MutableLiveData(setOf()),
             onCreatePlaylist = { _, _ -> },
             navigateToPlaylistById = {}
         )

@@ -85,7 +85,7 @@ export function ChordDialog({ chord, instrument, useFlats, onInstrumentChange, o
         {count > 1 && (
           <div class="pager">
             <button type="button" disabled={index === 0} onClick={() => setIndex(index - 1)} aria-label="Previous shape">
-              ‹
+              <Chevron points="15 5 8 12 15 19" />
             </button>
             <span>
               {piano ? (index === 0 ? 'Root position' : `Inversion ${index}`) : `${index + 1} / ${count}`}
@@ -96,11 +96,20 @@ export function ChordDialog({ chord, instrument, useFlats, onInstrumentChange, o
               onClick={() => setIndex(index + 1)}
               aria-label="Next shape"
             >
-              ›
+              <Chevron points="9 5 16 12 9 19" />
             </button>
           </div>
         )}
       </div>
     </dialog>
+  );
+}
+
+/** A centred chevron; a ‹ or › character sits low and off-centre in a round button. */
+function Chevron({ points }: { points: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <polyline points={points} />
+    </svg>
   );
 }

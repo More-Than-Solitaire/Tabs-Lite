@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.playlists
+package com.gbros.tabslite.ui.playlist
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
@@ -9,7 +9,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -18,28 +17,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavType
 import androidx.navigation.compose.composable
-import androidx.navigation.navArgument
+import androidx.navigation.toRoute
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.playlist.PlaylistEntry
-import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.viewmodel.PlaylistViewModel
+import kotlinx.serialization.Serializable
 
-private const val PLAYLIST_NAV_ARG = "playlistId"
-private const val PLAYLIST_DETAIL_ROUTE_TEMPLATE = "playlist/%s"
+/**
+ * One of the user's playlists
+ */
+@Serializable
+data class PlaylistRoute(val playlistId: Int)
 
 fun NavController.navigateToPlaylistDetail(playlistId: Int) {
-    navigate(PLAYLIST_DETAIL_ROUTE_TEMPLATE.format(playlistId.toString()))
+    navigate(PlaylistRoute(playlistId))
 }
 
 fun NavGraphBuilder.playlistDetailScreen(
@@ -47,16 +46,14 @@ fun NavGraphBuilder.playlistDetailScreen(
     onNavigateToPlus: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    composable(
-        route = PLAYLIST_DETAIL_ROUTE_TEMPLATE.format("{$PLAYLIST_NAV_ARG}"),
-        arguments = listOf(navArgument(PLAYLIST_NAV_ARG) { type = NavType.IntType })
-    ) { navBackStackEntry ->
-        val playlistId = navBackStackEntry.arguments!!.getInt(PLAYLIST_NAV_ARG)
+    composable<PlaylistRoute> { navBackStackEntry ->
+        val playlistId = navBackStackEntry.toRoute<PlaylistRoute>().playlistId
         val app = LocalContext.current.appContainer
-        val viewModel: PlaylistViewModel = hiltViewModel<PlaylistViewModel, PlaylistViewModel.PlaylistViewModelFactory> { factory -> factory.create(playlistId, app.playlists, app.account) }
+        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.account) }
+        val state by viewModel.state.collectAsStateWithLifecycle()
 
         PlaylistScreen(
-            viewState = viewModel,
+            state = state,
             titleChanged = viewModel::titleChanged,
             descriptionChanged = viewModel::descriptionChanged,
             entryMoved = viewModel::reorderPlaylistEntry,
@@ -74,7 +71,7 @@ fun NavGraphBuilder.playlistDetailScreen(
 
 @Composable
 fun PlaylistScreen(
-    viewState: IPlaylistViewState,
+    state: PlaylistUiState,
     titleChanged: (newTitle: String) -> Unit,
     descriptionChanged: (newDescription: String) -> Unit,
     entryMoved: (fromIndex: Int, toIndex: Int) -> Unit,
@@ -91,18 +88,16 @@ fun PlaylistScreen(
     var shareDialogShowing by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
-    val title = viewState.title.observeAsState("").value
-    val isPlus = viewState.isPlus.observeAsState(false).value
-    val shareLink = viewState.shareLink.observeAsState().value
-    val isUpdatingShare = viewState.isUpdatingShare.observeAsState(false).value
-    val shareError = viewState.shareError.observeAsState().value
+    val title = state.title
+    val shareLink = state.shareLink
+    val shareError = state.shareError
 
     Column(
         modifier = Modifier
     ) {
         PlaylistHeader(
-            title = viewState.title,
-            description = viewState.description,
+            title = state.title,
+            description = state.description,
             titleChanged = titleChanged,
             descriptionChanged = descriptionChanged,
             navigateBack = navigateBack,
@@ -112,19 +107,20 @@ fun PlaylistScreen(
             sharePlaylist = {
                 focusManager.clearFocus()  // saves an edited title or description first
                 when {
-                    !isPlus -> navigateToPlus()
+                    !state.isPlus -> navigateToPlus()
                     shareLink != null -> shareDialogShowing = true
                     else -> sharePlaylist { link -> sendPlaylistLink(context, link, title) }
                 }
-            }
+            },
+            isShared = shareLink != null,
         )
 
-        if (isUpdatingShare) {
+        if (state.isUpdatingShare) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
         PlaylistSongList(
-            songs = viewState.songs.observeAsState(listOf()).value,
+            songs = state.songs,
             navigateToTabByPlaylistEntryId = {entryId ->
                 focusManager.clearFocus()  // this will trigger saving the playlist title and description if changed
                 navigateToTabByPlaylistEntryId(entryId)
@@ -144,7 +140,7 @@ fun PlaylistScreen(
     if (shareDialogShowing && shareLink != null) {
         SharePlaylistDialog(
             link = shareLink,
-            isBusy = isUpdatingShare,
+            isBusy = state.isUpdatingShare,
             onSendLink = { shareDialogShowing = false; sendPlaylistLink(context, shareLink, title) },
             onStopSharing = { shareDialogShowing = false; stopSharing() },
             onDismiss = { shareDialogShowing = false },
@@ -168,20 +164,14 @@ fun PlaylistScreen(
 @Composable @Preview
 private fun PlaylistViewPreview() {
     AppTheme {
-        val playlistForTest = MutableLiveData(Playlist(1, true, "My amazing playlist 1.0.1", 12345, 12345, "The playlist that I'm going to use to test this playlist entry item thing with lots of text."))
-
-        val playlistState = PlaylistViewStateForTest(
-            title = MutableLiveData("Playlist title"),
-            description = MutableLiveData("Playlist description"),
-            songs = MutableLiveData(createListOfTabWithPlaylistEntry(3)),
-            isPlus = MutableLiveData(true),
-            shareLink = MutableLiveData(null),
-            isUpdatingShare = MutableLiveData(false),
-            shareError = MutableLiveData(null)
-        )
-
         PlaylistScreen(
-            viewState = playlistState,
+            state = PlaylistUiState(
+                title = "Playlist title",
+                description = "Playlist description",
+                songs = createListOfTabWithPlaylistEntry(3),
+                isPlus = true,
+                shareLink = "https://tabslite.com/playlist/abc123",
+            ),
             navigateToTabByPlaylistEntryId = {},
             titleChanged = {},
             descriptionChanged = {},
@@ -196,16 +186,6 @@ private fun PlaylistViewPreview() {
         )
     }
 }
-
-private class PlaylistViewStateForTest(
-    override val title: LiveData<String>,
-    override val description: LiveData<String>,
-    override val songs: LiveData<List<PlaylistTab>>,
-    override val isPlus: LiveData<Boolean>,
-    override val shareLink: LiveData<String?>,
-    override val isUpdatingShare: LiveData<Boolean>,
-    override val shareError: LiveData<String?>,
-) : IPlaylistViewState
 
 private fun createListOfTabWithPlaylistEntry(size: Int): List<PlaylistTab> {
     val listOfEntries = mutableListOf<PlaylistTab>()

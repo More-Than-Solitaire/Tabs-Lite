@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.RatingResult
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
@@ -88,16 +89,17 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
     //#region search
 
     /**
-     * Start a search for [query], optionally only songs by [artistId] (pass an empty [query] to list
-     * an artist's songs). Get the results a page at a time with [Search.nextPage].
+     * Start a search for [query] that returns tabs of [types], optionally only songs by [artistId]
+     * (pass an empty [query] to list an artist's songs). Get the results a page at a time with
+     * [Search.nextPage].
      */
-    fun search(query: String, artistId: String?) = Search(query, artistId)
+    fun search(query: String, artistId: String?, types: Set<TabType> = TabType.DEFAULT_SEARCH_TYPES) = Search(query, artistId, types)
 
     /**
      * One search, a page at a time. Each page's tabs are stored (without their content), so the
      * song's versions can be shown without downloading each one.
      */
-    inner class Search internal constructor(private var query: String, private val artistId: String?) {
+    inner class Search internal constructor(private var query: String, private val artistId: String?, private val types: Set<TabType>) {
         /**
          * The most recently fetched page
          */
@@ -107,7 +109,9 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
          * The next page of results. When there are no results but a "did you mean" query, searches
          * for that instead.
          *
-         * @return the next page, or an empty list once there are no more results
+         * @return every tab on the next page, in ranked order (group them with
+         * [com.gbros.tabslite.data.tab.SongSearchResult.groupBySong]), or an empty list once there
+         * are no more results
          */
         suspend fun nextPage(): List<Tab> {
             var retriesLeft = 3
@@ -138,7 +142,7 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
             val hasQuery = query.isNotBlank()
             val hasArtistFilter = !artistId.isNullOrBlank() && artistId != "0"
             val searchResult = try {
-                backend.search(query, artistId, page)
+                backend.search(query, artistId, page, types)
             } catch (ex: Exception) {
                 UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.ERROR, resultCount = 0)
                 throw ex
@@ -156,7 +160,7 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
                 dataAccess.insertTabsIfMissing(searchResult.getAllTabs())
 
                 Log.d(TAG, "Successful search for $query page $page.  Results: ${searchResult.getSongs().size}")
-                searchResult.getSongs()
+                searchResult.getTabsInOrder()
             }
         }
     }

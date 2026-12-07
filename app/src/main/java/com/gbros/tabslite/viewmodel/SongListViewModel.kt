@@ -1,6 +1,7 @@
 package com.gbros.tabslite.viewmodel
 
 import androidx.lifecycle.LiveData
+import androidx.lifecycle.asLiveData
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.utilities.combine
@@ -31,7 +32,7 @@ class SongListViewModel(
     /**
      * The tabs to display in this song list
      */
-    override val songs: LiveData<List<PlaylistTab>> = dataAccess.getPlaylistTabs(playlistId).combine(sortBy) { playlistTabs, currentSortBy ->
+    override val songs: LiveData<List<PlaylistTab>> = dataAccess.getPlaylistTabs(playlistId).asLiveData().combine(sortBy) { playlistTabs, currentSortBy ->
         when(currentSortBy) {
             SortBy.Name -> playlistTabs?.sortedBy { it.tab.songName } ?: listOf()
             SortBy.Popularity -> playlistTabs?.sortedByDescending { it.tab.votes } ?: listOf()
