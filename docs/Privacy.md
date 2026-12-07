@@ -108,7 +108,7 @@ We may need to share your personal information in the following situations:
  - <strong>Business Transfers.</strong> We may share or transfer your information in connection with, or during negotiations of, any merger, sale of company assets, financing, or acquisition of all or a portion of our business to another company.      
  - <strong>Service Providers.</strong> The app sends crash reports, performance data, and anonymous usage statistics (described in "<a data-custom-class="link" href="#infocollect">WHAT INFORMATION DO WE COLLECT?</a>") to Sentry, our diagnostics service provider, which processes this information on our behalf. 
  - <strong>Google (Firebase and Google Play).</strong> If you create a Tabs Lite account, your account and synced data (described in "<a data-custom-class="link" href="#accounts">TABS LITE ACCOUNTS AND SYNCED DATA</a>") are stored and processed on our behalf by Google, using Firebase Authentication, Cloud Firestore, and Cloud Functions. Google Play processes your subscription payment under <a target="_blank" data-custom-class="link" href="https://policies.google.com/privacy">Google's own privacy policy</a>, and if you sign in with Google, that sign-in is also governed by it. 
- - <strong>People you share a playlist with.</strong> If you share a playlist link, anyone with the link who has Tabs Lite Pro can view the playlist's title, description, and tabs until you stop sharing it. 
+ - <strong>People you share a playlist with.</strong> If you share a playlist link, anyone with the link can view the playlist's title, description, and tabs until you stop sharing it. 
 
 We do not sell your personal information, and we do not share it for advertising. 
 

@@ -1,29 +1,24 @@
 import { useEffect, useState } from 'preact/hooks';
 import { doc, getDoc } from 'firebase/firestore/lite';
-import { useAccount } from '../account/account';
 import { db } from '../firebase';
 import { copySharedPlaylist, parseSharedPlaylist, type SharedPlaylist } from '../model/sharedPlaylist';
 import { navigate } from '../router';
 import { updateLibrary } from '../store/library';
-import { PlusBenefits } from './AccountPage';
 
 type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'error' } | { kind: 'loaded'; playlist: SharedPlaylist };
 
 /**
- * A playlist someone shared from the app (/playlist/{shareId}). Like the app, viewing needs a
- * Pro account: the rules let any signed-in user read, and the client gates on Pro.
+ * A playlist someone shared (/playlist/{shareId}). Anyone with the link can open it, signed in or
+ * not; only sharing needs Pro.
  */
 export function SharedPlaylistPage({ shareId }: { shareId: string }) {
-  const account = useAccount(true);
   const [state, setState] = useState<State>({ kind: 'loading' });
-  const canView = account.ready && !!account.user && account.isPlus;
 
   useEffect(() => {
     document.title = 'Shared playlist · Tabs Lite';
   }, []);
 
   useEffect(() => {
-    if (!canView) return;
     let cancelled = false;
     setState({ kind: 'loading' });
     getDoc(doc(db, 'sharedPlaylists', shareId)).then(
@@ -42,32 +37,7 @@ export function SharedPlaylistPage({ shareId }: { shareId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [shareId, canView]);
-
-  if (!account.ready) return <p class="status">Loading…</p>;
-  if (!account.user) {
-    return (
-      <section>
-        <h1>Shared playlist</h1>
-        <p>Sign in with a Tabs Lite Pro account to open playlists shared with you.</p>
-        <a class="button primary" href="/account">
-          Sign in
-        </a>
-      </section>
-    );
-  }
-  if (!account.isPlus) {
-    return (
-      <section>
-        <h1>Shared playlist</h1>
-        <p>Opening shared playlists is a Tabs Lite Pro feature.</p>
-        <PlusBenefits />
-        <a class="button primary" href="/account">
-          Get Tabs Lite Pro
-        </a>
-      </section>
-    );
-  }
+  }, [shareId]);
 
   switch (state.kind) {
     case 'loading':
