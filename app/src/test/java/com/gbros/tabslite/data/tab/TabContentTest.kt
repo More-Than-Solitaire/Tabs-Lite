@@ -41,6 +41,40 @@ class TabContentTest {
         assertEquals(false, blocks(content).single().third)
     }
 
+    /** The text of each block, and whether it starts a new paragraph */
+    private fun paragraphs(content: String): List<Pair<String, Boolean>> {
+        return TabContent(content).contentBlocks.map { it.content.text to it.spaceBefore }
+    }
+
+    @Test
+    fun blankLineBetweenTabLinesStartsANewVerse() {
+        // from issue #181: a hymn whose verses are only separated by blank lines
+        val content = "[tab]{ch:A}Rock of Ages,[/tab]\r\n[tab]let me hide my{ch:E}self[/tab]\r\n\r\n[tab]{ch:A}Not the labors[/tab]\r\n[tab]can fulfill[/tab]"
+        assertEquals(
+            listOf(false, false, true, false),
+            paragraphs(content).map { it.second }
+        )
+    }
+
+    @Test
+    fun blankLineAroundTextIsKept() {
+        val content = "[tab]last line[/tab]\n\nOutro text\n\n[tab]next line[/tab]\n[tab]another[/tab]"
+        assertEquals(
+            listOf("last line" to false, "Outro text" to true, "next line" to true, "another" to false),
+            paragraphs(content)
+        )
+    }
+
+    @Test
+    fun leadingBlankLinesDoNotAddAGapAtTheTop() {
+        assertEquals(listOf("first" to false), paragraphs("\n\n  \n[tab]first[/tab]"))
+    }
+
+    @Test
+    fun emptyTabBlockKeepsTheBlankLineAroundIt() {
+        assertEquals(listOf("one" to false, "two" to true), paragraphs("[tab]one[/tab]\n\n[tab][/tab]\n[tab]two[/tab]"))
+    }
+
     @Test
     fun textOutsideTabBlocksIsNeverMonospace() {
         val content = "e|-----0-----|\nB|-----1-----|"

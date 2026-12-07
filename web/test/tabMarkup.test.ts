@@ -111,6 +111,21 @@ describe('tabMarkup', () => {
     expect(serializeMarkup(doc)).toBe('[tab]{ch:C}{ch:G}x[/tab]');
   });
 
+  it('keeps the blank lines between verses when editing (issue #181)', () => {
+    const content =
+      'Words by someone\r\n\r\n[tab]{ch:A}Rock of Ages,[/tab]\r\n[tab]let me {ch:E}hide[/tab]\r\n\r\n[tab]{ch:A}Not the labors[/tab]\r\n\r\nOutro';
+    expect(serializeMarkup(parseMarkup(content))).toBe(
+      'Words by someone\n\n[tab]{ch:A}Rock of Ages,[/tab]\n[tab]let me {ch:E}hide[/tab]\n\n[tab]{ch:A}Not the labors[/tab]\n\nOutro',
+    );
+    expectRoundTripRendersSame(content);
+  });
+
+  it('drops blank lines at the start and end of the document', () => {
+    expect(serializeMarkup(parseMarkup('\n\n[tab]a[/tab]\n\n'))).toBe('[tab]a[/tab]');
+    const doc: TabDocument = { blocks: [{ inTab: true, lines: [chordLine(''), chordLine('a'), chordLine('')] }] };
+    expect(serializeMarkup(doc)).toBe('[tab]a[/tab]');
+  });
+
   it('serializes an empty document to an empty string', () => {
     expect(serializeMarkup(emptyDocument())).toBe('');
     expect(parseMarkup('   ')).toEqual(emptyDocument());
