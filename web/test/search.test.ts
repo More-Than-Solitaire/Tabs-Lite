@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addRecentSearch,
   filterSuggestions,
+  highlightMatch,
   normalizeName,
+  parseRecentSearches,
   queryVariants,
   rankSongs,
   songArtistSplits,
@@ -90,5 +93,53 @@ describe('filterSuggestions', () => {
   it('keeps suggestions containing the whole query', () => {
     const all = ['wonderwall', 'wonderful tonight', 'wonderwall oasis', 'wonderwall'];
     expect(filterSuggestions(all, 'Wonderwall')).toEqual(['wonderwall', 'wonderwall oasis']);
+  });
+});
+
+describe('highlightMatch', () => {
+  it('splits off the typed prefix', () => {
+    expect(highlightMatch('wonderwall oasis', 'Wonde')).toEqual([
+      { text: 'wonde', match: true },
+      { text: 'rwall oasis', match: false },
+    ]);
+  });
+
+  it('finds the query in the middle', () => {
+    expect(highlightMatch('the wonder years', 'wonder')).toEqual([
+      { text: 'the ', match: false },
+      { text: 'wonder', match: true },
+      { text: ' years', match: false },
+    ]);
+  });
+
+  it('returns the whole suggestion when the query is missing or empty', () => {
+    expect(highlightMatch('creep', 'oasis')).toEqual([{ text: 'creep', match: false }]);
+    expect(highlightMatch('creep', '  ')).toEqual([{ text: 'creep', match: false }]);
+  });
+});
+
+describe('addRecentSearch', () => {
+  it('puts the query first and drops a duplicate in another case', () => {
+    expect(addRecentSearch(['creep', 'Wonderwall'], ' wonderwall ')).toEqual(['wonderwall', 'creep']);
+  });
+
+  it('keeps at most five', () => {
+    expect(addRecentSearch(['a', 'b', 'c', 'd', 'e'], 'f')).toEqual(['f', 'a', 'b', 'c', 'd']);
+  });
+
+  it('ignores an empty query', () => {
+    const recent = ['creep'];
+    expect(addRecentSearch(recent, '   ')).toBe(recent);
+  });
+});
+
+describe('parseRecentSearches', () => {
+  it('keeps non-empty strings', () => {
+    expect(parseRecentSearches(['creep', 3, '', 'creep', 'hallelujah'])).toEqual(['creep', 'hallelujah']);
+  });
+
+  it('returns an empty list for anything else', () => {
+    expect(parseRecentSearches(null)).toEqual([]);
+    expect(parseRecentSearches({ a: 1 })).toEqual([]);
   });
 });

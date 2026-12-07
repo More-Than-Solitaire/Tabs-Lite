@@ -135,6 +135,12 @@ verification) plus the privacy policy URL that the Play listing points at.
   or port the two pages to static HTML in the web app. Verify App Links on a phone after the DNS
   switch.
 
+*Done (December 2026):* `tabslite.com` points at Firebase Hosting (A record `199.36.158.100`,
+certificate issued through a `_acme-challenge` TXT record before the switch), and
+`www.tabslite.com` is a Hosting redirect to it (CNAME to `tabslite.web.app`). The web app serves
+the old page URLs and `assetlinks.json` (identical to the `docs/` copy). `docs/CNAME` is removed so
+GitHub Pages no longer claims the domain.
+
 ## CI/CD (GitHub Actions)
 
 New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `firestore.*`:
@@ -214,7 +220,7 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
 4. CI preview/live deploys and Sentry. *Done:* `.github/workflows/web.yml` (tests and build on
    PRs; preview and live Hosting deploys through Workload Identity Federation) and
    `web/src/sentry.ts` (lazy, only with `VITE_SENTRY_DSN`, from the `WEB_SENTRY_DSN` variable).
-5. Domain move for tabslite.com (separate PR, coordinated with App Links verification).
+5. Domain move for tabslite.com. *Done:* see Domains above.
 6. Phase-2 items as wanted: search terms backfill, Top Tabs action, PWA, web create-tab.
 
 ## Risks
