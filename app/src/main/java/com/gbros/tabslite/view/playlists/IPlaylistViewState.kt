@@ -20,7 +20,7 @@ interface IPlaylistViewState {
     val songs: LiveData<List<PlaylistTab>>
 
     /**
-     * Whether the signed in account has Tabs Lite Plus, which sharing needs
+     * Whether the signed in account has Tabs Lite Pro, which sharing needs
      */
     val isPlus: LiveData<Boolean>
 

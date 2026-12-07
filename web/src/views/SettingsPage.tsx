@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
+import { useAccount } from '../account/account';
 import { MAX_OTHER_TABS } from '../model/offline';
 import { savedTabInfo } from '../store/offline';
 import { loadPreferences, updatePreferences, type Preferences } from '../store/settings';
+import { ProBadge } from './components/ProBadge';
 import { exportLibrary } from './PlaylistsPage';
 
 export function SettingsPage() {
   const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
+  const { isPlus } = useAccount();
   useEffect(() => {
     document.title = 'Settings · Tabs Lite';
   }, []);
@@ -40,11 +43,10 @@ export function SettingsPage() {
         />
       </fieldset>
       <fieldset>
-        <legend>Page turner and keyboard</legend>
-        <p class="hint">
-          What Page Down, Space and the arrow keys do in a tab. Most Bluetooth page-turner pedals send these keys. A{' '}
-          <a href="/account">Tabs Lite Plus</a> feature.
-        </p>
+        <legend>
+          Page turner and keyboard <ProBadge isPro={isPlus} />
+        </legend>
+        <p class="hint">What Page Down, Space and the arrow keys do in a tab. Most Bluetooth page-turner pedals send these keys.</p>
         <Choice
           name="pageTurner"
           value={prefs.pageTurnerMode}

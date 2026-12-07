@@ -34,7 +34,7 @@ import java.util.Collections
 
 /**
  * Favorites, Popular and the user's playlists: their entries and order, backups, sharing, and
- * syncing them with a Tabs Lite Plus account. Entries are a doubly linked list
+ * syncing them with a Tabs Lite Pro account. Entries are a doubly linked list
  * ([PlaylistEntry.nextEntryId] / [PlaylistEntry.prevEntryId]); every change here keeps both links.
  *
  * Adding a tab to a playlist only stores the entry; the tab's content is downloaded in the
@@ -329,7 +329,7 @@ class PlaylistRepository(
         .map { shareId -> shareId?.let(SharedPlaylist::link) }
 
     /**
-     * Publish a playlist, or get its link if it's already shared. Needs a signed in Plus account.
+     * Publish a playlist, or get its link if it's already shared. Needs a signed in Pro account.
      *
      * @return the link to the shared playlist
      * @throws com.gbros.tabslite.data.sync.ShareException if it couldn't be shared

@@ -94,7 +94,7 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
 }
 
 /**
- * Tabs Lite Plus: buying it, signing in, and managing the account
+ * Tabs Lite Pro: buying it, signing in, and managing the account
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -393,7 +393,7 @@ private fun SignedInContent(
 }
 
 /**
- * A mailto link to priority support, tagged so Plus requests can be answered first. Includes a
+ * A mailto link to priority support, tagged so Pro requests can be answered first. Includes a
  * short account reference instead of the full account ID.
  */
 private fun supportEmailUri(context: Context): String {
@@ -403,7 +403,7 @@ private fun supportEmailUri(context: Context): String {
     } catch (_: Exception) {
         null
     }
-    val subject = Uri.encode("[Plus] Tabs Lite support")
+    val subject = Uri.encode("[Pro] Tabs Lite support")
     val body = Uri.encode(
         "\n\n---\nApp version: ${appVersion ?: "unknown"}\nDevice: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})\nAccount: $accountReference\n"
     )

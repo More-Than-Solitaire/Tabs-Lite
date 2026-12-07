@@ -34,7 +34,7 @@ import com.gbros.tabslite.data.tuner.Note
 import kotlin.math.roundToInt
 
 /**
- * Tuner settings: reference pitch (Plus) and vibration
+ * Tuner settings: reference pitch (Pro) and vibration
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

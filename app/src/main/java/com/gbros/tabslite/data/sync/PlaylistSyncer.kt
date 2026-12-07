@@ -30,9 +30,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Keeps Favorites and user playlists in sync with the signed-in Tabs Lite Plus account
- * (`users/{uid}/playlists/{syncId}` in Firestore). Runs only while someone is signed in with Plus;
- * local playlists are never touched otherwise, and stay on the device when Plus ends.
+ * Keeps Favorites and user playlists in sync with the signed-in Tabs Lite Pro account
+ * (`users/{uid}/playlists/{syncId}` in Firestore). Runs only while someone is signed in with Pro;
+ * local playlists are never touched otherwise, and stay on the device when Pro ends.
  *
  * Whenever the account's playlists or the local ones change, every playlist is reconciled with
  * [PlaylistSync.plan] and the resulting actions are applied here. Firestore queues writes while
@@ -49,7 +49,7 @@ class PlaylistSyncer(
     private var started = false
 
     /**
-     * Start syncing whenever a Plus account is signed in. Safe to call more than once.
+     * Start syncing whenever a Pro account is signed in. Safe to call more than once.
      */
     fun start() {
         if (started) return
@@ -223,7 +223,7 @@ class PlaylistSyncer(
             },
         )
         collection.document(syncId).set(document).addOnFailureListener { ex ->
-            // Rejected (for example Plus just ended): forget the sync state so the next sync merges
+            // Rejected (for example Pro just ended): forget the sync state so the next sync merges
             // this playlist rather than treating the account's older copy as newer.
             Log.w(TAG, "Couldn't upload playlist $syncId", ex)
             scope.launch { mutex.withLock { dataAccess.deleteSyncState(syncId) } }

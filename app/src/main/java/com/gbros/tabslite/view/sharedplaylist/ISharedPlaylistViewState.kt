@@ -9,10 +9,10 @@ import com.gbros.tabslite.data.sync.SharedPlaylist
 sealed class SharedPlaylistState {
     data object Loading : SharedPlaylistState()
 
-    /** Shared playlists can only be viewed with Tabs Lite Plus, and nobody is signed in */
+    /** Shared playlists can only be viewed with Tabs Lite Pro, and nobody is signed in */
     data object NeedsSignIn : SharedPlaylistState()
 
-    /** The signed in account doesn't have Tabs Lite Plus */
+    /** The signed in account doesn't have Tabs Lite Pro */
     data object NeedsPlus : SharedPlaylistState()
 
     /** The link is wrong, or the owner stopped sharing the playlist */

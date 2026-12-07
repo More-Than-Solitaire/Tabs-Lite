@@ -3,7 +3,7 @@ package com.gbros.tabslite.data.sync
 import java.security.MessageDigest
 
 /**
- * Read-only playlist snapshots that Tabs Lite Plus subscribers publish with a link
+ * Read-only playlist snapshots that Tabs Lite Pro subscribers publish with a link
  * (`sharedPlaylists/{shareId}` in Firestore, opened from `https://tabslite.com/playlist/{shareId}`).
  * Nothing here touches Android, Room or Firestore, so it's unit tested directly;
  * [PlaylistSharing] reads and writes the snapshots.

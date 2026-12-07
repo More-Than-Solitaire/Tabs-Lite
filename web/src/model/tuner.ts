@@ -51,7 +51,7 @@ export type TunerInstrument =
   | 'Viola'
   | 'Cello';
 
-/** Display name and whether the instrument needs Plus, in the app's order. */
+/** Display name and whether the instrument needs Pro, in the app's order. */
 export const INSTRUMENTS: Record<TunerInstrument, { name: string; isPlus: boolean }> = {
   Guitar: { name: 'Guitar', isPlus: false },
   Guitar12: { name: '12-string guitar', isPlus: false },
@@ -75,13 +75,13 @@ export interface Tuning {
   instrument: TunerInstrument;
   /** MIDI note of each string, in display order (lowest string first) */
   strings: number[];
-  /** Whether this tuning needs Plus (custom tunings always do) */
+  /** Whether this tuning needs Pro (custom tunings always do) */
   isPlus: boolean;
   name: string;
   isCustom?: boolean;
 }
 
-/** Whether a tuning can be used without Plus. */
+/** Whether a tuning can be used without Pro. */
 export function isAvailable(tuning: Tuning, isPlus: boolean): boolean {
   return isPlus || (!tuning.isPlus && !INSTRUMENTS[tuning.instrument].isPlus);
 }
@@ -153,7 +153,7 @@ export const PRESETS: Tuning[] = [
   t('banjo_double_c', 'Banjo', [67, 48, 55, 60, 62], true, 'Double C'),
   // Tenor banjo
   t('tenor_banjo_standard', 'TenorBanjo', [48, 55, 62, 69], false, 'Standard'),
-  // Plus instruments
+  // Pro instruments
   t('mandolin_standard', 'Mandolin', [55, 62, 69, 76], true, 'Standard'),
   t('violin_standard', 'Violin', [55, 62, 69, 76], true, 'Standard'),
   t('viola_standard', 'Viola', [48, 55, 62, 69], true, 'Standard'),
@@ -170,8 +170,8 @@ export function presetById(id: string | null | undefined): Tuning | undefined {
 }
 
 /**
- * The tuning to use when `selected` needs Plus but the user doesn't have it: the instrument's
- * free standard tuning, or 6-string guitar standard if the instrument needs Plus.
+ * The tuning to use when `selected` needs Pro but the user doesn't have it: the instrument's
+ * free standard tuning, or 6-string guitar standard if the instrument needs Pro.
  */
 export function freeFallback(selected: Tuning): Tuning {
   if (INSTRUMENTS[selected.instrument].isPlus) return GUITAR_STANDARD;

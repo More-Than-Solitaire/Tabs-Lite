@@ -11,7 +11,7 @@ type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'error' } | { k
 
 /**
  * A playlist someone shared from the app (/playlist/{shareId}). Like the app, viewing needs a
- * Plus account: the rules let any signed-in user read, and the client gates on Plus.
+ * Pro account: the rules let any signed-in user read, and the client gates on Pro.
  */
 export function SharedPlaylistPage({ shareId }: { shareId: string }) {
   const account = useAccount(true);
@@ -49,7 +49,7 @@ export function SharedPlaylistPage({ shareId }: { shareId: string }) {
     return (
       <section>
         <h1>Shared playlist</h1>
-        <p>Sign in with a Tabs Lite Plus account to open playlists shared with you.</p>
+        <p>Sign in with a Tabs Lite Pro account to open playlists shared with you.</p>
         <a class="button primary" href="/account">
           Sign in
         </a>
@@ -60,10 +60,10 @@ export function SharedPlaylistPage({ shareId }: { shareId: string }) {
     return (
       <section>
         <h1>Shared playlist</h1>
-        <p>Opening shared playlists is a Tabs Lite Plus feature.</p>
+        <p>Opening shared playlists is a Tabs Lite Pro feature.</p>
         <PlusBenefits />
         <a class="button primary" href="/account">
-          Get Tabs Lite Plus
+          Get Tabs Lite Pro
         </a>
       </section>
     );

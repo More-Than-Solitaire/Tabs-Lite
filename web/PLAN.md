@@ -192,10 +192,10 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
    tests.
 3b. Accounts and sync. *Done:* sign in with Google (popup) or an emailed link (`/sign-in/`,
    which also hands app-requested links to the app by intent or QR code, like `docs/sign-in.md`),
-   Plus status from `entitlements/{uid}`, sign out, delete account (backend `deleteAccount`), and
-   playlist sync for Plus accounts using the app's `PlaylistSync` logic (ported with its tests,
+   Pro status from `entitlements/{uid}`, sign out, delete account (backend `deleteAccount`), and
+   playlist sync for Pro accounts using the app's `PlaylistSync` logic (ported with its tests,
    same SHA-256 content hashes). Firestore Lite has no listeners, so sync runs on load, after
-   local edits, on focus and every minute. Page-turner keys are Plus-only, as in the app. Before
+   local edits, on focus and every minute. Page-turner keys are Pro-only, as in the app. Before
    it works in production, the browser API key needs the Identity Toolkit and Token Service APIs
    added (it's limited to Firestore now), and any new Hosting domain must be an authorized domain
    in Firebase Auth.
@@ -203,11 +203,11 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
    webhook writing the `stripe` entitlement source. Hidden behind `VITE_STRIPE_ENABLED` until the
    backend side is deployed and Stripe is set up. *Backend:* `createStripeCheckout`,
    `createStripePortal`, `stripeWebhook` and `onStripeCustomerDeleted` are in the backend repo
-   (PR 5 there). *Done:* the Stripe account (product "Tabs Lite Plus", $7/year), secrets and
+   (PR 5 there). *Done:* the Stripe account (product "Tabs Lite Pro", $7/year), secrets and
    webhook are set up, the functions are live, and `web/.env` sets `VITE_STRIPE_ENABLED=true`.
 3d. Tuner. *Done:* `/tuner` ports `PitchDetector`, `PitchTracker`, `Note` and `TuningPresets`
    with their tests. It uses Web Audio for the microphone (voice processing off) and reference
-   tones, and has auto/manual/chromatic modes and custom tunings. Plus gating matches the app.
+   tones, and has auto/manual/chromatic modes and custom tunings. Pro gating matches the app.
    Tuner settings stay in this browser, as the app doesn't sync them either.
 3e. Artist pages (`/artist/:id`, from `songs where artist_id ==`, no index needed) and the
    app's About text in Settings.
