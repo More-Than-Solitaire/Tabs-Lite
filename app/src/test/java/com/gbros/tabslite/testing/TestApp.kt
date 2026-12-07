@@ -128,6 +128,15 @@ class TestApp : TestRule {
         }
     }
 
+    /**
+     * Sign in as the user with [uid] (a free account), or sign out for null
+     */
+    fun signIn(uid: String?) {
+        backend.signedInUid = uid
+        account.signInForTesting(uid)
+        settle()
+    }
+
     //#endregion
 
     //#region screens

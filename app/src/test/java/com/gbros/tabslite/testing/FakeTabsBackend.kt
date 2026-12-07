@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.utilities.RatingResult
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.awaitCancellation
 
@@ -51,6 +52,13 @@ class FakeTabsBackend : TabsBackend {
     private val artists = linkedMapOf<String, String>()  // artist ID to name
     private val chords = mutableMapOf<Pair<String, Instrument>, MutableList<ChordVariation>>()
     private val suggestionsByPrefix = mutableMapOf<String, List<String>>()
+    private val ratings = mutableMapOf<Pair<String, String>, Int>()  // (user ID, tab ID) to stars
+
+    /**
+     * The user the server sees as signed in, or null if nobody is. Set by [TestApp.signIn].
+     */
+    @Volatile
+    var signedInUid: String? = null
 
     /**
      * Tab IDs in Popular order. Defaults to every tab, most votes first.
@@ -233,6 +241,26 @@ class FakeTabsBackend : TabsBackend {
 
     override suspend fun createArtist(artistName: String): String = respond {
         "fake-artist-${nextId++}".also { artists[it] = artistName }
+    }
+
+    override suspend fun rateTab(tabId: String, stars: Int): RatingResult = respond {
+        // like the rateTab Cloud Function
+        val uid = signedInUid ?: throw IllegalStateException("Fake server: unauthenticated")
+        if (stars !in 1..5) throw IllegalArgumentException("Fake server: invalid-argument")
+        val tab = tabs[tabId] ?: throw NotFoundException("Fake server: tab $tabId not found")
+        val previous = ratings[uid to tabId]
+        val (rating, votes) = if (previous == null) {
+            Pair((tab.rating * tab.votes + stars) / (tab.votes + 1), tab.votes + 1)
+        } else {
+            Pair((tab.rating * tab.votes - previous + stars) / tab.votes, tab.votes)
+        }
+        ratings[uid to tabId] = stars
+        tabs[tabId] = tab.copy(rating = rating, votes = votes)
+        RatingResult(rating = rating, votes = votes, stars = stars)
+    }
+
+    override suspend fun fetchMyRating(tabId: String): Int? = respond {
+        signedInUid?.let { uid -> ratings[uid to tabId] }
     }
 
     //#endregion

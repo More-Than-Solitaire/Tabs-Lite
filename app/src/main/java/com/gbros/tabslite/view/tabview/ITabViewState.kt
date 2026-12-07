@@ -68,6 +68,26 @@ interface ITabViewState {
 
     val version: LiveData<Int>
 
+    /**
+     * The tab's average rating from all users (0-5)
+     */
+    val rating: LiveData<Double>
+
+    /**
+     * How many users have rated the tab
+     */
+    val votes: LiveData<Int>
+
+    /**
+     * How many stars (1-5) the signed in user rated this tab, or null if they haven't rated it
+     */
+    val myRating: LiveData<Int?>
+
+    /**
+     * Whether the user can rate this tab (anyone signed in can)
+     */
+    val canRate: LiveData<Boolean>
+
     val songVersions: LiveData<List<Tab>>
 
     /**

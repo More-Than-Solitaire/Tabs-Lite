@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.utilities.RatingResult
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -59,6 +60,28 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
     suspend fun refreshExactMatches(songName: String, allowPending: Boolean) {
         dataAccess.upsertAll(backend.fetchTabsBySongName(songName, allowPending))
     }
+
+    //#endregion
+
+    //#region ratings
+
+    /**
+     * Rate [tab] [stars] (1-5) as the signed in user, replacing their earlier rating of it, and
+     * store the tab's new shared rating and vote count
+     *
+     * @return The tab's new rating and vote count, and the user's stars
+     */
+    suspend fun rateTab(tab: Tab, stars: Int): RatingResult {
+        val result = backend.rateTab(tab.tabId, stars)
+        dataAccess.upsert(tab.copy(rating = result.rating, votes = result.votes))
+        return result
+    }
+
+    /**
+     * How many stars the signed in user rated the tab with [tabId], or null if they haven't rated it
+     * or nobody is signed in
+     */
+    suspend fun myRating(tabId: String): Int? = backend.fetchMyRating(tabId)
 
     //#endregion
 

@@ -527,6 +527,41 @@ button[aria-pressed='true'] {
   color: var(--muted);
 }
 
+.tab-rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin: 0.25rem 0;
+}
+
+.tab-rating .summary {
+  color: var(--muted);
+}
+
+.rating-picker {
+  display: inline-flex;
+  align-items: center;
+}
+
+.rating-picker .label {
+  margin-right: 0.25rem;
+}
+
+.rating-picker .star,
+.rating-picker .star[aria-pressed='true'] {
+  background: none;
+  border: none;
+  padding: 0 0.1rem;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.rating-picker .star.filled {
+  color: var(--primary);
+}
+
 .toolbar {
   position: sticky;
   top: 0;

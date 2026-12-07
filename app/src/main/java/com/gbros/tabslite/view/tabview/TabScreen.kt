@@ -109,7 +109,8 @@ fun NavGraphBuilder.tabScreen(
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
-    onNavigateToEditTab: (songId: String, tabId: String) -> Unit
+    onNavigateToEditTab: (songId: String, tabId: String) -> Unit,
+    onNavigateToAccount: () -> Unit
 ) {
     composable(
         route = TAB_ROUTE_TEMPLATE.format("{$TAB_NAV_ARG}"),
@@ -168,6 +169,8 @@ fun NavGraphBuilder.tabScreen(
             onChordsPinnedToggled = viewModel::onChordsPinnedToggled,
             onExportToPdfClick = viewModel::onExportToPdfClick,
             onUserMessageShown = viewModel::onUserMessageShown,
+            onRate = viewModel::onRate,
+            onSignInToRate = onNavigateToAccount,
             onEditTabClick = onNavigateToEditTab
         )
     }
@@ -192,7 +195,8 @@ fun NavGraphBuilder.playlistEntryScreen(
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
-    onNavigateToEditTab: (songId: String, tabId: String) -> Unit
+    onNavigateToEditTab: (songId: String, tabId: String) -> Unit,
+    onNavigateToAccount: () -> Unit
 ) {
     composable(
         route = PLAYLIST_ENTRY_ROUTE,
@@ -255,6 +259,8 @@ fun NavGraphBuilder.playlistEntryScreen(
             onChordsPinnedToggled = viewModel::onChordsPinnedToggled,
             onExportToPdfClick = viewModel::onExportToPdfClick,
             onUserMessageShown = viewModel::onUserMessageShown,
+            onRate = viewModel::onRate,
+            onSignInToRate = onNavigateToAccount,
             onEditTabClick = onNavigateToEditTab
         )
     }
@@ -290,6 +296,8 @@ fun TabScreen(
     onChordsPinnedToggled: (pinChords: Boolean) -> Unit,
     onExportToPdfClick: (exportFile: Uri, contentResolver: ContentResolver) -> Unit,
     onUserMessageShown: () -> Unit,
+    onRate: (stars: Int) -> Unit,
+    onSignInToRate: () -> Unit,
     onEditTabClick: (songId: String, tabId: String) -> Unit
 ) {
     // handle autoscroll
@@ -433,6 +441,12 @@ fun TabScreen(
                 author = viewState.author.observeAsState("").value,
                 version = viewState.version.observeAsState(-1).value,
                 songVersions = viewState.songVersions.observeAsState(listOf(Tab(tabId = "198052", version = 3))).value,
+                rating = viewState.rating.observeAsState(0.0).value,
+                votes = viewState.votes.observeAsState(0).value,
+                myRating = viewState.myRating.observeAsState(null).value,
+                canRate = viewState.canRate.observeAsState(false).value,
+                onRate = onRate,
+                onSignInToRate = onSignInToRate,
                 onNavigateToTabById = onNavigateToTabByTabId
             )
 
@@ -589,6 +603,10 @@ private fun TabViewPreview() {
         override val key: LiveData<String>,
         override val author: LiveData<String>,
         override val version: LiveData<Int>,
+        override val rating: LiveData<Double>,
+        override val votes: LiveData<Int>,
+        override val myRating: LiveData<Int?>,
+        override val canRate: LiveData<Boolean>,
         override val songVersions: LiveData<List<Tab>>,
         override val transpose: LiveData<Int>,
         override val content: LiveData<List<TabContentBlock>>,
@@ -632,6 +650,10 @@ private fun TabViewPreview() {
             key = MutableLiveData(tab.tonalityName),
             author = MutableLiveData(tab.artistName),
             version = MutableLiveData(tab.version),
+            rating = MutableLiveData(tab.rating),
+            votes = MutableLiveData(tab.votes),
+            myRating = MutableLiveData(4),
+            canRate = MutableLiveData(true),
             songVersions = MutableLiveData(listOf()),
             transpose = MutableLiveData(0),
             content = MutableLiveData(listOf(TabContentBlock(AnnotatedString(tab.content), tab = true))),
@@ -724,6 +746,8 @@ private fun TabViewPreview() {
             onArtistClicked = { },
             onExportToPdfClick = { _, _ -> },
             onUserMessageShown = { },
+            onRate = { },
+            onSignInToRate = { },
             onNavigateToTabByTabId = { _ -> },
             onChordsPinnedToggled = { },
             onEditTabClick = { _, _ -> }

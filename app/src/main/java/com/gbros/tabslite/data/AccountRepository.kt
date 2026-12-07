@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -101,6 +102,22 @@ class AccountRepository(context: Context, private val dataAccess: DataAccess, pr
      */
     val currentUser: StateFlow<FirebaseUser?> = _currentUser.asStateFlow()
 
+    private val _signedInUid = MutableStateFlow<String?>(null)
+
+    /**
+     * The signed in user's ID, or null if signed out. Use this rather than [currentUser] for
+     * features that only need to know whether (and who) someone is signed in.
+     */
+    val signedInUid: StateFlow<String?> = _signedInUid.asStateFlow()
+
+    /**
+     * Pretend [uid] is signed in (or nobody, for null), for tests, which don't start Firebase
+     */
+    @VisibleForTesting
+    fun signInForTesting(uid: String?) {
+        _signedInUid.value = uid
+    }
+
     private val _entitlement = MutableStateFlow<Entitlement?>(null)
 
     /**
@@ -156,6 +173,7 @@ class AccountRepository(context: Context, private val dataAccess: DataAccess, pr
                 watchEntitlement(user)
             }
             _currentUser.value = user
+            _signedInUid.value = user?.uid
         }
 
         // link this device's purchase to the account whenever both exist and the account doesn't

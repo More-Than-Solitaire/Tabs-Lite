@@ -178,6 +178,11 @@ class TestTabScreen internal constructor(
     fun tapFavorite() = viewModel.onFavoriteButtonClick()
 
     /**
+     * Tap one of the "Your rating" stars
+     */
+    fun rate(stars: Int) = viewModel.onRate(stars)
+
+    /**
      * Pull down to reload the tab from the internet
      */
     fun reload() = viewModel.onReload()
