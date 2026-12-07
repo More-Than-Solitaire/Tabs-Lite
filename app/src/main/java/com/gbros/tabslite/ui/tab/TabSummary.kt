@@ -52,7 +52,6 @@ fun TabSummary(
      */
     capo: Int,
     key: String,
-    author: String,
     version: Int,
     songVersions: List<Tab>,
     onNavigateToTabById: (String) -> Unit,
@@ -148,12 +147,6 @@ fun TabSummary(
                 belowVersions?.invoke(Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
-
-        // author can be long so don't size the version dropdown based on this content
-        Text(
-            text = stringResource(id = R.string.tab_author, author),
-            color = MaterialTheme.colorScheme.onBackground
-        )
     }
 }
 
@@ -179,7 +172,6 @@ private fun TabSummaryPreview() {
             tuning = "E A D G B E",
             capo = 2,
             key = "C",
-            author = "Joe Blow",
             version = 1,
             songVersions = listOf(tab),
             onNavigateToTabById = {}

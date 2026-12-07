@@ -60,16 +60,18 @@ import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.EditorMode
+import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.ui.tab.TabContentBlockView
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 /**
- * Writing a new version of the song with [songId], starting from the content of [tabId] if given
+ * Writing a new version of the song with [songId], starting from the content of [tabId] if given, or
+ * suggesting a fix to the tab with [editTabId]
  */
 @Serializable
-data class CreateTabContentRoute(val songId: String, val tabId: String? = null)
+data class CreateTabContentRoute(val songId: String, val tabId: String? = null, val editTabId: String? = null)
 
 fun NavController.navigateToCreateTabContent(songId: String) {
     navigate(CreateTabContentRoute(songId))
@@ -79,20 +81,26 @@ fun NavController.navigateToPrefilledCreateTabContent(songId: String, tabId: Str
     navigate(CreateTabContentRoute(songId, tabId))
 }
 
-fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit) {
+fun NavController.navigateToSuggestTabFix(songId: String, tabId: String) {
+    navigate(CreateTabContentRoute(songId, editTabId = tabId))
+}
+
+fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit, onNavigateToAccount: () -> Unit) {
     composable<CreateTabContentRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<CreateTabContentRoute>()
         val app = LocalContext.current.appContainer
-        val viewModel = viewModel { CreateTabViewModel(route.songId, route.tabId, app.tabs, app.playlists, app.settings) }
+        val viewModel = viewModel { CreateTabViewModel(route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         CreateTabContentScreen(
             state = state,
             content = viewModel.content,
             versionDescription = viewModel.versionDescription,
+            summary = viewModel.summary,
             actions = viewModel,
             navigateBack = onNavigateBack,
-            navigateToTabByTabId = onNavigateToTabByTabId
+            navigateToTabByTabId = onNavigateToTabByTabId,
+            onSignIn = onNavigateToAccount,
         )
     }
 }
@@ -103,10 +111,13 @@ fun CreateTabContentScreen(
     state: CreateTabUiState,
     content: TextFieldValue,
     versionDescription: String,
+    summary: String,
     actions: CreateTabActions,
     navigateBack: () -> Unit,
     navigateToTabByTabId: (String) -> Unit,
+    onSignIn: () -> Unit,
 ) {
+    val isFix = state.mode == CreateTabMode.SuggestFix
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -114,7 +125,18 @@ fun CreateTabContentScreen(
 
     // success dialog
     var successDialogSuppressed by remember { mutableStateOf(false) }
-    if (state.submissionStatus is LoadingState.Success && !successDialogSuppressed) {
+    if (state.submissionStatus is LoadingState.Success && !successDialogSuppressed && isFix) {
+        AlertDialog(
+            onDismissRequest = navigateBack,
+            title = { Text(stringResource(id = R.string.message_fix_submitted_title)) },
+            text = { Text(stringResource(id = R.string.message_fix_submitted_description)) },
+            confirmButton = {
+                TextButton(onClick = navigateBack) {
+                    Text(stringResource(id = R.string.generic_action_close))
+                }
+            }
+        )
+    } else if (state.submissionStatus is LoadingState.Success && !successDialogSuppressed) {
         AlertDialog(
             onDismissRequest = { successDialogSuppressed = true },
             title = { Text(stringResource(id = R.string.message_tab_creation_success_title)) },
@@ -133,7 +155,7 @@ fun CreateTabContentScreen(
         val errorMessage = (state.submissionStatus as LoadingState.Error)
         AlertDialog(
             onDismissRequest = { errorDialogSuppressed = true },
-            title = { Text(stringResource(id = R.string.message_tab_creation_failed_title)) },
+            title = { Text(stringResource(id = if (isFix) R.string.action_suggest_fix else R.string.message_tab_creation_failed_title)) },
             text = { Text(stringResource(id = errorMessage.messageStringRef).format(errorMessage.errorDetails )) },
             confirmButton = {
                 TextButton(onClick = { errorDialogSuppressed = true }) {
@@ -149,7 +171,14 @@ fun CreateTabContentScreen(
             .imePadding()
     ) {
         TopAppBar(
-            title = { Text(text = stringResource(id = R.string.title_create_tab)) },
+            title = {
+                val title = when (state.mode) {
+                    CreateTabMode.NewTab -> R.string.title_create_tab
+                    CreateTabMode.NewVersion -> R.string.title_new_version
+                    CreateTabMode.SuggestFix -> R.string.action_suggest_fix
+                }
+                Text(text = stringResource(id = title))
+            },
             navigationIcon = {
                 IconButton(onClick = navigateBack) {
                     Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.generic_action_back))
@@ -178,6 +207,23 @@ fun CreateTabContentScreen(
                             .padding(16.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
+                        if (!state.isSignedIn) {
+                            SignInToSubmitCard(onSignIn = onSignIn, modifier = Modifier.padding(bottom = 8.dp))
+                        }
+                        if (state.hasPendingFix) {
+                            InfoCard(stringResource(id = R.string.message_pending_fix))
+                        }
+                        if (isFix) {
+                            OutlinedTextField(
+                                value = summary,
+                                onValueChange = actions::summaryUpdated,
+                                label = { Text(stringResource(id = R.string.label_edit_summary)) },
+                                supportingText = { Text(stringResource(id = R.string.hint_edit_summary)) },
+                                singleLine = false,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
                         OutlinedTextField(
                             value = state.songName,
                             onValueChange = {},
@@ -386,12 +432,18 @@ fun CreateTabContentScreen(
                             ) {
                                 Text(stringResource(id = R.string.generic_action_back))
                             }
-                            Button(
-                                onClick = actions::submitTab,
-                                modifier = Modifier.weight(1f),
-                                enabled = state.canSubmit && (state.submissionStatus is LoadingState.NotStarted || state.submissionStatus is LoadingState.Error)
-                            ) {
-                                Text(stringResource(id = R.string.action_create_tab))
+                            if (state.isSignedIn) {
+                                Button(
+                                    onClick = actions::submitTab,
+                                    modifier = Modifier.weight(1f),
+                                    enabled = state.canSubmit && (state.submissionStatus is LoadingState.NotStarted || state.submissionStatus is LoadingState.Error)
+                                ) {
+                                    Text(stringResource(id = if (isFix) R.string.action_submit_fix else R.string.action_create_tab))
+                                }
+                            } else {
+                                Button(onClick = onSignIn, modifier = Modifier.weight(1f)) {
+                                    Text(stringResource(id = R.string.action_sign_in_to_submit))
+                                }
                             }
                         }
                     }

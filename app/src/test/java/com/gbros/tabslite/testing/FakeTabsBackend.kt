@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
+import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
@@ -51,10 +52,12 @@ class FakeTabsBackend : TabsBackend {
     private val tabs = linkedMapOf<String, Tab>()
     private val songs = linkedMapOf<String, SongRequestType>()
     private val artists = linkedMapOf<String, String>()  // artist ID to name
+    private val artistCreators = mutableMapOf<String, String>()  // artist ID to the uid that submitted it
     private val chords = mutableMapOf<Pair<String, Instrument>, MutableList<ChordVariation>>()
     private val suggestionsByPrefix = mutableMapOf<String, List<String>>()
     private val ratings = mutableMapOf<Pair<String, String>, Int>()  // (user ID, tab ID) to stars
     private val notes = mutableMapOf<Pair<String, String>, String>()  // (user ID, tab ID) to note
+    private val edits = mutableMapOf<Pair<String, String>, TabEditRequestType>()  // (user ID, tab ID) to suggested fix
 
     /**
      * The user the server sees as signed in, or null if nobody is. Set by [TestApp.signIn].
@@ -158,6 +161,25 @@ class FakeTabsBackend : TabsBackend {
     @Synchronized
     fun tabsOf(songName: String): List<Tab> = tabs.values.filter { it.songName == songName }
 
+    /**
+     * The suggested fixes to the tab with [tabId] waiting for review, by user ID
+     */
+    @Synchronized
+    fun editsOf(tabId: String): Map<String, TabEditRequestType> =
+        edits.filterKeys { (_, editedTabId) -> editedTabId == tabId }.mapKeys { (key, _) -> key.first }
+
+    /**
+     * Who submitted the song named [songName], as its `created_by`
+     */
+    @Synchronized
+    fun songCreator(songName: String): String? = songs.values.firstOrNull { it.song_name == songName }?.created_by
+
+    /**
+     * Who submitted the artist named [artistName], or null if it wasn't submitted from the app
+     */
+    @Synchronized
+    fun artistCreator(artistName: String): String? = artists.entries.firstOrNull { it.value == artistName }?.key?.let { artistCreators[it] }
+
     //#endregion
 
     //#region TabsBackend
@@ -215,11 +237,12 @@ class FakeTabsBackend : TabsBackend {
     }
 
     override suspend fun createSong(song: SongRequestType): String = respond {
+        val uid = submitter()
         val existing = songs.values.firstOrNull {
             it.song_name == song.song_name && it.artist_name == song.artist_name &&
                 it.artist_id == song.artist_id && it.song_genre == song.song_genre
         }
-        existing?.song_id ?: "fake-song-${nextId++}".also { id -> songs[id] = song.copy(song_id = id) }
+        existing?.song_id ?: "fake-song-${nextId++}".also { id -> songs[id] = song.copy(song_id = id, created_by = uid) }
     }
 
     override suspend fun fetchSongDetails(songId: String): SongRequestType? = respond {
@@ -227,6 +250,7 @@ class FakeTabsBackend : TabsBackend {
     }
 
     override suspend fun createTab(tab: TabRequestType): Tab = respond {
+        tab.contributor = TabRequestType.ContributorInfo(user_id = submitter(), username = "")
         val song = songs[tab.song_id] ?: throw NotFoundException("Song ${tab.song_id} not found")
         tab.artist_id = song.artist_id
         tab.artist_name = song.artist_name
@@ -246,7 +270,11 @@ class FakeTabsBackend : TabsBackend {
     }
 
     override suspend fun createArtist(artistName: String): String = respond {
-        "fake-artist-${nextId++}".also { artists[it] = artistName }
+        val uid = submitter()
+        "fake-artist-${nextId++}".also {
+            artists[it] = artistName
+            artistCreators[it] = uid
+        }
     }
 
     override suspend fun rateTab(tabId: String, stars: Int): RatingResult = respond {
@@ -281,9 +309,28 @@ class FakeTabsBackend : TabsBackend {
         Unit
     }
 
+    override suspend fun submitTabEdit(edit: TabEditRequestType): Unit = respond {
+        // like firestore.rules: the signed in user's own edit of a tab that's approved or pending
+        val uid = submitter()
+        val tab = tabs[edit.tab_id] ?: throw IllegalStateException("Fake server: permission-denied")
+        if (tab.status !in setOf("approved", "pending")) throw IllegalStateException("Fake server: permission-denied")
+        if (edit.content.isEmpty() || edit.summary.length > 500) throw IllegalStateException("Fake server: permission-denied")
+        edits[uid to edit.tab_id] = edit
+        Unit
+    }
+
+    override suspend fun fetchMyTabEdit(tabId: String): TabEditRequestType? = respond {
+        signedInUid?.let { uid -> edits[uid to tabId] }
+    }
+
     //#endregion
 
     //#region private helpers
+
+    /**
+     * The uid submissions are made as. Like the real client, refuses when nobody is signed in.
+     */
+    private fun submitter(): String = signedInUid ?: throw IllegalStateException("Sign in to submit songs, tabs and edits")
 
     /**
      * Answer a request, unless the network is set to fail

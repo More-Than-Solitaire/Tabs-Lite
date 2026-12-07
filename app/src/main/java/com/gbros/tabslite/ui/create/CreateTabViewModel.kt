@@ -10,11 +10,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
@@ -49,10 +52,26 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
+ * What the create tab screen is for
+ */
+enum class CreateTabMode {
+    /** A new tab, starting empty */
+    NewTab,
+
+    /** Another version of the song, starting from one of its tabs */
+    NewVersion,
+
+    /** A fix to an existing tab (typos, chord placement), which replaces it once a moderator approves it */
+    SuggestFix,
+}
+
+/**
  * What the create tab screen shows, apart from the text the user is typing (the content in the text
- * editor and the version description), which [CreateTabViewModel] keeps as Compose state
+ * editor, the version description and the summary of a fix), which [CreateTabViewModel] keeps as
+ * Compose state
  */
 data class CreateTabUiState(
+    val mode: CreateTabMode = CreateTabMode.NewTab,
     val songName: String = "",
     val artistName: String = "",
     val difficulty: TabDifficulty = TabDifficulty.NotSet,
@@ -89,9 +108,20 @@ data class CreateTabUiState(
     val createdTabId: String? = null,
 
     /**
-     * Whether everything needed to submit has been filled in
+     * Whether everything needed to submit has been filled in (and, for a fix, something was changed)
      */
     val canSubmit: Boolean = false,
+
+    /**
+     * Whether someone is signed in. Tabs and fixes can only be submitted while signed in.
+     */
+    val isSignedIn: Boolean = false,
+
+    /**
+     * When suggesting a fix: the user's earlier fix to this tab is still waiting for review, and was
+     * filled in instead of the tab
+     */
+    val hasPendingFix: Boolean = false,
 )
 
 /**
@@ -102,6 +132,11 @@ interface CreateTabActions : IVisualTabEditorActions {
     fun capoUpdated(capo: Int)
     fun contentUpdated(content: TextFieldValue)
     fun versionDescriptionUpdated(versionDescription: String)
+
+    /**
+     * What the user changed, when suggesting a fix
+     */
+    fun summaryUpdated(summary: String)
     fun tuningUpdated(tuning: TabTuning)
 
     /**
@@ -113,15 +148,35 @@ interface CreateTabActions : IVisualTabEditorActions {
 }
 
 /**
- * Writing a new version of a song, optionally starting from the content of [startingContentTabId]
+ * Writing a new version of a song, optionally starting from the content of [startingContentTabId],
+ * or suggesting a fix to the tab with [editTabId]
  */
 class CreateTabViewModel(
     private val selectedSongId: String,
     private val startingContentTabId: String?,
+    private val editTabId: String?,
     private val tabs: TabRepository,
     private val playlists: PlaylistRepository,
     settings: SettingsRepository,
+    account: AccountRepository,
 ) : ViewModel(), CreateTabActions {
+
+    private val mode = when {
+        editTabId != null -> CreateTabMode.SuggestFix
+        startingContentTabId != null -> CreateTabMode.NewVersion
+        else -> CreateTabMode.NewTab
+    }
+
+    /**
+     * The fields a fix can change, as the tab has them, to tell whether the user changed anything
+     */
+    private data class Original(
+        val content: String,
+        val versionDescription: String,
+        val difficulty: TabDifficulty,
+        val tuning: TabTuning,
+        val capo: Int,
+    )
 
     private data class Form(
         val songName: String = "",
@@ -133,6 +188,8 @@ class CreateTabViewModel(
         val document: TabDocument = TabDocument.empty(),
         val submissionStatus: LoadingState = LoadingState.NotStarted,
         val createdTabId: String? = null,
+        val original: Original? = null,
+        val hasPendingFix: Boolean = false,
     )
 
     private val form = MutableStateFlow(Form())
@@ -148,20 +205,35 @@ class CreateTabViewModel(
     var versionDescription: String by mutableStateOf("")
         private set
 
+    var summary: String by mutableStateOf("")
+        private set
+
     // the text above, as flows for the state that depends on it
     private val contentText = MutableStateFlow("")
-    private val versionDescriptionLength = MutableStateFlow(0)
+    private val versionDescriptionText = MutableStateFlow("")
+    private val summaryLength = MutableStateFlow(0)
+
+    private data class Texts(val content: String, val versionDescription: String, val summaryLength: Int)
+
+    private val texts = combine(contentText, versionDescriptionText, summaryLength) { content, description, summaryLength ->
+        Texts(content, description, summaryLength)
+    }
 
     private val preview = contentText.map { text -> TabContent(text).contentBlocks }
 
     val state: StateFlow<CreateTabUiState> = combine(
         form,
-        contentText,
-        versionDescriptionLength,
+        texts,
         preview,
         settings.observe { it.fontStyle },
-    ) { form, contentText, descriptionLength, preview, fontStyle ->
+        account.signedInUid,
+    ) { form, texts, preview, fontStyle, uid ->
+        val filledIn = texts.content.isNotEmpty() && form.songName.isNotEmpty() && form.artistName.isNotEmpty() &&
+            form.difficulty != TabDifficulty.NotSet && texts.versionDescription.length <= MAX_DESCRIPTION_LENGTH &&
+            form.capo in CAPO_RANGE && texts.summaryLength <= MAX_SUMMARY_LENGTH
+        val changed = form.original == null || form.original != Original(texts.content, texts.versionDescription, form.difficulty, form.tuning, form.capo)
         CreateTabUiState(
+            mode = mode,
             songName = form.songName,
             artistName = form.artistName,
             difficulty = form.difficulty,
@@ -174,8 +246,9 @@ class CreateTabViewModel(
             fontStyle = fontStyle,
             submissionStatus = form.submissionStatus,
             createdTabId = form.createdTabId,
-            canSubmit = contentText.isNotEmpty() && form.songName.isNotEmpty() && form.artistName.isNotEmpty() &&
-                form.difficulty != TabDifficulty.NotSet && descriptionLength <= MAX_DESCRIPTION_LENGTH && form.capo in CAPO_RANGE,
+            canSubmit = filledIn && (mode != CreateTabMode.SuggestFix || changed),
+            isSignedIn = uid != null,
+            hasPendingFix = form.hasPendingFix,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateTabUiState())
 
@@ -192,7 +265,12 @@ class CreateTabViewModel(
 
     override fun versionDescriptionUpdated(versionDescription: String) {
         this.versionDescription = versionDescription
-        versionDescriptionLength.value = versionDescription.length
+        versionDescriptionText.value = versionDescription
+    }
+
+    override fun summaryUpdated(summary: String) {
+        this.summary = summary
+        summaryLength.value = summary.length
     }
 
     override fun tuningUpdated(tuning: TabTuning) = form.update { it.copy(tuning = tuning) }
@@ -253,11 +331,17 @@ class CreateTabViewModel(
             current.difficulty == TabDifficulty.NotSet -> "Difficulty is not set"
             versionDescription.length > MAX_DESCRIPTION_LENGTH -> "Version description is too long"
             current.capo !in CAPO_RANGE -> "Capo must be between 0 and 30"
+            summary.length > MAX_SUMMARY_LENGTH -> "Summary is too long"
             else -> null
         }
         if (problem != null) {
             Log.e(TAG, "Missing or invalid data in CreateTabViewModel.submitTab() ($problem); the app shouldn't have let the user click Submit")
             form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_tab_creation_failed_missing_arguments)) }
+            return
+        }
+
+        if (editTabId != null) {
+            submitFix(editTabId, current)
             return
         }
 
@@ -285,10 +369,78 @@ class CreateTabViewModel(
         }
     }
 
+    private fun submitFix(tabId: String, current: Form) {
+        val fix = TabEditRequestType(
+            tab_id = tabId,
+            content = content.text,
+            version_description = versionDescription,
+            difficulty = current.difficulty.name,
+            tuning = current.tuning.toString(),
+            capo = current.capo,
+            summary = summary,
+        )
+
+        form.update { it.copy(submissionStatus = LoadingState.Loading) }
+        viewModelScope.launch {
+            try {
+                tabs.submitEdit(fix)
+                form.update { it.copy(submissionStatus = LoadingState.Success) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Log.e(TAG, "Error submitting a fix to tab $tabId", ex)
+                form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_fix_failed, errorDetails = ex.message ?: "")) }
+            }
+        }
+    }
+
     //#endregion
 
+    /**
+     * Fill in the fix the user already suggested to [tab] if it's still waiting for review, or
+     * otherwise the tab itself
+     */
+    private suspend fun prefillFix(tab: Tab) {
+        val pendingFix = try {
+            tabs.fetchMyEdit(tab.tabId)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            Log.w(TAG, "Couldn't check for an earlier fix to tab ${tab.tabId}", ex)
+            null
+        }
+        val original = Original(tab.content, tab.versionDescription, difficultyOf(tab.difficulty), TabTuning.fromString(tab.tuning), tab.capo)
+        val start = pendingFix?.let { Original(it.content, it.version_description, difficultyOf(it.difficulty), TabTuning.fromString(it.tuning), it.capo) } ?: original
+        contentUpdated(TextFieldValue(start.content))
+        versionDescriptionUpdated(start.versionDescription)
+        summaryUpdated(pendingFix?.summary.orEmpty())
+        form.update {
+            it.copy(
+                document = TabMarkup.parse(start.content),
+                difficulty = start.difficulty,
+                tuning = start.tuning,
+                capo = start.capo,
+                original = original,
+                hasPendingFix = pendingFix != null,
+            )
+        }
+    }
+
+    private fun difficultyOf(name: String) = TabDifficulty.entries.firstOrNull { it != TabDifficulty.NotSet && it.name == name } ?: TabDifficulty.NotSet
+
     init {
-        if (startingContentTabId != null) {
+        if (editTabId != null) {
+            viewModelScope.launch {
+                try {
+                    prefillFix(tabs.load(editTabId))
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    Log.e(TAG, "Error loading tab $editTabId to fix", ex)
+                    form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_prefilling_tab_failed, errorDetails = ex.message ?: "Unknown error")) }
+                }
+            }
+        } else if (startingContentTabId != null) {
             viewModelScope.launch {
                 try {
                     val startingTab = tabs.load(startingContentTabId)
@@ -325,6 +477,7 @@ class CreateTabViewModel(
 
     companion object {
         private const val MAX_DESCRIPTION_LENGTH = 10000
+        private const val MAX_SUMMARY_LENGTH = 500
         private val CAPO_RANGE = 0..30
     }
 }

@@ -63,11 +63,11 @@ fun NavController.navigateToCreateSong(title: String = "") {
     navigate(CreateSongRoute(title))
 }
 
-fun NavGraphBuilder.createSongScreen(onNavigateBack: () -> Unit, navigateToCreateTabContent: (String) -> Unit) {
+fun NavGraphBuilder.createSongScreen(onNavigateBack: () -> Unit, navigateToCreateTabContent: (String) -> Unit, onNavigateToAccount: () -> Unit) {
     composable<CreateSongRoute> { navBackStackEntry ->
         val title = navBackStackEntry.toRoute<CreateSongRoute>().songName
         val app = LocalContext.current.appContainer
-        val viewModel = viewModel { CreateSongViewModel(title, app.tabs) }
+        val viewModel = viewModel { CreateSongViewModel(title, app.tabs, app.account) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         CreateSongScreen(
@@ -79,7 +79,8 @@ fun NavGraphBuilder.createSongScreen(onNavigateBack: () -> Unit, navigateToCreat
             onGenreChange = viewModel::songGenreUpdated,
             onCreateSong = viewModel::createSong,
             navigateBack = onNavigateBack,
-            navigateToCreateTabContent = navigateToCreateTabContent
+            navigateToCreateTabContent = navigateToCreateTabContent,
+            onSignIn = onNavigateToAccount,
         )
     }
 }
@@ -95,7 +96,8 @@ fun CreateSongScreen(
     onGenreChange: (SongGenre) -> Unit,
     onCreateSong: () -> Unit,
     navigateBack: () -> Unit,
-    navigateToCreateTabContent: (String) -> Unit
+    navigateToCreateTabContent: (String) -> Unit,
+    onSignIn: () -> Unit,
 ) {
     val artistName = state.artistName
     val songCreationState = state.songCreationState
@@ -151,6 +153,10 @@ fun CreateSongScreen(
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
+            if (!state.isSignedIn) {
+                SignInToSubmitCard(onSignIn = onSignIn, modifier = Modifier.padding(bottom = 8.dp))
+            }
+
             OutlinedTextField(
                 value = songName,
                 onValueChange = onSongNameChange,
@@ -194,7 +200,7 @@ fun CreateSongScreen(
                                     modifier = Modifier.padding(all = 4.dp)
                                 )
                             }
-                            Button(onClick = onCreateArtist) {
+                            Button(onClick = onCreateArtist, enabled = state.isSignedIn) {
                                 Text(stringResource(id = R.string.action_create_artist))
                             }
                         }
@@ -243,7 +249,7 @@ fun CreateSongScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 16.dp),
-                enabled = fieldValidation && (songCreationState is LoadingState.NotStarted || songCreationState is LoadingState.Error)
+                enabled = fieldValidation && state.isSignedIn && (songCreationState is LoadingState.NotStarted || songCreationState is LoadingState.Error)
             ) {
                 Text(stringResource(id = R.string.action_create_song_and_continue))
             }

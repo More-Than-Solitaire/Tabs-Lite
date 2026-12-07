@@ -4,10 +4,12 @@ import {
   newArtistDocument,
   newSongDocument,
   newTabDocument,
+  newTabEditDocument,
   STANDARD_TUNING,
   TUNINGS,
   tuningFromString,
   validateNewTab,
+  validateTabFix,
   type NewTabFields,
 } from '../src/model/newTab';
 
@@ -23,7 +25,7 @@ const fields: NewTabFields = { content: '[tab]{ch:C}hi[/tab]', versionDescriptio
 
 describe('newTabDocument', () => {
   it('has exactly the keys and fixed values the rules allow', () => {
-    const tab = newTabDocument('t1', song, fields, 1_700_000_000_123.7);
+    const tab = newTabDocument('t1', song, fields, 1_700_000_000_123.7, 'alice');
     expect(Object.keys(tab).sort()).toEqual([...TAB_KEYS].sort());
     expect(tab).toMatchObject({
       id: 't1',
@@ -33,7 +35,7 @@ describe('newTabDocument', () => {
       artist_name: 'MercyMe',
       song_genre: 'religious music',
       status: 'pending',
-      contributor: { user_id: '0', username: 'Unregistered' },
+      contributor: { user_id: 'alice', username: '' },
       date: 1_700_000_000_123,
       type: 'Chords',
       rating: 0,
@@ -52,7 +54,7 @@ describe('newTabDocument', () => {
 
 describe('newSongDocument and newArtistDocument', () => {
   it('match the rules', () => {
-    expect(newSongDocument('s1', 'Song', 'a1', 'Artist', 'rock')).toEqual({
+    expect(newSongDocument('s1', 'Song', 'a1', 'Artist', 'rock', 'alice')).toEqual({
       song_id: 's1',
       song_name: 'Song',
       artist_name: 'Artist',
@@ -61,8 +63,9 @@ describe('newSongDocument and newArtistDocument', () => {
       total_votes: 0,
       versions_count: 0,
       status: 'pending',
+      created_by: 'alice',
     });
-    expect(newArtistDocument('a1', 'Artist')).toEqual({ artist_id: 'a1', artist_name: 'Artist', status: 'pending' });
+    expect(newArtistDocument('a1', 'Artist', 'alice')).toEqual({ artist_id: 'a1', artist_name: 'Artist', status: 'pending', created_by: 'alice' });
   });
 });
 
@@ -80,6 +83,38 @@ describe('validateNewTab', () => {
     expect(validateNewTab({ ...fields, versionDescription: 'x'.repeat(10001) }, song)).not.toBeNull();
     expect(validateNewTab(fields, { songName: '', artistName: 'a' })).not.toBeNull();
     expect(validateNewTab(fields, null)).not.toBeNull();
+  });
+});
+
+describe('suggested fixes', () => {
+  const fix = { ...fields, content: '[tab]{ch:C}hello[/tab]', summary: 'Fixed a typo' };
+
+  it('has exactly the keys the rules allow, apart from the server-set updated_at', () => {
+    expect(newTabEditDocument('t1', fix)).toEqual({
+      tab_id: 't1',
+      content: '[tab]{ch:C}hello[/tab]',
+      version_description: '',
+      difficulty: 'novice',
+      tuning: STANDARD_TUNING,
+      capo: 2,
+      summary: 'Fixed a typo',
+      status: 'pending',
+    });
+  });
+
+  it('needs a change', () => {
+    expect(validateTabFix(fix, fields)).toBeNull();
+    expect(validateTabFix({ ...fields, summary: '' }, fields)).not.toBeNull();
+    expect(validateTabFix({ ...fields, summary: '', capo: 3 }, fields)).toBeNull();
+    expect(validateTabFix({ ...fields, summary: '', versionDescription: 'Moved from the content' }, fields)).toBeNull();
+  });
+
+  it('rejects the same out-of-range fields as a new tab, and a long summary', () => {
+    expect(validateTabFix({ ...fix, content: '' }, fields)).not.toBeNull();
+    expect(validateTabFix({ ...fix, difficulty: '' }, fields)).not.toBeNull();
+    expect(validateTabFix({ ...fix, capo: 31 }, fields)).not.toBeNull();
+    expect(validateTabFix({ ...fix, tuning: 'E A D G' }, fields)).not.toBeNull();
+    expect(validateTabFix({ ...fix, summary: 'x'.repeat(501) }, fields)).not.toBeNull();
   });
 });
 

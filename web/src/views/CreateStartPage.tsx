@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
+import { useAccount } from '../account/account';
 import { searchSongs, type Song } from '../data/songs';
 import { navigate } from '../router';
 import { createSongUrl } from './CreateSongPage';
 import { createTabUrl } from './CreateTabPage';
+import { SignInToSubmit } from './components/SignInToSubmit';
 import { SongList } from './components/SongList';
 
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'loaded'; songs: Song[] } | { kind: 'error' };
@@ -11,6 +13,7 @@ type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'loaded'; songs: S
 export function CreateStartPage({ query }: { query: string }) {
   const [text, setText] = useState(query);
   const [state, setState] = useState<State>({ kind: 'idle' });
+  const account = useAccount(true);
 
   useEffect(() => setText(query), [query]);
 
@@ -37,8 +40,9 @@ export function CreateStartPage({ query }: { query: string }) {
   return (
     <section class="create-start">
       <h1>Create tab</h1>
+      {account.ready && !account.user && <SignInToSubmit />}
       <p class="hint">
-        Step 1: pick the song. To start from an existing tab’s content, open that tab and choose <strong>Edit tab</strong>.
+        Step 1: pick the song. To start from an existing tab’s content, open that tab and choose <strong>New version</strong>.
       </p>
       <form
         class="search-box"

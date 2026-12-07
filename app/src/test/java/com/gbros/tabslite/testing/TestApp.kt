@@ -254,7 +254,7 @@ class TestApp : TestRule {
      * Start adding a song named [songName], as from song selection's "Create a new song"
      */
     fun newCreateSong(songName: String = ""): TestCreateSongScreen {
-        val viewModel = keep(CreateSongViewModel(songName, tabs))
+        val viewModel = keep(CreateSongViewModel(songName, tabs, account))
         return TestCreateSongScreen(viewModel).also(::open)
     }
 
@@ -262,7 +262,16 @@ class TestApp : TestRule {
      * Start writing a version of the song with [songId], starting from the content of [startingTabId] if given
      */
     fun newCreateTab(songId: String, startingTabId: String? = null): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, tabs, playlists, SettingsRepository(dataAccess)))
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account))
+        return TestCreateTabScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Start suggesting a fix to the tab with [tabId] of the song with [songId], as from the tab screen's
+     * Edit tab, Suggest a fix
+     */
+    fun newSuggestFix(songId: String, tabId: String): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 

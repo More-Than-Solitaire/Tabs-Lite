@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -55,19 +56,23 @@ fun NavController.navigateToCreateTab() {
 
 fun NavGraphBuilder.createTabScreen(
     onNavigateBack: () -> Unit,
-    onNavigateToSongSelection: (query: String) -> Unit
+    onNavigateToSongSelection: (query: String) -> Unit,
+    onNavigateToAccount: () -> Unit,
 ) {
     composable<CreateTabRoute> {
         val app = LocalContext.current.appContainer
         val scope = rememberCoroutineScope()
         val viewModel = remember { TabSearchBarViewModel(tabs = app.tabs, scope = scope) }
+        val signedInUid by app.account.signedInUid.collectAsStateWithLifecycle()
 
         CreateTabScreen(
             navigateBack = onNavigateBack,
             searchBarQuery = viewModel.query,
             searchBarSuggestions = viewModel.suggestions.collectAsStateWithLifecycle().value,
             onQueryChange = viewModel::onQueryChange,
-            onNavigateToSongSelection = onNavigateToSongSelection
+            onNavigateToSongSelection = onNavigateToSongSelection,
+            isSignedIn = signedInUid != null,
+            onSignIn = onNavigateToAccount,
         )
     }
 }
@@ -79,7 +84,9 @@ fun CreateTabScreen(
     searchBarQuery: String,
     searchBarSuggestions: SearchSuggestionsUiState,
     onQueryChange: (newQuery: String) -> Unit,
-    onNavigateToSongSelection: (query: String) -> Unit
+    onNavigateToSongSelection: (query: String) -> Unit,
+    isSignedIn: Boolean = true,
+    onSignIn: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -103,6 +110,10 @@ fun CreateTabScreen(
                 .padding(paddingValues)
                 .padding(16.dp)
         ) {
+            if (!isSignedIn) {
+                SignInToSubmitCard(onSignIn = onSignIn, modifier = Modifier.padding(bottom = 16.dp))
+            }
+
             // Flow/Stepper UI
             Step(
                 stepNumber = "1",

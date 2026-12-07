@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.tab.SongGenre
@@ -45,12 +46,17 @@ data class CreateSongUiState(
      * Whether everything needed to create the song has been filled in
      */
     val canCreate: Boolean = false,
+
+    /**
+     * Whether someone is signed in. Songs and artists can only be submitted while signed in.
+     */
+    val isSignedIn: Boolean = false,
 )
 
 /**
  * Adding a song that doesn't exist yet, so a tab can be written for it
  */
-class CreateSongViewModel(initialSongName: String, private val tabs: TabRepository) : ViewModel() {
+class CreateSongViewModel(initialSongName: String, private val tabs: TabRepository, account: AccountRepository) : ViewModel() {
 
     private data class Form(
         val artistName: String = "",
@@ -72,7 +78,7 @@ class CreateSongViewModel(initialSongName: String, private val tabs: TabReposito
 
     private val songNames = MutableStateFlow(initialSongName)
 
-    val state: StateFlow<CreateSongUiState> = combine(form, songNames) { form, songName ->
+    val state: StateFlow<CreateSongUiState> = combine(form, songNames, account.signedInUid) { form, songName, uid ->
         CreateSongUiState(
             artistName = form.artistName,
             artistFetchState = form.artistFetchState,
@@ -81,6 +87,7 @@ class CreateSongViewModel(initialSongName: String, private val tabs: TabReposito
             newSongId = form.newSongId,
             canCreate = songName.isNotEmpty() && form.artistName.isNotEmpty() && form.songGenre != SongGenre.Other &&
                 form.artistId.isNotEmpty() && form.artistFetchState is LoadingState.Success,
+            isSignedIn = uid != null,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateSongUiState())
 

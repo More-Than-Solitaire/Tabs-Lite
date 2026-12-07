@@ -26,7 +26,7 @@ import { ChordDialog } from './components/ChordDialog';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
 import { TabDescription } from './components/TabDescription';
-import { createTabUrl } from './CreateTabPage';
+import { createTabUrl, suggestFixUrl } from './CreateTabPage';
 
 type State =
   | { kind: 'loading' }
@@ -159,7 +159,6 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
     tab.capo > 0 ? `Capo ${tab.capo}` : 'No capo',
     tab.tuning && `Tuning: ${tab.tuning}`,
     tab.tonality && `Key: ${tab.tonality}`,
-    tab.contributor && `By ${tab.contributor}`,
   ].filter(Boolean);
 
   const pinChords = prefs.pinChords && parsed.chords.length > 0;
@@ -200,9 +199,22 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
           Share
         </button>
         {tab.songId && (
-          <a class="button" href={createTabUrl(tab.songId, tab.id)} title="Submit a new version of this song, starting from this tab">
-            Edit tab
-          </a>
+          <>
+            <a
+              class="button"
+              href={suggestFixUrl(tab.songId, tab.id)}
+              title="Typos, chord placement, or moving notes into the description. Replaces this tab once moderators approve it."
+            >
+              Suggest a fix
+            </a>
+            <a
+              class="button"
+              href={createTabUrl(tab.songId, tab.id)}
+              title="Different wording, chords or verse arrangement. Appears next to this one as its own version."
+            >
+              New version
+            </a>
+          </>
         )}
         {shareMessage && <span class="status">{shareMessage}</span>}
       </div>

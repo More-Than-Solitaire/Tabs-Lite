@@ -12,6 +12,7 @@ import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SearchSuggestionType
 import com.gbros.tabslite.data.servertypes.ServerTimestampType
 import com.gbros.tabslite.data.servertypes.SongRequestType
+import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
@@ -87,13 +88,14 @@ object BackendConnection : TabsBackend {
     //#region public methods
 
     /**
-     * Create a new song in the database.
+     * Create a new song in the database, as the signed in user.
      *
      * @param [song] the song to create.
      *
      * @return The ID of the created song
      */
     override suspend fun createSong(song: SongRequestType): String {
+        val uid = signedInUidForSubmitting()
         require(song.song_name.isNotBlank()) { "Song name cannot be blank" }
         require(song.artist_name.isNotBlank()) { "Artist name cannot be blank" }
         require(song.artist_id.isNotBlank()) { "Artist ID cannot be blank - ensure the artist has been created first." }
@@ -113,6 +115,7 @@ object BackendConnection : TabsBackend {
 
         val newSongRef = db.collection("songs").document()
         song.song_id = newSongRef.id
+        song.created_by = uid
         newSongRef.set(song).await()
         Log.v(TAG, "Created song ${newSongRef.id}")
         return newSongRef.id
@@ -155,27 +158,31 @@ object BackendConnection : TabsBackend {
     }
 
     /**
-     * Create a new artist in the database.
+     * Create a new artist in the database, as the signed in user.
      *
      * @param [artistName] the name of the artist
      *
      * @return The ID of the created artist
      */
     override suspend fun createArtist(artistName: String): String {
+        val uid = signedInUidForSubmitting()
         val newArtistRef = db.collection("artists").document()
-        val newArtist = ArtistRequestType(artist_name = artistName, artist_id = newArtistRef.id)
+        val newArtist = ArtistRequestType(artist_name = artistName, artist_id = newArtistRef.id, created_by = uid)
         newArtistRef.set(newArtist).await()
         return newArtistRef.id
     }
 
     /**
-     * Create a new tab in the database. Fetches song info to insert into tab.
+     * Create a new tab in the database, as the signed in user. Fetches song info to insert into tab.
      *
-     * @param [tab] the tab to create. `id`, `artist_id`, `artist_name`, `song_genre`, and `song_name` fields not respected.
+     * @param [tab] the tab to create. `id`, `artist_id`, `artist_name`, `song_genre`, `song_name` and `contributor` fields not respected.
      *
      * @return The ID of the created tab
      */
     override suspend fun createTab(tab: TabRequestType): Tab {
+        // contributor names aren't shown, so only the uid is stored
+        tab.contributor = TabRequestType.ContributorInfo(user_id = signedInUidForSubmitting(), username = "")
+
         // fetch song info to insert into tab
         val songDetails = db.collection("songs").document(tab.song_id).get().await().data
             ?: throw NotFoundException("Song ${tab.song_id} not found in database")
@@ -557,6 +564,54 @@ object BackendConnection : TabsBackend {
         write.await()
         Unit
     }
+
+    //#endregion
+
+    //#region suggested edits
+
+    private fun myEditDocument(tabId: String): DocumentReference =
+        db.collection("tabs").document(tabId).collection("edits").document(signedInUidForSubmitting())
+
+    override suspend fun submitTabEdit(edit: TabEditRequestType) = withContext(Dispatchers.IO) {
+        myEditDocument(edit.tab_id).set(
+            mapOf(
+                "tab_id" to edit.tab_id,
+                "content" to edit.content,
+                "version_description" to edit.version_description,
+                "difficulty" to edit.difficulty,
+                "tuning" to edit.tuning,
+                "capo" to edit.capo,
+                "summary" to edit.summary,
+                "status" to "pending",
+                "updated_at" to FieldValue.serverTimestamp(),
+            )
+        ).await()
+        Log.v(TAG, "Suggested an edit to tab ${edit.tab_id}")
+        Unit
+    }
+
+    override suspend fun fetchMyTabEdit(tabId: String): TabEditRequestType? = withContext(Dispatchers.IO) {
+        if (Firebase.auth.currentUser == null) return@withContext null
+        val snapshot = myEditDocument(tabId).get().await()
+        if (!snapshot.exists()) return@withContext null
+        TabEditRequestType(
+            tab_id = tabId,
+            content = snapshot.getString("content").orEmpty(),
+            version_description = snapshot.getString("version_description").orEmpty(),
+            difficulty = snapshot.getString("difficulty").orEmpty(),
+            tuning = snapshot.getString("tuning").orEmpty(),
+            capo = snapshot.getLong("capo")?.toInt() ?: 0,
+            summary = snapshot.getString("summary").orEmpty(),
+        )
+    }
+
+    /**
+     * The signed in user's uid, which new songs, artists, tabs and edits are submitted under
+     *
+     * @throws IllegalStateException if nobody is signed in
+     */
+    private fun signedInUidForSubmitting(): String =
+        Firebase.auth.currentUser?.uid ?: throw IllegalStateException("Sign in to submit songs, tabs and edits")
 
     //#endregion
 

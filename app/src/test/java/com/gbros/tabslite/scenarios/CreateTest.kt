@@ -1,11 +1,13 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.ui.create.CreateTabMode
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -19,6 +21,7 @@ class CreateTest {
 
     @Test
     fun aNewSongNeedsAKnownArtistAndAGenre() = app.scenario {
+        signIn("alice")
         backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val screen = newCreateSong("Live Forever")
         assertEquals("Live Forever", screen.songName)
@@ -35,10 +38,12 @@ class CreateTest {
         val created = screen.state.shown()
         assertEquals(LoadingState.Success, created.songCreationState)
         assertTrue(backend.hasSong("Live Forever"))
+        assertEquals("alice", backend.songCreator("Live Forever"))
     }
 
     @Test
     fun anUnknownArtistCanBeCreated() = app.scenario {
+        signIn("alice")
         val screen = newCreateSong("First Song")
 
         screen.enterArtist("Brand New Band")
@@ -46,10 +51,35 @@ class CreateTest {
 
         screen.createArtist()
         assertEquals(LoadingState.Success, screen.state.shown().artistFetchState)
+        assertEquals("alice", backend.artistCreator("Brand New Band"))
+    }
+
+    @Test
+    fun signedOutUsersAreAskedToSignInBeforeSubmitting() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val song = newCreateSong("Live Forever")
+        val tab = newCreateTab(wonderwall.songId)
+        assertFalse(song.state.shown().isSignedIn)
+        assertFalse(tab.state.shown().isSignedIn)
+
+        // nothing gets through if the screen submits anyway
+        tab.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        tab.difficultyUpdated(TabDifficulty.novice)
+        tab.submitTab()
+        assertTrue(tab.state.shown().submissionStatus is LoadingState.Error)
+        assertEquals(1, backend.tabsOf("Wonderwall").size)
+
+        signIn("alice")
+        assertTrue(song.state.shown().isSignedIn)
+        assertTrue(tab.state.shown().isSignedIn)
+        tab.submitTab()
+        assertEquals(LoadingState.Success, tab.state.shown().submissionStatus)
+        assertEquals("alice", backend.tabsOf("Wonderwall").last().contributorUserId)
     }
 
     @Test
     fun aSubmittedTabIsSavedToFavorites() = app.scenario {
+        signIn("alice")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val screen = newCreateTab(wonderwall.songId)
         assertEquals("Wonderwall", screen.state.shown().songName)
@@ -72,6 +102,7 @@ class CreateTest {
 
         val screen = newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId)
 
+        assertEquals(CreateTabMode.NewVersion, screen.state.shown().mode)
         assertEquals("[Intro]\n{ch:Em7} {ch:G}", screen.content)
         assertEquals(2, screen.state.shown().capo)
         assertEquals("Played with a capo on 2", screen.description)
@@ -79,6 +110,7 @@ class CreateTest {
 
     @Test
     fun aSubmittedTabShowsItsDescription() = app.scenario {
+        signIn("alice")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val screen = newCreateTab(wonderwall.songId)
         screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
@@ -89,5 +121,54 @@ class CreateTest {
         val createdTabId = screen.state.shown().createdTabId!!
 
         assertEquals("Recorded in 1995. This version leaves out the cello part.", newTabScreen(createdTabId).state.shown().tab?.versionDescription)
+    }
+
+    @Test
+    fun aFixIsSentForReviewWithoutAddingAVersion() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Verse]\n{ch:Em7}Today is gona be the day", capo = 2, difficulty = "intermediate")
+
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        val opened = screen.state.shown()
+        assertEquals(CreateTabMode.SuggestFix, opened.mode)
+        assertEquals("[Verse]\n{ch:Em7}Today is gona be the day", screen.content)
+        assertEquals(TabDifficulty.intermediate, opened.difficulty)
+        assertEquals(2, opened.capo)
+        assertFalse(opened.hasPendingFix)
+        assertFalse(opened.canSubmit)  // nothing changed yet
+
+        screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        screen.summaryUpdated("Fixed a typo")
+        assertTrue(screen.state.shown().canSubmit)
+        screen.submitTab()
+
+        assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
+        assertNull(screen.state.shown().createdTabId)
+        assertEquals(1, backend.tabsOf("Wonderwall").size)
+        assertEquals("Fixed a typo", backend.editsOf(wonderwall.tabId)["alice"]?.summary)
+        // the tab is unchanged until a moderator approves the fix
+        assertEquals("[Verse]\n{ch:Em7}Today is gona be the day", newTabScreen(wonderwall.tabId).state.shown().tab?.content)
+    }
+
+    @Test
+    fun aPendingFixIsFilledInWhenFixingTheTabAgain() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "{ch:Em7}Today", difficulty = "novice")
+        val first = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        first.typeContent("{ch:Em7}Today is gonna be")
+        first.summaryUpdated("Finished the line")
+        first.submitTab()
+        assertEquals(LoadingState.Success, first.state.shown().submissionStatus)
+
+        val again = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        assertTrue(again.state.shown().hasPendingFix)
+        assertEquals("{ch:Em7}Today is gonna be", again.content)
+        assertEquals("Finished the line", again.summary)
+
+        // someone else sees the tab as it is
+        signIn("bob")
+        val bobs = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        assertFalse(bobs.state.shown().hasPendingFix)
+        assertEquals("{ch:Em7}Today", bobs.content)
     }
 }

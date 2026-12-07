@@ -76,7 +76,8 @@ function App({ url }: { url: URL }) {
   const createTabSong = /^\/create\/tab\/?$/.test(path) && url.searchParams.get('song');
   if (createTabSong) {
     const from = url.searchParams.get('from') ?? undefined;
-    return <CreateTabPage key={`${createTabSong}/${from}`} songId={createTabSong} fromTabId={from} />;
+    const fix = url.searchParams.get('fix') ?? undefined;
+    return <CreateTabPage key={`${createTabSong}/${from}/${fix}`} songId={createTabSong} fromTabId={from} fixTabId={fix} />;
   }
 
   const content = contentPageFor(path);

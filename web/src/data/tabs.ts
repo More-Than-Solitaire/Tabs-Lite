@@ -20,7 +20,6 @@ export interface Tab {
   tonality: string;
   difficulty: string;
   versionDescription: string;
-  contributor: string;
   content: string;
 }
 
@@ -140,7 +139,6 @@ export function toTab(d: DocumentData): Tab {
     tonality: str(d.tonality_name),
     difficulty: str(d.difficulty),
     versionDescription: str(d.version_description),
-    contributor: str(d.contributor?.username),
     content: str(d.content),
   };
 }

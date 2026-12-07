@@ -5,6 +5,7 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.servertypes.SongRequestType
+import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabSettings
@@ -296,6 +297,16 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
      * @return the stored tab
      */
     suspend fun createTab(tab: TabRequestType): Tab = backend.createTab(tab).also { dataAccess.upsert(it) }
+
+    /**
+     * Submit a suggested fix to a tab for review. Once a moderator approves it, it replaces the tab's content.
+     */
+    suspend fun submitEdit(edit: TabEditRequestType) = backend.submitTabEdit(edit)
+
+    /**
+     * The signed in user's suggested fix to the tab with [tabId] that's still waiting for review, if any
+     */
+    suspend fun fetchMyEdit(tabId: String): TabEditRequestType? = backend.fetchMyTabEdit(tabId)
 
     //#endregion
 
