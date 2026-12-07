@@ -173,9 +173,10 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
                     val kept = quality in profile.kept
                     FilterChip(
                         selected = kept,
-                        onClick = { actions.onQualityToggled(quality, !kept) },
+                        // major chords are always kept, so that chip stays on
+                        onClick = { if (quality != ChordQuality.MAJOR) actions.onQualityToggled(quality, !kept) },
                         label = { Text("C" + quality.suffix) },
-                        enabled = state.isPlus && quality != ChordQuality.MAJOR,
+                        enabled = state.isPlus,
                     )
                 }
             }

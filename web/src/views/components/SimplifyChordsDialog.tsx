@@ -80,8 +80,8 @@ export function SimplifyChordsDialog({
                     key={quality}
                     type="button"
                     aria-pressed={kept}
-                    disabled={!isPlus || quality === 'MAJOR'}
-                    onClick={() => customize((c) => withQuality(c, quality, !kept))}
+                    disabled={!isPlus}
+                    onClick={() => quality !== 'MAJOR' && customize((c) => withQuality(c, quality, !kept))}
                   >
                     C{SUFFIX[quality]}
                   </button>
