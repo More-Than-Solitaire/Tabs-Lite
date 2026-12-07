@@ -67,7 +67,6 @@ export function PlaylistsPage() {
       {message && <p class={message.error ? 'status error' : 'status'}>{message.text}</p>}
 
       <ul class="song-list">
-        <PlaylistRow playlist={library.favorites} title="Favorites" />
         {[...library.playlists]
           .sort((a, b) => a.title.localeCompare(b.title))
           .map((p) => (
@@ -94,12 +93,12 @@ export function PlaylistsPage() {
   );
 }
 
-function PlaylistRow({ playlist, title }: { playlist: Playlist; title?: string }) {
+function PlaylistRow({ playlist }: { playlist: Playlist }) {
   const count = playlist.entries.length;
   return (
     <li>
       <a href={`/playlist/${encodeURIComponent(playlist.id)}`}>
-        <span class="song-name">{title ?? (playlist.title || 'Untitled playlist')}</span>
+        <span class="song-name">{playlist.title || 'Untitled playlist'}</span>
         {playlist.description && <span class="song-artist">{playlist.description}</span>}
       </a>
       <span class="song-meta">{count === 1 ? '1 tab' : `${count} tabs`}</span>
