@@ -239,7 +239,7 @@ button[aria-pressed='true'] {
   height: 1.5rem;
 }
 
-.search-box.large > button {
+.search-box.large > button[type='submit'] {
   padding: 0.85rem 1.4rem;
   font-size: 1.05rem;
   border-radius: 1.75rem;
@@ -379,6 +379,96 @@ button[aria-pressed='true'] {
   background: color-mix(in srgb, var(--fg) 10%, transparent);
 }
 
+.search-back {
+  display: none;
+}
+
+/* On phones an open search takes the whole screen, like Google's mobile search: a back arrow, the
+   field, and full-width suggestions covering the page */
+@media (max-width: 40rem) {
+  .search-box.open {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    margin: 0;
+    padding: 0.5rem 0.75rem 0 0.25rem;
+    gap: 0.25rem;
+    align-items: flex-start;
+    background: var(--bg);
+    color: var(--fg);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .search-box.open .search-back {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 3rem;
+    padding: 0;
+  }
+
+  .search-back svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    fill: var(--fg);
+  }
+
+  /* the field on one row, the suggestions on the next */
+  .search-box.open .search-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  /* the back arrow takes the magnifier's place */
+  .search-box.open .search-icon {
+    display: none;
+  }
+
+  .search-box.open .search-field input {
+    width: 100%;
+    height: 3rem;
+    padding: 0 1.1rem;
+    font-size: 1.05rem;
+    background: var(--surface);
+    border-color: var(--primary);
+    border-radius: 1.5rem;
+    box-shadow: none;
+  }
+
+  /* bleeds to both edges of the screen, under the back arrow too */
+  .search-box.open .search-suggestions {
+    position: static;
+    margin: 0.5rem -0.75rem 0 -3.25rem;
+    padding: 0 0 1rem;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .search-box.open .search-suggestions::before {
+    display: none;
+  }
+
+  .search-box.open .search-suggestions-header {
+    padding: 0.25rem 1.25rem;
+  }
+
+  .search-box.open .search-suggestions li {
+    padding: 0.5rem 0.75rem 0.5rem 1.25rem;
+    gap: 1rem;
+  }
+
+  .search-box.open .suggestion-icon {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+}
+
 /* Home */
 
 .hero {
@@ -446,7 +536,7 @@ button[aria-pressed='true'] {
   }
 
   /* the keyboard's search key submits; the field gets the whole width */
-  .search-box.large > button {
+  .search-box > button[type='submit'] {
     display: none;
   }
 
