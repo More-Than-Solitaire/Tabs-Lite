@@ -139,10 +139,13 @@ verification) plus the privacy policy URL that the Play listing points at.
 
 New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `firestore.*`:
 - PR: `npm ci`, `lint`, `typecheck`, `vitest run`, `vite build`, then deploy to a **Hosting
-  preview channel** with `FirebaseExtended/action-hosting-deploy`, which comments the preview URL
-  on the PR. Fork PRs skip the deploy because they have no secrets.
+  preview channel** with the Firebase CLI, and comment the preview URL on the PR. Fork PRs skip
+  the deploy because they get no OIDC token.
 - Push to `master`: build and deploy to the `live` channel.
-- Secret: `FIREBASE_SERVICE_ACCOUNT_TABSLITE` (service account with *Firebase Hosting Admin* only).
+- No stored key: the jobs sign in with Workload Identity Federation (pool `github`, provider
+  `tabs-lite`, limited to this repository) as the `web-deploy` service account, which has only
+  *Firebase Hosting Admin* and *API Keys Viewer*. The repository variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and
+  `GCP_DEPLOY_SERVICE_ACCOUNT` name them.
 - Rules/indexes deploy stays **manual** (`firebase deploy --only firestore`) at first, so a
   website change can't change database security.
 - Pin action SHAs like the existing workflows. Decide whether the web job becomes a required
@@ -209,7 +212,7 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
 3e. Artist pages (`/artist/:id`, from `songs where artist_id ==`, no index needed) and the
    app's About text in Settings.
 4. CI preview/live deploys and Sentry. *Done:* `.github/workflows/web.yml` (tests and build on
-   PRs; preview and live Hosting deploys once `FIREBASE_SERVICE_ACCOUNT_TABSLITE` is set) and
+   PRs; preview and live Hosting deploys through Workload Identity Federation) and
    `web/src/sentry.ts` (lazy, only with `VITE_SENTRY_DSN`, from the `WEB_SENTRY_DSN` variable).
 5. Domain move for tabslite.com (separate PR, coordinated with App Links verification).
 6. Phase-2 items as wanted: search terms backfill, Top Tabs action, PWA, web create-tab.
