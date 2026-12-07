@@ -13,7 +13,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(['/', ...PRECACHE.map((file) => `/${file}`)]))
+      // `reload` skips the browser's HTTP cache, which may still hold the previous release's page
+      .then((cache) => cache.addAll(['/', ...PRECACHE.map((file) => `/${file}`)].map((url) => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -46,7 +47,9 @@ self.addEventListener('fetch', (event) => {
 /** Every path is the same single-page app, so any page works offline from the cached `/`. */
 async function navigation(request) {
   const cache = await caches.open(CACHE);
-  const network = fetch(request).then((response) => {
+  // `no-cache` asks Hosting whether the page changed rather than trusting the browser's HTTP cache:
+  // an old copy of the page points at scripts the last deploy removed, and would load blank
+  const network = fetch(request.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' }).then((response) => {
     if (response.ok) cache.put('/', response.clone());
     return response;
   });
@@ -66,6 +69,9 @@ async function cacheFirst(request) {
   const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.ok && new URL(request.url).pathname.startsWith('/assets/')) cache.put(request, response.clone());
+  // A file that's no longer deployed comes back as the app's page (Hosting rewrites every missing
+  // path to index.html), which mustn't be saved as that file
+  const isPage = response.headers.get('content-type')?.startsWith('text/html');
+  if (response.ok && !isPage && new URL(request.url).pathname.startsWith('/assets/')) cache.put(request, response.clone());
   return response;
 }
