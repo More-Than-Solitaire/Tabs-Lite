@@ -50,6 +50,14 @@ class PlayBilling(private val context: Context, private val scope: CoroutineScop
      */
     val plusProduct: StateFlow<ProductDetails?> = _plusProduct.asStateFlow()
 
+    private val _purchaseFailed = MutableStateFlow(false)
+
+    /**
+     * Whether the last Pro purchase Play started ended in an error (not a cancellation). Cleared when
+     * the next purchase starts.
+     */
+    val purchaseFailed: StateFlow<Boolean> = _purchaseFailed.asStateFlow()
+
     private val _purchase = MutableStateFlow<Purchase?>(null)
 
     /**
@@ -121,6 +129,7 @@ class PlayBilling(private val context: Context, private val scope: CoroutineScop
             )
             .setObfuscatedAccountId(obfuscatedAccountId)
             .build()
+        _purchaseFailed.value = false
         val result = client.launchBillingFlow(activity, params)
         return result.responseCode == BillingClient.BillingResponseCode.OK
     }
@@ -146,7 +155,10 @@ class PlayBilling(private val context: Context, private val scope: CoroutineScop
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> scope.launch { handlePurchases(purchases.orEmpty()) }
             BillingClient.BillingResponseCode.USER_CANCELED -> Log.i(TAG, "Pro purchase cancelled")
-            else -> Log.w(TAG, "Pro purchase failed: ${billingResult.responseCode} ${billingResult.debugMessage}")
+            else -> {
+                Log.w(TAG, "Pro purchase failed: ${billingResult.responseCode} ${billingResult.debugMessage}")
+                _purchaseFailed.value = true
+            }
         }
     }
 
