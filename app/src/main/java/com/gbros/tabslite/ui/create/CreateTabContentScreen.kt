@@ -61,7 +61,7 @@ import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.utilities.KeepScreenOn
-import com.gbros.tabslite.view.tabview.TabContentBlockView
+import com.gbros.tabslite.ui.tab.TabContentBlockView
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 

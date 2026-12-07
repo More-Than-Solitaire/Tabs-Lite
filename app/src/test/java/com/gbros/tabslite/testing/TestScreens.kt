@@ -27,10 +27,10 @@ import com.gbros.tabslite.ui.search.SongVersionUiState
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 import com.gbros.tabslite.view.songlist.SortBy
-import com.gbros.tabslite.view.tabview.ITabViewState
+import com.gbros.tabslite.ui.tab.TabUiState
 import com.gbros.tabslite.ui.home.HomeUiState
 import com.gbros.tabslite.ui.home.HomeViewModel
-import com.gbros.tabslite.viewmodel.TabViewModel
+import com.gbros.tabslite.ui.tab.TabViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
@@ -305,13 +305,15 @@ class TestTunerScreen internal constructor(
 }
 
 /**
- * A tab being viewed. Its view state is [ITabViewState]; the methods are what the user can do.
+ * A tab being viewed. [state] is what it shows; the methods are what the user can do.
  */
 class TestTabScreen internal constructor(
     private val viewModel: TabViewModel,
-) : OpenScreen(), ITabViewState by viewModel {
+) : OpenScreen() {
 
-    override val viewStates: List<Pair<Any, Class<*>>> = listOf(viewModel to ITabViewState::class.java)
+    val state: StateFlow<TabUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
 
     /**
      * Tap the heart, adding this tab to Favorites (or removing it if it's already there)

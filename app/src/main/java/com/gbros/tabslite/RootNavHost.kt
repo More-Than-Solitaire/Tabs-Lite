@@ -33,11 +33,10 @@ import com.gbros.tabslite.ui.search.selectSongByTitleScreen
 import com.gbros.tabslite.ui.playlist.sharedPlaylistScreen
 import com.gbros.tabslite.ui.search.navigateToSongVersion
 import com.gbros.tabslite.ui.search.songVersionScreen
-import com.gbros.tabslite.view.tabview.navigateToPlaylistEntry
-import com.gbros.tabslite.view.tabview.navigateToTab
-import com.gbros.tabslite.view.tabview.playlistEntryScreen
-import com.gbros.tabslite.view.tabview.swapToTab
-import com.gbros.tabslite.view.tabview.tabScreen
+import com.gbros.tabslite.ui.tab.navigateToPlaylistEntry
+import com.gbros.tabslite.ui.tab.navigateToTab
+import com.gbros.tabslite.ui.tab.swapToTab
+import com.gbros.tabslite.ui.tab.tabScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import com.gbros.tabslite.ui.tuner.navigateToTuner
@@ -98,19 +97,11 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToAccount = navController::navigateToAccount
         )
 
-        tabScreen (
+        tabScreen(
             onNavigateBack = navController::popBackStack,
             onNavigateToArtistIdSongList = navController::navigateToArtistIdSongList,
             onNavigateToTabVersionById = navController::swapToTab,
-            onNavigateToEditTab = navController::navigateToPrefilledCreateTabContent,
-            onNavigateToAccount = navController::navigateToAccount
-        )
-
-        playlistEntryScreen (
             onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
-            onNavigateBack = navController::popBackStack,
-            onNavigateToArtistIdSongList = navController::navigateToArtistIdSongList,
-            onNavigateToTabVersionById = navController::swapToTab,
             onNavigateToEditTab = navController::navigateToPrefilledCreateTabContent,
             onNavigateToAccount = navController::navigateToAccount
         )

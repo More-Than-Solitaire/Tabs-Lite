@@ -3,7 +3,7 @@ package com.gbros.tabslite.data.tab.editor
 /**
  * Structured representation of tab content markup, used by the visual tab editor.
  *
- * The document mirrors the block structure that [com.gbros.tabslite.viewmodel.TabContent] renders: content is split
+ * The document mirrors the block structure that [com.gbros.tabslite.data.tab.TabContent] renders: content is split
  * into blocks that are either inside a `[tab]...[/tab]` wrapper (chords drawn above the following character) or
  * outside one (chords drawn inline). Each block holds one or more lines.
  *

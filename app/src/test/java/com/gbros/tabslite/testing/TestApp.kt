@@ -2,7 +2,6 @@ package com.gbros.tabslite.testing
 
 import android.content.Context
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
-import androidx.compose.ui.platform.UriHandler
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModel
@@ -27,7 +26,7 @@ import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
-import com.gbros.tabslite.viewmodel.TabViewModel
+import com.gbros.tabslite.ui.tab.TabViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
@@ -71,11 +70,6 @@ class TestApp : TestRule {
      * The internet, as far as the app can tell
      */
     val backend = FakeTabsBackend()
-
-    /**
-     * Links the app opened (in a browser or another app)
-     */
-    val openedLinks = mutableListOf<String>()
 
     /**
      * Runs all of the app's background work. Advanced by [settle].
@@ -236,19 +230,13 @@ class TestApp : TestRule {
     private fun openTabScreen(tabId: String?, entryId: Int?): TestTabScreen {
         val viewModel = keep(
             TabViewModel(
-                providedTabId = tabId,
+                tabId = tabId,
                 entryId = entryId,
                 defaultFontSize = DEFAULT_FONT_SIZE_SP,
-                dataAccess = dataAccess,
                 tabs = tabs,
                 playlists = playlists,
                 account = account,
-                urlHandler = object : UriHandler {
-                    override fun openUri(uri: String) {
-                        openedLinks.add(uri)
-                    }
-                },
-                onNavigateToPlaylistEntry = { },
+                settings = SettingsRepository(dataAccess),
                 ioDispatcher = dispatcher,
             )
         )

@@ -1,8 +1,6 @@
-
-package com.gbros.tabslite.view.tabview
+package com.gbros.tabslite.ui.tab
 
 import android.content.ContentResolver
-import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -12,8 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -24,9 +22,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -50,197 +48,181 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavType
 import androidx.navigation.compose.composable
-import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
-import com.gbros.tabslite.appContainer
+import androidx.navigation.toRoute
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.data.tab.TabLink
-import com.gbros.tabslite.data.FontStyle
-import com.gbros.tabslite.data.PageTurnerMode
-import com.gbros.tabslite.data.chord.ChordVariation
+import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.chord.Instrument
-import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.utilities.OnHardwareKeyEvent
+import com.gbros.tabslite.utilities.SafeUriHandler
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.view.card.ErrorCard
 import com.gbros.tabslite.view.chorddisplay.ChordModalBottomSheet
-import com.gbros.tabslite.view.usermessage.UserMessage
 import com.gbros.tabslite.view.usermessage.UserMessageSnackbarHost
-import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import kotlin.math.pow
 import kotlin.math.sqrt
 
 private const val FALLBACK_FONT_SIZE_SP = 14f  // fall back to a font size of 14.sp if the system font size can't be read
 private const val LINE_HEIGHT_FACTOR = 1.5f  // approximate rendered line height as a multiple of the font size, for page turner line scrolls
 
-//#region use case tab screen
+//#region navigation
 
-private const val TAB_NAV_ARG = "tabId"
-const val TAB_ROUTE_TEMPLATE = "tab/%s"
+/**
+ * A tab, opened by its ID (from search, a song's versions, or a tabslite.com link)
+ */
+@Serializable
+data class TabRoute(val tabId: String)
+
+/**
+ * A tab opened from a playlist (or Favorites), which saves its transposition with the playlist
+ * entry and can move to the next and previous entries
+ */
+@Serializable
+data class PlaylistEntryRoute(val entryId: Int)
 
 fun NavController.navigateToTab(tabId: String) {
-    navigate(TAB_ROUTE_TEMPLATE.format(tabId))
+    navigate(TabRoute(tabId))
 }
 
 /**
  * Navigate to a tab by tab ID, but replace the current item in the back stack.
  */
 fun NavController.swapToTab(tabId: String) {
-    navigate(TAB_ROUTE_TEMPLATE.format(tabId)) {
-        popUpTo(route = TAB_ROUTE_TEMPLATE.format("{$TAB_NAV_ARG}")) { inclusive = true }
+    navigate(TabRoute(tabId)) {
+        popUpTo<TabRoute> { inclusive = true }
     }
 }
 
+/**
+ * Navigate to a playlist entry, replacing the playlist entry being viewed (if any), so moving
+ * through a playlist doesn't fill up the back stack
+ */
+fun NavController.navigateToPlaylistEntry(entryId: Int) {
+    navigate(PlaylistEntryRoute(entryId)) {
+        popUpTo<PlaylistEntryRoute> { inclusive = true }
+    }
+}
+
+/**
+ * Register the tab screen, for both tabs opened by ID ([TabRoute]) and playlist entries
+ * ([PlaylistEntryRoute])
+ */
 fun NavGraphBuilder.tabScreen(
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
+    onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToEditTab: (songId: String, tabId: String) -> Unit,
-    onNavigateToAccount: () -> Unit
+    onNavigateToAccount: () -> Unit,
 ) {
-    composable(
-        route = TAB_ROUTE_TEMPLATE.format("{$TAB_NAV_ARG}"),
-        arguments = listOf(navArgument(TAB_NAV_ARG) { type = NavType.StringType } ),
+    composable<TabRoute>(
         deepLinks = listOf(navDeepLink { uriPattern = TabLink.LINK_PATTERN })
-    ) { navBackStackEntry ->
-        val id = navBackStackEntry.arguments!!.getString(TAB_NAV_ARG)?.let(TabLink::normalizeTabId)
-        val app = LocalContext.current.appContainer
-
-        // default the font size to whatever the user default font size is.  This respects system font settings.
-        val defaultFontSize = MaterialTheme.typography.bodyLarge.fontSize
-        val defaultFontSizeInSp = if (defaultFontSize.isSp) {
-            defaultFontSize.value
-        } else if (defaultFontSize.isEm) {
-            defaultFontSize.value / LocalDensity.current.density
-        } else {
-            FALLBACK_FONT_SIZE_SP
-        }
-
-        val urlHandler = LocalUriHandler.current
-        val viewModel: TabViewModel = hiltViewModel<TabViewModel, TabViewModel.TabViewModelFactory> { factory -> factory.create(
-            tabId = id,
-            defaultFontSize = defaultFontSizeInSp,
-            dataAccess = app.dataAccess,
-            tabs = app.tabs,
-            playlists = app.playlists,
-            account = app.account,
-            urlHandler = urlHandler,
-            navigateToPlaylistEntryById = { /* ignore playlist navigation because we're not in a playlist */ }
-        )}
-
-        TabScreen(
-            viewState = viewModel,
+    ) { backStackEntry ->
+        TabDestination(
+            tabId = TabLink.normalizeTabId(backStackEntry.toRoute<TabRoute>().tabId),
+            entryId = null,
+            backStackEntry = backStackEntry,
             onNavigateBack = onNavigateBack,
-            onNavigateToTabByTabId = onNavigateToTabVersionById,
-            onArtistClicked = onNavigateToArtistIdSongList,
-            onPlaylistNextSongClick = viewModel::onPlaylistNextSongClick,
-            onPlaylistPreviousSongClick = viewModel::onPlaylistPreviousSongClick,
-            onTransposeUpClick = viewModel::onTransposeUpClick,
-            onTransposeDownClick = viewModel::onTransposeDownClick,
-            onTransposeResetClick = viewModel::onTransposeResetClick,
-            onTextClick = viewModel::onChordClick,
-            onZoom = viewModel::onZoom,
-            onZoomFinished = viewModel::onZoomFinished,
-            onChordDetailsDismiss = viewModel::onChordDetailsDismiss,
-            onAutoscrollButtonClick = viewModel::onAutoscrollButtonClick,
-            onAutoscrollSliderValueChange = viewModel::onAutoscrollSliderValueChange,
-            onAutoscrollSliderValueChangeFinished = viewModel::onAutoscrollSliderValueChangeFinished,
-            onReload = viewModel::onReload,
-            onFavoriteButtonClick = viewModel::onFavoriteButtonClick,
-            onAddPlaylistDialogPlaylistSelected = viewModel::onAddPlaylistDialogPlaylistSelected,
-            onAddToPlaylist = viewModel::onAddToPlaylist,
-            onCreatePlaylist = viewModel::onCreatePlaylist,
-            onInstrumentSelected = viewModel::onInstrumentSelected,
-            onUseFlatsToggled = viewModel::onUseFlatsToggled,
-            onChordsPinnedToggled = viewModel::onChordsPinnedToggled,
-            onExportToPdfClick = viewModel::onExportToPdfClick,
-            onUserMessageShown = viewModel::onUserMessageShown,
-            onRate = viewModel::onRate,
-            onSignInToRate = onNavigateToAccount,
-            onEditTabClick = onNavigateToEditTab
+            onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
+            onNavigateToTabVersionById = onNavigateToTabVersionById,
+            onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
+            onNavigateToEditTab = onNavigateToEditTab,
+            onNavigateToAccount = onNavigateToAccount,
+        )
+    }
+
+    composable<PlaylistEntryRoute> { backStackEntry ->
+        TabDestination(
+            tabId = null,
+            entryId = backStackEntry.toRoute<PlaylistEntryRoute>().entryId,
+            backStackEntry = backStackEntry,
+            onNavigateBack = onNavigateBack,
+            onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
+            onNavigateToTabVersionById = onNavigateToTabVersionById,
+            onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
+            onNavigateToEditTab = onNavigateToEditTab,
+            onNavigateToAccount = onNavigateToAccount,
         )
     }
 }
 
-//#endregion
-
-//#region use case playlist entry
-
-private const val PLAYLIST_ENTRY_NAV_ARG = "playlistEntryId"
-private const val PLAYLIST_ENTRY_ROUTE_TEMPLATE = "playlist/entry/%s"
-private val PLAYLIST_ENTRY_ROUTE = PLAYLIST_ENTRY_ROUTE_TEMPLATE.format("{$PLAYLIST_ENTRY_NAV_ARG}")
-
-fun NavController.navigateToPlaylistEntry(playlistEntryId: Int) {
-    navigate(PLAYLIST_ENTRY_ROUTE_TEMPLATE.format(playlistEntryId.toString())) {
-        popUpTo(route = PLAYLIST_ENTRY_ROUTE) { inclusive = true }
-    }
-}
-
-fun NavGraphBuilder.playlistEntryScreen(
-    onNavigateToPlaylistEntry: (Int) -> Unit,
+/**
+ * Connects a [TabViewModel] to the [TabScreen], for a tab opened by its ID ([tabId]) or from a
+ * playlist entry ([entryId])
+ */
+@Composable
+private fun TabDestination(
+    tabId: String?,
+    entryId: Int?,
+    backStackEntry: NavBackStackEntry,
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
+    onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToEditTab: (songId: String, tabId: String) -> Unit,
-    onNavigateToAccount: () -> Unit
+    onNavigateToAccount: () -> Unit,
 ) {
-    composable(
-        route = PLAYLIST_ENTRY_ROUTE,
-        arguments = listOf(navArgument(PLAYLIST_ENTRY_NAV_ARG) { type = NavType.IntType } )
-    ) { navBackStackEntry ->
-        val id = navBackStackEntry.arguments!!.getInt(PLAYLIST_ENTRY_NAV_ARG)
-        val app = LocalContext.current.appContainer
+    val app = LocalContext.current.appContainer
 
-        // default the font size to whatever the user default font size is.  This respects system font settings.
-        val defaultFontSize = MaterialTheme.typography.bodyLarge.fontSize
-        val defaultFontSizeInSp = if (defaultFontSize.isSp) {
-            defaultFontSize.value
-        } else if (defaultFontSize.isEm) {
-            defaultFontSize.value / LocalDensity.current.density
-        } else {
-            FALLBACK_FONT_SIZE_SP
-        }
+    // default the font size to whatever the user default font size is.  This respects system font settings.
+    val defaultFontSize = MaterialTheme.typography.bodyLarge.fontSize
+    val defaultFontSizeInSp = if (defaultFontSize.isSp) {
+        defaultFontSize.value
+    } else if (defaultFontSize.isEm) {
+        defaultFontSize.value / LocalDensity.current.density
+    } else {
+        FALLBACK_FONT_SIZE_SP
+    }
 
-        val urlHandler = LocalUriHandler.current
-        val viewModel: TabViewModel = hiltViewModel<TabViewModel, TabViewModel.TabViewModelFactory> { factory -> factory.create(
-            entryId = id,
+    val viewModel = viewModel {
+        TabViewModel(
+            tabId = tabId,
+            entryId = entryId,
             defaultFontSize = defaultFontSizeInSp,
-            dataAccess = app.dataAccess,
             tabs = app.tabs,
             playlists = app.playlists,
             account = app.account,
-            urlHandler = urlHandler,
-            navigateToPlaylistEntryById = { entryId ->
-                // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),
-                // which would otherwise pop the just-added entry before it's created and crash
-                if (navBackStackEntry.lifecycle.currentState == Lifecycle.State.RESUMED) {
-                    onNavigateToPlaylistEntry(entryId)
-                }
-            }
-        )}
+            settings = app.settings,
+        )
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    fun navigateToEntry(id: Int?) {
+        // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),
+        // which would otherwise pop the just-added entry before it's created and crash
+        if (id != null && backStackEntry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+            onNavigateToPlaylistEntry(id)
+        }
+    }
+
+    // links in the tab open with this; some devices have no app for a link
+    val uriHandler = LocalUriHandler.current
+    val safeUriHandler = remember(uriHandler) { SafeUriHandler(uriHandler) }
+    CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
         TabScreen(
-            viewState = viewModel,
+            state = state,
             onNavigateBack = onNavigateBack,
             onNavigateToTabByTabId = onNavigateToTabVersionById,
             onArtistClicked = onNavigateToArtistIdSongList,
-            onPlaylistNextSongClick = viewModel::onPlaylistNextSongClick,
-            onPlaylistPreviousSongClick = viewModel::onPlaylistPreviousSongClick,
+            onPlaylistNextSongClick = { navigateToEntry(state.playlist?.nextEntryId) },
+            onPlaylistPreviousSongClick = { navigateToEntry(state.playlist?.previousEntryId) },
             onTransposeUpClick = viewModel::onTransposeUpClick,
             onTransposeDownClick = viewModel::onTransposeDownClick,
             onTransposeResetClick = viewModel::onTransposeResetClick,
@@ -272,7 +254,7 @@ fun NavGraphBuilder.playlistEntryScreen(
 
 @Composable
 fun TabScreen(
-    viewState: ITabViewState,
+    state: TabUiState,
     onNavigateBack: () -> Unit,
     onNavigateToTabByTabId: (id: String) -> Unit,
     onArtistClicked: (artistId: String) -> Unit,
@@ -304,10 +286,11 @@ fun TabScreen(
 ) {
     // handle autoscroll
     val scrollState = rememberLazyListState()
+    val tab = state.tab
     // create clickable title
-    val songName by viewState.songName.observeAsState("...")
-    val artistName by viewState.artist.observeAsState("...")
-    val artistId = viewState.artistId.observeAsState("").value
+    val songName = tab?.songName ?: "..."
+    val artistName = tab?.artistName ?: "..."
+    val artistId = tab?.artistId
     val titleBuilder = remember(songName, artistName, artistId) {
         buildAnnotatedString {
             append(songName)
@@ -327,29 +310,22 @@ fun TabScreen(
             }
         }
     }
-    val isPlaylistEntry by viewState.isPlaylistEntry.observeAsState(false)
-    val playlistTitle by viewState.playlistTitle.observeAsState("...")
-    val songId by viewState.songId.observeAsState()
-    val tabId by viewState.tabId.observeAsState()
+    val playlist = state.playlist
     // tabs without chords (e.g. bass or drum tabs) have nothing to transpose or pin
-    val hasChords by viewState.hasChords.observeAsState(true)
-    val chordsPinned = viewState.chordsPinned.observeAsState(false).value && hasChords
-    val chordBlocks = viewState.content.observeAsState(emptyList()).value
-    val loadingState = viewState.state.observeAsState(LoadingState.Loading).value
+    val hasChords = state.hasChords
+    val chordsPinned = state.chords.pinned && hasChords
 
     KeepScreenOn()
 
     // handle Bluetooth page turners / foot pedals (they act as keyboards)
-    val pageTurnerMode by viewState.pageTurnerMode.observeAsState(PageTurnerMode.Autoscroll)
-    val fontSizeSp by viewState.fontSizeSp.observeAsState(FALLBACK_FONT_SIZE_SP)
-    val lineHeightPx = with(LocalDensity.current) { fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR
+    val lineHeightPx = with(LocalDensity.current) { state.fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR
     val coroutineScope = rememberCoroutineScope()
     OnHardwareKeyEvent { event ->
         // handled at the root layout level rather than through Compose focus, so presses work
         // without the user tapping first and never activate whichever button has focus
         handlePageTurnerKeyEvent(
             event = event,
-            mode = pageTurnerMode,
+            mode = state.pageTurnerMode,
             viewportHeightPx = scrollState.layoutInfo.viewportSize.height,
             lineHeightPx = lineHeightPx,
             onToggleAutoscroll = onAutoscrollButtonClick,
@@ -400,10 +376,10 @@ fun TabScreen(
         item {
             TabTopAppBar(
                 title = titleBuilder.toString(),
-                allPlaylists = viewState.allPlaylists.observeAsState(listOf()).value,
-                selectedPlaylistTitle = viewState.addToPlaylistDialogSelectedPlaylistTitle.observeAsState(null).value,
-                shareUrl = viewState.shareUrl.observeAsState("https://tabslite.com/").value,
-                isFavorite = viewState.isFavorite.observeAsState(false).value,
+                allPlaylists = state.addToPlaylist.playlists,
+                selectedPlaylistTitle = state.addToPlaylist.selected?.title,
+                shareUrl = TabLink.link(tab?.tabId.orEmpty()),
+                isFavorite = state.isFavorite,
                 chordsPinned = chordsPinned,
                 onNavigateBack = onNavigateBack,
                 onReloadClick = onReload,
@@ -411,14 +387,14 @@ fun TabScreen(
                 onAddToPlaylist = onAddToPlaylist,
                 onCreatePlaylist = onCreatePlaylist,
                 onPlaylistSelectionChange = onAddPlaylistDialogPlaylistSelected,
-                selectPlaylistConfirmButtonEnabled = viewState.addToPlaylistDialogConfirmButtonEnabled.observeAsState(false).value,
+                selectPlaylistConfirmButtonEnabled = state.addToPlaylist.selected != null,
                 onExportToPdfClick = onExportToPdfClick,
                 onChordsPinnedToggled = onChordsPinnedToggled,
                 onEditTabClick = {
-                    if (songId != null && tabId != null) {
-                        onEditTabClick(songId!!, tabId!!)
+                    if (tab != null) {
+                        onEditTabClick(tab.songId, tab.tabId)
                     } else {
-                        Log.w(TAG, "onEditTabClick called with null songId or tabId: ${viewState.songId.value}, ${viewState.tabId.value}")
+                        Log.w(TAG, "onEditTabClick called before the tab loaded")
                     }
                 }
             )
@@ -433,30 +409,30 @@ fun TabScreen(
                     .fillMaxWidth()
                     .padding(bottom = 4.dp)
             )
-            if (isPlaylistEntry) {
+            if (playlist != null) {
                 TabPlaylistNavigation(
-                    title = playlistTitle,
-                    nextSongButtonEnabled = viewState.playlistNextSongButtonEnabled.observeAsState(false).value,
-                    previousSongButtonEnabled = viewState.playlistPreviousSongButtonEnabled.observeAsState(false).value,
+                    title = playlist.title,
+                    nextSongButtonEnabled = playlist.nextEntryId != null,
+                    previousSongButtonEnabled = playlist.previousEntryId != null,
                     onNextSongClick = onPlaylistNextSongClick,
                     onPreviousSongClick = onPlaylistPreviousSongClick
                 )
             }
 
             TabSummary(
-                difficulty = viewState.difficulty.observeAsState("").value,
-                tuning = viewState.tuning.observeAsState("").value,
-                capo = viewState.capo.observeAsState(0).value,
-                key = viewState.key.observeAsState("").value,
-                author = viewState.author.observeAsState("").value,
-                version = viewState.version.observeAsState(-1).value,
-                songVersions = viewState.songVersions.observeAsState(listOf(Tab(tabId = "198052", version = 3))).value,
+                difficulty = tab?.difficulty.orEmpty(),
+                tuning = tab?.tuning.orEmpty(),
+                capo = tab?.capo ?: 0,
+                key = tab?.tonalityName.orEmpty(),
+                author = tab?.contributorUserName.orEmpty(),
+                version = tab?.version ?: 0,
+                songVersions = state.songVersions,
                 onNavigateToTabById = onNavigateToTabByTabId
             )
 
             if (hasChords) {
                 TabTransposeSection(
-                    currentTransposition = viewState.transpose.observeAsState(0).value,
+                    currentTransposition = state.transpose,
                     onTransposeResetClick = onTransposeResetClick,
                     onTransposeUpClick = onTransposeUpClick,
                     onTransposeDownClick = onTransposeDownClick
@@ -467,46 +443,44 @@ fun TabScreen(
         // Sticky pinned chords header
         if (chordsPinned) {
             stickyHeader {
-                val chordVariations = viewState.pinnedChordVariations.observeAsState(emptyList()).value
-                val instrument = viewState.chordInstrument.observeAsState(Instrument.Guitar).value
-
                 PinnedChords(
-                    chords = chordVariations,
-                    pianoChords = viewState.pinnedPianoChords.observeAsState(emptyList()).value,
-                    instrument = instrument,
+                    chords = state.chords.pinnedVariations,
+                    pianoChords = state.chords.pinnedPianoChords,
+                    instrument = state.chords.instrument,
                     onChordClick = onTextClick
                 )
             }
         }
 
+        val loadingState = state.loadingState
         if (loadingState is LoadingState.Success) {
             // content
-            items(items = chordBlocks) {
+            items(items = state.content) {
                 TabContentBlockView(
                     block = it,
-                    fontSizeSp = viewState.fontSizeSp.observeAsState(FALLBACK_FONT_SIZE_SP).value,
-                    fontStyle = viewState.fontStylePreference.observeAsState(FontStyle.Modern).value,
+                    fontSizeSp = state.fontSizeSp,
+                    fontStyle = state.fontStyle,
                     onChordClick = onTextClick
                 )
             }
             item {
                 // rate the tab once you've seen all of it
                 TabRating(
-                    rating = viewState.rating.observeAsState(0.0).value,
-                    votes = viewState.votes.observeAsState(0).value,
-                    myRating = viewState.myRating.observeAsState(null).value,
-                    canRate = viewState.canRate.observeAsState(false).value,
+                    rating = tab?.rating ?: 0.0,
+                    votes = tab?.votes ?: 0,
+                    myRating = state.myRating,
+                    canRate = state.canRate,
                     onRate = onRate,
                     onSignInToRate = onSignInToRate,
                     modifier = Modifier.padding(top = 32.dp)
                 )
                 Spacer(modifier = Modifier.padding(vertical = 24.dp))
-                if (isPlaylistEntry) {
+                if (playlist != null) {
                     TabPlaylistNavigation(
                         modifier = Modifier.padding(end = 96.dp),  // extra for the autoscroll button
-                        title = playlistTitle,
-                        nextSongButtonEnabled = viewState.playlistNextSongButtonEnabled.observeAsState(false).value,
-                        previousSongButtonEnabled = viewState.playlistPreviousSongButtonEnabled.observeAsState(false).value,
+                        title = playlist.title,
+                        nextSongButtonEnabled = playlist.nextEntryId != null,
+                        previousSongButtonEnabled = playlist.previousEntryId != null,
                         onNextSongClick = onPlaylistNextSongClick,
                         onPreviousSongClick = onPlaylistPreviousSongClick,
                     )
@@ -534,9 +508,8 @@ fun TabScreen(
                         .padding(all = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (viewState.state.value is LoadingState.Error) {
-                        val error = (viewState.state.value as LoadingState.Error)
-                        ErrorCard(text = String.format(stringResource(error.messageStringRef), error.errorDetails))
+                    if (loadingState is LoadingState.Error) {
+                        ErrorCard(text = String.format(stringResource(loadingState.messageStringRef), loadingState.errorDetails))
                     } else {
                         CircularProgressIndicator()  // still loading
                     }
@@ -546,14 +519,15 @@ fun TabScreen(
     }
 
     // chord bottom sheet display if a chord was clicked
-    if (viewState.chordDetailsActive.observeAsState(false).value) {
+    val chordDetails = state.chordDetails
+    if (chordDetails != null) {
         ChordModalBottomSheet(
-            title = viewState.chordDetailsTitle.observeAsState("").value,
-            chordVariations = viewState.chordDetailsVariations.observeAsState(emptyList()).value,
-            pianoVoicings = viewState.chordDetailsPianoVoicings.observeAsState(emptyList()).value,
-            instrument = viewState.chordInstrument.observeAsState(Instrument.Guitar).value,
-            useFlats = viewState.useFlats.observeAsState(false).value,
-            loadingState = viewState.chordDetailsState.observeAsState(LoadingState.Loading).value,
+            title = chordDetails.chord,
+            chordVariations = chordDetails.variations,
+            pianoVoicings = chordDetails.pianoVoicings,
+            instrument = state.chords.instrument,
+            useFlats = state.chords.useFlats,
+            loadingState = chordDetails.loadingState,
             onDismiss = onChordDetailsDismiss,
             onInstrumentSelected = onInstrumentSelected,
             onUseFlatsToggled = onUseFlatsToggled
@@ -561,26 +535,25 @@ fun TabScreen(
     }
 
     AutoscrollFloatingActionButton(
-        sliderValue = viewState.autoScrollSpeedSliderPosition.observeAsState(0.5f).value,
+        sliderValue = state.autoscroll.sliderPosition,
         onButtonClick = onAutoscrollButtonClick,
         onValueChange = onAutoscrollSliderValueChange,
-        paused = viewState.autoscrollPaused.observeAsState(false).value,
+        paused = state.autoscroll.paused,
         onValueChangeFinished = onAutoscrollSliderValueChangeFinished,
-
-        )
+    )
 
     // one-time messages to the user (e.g. PDF export result); drawn last so it's on top of the content
     UserMessageSnackbarHost(
-        message = viewState.userMessage.observeAsState(null).value,
+        message = state.userMessage,
         onMessageShown = onUserMessageShown
     )
 
     // scroll if autoscroll isn't paused
-    if (!viewState.autoscrollPaused.observeAsState(true).value) {
-        val autoscrollDelay = viewState.autoscrollDelay.observeAsState(Float.POSITIVE_INFINITY)
-        LaunchedEffect(key1 = autoscrollDelay.value) {
+    if (!state.autoscroll.paused) {
+        val autoscrollDelay = state.autoscroll.delayMs
+        LaunchedEffect(key1 = autoscrollDelay) {
             while (isActive) {
-                delay(autoscrollDelay.value.toLong())
+                delay(autoscrollDelay.toLong())
                 if (!scrollState.isScrollInProgress && scrollState.canScrollForward) {  // pause autoscroll while user is manually scrolling
                     scrollState.scrollBy(1f)
                 }
@@ -611,117 +584,16 @@ private fun List<PointerInputChange>.calculateZoom(): Float {
 
 @Composable @Preview(showBackground = true)
 private fun TabViewPreview() {
-    data class TabViewStateForTest(
-        override val tabId: LiveData<String>,
-        override val songId: LiveData<String>,
-        override val songName: LiveData<String>,
-        override val isFavorite: LiveData<Boolean>,
-        override val isPlaylistEntry: LiveData<Boolean>,
-        override val playlistTitle: LiveData<String>,
-        override val playlistNextSongButtonEnabled: LiveData<Boolean>,
-        override val playlistPreviousSongButtonEnabled: LiveData<Boolean>,
-        override val difficulty: LiveData<String>,
-        override val tuning: LiveData<String>,
-        override val capo: LiveData<Int>,
-        override val key: LiveData<String>,
-        override val author: LiveData<String>,
-        override val version: LiveData<Int>,
-        override val rating: LiveData<Double>,
-        override val votes: LiveData<Int>,
-        override val myRating: LiveData<Int?>,
-        override val canRate: LiveData<Boolean>,
-        override val songVersions: LiveData<List<Tab>>,
-        override val transpose: LiveData<Int>,
-        override val content: LiveData<List<TabContentBlock>>,
-        override val state: LiveData<LoadingState>,
-        override val autoscrollPaused: LiveData<Boolean>,
-        override val autoScrollSpeedSliderPosition: LiveData<Float>,
-        override val autoscrollDelay: LiveData<Float>,
-        override val chordDetailsActive: LiveData<Boolean>,
-        override val chordDetailsTitle: LiveData<String>,
-        override val chordDetailsState: LiveData<LoadingState>,
-        override val chordDetailsVariations: LiveData<List<ChordVariation>>,
-        override val chordDetailsPianoVoicings: LiveData<List<PianoChordVoicing>>,
-        override val shareUrl: LiveData<String>,
-        override val allPlaylists: LiveData<List<Playlist>>,
-        override val artist: LiveData<String>,
-        override val artistId: LiveData<String?>,
-        override val addToPlaylistDialogSelectedPlaylistTitle: LiveData<String?>,
-        override val addToPlaylistDialogConfirmButtonEnabled: LiveData<Boolean>,
-        override val fontSizeSp: LiveData<Float>,
-        override val chordInstrument: LiveData<Instrument>,
-        override val useFlats: LiveData<Boolean>,
-        override val chordsPinned: LiveData<Boolean>,
-        override val pinnedChordVariations: LiveData<List<ChordVariation>>,
-        override val pinnedPianoChords: LiveData<List<PianoChordVoicing>>,
-        override val fontStylePreference: LiveData<FontStyle>,
-        override val userMessage: LiveData<UserMessage?>,
-        override val pageTurnerMode: LiveData<PageTurnerMode>,
-        override val hasChords: LiveData<Boolean> = MutableLiveData(true),
-    ) : ITabViewState {
-        constructor(tab: Tab): this(
-            tabId = MutableLiveData(tab.tabId),
-            songId = MutableLiveData(tab.songId),
-            songName = MutableLiveData(tab.songName),
-            isFavorite = MutableLiveData(true),
-            isPlaylistEntry = MutableLiveData(false),
-            playlistTitle = MutableLiveData("none"),
-            playlistNextSongButtonEnabled = MutableLiveData(false),
-            playlistPreviousSongButtonEnabled = MutableLiveData(false),
-            difficulty = MutableLiveData(tab.difficulty),
-            tuning = MutableLiveData(tab.tuning),
-            capo = MutableLiveData(tab.capo),
-            key = MutableLiveData(tab.tonalityName),
-            author = MutableLiveData(tab.artistName),
-            version = MutableLiveData(tab.version),
-            rating = MutableLiveData(tab.rating),
-            votes = MutableLiveData(tab.votes),
-            myRating = MutableLiveData(4),
-            canRate = MutableLiveData(true),
-            songVersions = MutableLiveData(listOf()),
-            transpose = MutableLiveData(0),
-            content = MutableLiveData(listOf(TabContentBlock(AnnotatedString(tab.content), tab = true))),
-            state = MutableLiveData(LoadingState.Success),
-            autoscrollPaused = MutableLiveData(true),
-            autoScrollSpeedSliderPosition = MutableLiveData(0.5f),
-            autoscrollDelay = MutableLiveData(Float.POSITIVE_INFINITY),
-            chordDetailsActive = MutableLiveData(false),
-            chordDetailsTitle = MutableLiveData("A#m"),
-            chordDetailsState = MutableLiveData(LoadingState.Loading),
-            chordDetailsVariations = MutableLiveData(listOf()),
-            chordDetailsPianoVoicings = MutableLiveData(listOf()),
-            shareUrl = MutableLiveData("https://tabslite.com/tab/1234"),
-            allPlaylists = MutableLiveData(listOf()),
-            artist = MutableLiveData("Artist Name"),
-            artistId = MutableLiveData("1"),
-            addToPlaylistDialogSelectedPlaylistTitle = MutableLiveData("Playlist1"),
-            addToPlaylistDialogConfirmButtonEnabled = MutableLiveData(false),
-            fontSizeSp = MutableLiveData(FALLBACK_FONT_SIZE_SP),
-            chordInstrument = MutableLiveData(Instrument.Guitar),
-            useFlats = MutableLiveData(false),
-            chordsPinned = MutableLiveData(true),
-            pinnedChordVariations = MutableLiveData(emptyList()),
-            pinnedPianoChords = MutableLiveData(emptyList()),
-            fontStylePreference = MutableLiveData(FontStyle.Modern),
-            userMessage = MutableLiveData(null),
-            pageTurnerMode = MutableLiveData(PageTurnerMode.Autoscroll)
-        )
-
-        override fun getShareTitle(context: Context): LiveData<String> {
-            return MutableLiveData("Song Name by Author (test)")
-        }
-    }
-
     val hallelujahTabForTest = """
         [Intro]
         [ch]C[/ch] [ch]Em[/ch] [ch]C[/ch] [ch]Em[/ch]
-         
+
         [Verse]
         [tab][ch]C[/ch]                [ch]Em[/ch]
           Hey there Delilah, What’s it like in New York City?[/tab]
         [tab]      [ch]C[/ch]                                      [ch]Em[/ch]                                  [ch]Am[/ch]   [ch]G[/ch]
         I’m a thousand miles away, But girl tonight you look so pretty, Yes you do, [/tab]
-        
+
         [tab]F                   [ch]G[/ch]                  [ch]Am[/ch]
           Time Square can’t shine as bright as you, [/tab]
         [tab]             [ch]G[/ch]
@@ -741,12 +613,20 @@ private fun TabViewPreview() {
         [tab]            [ch]G[/ch]
         I’m by your side.[/tab]    """.trimIndent()
 
-    val tabForTest = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
-
+    val tabForTest = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow", content = hallelujahTabForTest)
 
     AppTheme {
         TabScreen(
-            viewState = TabViewStateForTest(tabForTest),
+            state = TabUiState(
+                loadingState = LoadingState.Success,
+                tab = tabForTest,
+                content = listOf(TabContentBlock(AnnotatedString(tabForTest.content), tab = true)),
+                isFavorite = true,
+                myRating = 4,
+                canRate = true,
+                fontSizeSp = FALLBACK_FONT_SIZE_SP,
+                chords = TabChordsUiState(pinned = true),
+            ),
             onNavigateBack = { },
             onPlaylistNextSongClick = { },
             onPlaylistPreviousSongClick = { },

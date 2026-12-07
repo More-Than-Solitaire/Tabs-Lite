@@ -20,7 +20,7 @@ class FavoritesTest {
         val tabScreen = newTabScreen(wonderwall.tabId)
         tabScreen.tapFavorite()
 
-        assertEquals(true, tabScreen.isFavorite.shown())
+        assertEquals(true, tabScreen.state.shown().isFavorite)
         assertEquals(listOf("Wonderwall"), newHome().state.shown().favorites.songs.map { it.tab.songName })
     }
 
@@ -36,12 +36,12 @@ class FavoritesTest {
         }
         settle()
 
-        assertEquals(2, newTabScreen(wonderwall.tabId).transpose.shown())
+        assertEquals(2, newTabScreen(wonderwall.tabId).state.shown().transpose)
 
         // and the same when it's opened from Favorites
         val favorite = newHome().state.shown().favorites.songs.single()
         val fromFavorites = newPlaylistEntryScreen(favorite.entry.entryId)
-        assertEquals(2, fromFavorites.transpose.shown())
-        assertEquals("Wonderwall", fromFavorites.songName.shown())
+        assertEquals(2, fromFavorites.state.shown().transpose)
+        assertEquals("Wonderwall", fromFavorites.state.shown().tab?.songName)
     }
 }

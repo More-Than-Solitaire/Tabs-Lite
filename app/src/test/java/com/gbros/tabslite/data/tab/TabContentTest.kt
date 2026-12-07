@@ -1,4 +1,4 @@
-package com.gbros.tabslite.viewmodel
+package com.gbros.tabslite.data.tab
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -8,7 +8,7 @@ class TabContentTest {
      * The text, `[tab]` flag and monospace flag of each rendered block
      */
     private fun blocks(content: String): List<Triple<String, Boolean, Boolean>> {
-        return TabContent(urlHandler = {}, content = content).contentBlocks.map { Triple(it.content.text, it.tab, it.monospace) }
+        return TabContent(content).contentBlocks.map { Triple(it.content.text, it.tab, it.monospace) }
     }
 
     @Test
@@ -45,5 +45,33 @@ class TabContentTest {
     fun textOutsideTabBlocksIsNeverMonospace() {
         val content = "e|-----0-----|\nB|-----1-----|"
         assertEquals(listOf(Triple(content, false, false)), blocks(content))
+    }
+}
+
+class TabContentTransposeTest {
+    @Test
+    fun chordsMoveUpByHalfSteps() {
+        assertEquals("{ch:D} {ch:Bm} {ch:A/C#}", TabContent.transpose("{ch:C} {ch:Am} {ch:G/B}", 2, useFlats = false))
+    }
+
+    @Test
+    fun chordsMoveDown() {
+        assertEquals("{ch:B}", TabContent.transpose("{ch:C}", -1, useFlats = false))
+    }
+
+    @Test
+    fun accidentalsFollowTheSetting() {
+        assertEquals("{ch:Bb}", TabContent.transpose("{ch:A}", 1, useFlats = true))
+        assertEquals("{ch:A#}", TabContent.transpose("{ch:A}", 1, useFlats = false))
+    }
+
+    @Test
+    fun noTranspositionStillWritesChordsWithTheChosenAccidentals() {
+        assertEquals("{ch:Bb7}", TabContent.transpose("{ch:A#7}", 0, useFlats = true))
+    }
+
+    @Test
+    fun textAroundChordsIsUnchanged() {
+        assertEquals("[Verse]\n{ch:D}Today is {ch:E}gonna be", TabContent.transpose("[Verse]\n{ch:C}Today is {ch:D}gonna be", 2, useFlats = false))
     }
 }

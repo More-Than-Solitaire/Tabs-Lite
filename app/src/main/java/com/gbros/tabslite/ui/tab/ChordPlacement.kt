@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.tabview
+package com.gbros.tabslite.ui.tab
 
 /** Space in pixels kept between two chord names on the same line. */
 internal const val CHORD_GAP_PX = 16

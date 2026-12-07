@@ -29,9 +29,9 @@ class SettingsScenarioTest {
         assertEquals(PageTurnerMode.Autoscroll, home.state.shown().pageTurnerMode)
 
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
-        assertEquals(Instrument.Guitar, tab.chordInstrument.shown())
-        assertEquals(false, tab.useFlats.shown())
-        assertEquals(false, tab.chordsPinned.shown())
+        assertEquals(Instrument.Guitar, tab.state.shown().chords.instrument)
+        assertEquals(false, tab.state.shown().chords.useFlats)
+        assertEquals(false, tab.state.shown().chords.pinned)
     }
 
     @Test
@@ -51,6 +51,6 @@ class SettingsScenarioTest {
 
         // the chord instrument applies to every tab, not just the one it was chosen on
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
-        assertEquals(Instrument.Ukulele, otherTab.chordInstrument.shown())
+        assertEquals(Instrument.Ukulele, otherTab.state.shown().chords.instrument)
     }
 }

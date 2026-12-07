@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.tabview
+package com.gbros.tabslite.ui.tab
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer

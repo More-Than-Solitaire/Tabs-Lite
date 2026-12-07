@@ -1,4 +1,4 @@
-package com.gbros.tabslite.viewmodel
+package com.gbros.tabslite.data.tab
 
 import android.util.Log
 import androidx.compose.ui.graphics.Color
@@ -9,10 +9,15 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withAnnotation
 import androidx.compose.ui.text.withStyle
-import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.utilities.TAG
 
-class TabContent(private val urlHandler: (String) -> Unit, content: String){
+/**
+ * Tab content (with `{ch:...}` chord tags) split into blocks to show, with each chord annotated
+ * and links added. Links have no click handler of their own, so they open with the screen's
+ * `LocalUriHandler`.
+ */
+class TabContent(content: String) {
     val contentBlocks: List<TabContentBlock>
     val chords: Set<String>
 
@@ -80,9 +85,7 @@ class TabContent(private val urlHandler: (String) -> Unit, content: String){
                 // group 1 is the link itself, without the non-word character the pattern may match before it
                 val linkGroup = hyperlink.groups[1] ?: continue
                 this.addLink(
-                    LinkAnnotation.Url(normalizeUrl(linkGroup.value), linkInteractionListener = {
-                        openUrl((it as LinkAnnotation.Url).url)
-                    }),
+                    LinkAnnotation.Url(normalizeUrl(linkGroup.value)),
                     linkGroup.range.first,
                     linkGroup.range.last + 1
                 )
@@ -171,26 +174,20 @@ class TabContent(private val urlHandler: (String) -> Unit, content: String){
         return URL_PATTERN.findAll(s)
     }
 
-    /**
-     * Open a link from the tab content. Links without a scheme (e.g. www.example.com) can't be
-     * resolved by any activity, and the device may have no app for the link at all, so failures
-     * are logged instead of crashing.
-     */
-    private fun openUrl(url: String) {
-        try {
-            urlHandler(normalizeUrl(url))
-        } catch (ex: IllegalArgumentException) {
-            // AndroidUriHandler wraps ActivityNotFoundException in an IllegalArgumentException
-            Log.w(TAG, "Couldn't open link '$url'", ex)
-        } catch (ex: SecurityException) {
-            // the default handler for this link is an activity that isn't exported
-            Log.w(TAG, "Not allowed to open link '$url'", ex)
-        }
-    }
-
     //endregion Process Tab Content
 
     companion object {
+        private val CHORD_TAG = Regex("\\{ch:([^}]+?)\\}")
+
+        /**
+         * Transpose [content] by [halfSteps]: its chords, and the fret numbers in its tablature.
+         * Chords are written with flats if [useFlats], otherwise with sharps.
+         */
+        fun transpose(content: String, halfSteps: Int, useFlats: Boolean): String =
+            CHORD_TAG.replace(TablatureTranspose.transpose(content, halfSteps)) {
+                "{ch:" + Chord.transposeChord(it.groupValues[1], halfSteps, useFlats) + "}"
+            }
+
         private val URL_PATTERN = Regex(
             "(?:^|\\W)(((ht|f)tp(s?)://|www\\.)"
                     + "(([\\w\\-]+\\.)+([\\w\\-.~]+/?)*"

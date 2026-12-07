@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.tabview
+package com.gbros.tabslite.ui.tab
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

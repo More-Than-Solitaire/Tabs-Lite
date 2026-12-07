@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.tabview
+package com.gbros.tabslite.ui.tab
 
 import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.layout.Arrangement

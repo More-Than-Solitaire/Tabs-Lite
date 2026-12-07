@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.tabview
+package com.gbros.tabslite.ui.tab
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -42,6 +42,39 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
+
+/**
+ * Shortest delay between 1px autoscrolls (fastest speed), in milliseconds
+ */
+private const val MIN_AUTOSCROLL_DELAY_MS = 1f
+
+/**
+ * Delay between 1px autoscrolls with the slider in the middle (the default speed), in milliseconds
+ */
+private const val MIDDLE_AUTOSCROLL_DELAY_MS = 15f
+
+/**
+ * Longest delay between 1px autoscrolls (slowest speed), in milliseconds
+ */
+private const val MAX_AUTOSCROLL_DELAY_MS = 75f
+
+/**
+ * The delay between 1px autoscrolls, in milliseconds, for the autoscroll speed slider at
+ * [sliderPosition] (0 to 1, where 1 is fastest). The curve is a quadratic, so the slider gives finer
+ * control at the slow end, where small changes are easier to notice.
+ */
+fun autoscrollDelayMs(sliderPosition: Float): Float {
+    // a quadratic through (0, min), (0.5, max - middle) and (1, max), flipped so a higher slider position is a shorter delay
+    val y1 = MIN_AUTOSCROLL_DELAY_MS
+    val y2 = MAX_AUTOSCROLL_DELAY_MS - MIDDLE_AUTOSCROLL_DELAY_MS
+    val y3 = MAX_AUTOSCROLL_DELAY_MS
+    val a = (2 * y3) - (4 * (y2 - y1)) - (2 * y1)
+    val b = 4 * (y2 - y1) - y3
+    val c = y1
+    val x = sliderPosition
+    val curve = (a * x * x) + (b * x) + c
+    return (MAX_AUTOSCROLL_DELAY_MS - curve).coerceIn(MIN_AUTOSCROLL_DELAY_MS, MAX_AUTOSCROLL_DELAY_MS)
+}
 
 /**
  * AutoScroll floating action button.  Play button shows when paused, and speed slider disappears.  Pause

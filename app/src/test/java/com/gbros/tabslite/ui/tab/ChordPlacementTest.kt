@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.tabview
+package com.gbros.tabslite.ui.tab
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Test

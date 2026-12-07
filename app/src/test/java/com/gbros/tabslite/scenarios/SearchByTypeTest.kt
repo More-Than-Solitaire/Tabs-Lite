@@ -118,11 +118,11 @@ class SearchByTypeTest {
         val tab = backend.addTab(songName = "Riptide", artistName = "Vance Joy", type = "Ukulele Chords")
 
         val screen = newTabScreen(tab.tabId)
-        assertEquals(Instrument.Ukulele, screen.chordInstrument.shown())
+        assertEquals(Instrument.Ukulele, screen.state.shown().chords.instrument)
 
         // the user can still pick guitar for this tab
         screen.chooseInstrument(Instrument.Guitar)
-        assertEquals(Instrument.Guitar, screen.chordInstrument.shown())
+        assertEquals(Instrument.Guitar, screen.state.shown().chords.instrument)
     }
 
     @Test
@@ -132,7 +132,7 @@ class SearchByTypeTest {
         backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Bass Tabs", version = 1)
         newSongVersions(chords.songId).state.shown()  // stores every version
 
-        assertEquals(setOf("Chords"), newTabScreen(chords.tabId).songVersions.shown()!!.map { it.type }.toSet())
+        assertEquals(setOf("Chords"), newTabScreen(chords.tabId).state.shown().songVersions.map { it.type }.toSet())
     }
 
     @Test
@@ -140,7 +140,7 @@ class SearchByTypeTest {
         val bass = backend.addTab(songName = "Seven Nation Army", artistName = "The White Stripes", type = "Bass Tabs", content = "[tab]G|-----7-7-10-7-5-3-2-|[/tab]")
         val chords = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Verse]\n{ch:G}Some lyrics")
 
-        assertEquals(false, newTabScreen(bass.tabId).hasChords.shown())
-        assertEquals(true, newTabScreen(chords.tabId).hasChords.shown())
+        assertEquals(false, newTabScreen(bass.tabId).state.shown().hasChords)
+        assertEquals(true, newTabScreen(chords.tabId).state.shown().hasChords)
     }
 }
