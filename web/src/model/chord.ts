@@ -45,11 +45,11 @@ export function enharmonic(chord: string): string | null {
 const CHORD_TAG = /\{ch:([^}]+?)\}/g;
 
 /**
- * Transposes the tablature fret numbers, chord chart rows and every `{ch:X}` tag in tab content, like
- * the app's `TabContent.transpose`.
+ * Transposes the tablature fret numbers and every `{ch:X}` tag in tab content, like
+ * `TabViewModel.transposedContentString`.
  */
 export function transposeContent(content: string, halfSteps: number, useFlats: boolean): string {
-  return transposeTablature(content, halfSteps, (chord) => transposeChord(chord, halfSteps, useFlats)).replace(CHORD_TAG, (_, chord: string) => `{ch:${transposeChord(chord, halfSteps, useFlats)}}`);
+  return transposeTablature(content, halfSteps).replace(CHORD_TAG,(_, chord: string) => `{ch:${transposeChord(chord, halfSteps, useFlats)}}`);
 }
 
 /** Keeps the transposition in -11..11, like the app's `% 12`. */

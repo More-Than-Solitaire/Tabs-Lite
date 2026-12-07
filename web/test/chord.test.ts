@@ -53,13 +53,6 @@ describe('transposeContent', () => {
       'Intro {ch:Bm}\n[tab]e|--11--|\nB|--10--|[/tab]',
     );
   });
-
-  it('moves chord chart names with the song\'s chords', () => {
-    // the chart and the song's chords both move up 3 half steps, with flats
-    expect(transposeContent('[tab]Gm      3-5-5-3-3-3\nBbm     4-6-6-4-4-4[/tab]\n{ch:Gm} {ch:Bbm}', 3, true)).toBe(
-      '[tab]Bbm     6-8-8-6-6-6\nDbm     7-9-9-7-7-7[/tab]\n{ch:Bbm} {ch:Dbm}',
-    );
-  });
 });
 
 describe('normalizeTranspose', () => {

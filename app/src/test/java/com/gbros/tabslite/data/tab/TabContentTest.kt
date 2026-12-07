@@ -108,22 +108,4 @@ class TabContentTransposeTest {
     fun textAroundChordsIsUnchanged() {
         assertEquals("[Verse]\n{ch:D}Today is {ch:E}gonna be", TabContent.transpose("[Verse]\n{ch:C}Today is {ch:D}gonna be", 2, useFlats = false))
     }
-
-    @Test
-    fun chordChartNamesMoveWithTheSongsChords() {
-        // the chart and the song's chords both move up 3 half steps, with flats
-        assertEquals(
-            "[tab]Bbm     6-8-8-6-6-6\nDbm     7-9-9-7-7-7[/tab]\n{ch:Bbm} {ch:Dbm}",
-            TabContent.transpose("[tab]Gm      3-5-5-3-3-3\nBbm     4-6-6-4-4-4[/tab]\n{ch:Gm} {ch:Bbm}", 3, useFlats = true),
-        )
-    }
-
-    @Test
-    fun chordChartsWithChordTagsStayLinedUp() {
-        // Radiohead, Fake Plastic Trees: the names are chord tags, and the frets one character per string
-        assertEquals(
-            "{ch:A#}      x13331\n{ch:A#sus4}  x13341\n{ch:E}       133231",
-            TabContent.transpose("{ch:A}       x02220\n{ch:Asus4}   x02230\n{ch:Eb}      022120", 1, useFlats = false),
-        )
-    }
 }

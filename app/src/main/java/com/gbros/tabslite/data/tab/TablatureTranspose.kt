@@ -4,19 +4,16 @@ package com.gbros.tabslite.data.tab
  * Transposes tablature (`e|--3--5h7--|`) by moving every fret number by the same number of half steps,
  * on the same string. Chord tags are left alone; they're transposed separately.
  *
- * - A tablature line is an optional string name (`e`, `D#`) followed only by tab characters (dashes, fret
- *   numbers, bars and techniques such as `h`, `p`, `/`, `x`), with at least two dashes. Consecutive
+ * - A tablature line is inside a `[tab]` block, and is an optional string name (`e`, `D#`) followed only by
+ *   tab characters (dashes, fret numbers, bars and techniques such as `h`, `p`, `/`, `x`), with at least
+ *   two dashes and a bar (`|`). Anything else, such as a chord chart (`Cm  8-10-10-8-8-8`), is left as
+ *   it's written. Consecutive
  *   tablature lines form a stave. A repeat count after the last bar (`| x4`) isn't a fret. Chord tags
  *   inside a line (`e|--{ch:G}3--|`) are kept next to the note they were above.
  * - The whole tab moves by one shift so the melody keeps its shape: [halfSteps] up, or for more than six
  *   half steps up, an octave lower than that when no fret would go below 0.
  * - Columns stay lined up across a stave: when a fret gets wider (9 to 11), the same column gets wider on
  *   every string, and frets that get narrower (10 to 8) are padded so the column keeps its width.
- * - A chord chart row (`Cm   8-10-10-8-8-8`, `Am  x02210`) is a chord name followed by one fret or `x`
- *   for each of 4 to 7 strings. Each row is a chord shape of its own: its frets move (an octave lower
- *   for large shifts when they can) and its chord is renamed with the `renameChord` passed to
- *   [transpose], so the chart keeps matching the song's chords. The space after the name changes to
- *   keep the frets where they were. A row next to a tablature line is part of that stave instead.
  *
  * The web app's `web/src/model/tablature.ts` does the same; keep them in step.
  */
@@ -42,23 +39,6 @@ object TablatureTranspose {
     private const val FILLERS = "- "
 
     /**
-     * A chord chart row: indent, chord name (or chord tag), the space after it, and the frets, either
-     * separated (`8-10-10-8-8-8`, `x 3 2 0 1 0`) or one character each (`x32010`)
-     */
-    private val CHORD_CHART_ROW = Regex(
-        "^(\\s*)(\\{ch:[^}]*\\}|[A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|\\d|[#b+()°ø])*(?:/[A-G][#b]?)?)(\\s+)" +
-            "((?:\\d{1,2}|[xX])(?:(?:-| +)(?:\\d{1,2}|[xX])){3,6}|[0-9xX]{4,7})(\\s*)$"
-    )
-
-    /** A fret in a chord chart row with separators between its frets */
-    private val CHART_FRET = Regex("\\d{1,2}|[xX]")
-
-    /**
-     * A chord chart row, split up so its frets and chord name can be changed
-     */
-    private class ChartRow(val lead: String, val indent: String, val name: String, val gap: String, val frets: String, val end: String, val trail: String)
-
-    /**
      * One line of a stave.
      * @param lead text before the rendered line (a `[tab]` tag)
      * @param text the line as it's rendered, which is what has to stay lined up
@@ -70,37 +50,19 @@ object TablatureTranspose {
         fun fretValues(): List<Int> = frets.map { text.substring(it).toInt() }
     }
 
-    /**
-     * @param renameChord the name of a chord chart row's chord after transposing [halfSteps]. Chord tags
-     * (`{ch:G}`) are never renamed here.
-     */
-    fun transpose(content: String, halfSteps: Int, renameChord: (String) -> String = { it }): String {
+    fun transpose(content: String, halfSteps: Int): String {
         val semitones = ((halfSteps % 12) + 12) % 12
         if (semitones == 0) return content
 
         val lines = content.split('\n')
-        val chartRows = lines.map(::parseChartRow).toMutableList()
-        val tabLines = lines.mapIndexed { index, line -> if (chartRows[index] == null) parseLine(line) else null }.toMutableList()
-        // a chord-shape-looking row next to tablature is one of its strings (`B 7-9-9-8-7-7` under `e|--7--|`)
-        for (index in lines.indices) {
-            if (chartRows[index] != null && (tabLines.getOrNull(index - 1) != null || tabLines.getOrNull(index + 1) != null)) {
-                chartRows[index] = null
-                tabLines[index] = parseLine(lines[index])
-            }
-        }
-
-        val lowestFret = tabLines.filterNotNull().flatMap { it.fretValues() }.minOrNull() ?: 0
-        val shift = largeShiftDown(semitones, lowestFret)
+        val inTabBlock = inTabBlocks(lines)
+        val tabLines = lines.mapIndexed { index, line -> if (inTabBlock[index]) parseLine(line) else null }
+        val lowestFret = tabLines.filterNotNull().flatMap { it.fretValues() }.minOrNull() ?: return content
+        val shift = if (semitones > 6 && lowestFret >= 12 - semitones) semitones - 12 else semitones
 
         val result = ArrayList<String>(lines.size)
         var i = 0
         while (i < lines.size) {
-            val chartRow = chartRows[i]
-            if (chartRow != null) {
-                result.add(transposeChartRow(chartRow, semitones, renameChord))
-                i++
-                continue
-            }
             if (tabLines[i] == null) {
                 result.add(lines[i])
                 i++
@@ -118,15 +80,20 @@ object TablatureTranspose {
     }
 
     /**
-     * For more than six half steps up, go an octave lower than that instead when no fret would go below 0
+     * For each line, whether any of it is inside a `[tab]` block
      */
-    private fun largeShiftDown(semitones: Int, lowestFret: Int): Int =
-        if (semitones > 6 && lowestFret >= 12 - semitones) semitones - 12 else semitones
+    private fun inTabBlocks(lines: List<String>): List<Boolean> {
+        var open = false
+        return lines.map { line ->
+            val inside = open || TAB_OPEN in line
+            val lastOpen = line.lastIndexOf(TAB_OPEN)
+            val lastClose = line.lastIndexOf(TAB_CLOSE)
+            if (lastOpen >= 0 || lastClose >= 0) open = lastOpen > lastClose
+            inside
+        }
+    }
 
-    /**
-     * Split a line into the `[tab]` tag before it, the rendered text, and the `[/tab]` tag and `\r` after it
-     */
-    private fun splitTags(line: String): Triple<String, String, String> {
+    private fun parseLine(line: String): TabLine? {
         var text = line
         var lead = ""
         var trail = ""
@@ -142,55 +109,6 @@ object TablatureTranspose {
             text = text.drop(TAB_OPEN.length)
             lead = TAB_OPEN
         }
-        return Triple(lead, text, trail)
-    }
-
-    private fun parseChartRow(line: String): ChartRow? {
-        val (lead, text, trail) = splitTags(line)
-        val match = CHORD_CHART_ROW.matchEntire(text) ?: return null
-        val (indent, name, gap, frets, end) = match.destructured
-        return ChartRow(lead, indent, name, gap, frets, end, trail)
-    }
-
-    /**
-     * Move a chord chart row's frets and rename its chord, keeping its frets where they were
-     */
-    private fun transposeChartRow(row: ChartRow, semitones: Int, renameChord: (String) -> String): String {
-        val separated = row.frets.any { it == '-' || it == ' ' }
-        val tokens = if (separated) CHART_FRET.findAll(row.frets).toList() else null
-        val values = tokens?.map { it.value } ?: row.frets.map { it.toString() }
-        val lowest = values.mapNotNull { it.toIntOrNull() }.minOrNull() ?: 0
-        val shift = largeShiftDown(semitones, lowest)
-        val moved = values.map { value -> value.toIntOrNull()?.plus(shift)?.toString() ?: value }
-
-        val frets = when {
-            tokens != null -> {
-                // keep the separators between the frets
-                val out = StringBuilder()
-                var position = 0
-                tokens.forEachIndexed { index, token ->
-                    out.append(row.frets, position, token.range.first).append(moved[index])
-                    position = token.range.last + 1
-                }
-                out.append(row.frets, position, row.frets.length).toString()
-            }
-            moved.all { it.length == 1 } -> moved.joinToString("")
-            // a fret of 10 or more can't be written one character per string
-            else -> moved.joinToString("-")
-        }
-
-        // a chord tag is renamed by the chord transposer afterwards, to the same name renameChord gives
-        val tagged = CHORD_TAG.matchEntire(row.name)?.let { row.name.substring(4, row.name.length - 1) }
-        val shownBefore = tagged ?: row.name
-        val shownAfter = renameChord(shownBefore)
-        val name = if (tagged != null) row.name else shownAfter
-        val gap = if (row.gap.all { it == ' ' }) " ".repeat(maxOf(1, row.gap.length + shownBefore.length - shownAfter.length)) else row.gap
-        return row.lead + row.indent + name + gap + frets + row.end + row.trail
-    }
-
-    private fun parseLine(line: String): TabLine? {
-        val (lead, tagless, trail) = splitTags(line)
-        var text = tagless
 
         // take out chord tags so they don't count as columns; they're put back where they were afterwards
         val chords = ArrayList<Pair<Int, String>>()
@@ -207,7 +125,7 @@ object TablatureTranspose {
         val to = REPEAT.find(text, from)?.range?.first?.plus(1) ?: text.length
         val body = text.substring(from, to)
         // a string with no notes (e|-----|) is still part of its stave and has to stay lined up with it
-        if (!TAB_BODY.matches(body) || body.count { it == '-' } < 2) return null
+        if (!TAB_BODY.matches(body) || body.count { it == '-' } < 2 || '|' !in body) return null
 
         // a run of more than two digits isn't a single fret (it's ambiguous), so it's left alone
         val frets = DIGITS.findAll(body).map { it.range }.filter { it.last - it.first < 2 }.map { (it.first + from)..(it.last + from) }.toList()
