@@ -16,12 +16,14 @@ import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.viewmodel.HomeViewModel
 import com.gbros.tabslite.viewmodel.PlaylistViewModel
 import com.gbros.tabslite.viewmodel.SearchViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -113,6 +115,19 @@ class TestApp : TestRule {
         }
     }
 
+    /**
+     * What this state shows once the app has settled. Collects it meanwhile, like a visible screen does.
+     */
+    fun <T> StateFlow<T>.shown(): T {
+        val collector = TestScope(dispatcher).launch { collect { } }
+        try {
+            settle()
+            return value
+        } finally {
+            collector.cancel()
+        }
+    }
+
     //#endregion
 
     //#region screens
@@ -141,6 +156,14 @@ class TestApp : TestRule {
     fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
         val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account, ioDispatcher = dispatcher))
         return TestPlaylistScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Open the versions of the song with [songId], as from search results
+     */
+    fun newSongVersions(songId: String): TestSongVersionScreen {
+        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs))
+        return TestSongVersionScreen(viewModel).also(::open)
     }
 
     /**
@@ -177,7 +200,7 @@ class TestApp : TestRule {
 
     private fun open(screen: OpenScreen) {
         openScreens.add(screen)
-        screen.startObserving()
+        screen.startObserving(TestScope(dispatcher))
         settle()
     }
 

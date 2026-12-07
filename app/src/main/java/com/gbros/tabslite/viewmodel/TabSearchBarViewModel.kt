@@ -11,9 +11,8 @@ import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
-import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
@@ -31,7 +30,10 @@ class TabSearchBarViewModel(
      */
     private val tabs: TabRepository,
 
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /**
+     * Where suggestions are fetched: the owning screen's scope, so fetches stop when it closes
+     */
+    private val scope: CoroutineScope,
 ) : ITabSearchBarViewState {
 
     //#region view state
@@ -68,13 +70,15 @@ class TabSearchBarViewModel(
     fun onQueryChange(newQuery: String) {
         query.value = newQuery
 
-        CoroutineScope(ioDispatcher).launch {
+        scope.launch {
             try {
                 tabs.refreshSearchSuggestions(newQuery)
             } catch (ex: TabsBackend.NoInternetException) {
                 // no internet access to fetch search results.
                 loadingState.postValue(LoadingState.Error(R.string.message_search_suggestion_no_internet))
                 Log.i(TAG, "No internet connection: ${ex.message}", ex)
+            } catch (ex: CancellationException) {
+                throw ex
             } catch (ex: Exception) {
                 loadingState.postValue(LoadingState.Error(R.string.message_search_suggestion_unexpected_error))
             }

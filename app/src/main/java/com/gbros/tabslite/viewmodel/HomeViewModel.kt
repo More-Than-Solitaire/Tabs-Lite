@@ -7,6 +7,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
+import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
@@ -113,7 +114,7 @@ class HomeViewModel
     /**
      * The view model for the TabSearchBar
      */
-    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, ioDispatcher = ioDispatcher)
+    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, scope = viewModelScope)
 
     /**
      * The view model for the list of favorited songs ("Favorites" tab)

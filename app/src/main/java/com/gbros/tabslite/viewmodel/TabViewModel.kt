@@ -441,7 +441,7 @@ class TabViewModel
 
     override val version: LiveData<Int> = tab.map { t -> t?.version ?: 0 }
 
-    override val songVersions: LiveData<List<Tab>> = tab.switchMap { t -> if(t == null) MutableLiveData(listOf()) else dataAccess.getTabsBySongId(t.songId) }
+    override val songVersions: LiveData<List<Tab>> = tab.switchMap { t -> if(t == null) MutableLiveData(listOf()) else tabs.observeVersions(t.songId).asLiveData() }
 
     override val isFavorite: LiveData<Boolean> = if (entryId != null) dataAccess.playlistEntryExistsInFavorites(entryId) else if (providedTabId != null) dataAccess.tabExistsInFavoritesLive(providedTabId) else MutableLiveData(false)
 

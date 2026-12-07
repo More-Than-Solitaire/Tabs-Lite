@@ -42,7 +42,7 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
     /**
      * Every stored version of a song
      */
-    fun observeVersions(songId: String): LiveData<List<Tab>> = dataAccess.getTabsBySongId(songId)
+    fun observeVersions(songId: String): Flow<List<Tab>> = dataAccess.getTabsBySongId(songId)
 
     suspend fun refreshVersions(songId: String) {
         dataAccess.upsertAll(backend.fetchTabsBySongId(songId))

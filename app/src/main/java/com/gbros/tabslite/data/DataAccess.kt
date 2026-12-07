@@ -62,7 +62,7 @@ interface DataAccess {
     suspend fun existsWithContent(tabId: String): Boolean
 
     @Query("SELECT * FROM tabs WHERE song_id = :songId")
-    fun getTabsBySongId(songId: String): LiveData<List<Tab>>
+    fun getTabsBySongId(songId: String): Flow<List<Tab>>
 
     @Query("SELECT * FROM tabs WHERE song_name = :songName AND (:allowPending OR status == 'approved')")
     fun getTabsBySongName(songName: String, allowPending: Boolean = false): Flow<List<Tab>>
