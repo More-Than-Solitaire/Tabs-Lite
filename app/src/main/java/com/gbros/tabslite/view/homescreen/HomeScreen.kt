@@ -98,7 +98,8 @@ fun NavGraphBuilder.homeScreen(
     onNavigateToPlaylistEntry: (Int) -> Unit,
     onNavigateToCreateTab: () -> Unit,
     onNavigateToAccount: () -> Unit,
-    onNavigateToTuner: () -> Unit
+    onNavigateToTuner: () -> Unit,
+    onNavigateToAdvancedSettings: () -> Unit
 ) {
     composable(HOME_ROUTE) {
         val app = LocalContext.current.appContainer
@@ -127,7 +128,8 @@ fun NavGraphBuilder.homeScreen(
             navigateToPlaylistEntryById = onNavigateToPlaylistEntry,
             onNavigateToCreateTab = onNavigateToCreateTab,
             onNavigateToAccount = onNavigateToAccount,
-            onNavigateToTuner = onNavigateToTuner
+            onNavigateToTuner = onNavigateToTuner,
+            onNavigateToAdvancedSettings = onNavigateToAdvancedSettings
         )
     }
 }
@@ -157,7 +159,8 @@ fun HomeScreen(
     navigateToPlaylistEntryById: (id: Int) -> Unit,
     onNavigateToCreateTab: () -> Unit,
     onNavigateToAccount: () -> Unit,
-    onNavigateToTuner: () -> Unit
+    onNavigateToTuner: () -> Unit,
+    onNavigateToAdvancedSettings: () -> Unit
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     val secondaryPagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
@@ -226,7 +229,11 @@ fun HomeScreen(
             },
             onSwitchFontStyle = onFontStyleSelectionChange,
             onSwitchPageTurnerMode = onPageTurnerModeSelectionChange,
-            onSwitchAutoscrollMode = onAutoscrollModeSelectionChange
+            onSwitchAutoscrollMode = onAutoscrollModeSelectionChange,
+            onNavigateToAdvancedSettings = {
+                showAboutDialog = false
+                onNavigateToAdvancedSettings()
+            }
         )
     }
 
@@ -480,7 +487,8 @@ private fun HomeScreenPreview() {
             navigateToPlaylistEntryById = {},
             onNavigateToCreateTab = {},
             onNavigateToAccount = {},
-            onNavigateToTuner = {}
+            onNavigateToTuner = {},
+            onNavigateToAdvancedSettings = {}
         )
     }
 }

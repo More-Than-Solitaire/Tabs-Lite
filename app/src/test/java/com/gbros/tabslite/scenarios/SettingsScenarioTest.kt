@@ -53,4 +53,18 @@ class SettingsScenarioTest {
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
         assertEquals(Instrument.Ukulele, otherTab.chordInstrument.shown())
     }
+
+    @Test
+    fun theAutoscrollButtonOpacityAppliesToTabs() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        val advanced = newAdvancedSettings()
+        assertEquals(0.5f, advanced.state.shown().autoscrollButtonOpacity)
+        assertEquals(0.5f, tab.autoscrollButtonOpacity.shown())
+
+        advanced.setAutoscrollButtonOpacity(0f)
+        settle()
+
+        assertEquals(0f, advanced.state.shown().autoscrollButtonOpacity)
+        assertEquals(0f, tab.autoscrollButtonOpacity.shown())
+    }
 }

@@ -34,6 +34,10 @@
     <string name="autoscroll_mode_follow_chords" translation_description="Autoscroll option: listen through the microphone to the chords being played and scroll to keep up with them">Follow chords</string>
     <string name="autoscroll_mode_timed_description" translation_description="Accessibility description for the button that makes autoscroll scroll at a set speed">Scroll at a set speed</string>
     <string name="autoscroll_mode_follow_chords_description" translation_description="Accessibility description for the button that makes autoscroll listen to the chords being played and keep up with them">Follow the chords you play</string>
+    <string name="advanced_settings_title" translation_description="Title of the screen with settings most people won't need to change, and of the button in the settings dialog that opens it">Advanced settings</string>
+    <string name="autoscroll_button_opacity_title" translation_description="Title of the setting that chooses how visible the autoscroll button is while autoscroll is running">Autoscroll button visibility</string>
+    <string name="autoscroll_button_opacity_description" translation_description="Explanation under the autoscroll button visibility setting">How visible the autoscroll button is while autoscroll is running. Scrolling the tab by hand shows it for a moment. At 0% it\'s hidden and taps go through to the tab.</string>
+    <string name="autoscroll_button_opacity_percent" translation_description="The autoscroll button visibility as a percentage, e.g. 50%">%1$d%%</string>
     <string name="chord_follow_status_listening" translation_description="Accessibility state of the follow chords button while it is listening for the first chords">Listening</string>
     <string name="chord_follow_status_following" translation_description="Accessibility state of the follow chords button while it knows which chord is being played">Following</string>
     <string name="chord_follow_status_lost" translation_description="Accessibility state of the follow chords button when what is being played does not match the tab">Lost your place</string>
