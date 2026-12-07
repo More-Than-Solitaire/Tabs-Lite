@@ -29,7 +29,7 @@ class AppContainer(private val context: Context) {
      */
     val database: AppDatabase by lazy { AppDatabase.getInstance(context) }
 
-    val dataAccess: DataAccess get() = database.dataAccess()
+    private val dataAccess: DataAccess get() = database.dataAccess()
 
     val backend: TabsBackend = BackendConnection
 

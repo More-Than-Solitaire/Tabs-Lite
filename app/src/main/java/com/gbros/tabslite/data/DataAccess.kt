@@ -1,7 +1,6 @@
 package com.gbros.tabslite.data
 
 import android.util.Log
-import androidx.lifecycle.LiveData
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -50,7 +49,7 @@ interface DataAccess {
     fun observePlaylistTab(playlistEntryId: Int): Flow<PlaylistTab?>
 
     @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE tabs.content is NULL OR tabs.content is '' ORDER BY playlist_entry.playlist_id DESC, playlist_entry.entry_id ASC")
-    fun getEmptyPlaylistTabIdsLive(): LiveData<List<String>>
+    fun observeEmptyPlaylistTabIds(): Flow<List<String>>
 
     @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.playlist_id = :playlistId AND (tabs.id is NULL OR tabs.content is NULL OR tabs.content is '')")
     suspend fun getEmptyPlaylistTabIds(playlistId: Int): List<String>
@@ -66,9 +65,6 @@ interface DataAccess {
 
     @Query("SELECT * FROM tabs WHERE song_name = :songName AND (:allowPending OR status == 'approved')")
     fun getTabsBySongName(songName: String, allowPending: Boolean = false): Flow<List<Tab>>
-
-    @Query("SELECT * FROM tabs WHERE song_id = :songId LIMIT 1")
-    fun getFirstTabBySongId(songId: String): LiveData<Tab?>
 
     @Upsert
     suspend fun upsert(tab: Tab)

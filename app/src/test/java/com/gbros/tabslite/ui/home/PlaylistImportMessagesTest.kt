@@ -1,4 +1,4 @@
-package com.gbros.tabslite.viewmodel
+package com.gbros.tabslite.ui.home
 
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.PlaylistRepository.ImportResult
