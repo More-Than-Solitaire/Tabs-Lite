@@ -239,10 +239,144 @@ button[aria-pressed='true'] {
   height: 1.5rem;
 }
 
-.search-box.large button {
+.search-box.large > button {
   padding: 0.85rem 1.4rem;
   font-size: 1.05rem;
   border-radius: 1.75rem;
+}
+
+/* The field and its suggestions dropdown, which opens out of the pill as one panel */
+.search-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  --field-bg: var(--surface);
+}
+
+.search-box.large .search-field {
+  --field-bg: var(--bg);
+}
+
+.search-box .search-field input {
+  background: var(--field-bg);
+}
+
+.search-field.open input {
+  border-color: var(--primary);
+  border-bottom-color: transparent;
+  border-radius: 1.5rem 1.5rem 0 0;
+  box-shadow: none;
+}
+
+.search-suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: 0 0 0.5rem;
+  background: var(--field-bg);
+  color: var(--fg);
+  border: 1px solid var(--primary);
+  border-top: none;
+  border-radius: 0 0 1.5rem 1.5rem;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.2);
+  overflow: hidden;
+}
+
+.search-suggestions::before {
+  content: '';
+  display: block;
+  margin: 0 1rem 0.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.search-suggestions-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.25rem 1rem 0.25rem 1.1rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.search-suggestions-header .link-button {
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.search-suggestions ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.search-suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0.5rem 0.3rem 0.9rem;
+  cursor: pointer;
+}
+
+.search-box.large .search-suggestions li {
+  padding-left: 1.1rem;
+}
+
+.search-suggestions li:hover,
+.search-suggestions li.active {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+.suggestion-icon {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: var(--muted);
+}
+
+.search-box.large .suggestion-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.suggestion-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.05rem;
+}
+
+/* The part already typed is plain; the completion stands out */
+.suggestion-text span {
+  color: var(--muted);
+}
+
+.suggestion-text strong {
+  font-weight: 600;
+}
+
+.suggestion-action {
+  flex: none;
+  display: flex;
+  padding: 0.4rem;
+  border: none;
+  border-radius: 50%;
+  background: none;
+}
+
+.suggestion-action svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: var(--muted);
+}
+
+.suggestion-action:hover {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
 }
 
 /* Home */
@@ -312,7 +446,7 @@ button[aria-pressed='true'] {
   }
 
   /* the keyboard's search key submits; the field gets the whole width */
-  .search-box.large button {
+  .search-box.large > button {
     display: none;
   }
 

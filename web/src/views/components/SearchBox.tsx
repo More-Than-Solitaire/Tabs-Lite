@@ -1,32 +1,117 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { fetchSuggestions } from '../../data/suggestions';
+import { highlightMatch } from '../../model/search';
 import { navigate } from '../../router';
+import { clearRecentSearches, forgetSearch, getRecentSearches, rememberSearch } from '../../store/recentSearches';
 
 export function searchUrl(query: string): string {
   return `/search?q=${encodeURIComponent(query.trim())}`;
 }
 
-/** Search field with UG type-ahead suggestions. Submitting opens the search page. */
-export function SearchBox({ initial = '', autoFocus = false, large = false }: { initial?: string; autoFocus?: boolean; large?: boolean }) {
-  const [text, setText] = useState(initial);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
+const SEARCH_ICON =
+  'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z';
+const HISTORY_ICON =
+  'M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z';
+const FILL_ICON = 'M5 15h2V8.41L18.59 20 20 18.59 8.41 7H15V5H5z';
+const REMOVE_ICON =
+  'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z';
 
-  useEffect(() => setText(initial), [initial]);
+function Icon({ path, class: className }: { path: string; class?: string }) {
+  return (
+    <svg class={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  );
+}
+
+/**
+ * Search field with a suggestions dropdown: recent searches while it's empty, UG type-ahead suggestions
+ * while typing. Picking an entry or submitting opens the search page.
+ */
+export function SearchBox({ initial = '', autoFocus = false, large = false }: { initial?: string; autoFocus?: boolean; large?: boolean }) {
+  /** What the field shows, which follows the highlighted entry while arrowing through the list */
+  const [text, setText] = useState(initial);
+  /** What was actually typed: suggestions are fetched and highlighted for this, and Esc goes back to it */
+  const [typed, setTyped] = useState(initial);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const input = useRef<HTMLInputElement>(null);
+  // The home page focuses the field on load; the list waits until the user does something.
+  const skipFocus = useRef(autoFocus);
+  const id = useId();
+  const listId = `${id}-list`;
+
+  useEffect(() => {
+    setText(initial);
+    setTyped(initial);
+  }, [initial]);
 
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const result = await fetchSuggestions(text);
+      const result = await fetchSuggestions(typed);
       if (!cancelled) setSuggestions(result);
     }, 200);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [text]);
+  }, [typed]);
+
+  const showingRecent = !typed.trim();
+  const items = showingRecent ? recent : suggestions;
+  const expanded = open && items.length > 0;
+
+  const show = () => {
+    setRecent(getRecentSearches());
+    setOpen(true);
+  };
+
+  const close = () => {
+    setOpen(false);
+    setActive(-1);
+  };
+
+  const type = (value: string) => {
+    setText(value);
+    setTyped(value);
+    setActive(-1);
+    if (!open) show();
+  };
 
   const submit = (query: string) => {
-    if (query.trim()) navigate(searchUrl(query));
+    if (!query.trim()) return;
+    setText(query);
+    setTyped(query);
+    rememberSearch(query);
+    close();
+    input.current?.blur();
+    navigate(searchUrl(query));
+  };
+
+  const highlight = (index: number) => {
+    setActive(index);
+    setText(index < 0 ? typed : items[index]);
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!expanded) {
+        show();
+        return;
+      }
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      // -1 is the typed text, between the last and the first entry
+      const next = ((active + 1 + step + items.length + 1) % (items.length + 1)) - 1;
+      highlight(next);
+    } else if (e.key === 'Escape' && expanded) {
+      e.preventDefault();
+      if (active >= 0) highlight(-1);
+      else close();
+    }
   };
 
   return (
@@ -37,32 +122,114 @@ export function SearchBox({ initial = '', autoFocus = false, large = false }: { 
         e.preventDefault();
         submit(text);
       }}
+      onFocusOut={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();
+      }}
     >
-      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
-      </svg>
-      <input
-        type="search"
-        name="q"
-        value={text}
-        placeholder="Search songs or artists"
-        aria-label="Search songs or artists"
-        autoComplete="off"
-        autoFocus={autoFocus}
-        list="search-suggestions"
-        onInput={(e) => {
-          const value = e.currentTarget.value;
-          setText(value);
-          // Picking an entry from the datalist fires an input event without a keystroke.
-          const inputType = (e as InputEvent).inputType;
-          if ((!inputType || inputType === 'insertReplacementText') && suggestions.includes(value)) submit(value);
-        }}
-      />
-      <datalist id="search-suggestions">
-        {suggestions.map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
+      <div class={`search-field${expanded ? ' open' : ''}`}>
+        <Icon class="search-icon" path={SEARCH_ICON} />
+        <input
+          ref={input}
+          type="search"
+          name="q"
+          value={text}
+          placeholder="Search songs or artists"
+          aria-label="Search songs or artists"
+          autoComplete="off"
+          autoFocus={autoFocus}
+          role="combobox"
+          // Preact's types want a datalist with role="combobox"; the list here is our own listbox
+          list={undefined}
+          aria-autocomplete="list"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          aria-activedescendant={expanded && active >= 0 ? `${id}-${active}` : undefined}
+          onFocus={() => {
+            if (skipFocus.current) skipFocus.current = false;
+            else show();
+          }}
+          onClick={() => {
+            if (!open) show();
+          }}
+          onInput={(e) => type(e.currentTarget.value)}
+          onKeyDown={onKeyDown}
+        />
+        {expanded && (
+          <div class="search-suggestions">
+            {showingRecent && (
+              <div class="search-suggestions-header">
+                <span>Recent</span>
+                <button
+                  type="button"
+                  class="link-button"
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setRecent(clearRecentSearches());
+                    setActive(-1);
+                  }}
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+            <ul id={listId} role="listbox" aria-label={showingRecent ? 'Recent searches' : 'Suggestions'}>
+              {items.map((item, i) => (
+                <li
+                  key={item}
+                  id={`${id}-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  class={i === active ? 'active' : undefined}
+                  // keep focus in the field so the list doesn't close before the click lands
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => submit(item)}
+                >
+                  <Icon class="suggestion-icon" path={showingRecent ? HISTORY_ICON : SEARCH_ICON} />
+                  <span class="suggestion-text">
+                    {showingRecent
+                      ? item
+                      : highlightMatch(item, typed).map((part, j) =>
+                          part.match ? <span key={j}>{part.text}</span> : <strong key={j}>{part.text}</strong>,
+                        )}
+                  </span>
+                  {showingRecent ? (
+                    <button
+                      type="button"
+                      class="suggestion-action"
+                      tabIndex={-1}
+                      aria-label={`Remove ${item} from recent searches`}
+                      title="Remove"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setRecent(forgetSearch(item));
+                        setActive(-1);
+                      }}
+                    >
+                      <Icon path={REMOVE_ICON} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      class="suggestion-action"
+                      tabIndex={-1}
+                      aria-label={`Fill in ${item}`}
+                      title="Fill in"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        type(`${item} `);
+                        input.current?.focus();
+                      }}
+                    >
+                      <Icon path={FILL_ICON} />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
       <button type="submit" class={large ? 'primary' : undefined}>
         Search
       </button>
