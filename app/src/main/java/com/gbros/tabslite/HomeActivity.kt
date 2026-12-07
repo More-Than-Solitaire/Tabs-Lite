@@ -21,7 +21,7 @@ import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
 import com.gbros.tabslite.utilities.TAG
-import com.gbros.tabslite.view.homescreen.StorageFullScreen
+import com.gbros.tabslite.ui.home.StorageFullScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch

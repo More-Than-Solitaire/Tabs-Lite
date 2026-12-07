@@ -19,9 +19,9 @@ import com.gbros.tabslite.ui.create.navigateToCreateSong
 import com.gbros.tabslite.ui.create.navigateToCreateTabContent
 import com.gbros.tabslite.ui.create.navigateToCreateTab
 import com.gbros.tabslite.ui.create.navigateToPrefilledCreateTabContent
-import com.gbros.tabslite.view.homescreen.HOME_ROUTE
-import com.gbros.tabslite.view.homescreen.homeScreen
-import com.gbros.tabslite.view.homescreen.popUpToHome
+import com.gbros.tabslite.ui.home.HomeRoute
+import com.gbros.tabslite.ui.home.homeScreen
+import com.gbros.tabslite.ui.home.popUpToHome
 import com.gbros.tabslite.ui.playlist.navigateToPlaylistDetail
 import com.gbros.tabslite.ui.playlist.playlistDetailScreen
 import com.gbros.tabslite.ui.search.listSongsByArtistIdScreen
@@ -68,7 +68,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         }
     }
 
-    NavHost(navController = navController, startDestination = HOME_ROUTE) {
+    NavHost(navController = navController, startDestination = HomeRoute) {
         homeScreen(
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTab = navController::navigateToTab,

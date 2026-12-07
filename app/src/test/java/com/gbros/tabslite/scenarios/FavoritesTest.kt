@@ -15,13 +15,13 @@ class FavoritesTest {
     @Test
     fun favoritingATabPutsItInFavorites() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
-        assertEquals(emptyList<String>(), newHome().favorites.songs.shown()?.map { it.tab.songName })
+        assertEquals(emptyList<String>(), newHome().state.shown().favorites.songs.map { it.tab.songName })
 
         val tabScreen = newTabScreen(wonderwall.tabId)
         tabScreen.tapFavorite()
 
         assertEquals(true, tabScreen.isFavorite.shown())
-        assertEquals(listOf("Wonderwall"), newHome().favorites.songs.shown()?.map { it.tab.songName })
+        assertEquals(listOf("Wonderwall"), newHome().state.shown().favorites.songs.map { it.tab.songName })
     }
 
     @Test
@@ -39,7 +39,7 @@ class FavoritesTest {
         assertEquals(2, newTabScreen(wonderwall.tabId).transpose.shown())
 
         // and the same when it's opened from Favorites
-        val favorite = newHome().favorites.songs.shown()!!.single()
+        val favorite = newHome().state.shown().favorites.songs.single()
         val fromFavorites = newPlaylistEntryScreen(favorite.entry.entryId)
         assertEquals(2, fromFavorites.transpose.shown())
         assertEquals("Wonderwall", fromFavorites.songName.shown())

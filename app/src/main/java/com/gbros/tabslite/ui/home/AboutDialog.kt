@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.homescreen
+package com.gbros.tabslite.ui.home
 
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable

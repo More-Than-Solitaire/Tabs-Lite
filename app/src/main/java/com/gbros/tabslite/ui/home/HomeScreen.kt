@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.homescreen
+package com.gbros.tabslite.ui.home
 
 import android.app.Activity.RESULT_OK
 import android.content.ContentResolver
@@ -35,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,13 +52,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import kotlinx.serialization.Serializable
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
@@ -71,7 +69,6 @@ import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.playlists.PlaylistsSortBy
-import com.gbros.tabslite.view.songlist.ISongListViewState
 import com.gbros.tabslite.view.songlist.SongListView
 import com.gbros.tabslite.view.songlist.SortBy
 import com.gbros.tabslite.view.songlist.SortByDropdown
@@ -79,14 +76,17 @@ import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
 import com.gbros.tabslite.ui.search.TabsSearchBar
 import com.gbros.tabslite.view.usermessage.UserMessage
 import com.gbros.tabslite.view.usermessage.UserMessageSnackbarHost
-import com.gbros.tabslite.viewmodel.HomeViewModel
 
-const val HOME_ROUTE = "home"
+/**
+ * The home screen, where the app starts
+ */
+@Serializable
+data object HomeRoute
 
 fun NavController.popUpToHome() {
-    if (!popBackStack(route = HOME_ROUTE, inclusive = false)) {
-        // fallback if HOME_ROUTE wasn't on the back stack
-        navigate(HOME_ROUTE)
+    if (!popBackStack(route = HomeRoute, inclusive = false)) {
+        // fallback if home wasn't on the back stack
+        navigate(HomeRoute)
     }
 }
 
@@ -99,15 +99,14 @@ fun NavGraphBuilder.homeScreen(
     onNavigateToAccount: () -> Unit,
     onNavigateToTuner: () -> Unit
 ) {
-    composable(HOME_ROUTE) {
+    composable<HomeRoute> {
         val app = LocalContext.current.appContainer
-        val viewModel: HomeViewModel = hiltViewModel<HomeViewModel, HomeViewModel.HomeViewModelFactory> { factory -> factory.create(dataAccess = app.dataAccess, tabs = app.tabs, playlistRepository = app.playlists, account = app.account) }
+        val viewModel = viewModel { HomeViewModel(app.tabs, app.playlists, app.account, app.settings) }
+        val state by viewModel.state.collectAsStateWithLifecycle()
         HomeScreen(
-            viewState = viewModel,
-            favoriteSongListViewState = viewModel.favoriteSongListViewModel,
-            onFavoriteSongListSortByChange = viewModel.favoriteSongListViewModel::onSortSelectionChange,
-            popularSongListViewState = viewModel.popularSongListViewModel,
-            onPopularSongListSortByChange = viewModel.popularSongListViewModel::onSortSelectionChange,
+            state = state,
+            onFavoriteSongListSortByChange = viewModel::sortFavorites,
+            onPopularSongListSortByChange = viewModel::sortPopular,
             onPlaylistsSortByChange = viewModel::sortPlaylists,
             searchBarQuery = viewModel.tabSearchBarViewModel.query,
             searchBarSuggestions = viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle().value,
@@ -132,10 +131,8 @@ fun NavGraphBuilder.homeScreen(
 
 @Composable
 fun HomeScreen(
-    viewState: IHomeViewState,
-    favoriteSongListViewState: ISongListViewState,
+    state: HomeUiState,
     onFavoriteSongListSortByChange: (SortBy) -> Unit,
-    popularSongListViewState: ISongListViewState,
     onPopularSongListSortByChange: (SortBy) -> Unit,
     onPlaylistsSortByChange: (PlaylistsSortBy) -> Unit,
     searchBarQuery: String,
@@ -188,10 +185,10 @@ fun HomeScreen(
 
     if (showAboutDialog) {
         AboutDialog(
-            selectedTheme = viewState.selectedAppTheme.observeAsState(ThemeSelection.System).value,
-            selectedFontStyle = viewState.selectedFontStyle.observeAsState(FontStyle.Modern).value,
-            selectedPageTurnerMode = viewState.selectedPageTurnerMode.observeAsState(PageTurnerMode.Autoscroll).value,
-            isPlus = viewState.isPlus.observeAsState(false).value,
+            selectedTheme = state.appTheme,
+            selectedFontStyle = state.fontStyle,
+            selectedPageTurnerMode = state.pageTurnerMode,
+            isPlus = state.isPlus,
             onDismissRequest = { showAboutDialog = false },
             onNavigateToAccount = {
                 showAboutDialog = false
@@ -243,8 +240,7 @@ fun HomeScreen(
                 leadingIcon = {
                     IconButton(onClick = { showAboutDialog = true }) {
                         Box(modifier = Modifier) {
-                            val importProgress = viewState.playlistImportProgress.observeAsState(0f)
-                            CircularProgressIndicator(progress = { importProgress.value })
+                            CircularProgressIndicator(progress = { state.importProgress })
                         }
                         Icon(
                             imageVector = ImageVector.vectorResource(id = R.drawable.ic_launcher_foreground),
@@ -302,19 +298,19 @@ fun HomeScreen(
                 when (page) {
                     // Favorites page
                     0 -> SortByDropdown(
-                        selectedSort = favoriteSongListViewState.sortBy.observeAsState().value,
+                        selectedSort = state.favorites.sortBy,
                         onOptionSelected = onFavoriteSongListSortByChange
                     )
 
                     // Popular page
                     1 -> SortByDropdown(
-                        selectedSort = popularSongListViewState.sortBy.observeAsState().value,
+                        selectedSort = state.popular.sortBy,
                         onOptionSelected = onPopularSongListSortByChange
                     )
 
                     // Playlists page
                     2 -> SortByDropdown(
-                        selectedSort = viewState.playlistsSortBy.observeAsState().value,
+                        selectedSort = state.playlistsSortBy,
                         onOptionSelected = onPlaylistsSortByChange
                     )
                 }
@@ -333,7 +329,7 @@ fun HomeScreen(
             when (page) {
                 // Favorites page
                 0 -> SongListView(
-                    viewState = favoriteSongListViewState,
+                    songs = state.favorites.songs,
                     emptyListText = stringResource(R.string.empty_favorites),
                     navigateToTabById = navigateToTabByTabId,
                     navigateToTabByPlaylistEntryId = navigateToPlaylistEntryById,
@@ -342,7 +338,7 @@ fun HomeScreen(
 
                 // Popular page
                 1 -> SongListView(
-                    viewState = popularSongListViewState,
+                    songs = state.popular.songs,
                     emptyListText = stringResource(R.string.empty_popular),
                     navigateToTabById = navigateToTabByTabId,
                     navigateToTabByPlaylistEntryId = navigateToPlaylistEntryById,
@@ -351,8 +347,8 @@ fun HomeScreen(
 
                 // Playlists page
                 2 -> PlaylistListView(
-                    livePlaylists = viewState.playlists,
-                    sharedSyncIds = viewState.sharedPlaylistSyncIds,
+                    playlists = state.playlists,
+                    sharedSyncIds = state.sharedPlaylistSyncIds,
                     onCreatePlaylist = onCreatePlaylist,
                     navigateToPlaylistById = navigateToPlaylistById
                 )
@@ -389,7 +385,7 @@ fun HomeScreen(
 
     // result of a playlist import or export; drawn last so it's on top of the content
     UserMessageSnackbarHost(
-        message = viewState.userMessage.observeAsState(null).value,
+        message = state.userMessage,
         onMessageShown = onUserMessageShown
     )
 
@@ -432,29 +428,10 @@ fun TabRowItem(selected: Boolean, inactiveIcon: ImageVector, activeIcon: ImageVe
 @Preview
 @Composable
 private fun HomeScreenPreview() {
-    val viewState = HomeViewStateForTest(
-        userMessage = MutableLiveData(null),
-        playlistImportProgress = MutableLiveData(0.6f),
-        playlists = MutableLiveData(listOf()),
-        sharedPlaylistSyncIds = MutableLiveData(setOf()),
-        playlistsSortBy = MutableLiveData(PlaylistsSortBy.Name),
-        selectedAppTheme = MutableLiveData(ThemeSelection.System),
-        selectedFontStyle = MutableLiveData(FontStyle.Modern),
-        selectedPageTurnerMode = MutableLiveData(PageTurnerMode.Autoscroll),
-        isPlus = MutableLiveData(false)
-    )
-
-    val songListState = SongListViewStateForTest(
-        songs = MutableLiveData(listOf()),
-        sortBy = MutableLiveData(SortBy.DateAdded)
-    )
-
     AppTheme {
         HomeScreen(
-            viewState = viewState,
-            favoriteSongListViewState = songListState,
+            state = HomeUiState(importProgress = 0.6f),
             onFavoriteSongListSortByChange = {},
-            popularSongListViewState = songListState,
             onPopularSongListSortByChange = {},
             onPlaylistsSortByChange = {},
             searchBarQuery = "",
@@ -478,21 +455,5 @@ private fun HomeScreenPreview() {
     }
 }
 
-private class HomeViewStateForTest(
-    override val playlistImportProgress: LiveData<Float>,
-    override val userMessage: LiveData<UserMessage?>,
-    override val playlists: LiveData<List<Playlist>>,
-    override val sharedPlaylistSyncIds: LiveData<Set<String>>,
-    override val playlistsSortBy: LiveData<PlaylistsSortBy>,
-    override val selectedAppTheme: LiveData<ThemeSelection>,
-    override val selectedFontStyle: LiveData<FontStyle>,
-    override val selectedPageTurnerMode: LiveData<PageTurnerMode>,
-    override val isPlus: LiveData<Boolean>
-) : IHomeViewState
-
-private class SongListViewStateForTest(
-    override val songs: LiveData<List<PlaylistTab>>,
-    override val sortBy: LiveData<SortBy>
-) : ISongListViewState
 
 //#endregion

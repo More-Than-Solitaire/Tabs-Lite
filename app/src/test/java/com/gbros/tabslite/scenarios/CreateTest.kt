@@ -63,7 +63,7 @@ class CreateTest {
         val submitted = screen.state.shown()
         assertEquals(LoadingState.Success, submitted.submissionStatus)
         assertEquals(2, backend.tabsOf("Wonderwall").size)
-        assertEquals(listOf(submitted.createdTabId), newHome().favorites.songs.shown()?.map { it.tab.tabId })
+        assertEquals(listOf(submitted.createdTabId), newHome().state.shown().favorites.songs.map { it.tab.tabId })
     }
 
     @Test

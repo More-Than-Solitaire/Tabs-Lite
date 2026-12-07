@@ -154,6 +154,11 @@ class PlaylistRepository(
     }
 
     /**
+     * The user's playlists (not Favorites or Popular)
+     */
+    fun observePlaylists(): Flow<List<Playlist>> = dataAccess.observePlaylists()
+
+    /**
      * A playlist, or null once it's deleted
      */
     fun observePlaylist(playlistId: Int): Flow<Playlist?> = dataAccess.observePlaylist(playlistId)

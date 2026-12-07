@@ -438,7 +438,7 @@ class TabViewModel
 
     override val fontSizeSp: MutableLiveData<Float> = MutableLiveData(defaultFontSize)
 
-    override val allPlaylists: LiveData<List<Playlist>> = dataAccess.getLivePlaylists()
+    override val allPlaylists: LiveData<List<Playlist>> = dataAccess.observePlaylists().asLiveData()
 
     private val _addToPlaylistDialogSelectedPlaylist: MutableLiveData<Playlist> = MutableLiveData()
     private var addToPlaylistDialogSelectedPlaylist: LiveData<Playlist?> = _addToPlaylistDialogSelectedPlaylist.combine(allPlaylists) { currentSelection, playlistList ->

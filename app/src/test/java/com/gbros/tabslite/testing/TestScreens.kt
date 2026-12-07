@@ -23,11 +23,10 @@ import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.search.SongVersionUiState
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
-import com.gbros.tabslite.view.homescreen.IHomeViewState
-import com.gbros.tabslite.view.songlist.ISongListViewState
 import com.gbros.tabslite.view.songlist.SortBy
 import com.gbros.tabslite.view.tabview.ITabViewState
-import com.gbros.tabslite.viewmodel.HomeViewModel
+import com.gbros.tabslite.ui.home.HomeUiState
+import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -83,23 +82,14 @@ abstract class OpenScreen {
  */
 class TestHomeScreen internal constructor(
     private val viewModel: HomeViewModel,
-) : OpenScreen(), IHomeViewState by viewModel {
+) : OpenScreen() {
 
     /**
-     * The Favorites list
+     * What the screen shows: Favorites, Popular, the playlists and the settings
      */
-    val favorites: ISongListViewState = viewModel.favoriteSongListViewModel
+    val state: StateFlow<HomeUiState> = viewModel.state
 
-    /**
-     * The Popular list
-     */
-    val popular: ISongListViewState = viewModel.popularSongListViewModel
-
-    override val viewStates: List<Pair<Any, Class<*>>> = listOf(
-        viewModel to IHomeViewState::class.java,
-        favorites to ISongListViewState::class.java,
-        popular to ISongListViewState::class.java,
-    )
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
 
     /**
      * Pick the app theme in the settings menu
@@ -109,7 +99,7 @@ class TestHomeScreen internal constructor(
     /**
      * Change how the Favorites list is sorted
      */
-    fun sortFavorites(sortBy: SortBy) = viewModel.favoriteSongListViewModel.onSortSelectionChange(sortBy)
+    fun sortFavorites(sortBy: SortBy) = viewModel.sortFavorites(sortBy)
 
     /**
      * Create a new, empty playlist from the Playlists tab

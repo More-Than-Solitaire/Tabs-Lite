@@ -104,7 +104,7 @@ interface DataAccess {
     //#region playlist table
 
     @Query("SELECT * FROM playlist WHERE id != $FAVORITES_PLAYLIST_ID AND id != $TOP_TABS_PLAYLIST_ID")
-    fun getLivePlaylists(): LiveData<List<Playlist>>
+    fun observePlaylists(): Flow<List<Playlist>>
 
     @Query("SELECT * FROM playlist WHERE id != $FAVORITES_PLAYLIST_ID AND id != $TOP_TABS_PLAYLIST_ID")
     suspend fun getPlaylists(): List<Playlist>

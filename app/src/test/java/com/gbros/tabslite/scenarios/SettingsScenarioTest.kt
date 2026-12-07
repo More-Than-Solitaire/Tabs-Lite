@@ -21,12 +21,12 @@ class SettingsScenarioTest {
     @Test
     fun aFreshInstallStartsWithTheDefaultSettings() = app.scenario {
         val home = newHome()
-        assertEquals(SortBy.DateAdded, home.favorites.sortBy.shown())
-        assertEquals(SortBy.Popularity, home.popular.sortBy.shown())
-        assertEquals(PlaylistsSortBy.Name, home.playlistsSortBy.shown())
-        assertEquals(ThemeSelection.System, home.selectedAppTheme.shown())
-        assertEquals(FontStyle.Modern, home.selectedFontStyle.shown())
-        assertEquals(PageTurnerMode.Autoscroll, home.selectedPageTurnerMode.shown())
+        assertEquals(SortBy.DateAdded, home.state.shown().favorites.sortBy)
+        assertEquals(SortBy.Popularity, home.state.shown().popular.sortBy)
+        assertEquals(PlaylistsSortBy.Name, home.state.shown().playlistsSortBy)
+        assertEquals(ThemeSelection.System, home.state.shown().appTheme)
+        assertEquals(FontStyle.Modern, home.state.shown().fontStyle)
+        assertEquals(PageTurnerMode.Autoscroll, home.state.shown().pageTurnerMode)
 
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         assertEquals(Instrument.Guitar, tab.chordInstrument.shown())
@@ -45,9 +45,9 @@ class SettingsScenarioTest {
         settle()
 
         val home = newHome()
-        assertEquals(ThemeSelection.ForceDark, home.selectedAppTheme.shown())
-        assertEquals(SortBy.ArtistName, home.favorites.sortBy.shown())
-        assertEquals(SortBy.Popularity, home.popular.sortBy.shown())
+        assertEquals(ThemeSelection.ForceDark, home.state.shown().appTheme)
+        assertEquals(SortBy.ArtistName, home.state.shown().favorites.sortBy)
+        assertEquals(SortBy.Popularity, home.state.shown().popular.sortBy)
 
         // the chord instrument applies to every tab, not just the one it was chosen on
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)

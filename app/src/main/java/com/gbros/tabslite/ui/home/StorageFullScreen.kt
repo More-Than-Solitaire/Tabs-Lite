@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.homescreen
+package com.gbros.tabslite.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement

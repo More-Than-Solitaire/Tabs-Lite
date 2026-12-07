@@ -22,7 +22,7 @@ import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.search.SongVersionViewModel
-import com.gbros.tabslite.viewmodel.HomeViewModel
+import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
@@ -150,7 +150,7 @@ class TestApp : TestRule {
      * Open the home screen (Favorites, Popular, playlists)
      */
     fun newHome(): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(dataAccess = dataAccess, tabs = tabs, playlistRepository = playlists, account = account, ioDispatcher = dispatcher))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), ioDispatcher = dispatcher))
         return TestHomeScreen(viewModel).also(::open)
     }
 
