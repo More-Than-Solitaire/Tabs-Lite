@@ -133,6 +133,12 @@ interface ITabViewState {
     val autoscrollMode: LiveData<AutoscrollMode>
 
     /**
+     * How opaque the autoscroll button is while autoscroll runs, from 0 (hidden, and taps pass
+     * through it) to 1
+     */
+    val autoscrollButtonOpacity: LiveData<Float>
+
+    /**
      * Whether this tab has enough chords to follow along with
      */
     val canFollowChords: LiveData<Boolean>

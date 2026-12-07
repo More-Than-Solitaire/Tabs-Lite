@@ -607,6 +607,8 @@ fun TabScreen(
         canFollowChords = viewState.canFollowChords.observeAsState(false).value,
         followStatus = viewState.chordFollowStatus.observeAsState(null).value,
         onModeChange = onAutoscrollModeChange,
+        runningOpacity = viewState.autoscrollButtonOpacity.observeAsState(0.5f).value,
+        revealed = rememberRevealOnManualScroll(scrollState, enabled = !autoscrollPaused),
     )
 
     // one-time messages to the user (e.g. PDF export result); drawn last so it's on top of the content
@@ -690,6 +692,7 @@ private fun TabViewPreview() {
         override val autoScrollSpeedSliderPosition: LiveData<Float>,
         override val autoscrollDelay: LiveData<Float>,
         override val autoscrollMode: LiveData<AutoscrollMode> = MutableLiveData(AutoscrollMode.Timed),
+        override val autoscrollButtonOpacity: LiveData<Float> = MutableLiveData(0.5f),
         override val canFollowChords: LiveData<Boolean> = MutableLiveData(true),
         override val chordSequence: LiveData<ChordSequence> = MutableLiveData(ChordSequence.EMPTY),
         override val currentChord: LiveData<ChordEvent?> = MutableLiveData(null),

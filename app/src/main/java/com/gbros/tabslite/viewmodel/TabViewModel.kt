@@ -698,6 +698,8 @@ class TabViewModel
      */
     private val microphoneUnavailable = MutableLiveData(false)
 
+    override val autoscrollButtonOpacity: LiveData<Float> = settings.observe { it.autoscrollButtonOpacity }.asLiveData()
+
     override val autoscrollMode: LiveData<AutoscrollMode> = settings.observe { it.autoscrollMode }.asLiveData()
         .combine(canFollowChords, microphoneUnavailable) { mode, canFollow, unavailable ->
             if (mode == AutoscrollMode.FollowChords && canFollow == true && unavailable != true) AutoscrollMode.FollowChords else AutoscrollMode.Timed

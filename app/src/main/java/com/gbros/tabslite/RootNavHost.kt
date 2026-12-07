@@ -33,6 +33,8 @@ import com.gbros.tabslite.ui.search.selectSongByTitleScreen
 import com.gbros.tabslite.ui.playlist.sharedPlaylistScreen
 import com.gbros.tabslite.ui.search.navigateToSongVersion
 import com.gbros.tabslite.ui.search.songVersionScreen
+import com.gbros.tabslite.ui.settings.advancedSettingsScreen
+import com.gbros.tabslite.ui.settings.navigateToAdvancedSettings
 import com.gbros.tabslite.view.tabview.navigateToPlaylistEntry
 import com.gbros.tabslite.view.tabview.navigateToTab
 import com.gbros.tabslite.view.tabview.playlistEntryScreen
@@ -76,10 +78,15 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
             onNavigateToCreateTab = navController::navigateToCreateTab,
             onNavigateToAccount = navController::navigateToAccount,
-            onNavigateToTuner = navController::navigateToTuner
+            onNavigateToTuner = navController::navigateToTuner,
+            onNavigateToAdvancedSettings = navController::navigateToAdvancedSettings
         )
 
         accountScreen(
+            onNavigateBack = navController::popBackStack
+        )
+
+        advancedSettingsScreen(
             onNavigateBack = navController::popBackStack
         )
 
