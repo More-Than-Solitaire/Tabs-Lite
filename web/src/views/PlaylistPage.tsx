@@ -241,8 +241,12 @@ function ShareButton({ playlistId, title }: { playlistId: string; title: string 
 
   return (
     <>
-      <button type="button" onClick={onClick} title={account.isPlus ? undefined : 'Sharing playlists is part of Tabs Lite Pro'}>
-        Share
+      <button
+        type="button"
+        onClick={onClick}
+        title={link ? 'Shared with a link' : account.isPlus ? undefined : 'Sharing playlists is part of Tabs Lite Pro'}
+      >
+        {link ? '🔗 Shared' : 'Share'}
       </button>
       {open && (
         <Modal title="Shared playlist" onClose={() => setOpen(false)}>

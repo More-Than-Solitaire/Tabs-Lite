@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,6 +37,7 @@ fun PlaylistHeader(
     navigateBack: () -> Unit,
     deletePlaylist: () -> Unit,
     sharePlaylist: (() -> Unit)? = null,
+    isShared: Boolean = false,
 ) {
     var titleToDisplay: String by remember(title) { mutableStateOf(title) }
     var descriptionToDisplay: String by remember(description) { mutableStateOf(description) }
@@ -70,7 +72,11 @@ fun PlaylistHeader(
             actions = {
                 if (sharePlaylist != null) {
                     IconButton(onClick = sharePlaylist) {
-                        Icon(Icons.Default.Share, stringResource(R.string.playlist_action_share))
+                        if (isShared) {
+                            Icon(Icons.Default.Link, stringResource(R.string.playlist_share_dialog_title), tint = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Icon(Icons.Default.Share, stringResource(R.string.playlist_action_share))
+                        }
                     }
                 }
                 IconButton(onClick = deletePlaylist) {
@@ -99,6 +105,6 @@ fun PlaylistHeader(
 @Composable @Preview
 private fun PlaylistHeaderPreview() {
     AppTheme {
-        PlaylistHeader("Playlist title", "playlist description", {}, {}, {}, {})
+        PlaylistHeader("Playlist title", "playlist description", {}, {}, {}, {}, sharePlaylist = {}, isShared = true)
     }
 }

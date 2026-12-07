@@ -75,6 +75,19 @@ export function useShareLink(syncId: string): string | null {
   return link;
 }
 
+/** The sync IDs of the playlists the signed-in account shares. */
+export function useSharedSyncIds(): Set<string> {
+  const toIds = (shares: Published[]) => new Set(shares.map((s) => s.syncId));
+  const [ids, setIds] = useState(() => toIds(published));
+  useEffect(() => {
+    setIds(toIds(published));
+    const listener = (shares: Published[]) => setIds(toIds(shares));
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  }, []);
+  return ids;
+}
+
 async function snapshotFor(playlist: Playlist, previous?: Snapshot): Promise<Snapshot> {
   let names = new Map<string, { songName: string; artistName: string }>();
   try {

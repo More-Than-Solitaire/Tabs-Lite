@@ -1026,6 +1026,18 @@ button.primary,
   color: var(--muted);
 }
 
+/* Marks a playlist that's shared with a link */
+.shared-badge {
+  display: inline-block;
+  margin-right: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 /* Marks a Tabs Lite Pro feature (components/ProBadge.tsx) */
 .pro-badge {
   display: inline-flex;

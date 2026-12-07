@@ -287,6 +287,7 @@
     <string name="playlist_share_dialog_title" translation_description="Title of the dialog shown for a playlist that is already shared with a link">Shared playlist</string>
     <string name="playlist_share_dialog_message" translation_description="Explains who can open a shared playlist link">Anyone with this link can view this playlist and save a copy. The link shows your latest changes.</string>
     <string name="playlist_action_send_link" translation_description="Button that opens the system share sheet to send a shared playlist's link">Send link</string>
+    <string name="playlist_shared_status" translation_description="Shown on a playlist (and read by screen readers on its icon in the playlist list) when the user has shared it with a link">Shared with a link</string>
     <string name="playlist_action_stop_sharing" translation_description="Button that stops sharing a playlist, so its link stops working">Stop sharing</string>
     <string name="shared_playlist_title" translation_description="Title of the screen showing a playlist someone shared, used until its own title is loaded">Shared playlist</string>
     <string name="shared_playlist_not_found" translation_description="Shown when a shared playlist link doesn't exist, for example because the owner stopped sharing it">This playlist isn\'t shared anymore, or the link is incorrect.</string>

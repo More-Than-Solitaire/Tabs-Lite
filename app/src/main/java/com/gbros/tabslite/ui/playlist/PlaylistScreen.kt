@@ -111,7 +111,8 @@ fun PlaylistScreen(
                     shareLink != null -> shareDialogShowing = true
                     else -> sharePlaylist { link -> sendPlaylistLink(context, link, title) }
                 }
-            }
+            },
+            isShared = shareLink != null,
         )
 
         if (state.isUpdatingShare) {
@@ -169,6 +170,7 @@ private fun PlaylistViewPreview() {
                 description = "Playlist description",
                 songs = createListOfTabWithPlaylistEntry(3),
                 isPlus = true,
+                shareLink = "https://tabslite.com/playlist/abc123",
             ),
             navigateToTabByPlaylistEntryId = {},
             titleChanged = {},
