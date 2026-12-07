@@ -5,17 +5,17 @@ import androidx.lifecycle.Observer
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.ui.playlist.PlaylistUiState
+import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.search.SongVersionUiState
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.view.homescreen.IHomeViewState
-import com.gbros.tabslite.view.playlists.IPlaylistViewState
 import com.gbros.tabslite.view.searchresultsonglist.ISearchViewState
 import com.gbros.tabslite.view.songlist.ISongListViewState
 import com.gbros.tabslite.view.songlist.SortBy
 import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
 import com.gbros.tabslite.view.tabview.ITabViewState
 import com.gbros.tabslite.viewmodel.HomeViewModel
-import com.gbros.tabslite.viewmodel.PlaylistViewModel
 import com.gbros.tabslite.viewmodel.SearchViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -107,13 +107,18 @@ class TestHomeScreen internal constructor(
 }
 
 /**
- * A playlist. Its view state is [IPlaylistViewState].
+ * A playlist
  */
 class TestPlaylistScreen internal constructor(
     private val viewModel: PlaylistViewModel,
-) : OpenScreen(), IPlaylistViewState by viewModel {
+) : OpenScreen() {
 
-    override val viewStates: List<Pair<Any, Class<*>>> = listOf(viewModel to IPlaylistViewState::class.java)
+    /**
+     * What the screen shows
+     */
+    val state: StateFlow<PlaylistUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
 
     /**
      * Drag the song at [fromIndex] to [toIndex]
@@ -123,7 +128,17 @@ class TestPlaylistScreen internal constructor(
     /**
      * Remove the song at [index] from the playlist
      */
-    fun remove(index: Int) = viewModel.entryRemoved(songs.value!![index].entry)
+    fun remove(index: Int) = viewModel.entryRemoved(state.value.songs[index].entry)
+
+    /**
+     * Edit the playlist's title (saved when the title field loses focus)
+     */
+    fun rename(title: String) = viewModel.titleChanged(title)
+
+    /**
+     * Delete the playlist with the trash button, confirming the dialog
+     */
+    fun delete() = viewModel.playlistDeleted()
 }
 
 /**
