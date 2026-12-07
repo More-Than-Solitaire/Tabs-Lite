@@ -30,7 +30,7 @@ import com.gbros.tabslite.view.searchresultsonglist.navigateToSearch
 import com.gbros.tabslite.view.searchresultsonglist.navigateToSongSelection
 import com.gbros.tabslite.view.searchresultsonglist.searchByTitleScreen
 import com.gbros.tabslite.view.searchresultsonglist.selectSongByTitleScreen
-import com.gbros.tabslite.view.sharedplaylist.sharedPlaylistScreen
+import com.gbros.tabslite.ui.playlist.sharedPlaylistScreen
 import com.gbros.tabslite.ui.search.navigateToSongVersion
 import com.gbros.tabslite.ui.search.songVersionScreen
 import com.gbros.tabslite.view.tabview.navigateToPlaylistEntry
