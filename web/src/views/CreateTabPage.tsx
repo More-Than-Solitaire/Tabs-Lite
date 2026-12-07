@@ -148,12 +148,12 @@ export function CreateTabPage({ songId, fromTabId }: { songId: string; fromTabId
         <fieldset class="card stack">
           <legend>Details</legend>
           <label>
-            Version description
+            Description
             <textarea
-              rows={2}
+              rows={3}
               value={versionDescription}
               maxLength={MAX_DESCRIPTION_LENGTH}
-              placeholder="Optional: what's different about this version"
+              placeholder="Optional. Background on the song and notes on this version. Keep these out of the tab content."
               onInput={(e) => setVersionDescription(e.currentTarget.value)}
             />
           </label>

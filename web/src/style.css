@@ -750,9 +750,21 @@ button[aria-pressed='true'] {
 }
 
 .tab-header .details,
+/* One line until clicked, like the app */
 .tab-header .description {
   margin: 0.25rem 0;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-header .description.expanded {
+  white-space: pre-wrap;
+}
+
+.tab-header .description.tappable {
+  cursor: pointer;
 }
 
 /* After the tab content, so it's rated once it's been seen */

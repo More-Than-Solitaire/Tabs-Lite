@@ -293,6 +293,7 @@ class CreateTabViewModel(
                 try {
                     val startingTab = tabs.load(startingContentTabId)
                     contentUpdated(TextFieldValue(startingTab.content))
+                    versionDescriptionUpdated(startingTab.versionDescription)
                     form.update { it.copy(document = TabMarkup.parse(startingTab.content), capo = startingTab.capo, tuning = TabTuning.fromString(startingTab.tuning)) }
                 } catch (ex: CancellationException) {
                     throw ex

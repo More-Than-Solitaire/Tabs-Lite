@@ -462,6 +462,12 @@ fun TabScreen(
                 )
             }
 
+            TabDescription(
+                text = tab?.versionDescription.orEmpty(),
+                key = tab?.tabId.orEmpty(),
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+
             TabSummary(
                 difficulty = tab?.difficulty.orEmpty(),
                 tuning = tab?.tuning.orEmpty(),
