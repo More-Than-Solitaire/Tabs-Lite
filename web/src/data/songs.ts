@@ -97,7 +97,7 @@ async function run(q: Query): Promise<Song[]> {
   return snapshot.docs.map((d) => toSong(d.id, d.data()));
 }
 
-function toSong(id: string, d: DocumentData): Song {
+export function toSong(id: string, d: DocumentData): Song {
   return {
     id: typeof d.song_id === 'string' && d.song_id ? d.song_id : id,
     songName: typeof d.song_name === 'string' ? d.song_name : '',
