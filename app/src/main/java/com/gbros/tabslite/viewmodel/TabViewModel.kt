@@ -43,6 +43,7 @@ import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.data.tab.TabWithTranspose
+import com.gbros.tabslite.data.tab.TablatureTranspose
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -521,14 +522,14 @@ class TabViewModel
         saved ?: nonPlaylistTranspose ?: 0
     }
 
-    // tab content after transposition and useFlats
+    // tab content after transposition (of both tablature fret numbers and chords) and useFlats
     private val transposedContentString: LiveData<String> = tab.combine(transpose, useFlats) { t, tr, f ->
         val currentDbContent = t?.content ?: ""
         val currentTranspose = tr ?: 0
         val useFlats = f == true
 
         val chordPattern = Regex("\\{ch:([^}]+?)\\}")
-        val transposedContent = chordPattern.replace(currentDbContent) {
+        val transposedContent = chordPattern.replace(TablatureTranspose.transpose(currentDbContent, currentTranspose)) {
             val chord = it.groupValues[1]
             "{ch:" + Chord.transposeChord(chord, currentTranspose, useFlats) + "}"
         }
