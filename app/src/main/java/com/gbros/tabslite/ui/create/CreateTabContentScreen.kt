@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.createtab
+package com.gbros.tabslite.ui.create
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
@@ -36,7 +36,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,10 +47,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
@@ -61,111 +62,65 @@ import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.view.tabview.TabContentBlockView
-import com.gbros.tabslite.viewmodel.CreateTabViewModel
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 
-//#region use case start with blank content
-
-private const val CREATE_TAB_SONG_ID_NAV_ARG = "songId"
-private const val CREATE_TAB_CONTENT_ROUTE = "createtab/forSong/%s"
+/**
+ * Writing a new version of the song with [songId], starting from the content of [tabId] if given
+ */
+@Serializable
+data class CreateTabContentRoute(val songId: String, val tabId: String? = null)
 
 fun NavController.navigateToCreateTabContent(songId: String) {
-    navigate(CREATE_TAB_CONTENT_ROUTE.format(songId))
+    navigate(CreateTabContentRoute(songId))
+}
+
+fun NavController.navigateToPrefilledCreateTabContent(songId: String, tabId: String) {
+    navigate(CreateTabContentRoute(songId, tabId))
 }
 
 fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit) {
-    composable(route = CREATE_TAB_CONTENT_ROUTE.format("{$CREATE_TAB_SONG_ID_NAV_ARG}")) { navBackStackEntry ->
-        val songId = navBackStackEntry.arguments!!.getString(CREATE_TAB_SONG_ID_NAV_ARG, "")
+    composable<CreateTabContentRoute> { navBackStackEntry ->
+        val route = navBackStackEntry.toRoute<CreateTabContentRoute>()
         val app = LocalContext.current.appContainer
-        val createTabViewModel: CreateTabViewModel = hiltViewModel<CreateTabViewModel, CreateTabViewModel.CreateTabViewModelFactory> { factory ->
-            factory.create(dataAccess = app.dataAccess, tabs = app.tabs, playlists = app.playlists, selectedSongId = songId)
-        }
+        val viewModel = viewModel { CreateTabViewModel(route.songId, route.tabId, app.tabs, app.playlists, app.settings) }
+        val state by viewModel.state.collectAsStateWithLifecycle()
 
         CreateTabContentScreen(
-            viewState = createTabViewModel,
-            capoUpdated = createTabViewModel::capoUpdated,
-            contentUpdated = createTabViewModel::contentUpdated,
-            difficultyUpdated = createTabViewModel::difficultyUpdated,
-            tuningUpdated = createTabViewModel::tuningUpdated,
-            versionDescriptionUpdated = createTabViewModel::versionDescriptionUpdated,
-            insertChord = createTabViewModel::insertChord,
-            editorModeUpdated = createTabViewModel::editorModeUpdated,
-            saveTab = createTabViewModel::submitTab,
+            state = state,
+            content = viewModel.content,
+            versionDescription = viewModel.versionDescription,
+            actions = viewModel,
             navigateBack = onNavigateBack,
             navigateToTabByTabId = onNavigateToTabByTabId
         )
     }
 }
-
-//#endregion
-
-//#region use case start with prefilled content
-
-private const val CREATE_TAB_PREFILLED_SONG_ID_NAV_ARG = "songId"
-private const val CREATE_TAB_PREFILLED_TAB_ID_NAV_ARG = "tabId"
-private const val CREATE_TAB_PREFILLED_CONTENT_ROUTE = "createtab/forSong/%s/withContent/%s"
-
-fun NavController.navigateToPrefilledCreateTabContent(songId: String, tabId: String) {
-    navigate(CREATE_TAB_PREFILLED_CONTENT_ROUTE.format(songId, tabId))
-}
-
-fun NavGraphBuilder.createTabContentPrefilledScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit) {
-    composable(route = CREATE_TAB_PREFILLED_CONTENT_ROUTE.format("{$CREATE_TAB_PREFILLED_SONG_ID_NAV_ARG}", "{$CREATE_TAB_PREFILLED_TAB_ID_NAV_ARG}")) { navBackStackEntry ->
-        val songId = navBackStackEntry.arguments!!.getString(CREATE_TAB_PREFILLED_SONG_ID_NAV_ARG, "")
-        val tabId = navBackStackEntry.arguments!!.getString(CREATE_TAB_PREFILLED_TAB_ID_NAV_ARG, "")
-        val app = LocalContext.current.appContainer
-        val createTabViewModel: CreateTabViewModel = hiltViewModel<CreateTabViewModel, CreateTabViewModel.CreateTabViewModelFactory> { factory ->
-            factory.create(dataAccess = app.dataAccess, tabs = app.tabs, playlists = app.playlists, selectedSongId = songId, startingContentTabId = tabId)
-        }
-
-        CreateTabContentScreen(
-            viewState = createTabViewModel,
-            capoUpdated = createTabViewModel::capoUpdated,
-            contentUpdated = createTabViewModel::contentUpdated,
-            difficultyUpdated = createTabViewModel::difficultyUpdated,
-            tuningUpdated = createTabViewModel::tuningUpdated,
-            versionDescriptionUpdated = createTabViewModel::versionDescriptionUpdated,
-            insertChord = createTabViewModel::insertChord,
-            editorModeUpdated = createTabViewModel::editorModeUpdated,
-            saveTab = createTabViewModel::submitTab,
-            navigateBack = onNavigateBack,
-            navigateToTabByTabId = onNavigateToTabByTabId
-        )
-    }
-}
-
-//#endregion
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun CreateTabContentScreen(
-    viewState: CreateTabViewModel,
-    capoUpdated: (Int) -> Unit,
-    contentUpdated: (TextFieldValue) -> Unit,
-    difficultyUpdated: (TabDifficulty) -> Unit,
-    tuningUpdated: (TabTuning) -> Unit,
-    versionDescriptionUpdated: (String) -> Unit,
-    insertChord: (String) -> Unit,
-    editorModeUpdated: (EditorMode) -> Unit,
-    saveTab: () -> Unit,
+    state: CreateTabUiState,
+    content: TextFieldValue,
+    versionDescription: String,
+    actions: CreateTabActions,
     navigateBack: () -> Unit,
     navigateToTabByTabId: (String) -> Unit,
 ) {
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
-    val submissionStatus = viewState.submissionStatus.collectAsState(LoadingState.NotStarted)
     KeepScreenOn()
 
     // success dialog
     var successDialogSuppressed by remember { mutableStateOf(false) }
-    if (submissionStatus.value is LoadingState.Success && !successDialogSuppressed) {
+    if (state.submissionStatus is LoadingState.Success && !successDialogSuppressed) {
         AlertDialog(
             onDismissRequest = { successDialogSuppressed = true },
             title = { Text(stringResource(id = R.string.message_tab_creation_success_title)) },
             text = { Text(stringResource(id = R.string.message_tab_creation_success_description)) },
             confirmButton = {
-                TextButton(onClick = { navigateToTabByTabId(viewState.createdTabId.value ?: "") }) {
+                TextButton(onClick = { navigateToTabByTabId(state.createdTabId ?: "") }) {
                     Text(stringResource(id = R.string.action_navigate_to_new_tab))
                 }
             }
@@ -173,9 +128,9 @@ fun CreateTabContentScreen(
     }
 
     // error dialog
-    var errorDialogSuppressed by remember(submissionStatus.value) { mutableStateOf(false) }
-    if (submissionStatus.value is LoadingState.Error && !errorDialogSuppressed) {
-        val errorMessage = (submissionStatus.value as LoadingState.Error)
+    var errorDialogSuppressed by remember(state.submissionStatus) { mutableStateOf(false) }
+    if (state.submissionStatus is LoadingState.Error && !errorDialogSuppressed) {
+        val errorMessage = (state.submissionStatus as LoadingState.Error)
         AlertDialog(
             onDismissRequest = { errorDialogSuppressed = true },
             title = { Text(stringResource(id = R.string.message_tab_creation_failed_title)) },
@@ -224,7 +179,7 @@ fun CreateTabContentScreen(
                             .verticalScroll(rememberScrollState())
                     ) {
                         OutlinedTextField(
-                            value = viewState.selectedSongName.collectAsState(" ").value,
+                            value = state.songName,
                             onValueChange = {},
                             label = { Text(stringResource(id = R.string.label_create_tab_song_name)) },
                             enabled = false,
@@ -232,7 +187,7 @@ fun CreateTabContentScreen(
                         )
 
                         OutlinedTextField(
-                            value = viewState.selectedArtistName.collectAsState(" ").value,
+                            value = state.artistName,
                             onValueChange = { },
                             label = { Text(stringResource(id = R.string.label_create_tab_artist_name)) },
                             enabled = false,
@@ -240,14 +195,14 @@ fun CreateTabContentScreen(
                         )
 
                         OutlinedTextField(
-                            value = viewState.versionDescription.collectAsState("").value,
-                            onValueChange = versionDescriptionUpdated,
+                            value = versionDescription,
+                            onValueChange = actions::versionDescriptionUpdated,
                             label = { Text(stringResource(id = R.string.label_create_tab_version_description)) },
                             singleLine = false,
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        val difficultyState = viewState.difficulty.collectAsState(TabDifficulty.NotSet)
+                        val difficultyState = state.difficulty
                         var difficultyExpanded by remember { mutableStateOf(false) }
                         ExposedDropdownMenuBox(
                             expanded = difficultyExpanded,
@@ -258,7 +213,7 @@ fun CreateTabContentScreen(
                                 .fillMaxWidth()
                             OutlinedTextField(
                                 modifier = fillMaxWidth.menuAnchor(ExposedDropdownMenuAnchorType.SecondaryEditable, true),
-                                value = difficultyState.value.name,
+                                value = difficultyState.name,
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text(stringResource(id = R.string.label_create_tab_difficulty)) },
@@ -272,7 +227,7 @@ fun CreateTabContentScreen(
                                     DropdownMenuItem(
                                         text = { Text(item.name) },
                                         onClick = {
-                                            difficultyUpdated(item)
+                                            actions.difficultyUpdated(item)
                                             difficultyExpanded = false
                                         }
                                     )
@@ -280,7 +235,7 @@ fun CreateTabContentScreen(
                             }
                         }
 
-                        val tuningState = viewState.tuning.collectAsState(TabTuning.Standard)
+                        val tuningState = state.tuning
                         var tuningExpanded by remember { mutableStateOf(false) }
                         ExposedDropdownMenuBox(
                             expanded = tuningExpanded,
@@ -291,7 +246,7 @@ fun CreateTabContentScreen(
                                 .fillMaxWidth()
                             OutlinedTextField(
                                 modifier = fillMaxWidth.menuAnchor(ExposedDropdownMenuAnchorType.SecondaryEditable, true),
-                                value = tuningState.value.name,
+                                value = tuningState.name,
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text(stringResource(id = R.string.label_create_tab_tuning)) },
@@ -305,7 +260,7 @@ fun CreateTabContentScreen(
                                     DropdownMenuItem(
                                         text = { Text(item.name) },
                                         onClick = {
-                                            tuningUpdated(item)
+                                            actions.tuningUpdated(item)
                                             tuningExpanded = false
                                         }
                                     )
@@ -313,10 +268,10 @@ fun CreateTabContentScreen(
                             }
                         }
 
-                        val capo = viewState.capo.collectAsState(0)
+                        val capo = state.capo
                         OutlinedTextField(
-                            value = capo.value.toString(),
-                            onValueChange = { capoUpdated(it.toIntOrNull() ?: 0) },
+                            value = capo.toString(),
+                            onValueChange = { actions.capoUpdated(it.toIntOrNull() ?: 0) },
                             label = { Text(stringResource(id = R.string.label_create_tab_capo)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth()
@@ -337,7 +292,7 @@ fun CreateTabContentScreen(
                             .padding(16.dp)
                             .fillMaxSize()
                     ) {
-                        val editorMode by viewState.editorMode.collectAsState()
+                        val editorMode = state.editorMode
                         val modes = listOf(
                             EditorMode.Visual to R.string.label_editor_mode_visual,
                             EditorMode.Markup to R.string.label_editor_mode_markup
@@ -348,7 +303,7 @@ fun CreateTabContentScreen(
                             modes.forEachIndexed { index, (mode, label) ->
                                 SegmentedButton(
                                     selected = editorMode == mode,
-                                    onClick = { editorModeUpdated(mode) },
+                                    onClick = { actions.editorModeUpdated(mode) },
                                     shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size)
                                 ) {
                                     Text(stringResource(id = label))
@@ -358,20 +313,20 @@ fun CreateTabContentScreen(
 
                         if (editorMode == EditorMode.Visual) {
                             VisualTabEditor(
-                                document = viewState.document.collectAsState().value,
-                                usedChords = viewState.usedChords.collectAsState().value,
-                                actions = viewState,
+                                document = state.document,
+                                usedChords = state.usedChords,
+                                actions = actions,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)
                             )
                         } else {
-                            val tabContent by viewState.content.collectAsState(TextFieldValue())
+                            val tabContent = content
                             var chordToInsert by remember { mutableStateOf("") }
 
                             OutlinedTextField(
                                 value = tabContent,
-                                onValueChange = contentUpdated,
+                                onValueChange = actions::contentUpdated,
                                 label = { Text(stringResource(id = R.string.label_create_tab_content)) },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -386,7 +341,7 @@ fun CreateTabContentScreen(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
                                 )
                                 Button(onClick = {
-                                    insertChord(chordToInsert)
+                                    actions.insertChord(chordToInsert)
                                     chordToInsert = ""
                                 }) {
                                     Text(stringResource(id = R.string.action_insert_chord))
@@ -412,12 +367,12 @@ fun CreateTabContentScreen(
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                     ) {
-                        val content by viewState.annotatedContent.collectAsState(emptyList())
-                        content.forEach { annotation ->
+                        val preview = state.preview
+                        preview.forEach { annotation ->
                             TabContentBlockView (
                                 block = annotation,
                                 fontSizeSp = 14f,
-                                fontStyle = viewState.fontStylePreference.observeAsState(FontStyle.Modern).value,
+                                fontStyle = state.fontStyle,
                                 onChordClick = {}
                             )
                         }
@@ -430,9 +385,9 @@ fun CreateTabContentScreen(
                                 Text(stringResource(id = R.string.generic_action_back))
                             }
                             Button(
-                                onClick = saveTab,
+                                onClick = actions::submitTab,
                                 modifier = Modifier.weight(1f),
-                                enabled = viewState.dataValidated.collectAsState(false).value && (submissionStatus.value is LoadingState.NotStarted || submissionStatus.value is LoadingState.Error)
+                                enabled = state.canSubmit && (state.submissionStatus is LoadingState.NotStarted || state.submissionStatus is LoadingState.Error)
                             ) {
                                 Text(stringResource(id = R.string.action_create_tab))
                             }

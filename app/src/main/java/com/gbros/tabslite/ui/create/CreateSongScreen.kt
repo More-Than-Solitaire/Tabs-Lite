@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.createtab
+package com.gbros.tabslite.ui.create
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,7 +30,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,35 +39,45 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import kotlinx.serialization.Serializable
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.view.card.ErrorCard
 import com.gbros.tabslite.view.card.InfoCard
-import com.gbros.tabslite.viewmodel.CreateSongViewModel
 
-private const val CREATE_SONG_ROUTE = "createtab/createSong/%s"
-private const val CREATE_SONG_NAV_ARG = "title"
-
+/**
+ * Adding a song that doesn't exist yet, starting with the name the user searched for
+ */
+@Serializable
+data class CreateSongRoute(val songName: String = "")
 
 fun NavController.navigateToCreateSong(title: String = "") {
-    navigate(CREATE_SONG_ROUTE.format(title))
+    navigate(CreateSongRoute(title))
 }
 
 fun NavGraphBuilder.createSongScreen(onNavigateBack: () -> Unit, navigateToCreateTabContent: (String) -> Unit) {
-    composable(route = CREATE_SONG_ROUTE.format("{$CREATE_SONG_NAV_ARG}")) {
-        val title = it.arguments?.getString(CREATE_SONG_NAV_ARG) ?: ""
+    composable<CreateSongRoute> { navBackStackEntry ->
+        val title = navBackStackEntry.toRoute<CreateSongRoute>().songName
         val app = LocalContext.current.appContainer
-        val createSongViewModel: CreateSongViewModel = hiltViewModel<CreateSongViewModel, CreateSongViewModel.CreateSongViewModelFactory> { factory ->
-            factory.create(initialSongName = title, tabs = app.tabs) }
+        val viewModel = viewModel { CreateSongViewModel(title, app.tabs) }
+        val state by viewModel.state.collectAsStateWithLifecycle()
 
         CreateSongScreen(
-            viewState = createSongViewModel,
+            state = state,
+            songName = viewModel.songName,
+            onSongNameChange = viewModel::songNameUpdated,
+            onArtistNameChange = viewModel::artistNameUpdated,
+            onCreateArtist = viewModel::createNewArtist,
+            onGenreChange = viewModel::songGenreUpdated,
+            onCreateSong = viewModel::createSong,
             navigateBack = onNavigateBack,
             navigateToCreateTabContent = navigateToCreateTabContent
         )
@@ -78,15 +87,19 @@ fun NavGraphBuilder.createSongScreen(onNavigateBack: () -> Unit, navigateToCreat
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateSongScreen(
-    viewState: ICreateSongViewState,
+    state: CreateSongUiState,
+    songName: String,
+    onSongNameChange: (String) -> Unit,
+    onArtistNameChange: (String) -> Unit,
+    onCreateArtist: () -> Unit,
+    onGenreChange: (SongGenre) -> Unit,
+    onCreateSong: () -> Unit,
     navigateBack: () -> Unit,
     navigateToCreateTabContent: (String) -> Unit
 ) {
-    val songName by viewState.songName.observeAsState("")
-    val artistName by viewState.artistName.observeAsState("")
-    val songGenre by viewState.songGenre.observeAsState("")
-    val songCreationState by viewState.songCreationState.observeAsState()
-    val newSongId by viewState.newSongId.observeAsState(null)
+    val artistName = state.artistName
+    val songCreationState = state.songCreationState
+    val newSongId = state.newSongId
 
     // success dialog
     var successDialogSuppressed by remember(songCreationState) { mutableStateOf(false) }
@@ -140,7 +153,7 @@ fun CreateSongScreen(
         ) {
             OutlinedTextField(
                 value = songName,
-                onValueChange = viewState::songNameUpdated,
+                onValueChange = onSongNameChange,
                 label = { Text(stringResource(id = R.string.label_create_tab_song_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -152,10 +165,10 @@ fun CreateSongScreen(
                 onValueChange = { currentArtistName = it },
                 label = { Text(stringResource(id = R.string.label_create_tab_artist_name)) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().onFocusChanged({ focusState -> if (!focusState.isFocused) viewState.artistNameUpdated(currentArtistName) })
+                modifier = Modifier.fillMaxWidth().onFocusChanged({ focusState -> if (!focusState.isFocused) onArtistNameChange(currentArtistName) })
             )
 
-            val artistFetchState by viewState.artistFetchState.observeAsState(LoadingState.NotStarted)
+            val artistFetchState = state.artistFetchState
             if (artistFetchState is LoadingState.Error) {
                 val errorMessage = (artistFetchState as LoadingState.Error)
                 if (!errorMessage.errorDetails.isBlank()) {
@@ -181,7 +194,7 @@ fun CreateSongScreen(
                                     modifier = Modifier.padding(all = 4.dp)
                                 )
                             }
-                            Button(onClick = viewState::createNewArtist) {
+                            Button(onClick = onCreateArtist) {
                                 Text(stringResource(id = R.string.action_create_artist))
                             }
                         }
@@ -191,7 +204,7 @@ fun CreateSongScreen(
                 InfoCard("Artist found!")
             }
 
-            val genreState by viewState.songGenre.observeAsState(SongGenre.Other)
+            val genreState = state.songGenre
             var genreExpanded by remember { mutableStateOf(false) }
             ExposedDropdownMenuBox(
                 expanded = genreExpanded,
@@ -216,7 +229,7 @@ fun CreateSongScreen(
                         DropdownMenuItem(
                             text = { Text(item.name) },
                             onClick = {
-                                viewState.songGenreUpdated(item)
+                                onGenreChange(item)
                                 genreExpanded = false
                             }
                         )
@@ -224,9 +237,9 @@ fun CreateSongScreen(
                 }
             }
 
-            val fieldValidation by viewState.fieldValidation.observeAsState(false)
+            val fieldValidation = state.canCreate
             Button(
-                onClick = { viewState.createSong() },
+                onClick = onCreateSong,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 16.dp),

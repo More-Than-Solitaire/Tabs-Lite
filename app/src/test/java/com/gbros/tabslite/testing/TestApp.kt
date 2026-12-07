@@ -18,6 +18,8 @@ import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.ui.create.CreateSongViewModel
+import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.viewmodel.HomeViewModel
@@ -192,6 +194,22 @@ class TestApp : TestRule {
     fun newAccountScreen(): TestAccountScreen {
         val viewModel = keep(AccountViewModel(account))
         return TestAccountScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Start adding a song named [songName], as from song selection's "Create a new song"
+     */
+    fun newCreateSong(songName: String = ""): TestCreateSongScreen {
+        val viewModel = keep(CreateSongViewModel(songName, tabs))
+        return TestCreateSongScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Start writing a version of the song with [songId], starting from the content of [startingTabId] if given
+     */
+    fun newCreateTab(songId: String, startingTabId: String? = null): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, tabs, playlists, SettingsRepository(dataAccess)))
+        return TestCreateTabScreen(viewModel).also(::open)
     }
 
     /**
