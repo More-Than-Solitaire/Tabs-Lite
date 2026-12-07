@@ -16,17 +16,17 @@ interface IAccountViewState {
     val isSignedIn: LiveData<Boolean>
 
     /**
-     * Whether the signed in account has an active Plus subscription
+     * Whether the signed in account has an active Pro subscription
      */
     val isPlus: LiveData<Boolean>
 
     /**
-     * When the current Plus subscription period ends
+     * When the current Pro subscription period ends
      */
     val plusExpiresAt: LiveData<Date?>
 
     /**
-     * Whether Plus was granted with no end date, so there's no expiry to show
+     * Whether Pro was granted with no end date, so there's no expiry to show
      */
     val plusHasNoEndDate: LiveData<Boolean>
 
@@ -36,12 +36,12 @@ interface IAccountViewState {
     val hasPlaySubscription: LiveData<Boolean>
 
     /**
-     * The localized yearly price of Plus, or null if Plus can't be bought on this device
+     * The localized yearly price of Pro, or null if Pro can't be bought on this device
      */
     val plusPrice: LiveData<String?>
 
     /**
-     * Whether this device bought Plus but it hasn't been linked to an account yet
+     * Whether this device bought Pro but it hasn't been linked to an account yet
      */
     val hasUnlinkedPurchase: LiveData<Boolean>
 

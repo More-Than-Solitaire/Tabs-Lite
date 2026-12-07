@@ -162,7 +162,7 @@ moves out into pure functions in the repository or model file, where it can be u
 | `TabRepository` | `Search`, `ITab.load`, the store-what-the-backend-returned code in VMs, `SearchSuggestions` | get/observe tab, load-with-fetch, search paging, suggestions, song versions, chord variations, create song/tab |
 | `PlaylistRepository` | playlist parts of `DataAccess` default methods, `HomeViewModel` import/export, the empty-tab downloader and top tabs in `AppContainer`, `PlaylistShareManager`, `PlaylistSyncManager` | playlists, favorites, reordering (keeps both links), import/export, sharing, sync |
 | `SettingsRepository` | string parsing in VMs, `DefaultData.insertDefaultPreferences` | `val settings: Flow<Settings>` where `Settings` is a data class of typed values with defaults; setters per value. Missing rows just mean "default", so the startup insert goes away. Storage stays the `Preference` table |
-| `AccountRepository` | `AccountManager`, `BillingManager` | sign-in, Plus status, purchases |
+| `AccountRepository` | `AccountManager`, `BillingManager` | sign-in, Pro status, purchases |
 
 `TabsBackend` stays the network seam: repositories take it, and tests keep faking it with
 `FakeTabsBackend`. Splitting `BackendConnection`'s implementation into one file per backend

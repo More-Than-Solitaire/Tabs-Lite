@@ -69,7 +69,7 @@ class AccountViewModel
     //#region actions
 
     /**
-     * Start the Play purchase flow for Plus. Only offered once signed in, so the purchase is tied to
+     * Start the Play purchase flow for Pro. Only offered once signed in, so the purchase is tied to
      * the account from the start.
      */
     fun subscribe(activity: Activity) {

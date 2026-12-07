@@ -5,7 +5,7 @@ permalink: /delete-account/
 
 # Delete your Tabs Lite account and data
 
-Tabs Lite works without an account. You can optionally create a free account (sign in with Google or a passwordless email link), and the optional **Tabs Lite Plus** subscription unlocks extra features for it: synced playlists, shared playlist links, Bluetooth page turner / foot pedal support and priority support. This page explains how to delete a Tabs Lite account and the data stored with it, whether or not you have Tabs Lite Plus. It applies to the Tabs Lite app by More Than Solitaire, Inc (`com.gbros.tabslite`).
+Tabs Lite works without an account. You can optionally create a free account (sign in with Google or a passwordless email link), and the optional **Tabs Lite Pro** subscription unlocks extra features for it: synced playlists, shared playlist links, Bluetooth page turner / foot pedal support and priority support. This page explains how to delete a Tabs Lite account and the data stored with it, whether or not you have Tabs Lite Pro. It applies to the Tabs Lite app by More Than Solitaire, Inc (`com.gbros.tabslite`).
 
 ## Option 1: Delete your account in the app
 
@@ -28,8 +28,8 @@ Use the subject **Delete my Tabs Lite account**. We may reply to confirm that th
 Deleting your account permanently removes the following from our systems:
 
 - your account, including your email address and unique account ID
-- your synced playlists and favorites (Tabs Lite Plus)
-- every playlist you shared (Tabs Lite Plus), which means the shared links (`https://tabslite.com/playlist/...`) stop working
+- your synced playlists and favorites (Tabs Lite Pro)
+- every playlist you shared (Tabs Lite Pro), which means the shared links (`https://tabslite.com/playlist/...`) stop working
 - your subscription records, if you subscribed (whether your subscription is active, when it expires, and the record linking your Google Play purchase to your account)
 
 Deletion cannot be undone. Your data may remain in Google Cloud's backups for a limited time before it is overwritten.
@@ -37,7 +37,7 @@ Deletion cannot be undone. Your data may remain in Google Cloud's backups for a 
 ## What is not deleted
 
 - **Data on your devices.** Playlists and favorites already stored on your phone stay there until you remove them or uninstall the app.
-- **Your Google Play subscription.** Deleting your account does not cancel your subscription or refund a payment. If you have Tabs Lite Plus, cancel it in Google Play under *Payments & subscriptions > Subscriptions*, ideally before you delete your account. Google handles all payments and keeps its own billing records under [Google's privacy policy](https://policies.google.com/privacy).
+- **Your Google Play subscription.** Deleting your account does not cancel your subscription or refund a payment. If you have Tabs Lite Pro, cancel it in Google Play under *Payments & subscriptions > Subscriptions*, ideally before you delete your account. Google handles all payments and keeps its own billing records under [Google's privacy policy](https://policies.google.com/privacy).
 - **Anonymous diagnostics.** Crash reports and anonymous usage statistics sent to our diagnostics provider are not linked to your account, so they can't be deleted by account.
 
 ## Questions

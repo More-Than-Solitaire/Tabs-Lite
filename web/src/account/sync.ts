@@ -7,7 +7,7 @@ import { getAccount, subscribeAccount } from './account';
 import { deleteSharesOf, republish } from './sharing';
 
 /**
- * Keeps this browser's Favorites and playlists in sync with a signed-in Plus account
+ * Keeps this browser's Favorites and playlists in sync with a signed-in Pro account
  * (`users/{uid}/playlists/{syncId}`), using the same reconciliation as the app's
  * PlaylistSyncer. Firestore Lite has no realtime listeners, so it syncs when it starts, a
  * moment after each local change, when the page regains focus, and every minute while visible.
@@ -119,9 +119,9 @@ async function syncOnce(uid: string) {
     const code = (e as { code?: string })?.code;
     setStatus({
       kind: 'error',
-      message: code === 'permission-denied' ? "This account can't sync right now (is Plus active?)." : "Couldn't sync. Check your connection.",
+      message: code === 'permission-denied' ? "This account can't sync right now (is Pro active?)." : "Couldn't sync. Check your connection.",
     });
-    // A rejected write may mean Plus just ended: forget hashes so the next sync merges instead
+    // A rejected write may mean Pro just ended: forget hashes so the next sync merges instead
     // of treating the account's copy as newer.
     if (code === 'permission-denied') saveState({ uid, hashes: {} });
   }

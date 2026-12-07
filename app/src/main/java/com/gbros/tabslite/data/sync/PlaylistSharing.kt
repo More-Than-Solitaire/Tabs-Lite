@@ -25,11 +25,11 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 
 /**
- * Publishes read-only snapshots of playlists that Tabs Lite Plus subscribers share with a link
+ * Publishes read-only snapshots of playlists that Tabs Lite Pro subscribers share with a link
  * (`sharedPlaylists/{shareId}`), keeps them up to date, and loads snapshots shared by others.
  *
  * The account's published snapshots are found by querying for its `ownerUid`, so every signed-in
- * device knows which playlists are shared without storing anything locally. While Plus is active,
+ * device knows which playlists are shared without storing anything locally. While Pro is active,
  * [PlaylistSyncer] calls [republish] after each sync so the snapshots follow playlist edits. Owned by
  * [com.gbros.tabslite.data.PlaylistRepository].
  */
@@ -90,7 +90,7 @@ class PlaylistSharing(private val dataAccess: DataAccess, private val account: A
      */
     suspend fun share(playlistId: Int): String {
         val uid = account.currentUser.value?.uid ?: throw ShareException("Sign in to share playlists")
-        if (!account.isPlus.value) throw ShareException("Sharing playlists needs Tabs Lite Plus")
+        if (!account.isPlus.value) throw ShareException("Sharing playlists needs Tabs Lite Pro")
         val playlist = dataAccess.getPlaylist(playlistId)
         published.value.firstOrNull { it.syncId == playlist.syncId }?.let { return SharedPlaylist.link(it.shareId) }
 

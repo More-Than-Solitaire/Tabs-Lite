@@ -224,7 +224,7 @@ private fun LandscapeAboutDialogHeader(onDismissRequest: () -> Unit, onNavigateT
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // Plus, Review and Donate buttons - right aligned
+        // Pro, Review and Donate buttons - right aligned
         TextButton(onClick = onNavigateToAccount) {
             Text(text = stringResource(id = R.string.plus_title))
         }
@@ -409,7 +409,7 @@ private fun ThemeFontSettingsCard(
                     text = stringResource(R.string.page_turner_selection_title)
                 )
                 if (!isPlus) {
-                    // page turner support is a Tabs Lite Plus feature
+                    // page turner support is a Tabs Lite Pro feature
                     TextButton(onClick = onNavigateToAccount) {
                         Text(text = stringResource(id = R.string.plus_action_get))
                     }

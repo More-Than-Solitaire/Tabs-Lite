@@ -4,7 +4,7 @@ import { callFunction, describeAuthError, refreshEntitlement, type AccountState 
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.gbros.tabslite';
 
 /**
- * Buying and managing Plus on the web. Payments go through Stripe Checkout and the Stripe
+ * Buying and managing Pro on the web. Payments go through Stripe Checkout and the Stripe
  * customer portal, both hosted by Stripe; the backend's `createStripeCheckout` /
  * `createStripePortal` callables create the sessions and its webhook writes the `stripe` source of
  * `entitlements/{uid}`. Until the backend is deployed and `VITE_STRIPE_ENABLED=true`, this only
@@ -31,7 +31,7 @@ function useStripeRedirect() {
 }
 
 /**
- * The "Manage web subscription" button, for subscribers who bought Plus on the web. It goes in the
+ * The "Manage web subscription" button, for subscribers who bought Pro on the web. It goes in the
  * account card's row of actions, so it returns the button (and any error) without a wrapper.
  */
 export function ManageWebSubscription({ account }: { account: AccountState }) {
@@ -87,7 +87,7 @@ export function PlusPurchase({ account }: { account: AccountState }) {
   return (
     <div class="stack">
       <button type="button" class="primary" disabled={busy} onClick={() => open('createStripeCheckout')}>
-        {busy ? 'Opening checkout…' : 'Subscribe to Plus for $7/year'}
+        {busy ? 'Opening checkout…' : 'Subscribe to Pro for $7/year'}
       </button>
       <p class="hint">Payment is handled by Stripe. You can cancel any time from this page.</p>
       {error && <p class="status error">{error}</p>}

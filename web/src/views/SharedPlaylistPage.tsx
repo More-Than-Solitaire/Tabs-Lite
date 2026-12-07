@@ -9,7 +9,7 @@ type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'error' } | { k
 
 /**
  * A playlist someone shared (/playlist/{shareId}). Anyone with the link can open it, signed in or
- * not; only sharing needs Plus.
+ * not; only sharing needs Pro.
  */
 export function SharedPlaylistPage({ shareId }: { shareId: string }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
