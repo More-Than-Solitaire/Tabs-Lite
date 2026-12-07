@@ -19,6 +19,7 @@ import com.gbros.tabslite.ui.create.navigateToCreateSong
 import com.gbros.tabslite.ui.create.navigateToCreateTabContent
 import com.gbros.tabslite.ui.create.navigateToCreateTab
 import com.gbros.tabslite.ui.create.navigateToPrefilledCreateTabContent
+import com.gbros.tabslite.ui.create.navigateToSuggestTabFix
 import com.gbros.tabslite.ui.home.HomeRoute
 import com.gbros.tabslite.ui.home.homeScreen
 import com.gbros.tabslite.ui.home.popUpToHome
@@ -110,7 +111,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToArtistIdSongList = navController::navigateToArtistIdSongList,
             onNavigateToTabVersionById = navController::swapToTab,
             onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
-            onNavigateToEditTab = navController::navigateToPrefilledCreateTabContent,
+            onNavigateToNewVersion = navController::navigateToPrefilledCreateTabContent,
+            onNavigateToSuggestFix = navController::navigateToSuggestTabFix,
             onNavigateToAccount = navController::navigateToAccount
         )
 
@@ -145,7 +147,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
         createSongScreen(
             onNavigateBack = navController::popBackStack,
-            navigateToCreateTabContent = navController::navigateToCreateTabContent
+            navigateToCreateTabContent = navController::navigateToCreateTabContent,
+            onNavigateToAccount = navController::navigateToAccount
         )
 
         songVersionScreen(
@@ -157,12 +160,14 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
         createTabScreen(
             onNavigateBack = navController::popBackStack,
-            onNavigateToSongSelection = navController::navigateToSongSelection
+            onNavigateToSongSelection = navController::navigateToSongSelection,
+            onNavigateToAccount = navController::navigateToAccount
         )
 
         createTabContentScreen(
             onNavigateToTabByTabId = navController::navigateToTab,
-            onNavigateBack = navController::popBackStack
+            onNavigateBack = navController::popBackStack,
+            onNavigateToAccount = navController::navigateToAccount
         )
 
     }

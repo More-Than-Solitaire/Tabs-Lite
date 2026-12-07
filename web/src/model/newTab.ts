@@ -83,6 +83,8 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 
 export const MAX_CAPO = 30;
 export const MAX_DESCRIPTION_LENGTH = 10000;
+/** The longest "What did you change?" note on a suggested fix (the rules' limit). */
+export const MAX_SUMMARY_LENGTH = 500;
 
 /** The tab type the app gives every new tab (`TabRequestType.type` default). */
 export const NEW_TAB_TYPE = 'Chords';
@@ -115,8 +117,11 @@ export function validateNewTab(fields: NewTabFields, song: Pick<SongInfo, 'songN
   return null;
 }
 
-/** The `tabs/{id}` document for a new tab. Song fields are copied from the song, as the rules require. */
-export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields, now: number) {
+/**
+ * The `tabs/{id}` document for a new tab, submitted by the signed-in user `uid`. Song fields are
+ * copied from the song, as the rules require. Contributor names aren't shown, so only the uid is kept.
+ */
+export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields, now: number, uid: string) {
   return {
     id,
     song_id: song.songId,
@@ -142,13 +147,13 @@ export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields,
     song_genre: song.songGenre,
     ug_difficulty: '',
     versions_count: 0,
-    contributor: { user_id: '0', username: 'Unregistered' },
+    contributor: { user_id: uid, username: '' },
     content: fields.content,
   };
 }
 
-/** The `songs/{id}` document for a new song. */
-export function newSongDocument(id: string, songName: string, artistId: string, artistName: string, songGenre: string) {
+/** The `songs/{id}` document for a new song, submitted by the signed-in user `uid`. */
+export function newSongDocument(id: string, songName: string, artistId: string, artistName: string, songGenre: string, uid: string) {
   return {
     song_id: id,
     song_name: songName,
@@ -158,10 +163,54 @@ export function newSongDocument(id: string, songName: string, artistId: string, 
     total_votes: 0,
     versions_count: 0,
     status: 'pending',
+    created_by: uid,
   };
 }
 
-/** The `artists/{id}` document for a new artist. */
-export function newArtistDocument(id: string, artistName: string) {
-  return { artist_id: id, artist_name: artistName, status: 'pending' };
+/** The `artists/{id}` document for a new artist, submitted by the signed-in user `uid`. */
+export function newArtistDocument(id: string, artistName: string, uid: string) {
+  return { artist_id: id, artist_name: artistName, status: 'pending', created_by: uid };
+}
+
+/** A suggested fix to a tab: the fields it can change, plus what the user says they changed. */
+export interface TabFixFields extends NewTabFields {
+  summary: string;
+}
+
+/**
+ * Why a fix can't be submitted yet, or null if it can. `original` is the tab as it is; a fix has to
+ * change something.
+ */
+export function validateTabFix(fields: TabFixFields, original: NewTabFields): string | null {
+  if (!fields.difficulty) return 'Choose a difficulty.';
+  if (!ALLOWED_TUNINGS.includes(fields.tuning)) return 'Choose a tuning.';
+  if (!Number.isInteger(fields.capo) || fields.capo < 0 || fields.capo > MAX_CAPO) return `Capo must be between 0 and ${MAX_CAPO}.`;
+  if (fields.versionDescription.length > MAX_DESCRIPTION_LENGTH) return `The version description is over ${MAX_DESCRIPTION_LENGTH} characters.`;
+  if (fields.summary.length > MAX_SUMMARY_LENGTH) return `What you changed is over ${MAX_SUMMARY_LENGTH} characters.`;
+  if (!fields.content) return 'The tab is empty.';
+  const unchanged =
+    fields.content === original.content &&
+    fields.versionDescription === original.versionDescription &&
+    fields.difficulty === original.difficulty &&
+    fields.tuning === original.tuning &&
+    fields.capo === original.capo;
+  if (unchanged) return 'Change something to suggest a fix.';
+  return null;
+}
+
+/**
+ * The `tabs/{tabId}/edits/{uid}` document for a suggested fix, without `updated_at`, which is
+ * the server time.
+ */
+export function newTabEditDocument(tabId: string, fields: TabFixFields) {
+  return {
+    tab_id: tabId,
+    content: fields.content,
+    version_description: fields.versionDescription,
+    difficulty: fields.difficulty,
+    tuning: fields.tuning,
+    capo: fields.capo,
+    summary: fields.summary,
+    status: 'pending',
+  };
 }

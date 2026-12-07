@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
+import { useAccount } from '../account/account';
 import { createArtist, createSong, fetchArtistId } from '../data/create';
 import { SONG_GENRES } from '../model/newTab';
 import { navigate } from '../router';
 import { createTabUrl } from './CreateTabPage';
+import { SignInToSubmit } from './components/SignInToSubmit';
 
 /** `/create/song`, with the song name filled in from `name`. */
 export function createSongUrl(songName = ''): string {
@@ -24,6 +26,8 @@ export function CreateSongPage({ initialName }: { initialName: string }) {
   const [artist, setArtist] = useState<ArtistState>({ kind: 'idle' });
   const [genre, setGenre] = useState('');
   const [state, setState] = useState<{ kind: 'idle' } | { kind: 'creating' } | { kind: 'error'; message: string }>({ kind: 'idle' });
+  const account = useAccount(true);
+  const signedIn = !!account.user;
 
   useEffect(() => {
     document.title = 'Create song · Tabs Lite';
@@ -80,6 +84,7 @@ export function CreateSongPage({ initialName }: { initialName: string }) {
         Add a song that isn’t in Tabs Lite yet, then write its first tab. New songs are reviewed before they appear in
         search.
       </p>
+      {account.ready && !signedIn && <SignInToSubmit />}
       <form
         class="stack card"
         onSubmit={(e) => {
@@ -112,7 +117,7 @@ export function CreateSongPage({ initialName }: { initialName: string }) {
         {artist.kind === 'notFound' && (
           <div class="notice">
             <p>Are you sure about that? We couldn’t find a matching artist. This field is case sensitive!</p>
-            <button type="button" onClick={newArtist}>
+            <button type="button" onClick={newArtist} disabled={!signedIn}>
               Create a brand new artist
             </button>
           </div>
@@ -132,7 +137,7 @@ export function CreateSongPage({ initialName }: { initialName: string }) {
         </label>
         {state.kind === 'error' && <p class="status error">Couldn’t create song. {state.message}</p>}
         <div class="actions">
-          <button type="submit" class="primary" disabled={!ready || state.kind === 'creating'}>
+          <button type="submit" class="primary" disabled={!ready || !signedIn || state.kind === 'creating'}>
             {state.kind === 'creating' ? 'Creating…' : 'Create song and continue'}
           </button>
         </div>

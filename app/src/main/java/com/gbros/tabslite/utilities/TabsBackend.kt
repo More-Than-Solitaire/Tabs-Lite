@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
+import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
@@ -89,8 +90,10 @@ interface TabsBackend {
     suspend fun fetchChordVariations(chordIds: List<CharSequence>, instrument: Instrument): Map<String, List<ChordVariation>>
 
     /**
-     * Create a new song, or find the existing one with the same name, artist and genre.
+     * Create a new song, or find the existing one with the same name, artist and genre. Songs,
+     * artists and tabs are submitted as the signed in user.
      *
+     * @throws IllegalStateException if nobody is signed in
      * @return The song's ID
      */
     suspend fun createSong(song: SongRequestType): String
@@ -146,6 +149,20 @@ interface TabsBackend {
      * earlier note. A blank [text] deletes the note.
      */
     suspend fun saveMyNote(tabId: String, text: String)
+
+    /**
+     * Submit [edit] as the signed in user's suggested fix to its tab, replacing their earlier
+     * suggestion for that tab if it's still waiting for review.
+     *
+     * @throws IllegalStateException if nobody is signed in
+     */
+    suspend fun submitTabEdit(edit: TabEditRequestType)
+
+    /**
+     * @return The signed in user's suggested fix to the tab with [tabId] that's waiting for review,
+     * or null if there isn't one or nobody is signed in
+     */
+    suspend fun fetchMyTabEdit(tabId: String): TabEditRequestType?
 
     //#region errors
 

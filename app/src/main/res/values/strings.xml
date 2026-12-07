@@ -169,6 +169,17 @@
     <string name="label_create_tab_tuning" translation_description="The label for the Tuning field when creating a new tab">Tuning</string>
     <string name="label_create_tab_capo" translation_description="The label for the Capo field when creating a new tab">Capo</string>
     <string name="title_create_tab" translation_description="The title of the create-tab page">Create new tab</string>
+    <string name="title_new_version" translation_description="The title of the create-tab page when it was opened with Add a new version from another tab of the song">New version</string>
+    <string name="label_edit_summary" translation_description="The label of the field, when suggesting a fix to a tab, where the user says what they changed">What did you change?</string>
+    <string name="hint_edit_summary" translation_description="The help text under the What did you change? field when suggesting a fix to a tab">Optional. Helps moderators review your fix.</string>
+    <string name="action_submit_fix" translation_description="The button that submits the user's suggested fix to a tab for review">Submit fix</string>
+    <string name="message_pending_fix" translation_description="Shown when suggesting a fix to a tab the user already suggested a fix to that moderators haven't reviewed yet">You already suggested a fix to this tab, and it\'s waiting for review. It\'s filled in below; submitting again replaces it.</string>
+    <string name="message_fix_submitted_title" translation_description="Title of the dialog shown after the user submitted a suggested fix to a tab">Fix submitted</string>
+    <string name="message_fix_submitted_description" translation_description="Body of the dialog shown after the user submitted a suggested fix to a tab">Thanks! Moderators will review your fix. Once it\'s approved, it replaces this tab.</string>
+    <string name="message_fix_failed" translation_description="Error message shown when the user's suggested fix to a tab couldn't be submitted. %s is the error returned by the system.">Couldn\'t submit your fix. %s</string>
+    <string name="message_sign_in_to_submit" translation_description="Shown to signed out users on the screens for adding songs and tabs. Accounts are free.">Sign in to add songs and tabs or suggest fixes. Accounts are free, and your name isn\'t shown with what you submit.</string>
+    <string name="action_sign_in" translation_description="Button that opens the account screen so the user can sign in">Sign in</string>
+    <string name="action_sign_in_to_submit" translation_description="Replaces the submit button on the create-tab page while the user is signed out; opens the account screen">Sign in to submit</string>
     <string name="tab_title_create_tab_details" translation_description="The name of the page tab on the create-tab page where the user enters the tab's details (difficulty, tuning, capo, etc.)">Details</string>
     <string name="tab_title_create_tab_content" translation_description="The name of the page tab on the create-tab page where the user enters the tab's lyrics and chords">Content</string>
     <string name="label_editor_mode_visual" translation_description="Option on the create-tab Content page to edit the tab visually, with chords shown above the lyrics">Visual</string>
@@ -239,6 +250,11 @@
     <string name="tab_version_abbreviation" translation_description="Shortened version number for display in places where space is limited (like in search results)">ver. %s</string>
     <string name="tab_favorite_button_accessibility_text" translation_description="Accessibility text used for the favorite button">Favorite</string>
     <string name="action_edit_tab">Edit tab</string>
+    <string name="title_edit_tab_choice" translation_description="Title of the dialog, opened from Edit tab on the tab screen, where the user picks between suggesting a fix to the tab and adding a new version of the song">Edit this tab</string>
+    <string name="action_suggest_fix" translation_description="Option in the Edit this tab dialog, and the title of the editor it opens, for suggesting a correction to the tab the user is viewing">Suggest a fix</string>
+    <string name="description_suggest_fix" translation_description="Explains the Suggest a fix option in the Edit this tab dialog: small corrections that replace the current tab once approved">Typos, chord placement, or moving notes into the description. Replaces this tab once moderators approve it.</string>
+    <string name="action_add_new_version" translation_description="Option in the Edit this tab dialog for writing a different version of the song, starting from the tab the user is viewing">Add a new version</string>
+    <string name="description_add_new_version" translation_description="Explains the Add a new version option in the Edit this tab dialog: a separate tab of the same song that's listed alongside this one">Different wording, chords or verse arrangement. Appears next to this one as its own version.</string>
 
     <!-- Tabs Lite Pro and accounts -->
     <string name="plus_title" translation_description="The name of the paid Tabs Lite subscription. Usually left untranslated.">Tabs Lite Pro</string>

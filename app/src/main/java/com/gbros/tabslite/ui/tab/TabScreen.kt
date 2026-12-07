@@ -137,7 +137,8 @@ fun NavGraphBuilder.tabScreen(
     onNavigateToArtistIdSongList: (artistId: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
-    onNavigateToEditTab: (songId: String, tabId: String) -> Unit,
+    onNavigateToNewVersion: (songId: String, tabId: String) -> Unit,
+    onNavigateToSuggestFix: (songId: String, tabId: String) -> Unit,
     onNavigateToAccount: () -> Unit,
 ) {
     composable<TabRoute>(
@@ -151,7 +152,8 @@ fun NavGraphBuilder.tabScreen(
             onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
             onNavigateToTabVersionById = onNavigateToTabVersionById,
             onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
-            onNavigateToEditTab = onNavigateToEditTab,
+            onNavigateToNewVersion = onNavigateToNewVersion,
+            onNavigateToSuggestFix = onNavigateToSuggestFix,
             onNavigateToAccount = onNavigateToAccount,
         )
     }
@@ -165,7 +167,8 @@ fun NavGraphBuilder.tabScreen(
             onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
             onNavigateToTabVersionById = onNavigateToTabVersionById,
             onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
-            onNavigateToEditTab = onNavigateToEditTab,
+            onNavigateToNewVersion = onNavigateToNewVersion,
+            onNavigateToSuggestFix = onNavigateToSuggestFix,
             onNavigateToAccount = onNavigateToAccount,
         )
     }
@@ -184,7 +187,8 @@ private fun TabDestination(
     onNavigateToArtistIdSongList: (artistId: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
-    onNavigateToEditTab: (songId: String, tabId: String) -> Unit,
+    onNavigateToNewVersion: (songId: String, tabId: String) -> Unit,
+    onNavigateToSuggestFix: (songId: String, tabId: String) -> Unit,
     onNavigateToAccount: () -> Unit,
 ) {
     val app = LocalContext.current.appContainer
@@ -265,7 +269,8 @@ private fun TabDestination(
             onRate = viewModel::onRate,
             onSignInToRate = onNavigateToAccount,
             onSaveNote = viewModel::onSaveNote,
-            onEditTabClick = onNavigateToEditTab,
+            onNewVersionClick = onNavigateToNewVersion,
+            onSuggestFixClick = onNavigateToSuggestFix,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
             simplifyActions = SimplifyChordsActions(
@@ -315,7 +320,8 @@ fun TabScreen(
      * Opens the account screen, for signing in to rate the tab or write a note on it
      */
     onSignInToRate: () -> Unit,
-    onEditTabClick: (songId: String, tabId: String) -> Unit,
+    onNewVersionClick: (songId: String, tabId: String) -> Unit,
+    onSuggestFixClick: (songId: String, tabId: String) -> Unit,
     onSaveNote: (text: String) -> Unit = {},
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
@@ -323,6 +329,7 @@ fun TabScreen(
 ) {
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
+    var showEditChoice by rememberSaveable { mutableStateOf(false) }
     // handle autoscroll
     val scrollState = rememberLazyListState()
     val tab = state.tab
@@ -441,7 +448,7 @@ fun TabScreen(
                 onChordsPinnedToggled = onChordsPinnedToggled,
                 onEditTabClick = {
                     if (tab != null) {
-                        onEditTabClick(tab.songId, tab.tabId)
+                        showEditChoice = true
                     } else {
                         Log.w(TAG, "onEditTabClick called before the tab loaded")
                     }
@@ -482,7 +489,6 @@ fun TabScreen(
                 tuning = tab?.tuning.orEmpty(),
                 capo = tab?.capo ?: 0,
                 key = tab?.tonalityName.orEmpty(),
-                author = tab?.contributorUserName.orEmpty(),
                 version = tab?.version ?: 0,
                 songVersions = state.songVersions,
                 onNavigateToTabById = onNavigateToTabByTabId,
@@ -592,6 +598,20 @@ fun TabScreen(
 
     if (showSimplifySheet) {
         SimplifyChordsSheet(state = state.chords.simplify, actions = simplifyActions, onDismiss = { showSimplifySheet = false })
+    }
+
+    if (showEditChoice && tab != null) {
+        EditTabChoiceDialog(
+            onSuggestFix = {
+                showEditChoice = false
+                onSuggestFixClick(tab.songId, tab.tabId)
+            },
+            onAddNewVersion = {
+                showEditChoice = false
+                onNewVersionClick(tab.songId, tab.tabId)
+            },
+            onDismiss = { showEditChoice = false },
+        )
     }
 
     if (showNoteDialog && state.canEditNote) {
@@ -761,7 +781,8 @@ private fun TabViewPreview() {
             onSignInToRate = { },
             onNavigateToTabByTabId = { _ -> },
             onChordsPinnedToggled = { },
-            onEditTabClick = { _, _ -> }
+            onNewVersionClick = { _, _ -> },
+            onSuggestFixClick = { _, _ -> },
         )
     }
 }
