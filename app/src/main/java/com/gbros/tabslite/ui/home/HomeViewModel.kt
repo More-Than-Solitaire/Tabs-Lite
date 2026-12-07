@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistRepository
@@ -22,6 +23,7 @@ import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +69,11 @@ data class HomeUiState(
     val appTheme: ThemeSelection = Settings().appTheme,
     val fontStyle: FontStyle = Settings().fontStyle,
     val pageTurnerMode: PageTurnerMode = Settings().pageTurnerMode,
+
+    /**
+     * Whether autoscroll scrolls at a set speed or follows the chords being played
+     */
+    val autoscrollMode: AutoscrollMode = Settings().autoscrollMode,
 
     /**
      * Whether the signed in account has Tabs Lite Pro, which page turner / foot pedal support needs
@@ -116,6 +123,7 @@ class HomeViewModel(
             appTheme = settings.appTheme,
             fontStyle = settings.fontStyle,
             pageTurnerMode = settings.pageTurnerMode,
+            autoscrollMode = settings.autoscrollMode,
         )
     }
 
@@ -140,6 +148,14 @@ class HomeViewModel(
      */
     fun setPageTurnerMode(mode: PageTurnerMode) {
         viewModelScope.launch { settings.setPageTurnerMode(mode) }
+    }
+
+    /**
+     * Set whether autoscroll scrolls at a set speed or follows the chords being played
+     */
+    fun setAutoscrollMode(mode: AutoscrollMode) {
+        viewModelScope.launch { settings.setAutoscrollMode(mode) }
+        UsageMetrics.tabAutoscrollModeChanged(mode)
     }
 
     fun sortFavorites(sortBy: SortBy) {

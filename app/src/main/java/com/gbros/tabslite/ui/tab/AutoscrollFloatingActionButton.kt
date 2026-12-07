@@ -1,5 +1,10 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -16,11 +21,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,11 +47,15 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import com.gbros.tabslite.R
+import com.gbros.tabslite.audio.ChordFollowStatus
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
@@ -82,6 +97,9 @@ fun autoscrollDelayMs(sliderPosition: Float): Float {
  * with the current delay.  When speed is changed while playing, [onValueChange] is called with the
  * new delay.  When pause button is clicked, onPause is called.  Up on the screen will be a lower value.
  *
+ * While playing, a toggle above the button switches between scrolling at the slider's speed and
+ * following the chords being played ([mode]), if the tab can be followed ([canFollowChords]). The
+ * slider only shows for timed scrolling.
  */
 @Composable
 fun AutoscrollFloatingActionButton(
@@ -91,6 +109,10 @@ fun AutoscrollFloatingActionButton(
     onValueChangeFinished: () -> Unit,
     onButtonClick: () -> Unit,
     alignment: Alignment = Alignment.BottomEnd,
+    mode: AutoscrollMode = AutoscrollMode.Timed,
+    canFollowChords: Boolean = false,
+    followStatus: ChordFollowStatus? = null,
+    onModeChange: (AutoscrollMode) -> Unit = {},
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val buttonIsTouched by interactionSource.collectIsPressedAsState()
@@ -103,6 +125,7 @@ fun AutoscrollFloatingActionButton(
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .alpha(if (buttonIsTouched || sliderIsTouched || paused) 1f else 0.5f)
                 .align(alignment)
@@ -122,7 +145,7 @@ fun AutoscrollFloatingActionButton(
                 )
 
         ) {
-            if (!paused) {
+            if (!paused && mode == AutoscrollMode.Timed) {
                 // vertical slider thanks https://stackoverflow.com/a/71129399/3437608
                 Slider(
                     value = sliderValue,
@@ -159,6 +182,10 @@ fun AutoscrollFloatingActionButton(
                 )
             }
 
+            if (!paused && canFollowChords) {
+                AutoscrollModeToggle(mode = mode, followStatus = followStatus, onModeChange = onModeChange)
+            }
+
             FloatingActionButton(
                 onClick = onButtonClick,
                 interactionSource = interactionSource
@@ -176,6 +203,81 @@ fun AutoscrollFloatingActionButton(
     }
 }
 
+/**
+ * Two stacked buttons to pick how autoscroll moves: at the slider's speed, or following the
+ * chords. While chord following is still finding its place, its microphone icon pulses.
+ */
+@Composable
+private fun AutoscrollModeToggle(
+    mode: AutoscrollMode,
+    followStatus: ChordFollowStatus?,
+    onModeChange: (AutoscrollMode) -> Unit,
+) {
+    val searching = mode == AutoscrollMode.FollowChords && followStatus != ChordFollowStatus.Following
+    val pulse = rememberInfiniteTransition(label = "listening")
+    val micAlpha by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = if (searching) 0.35f else 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 700), RepeatMode.Reverse),
+        label = "listening alpha"
+    )
+    val statusDescription = when {
+        mode != AutoscrollMode.FollowChords -> null
+        followStatus == ChordFollowStatus.Lost -> stringResource(R.string.chord_follow_status_lost)
+        followStatus == ChordFollowStatus.Following -> stringResource(R.string.chord_follow_status_following)
+        else -> stringResource(R.string.chord_follow_status_listening)
+    }
+
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 3.dp,
+    ) {
+        Column(modifier = Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FilledIconToggleButton(
+                checked = mode == AutoscrollMode.FollowChords,
+                onCheckedChange = { onModeChange(AutoscrollMode.FollowChords) },
+                modifier = Modifier.semantics { statusDescription?.let { stateDescription = it } }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Mic,
+                    contentDescription = stringResource(R.string.autoscroll_mode_follow_chords_description),
+                    modifier = Modifier.alpha(micAlpha)
+                )
+            }
+            FilledIconToggleButton(
+                checked = mode == AutoscrollMode.Timed,
+                onCheckedChange = { onModeChange(AutoscrollMode.Timed) }
+            ) {
+                Icon(imageVector = Icons.Default.Speed, contentDescription = stringResource(R.string.autoscroll_mode_timed_description))
+            }
+        }
+    }
+}
+
+/**
+ * The string resource that names this autoscroll mode in settings
+ */
+fun AutoscrollMode.labelResId(): Int = when (this) {
+    AutoscrollMode.Timed -> R.string.autoscroll_mode_timed
+    AutoscrollMode.FollowChords -> R.string.autoscroll_mode_follow_chords
+}
+
+@Composable @Preview
+private fun AutoscrollFollowChordsPreview() {
+    AppTheme {
+        AutoscrollFloatingActionButton(
+            sliderValue = 0.5f,
+            paused = false,
+            onValueChange = {},
+            onButtonClick = {},
+            onValueChangeFinished = {},
+            mode = AutoscrollMode.FollowChords,
+            canFollowChords = true,
+            followStatus = ChordFollowStatus.Following,
+        )
+    }
+}
 
 @Composable @Preview
 private fun AutoscrollFloatingActionButtonPreview() {

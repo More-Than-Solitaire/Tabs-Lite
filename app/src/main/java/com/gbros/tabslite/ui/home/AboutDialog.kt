@@ -55,10 +55,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.tryOpenUri
+import com.gbros.tabslite.ui.tab.labelResId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +69,7 @@ fun AboutDialog(
     selectedTheme: ThemeSelection,
     selectedFontStyle: FontStyle,
     selectedPageTurnerMode: PageTurnerMode,
+    selectedAutoscrollMode: AutoscrollMode,
     isPlus: Boolean,
     onDismissRequest: () -> Unit,
     onNavigateToAccount: () -> Unit,
@@ -76,7 +79,8 @@ fun AboutDialog(
     onNavigateToTuner: () -> Unit,
     onSwitchThemeMode: (ThemeSelection) -> Unit,
     onSwitchFontStyle: (FontStyle) -> Unit,
-    onSwitchPageTurnerMode: (PageTurnerMode) -> Unit
+    onSwitchPageTurnerMode: (PageTurnerMode) -> Unit,
+    onSwitchAutoscrollMode: (AutoscrollMode) -> Unit,
 ) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -132,10 +136,12 @@ fun AboutDialog(
                                     selectedTheme = selectedTheme,
                                     selectedFontStyle = selectedFontStyle,
                                     selectedPageTurnerMode = selectedPageTurnerMode,
+                                    selectedAutoscrollMode = selectedAutoscrollMode,
                                     isPlus = isPlus,
                                     onSwitchThemeMode = onSwitchThemeMode,
                                     onSwitchFontStyle = onSwitchFontStyle,
                                     onSwitchPageTurnerMode = onSwitchPageTurnerMode,
+                                    onSwitchAutoscrollMode = onSwitchAutoscrollMode,
                                     onNavigateToAccount = onNavigateToAccount
                                 )
                             }
@@ -151,10 +157,12 @@ fun AboutDialog(
                                 selectedTheme = selectedTheme,
                                 selectedFontStyle = selectedFontStyle,
                                 selectedPageTurnerMode = selectedPageTurnerMode,
+                                selectedAutoscrollMode = selectedAutoscrollMode,
                                 isPlus = isPlus,
                                 onSwitchThemeMode = onSwitchThemeMode,
                                 onSwitchFontStyle = onSwitchFontStyle,
                                 onSwitchPageTurnerMode = onSwitchPageTurnerMode,
+                                onSwitchAutoscrollMode = onSwitchAutoscrollMode,
                                 onNavigateToAccount = onNavigateToAccount,
                                 shape = MaterialTheme.shapes.extraLarge.copy(
                                     bottomStart = MaterialTheme.shapes.extraSmall.bottomStart,
@@ -256,10 +264,12 @@ private fun ThemeFontSettingsCard(
     selectedTheme: ThemeSelection,
     selectedFontStyle: FontStyle,
     selectedPageTurnerMode: PageTurnerMode,
+    selectedAutoscrollMode: AutoscrollMode,
     isPlus: Boolean,
     onSwitchThemeMode: (ThemeSelection) -> Unit,
     onSwitchFontStyle: (FontStyle) -> Unit,
     onSwitchPageTurnerMode: (PageTurnerMode) -> Unit,
+    onSwitchAutoscrollMode: (AutoscrollMode) -> Unit,
     onNavigateToAccount: () -> Unit,
     shape: Shape = MaterialTheme.shapes.extraSmall
 ) {
@@ -390,6 +400,53 @@ private fun ThemeFontSettingsCard(
                                 fontStyleDropdownExpanded = false
                             }
                         )
+                    }
+                }
+            }
+
+            // autoscroll: timed, or following the chords being played
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(all = 8.dp)
+                    .fillMaxWidth()
+            ) {
+                Text(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(all = 8.dp),
+                    text = stringResource(R.string.autoscroll_mode_selection_title)
+                )
+                var autoscrollModeDropdownExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = autoscrollModeDropdownExpanded,
+                    onExpandedChange = { autoscrollModeDropdownExpanded = !autoscrollModeDropdownExpanded },
+                    modifier = Modifier
+                        .width(200.dp)
+                        .padding(start = 8.dp)
+                ) {
+                    TextField(
+                        value = stringResource(id = selectedAutoscrollMode.labelResId()),
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = autoscrollModeDropdownExpanded) },
+                        colors = ExposedDropdownMenuDefaults.textFieldColors(),
+                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = autoscrollModeDropdownExpanded,
+                        onDismissRequest = { autoscrollModeDropdownExpanded = false }
+                    ) {
+                        AutoscrollMode.entries.forEach { mode ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(id = mode.labelResId())) },
+                                onClick = {
+                                    onSwitchAutoscrollMode(mode)
+                                    autoscrollModeDropdownExpanded = false
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -607,6 +664,6 @@ private fun ReviewDonateButtons(onNavigateToAccount: () -> Unit) {
 @Composable @Preview
 private fun AboutDialogPreview() {
     AppTheme {
-        AboutDialog(Modifier, ThemeSelection.System, FontStyle.Modern, PageTurnerMode.Autoscroll, false, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        AboutDialog(Modifier, ThemeSelection.System, FontStyle.Modern, PageTurnerMode.Autoscroll, AutoscrollMode.Timed, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }

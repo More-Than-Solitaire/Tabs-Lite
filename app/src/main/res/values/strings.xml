@@ -29,6 +29,15 @@
     <string name="page_turner_selection_page" translation_description="Page turner option: pressing forward scrolls down one screen, pressing back scrolls up one screen">Page down</string>
     <string name="page_turner_selection_line" translation_description="Page turner option: pressing forward scrolls down one line of text, pressing back scrolls up one line">Line down</string>
 
+    <string name="autoscroll_mode_selection_title" translation_description="Label shown next to the dropdown that chooses how autoscroll moves through a tab">Autoscroll</string>
+    <string name="autoscroll_mode_timed" translation_description="Autoscroll option: scroll at the speed chosen with the speed slider. This is the default option.">Set speed</string>
+    <string name="autoscroll_mode_follow_chords" translation_description="Autoscroll option: listen through the microphone to the chords being played and scroll to keep up with them">Follow chords</string>
+    <string name="autoscroll_mode_timed_description" translation_description="Accessibility description for the button that makes autoscroll scroll at a set speed">Scroll at a set speed</string>
+    <string name="autoscroll_mode_follow_chords_description" translation_description="Accessibility description for the button that makes autoscroll listen to the chords being played and keep up with them">Follow the chords you play</string>
+    <string name="chord_follow_status_listening" translation_description="Accessibility state of the follow chords button while it is listening for the first chords">Listening</string>
+    <string name="chord_follow_status_following" translation_description="Accessibility state of the follow chords button while it knows which chord is being played">Following</string>
+    <string name="chord_follow_status_lost" translation_description="Accessibility state of the follow chords button when what is being played does not match the tab">Lost your place</string>
+
     <string name="title_favorites_playlist" translation_description="The title of the Favorites playlist/home tab">Favorites</string>
     <string name="title_popular_playlist" translation_description="The title of the Popular playlist/home tab">Popular</string>
     <string name="title_playlists_page" translation_description="The title of the Playlists home tab">Playlists</string>
@@ -100,6 +109,8 @@
     <string name="message_playlist_import_export_unexpected_error" translation_description="Error message shown when an import or export operation failed">Unexpected error importing/exporting playlists. Please report this to the developer.</string>
     <string name="message_pdf_export_success" translation_description="Short confirmation shown after a tab was successfully exported to a PDF file">Exported to PDF</string>
     <string name="message_pdf_export_failed" translation_description="Error message shown when exporting a tab to a PDF file failed">Couldn\'t export to PDF. Please try again.</string>
+    <string name="message_chord_follow_needs_microphone" translation_description="Message shown when the user chose to have autoscroll follow the chords they play but did not allow microphone access">To follow the chords you play, allow Tabs Lite to use the microphone.</string>
+    <string name="message_chord_follow_microphone_error" translation_description="Error message shown when the microphone could not be opened to follow the chords being played">Couldn\'t use the microphone to follow chords.</string>
     <string name="message_storage_full" translation_description="Error message shown instead of the app when the device has no free storage left, so the app can\'t open its offline database">Your device is out of storage. Free up some space, then try again.</string>
     <string name="message_playlist_import_delayed_internet_access" translation_description="Informational message shown when playlists have been imported but no internet connection is available to complete the download. The full operation will be completed the next time the app starts up while connected to the internet.">No internet connection. Playlist tabs have been added, but won\'t be downloaded until next time you restart the app with internet access.</string>
     <string name="message_playlist_import_success" translation_description="Short confirmation shown after playlists and favorites were imported from a backup file">Playlists and favorites imported</string>
