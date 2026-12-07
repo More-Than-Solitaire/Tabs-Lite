@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.searchresultsonglist
+package com.gbros.tabslite.ui.search
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable

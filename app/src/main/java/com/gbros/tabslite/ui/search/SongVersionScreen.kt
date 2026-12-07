@@ -34,16 +34,11 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import androidx.lifecycle.MutableLiveData
-import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
-import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.view.ratingicon.RatingIcon
-import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
-import com.gbros.tabslite.view.tabsearchbar.TabsSearchBar
 import kotlinx.serialization.Serializable
 
 /**
@@ -67,10 +62,12 @@ fun NavGraphBuilder.songVersionScreen(
         val app = LocalContext.current.appContainer
         val viewModel = viewModel { SongVersionViewModel(songId, app.tabs) }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
 
         SongVersionScreen(
             state = state,
-            tabSearchBarViewState = viewModel.tabSearchBarViewModel,
+            searchBarQuery = viewModel.tabSearchBarViewModel.query,
+            searchBarSuggestions = searchBarSuggestions,
             onTabSearchBarQueryChange = viewModel.tabSearchBarViewModel::onQueryChange,
             onNavigateToTabByTabId = onNavigateToTabByTabId,
             onNavigateBack = onNavigateBack,
@@ -83,7 +80,8 @@ fun NavGraphBuilder.songVersionScreen(
 @Composable
 fun SongVersionScreen(
     state: SongVersionUiState,
-    tabSearchBarViewState: ITabSearchBarViewState,
+    searchBarQuery: String,
+    searchBarSuggestions: SearchSuggestionsUiState,
     onTabSearchBarQueryChange: (newQuery: String) -> Unit,
     onNavigateToTabByTabId: (id: String) -> Unit,
     onNavigateBack: () -> Unit,
@@ -104,7 +102,8 @@ fun SongVersionScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(id = R.string.generic_action_back))
                 }
             },
-            viewState = tabSearchBarViewState,
+            query = searchBarQuery,
+            suggestions = searchBarSuggestions,
             onSearch = onNavigateToSearch,
             onQueryChange = onTabSearchBarQueryChange,
             onNavigateToTabById = onNavigateToTabByTabId,
@@ -163,18 +162,13 @@ private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
 
 @Composable @Preview
 private fun SongVersionScreenPreview() {
-    val searchBar = object : ITabSearchBarViewState {
-        override val query = MutableLiveData("Long Time Ago")
-        override val searchSuggestions = MutableLiveData(listOf<String>())
-        override val tabSuggestions = MutableLiveData(listOf<TabSuggestion>())
-        override val loadingState = MutableLiveData<LoadingState>(LoadingState.Success)
-    }
     val version = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
 
     AppTheme {
         SongVersionScreen(
             state = SongVersionUiState(songName = "Long Time Ago", versions = listOf(version, version.copy(tabId = "2", version = 2, votes = 2, rating = 4.5))),
-            tabSearchBarViewState = searchBar,
+            searchBarQuery = "Long Time Ago",
+            searchBarSuggestions = SearchSuggestionsUiState(),
             onTabSearchBarQueryChange = {},
             onNavigateToTabByTabId = {},
             onNavigateBack = {},

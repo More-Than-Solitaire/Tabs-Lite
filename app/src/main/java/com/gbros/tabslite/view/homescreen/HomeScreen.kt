@@ -53,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -74,8 +75,8 @@ import com.gbros.tabslite.view.songlist.ISongListViewState
 import com.gbros.tabslite.view.songlist.SongListView
 import com.gbros.tabslite.view.songlist.SortBy
 import com.gbros.tabslite.view.songlist.SortByDropdown
-import com.gbros.tabslite.view.tabsearchbar.ITabSearchBarViewState
-import com.gbros.tabslite.view.tabsearchbar.TabsSearchBar
+import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
+import com.gbros.tabslite.ui.search.TabsSearchBar
 import com.gbros.tabslite.view.usermessage.UserMessage
 import com.gbros.tabslite.view.usermessage.UserMessageSnackbarHost
 import com.gbros.tabslite.viewmodel.HomeViewModel
@@ -108,7 +109,8 @@ fun NavGraphBuilder.homeScreen(
             popularSongListViewState = viewModel.popularSongListViewModel,
             onPopularSongListSortByChange = viewModel.popularSongListViewModel::onSortSelectionChange,
             onPlaylistsSortByChange = viewModel::sortPlaylists,
-            tabSearchBarViewState = viewModel.tabSearchBarViewModel,
+            searchBarQuery = viewModel.tabSearchBarViewModel.query,
+            searchBarSuggestions = viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle().value,
             onTabSearchBarQueryChange = viewModel.tabSearchBarViewModel::onQueryChange,
             onNavigateToSearch = onNavigateToSearch,
             onExportPlaylists = viewModel::exportPlaylists,
@@ -136,7 +138,8 @@ fun HomeScreen(
     popularSongListViewState: ISongListViewState,
     onPopularSongListSortByChange: (SortBy) -> Unit,
     onPlaylistsSortByChange: (PlaylistsSortBy) -> Unit,
-    tabSearchBarViewState: ITabSearchBarViewState,
+    searchBarQuery: String,
+    searchBarSuggestions: SearchSuggestionsUiState,
     onTabSearchBarQueryChange: (query: String) -> Unit,
     onNavigateToSearch: (query: String) -> Unit,
     onExportPlaylists: (destinationFile: Uri, contentResolver: ContentResolver) -> Unit,
@@ -250,7 +253,8 @@ fun HomeScreen(
                         )
                     }
                 },
-                viewState = tabSearchBarViewState,
+                query = searchBarQuery,
+                suggestions = searchBarSuggestions,
                 onSearch = onNavigateToSearch,
                 onQueryChange = onTabSearchBarQueryChange,
                 onNavigateToTabById = navigateToTabByTabId,
@@ -443,13 +447,6 @@ private fun HomeScreenPreview() {
         sortBy = MutableLiveData(SortBy.DateAdded)
     )
 
-    val tabSearchBarViewState = TabSearchBarViewStateForTest(
-        query = MutableLiveData(""),
-        searchSuggestions = MutableLiveData(listOf()),
-        tabSuggestions = MutableLiveData(listOf()),
-        loadingState = MutableLiveData(LoadingState.Loading)
-    )
-
     AppTheme {
         HomeScreen(
             viewState = viewState,
@@ -458,7 +455,8 @@ private fun HomeScreenPreview() {
             popularSongListViewState = songListState,
             onPopularSongListSortByChange = {},
             onPlaylistsSortByChange = {},
-            tabSearchBarViewState = tabSearchBarViewState,
+            searchBarQuery = "",
+            searchBarSuggestions = SearchSuggestionsUiState(),
             onTabSearchBarQueryChange = {},
             onNavigateToSearch = {},
             onExportPlaylists = {_,_->},
@@ -493,12 +491,5 @@ private class SongListViewStateForTest(
     override val songs: LiveData<List<PlaylistTab>>,
     override val sortBy: LiveData<SortBy>
 ) : ISongListViewState
-
-private class TabSearchBarViewStateForTest(
-    override val query: LiveData<String>,
-    override val searchSuggestions: LiveData<List<String>>,
-    override val tabSuggestions: LiveData<List<TabSuggestion>>,
-    override val loadingState: LiveData<LoadingState>
-) : ITabSearchBarViewState
 
 //#endregion

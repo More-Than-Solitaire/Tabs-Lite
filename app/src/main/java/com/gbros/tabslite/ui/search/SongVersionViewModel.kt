@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.TAG
-import com.gbros.tabslite.viewmodel.TabSearchBarViewModel
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

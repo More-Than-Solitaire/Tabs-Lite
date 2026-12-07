@@ -97,7 +97,7 @@ interface DataAccess {
             "WHERE content != '' AND (tabs.id = :query OR song_name LIKE '%' || :query || '%' OR artist_name LIKE '%' || :query || '%')" +
             "ORDER BY playlist.id DESC, tabs.votes DESC" + // start with the most recently created user playlists, then sort by popularity so for recent songs the one that shows up is the most popular
             ") as q GROUP BY song_id LIMIT 7") // only show one version of each song; user can navigate to a different version if they want
-    fun findMatchingSongs(query: String): LiveData<List<TabSuggestion>>
+    fun findMatchingSongs(query: String): Flow<List<TabSuggestion>>
 
     //#endregion
 
@@ -443,7 +443,7 @@ interface DataAccess {
      * [TabRepository.searchSuggestions], which filters them to the whole query.
      */
     @Query("SELECT * FROM search_suggestions WHERE `query` = :query")
-    fun getRawSearchSuggestions(query: String): LiveData<SearchSuggestions?>
+    fun getRawSearchSuggestions(query: String): Flow<SearchSuggestions?>
 
     //#endregion
 }

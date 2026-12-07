@@ -1,4 +1,4 @@
-package com.gbros.tabslite.view.tabsearchbar
+package com.gbros.tabslite.ui.search
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,7 +20,6 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,9 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
-import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.Tab
@@ -49,17 +45,15 @@ fun TabsSearchBar(
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant
     )},
-    viewState: ITabSearchBarViewState,
+    query: String,
+    suggestions: SearchSuggestionsUiState,
     onQueryChange: (newQuery: String) -> Unit,
     onSearch: (query: String) -> Unit,
     onNavigateToTabById: ((tabId: String) -> Unit)? = null,
     onNavigateToPlaylistEntryById: ((playlistEntryId: Int) -> Unit)? = null
 ) {
-    val query = viewState.query.observeAsState("")
     var active by remember { mutableStateOf(false) }
     val lazyColumnState = rememberLazyListState()
-    val searchSuggestions = viewState.searchSuggestions.observeAsState(listOf())
-    val suggestedTabs = viewState.tabSuggestions.observeAsState(listOf())
     val focusRequester = remember { FocusRequester() }
 
     val onActiveChange = {expanded: Boolean -> active = expanded}
@@ -70,7 +64,7 @@ fun TabsSearchBar(
         windowInsets = WindowInsets.safeDrawing,
         inputField = {
             SearchBarDefaults.InputField(
-                query = query.value,
+                query = query,
                 onQueryChange = onQueryChange,
                 onSearch = {q -> if(q.isNotBlank()) {onSearch(q)}},
                 expanded = active,
@@ -85,7 +79,7 @@ fun TabsSearchBar(
                         onQueryChange("")
                         focusRequester.requestFocus()
                     }) {
-                        if (query.value.isNotEmpty()) {
+                        if (query.isNotEmpty()) {
                             Icon(Icons.Filled.Clear, stringResource(R.string.generic_action_clear))
                         } else {
                             Icon(
@@ -99,8 +93,8 @@ fun TabsSearchBar(
         },
         content = {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), state = lazyColumnState) {
-                if (query.value.isNotBlank()) {
-                    items(items = suggestedTabs.value) { suggestedTab ->
+                if (query.isNotBlank()) {
+                    items(items = suggestions.tabs) { suggestedTab ->
                         SuggestedTab(
                             modifier = Modifier
                                 .fillMaxWidth(),
@@ -115,7 +109,7 @@ fun TabsSearchBar(
                             }
                         )
                     }
-                    items(items = searchSuggestions.value) { searchSuggestion ->
+                    items(items = suggestions.searches) { searchSuggestion ->
                         SearchSuggestion(
                             suggestionText = searchSuggestion,
                             modifier = Modifier.fillMaxWidth()
@@ -132,20 +126,12 @@ fun TabsSearchBar(
 
 @Composable @Preview
 fun TabsSearchBarPreview() {
-    class TabSearchBarViewStateForTest(
-        override val query: LiveData<String>,
-        override val searchSuggestions: LiveData<List<String>>,
-        override val tabSuggestions: LiveData<List<TabSuggestion>>,
-        override val loadingState: LiveData<LoadingState>,
-    ) : ITabSearchBarViewState
-
     AppTheme {
         TabsSearchBar(
-            viewState = TabSearchBarViewStateForTest(
-                query = MutableLiveData("Test query"),
-                searchSuggestions = MutableLiveData(listOf("suggestion1", "suggestion 2")),
-                tabSuggestions = MutableLiveData(listOf(TabSuggestion(Tab("0"), entryId = null, playlistId = null))),
-                loadingState = MutableLiveData()
+            query = "Test query",
+            suggestions = SearchSuggestionsUiState(
+                tabs = listOf(TabSuggestion(Tab("0"), entryId = null, playlistId = null)),
+                searches = listOf("suggestion1", "suggestion 2"),
             ),
             leadingIcon = { Icon(
                 imageVector = ImageVector.vectorResource(id = R.drawable.ic_launcher_foreground),

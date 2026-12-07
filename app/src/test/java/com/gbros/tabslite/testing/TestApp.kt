@@ -19,7 +19,7 @@ import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.viewmodel.HomeViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
-import com.gbros.tabslite.viewmodel.SearchViewModel
+import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.viewmodel.TabViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -145,7 +145,7 @@ class TestApp : TestRule {
      */
     fun newSearch(query: String): TestSearchScreen {
         val viewModel = keep(
-            SearchViewModel(query = query, artistId = null, allowPending = false, tabs = tabs, ioDispatcher = dispatcher)
+            SearchViewModel(query = query, artistId = null, allowPending = false, tabs = tabs)
         )
         return TestSearchScreen(viewModel).also(::open)
     }
