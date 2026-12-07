@@ -40,25 +40,25 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
     }
 
     /**
-     * Store every version of a song, including ones other users created, which search doesn't return
-     */
-    /**
      * Every stored version of a song
      */
     fun observeVersions(songId: String): Flow<List<Tab>> = dataAccess.getTabsBySongId(songId)
 
+    /**
+     * Store every version of a song, including ones other users created, which search doesn't return
+     */
     suspend fun refreshVersions(songId: String) {
         dataAccess.upsertAll(backend.fetchTabsBySongId(songId))
     }
 
     /**
-     * Store the tabs whose song is named exactly [songName]
-     */
-    /**
      * The stored tabs whose song is named exactly [songName], only approved ones unless [allowPending]
      */
     fun observeExactMatches(songName: String, allowPending: Boolean): Flow<List<Tab>> = dataAccess.getTabsBySongName(songName, allowPending)
 
+    /**
+     * Store the tabs whose song is named exactly [songName]
+     */
     suspend fun refreshExactMatches(songName: String, allowPending: Boolean) {
         dataAccess.upsertAll(backend.fetchTabsBySongName(songName, allowPending))
     }
