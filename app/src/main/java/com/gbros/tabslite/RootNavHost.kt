@@ -22,8 +22,8 @@ import com.gbros.tabslite.view.createtab.navigateToPrefilledCreateTabContent
 import com.gbros.tabslite.view.homescreen.HOME_ROUTE
 import com.gbros.tabslite.view.homescreen.homeScreen
 import com.gbros.tabslite.view.homescreen.popUpToHome
-import com.gbros.tabslite.view.playlists.navigateToPlaylistDetail
-import com.gbros.tabslite.view.playlists.playlistDetailScreen
+import com.gbros.tabslite.ui.playlist.navigateToPlaylistDetail
+import com.gbros.tabslite.ui.playlist.playlistDetailScreen
 import com.gbros.tabslite.view.searchresultsonglist.listSongsByArtistIdScreen
 import com.gbros.tabslite.view.searchresultsonglist.navigateToArtistIdSongList
 import com.gbros.tabslite.view.searchresultsonglist.navigateToSearch

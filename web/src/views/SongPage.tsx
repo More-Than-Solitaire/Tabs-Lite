@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'preact/hooks';
 import { artistUrl, fetchSong, fetchSongVersions, type Song } from '../data/songs';
 import type { Tab } from '../data/tabs';
+import { selectedType, typeCounts, versionsOfType } from '../model/versions';
+import { navigate } from '../router';
 import { createTabUrl } from './CreateTabPage';
 import { SearchBox } from './components/SearchBox';
 
 type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'loaded'; song: Song | null; versions: Tab[] };
 
-/** Display order for tab types; anything else goes after these. */
-const TYPE_ORDER = ['Chords', 'Tabs', 'Ukulele', 'Bass', 'Drums', 'Drum', 'Video'];
-
-export function SongPage({ songId }: { songId: string }) {
+/** A song's versions of one type (`type`, from `?type=`; chords by default), with pills to switch type. */
+export function SongPage({ songId, type }: { songId: string; type: string | null }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   useEffect(() => {
@@ -38,6 +38,11 @@ export function SongPage({ songId }: { songId: string }) {
     if (songName) document.title = `${songName} by ${artistName} · Tabs Lite`;
   }, [songName, artistName]);
 
+  // a type picked from a link may be on a pill that's scrolled out of view
+  useEffect(() => {
+    document.querySelector('.type-pills [aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [state.kind, type]);
+
   switch (state.kind) {
     case 'loading':
       return <p class="status">Loading…</p>;
@@ -52,7 +57,15 @@ export function SongPage({ songId }: { songId: string }) {
       return <p class="status error">Couldn't load this song. Check your connection and try again.</p>;
   }
 
-  const groups = groupByType(state.versions);
+  const types = typeCounts(state.versions);
+  const shownType = selectedType(type, types);
+  const versions = versionsOfType(state.versions, shownType);
+  const selectType = (t: string) => {
+    const url = new URL(location.href);
+    url.searchParams.set('type', t);
+    // replace, so Back leaves the song instead of stepping through types
+    navigate(url.pathname + url.search, true);
+  };
   return (
     <article class="song-page">
       <header class="tab-header">
@@ -70,40 +83,35 @@ export function SongPage({ songId }: { songId: string }) {
           </a>
         </div>
       )}
-      {groups.length === 0 && <p class="status">No versions are available for this song yet.</p>}
-      {groups.map(([type, tabs]) => (
-        <section key={type} class="version-group">
-          <h2>{type}</h2>
-          <ul class="version-list">
-            {tabs.map((tab) => (
-              <li key={tab.id}>
-                <a href={`/tab/${encodeURIComponent(tab.id)}`}>
-                  {tab.part ? `${capitalize(tab.part)} · ` : ''}Version {tab.version || 1}
-                </a>
-                <span class="song-meta">
-                  {tab.votes > 0 ? `${stars(tab.rating)} ${tab.rating.toFixed(1)} · ${tab.votes} ${tab.votes === 1 ? 'vote' : 'votes'}` : 'No ratings'}
-                  {tab.difficulty && ` · ${tab.difficulty}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <div class="type-pills" role="radiogroup" aria-label="Type">
+        {types.map(({ type: t, count }) => (
+          <button key={t} type="button" role="radio" aria-checked={t === shownType} onClick={() => selectType(t)}>
+            {t}
+            <span class="count">{count}</span>
+          </button>
+        ))}
+      </div>
+      {versions.length === 0 ? (
+        <p class="status">
+          No {shownType.toLowerCase()} for this song yet{types.length > 1 ? '. Pick another type above.' : '.'}
+        </p>
+      ) : (
+        <ul class="version-list">
+          {versions.map((tab) => (
+            <li key={tab.id}>
+              <a href={`/tab/${encodeURIComponent(tab.id)}`}>
+                {tab.part ? `${capitalize(tab.part)} · ` : ''}Version {tab.version || 1}
+              </a>
+              <span class="song-meta">
+                {tab.votes > 0 ? `${stars(tab.rating)} ${tab.rating.toFixed(1)} · ${tab.votes} ${tab.votes === 1 ? 'vote' : 'votes'}` : 'No ratings'}
+                {tab.difficulty && ` · ${tab.difficulty}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </article>
   );
-}
-
-export function groupByType(tabs: Tab[]): [string, Tab[]][] {
-  const groups = new Map<string, Tab[]>();
-  for (const tab of tabs) {
-    const type = tab.type || 'Other';
-    groups.set(type, [...(groups.get(type) ?? []), tab]);
-  }
-  const rank = (type: string) => {
-    const i = TYPE_ORDER.indexOf(type);
-    return i === -1 ? TYPE_ORDER.length : i;
-  };
-  return [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
 function capitalize(text: string): string {

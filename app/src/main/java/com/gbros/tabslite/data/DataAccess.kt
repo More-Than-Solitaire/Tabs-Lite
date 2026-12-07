@@ -56,7 +56,7 @@ interface DataAccess {
     suspend fun getEmptyPlaylistTabIds(playlistId: Int): List<String>
 
     @Query("SELECT tabs.*, playlist_entry.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id INNER JOIN playlist ON playlist_entry.playlist_id = playlist.id WHERE playlist_entry.playlist_id = :playlistId")
-    fun getPlaylistTabs(playlistId: Int): LiveData<List<PlaylistTab>>
+    fun getPlaylistTabs(playlistId: Int): Flow<List<PlaylistTab>>
 
     @Query("SELECT EXISTS(SELECT 1 FROM tabs WHERE id = :tabId AND content != '' LIMIT 1)")
     suspend fun existsWithContent(tabId: String): Boolean
@@ -119,7 +119,7 @@ interface DataAccess {
      * Observe a playlist. Emits null if the playlist doesn't exist (e.g. after it's deleted).
      */
     @Query("SELECT * FROM playlist WHERE id = :playlistId")
-    fun getLivePlaylist(playlistId: Int): LiveData<Playlist?>
+    fun observePlaylist(playlistId: Int): Flow<Playlist?>
 
     @Query("SELECT * FROM playlist WHERE id = :playlistId")
     suspend fun getPlaylist(playlistId: Int): Playlist

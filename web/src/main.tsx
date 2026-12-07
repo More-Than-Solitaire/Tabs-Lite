@@ -44,7 +44,7 @@ function App({ url }: { url: URL }) {
   }
 
   const song = path.match(/^\/song\/([^/]+)\/?$/);
-  if (song) return <SongPage key={song[1]} songId={decodeURIComponent(song[1])} />;
+  if (song) return <SongPage key={song[1]} songId={decodeURIComponent(song[1])} type={url.searchParams.get('type')} />;
 
   const artist = path.match(/^\/artist\/([^/]+)\/?$/);
   if (artist) return <ArtistPage key={artist[1]} artistId={decodeURIComponent(artist[1])} />;
