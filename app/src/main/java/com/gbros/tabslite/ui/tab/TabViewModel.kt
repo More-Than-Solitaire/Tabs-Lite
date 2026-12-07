@@ -31,7 +31,7 @@ import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
-import com.gbros.tabslite.view.usermessage.UserMessage
+import com.gbros.tabslite.ui.common.UserMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers

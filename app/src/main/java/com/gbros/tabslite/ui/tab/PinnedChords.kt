@@ -39,8 +39,6 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.view.chorddisplay.PianoKeyboard
-import com.gbros.tabslite.view.chorddisplay.toChrynanRgba
 import kotlin.math.max
 import kotlin.math.min
 

@@ -4,8 +4,8 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.TunerMode
-import com.gbros.tabslite.view.playlists.PlaylistsSortBy
-import com.gbros.tabslite.view.songlist.SortBy
+import com.gbros.tabslite.ui.common.PlaylistsSortBy
+import com.gbros.tabslite.ui.common.SortBy
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

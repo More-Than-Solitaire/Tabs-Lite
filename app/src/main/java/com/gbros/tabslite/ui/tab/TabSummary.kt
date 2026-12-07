@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.view.ratingicon.ProportionallyFilledStar
+import com.gbros.tabslite.ui.common.ProportionallyFilledStar
 import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 

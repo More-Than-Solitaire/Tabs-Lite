@@ -18,8 +18,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.view.ratingicon.ProportionallyFilledStar
-import com.gbros.tabslite.view.ratingicon.RatingPicker
+import com.gbros.tabslite.ui.common.ProportionallyFilledStar
+import com.gbros.tabslite.ui.common.RatingPicker
 
 /**
  * The tab's rating, and stars to give it your own (or a prompt to sign in to rate). Shown after the

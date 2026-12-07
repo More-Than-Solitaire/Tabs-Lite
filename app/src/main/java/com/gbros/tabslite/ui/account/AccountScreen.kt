@@ -55,8 +55,8 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.tryOpenUri
-import com.gbros.tabslite.view.card.ErrorCard
-import com.gbros.tabslite.view.card.InfoCard
+import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.InfoCard
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.serialization.Serializable

@@ -21,8 +21,8 @@ import com.gbros.tabslite.data.tab.SongSearchResult
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.view.tabtype.TabTypeBadge
-import com.gbros.tabslite.view.tabtype.label
+import com.gbros.tabslite.ui.common.TabTypeBadge
+import com.gbros.tabslite.ui.common.label
 
 @Composable
 fun SearchResultCard(result: SongSearchResult, onClick: () -> Unit){

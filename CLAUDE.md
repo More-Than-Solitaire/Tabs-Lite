@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Tabs Lite is a single-module Android app (`:app`, package `com.gbros.tabslite`) for viewing guitar tabs/chords. Kotlin + Jetpack Compose, Hilt, Room, Firebase Firestore, Sentry. JVM target 21, minSdk 24, compile/targetSdk 37. Dependency versions live in `gradle/libs.versions.toml`.
+Tabs Lite is a single-module Android app (`:app`, package `com.gbros.tabslite`) for viewing guitar tabs/chords. Kotlin + Jetpack Compose, Room, Firebase Firestore, Sentry. JVM target 21, minSdk 24, compile/targetSdk 37. Dependency versions live in `gradle/libs.versions.toml`.
 
 ## Workflow
 
@@ -32,7 +32,7 @@ Releases are built in CI: pushing a `v<versionName>` tag runs `.github/workflows
 
 ## Architecture
 
-**Navigation.** `HomeActivity` hosts `TabsLiteNavGraph` (`RootNavHost.kt`), a single Compose `NavHost`. Each screen file in `ui/<feature>/` defines a `@Serializable` route class (a `data object`, or a `data class` of its arguments, read with `toRoute()`), a `NavGraphBuilder.xxxScreen(...)` extension that registers the destination, and `NavController.navigateToXxx(...)` extensions. Screens never reference each other; `RootNavHost.kt` is the only place destinations are wired together by passing navigation lambdas. Follow this pattern when adding a screen. Components shared by several screens (cards, song lists, playlist dialogs, the snackbar) are in `view/`.
+**Navigation.** `HomeActivity` hosts `TabsLiteNavGraph` (`RootNavHost.kt`), a single Compose `NavHost`. Each screen file in `ui/<feature>/` defines a `@Serializable` route class (a `data object`, or a `data class` of its arguments, read with `toRoute()`), a `NavGraphBuilder.xxxScreen(...)` extension that registers the destination, and `NavController.navigateToXxx(...)` extensions. Screens never reference each other; `RootNavHost.kt` is the only place destinations are wired together by passing navigation lambdas. Follow this pattern when adding a screen. Components shared by several screens (cards, song lists, playlist dialogs, rating stars, the snackbar) are in `ui/common/`; a component only one screen uses sits in that screen's folder.
 
 **ViewModels.** Each screen's ViewModel sits next to it in `ui/<feature>/`. It's a plain `ViewModel` (there's no dependency injection framework), built in the destination with `viewModel { XxxViewModel(...) }` from the route's arguments and the repositories in `LocalContext.current.appContainer` (`TestApp` builds its own, since tests don't start the real Application). ViewModels go through the repositories and never call `TabsBackend` or `DataAccess` themselves. Each exposes one `StateFlow<XxxUiState>` of an immutable data class (`stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ...)`) and launches work in `viewModelScope`; blocking work runs on an injectable `ioDispatcher` (default `Dispatchers.IO`) so tests can control it. Writes that must finish even if the screen closes go through `PlaylistRepository.edit`. Text the user types (the search query, the create screens' fields) is kept as Compose state in the ViewModel, so the text field never lags, and mirrored into the flow. The destination collects the state with `collectAsStateWithLifecycle()` and passes it, with event lambdas, to a stateless screen composable, which previews call with a hand-built state. `ui/search/SongVersionScreen.kt` is the smallest example; `ui/tab/TabScreen.kt` shows one destination composable shared by two routes.
 

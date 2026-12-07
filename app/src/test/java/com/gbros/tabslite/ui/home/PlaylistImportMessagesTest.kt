@@ -3,7 +3,7 @@ package com.gbros.tabslite.ui.home
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.PlaylistRepository.ImportResult
 import com.gbros.tabslite.data.playlist.PlaylistBackup
-import com.gbros.tabslite.view.usermessage.UserMessage
+import com.gbros.tabslite.ui.common.UserMessage
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -18,8 +18,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.view.addtoplaylistdialog.CreatePlaylistDialog
-import com.gbros.tabslite.view.playlists.PlaylistList
+import com.gbros.tabslite.ui.common.CreatePlaylistDialog
+import com.gbros.tabslite.ui.common.PlaylistList
 
 @Composable
 fun PlaylistListView(

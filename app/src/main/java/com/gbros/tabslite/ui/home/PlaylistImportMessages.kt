@@ -3,7 +3,7 @@ package com.gbros.tabslite.ui.home
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.PlaylistRepository.ImportResult
 import com.gbros.tabslite.data.playlist.PlaylistBackup
-import com.gbros.tabslite.view.usermessage.UserMessage
+import com.gbros.tabslite.ui.common.UserMessage
 
 /**
  * The message for a backup that has nothing to import: the file couldn't be read, isn't a backup, or is empty

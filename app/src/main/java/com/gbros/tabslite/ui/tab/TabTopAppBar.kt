@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.view.addtoplaylistdialog.AddToPlaylistDialog
+import com.gbros.tabslite.ui.common.AddToPlaylistDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
