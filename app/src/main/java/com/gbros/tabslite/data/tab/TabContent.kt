@@ -39,21 +39,43 @@ class TabContent(content: String) {
         val chordsSet = mutableSetOf<String>()
         val contentBlocks = mutableListOf<TabContentBlock>()
 
+        // whether a blank line has been skipped since the last block: songs without [Verse] headings only mark
+        // where one verse ends with a blank line between their [tab] lines
+        var blankLineBefore = false
+
+        fun addOutsideText(raw: String) {
+            val text = raw.trim()
+            if (text.isEmpty()) {
+                blankLineBefore = blankLineBefore || hasBlankLine(raw)
+                return
+            }
+            blankLineBefore = blankLineBefore || hasBlankLine(raw.takeWhile { it.isWhitespace() })
+            val block = buildContentBlock(text, chordsSet, inline = true)
+            contentBlocks.add(TabContentBlock(block, tab = false, spaceBefore = blankLineBefore && contentBlocks.isNotEmpty()))
+            blankLineBefore = hasBlankLine(raw.takeLastWhile { it.isWhitespace() })
+        }
+
         var lastIndex = 0
         tagPattern.findAll(tabContent).forEach { matchResult ->
             // Process text before the match (outside [tab] block)
-            val beforeText = tabContent.substring(lastIndex, matchResult.range.first).trim()
-            if (beforeText.isNotEmpty()) {
-                val beforeBlock = buildContentBlock(beforeText, chordsSet, inline = true)
-                contentBlocks.add(TabContentBlock(beforeBlock, tab = false))
-            }
+            addOutsideText(tabContent.substring(lastIndex, matchResult.range.first))
 
             // Process the content inside the [tab] block
             val tabBlockContent = matchResult.groupValues[1].trim()
             if (tabBlockContent.isNotEmpty()) {
                 val tabBlock = buildContentBlock(tabBlockContent, chordsSet, inline = false)
                 // several lines in one [tab] block (tablature, chord charts) only line up in a monospace font
-                contentBlocks.add(TabContentBlock(tabBlock, tab = true, monospace = tabBlock.text.contains('\n')))
+                contentBlocks.add(
+                    TabContentBlock(
+                        tabBlock,
+                        tab = true,
+                        monospace = tabBlock.text.contains('\n'),
+                        spaceBefore = blankLineBefore && contentBlocks.isNotEmpty()
+                    )
+                )
+                blankLineBefore = false
+            } else {
+                blankLineBefore = blankLineBefore || hasBlankLine(matchResult.groupValues[1])
             }
 
             lastIndex = matchResult.range.last + 1
@@ -61,15 +83,14 @@ class TabContent(content: String) {
 
         // Process any remaining text after the last match (outside [tab] block)
         if (lastIndex < tabContent.length) {
-            val remainingText = tabContent.substring(lastIndex).trim()
-            if (remainingText.isNotEmpty()) {
-                val remainingBlock = buildContentBlock(remainingText, chordsSet, inline = true)
-                contentBlocks.add(TabContentBlock(remainingBlock, tab = false))
-            }
+            addOutsideText(tabContent.substring(lastIndex))
         }
 
         return Pair(contentBlocks, chordsSet)
     }
+
+    /** Whether [whitespace] holds an empty line, that is two line breaks with only spaces between them. */
+    private fun hasBlankLine(whitespace: String): Boolean = BLANK_LINE_PATTERN.containsMatchIn(whitespace)
 
     /**
      * Build an AnnotatedString block with chord annotations and hyperlinks
@@ -178,6 +199,7 @@ class TabContent(content: String) {
 
     companion object {
         private val CHORD_TAG = Regex("\\{ch:([^}]+?)\\}")
+        private val BLANK_LINE_PATTERN = Regex("\\n[ \\t\\r]*\\n")
 
         /**
          * Transpose [content] by [halfSteps]: its chords, and the fret numbers in its tablature.

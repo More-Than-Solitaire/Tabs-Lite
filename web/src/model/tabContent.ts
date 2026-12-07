@@ -25,7 +25,11 @@ export interface TabLine {
   chords: PositionedChord[];
 }
 
-export type ContentBlock = { tab: false; lines: InlinePart[][] } | { tab: true; lines: TabLine[] };
+/**
+ * A block of content. `spaceBefore` is set when a blank line came before it, so it starts a new
+ * paragraph (usually a verse in a song without `[Verse]` headings) and is shown with a gap above it.
+ */
+export type ContentBlock = ({ tab: false; lines: InlinePart[][] } | { tab: true; lines: TabLine[] }) & { spaceBefore: boolean };
 
 export interface ParsedTab {
   blocks: ContentBlock[];
@@ -34,6 +38,8 @@ export interface ParsedTab {
 }
 
 const TAB_BLOCK = /\[tab\]([\s\S]*?)\[\/tab\]/g;
+/** Two line breaks with only spaces between them. */
+const BLANK_LINE = /\n[ \t\r]*\n/;
 const CHORD_START = '{ch:';
 const CHORD_END = '}';
 
@@ -46,18 +52,35 @@ export function parseTabContent(content: string): ParsedTab {
   const chords = new Set<string>();
   const blocks: ContentBlock[] = [];
 
+  // Whether a blank line has been skipped since the last block: songs without [Verse] headings
+  // only mark where one verse ends with a blank line between their [tab] lines.
+  let blankLineBefore = false;
+  const addOutsideText = (raw: string) => {
+    const text = raw.trim();
+    if (!text) {
+      blankLineBefore ||= BLANK_LINE.test(raw);
+      return;
+    }
+    blankLineBefore ||= BLANK_LINE.test(raw.substring(0, raw.indexOf(text)));
+    blocks.push(inlineBlock(text, chords, blankLineBefore && blocks.length > 0));
+    blankLineBefore = BLANK_LINE.test(raw.substring(raw.lastIndexOf(text) + text.length));
+  };
+
   let lastIndex = 0;
   for (const match of content.matchAll(TAB_BLOCK)) {
-    const before = content.substring(lastIndex, match.index).trim();
-    if (before) blocks.push(inlineBlock(before, chords));
+    addOutsideText(content.substring(lastIndex, match.index));
 
     const inside = match[1].trim();
-    if (inside) blocks.push(tabBlock(inside, chords));
+    if (inside) {
+      blocks.push(tabBlock(inside, chords, blankLineBefore && blocks.length > 0));
+      blankLineBefore = false;
+    } else {
+      blankLineBefore ||= BLANK_LINE.test(match[1]);
+    }
 
     lastIndex = match.index + match[0].length;
   }
-  const rest = content.substring(lastIndex).trim();
-  if (rest) blocks.push(inlineBlock(rest, chords));
+  addOutsideText(content.substring(lastIndex));
 
   return { blocks, chords: [...chords] };
 }
@@ -71,7 +94,7 @@ function nextChord(line: string, from: number): { start: number; end: number; ch
   return { start, end: close + CHORD_END.length, chord: line.substring(start + CHORD_START.length, close) };
 }
 
-function tabBlock(content: string, chords: Set<string>): ContentBlock {
+function tabBlock(content: string, chords: Set<string>, spaceBefore: boolean): ContentBlock {
   const lines = content.split(/\r?\n/).map((line): TabLine => {
     let text = '';
     const positioned: PositionedChord[] = [];
@@ -94,10 +117,10 @@ function tabBlock(content: string, chords: Set<string>): ContentBlock {
     text += line.substring(i);
     return { text, chords: positioned };
   });
-  return { tab: true, lines };
+  return { tab: true, lines, spaceBefore };
 }
 
-function inlineBlock(content: string, chords: Set<string>): ContentBlock {
+function inlineBlock(content: string, chords: Set<string>, spaceBefore: boolean): ContentBlock {
   const lines = content.split(/\r?\n/).map((line) => {
     const parts: InlinePart[] = [];
     let i = 0;
@@ -110,7 +133,7 @@ function inlineBlock(content: string, chords: Set<string>): ContentBlock {
     parts.push(...linkify(line.substring(i)));
     return parts;
   });
-  return { tab: false, lines };
+  return { tab: false, lines, spaceBefore };
 }
 
 /** Splits text into text and link parts. */

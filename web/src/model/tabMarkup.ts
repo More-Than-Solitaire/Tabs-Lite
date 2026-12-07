@@ -4,7 +4,8 @@
  * Markup format (as read by `parseTabContent`):
  * - `{ch:NAME}` marks a chord. Inside a `[tab]...[/tab]` block it is drawn above the character
  *   that follows it; outside one it is drawn inline.
- * - Text between blocks is trimmed before rendering, as is the text inside each `[tab]` block.
+ * - Text between blocks is trimmed before rendering, as is the text inside each `[tab]` block. A
+ *   blank line between two blocks is shown as a gap, which the editor keeps as an empty line.
  *
  * `serializeMarkup` of a parsed document renders the same as the original content (line endings
  * are normalized to `\n`).
@@ -17,6 +18,8 @@ const TAB_START = '[tab]';
 const TAB_END = '[/tab]';
 
 const TAB_BLOCK = /\[tab\]([\s\S]*?)\[\/tab\]/g;
+/** Two line breaks with only spaces between them (content is normalized to `\n` first). */
+const BLANK_LINE = /\n[ \t]*\n/;
 
 /** Lines that look like guitar tablature, e.g. `e|-----0---|` or `|--3--5--|`. */
 const TABLATURE = /\|.*-{2,}|-{2,}.*\|/;
@@ -25,9 +28,19 @@ export function parseMarkup(content: string): TabDocument {
   const normalized = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const blocks: EditorBlock[] = [];
 
+  // A blank line between two blocks starts a new paragraph (a verse, in songs without [Verse]
+  // headings); it's kept as an empty line at the start of the next block.
+  let blankLineBefore = false;
   const addSegment = (segment: string, inTab: boolean) => {
     const trimmed = segment.trim();
-    if (trimmed) blocks.push({ inTab, lines: trimmed.split('\n').map(parseLine) });
+    if (!trimmed) {
+      blankLineBefore ||= BLANK_LINE.test(segment);
+      return;
+    }
+    blankLineBefore ||= BLANK_LINE.test(segment.substring(0, segment.indexOf(trimmed)));
+    const lines = trimmed.split('\n').map(parseLine);
+    blocks.push({ inTab, lines: blankLineBefore && blocks.length > 0 ? [chordLine(''), ...lines] : lines });
+    blankLineBefore = BLANK_LINE.test(segment.substring(segment.lastIndexOf(trimmed) + trimmed.length));
   };
 
   let lastIndex = 0;
@@ -41,14 +54,28 @@ export function parseMarkup(content: string): TabDocument {
   return blocks.length === 0 ? emptyDocument() : { blocks };
 }
 
+/**
+ * Converts a document to markup. Blank lines at the start or end of a block become one blank line
+ * between it and its neighbour, which the tab view shows as a gap (`ContentBlock.spaceBefore`).
+ */
 export function serializeMarkup(document: TabDocument): string {
-  return document.blocks
-    .filter((block) => block.lines.some((line) => !isBlankLine(line)))
-    .map((block) => {
-      const body = block.lines.map(serializeLine).join('\n');
-      return block.inTab ? TAB_START + body + TAB_END : body;
-    })
-    .join('\n');
+  const pieces: string[] = [];
+  let blankLineBefore = false;
+  for (const block of document.blocks) {
+    const first = block.lines.findIndex((line) => !isBlankLine(line));
+    if (first === -1) {
+      blankLineBefore = true;
+      continue;
+    }
+    let last = block.lines.length - 1;
+    while (isBlankLine(block.lines[last])) last--;
+    // no gap before the first piece: the tab view doesn't show one there
+    if ((blankLineBefore || first > 0) && pieces.length > 0) pieces.push('');
+    const body = block.lines.slice(first, last + 1).map(serializeLine).join('\n');
+    pieces.push(block.inTab ? TAB_START + body + TAB_END : body);
+    blankLineBefore = last < block.lines.length - 1;
+  }
+  return pieces.join('\n');
 }
 
 export function parseLine(line: string): EditorLine {

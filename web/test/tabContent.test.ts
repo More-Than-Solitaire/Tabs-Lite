@@ -34,6 +34,7 @@ describe('parseTabContent', () => {
           ],
         },
       ],
+      spaceBefore: false,
     });
   });
 
@@ -50,12 +51,33 @@ describe('parseTabContent', () => {
           ],
         },
       ],
+      spaceBefore: false,
     });
   });
 
   it('leaves a malformed chord tag as text', () => {
     const block = parseTabContent('[tab]x {ch:Am[/tab]').blocks[0];
-    expect(block).toEqual({ tab: true, lines: [{ text: 'x {ch:Am', chords: [] }] });
+    expect(block).toEqual({ tab: true, lines: [{ text: 'x {ch:Am', chords: [] }], spaceBefore: false });
+  });
+
+  it('starts a new verse after a blank line between [tab] lines (issue #181)', () => {
+    const content = '[tab]{ch:A}Rock of Ages,[/tab]\r\n[tab]let me hide my{ch:E}self[/tab]\r\n\r\n[tab]{ch:A}Not the labors[/tab]\r\n[tab]can fulfill[/tab]';
+    expect(parseTabContent(content).blocks.map((b) => b.spaceBefore)).toEqual([false, false, true, false]);
+  });
+
+  it('keeps the blank lines around text between [tab] blocks', () => {
+    const blocks = parseTabContent('[tab]last line[/tab]\n\nOutro text\n\n[tab]next line[/tab]\n[tab]another[/tab]').blocks;
+    expect(blocks.map((b) => [b.tab, b.spaceBefore])).toEqual([
+      [true, false],
+      [false, true],
+      [true, true],
+      [true, false],
+    ]);
+  });
+
+  it('adds no gap at the top, and keeps the gap around an empty [tab] block', () => {
+    expect(parseTabContent('\n\n  \n[tab]first[/tab]').blocks[0].spaceBefore).toBe(false);
+    expect(parseTabContent('[tab]one[/tab]\n\n[tab][/tab]\n[tab]two[/tab]').blocks.map((b) => b.spaceBefore)).toEqual([false, true]);
   });
 });
 
