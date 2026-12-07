@@ -1175,6 +1175,38 @@ select {
   color: var(--muted);
 }
 
+/* Playlist reordering: drag a row by its handle (or focus the handle and use the arrow keys). */
+.entry-list .drag-handle {
+  display: flex;
+  align-self: center;
+  margin-left: -0.5rem;
+  margin-block: -0.4rem;
+  padding: 0.4rem 0.5rem;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.entry-list.reordering,
+.entry-list.reordering * {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.entry-list.reordering li {
+  position: relative;
+  transition: transform 150ms ease;
+}
+
+.entry-list li.dragging {
+  z-index: 2;
+  transition: none;
+  background: var(--surface);
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+
 .tab-actions {
   display: flex;
   flex-wrap: wrap;
