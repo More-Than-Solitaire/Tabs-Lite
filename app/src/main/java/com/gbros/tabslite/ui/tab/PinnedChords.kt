@@ -26,10 +26,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.chrynan.chords.compose.ChordWidget
 import com.chrynan.chords.model.ChordChart
 import com.chrynan.chords.model.ChordMarker
-import com.chrynan.chords.model.ChordViewData
 import com.chrynan.chords.model.FretNumber
 import com.chrynan.chords.model.StringNumber
 import com.chrynan.chords.util.maxFret
@@ -166,24 +164,17 @@ private fun ChordDiagramChip(
             fretEnd = FretNumber(endFret)
         )
 
-        ChordWidget(
+        ChordDiagram(
             chord = chord,
             chart = chartLayout,
             modifier = Modifier
                 .width(80.dp)
                 .height(100.dp),
-            viewData = ChordViewData(
-                noteColor = MaterialTheme.colorScheme.primary.toChrynanRgba(),
-                noteLabelTextColor = MaterialTheme.colorScheme.onPrimary.toChrynanRgba(),
-                fretColor = MaterialTheme.colorScheme.onBackground.toChrynanRgba(),
-                fretLabelTextColor = MaterialTheme.colorScheme.onBackground.toChrynanRgba(),
-                stringColor = MaterialTheme.colorScheme.onBackground.toChrynanRgba(),
-                stringLabelTextColor = MaterialTheme.colorScheme.onBackground.toChrynanRgba(),
-                mutedStringText = "x",
-                openStringText = "",
-                showFingerNumbers = false,
-                fitToHeight = true
-            )
+            showFingerNumbers = false,
+            showStringLabels = false,
+            mutedStringText = "x",
+            openStringText = "",
+            labelTextSize = 10.sp,
         )
     }
 }

@@ -10,22 +10,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.chrynan.chords.compose.ChordWidget
 import com.chrynan.chords.model.ChordChart
 import com.chrynan.chords.model.ChordMarker
-import com.chrynan.chords.model.ChordViewData
 import com.chrynan.chords.model.Finger
 import com.chrynan.chords.model.FretNumber
-import com.chrynan.chords.model.StringLabelState
 import com.chrynan.chords.model.StringNumber
 import com.chrynan.chords.util.maxFret
 import com.chrynan.chords.util.minFret
-import com.chrynan.colors.RgbaColor
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
@@ -140,28 +135,14 @@ fun ChordPager(
                 fretEnd = FretNumber(endFret)
             )
 
-            ChordWidget(
+            ChordDiagram(
                 chord = chord,
                 chart = chartLayout,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(240.dp),
-                viewData = ChordViewData(
-                    noteColor = MaterialTheme.colorScheme.primary.toChrynanRgba(),
-                    noteLabelTextColor = MaterialTheme.colorScheme.onPrimary.toChrynanRgba(),
-                    fretColor = MaterialTheme.colorScheme.onBackground.toChrynanRgba(),
-                    fretLabelTextColor = MaterialTheme.colorScheme.onBackground.toChrynanRgba(),
-                    stringColor = MaterialTheme.colorScheme.onBackground.toChrynanRgba(),
-                    stringLabelTextColor = MaterialTheme.colorScheme.onBackground.toChrynanRgba(),
-                    stringLabelState = StringLabelState.SHOW_LABEL,
-                    fitToHeight = true
-                )
             )
     }
-}
-
-fun Color.toChrynanRgba() : RgbaColor {
-    return RgbaColor(red, green, blue, alpha)
 }
 
 //region preview
