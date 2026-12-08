@@ -1,0 +1,103 @@
+package com.gbros.tabslite.data.tab.editor
+
+import com.gbros.tabslite.data.tab.TabTuning
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TabStaffTest {
+
+    private val staff = listOf(
+        "e|-----0-----|",
+        "B|---1---1---|",
+        "G|--2-----2--|",
+    )
+
+    @Test
+    fun stringNamesComeFromTheTuningHighestFirst() {
+        assertEquals(listOf("e", "B", "G", "D", "A", "E"), TabStaff.stringNames(TabTuning.Standard.strings))
+        assertEquals(listOf("E", "B", "G", "D", "A", "D"), TabStaff.stringNames(TabTuning.DropD.strings))
+        assertEquals(listOf("d", "A", "F#", "D", "A", "D").map { it.padEnd(2) }, TabStaff.stringNames(TabTuning.OpenD.strings))
+        assertEquals(listOf("D#", "A#", "F#", "C#", "G#", "D#").let { listOf("d#") + it.drop(1) }, TabStaff.stringNames(TabTuning.HalfStepDown.strings))
+    }
+
+    @Test
+    fun staffsHaveAsManyStringsAsTheTuning() {
+        val bass = TabStaff.emptyStaff(TabStaff.stringNames(listOf("E", "A", "D", "G")), width = 4)
+        assertEquals(listOf("G|----|", "D|----|", "A|----|", "E|----|"), bass)
+        val sevenString = TabStaff.emptyStaff(TabStaff.stringNames(listOf("B", "E", "A", "D", "G", "B", "E")))
+        assertEquals(7, sevenString.size)
+        assertTrue(sevenString.all { TabStaff.isStringLine(it) })
+        // names of different widths still line up
+        val openD = TabStaff.emptyStaff(TabStaff.stringNames(TabTuning.OpenD.strings))
+        assertEquals(1, openD.map { it.indexOf('|') }.distinct().size)
+    }
+
+    @Test
+    fun aStaffIsTheRunOfStringLinesAroundALine() {
+        val lines = staff + "" + staff
+        assertEquals(0..2, TabStaff.staffOf(lines, 1))
+        assertEquals(4..6, TabStaff.staffOf(lines, 6))
+    }
+
+    @Test
+    fun writingAFretOverwritesADash() {
+        val edit = TabStaff.writeFret(staff, StaffCursor(0, 3), 5)
+        assertEquals("e|-5---0-----|", edit.lines[0])
+        assertEquals(staff.drop(1), edit.lines.drop(1))
+        assertEquals(StaffCursor(0, 3), edit.cursor)
+    }
+
+    @Test
+    fun aTwoDigitFretTakesTheNextDashWhenItsFree() {
+        val edit = TabStaff.writeFret(staff, StaffCursor(1, 2), 12)
+        assertEquals("B|12-1---1---|", edit.lines[1])
+        assertEquals(staff[0], edit.lines[0])
+    }
+
+    @Test
+    fun aTwoDigitFretWidensTheColumnOnEveryStringWhenTheNextCellIsTaken() {
+        // the cell after the last column is the closing bar
+        val edit = TabStaff.writeFret(staff, StaffCursor(0, 12), 12)
+        assertEquals(listOf("e|-----0----12|", "B|---1---1----|", "G|--2-----2---|"), edit.lines)
+    }
+
+    @Test
+    fun writingOverATwoDigitFretClearsItsSecondDigit() {
+        val twelve = TabStaff.writeFret(staff, StaffCursor(1, 2), 12).lines
+        assertEquals("B|3--1---1---|", TabStaff.writeFret(twelve, StaffCursor(1, 2), 3).lines[1])
+        assertEquals(staff[1], TabStaff.clear(twelve, StaffCursor(1, 2)).lines[1])
+    }
+
+    @Test
+    fun insertingAndDeletingAColumnKeepsTheStaffAligned() {
+        val inserted = TabStaff.insertColumn(staff, StaffCursor(1, 2)).lines
+        assertEquals(listOf("e|------0-----|", "B|----1---1---|", "G|---2-----2--|"), inserted)
+        assertEquals(staff, TabStaff.deleteColumn(inserted, StaffCursor(0, 2)).lines)
+    }
+
+    @Test
+    fun aBarLineGoesOnEveryString() {
+        val edit = TabStaff.addBar(staff, StaffCursor(0, 7))
+        assertEquals(listOf("e|-----|0-----|", "B|---1-|--1---|", "G|--2--|---2--|"), edit.lines)
+        assertEquals(StaffCursor(0, 8), edit.cursor)
+    }
+
+    @Test
+    fun theCursorStaysOnCellsWithNotes() {
+        assertEquals(StaffCursor(0, 2), TabStaff.clamp(staff, StaffCursor(0, 0)))
+        assertEquals(StaffCursor(2, 12), TabStaff.clamp(staff, StaffCursor(5, 40)))
+    }
+
+    @Test
+    fun movingRightPastTheEndAddsAColumn() {
+        val edit = TabStaff.move(staff, StaffCursor(0, 12), columns = 1)
+        assertEquals(listOf("e|-----0------|", "B|---1---1----|", "G|--2-----2---|"), edit.lines)
+        assertEquals(StaffCursor(0, 13), edit.cursor)
+    }
+
+    @Test
+    fun movingBetweenStringsKeepsTheColumn() {
+        assertEquals(StaffCursor(2, 5), TabStaff.move(staff, StaffCursor(0, 5), columns = 0, strings = 2).cursor)
+    }
+}

@@ -202,6 +202,19 @@
     <string name="problem_song_not_loaded" translation_description="Shown on the review sheet before submitting a tab when the song's name and artist couldn't be loaded">The song\'s details haven\'t loaded. Check your connection.</string>
     <string name="problem_no_content" translation_description="Shown on the review sheet before submitting a tab while the tab is empty">Write the tab\'s chords and lyrics</string>
     <string name="problem_no_difficulty" translation_description="Shown on the review sheet before submitting a tab while no difficulty is chosen">Choose a difficulty</string>
+    <string name="problem_no_tuning" translation_description="Listed when reviewing a new tab before submitting it, when no tuning has been chosen">Choose a tuning</string>
+    <string name="action_set_tuning" translation_description="The label of the tuning chip above the tab editor while no tuning has been chosen">Set tuning</string>
+    <string name="message_fret_pad_hint" translation_description="Help text above the pad of keys for writing guitar tablature: tapping two digits quickly writes one two-digit fret number">Tap two digits quickly for frets 10 and up.</string>
+    <string name="action_edit_as_text" translation_description="Menu item on a block of guitar tablature in the tab editor: edit it by typing instead of with the fret pad">Edit as text</string>
+    <string name="action_delete_tablature" translation_description="Menu item on a block of guitar tablature in the tab editor that removes the block">Delete tablature</string>
+    <string name="action_add_bar_line" translation_description="Description of the key on the tablature fret pad that adds a bar line (|) to every string">Bar line</string>
+    <string name="action_previous_column" translation_description="Description of the key on the tablature fret pad that moves the cursor one column left">Previous column</string>
+    <string name="action_next_column" translation_description="Description of the key on the tablature fret pad that moves the cursor one column right">Next column</string>
+    <string name="action_string_above" translation_description="Description of the key on the tablature fret pad that moves the cursor to the string above">String above</string>
+    <string name="action_string_below" translation_description="Description of the key on the tablature fret pad that moves the cursor to the string below">String below</string>
+    <string name="action_insert_column" translation_description="Description of the key on the tablature fret pad that inserts an empty column on every string">Insert column</string>
+    <string name="action_delete_column" translation_description="Description of the key on the tablature fret pad that removes the column at the cursor from every string">Delete column</string>
+    <string name="action_clear_note" translation_description="Description of the key on the tablature fret pad that clears the note at the cursor">Clear note</string>
     <string name="problem_capo_out_of_range" translation_description="Shown on the review sheet before submitting a tab when the capo fret is too high">The capo must be between fret 0 and 30</string>
     <string name="problem_description_too_long" translation_description="Shown on the review sheet before submitting a tab when the description is too long">Shorten the description</string>
     <string name="problem_summary_too_long" translation_description="Shown on the review sheet before suggesting a fix when the What did you change? text is too long">Shorten what you changed</string>

@@ -76,6 +76,12 @@ object TablatureTranspose {
         return result.joinToString("\n")
     }
 
+    /**
+     * Whether [line] is one string of a stave: an optional string name, then only tab characters with at least two
+     * dashes. The tab editor edits these lines as a grid.
+     */
+    internal fun isStaffLine(line: String): Boolean = parseLine(line) != null
+
     private fun parseLine(line: String): TabLine? {
         var text = line
         var lead = ""

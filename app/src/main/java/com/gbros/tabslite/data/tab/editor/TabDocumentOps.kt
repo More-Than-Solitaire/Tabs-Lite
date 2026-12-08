@@ -35,10 +35,3 @@ internal fun shiftChords(oldText: String, newText: String, chords: List<PlacedCh
     }
 }
 
-/**
- * Empty standard-tuning tablature staff lines, to fill in.
- */
-fun emptyTablatureStaff(): List<String> {
-    val staff = "|" + "-".repeat(24) + "|"
-    return listOf("e", "B", "G", "D", "A", "E").map { it + staff }
-}

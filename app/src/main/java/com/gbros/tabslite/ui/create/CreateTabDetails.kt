@@ -77,7 +77,7 @@ fun TabTuning.label(): String = when (this) {
 fun TabDetailChips(
     isFix: Boolean,
     difficulty: TabDifficulty,
-    tuning: TabTuning,
+    tuning: TabTuning?,
     capo: Int,
     hasDescription: Boolean,
     hasSummary: Boolean,
@@ -99,22 +99,8 @@ fun TabDetailChips(
                 leadingIcon = { Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
             )
         }
-        if (difficulty == TabDifficulty.NotSet) {
-            AssistChip(
-                onClick = { onOpen(TabDetail.Difficulty) },
-                label = { Text(difficulty.label()) },
-                leadingIcon = { Icon(Icons.Default.Warning, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
-                colors = AssistChipDefaults.assistChipColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    labelColor = MaterialTheme.colorScheme.onErrorContainer,
-                    leadingIconContentColor = MaterialTheme.colorScheme.onErrorContainer,
-                ),
-                border = null,
-            )
-        } else {
-            AssistChip(onClick = { onOpen(TabDetail.Difficulty) }, label = { Text(difficulty.label()) })
-        }
-        AssistChip(onClick = { onOpen(TabDetail.Tuning) }, label = { Text(tuning.label()) })
+        DetailChip(label = difficulty.label(), needsAttention = difficulty == TabDifficulty.NotSet, onClick = { onOpen(TabDetail.Difficulty) })
+        DetailChip(label = tuning?.label() ?: stringResource(id = R.string.action_set_tuning), needsAttention = tuning == null, onClick = { onOpen(TabDetail.Tuning) })
         AssistChip(onClick = { onOpen(TabDetail.Capo) }, label = { Text(stringResource(id = R.string.tab_capo, capoText(capo))) })
         AssistChip(
             onClick = { onOpen(TabDetail.Description) },
@@ -131,6 +117,28 @@ fun TabDetailChips(
 }
 
 /**
+ * A chip for a detail, highlighted with a warning while [needsAttention] (the detail has to be set before submitting)
+ */
+@Composable
+private fun DetailChip(label: String, needsAttention: Boolean, onClick: () -> Unit) {
+    if (needsAttention) {
+        AssistChip(
+            onClick = onClick,
+            label = { Text(label) },
+            leadingIcon = { Icon(Icons.Default.Warning, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+            colors = AssistChipDefaults.assistChipColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                labelColor = MaterialTheme.colorScheme.onErrorContainer,
+                leadingIconContentColor = MaterialTheme.colorScheme.onErrorContainer,
+            ),
+            border = null,
+        )
+    } else {
+        AssistChip(onClick = onClick, label = { Text(label) })
+    }
+}
+
+/**
  * The bottom sheet for changing one [TabDetail]
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -138,7 +146,7 @@ fun TabDetailChips(
 fun TabDetailSheet(
     detail: TabDetail,
     difficulty: TabDifficulty,
-    tuning: TabTuning,
+    tuning: TabTuning?,
     capo: Int,
     versionDescription: String,
     summary: String,
@@ -224,7 +232,7 @@ private fun SheetTitle(text: String, description: String) {
 @Composable
 private fun <T> Choices(
     options: List<T>,
-    selected: T,
+    selected: T?,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     supportingText: ((T) -> String)? = null,

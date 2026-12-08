@@ -89,7 +89,14 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
         CreateTabContentScreen(
             state = state,
             content = viewModel.content,
-            editor = DocumentEditorState(viewModel.editor, viewModel.editorSelection, viewModel.editorComposition, viewModel.editorFocusRequest),
+            editor = DocumentEditorState(
+                content = viewModel.editor,
+                selection = viewModel.editorSelection,
+                composition = viewModel.editorComposition,
+                focusRequest = viewModel.editorFocusRequest,
+                fretPadOpen = viewModel.fretPadOpen,
+                staffAsText = viewModel.staffAsText,
+            ),
             versionDescription = viewModel.versionDescription,
             summary = viewModel.summary,
             actions = viewModel,
@@ -128,6 +135,13 @@ fun CreateTabContentScreen(
 
     // success dialog
     var successDialogSuppressed by rememberSaveable { mutableStateOf(false) }
+    // tablature needs a tuning, to name its strings
+    LaunchedEffect(state.askForTuning) {
+        if (state.askForTuning) {
+            keyboardController?.hide()
+            openDetail = TabDetail.Tuning
+        }
+    }
     LaunchedEffect(state.submissionStatus) {
         if (state.submissionStatus is LoadingState.Success) showReview = false
     }
@@ -261,10 +275,7 @@ fun CreateTabContentScreen(
                 }
             } else if (state.editorMode == EditorMode.Visual) {
                 DocumentEditor(
-                    content = editor.content,
-                    selection = editor.selection,
-                    composition = editor.composition,
-                    focusRequest = editor.focusRequest,
+                    state = editor,
                     actions = actions,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -279,8 +290,8 @@ fun CreateTabContentScreen(
             }
         }
 
-        // the keyboard needs the room while typing; the review button comes back once it's closed
-        if (!WindowInsets.isImeVisible) {
+        // the keyboard and the fret pad need the room while writing; the review button comes back once they close
+        if (!WindowInsets.isImeVisible && !editor.fretPadOpen) {
             Button(
                 onClick = { showReview = true },
                 modifier = Modifier
@@ -302,7 +313,10 @@ fun CreateTabContentScreen(
             versionDescription = versionDescription,
             summary = summary,
             actions = actions,
-            onDismiss = { openDetail = null },
+            onDismiss = {
+                if (detail == TabDetail.Tuning) actions.tuningSheetClosed()
+                openDetail = null
+            },
         )
     }
 

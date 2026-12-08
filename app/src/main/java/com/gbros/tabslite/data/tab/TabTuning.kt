@@ -27,6 +27,11 @@ enum class TabTuning {
         }
     }
 
+    /**
+     * The note each string is tuned to, lowest string first, e.g. `E A D G B E`
+     */
+    val strings: List<String> get() = toString().split(' ')
+
     companion object {
         /**
          * Converts a string representation of a tuning to a [TabTuning].
