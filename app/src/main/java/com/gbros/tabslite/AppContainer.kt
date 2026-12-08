@@ -13,6 +13,7 @@ import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.PlaylistRepository.NetworkState
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.TAG
@@ -83,23 +84,35 @@ class AppContainer(private val context: Context) {
 
     /**
      * Called when the app comes to the foreground. Downloads that failed while it was in the
-     * background (where the system may block its network access) are tried again.
+     * background (where the system may block its network access) are tried again, and cached tabs
+     * are cleared if the device is low on storage.
      */
     fun onAppForeground() {
-        if (backgroundWorkStarted.get()) playlists.retryMissingTabDownloads()
+        if (!backgroundWorkStarted.get()) return
+        playlists.retryMissingTabDownloads()
+        clearCachedTabsIfStorageIsLow()
     }
 
     /**
-     * Called when the system is low on memory. Forgets the content of downloaded tabs that aren't in
-     * a playlist or open; they're downloaded again when next opened. Does nothing before
-     * [startBackgroundWork], since the database may not be usable yet.
+     * Clears cached tabs when storage is low, at most once a day. VACUUM gives the space freed inside
+     * the database file back to the device; it needs some temporary space, so it can fail when
+     * storage is very low.
      */
-    fun onLowMemory() {
-        if (!backgroundWorkStarted.get()) return
+    private val tabCache by lazy {
+        TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") })
+    }
+
+    /**
+     * If the device is low on storage, forget the content of downloaded tabs that aren't in a
+     * playlist or open (see [TabCacheCleaner]). Android has no broadcast for low storage any more,
+     * so this is checked each time the app comes to the foreground.
+     */
+    private fun clearCachedTabsIfStorageIsLow() {
         appScope.launch {
+            val dir = context.filesDir
             try {
-                val cleared = tabs.clearUnusedContent()
-                Log.i(TAG, "Low on memory: cleared the content of $cleared cached tabs")
+                val cleared = tabCache.clearIfStorageIsLow(dir.usableSpace, dir.totalSpace) ?: return@launch
+                Log.i(TAG, "Low on storage (${dir.usableSpace} bytes free): cleared the content of $cleared cached tabs")
             } catch (ex: SQLiteException) {
                 Log.w(TAG, "Couldn't clear cached tabs: ${ex.message}", ex)
             }
