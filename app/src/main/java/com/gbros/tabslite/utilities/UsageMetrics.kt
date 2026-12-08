@@ -94,6 +94,22 @@ object UsageMetrics {
     }
 
     /**
+     * The user switched chords between sharps and flats
+     *
+     * @param location Where they did it (the chord sheet or the three-dot menu)
+     */
+    fun tabUseFlatsToggled(useFlats: Boolean, location: String) {
+        count(
+            "tab.use_flats.toggled",
+            null,
+            listOf(
+                SentryAttribute.booleanAttribute("use_flats", useFlats),
+                SentryAttribute.stringAttribute("location", location),
+            )
+        )
+    }
+
+    /**
      * Chord following stopped listening (paused, left the tab, or the app went to the background)
      *
      * @param seconds How long it listened

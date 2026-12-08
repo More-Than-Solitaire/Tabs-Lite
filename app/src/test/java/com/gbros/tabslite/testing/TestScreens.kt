@@ -34,6 +34,7 @@ import com.gbros.tabslite.ui.tab.TabUiState
 import com.gbros.tabslite.ui.home.HomeUiState
 import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
+import com.gbros.tabslite.ui.tab.UseFlatsToggleLocation
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModelStore
@@ -461,6 +462,11 @@ class TestTabScreen internal constructor(
      * Transpose the tab up a half step
      */
     fun transposeUp() = viewModel.onTransposeUpClick()
+
+    /**
+     * Check or uncheck "Use flats" in the three-dot menu
+     */
+    fun setUseFlats(useFlats: Boolean) = viewModel.onUseFlatsToggled(useFlats, UseFlatsToggleLocation.Menu)
 
     /**
      * Move the simplify chords slider to [level], from 0 (majors only) to 4 (every chord as written)

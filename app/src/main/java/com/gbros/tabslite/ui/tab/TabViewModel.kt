@@ -137,6 +137,17 @@ data class AutoscrollUiState(
 }
 
 /**
+ * Where on the tab screen the user switched between sharps and flats
+ */
+enum class UseFlatsToggleLocation {
+    /** The chord sheet shown when a chord is tapped */
+    ChordSheet,
+
+    /** The tab's three-dot menu */
+    Menu,
+}
+
+/**
  * How chords are shown, and the chord diagrams pinned to the top of the tab
  */
 data class TabChordsUiState(
@@ -1026,8 +1037,11 @@ class TabViewModel(
 
     /**
      * Write chords with flats if [useFlats], otherwise with sharps
+     *
+     * @param from Where the user flipped it, recorded to see which place people use
      */
-    fun onUseFlatsToggled(useFlats: Boolean) {
+    fun onUseFlatsToggled(useFlats: Boolean, from: UseFlatsToggleLocation) {
+        UsageMetrics.tabUseFlatsToggled(useFlats, from.name)
         // transposing by 0 writes the chord with the right accidental
         screen.update { it.copy(chordDetailsChord = it.chordDetailsChord?.let { chord -> Chord.transposeChord(chord, 0, useFlats) }) }
         viewModelScope.launch(ioDispatcher) { settings.setUseFlats(useFlats) }
