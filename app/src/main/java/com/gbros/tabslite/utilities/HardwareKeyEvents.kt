@@ -47,6 +47,13 @@ object HardwareKeyEvents {
  * Pre-IME events only reach views in the focus chain, and in touch mode nothing else holds view
  * focus, so this layout is focusable in touch mode. Compose takes focus from it whenever it needs
  * to (e.g. for a text field), and this layout is still its parent, so events keep flowing through.
+ *
+ * Holding focus here also keeps the search bar from opening by itself on Android 8.1 and older
+ * (#170). Those versions give focus to the first focusable view when the window opens and whenever
+ * a view clears its focus, and Compose passes focus it receives that way on to its first focusable
+ * composable, which is the search field (and focusing it expands the search bar). Because this
+ * layout is focusable in touch mode and takes focus before its children, it gets that focus and
+ * keeps it. Check on an API 26/27 emulator before changing how this layout takes focus.
  */
 class HardwareKeyInterceptingLayout(context: Context) : FrameLayout(context) {
     init {

@@ -66,7 +66,8 @@ class HomeActivity : ComponentActivity() {
         }
 
         // wrap the content so Bluetooth page turner presses can be intercepted before Android's
-        // touch mode handling swallows the first one
+        // touch mode handling swallows the first one. Its focus also stops Android 8.1 and older
+        // from focusing (and so opening) the search bar by itself; see HardwareKeyInterceptingLayout
         val rootLayout = HardwareKeyInterceptingLayout(this).apply {
             addView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
