@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.playlist
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
@@ -25,9 +26,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.ui.common.SongSelectionTopBar
+import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.serialization.Serializable
 
@@ -62,6 +66,12 @@ fun NavGraphBuilder.playlistDetailScreen(
             sharePlaylist = viewModel::share,
             stopSharing = viewModel::stopSharing,
             dismissShareError = viewModel::dismissShareError,
+            onToggleSongSelected = viewModel::toggleSongSelected,
+            onClearSongSelection = viewModel::clearSongSelection,
+            onChooseSelectionTargetPlaylist = viewModel::chooseSelectionTargetPlaylist,
+            onCreateSelectionTargetPlaylist = viewModel::createSelectionTargetPlaylist,
+            onAddSelectedSongsToPlaylist = viewModel::addSelectedSongsToPlaylist,
+            onUserMessageShown = viewModel::onUserMessageShown,
             navigateToPlus = onNavigateToPlus,
             navigateToTabByPlaylistEntryId = onNavigateToTabByPlaylistEntryId,
             navigateBack = onNavigateBack
@@ -80,6 +90,12 @@ fun PlaylistScreen(
     sharePlaylist: (onShared: (link: String) -> Unit) -> Unit,
     stopSharing: () -> Unit,
     dismissShareError: () -> Unit,
+    onToggleSongSelected: (entryId: Int) -> Unit,
+    onClearSongSelection: () -> Unit,
+    onChooseSelectionTargetPlaylist: (Playlist) -> Unit,
+    onCreateSelectionTargetPlaylist: (title: String, description: String) -> Unit,
+    onAddSelectedSongsToPlaylist: () -> Unit,
+    onUserMessageShown: () -> Unit,
     navigateToPlus: () -> Unit,
     navigateToTabByPlaylistEntryId: (Int) -> Unit,
     navigateBack: () -> Unit
@@ -95,25 +111,38 @@ fun PlaylistScreen(
     Column(
         modifier = Modifier
     ) {
-        PlaylistHeader(
-            title = state.title,
-            description = state.description,
-            titleChanged = titleChanged,
-            descriptionChanged = descriptionChanged,
-            navigateBack = navigateBack,
-            deletePlaylist = {
-                deletePlaylistConfirmationDialogShowing = true
-            },
-            sharePlaylist = {
-                focusManager.clearFocus()  // saves an edited title or description first
-                when {
-                    !state.isPlus -> navigateToPlus()
-                    shareLink != null -> shareDialogShowing = true
-                    else -> sharePlaylist { link -> sendPlaylistLink(context, link, title) }
-                }
-            },
-            isShared = shareLink != null,
-        )
+        Box {
+            PlaylistHeader(
+                title = state.title,
+                description = state.description,
+                titleChanged = titleChanged,
+                descriptionChanged = descriptionChanged,
+                navigateBack = navigateBack,
+                deletePlaylist = {
+                    deletePlaylistConfirmationDialogShowing = true
+                },
+                sharePlaylist = {
+                    focusManager.clearFocus()  // saves an edited title or description first
+                    when {
+                        !state.isPlus -> navigateToPlus()
+                        shareLink != null -> shareDialogShowing = true
+                        else -> sharePlaylist { link -> sendPlaylistLink(context, link, title) }
+                    }
+                },
+                isShared = shareLink != null,
+            )
+
+            // while songs are picked, a bar to add them to another playlist covers the title bar
+            if (state.selection.isSelecting) {
+                SongSelectionTopBar(
+                    selection = state.selection,
+                    onClear = onClearSongSelection,
+                    onChooseTarget = onChooseSelectionTargetPlaylist,
+                    onCreateTarget = onCreateSelectionTargetPlaylist,
+                    onAddToPlaylist = onAddSelectedSongsToPlaylist,
+                )
+            }
+        }
 
         if (state.isUpdatingShare) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -126,7 +155,9 @@ fun PlaylistScreen(
                 navigateToTabByPlaylistEntryId(entryId)
             },
             onReorder = entryMoved,
-            onRemove = { entryRemoved(it.entry) }
+            onRemove = { entryRemoved(it.entry) },
+            selectedEntryIds = state.selection.selectedEntryIds,
+            onToggleSelected = onToggleSongSelected,
         )
     }
 
@@ -156,7 +187,13 @@ fun PlaylistScreen(
         )
     }
 
-    BackHandler {
+    UserMessageSnackbarHost(
+        message = state.userMessage,
+        onMessageShown = onUserMessageShown,
+    )
+
+    // while songs are picked, back stops picking them (handled by the selection bar)
+    BackHandler(enabled = !state.selection.isSelecting) {
         navigateBack()
     }
 }
@@ -182,6 +219,12 @@ private fun PlaylistViewPreview() {
             sharePlaylist = {},
             stopSharing = {},
             dismissShareError = {},
+            onToggleSongSelected = {},
+            onClearSongSelection = {},
+            onChooseSelectionTargetPlaylist = {},
+            onCreateSelectionTargetPlaylist = { _, _ -> },
+            onAddSelectedSongsToPlaylist = {},
+            onUserMessageShown = {},
             navigateToPlus = {}
         )
     }
