@@ -16,3 +16,25 @@ export function initSentry(): void {
     });
   });
 }
+
+/**
+ * Report chord shapes the server has none of (`error` undefined) or that couldn't be fetched, so
+ * missing shapes can be added to the backend. Shape events are grouped into one issue per
+ * instrument and tuning, whose `chord` tag lists the missing chords. Offline failures aren't
+ * reported.
+ */
+export function reportChordFetch(chord: string, instrument: string, tuning: string, error?: unknown): void {
+  if (!dsn || import.meta.env.DEV) return;
+  if (error && (!navigator.onLine || (error as { code?: string }).code === 'unavailable')) return;
+  void import('@sentry/browser').then((Sentry) => {
+    Sentry.withScope((scope) => {
+      scope.setTags({ chord, instrument, tuning });
+      if (error) {
+        Sentry.captureException(error);
+      } else {
+        scope.setFingerprint(['chord-shapes-not-found', instrument, tuning]);
+        Sentry.captureMessage(`No chord shapes on ${instrument} in ${tuning}`, 'warning');
+      }
+    });
+  });
+}

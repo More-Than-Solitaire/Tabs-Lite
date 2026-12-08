@@ -70,6 +70,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.R
@@ -269,6 +270,7 @@ private fun TabDestination(
             onAddToPlaylist = viewModel::onAddToPlaylist,
             onCreatePlaylist = viewModel::onCreatePlaylist,
             onInstrumentSelected = viewModel::onInstrumentSelected,
+            onTuningSelected = viewModel::onTuningSelected,
             onUseFlatsToggled = viewModel::onUseFlatsToggled,
             onChordsPinnedToggled = viewModel::onChordsPinnedToggled,
             onExport = viewModel::onExport,
@@ -318,13 +320,15 @@ fun TabScreen(
     onAddToPlaylist: () -> Unit,
     onCreatePlaylist: (title: String, description: String) -> Unit,
     onInstrumentSelected: (instrument: Instrument) -> Unit,
+    onTuningSelected: (tuning: ChordTuning) -> Unit,
     onUseFlatsToggled: (useFlats: Boolean, from: UseFlatsToggleLocation) -> Unit,
     onChordsPinnedToggled: (pinChords: Boolean) -> Unit,
     onExport: (format: TabFileFormat, exportFile: Uri, contentResolver: ContentResolver) -> Unit,
     onUserMessageShown: () -> Unit,
     onRate: (stars: Int) -> Unit,
     /**
-     * Opens the account screen, for signing in to rate the tab or write a note on it
+     * Opens the account screen, for signing in to rate the tab or write a note on it, or to get
+     * Tabs Lite Pro for a Pro instrument or tuning
      */
     onSignInToRate: () -> Unit,
     onNewVersionClick: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -655,10 +659,14 @@ fun TabScreen(
             chordVariations = chordDetails.variations,
             pianoVoicings = chordDetails.pianoVoicings,
             instrument = state.chords.instrument,
+            tuning = state.chords.tuning,
+            isPlus = state.chords.isPlus,
             useFlats = state.chords.useFlats,
             loadingState = chordDetails.loadingState,
             onDismiss = onChordDetailsDismiss,
             onInstrumentSelected = onInstrumentSelected,
+            onTuningSelected = onTuningSelected,
+            onNavigateToAccount = onSignInToRate,
             onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) }
         )
     }
@@ -801,6 +809,7 @@ private fun TabViewPreview() {
             onZoom = { },
             onZoomFinished = { },
             onInstrumentSelected = { },
+            onTuningSelected = { },
             onUseFlatsToggled = { _, _ -> },
             onArtistClicked = { },
             onExport = { _, _, _ -> },

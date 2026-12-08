@@ -1159,6 +1159,24 @@ button[aria-pressed='true'] {
   border-radius: 0 1.25rem 1.25rem 0;
 }
 
+.chord-instrument-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.chord-instrument-picker select {
+  max-width: 100%;
+}
+
+.chord-instrument-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .diagram-area {
   min-height: 12rem;
   display: flex;

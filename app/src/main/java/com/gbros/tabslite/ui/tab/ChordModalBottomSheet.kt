@@ -4,7 +4,9 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,6 +32,7 @@ import com.chrynan.chords.model.FretNumber
 import com.chrynan.chords.model.StringNumber
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChordVoicing
@@ -37,17 +40,21 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.ErrorCard
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ChordModalBottomSheet(
     title: String,
     chordVariations: List<ChordVariation>,
     pianoVoicings: List<PianoChordVoicing>,
     instrument: Instrument,
+    tuning: ChordTuning?,
+    isPlus: Boolean,
     useFlats: Boolean,
     loadingState: LoadingState,
     onDismiss: () -> Unit,
     onInstrumentSelected: (Instrument) -> Unit,
+    onTuningSelected: (ChordTuning) -> Unit,
+    onNavigateToAccount: () -> Unit,
     onUseFlatsToggled: (Boolean) -> Unit
 ){
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -63,11 +70,22 @@ fun ChordModalBottomSheet(
         sheetMaxWidth = screenWidth.dp
     ) {
         Column {
-            Row (
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                InstrumentSelector(instrument, onInstrumentSelected)
+                InstrumentSelector(
+                    instrument = instrument,
+                    tuning = tuning,
+                    isPlus = isPlus,
+                    onInstrumentSelected = onInstrumentSelected,
+                    onTuningSelected = onTuningSelected,
+                    onNavigateToAccount = onNavigateToAccount,
+                )
                 UseFlatsToggle(useFlats, onUseFlatsToggled)
             }
             if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
@@ -134,7 +152,8 @@ private fun ChordModalBottomSheetPreview (showModal: Boolean) {
                 ChordMarker.Muted(StringNumber(6))
             ),
             arrayListOf(),
-            Instrument.Guitar
+            Instrument.Guitar,
+            "E A D G B E"
         ),
         ChordVariation("varid1234", "Am",
             arrayListOf(
@@ -150,7 +169,8 @@ private fun ChordModalBottomSheetPreview (showModal: Boolean) {
                 ChordMarker.Muted(StringNumber(6))
             ),
             arrayListOf(),
-            Instrument.Guitar
+            Instrument.Guitar,
+            "E A D G B E"
         ),
         ChordVariation("varid1234", "Am",
             arrayListOf(
@@ -166,7 +186,8 @@ private fun ChordModalBottomSheetPreview (showModal: Boolean) {
                 ChordMarker.Muted(StringNumber(6))
             ),
             arrayListOf(),
-            Instrument.Guitar
+            Instrument.Guitar,
+            "E A D G B E"
         )
     )
 
@@ -178,10 +199,14 @@ private fun ChordModalBottomSheetPreview (showModal: Boolean) {
                 chordVariations = chords,
                 pianoVoicings = emptyList(),
                 instrument = Instrument.Guitar,
+                tuning = ChordTuning.standard(Instrument.Guitar),
+                isPlus = false,
                 useFlats = false,
                 loadingState = LoadingState.Success,
                 onDismiss = { },
                 onInstrumentSelected = { },
+                onTuningSelected = { },
+                onNavigateToAccount = { },
                 onUseFlatsToggled = { }
             )
         }

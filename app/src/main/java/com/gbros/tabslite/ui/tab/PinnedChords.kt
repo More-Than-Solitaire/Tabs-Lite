@@ -27,20 +27,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chrynan.chords.compose.ChordWidget
-import com.chrynan.chords.model.ChordChart
 import com.chrynan.chords.model.ChordMarker
 import com.chrynan.chords.model.ChordViewData
 import com.chrynan.chords.model.FretNumber
 import com.chrynan.chords.model.StringNumber
-import com.chrynan.chords.util.maxFret
-import com.chrynan.chords.util.minFret
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.ui.theme.AppTheme
-import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Displays a pinned list of all chords used in the tab with chord diagrams
@@ -81,7 +76,6 @@ fun PinnedChords(
                 chords.forEach { chord ->
                     ChordDiagramChip(
                         chord = chord,
-                        instrument = instrument,
                         onClick = { onChordClick(chord.chordId) }
                     )
                 }
@@ -131,7 +125,6 @@ private fun PianoChordChip(
 @Composable
 private fun ChordDiagramChip(
     chord: ChordVariation,
-    instrument: Instrument,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
@@ -152,19 +145,9 @@ private fun ChordDiagramChip(
             modifier = Modifier.padding(bottom = 2.dp)
         )
         
-        val chord = chord.toChrynanChord()
-        val defaultMaxFret = 3
-        val defaultMinFret = 1
-        val endFret = max(chord.maxFret, defaultMaxFret)
-        val startFret = min(chord.minFret, max(chord.maxFret - 2, defaultMinFret))
-
-        val chartLayout = when (instrument) {
-            Instrument.Ukulele -> ChordChart.STANDARD_TUNING_UKELELE
-            Instrument.Guitar, Instrument.Piano -> ChordChart.STANDARD_TUNING_GUITAR_CHART  // piano uses PianoChordChip instead
-        }.copy(
-            fretStart = FretNumber(startFret),
-            fretEnd = FretNumber(endFret)
-        )
+        val variation = chord
+        val chord = variation.toChrynanChord()
+        val chartLayout = chordChart(variation, chord)
 
         ChordWidget(
             chord = chord,
@@ -201,7 +184,7 @@ private fun PinnedChordsPreview() {
             ChordMarker.Open(string = StringNumber(1))
         ), arrayListOf(
             ChordMarker.Muted(string = StringNumber(6))
-        ), arrayListOf(), Instrument.Guitar),
+        ), arrayListOf(), Instrument.Guitar, "E A D G B E"),
         ChordVariation("G_1", "G", arrayListOf(
             ChordMarker.Note(fret = FretNumber(3), string = StringNumber(1)),
             ChordMarker.Note(fret = FretNumber(2), string = StringNumber(5)),
@@ -210,7 +193,7 @@ private fun PinnedChordsPreview() {
             ChordMarker.Open(string = StringNumber(2)),
             ChordMarker.Open(string = StringNumber(3)),
             ChordMarker.Open(string = StringNumber(4))
-        ), arrayListOf(), arrayListOf(), Instrument.Guitar),
+        ), arrayListOf(), arrayListOf(), Instrument.Guitar, "E A D G B E"),
         ChordVariation("C_1", "C", arrayListOf(
             ChordMarker.Note(fret = FretNumber(1), string = StringNumber(2)),
             ChordMarker.Note(fret = FretNumber(2), string = StringNumber(4)),
@@ -220,7 +203,7 @@ private fun PinnedChordsPreview() {
             ChordMarker.Open(string = StringNumber(3))
         ), arrayListOf(
             ChordMarker.Muted(string = StringNumber(6))
-        ), arrayListOf(), Instrument.Guitar),
+        ), arrayListOf(), Instrument.Guitar, "E A D G B E"),
         ChordVariation(
             "F_1",
             "F",
@@ -232,7 +215,8 @@ private fun PinnedChordsPreview() {
             arrayListOf(),
             arrayListOf(),
             arrayListOf(ChordMarker.Bar(fret = FretNumber(1), startString = StringNumber(1), endString = StringNumber(6)),),
-            Instrument.Guitar
+            Instrument.Guitar,
+            "E A D G B E"
         )
     )
 

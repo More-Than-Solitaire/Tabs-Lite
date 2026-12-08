@@ -16,7 +16,7 @@ project directly from the browser. No Cloud Functions, no server of our own.
 |---|---|---|
 | Firestore `tabs` (read) | Yes | Same rules as the app: queries must filter `status` to `approved`/`pending`. Tested over REST with the existing project key. |
 | Firestore `songs` (read) | Yes | Unfiltered reads allowed. Prefix range on `song_name` works with the automatic single-field index. |
-| Firestore `chordVariations/{guitar,ukulele}/{tuning}` | Yes | Same docs the app uses for chord diagrams. |
+| Firestore `chordVariations/{guitar,ukulele,banjo,tenor banjo}/{tuning}` | Yes | Same docs the app uses for chord diagrams. |
 | UG `/api/v1/tab/suggestion` | Yes | Plain GET, returns `Access-Control-Allow-Origin: *`. |
 | UG `/tab/search`, `/tab/explore` (top tabs), `/common/hello` | **No** | They need the `x-ug-client-id` / `x-ug-api-key` headers. Custom headers trigger a CORS preflight and UG answers `OPTIONS` with 405/406. Browsers also can't set the `User-Agent` they check. |
 
@@ -36,7 +36,7 @@ Search gaps to keep in mind:
      Monospace layout with chords raised above lyrics in `[tab]` blocks.
    - Transpose up/down/reset and a sharps/flats toggle (port `Chord.transposeChord` / `useFlats`).
    - Chord diagrams on chord click. Render SVG from `chordVariations` (`frets`, `fingers`,
-     `listCapos`), guitar/ukulele selector, optional pinned-chords bar.
+     `listCapos`), instrument and tuning selector (`model/chordInstruments.ts`; tenor banjo and alternate tunings need Pro), optional pinned-chords bar.
    - Font size, autoscroll with a speed slider, light/dark theme from `prefers-color-scheme`.
    - Print stylesheet (stands in for the app's PDF export).
    - "Open in app" / Play Store banner on Android.
@@ -171,7 +171,7 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
    in `web/.env`, and preview channels deploy with
    `npx firebase-tools hosting:channel:deploy <name> --expires 7d`.
 1. Tab view with parser, transpose and chord diagrams, plus unit tests. *Done:* wrapping lyric
-   lines, transpose and sharps/flats, chord diagrams (guitar/ukulele), text size, autoscroll with
+   lines, transpose and sharps/flats, chord diagrams (guitar, ukulele, banjo, tenor banjo), text size, autoscroll with
    wake lock, print layout, per-tab settings in localStorage and the Android open-in-app banner.
 2. Song version list and search. *Done:* home page with a search box and Popular songs
    (`songs` by `total_votes`), `/search?q=` and `/song/:songId`, plus "Other versions" and artist
@@ -194,7 +194,7 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
    entry's transpose applies, like the app). Playlist page: play, reorder, remove, edit, delete;
    Favorites sorts by date/name/artist. Import/export uses the app's JSON file. Settings page:
    theme, Mono/Modern font, page-turner keys (ported from `PageTurnerKeys.kt`), flats, pinned
-   chords, default chord instrument. Piano chord voicings are ported from `PianoChord.kt` with its
+   chords, default chord instrument and tuning. Piano chord voicings are ported from `PianoChord.kt` with its
    tests.
 3b. Accounts and sync. *Done:* sign in with Google (popup) or an emailed link (`/sign-in/`,
    which also hands app-requested links to the app by intent or QR code, like `docs/sign-in.md`),

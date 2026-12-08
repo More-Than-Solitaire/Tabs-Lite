@@ -1,4 +1,4 @@
-import type { Instrument } from '../data/chords';
+import type { ChordInstrument, StringInstrument } from '../model/chordInstruments';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, type ChordCustomization } from '../model/chordSimplify';
 
 /** Settings remembered per tab, like the app does (#209). */
@@ -8,8 +8,8 @@ export interface TabSettings {
   scrollSpeed: number;
 }
 
-/** Chord diagrams: guitar and ukulele shapes come from Firestore, piano voicings are computed. */
-export type ChordInstrument = Instrument | 'piano';
+/** Chord diagrams: stringed instruments' shapes come from Firestore, piano voicings are computed. */
+export type { ChordInstrument };
 
 export type Theme = 'system' | 'light' | 'dark';
 export type FontStyle = 'mono' | 'modern';
@@ -21,6 +21,8 @@ export type SortBy = 'dateAdded' | 'songName' | 'artistName';
 export interface Preferences {
   useFlats: boolean;
   instrument: ChordInstrument;
+  /** The tuning chosen for each instrument's chord diagrams, by its notes; missing means standard. */
+  chordTunings: Partial<Record<StringInstrument, string>>;
   theme: Theme;
   fontStyle: FontStyle;
   pageTurnerMode: PageTurnerMode;
@@ -37,6 +39,7 @@ export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, fontSize: 15, s
 const DEFAULT_PREFERENCES: Preferences = {
   useFlats: false,
   instrument: 'guitar',
+  chordTunings: {},
   theme: 'system',
   fontStyle: 'mono',
   pageTurnerMode: 'autoscroll',
