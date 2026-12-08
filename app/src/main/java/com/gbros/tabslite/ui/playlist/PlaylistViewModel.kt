@@ -3,11 +3,16 @@ package com.gbros.tabslite.ui.playlist
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.sync.ShareException
+import com.gbros.tabslite.ui.common.SongSelection
+import com.gbros.tabslite.ui.common.SongSelectionUiState
+import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -48,6 +53,16 @@ data class PlaylistUiState(
      * The last sharing error to show, or null
      */
     val shareError: String? = null,
+
+    /**
+     * The songs picked to add to another playlist
+     */
+    val selection: SongSelectionUiState = SongSelectionUiState(),
+
+    /**
+     * A message to show the user (cleared once shown)
+     */
+    val userMessage: UserMessage? = null,
 )
 
 /**
@@ -63,7 +78,11 @@ class PlaylistViewModel(
 
     private val shareProgress = MutableStateFlow(ShareProgress())
 
-    val state: StateFlow<PlaylistUiState> = combine(
+    private val selection = SongSelection(playlists, viewModelScope, excludedPlaylistId = playlistId)
+
+    private val userMessage = MutableStateFlow<UserMessage?>(null)
+
+    private val playlistState = combine(
         playlists.observePlaylist(playlistId),
         playlists.observePlaylistTabs(playlistId),
         account.isPlus,
@@ -79,6 +98,10 @@ class PlaylistViewModel(
             isUpdatingShare = share.isUpdating,
             shareError = share.error,
         )
+    }
+
+    val state: StateFlow<PlaylistUiState> = combine(playlistState, selection.state, userMessage) { playlist, selection, message ->
+        playlist.copy(selection = selection, userMessage = message)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState())
 
     //#region sharing
@@ -152,6 +175,32 @@ class PlaylistViewModel(
 
     fun titleChanged(newTitle: String) {
         playlists.edit { setTitle(playlistId, newTitle) }
+    }
+
+    //#endregion
+
+    //#region adding songs to another playlist
+
+    fun toggleSongSelected(entryId: Int) = selection.toggle(entryId)
+
+    fun clearSongSelection() = selection.clear()
+
+    fun chooseSelectionTargetPlaylist(playlist: Playlist) = selection.chooseTarget(playlist)
+
+    fun createSelectionTargetPlaylist(title: String, description: String) = selection.createTarget(title, description)
+
+    /**
+     * Add the picked songs to the playlist chosen for them, in this playlist's order
+     */
+    fun addSelectedSongsToPlaylist() {
+        val state = state.value
+        val target = state.selection.targetPlaylist ?: return
+        selection.addTo(target, state.songs)
+        userMessage.value = UserMessage(R.string.message_songs_added_to_playlist, listOf(target.title))
+    }
+
+    fun onUserMessageShown() {
+        userMessage.value = null
     }
 
     //#endregion

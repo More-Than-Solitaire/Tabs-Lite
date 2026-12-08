@@ -1,0 +1,139 @@
+package com.gbros.tabslite.scenarios
+
+import com.gbros.tabslite.R
+import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.ui.common.SortBy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Picking several songs from Favorites or a playlist and adding them to a playlist together
+ */
+@RunWith(RobolectricTestRunner::class)
+class AddSongsToPlaylistTest {
+    @get:Rule
+    val app = TestApp()
+
+    private fun TestApp.favorite(songName: String) {
+        val tab = backend.addTab(songName = songName, artistName = "Artist")
+        newTabScreen(tab.tabId).tapFavorite()
+        settle()
+    }
+
+    private fun TestApp.playlistOf(title: String, vararg songs: String): Int {
+        newHome().createPlaylist(title)
+        val playlist = newHome().state.shown().playlists.single { it.title == title }
+        for (song in songs) {
+            val tab = backend.addTab(songName = song, artistName = "Artist")
+            newTabScreen(tab.tabId).addToPlaylist(playlist)
+            settle()
+        }
+        return playlist.playlistId
+    }
+
+    private fun TestApp.songsIn(playlistId: Int) = newPlaylistScreen(playlistId).state.shown().songs.map { it.tab.songName }
+
+    @Test
+    fun pickedFavoritesAreAddedToAPlaylistInTheOrderShown() = app.scenario {
+        favorite("Creep")
+        favorite("Hallelujah")
+        favorite("Wonderwall")
+        val gig = playlistOf("Gig")
+
+        val home = newHome()
+        home.sortFavorites(SortBy.Name)
+        settle()
+        home.pickSong("Wonderwall")
+        home.pickSong("Creep")
+        assertEquals(2, home.state.shown().selection.selectedEntryIds.size)
+
+        home.addPickedSongsTo(home.state.shown().playlists.single())
+        settle()
+
+        assertEquals(listOf("Creep", "Wonderwall"), songsIn(gig))
+        // picking ends, Favorites is unchanged, and the screen says where the songs went
+        val shown = home.state.shown()
+        assertFalse(shown.selection.isSelecting)
+        assertEquals(listOf("Creep", "Hallelujah", "Wonderwall"), shown.favorites.songs.map { it.tab.songName })
+        assertEquals(R.string.message_songs_added_to_playlist, shown.userMessage?.messageStringRef)
+    }
+
+    @Test
+    fun songsKeepTheirTranspositionWhenAddedFromFavorites() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        newTabScreen(wonderwall.tabId).apply {
+            tapFavorite()
+            settle()
+            transposeUp()
+        }
+        settle()
+        val gig = playlistOf("Gig")
+
+        val home = newHome()
+        home.state.shown()
+        home.pickSong("Wonderwall")
+        home.addPickedSongsTo(home.state.shown().playlists.single())
+        settle()
+
+        val entry = newPlaylistScreen(gig).state.shown().songs.single().entry
+        assertEquals(1, newPlaylistEntryScreen(entry.entryId).state.shown().transpose)
+    }
+
+    @Test
+    fun pickedSongsAreCopiedFromOnePlaylistToAnother() = app.scenario {
+        val gig = playlistOf("Gig", "Creep", "Hallelujah", "Wonderwall")
+        val practice = playlistOf("Practice", "Yesterday")
+
+        val gigScreen = newPlaylistScreen(gig)
+        gigScreen.state.shown()
+        gigScreen.pickSong(2)
+        gigScreen.pickSong(0)
+        gigScreen.pickSong(1)
+        gigScreen.pickSong(1)  // unpicked again
+
+        // a playlist isn't offered as somewhere to add its own songs
+        val selection = gigScreen.state.shown().selection
+        assertEquals(listOf("Practice"), selection.playlists.map { it.title })
+
+        gigScreen.addPickedSongsTo(selection.playlists.single())
+        settle()
+
+        assertEquals(listOf("Yesterday", "Creep", "Wonderwall"), songsIn(practice))
+        assertEquals(listOf("Creep", "Hallelujah", "Wonderwall"), songsIn(gig))
+    }
+
+    @Test
+    fun pickedSongsCanGoToANewPlaylist() = app.scenario {
+        val gig = playlistOf("Gig", "Creep", "Hallelujah")
+
+        val gigScreen = newPlaylistScreen(gig)
+        gigScreen.state.shown()
+        gigScreen.pickSong(1)
+        gigScreen.createPlaylistForPickedSongs("Encore")
+        settle()
+        assertEquals("Encore", gigScreen.state.shown().selection.targetPlaylist?.title)
+
+        gigScreen.confirmAddPickedSongs()
+        settle()
+
+        val encore = newHome().state.shown().playlists.single { it.title == "Encore" }
+        assertEquals(listOf("Hallelujah"), songsIn(encore.playlistId))
+    }
+
+    @Test
+    fun clearingThePickedSongsAddsNothing() = app.scenario {
+        val gig = playlistOf("Gig", "Creep")
+        playlistOf("Practice")
+
+        val gigScreen = newPlaylistScreen(gig)
+        gigScreen.state.shown()
+        gigScreen.pickSong(0)
+        gigScreen.clearPickedSongs()
+
+        assertFalse(gigScreen.state.shown().selection.isSelecting)
+    }
+}

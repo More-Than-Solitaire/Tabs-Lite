@@ -71,6 +71,8 @@ import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongListView
+import com.gbros.tabslite.ui.common.SongSelectionTopBar
+import androidx.compose.ui.zIndex
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.SortByDropdown
 import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
@@ -118,6 +120,11 @@ fun NavGraphBuilder.homeScreen(
             onImportPlaylists = viewModel::importPlaylists,
             onUserMessageShown = viewModel::onUserMessageShown,
             onCreatePlaylist = viewModel::createPlaylist,
+            onToggleSongSelected = viewModel::toggleSongSelected,
+            onClearSongSelection = viewModel::clearSongSelection,
+            onChooseSelectionTargetPlaylist = viewModel::chooseSelectionTargetPlaylist,
+            onCreateSelectionTargetPlaylist = viewModel::createSelectionTargetPlaylist,
+            onAddSelectedSongsToPlaylist = viewModel::addSelectedSongsToPlaylist,
             onThemeSelectionChange = viewModel::setAppTheme,
             onFontStyleSelectionChange = viewModel::setTextStyle,
             onPageTurnerModeSelectionChange = viewModel::setPageTurnerMode,
@@ -147,6 +154,11 @@ fun HomeScreen(
     onImportPlaylists: (sourceFile: Uri, contentResolver: ContentResolver) -> Unit,
     onUserMessageShown: () -> Unit,
     onCreatePlaylist: (title: String, description: String) -> Unit,
+    onToggleSongSelected: (entryId: Int) -> Unit,
+    onClearSongSelection: () -> Unit,
+    onChooseSelectionTargetPlaylist: (Playlist) -> Unit,
+    onCreateSelectionTargetPlaylist: (title: String, description: String) -> Unit,
+    onAddSelectedSongsToPlaylist: () -> Unit,
     onThemeSelectionChange: (ThemeSelection) -> Unit,
     onFontStyleSelectionChange: (FontStyle) -> Unit,
     onPageTurnerModeSelectionChange: (PageTurnerMode) -> Unit,
@@ -246,28 +258,45 @@ fun HomeScreen(
         Column(
             modifier = columnModifier
         ) {
-            TabsSearchBar(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                leadingIcon = {
-                    IconButton(onClick = { showAboutDialog = true }) {
-                        Box(modifier = Modifier) {
-                            CircularProgressIndicator(progress = { state.importProgress })
+            Box {
+                TabsSearchBar(
+                    modifier = Modifier
+                        .fillMaxWidth(),
+                    leadingIcon = {
+                        IconButton(onClick = { showAboutDialog = true }) {
+                            Box(modifier = Modifier) {
+                                CircularProgressIndicator(progress = { state.importProgress })
+                            }
+                            Icon(
+                                imageVector = ImageVector.vectorResource(id = R.drawable.ic_launcher_foreground),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Icon(
-                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_launcher_foreground),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                query = searchBarQuery,
-                suggestions = searchBarSuggestions,
-                onSearch = onNavigateToSearch,
-                onQueryChange = onTabSearchBarQueryChange,
-                onNavigateToTabById = navigateToTabByTabId,
-                onNavigateToPlaylistEntryById = navigateToPlaylistEntryById
-            )
+                    },
+                    query = searchBarQuery,
+                    suggestions = searchBarSuggestions,
+                    onSearch = onNavigateToSearch,
+                    onQueryChange = onTabSearchBarQueryChange,
+                    onNavigateToTabById = navigateToTabByTabId,
+                    onNavigateToPlaylistEntryById = navigateToPlaylistEntryById
+                )
+
+                // while songs are picked from Favorites or Popular, a bar to add them to a playlist covers the search bar
+                if (state.selection.isSelecting) {
+                    SongSelectionTopBar(
+                        selection = state.selection,
+                        onClear = onClearSongSelection,
+                        onChooseTarget = onChooseSelectionTargetPlaylist,
+                        onCreateTarget = onCreateSelectionTargetPlaylist,
+                        onAddToPlaylist = onAddSelectedSongsToPlaylist,
+                        windowInsets = WindowInsets(0),
+                        modifier = Modifier
+                            .matchParentSize()
+                            .zIndex(2f),  // the search bar draws itself above its siblings
+                    )
+                }
+            }
             PrimaryTabRow (
                 selectedTabIndex = pagerState.currentPage,
                 containerColor = Color.Unspecified
@@ -346,6 +375,8 @@ fun HomeScreen(
                     navigateToTabById = navigateToTabByTabId,
                     navigateToTabByPlaylistEntryId = navigateToPlaylistEntryById,
                     navigateByPlaylistEntryId = false,
+                    selectedEntryIds = state.selection.selectedEntryIds,
+                    onToggleSelected = onToggleSongSelected,
                 )
 
                 // Popular page
@@ -355,6 +386,8 @@ fun HomeScreen(
                     navigateToTabById = navigateToTabByTabId,
                     navigateToTabByPlaylistEntryId = navigateToPlaylistEntryById,
                     navigateByPlaylistEntryId = false,  // can't navigate by playlisty entry because the playlist entries get cleared and refreshed each time the activity starts (e.g. when device is rotated or dark mode is enabled)
+                    selectedEntryIds = state.selection.selectedEntryIds,
+                    onToggleSelected = onToggleSongSelected,
                 )
 
                 // Playlists page
@@ -454,6 +487,11 @@ private fun HomeScreenPreview() {
             onImportPlaylists = {_,_->},
             onUserMessageShown = {},
             onCreatePlaylist = {_,_->},
+            onToggleSongSelected = {},
+            onClearSongSelection = {},
+            onChooseSelectionTargetPlaylist = {},
+            onCreateSelectionTargetPlaylist = {_,_->},
+            onAddSelectedSongsToPlaylist = {},
             onThemeSelectionChange = {},
             onFontStyleSelectionChange = {},
             onPageTurnerModeSelectionChange = {},
