@@ -94,6 +94,11 @@ class TestHomeScreen internal constructor(
     fun chooseTheme(theme: ThemeSelection) = viewModel.setAppTheme(theme)
 
     /**
+     * Tap Try again on the storage full banner
+     */
+    fun tapStorageFullTryAgain() = viewModel.onStorageFullTryAgain()
+
+    /**
      * Pick how autoscroll moves in the settings menu
      */
     fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.setAutoscrollMode(mode)

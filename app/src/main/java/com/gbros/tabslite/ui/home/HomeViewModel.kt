@@ -99,7 +99,42 @@ data class HomeUiState(
      * The songs picked from Favorites or Popular to add to a playlist
      */
     val selection: SongSelectionUiState = SongSelectionUiState(),
+
+    /**
+     * Whether the device storage was full when the app started, so it runs on an in-memory copy of
+     * the saved playlists and nothing the user changes is saved
+     */
+    val storageFull: Boolean = false,
 )
+
+/**
+ * The device storage, as the home screen's storage full banner needs it
+ */
+interface StorageStatus {
+    /**
+     * Whether the app is running on an in-memory copy of the saved data because storage was full
+     */
+    val startedFull: Boolean
+
+    /**
+     * Whether storage is still too full to open the saved database
+     */
+    fun isFull(): Boolean
+
+    /**
+     * Restart the app, so it opens the saved database
+     */
+    fun restartApp()
+
+    /**
+     * Storage that was never full
+     */
+    object Available : StorageStatus {
+        override val startedFull = false
+        override fun isFull() = false
+        override fun restartApp() {}
+    }
+}
 
 /**
  * The home screen: Favorites, Popular, the user's playlists, and the settings menu
@@ -114,6 +149,7 @@ class HomeViewModel(
      * Where backup files are read and written, which blocks
      */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val storage: StorageStatus = StorageStatus.Available,
 ) : ViewModel() {
 
     private data class Progress(val importProgress: Float = 0f, val userMessage: UserMessage? = null)
@@ -162,10 +198,23 @@ class HomeViewModel(
             isPlus = isPlus,
             importProgress = if (import.importProgress > 0f) import.importProgress else progress.importProgress,
             userMessage = progress.userMessage ?: import.userMessage,
+            storageFull = storage.startedFull,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(storageFull = storage.startedFull))
 
     val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
+
+    /**
+     * Try again on the storage full banner: restart on the saved database if storage has been
+     * freed, or say it's still full
+     */
+    fun onStorageFullTryAgain() {
+        if (storage.isFull()) {
+            progress.update { it.copy(userMessage = UserMessage(R.string.message_storage_still_full, isError = true)) }
+        } else {
+            storage.restartApp()
+        }
+    }
 
     //#region settings
 

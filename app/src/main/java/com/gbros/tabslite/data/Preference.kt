@@ -113,6 +113,12 @@ data class Preference(
         const val DEVICE_ID: String = "DEVICE_ID"
 
         /**
+         * When (ms since the epoch) cached tabs were last cleared because storage was low (see
+         * [TabCacheCleaner]). Not a user setting, so it isn't in [Settings].
+         */
+        const val LAST_TAB_CACHE_CLEAR: String = "LAST_TAB_CACHE_CLEAR"
+
+        /**
          * The id of the tuning selected in the tuner (see [com.gbros.tabslite.data.tuner.TuningPresets])
          */
         const val TUNER_TUNING_ID: String = "TUNER_TUNING_ID"

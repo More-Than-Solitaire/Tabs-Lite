@@ -1,5 +1,6 @@
 package com.gbros.tabslite
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.net.ConnectivityManager
@@ -7,22 +8,27 @@ import android.net.Network
 import android.util.Log
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
+import com.gbros.tabslite.data.DATABASE_NAME
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.PlaylistRepository.NetworkState
+import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.media.MediaSessionNowPlayingSource
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -31,16 +37,38 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class AppContainer(private val context: Context) {
     /**
-     * Opened on first use, since it can't be opened when the device storage is full
+     * Whether the device storage was too full to open the saved database when the app started. The
+     * app then runs on an in-memory copy of it, saves nothing and doesn't sync playlists, until it's
+     * restarted.
      */
-    val database: AppDatabase by lazy { AppDatabase.getInstance(context) }
+    val storageFull: Boolean = isStorageFull(context)
+
+    /**
+     * The saved database, opened on first use; or, if [storageFull], an in-memory database that
+     * [startBackgroundWork] fills with a copy of the saved one
+     */
+    val database: AppDatabase by lazy {
+        if (storageFull) AppDatabase.inMemory(context) else AppDatabase.getInstance(context)
+    }
 
     private val dataAccess: DataAccess get() = database.dataAccess()
 
     /**
-     * The client ID sent to ultimate-guitar.com, saved so it stays the same between app runs
+     * Completed once the in-memory database has the saved data, if [storageFull]
      */
-    private val deviceId = DeviceId { dataAccess }
+    private val savedDataCopied = CompletableDeferred<Unit>().apply { if (!storageFull) complete(Unit) }
+
+    /**
+     * The client ID sent to ultimate-guitar.com, saved so it stays the same between app runs. Read
+     * only once the saved data is copied, so a full device keeps its ID.
+     */
+    private val deviceId = DeviceId(
+        load = {
+            savedDataCopied.await()
+            dataAccess.getPreferenceValue(Preference.DEVICE_ID)
+        },
+        save = { dataAccess.upsert(Preference(Preference.DEVICE_ID, it)) },
+    )
 
     val backend: TabsBackend = BackendConnection.apply { deviceIdSource = deviceId }
 
@@ -63,15 +91,39 @@ class AppContainer(private val context: Context) {
 
     /**
      * Start the app-wide background work: account and playlist sync, the rows every install needs,
-     * the Popular tabs, and downloading playlist tabs that haven't been downloaded yet. Opens the
-     * database, so call it once storage is known to be available. Safe to call more than once; only
-     * the first call does anything.
+     * the Popular tabs, and downloading playlist tabs that haven't been downloaded yet. Safe to call
+     * more than once; only the first call does anything.
+     *
+     * If [storageFull], the saved data is copied into the in-memory database first, Firestore keeps
+     * its cache in memory instead of on the full disk, and playlists aren't synced: sync would take
+     * the in-memory playlists, whose changes are lost, for the real ones.
      */
     fun startBackgroundWork() {
         if (!backgroundWorkStarted.compareAndSet(false, true)) return
 
+        if (!storageFull) {
+            startWork()
+            return
+        }
+
+        BackendConnection.keepCacheInMemory()  // before anything uses Firestore
+        appScope.launch {
+            try {
+                val rows = database.copySavedData(context.getDatabasePath(DATABASE_NAME))
+                Log.i(TAG, "Storage is full: copied $rows saved rows into memory")
+            } catch (ex: Exception) {
+                // the lists start empty instead
+                Log.e(TAG, "Couldn't copy the saved database into memory: ${ex.message}", ex)
+            }
+            savedDataCopied.complete(Unit)
+            // after the copy, so Popular's refresh and the default rows don't clash with it
+            withContext(Dispatchers.Main) { startWork() }
+        }
+    }
+
+    private fun startWork() {
         account.start()
-        playlists.start()
+        playlists.start(sync = !storageFull)
         watchNetwork()
 
         appScope.launch {
@@ -87,25 +139,37 @@ class AppContainer(private val context: Context) {
 
     /**
      * Called when the app comes to the foreground. Downloads that failed while it was in the
-     * background (where the system may block its network access) are tried again, and notification
-     * access is checked again, since the user may have changed it in the system settings.
+     * background (where the system may block its network access) are tried again, cached tabs
+     * are cleared if the device is low on storage, and notification access is checked again, since
+     * the user may have changed it in the system settings.
      */
     fun onAppForeground() {
-        if (backgroundWorkStarted.get()) nowPlaying.refreshAccess()
-        if (backgroundWorkStarted.get()) playlists.retryMissingTabDownloads()
+        if (!backgroundWorkStarted.get()) return
+        playlists.retryMissingTabDownloads()
+        clearCachedTabsIfStorageIsLow()
+        nowPlaying.refreshAccess()
     }
 
     /**
-     * Called when the system is low on memory. Forgets the content of downloaded tabs that aren't in
-     * a playlist or open; they're downloaded again when next opened. Does nothing before
-     * [startBackgroundWork], since the database may not be usable yet.
+     * Clears cached tabs when storage is low, at most once a day. VACUUM gives the space freed inside
+     * the database file back to the device; it needs some temporary space, so it can fail when
+     * storage is very low.
      */
-    fun onLowMemory() {
-        if (!backgroundWorkStarted.get()) return
+    private val tabCache by lazy {
+        TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") })
+    }
+
+    /**
+     * If the device is low on storage, forget the content of downloaded tabs that aren't in a
+     * playlist or open (see [TabCacheCleaner]). Android has no broadcast for low storage any more,
+     * so this is checked each time the app comes to the foreground.
+     */
+    private fun clearCachedTabsIfStorageIsLow() {
         appScope.launch {
+            val dir = context.filesDir
             try {
-                val cleared = tabs.clearUnusedContent()
-                Log.i(TAG, "Low on memory: cleared the content of $cleared cached tabs")
+                val cleared = tabCache.clearIfStorageIsLow(dir.usableSpace, dir.totalSpace) ?: return@launch
+                Log.i(TAG, "Low on storage (${dir.usableSpace} bytes free): cleared the content of $cleared cached tabs")
             } catch (ex: SQLiteException) {
                 Log.w(TAG, "Couldn't clear cached tabs: ${ex.message}", ex)
             }
@@ -142,3 +206,16 @@ class AppContainer(private val context: Context) {
  */
 val Context.appContainer: AppContainer
     get() = (applicationContext as TabsLiteApplication).container
+
+/**
+ * Below this much free space the saved database can't be opened (SQLite has to create its -wal and
+ * -shm files, and Room writes on opening), so the app runs on an in-memory copy instead
+ */
+private const val MIN_FREE_STORAGE_BYTES = 1024L * 1024L
+
+/**
+ * Whether the device storage is too full to open the saved database. Free space, not
+ * StorageManager.getAllocatableBytes: SQLite needs the space now, not after the system clears caches.
+ */
+@SuppressLint("UsableSpace")
+fun isStorageFull(context: Context): Boolean = context.filesDir.usableSpace < MIN_FREE_STORAGE_BYTES
