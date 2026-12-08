@@ -354,13 +354,15 @@ object BackendConnection : TabsBackend {
             .collection(tuning.notes)
 
         // Firestore 'in' queries support at most 30 comparison values, so query in chunks
+        val fetched = mutableSetOf<String>() // chords whose query succeeded, found or not
         val allChords = chordIds.map { it.toString() }.distinct().chunked(FIRESTORE_MAX_IN_VALUES).flatMap { chunk ->
             try {
-                chordVariationsCollection.whereIn("chord", chunk).get().await().toList()
+                chordVariationsCollection.whereIn("chord", chunk).get().await().toList().also { fetched += chunk }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 Log.w(TAG, "Failed to fetch chord variations for $chunk.", ex)
+                ChordFetchReports.queryFailed(chunk, tuning, ex)
                 emptyList()
             }
         }
@@ -369,19 +371,21 @@ object BackendConnection : TabsBackend {
 
         for (documentSnapshot in allChords) {
             try {
-                // Assuming the Firestore document can be directly deserialized into a list of ChordVariation objects.
-                // You might need a data class that matches the Firestore structure if it's more complex.
                 val chordDoc = documentSnapshot.toObject<TabRequestType.ChordInfo>()
                 resultMap[chordDoc.chord] = chordDoc.variations.map { variation -> variation.toChordVariation(chordDoc.chord, tuning) }
             } catch (ex: Exception) {
                 // Log the exception and continue to the next chord
                 Log.e(TAG, "Failed to fetch chord variation for '${documentSnapshot.id}'.", ex)
+                ChordFetchReports.unreadable(documentSnapshot.id, tuning, ex)
             }
         }
 
-        if (resultMap.isEmpty() && chordIds.isNotEmpty()) {
-            val message = "Couldn't fetch any of the requested chords: $chordIds"
-            Log.w(TAG, message)
+        // the server has no shapes for these chords in this tuning. They're fetched again next
+        // time, since nothing is stored for them.
+        val notFound = fetched.filter { it !in resultMap }
+        if (notFound.isNotEmpty()) {
+            Log.w(TAG, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes}")
+            notFound.forEach { ChordFetchReports.notFound(it, tuning) }
         }
 
         return@withContext resultMap

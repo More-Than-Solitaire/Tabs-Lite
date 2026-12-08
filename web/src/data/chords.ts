@@ -4,6 +4,7 @@ import { enharmonic } from '../model/chord';
 import type { ChordShape } from '../model/chordDiagram';
 import { FIRESTORE_IDS, standardTuning, type StringInstrument } from '../model/chordInstruments';
 import { getSavedChordShapes, saveChordShapes } from '../store/offline';
+import { reportChordFetch } from '../sentry';
 
 export type Instrument = StringInstrument;
 
@@ -34,9 +35,16 @@ export function fetchChordShapes(
     result = (async () => {
       const saved = await getSavedChordShapes(key);
       if (saved) return saved;
-      let shapes = await queryShapes(chord, instrument, tuning);
-      const other = enharmonic(chord);
-      if (!shapes.length && other) shapes = await queryShapes(other, instrument, tuning);
+      let shapes: ChordShape[];
+      try {
+        shapes = await queryShapes(chord, instrument, tuning);
+        const other = enharmonic(chord);
+        if (!shapes.length && other) shapes = await queryShapes(other, instrument, tuning);
+      } catch (error) {
+        reportChordFetch(chord, FIRESTORE_IDS[instrument], tuning, error);
+        throw error;
+      }
+      if (!shapes.length) reportChordFetch(chord, FIRESTORE_IDS[instrument], tuning);
       await saveChordShapes(key, shapes);
       return shapes;
     })();
