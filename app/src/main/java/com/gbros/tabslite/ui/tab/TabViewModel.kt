@@ -599,7 +599,8 @@ class TabViewModel(
                     Log.e(TAG, "Couldn't get the tab for tab $tabId / playlist entry $entryId")
                     if (entryId != null) LoadingState.Error(R.string.message_tab_load_from_playlist_unexpected_error) else LoadingState.Error(R.string.message_tab_load_unexpected_error, "tabId and entryId both null")
                 } else {
-                    tabs.load(id, forceDownload = forceReload)
+                    val tab = tabs.load(id, forceDownload = forceReload)
+                    refreshVersions(tab, force = forceReload)
                     LoadingState.Success
                 }
             } catch (ex: CancellationException) {
@@ -626,6 +627,23 @@ class TabViewModel(
                 LoadingState.Error(R.string.message_tab_load_unexpected_error, ex.message.toString())
             }
             screen.update { it.copy(loadingState = loadingState) }
+        }
+    }
+
+    /**
+     * Fill the version picker: store the other versions of [tab]'s song if they're missing, or if
+     * [force] (the user pulled to refresh). If that fails the picker just lists fewer versions, so
+     * it doesn't affect the tab's loading state.
+     */
+    private fun refreshVersions(tab: Tab, force: Boolean) {
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                tabs.refreshVersionsIfMissing(tab, force)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Log.i(TAG, "Couldn't fetch the versions of song ${tab.songId} for tab ${tab.tabId}", ex)
+            }
         }
     }
 
