@@ -259,19 +259,20 @@ class TestApp : TestRule {
     }
 
     /**
-     * Start writing a version of the song with [songId], starting from the content of [startingTabId] if given
+     * Start writing a version of the song with [songId], starting from the content of [startingTabId] if given,
+     * or from a file the user picked to import, which [importFile] reads
      */
-    fun newCreateTab(songId: String, startingTabId: String? = null): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account))
+    fun newCreateTab(songId: String, startingTabId: String? = null, importFile: (suspend () -> String)? = null): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
     /**
      * Start suggesting a fix to the tab with [tabId] of the song with [songId], as from the tab screen's
-     * Edit tab, Suggest a fix
+     * Edit tab, Suggest a fix (or from a file the user picked to import, which [importFile] reads)
      */
-    fun newSuggestFix(songId: String, tabId: String): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account))
+    fun newSuggestFix(songId: String, tabId: String, importFile: (suspend () -> String)? = null): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
