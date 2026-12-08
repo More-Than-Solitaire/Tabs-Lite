@@ -218,6 +218,34 @@ private fun PinnedChordsPreview() {
 
 @Preview
 @Composable
+private fun PinnedSevenStringChordsPreview() {
+    // frets string 1 (high e) first, the low B last; -1 is muted
+    val shapes = mapOf(
+        "C" to listOf(0, 1, 0, 2, 3, -1, -1),
+        "E" to listOf(0, 0, 1, 2, 2, 0, -1),
+        "G" to listOf(3, 0, 0, 0, 2, 3, -1),
+        "Bb" to listOf(1, 3, 3, 3, 1, -1, -1),
+    )
+    val chords = shapes.map { (name, frets) ->
+        ChordVariation(
+            "${name}_1",
+            name,
+            frets.withIndex().filter { it.value > 0 }.mapTo(ArrayList()) { ChordMarker.Note(fret = FretNumber(it.value), string = StringNumber(it.index + 1)) },
+            frets.withIndex().filter { it.value == 0 }.mapTo(ArrayList()) { ChordMarker.Open(string = StringNumber(it.index + 1)) },
+            frets.withIndex().filter { it.value < 0 }.mapTo(ArrayList()) { ChordMarker.Muted(string = StringNumber(it.index + 1)) },
+            arrayListOf(),
+            Instrument.SevenStringGuitar,
+            "B E A D G B E",
+        )
+    }
+
+    AppTheme {
+        PinnedChords(chords = chords, instrument = Instrument.SevenStringGuitar)
+    }
+}
+
+@Preview
+@Composable
 private fun PinnedPianoChordsPreview() {
     val pianoChords = listOf("Am", "G/B", "C", "Fmaj7").mapNotNull { PianoChord.voicings(it)?.firstOrNull() }
 

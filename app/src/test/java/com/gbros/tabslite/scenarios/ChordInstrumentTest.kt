@@ -1,7 +1,9 @@
 package com.gbros.tabslite.scenarios
 
+import com.chrynan.chords.model.StringNumber
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -18,6 +20,7 @@ class ChordInstrumentTest {
     private val dadgad = ChordTuning.find(Instrument.Guitar, "D A D G A D")!!
     private val banjo = ChordTuning.standard(Instrument.Banjo)!!
     private val tenorBanjo = ChordTuning.standard(Instrument.TenorBanjo)!!
+    private val sevenString = ChordTuning.standard(Instrument.SevenStringGuitar)!!
 
     private companion object {
         const val G_SONG = "{ch:G}Some lyrics"
@@ -44,6 +47,53 @@ class ChordInstrumentTest {
         assertEquals(banjo, chords.tuning)
         assertEquals(listOf("G D G B D"), chords.pinnedVariations.map { it.tuning })
         assertEquals(5, chords.pinnedVariations.single().openChordMarkers.size)
+    }
+
+    @Test
+    fun sevenStringGuitarShowsSevenStringShapesOnEveryTab() = app.scenario {
+        addGChords()
+        // string 1 (high e) first, so the low B is last
+        backend.addChord("G", listOf(3, 0, 0, 0, 2, 3, -1), sevenString)
+        signInWithPro("user-1")
+        newTabScreen(backend.addTab(songName = "Danny Boy", content = G_SONG).tabId)
+            .chooseInstrument(Instrument.SevenStringGuitar)
+        settle()
+
+        val otherTab = newTabScreen(backend.addTab(songName = "Scarborough Fair", content = G_SONG).tabId)
+        val chords = otherTab.state.shown().chords
+        assertEquals(Instrument.SevenStringGuitar, chords.instrument)
+        assertEquals(sevenString, chords.tuning)
+        assertEquals(listOf("B E A D G B E"), chords.pinnedVariations.map { it.tuning })
+        assertEquals(listOf(StringNumber(7)), chords.pinnedVariations.single().mutedChordMarkers.map { it.string })
+    }
+
+    @Test
+    fun guitarDoesNotDownloadSevenStringShapes() = app.scenario {
+        addGChords()
+        backend.addChord("G", listOf(3, 0, 0, 0, 2, 3, -1), sevenString)
+        signInWithPro("user-1")
+        val tab = newTabScreen(backend.addTab(songName = "Danny Boy", content = G_SONG).tabId)
+        assertEquals(listOf("E A D G B E"), tab.state.shown().chords.pinnedVariations.map { it.tuning })
+
+        // only the guitar shapes were downloaded, so offline there are no 7-string ones to show
+        backend.failure = FakeTabsBackend.Failure.Offline
+        tab.chooseInstrument(Instrument.SevenStringGuitar)
+        settle()
+        assertEquals(sevenString, tab.state.shown().chords.tuning)
+        assertEquals(emptyList<Any>(), tab.state.shown().chords.pinnedVariations)
+    }
+
+    @Test
+    fun sevenStringGuitarNeedsPro() = app.scenario {
+        addGChords()
+        backend.addChord("G", listOf(3, 0, 0, 0, 2, 3, -1), sevenString)
+        signIn("user-1")
+        val tab = newTabScreen(backend.addTab(songName = "Danny Boy", content = G_SONG).tabId)
+
+        tab.chooseInstrument(Instrument.SevenStringGuitar)
+        settle()
+        assertEquals(Instrument.Guitar, tab.state.shown().chords.instrument)
+        assertEquals(listOf("E A D G B E"), tab.state.shown().chords.pinnedVariations.map { it.tuning })
     }
 
     @Test

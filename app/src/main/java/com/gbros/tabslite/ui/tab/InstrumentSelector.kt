@@ -118,7 +118,7 @@ private fun ChordTuning.fullName(): String =
 
 @Composable
 private fun Instrument.icon(): ImageVector = when (this) {
-    Instrument.Guitar -> ImageVector.vectorResource(id = R.drawable.ic_tabslite_guitar)
+    Instrument.Guitar, Instrument.SevenStringGuitar -> ImageVector.vectorResource(id = R.drawable.ic_tabslite_guitar)
     Instrument.Ukulele -> ImageVector.vectorResource(id = R.drawable.ic_ukulele)
     Instrument.Banjo, Instrument.TenorBanjo -> Icons.Filled.MusicNote
     Instrument.Piano -> Icons.Filled.Piano
@@ -194,6 +194,14 @@ private fun InstrumentSelectorPreview() {
 private fun InstrumentSelectorBanjoPreview() {
     AppTheme {
         InstrumentSelector(Instrument.Banjo, ChordTuning.standard(Instrument.Banjo), isPlus = true, {}, {}, {})
+    }
+}
+
+@Preview
+@Composable
+private fun InstrumentSelectorSevenStringGuitarPreview() {
+    AppTheme {
+        InstrumentSelector(Instrument.SevenStringGuitar, ChordTuning.standard(Instrument.SevenStringGuitar), isPlus = true, {}, {}, {})
     }
 }
 
