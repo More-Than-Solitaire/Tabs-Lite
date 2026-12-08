@@ -60,6 +60,32 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
+ * The ultimate-guitar.com search URL for [title], optionally limited to the artist [artistId], on
+ * the 1-indexed [page], returning only [types]. The title and artist ID are URL-encoded, so a query
+ * containing `&`, `#` or `+` is sent as typed.
+ */
+internal fun ugSearchUrl(title: String, artistId: String?, page: Int, types: Set<TabType>): String {
+    require(types.isNotEmpty()) { "Search needs at least one tab type" }
+    val artistQuery = artistId?.let {
+        // search can't handle prefixed ids
+        "&artist_id=${URLEncoder.encode(it.replace("7567-", ""), "utf-8")}"
+    } ?: ""
+    val typeQuery = types.sortedBy { it.ordinal }.joinToString("") { "&type[]=${it.ugId}" }
+    return "https://api.ultimate-guitar.com/api/v1/tab/search?title=${ugEncode(title)}" +
+        "&page=$page$artistQuery$typeQuery&official[]=0"
+}
+
+/** The ultimate-guitar.com search suggestions URL for [query], URL-encoded. */
+internal fun ugSuggestionUrl(query: String): String =
+    "https://api.ultimate-guitar.com/api/v1/tab/suggestion?q=${ugEncode(query)}"
+
+/**
+ * URL-encodes [value] with spaces as `%20`: the suggestion endpoint returns nothing for a `+`.
+ * A `+` the user typed is still sent, as `%2B`.
+ */
+private fun ugEncode(value: String): String = URLEncoder.encode(value, "utf-8").replace("+", "%20")
+
+/**
  * The API interface handling all API-specific logic to get data from the server (or send to the server)
  */
 object BackendConnection : TabsBackend {
@@ -238,7 +264,7 @@ object BackendConnection : TabsBackend {
                 apiQuery = q.slice(0 until 5)
             }
 
-            val connection = URL("https://api.ultimate-guitar.com/api/v1/tab/suggestion?q=$apiQuery").openConnection() as HttpURLConnection
+            val connection = URL(ugSuggestionUrl(apiQuery)).openConnection() as HttpURLConnection
             val suggestions = connection.inputStream.use {inputStream ->
                 val jsonReader = JsonReader(inputStream.reader())
                 val searchSuggestionTypeToken = object : TypeToken<SearchSuggestionType>() {}.type
@@ -275,20 +301,7 @@ object BackendConnection : TabsBackend {
      * @return A [SearchRequestType] with the search results, or an empty [SearchRequestType] if there are no search results on that page
      */
     override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType = withContext(Dispatchers.IO) {
-        require(types.isNotEmpty()) { "Search needs at least one tab type" }
-        var artistQuery = artistId
-        if (artistQuery != null) {
-            artistQuery = artistId.replace("7567-", "") // search can't handle prefixed ids
-            artistQuery = URLEncoder.encode(artistQuery, "utf-8")
-            artistQuery = "&artist_id=$artistQuery"
-        }
-        else {
-            artistQuery = ""
-        }
-
-        val typeQuery = types.sortedBy { it.ordinal }.joinToString("") { "&type[]=${it.ugId}" }
-        val url =
-            "https://api.ultimate-guitar.com/api/v1/tab/search?title=$title&page=$page$artistQuery$typeQuery&official[]=0"
+        val url = ugSearchUrl(title, artistId, page, types)
 
         val inputStream: InputStream?
         try {
