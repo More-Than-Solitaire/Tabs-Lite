@@ -28,6 +28,12 @@ object TabMarkup {
      */
     private val TABLATURE = Regex("\\|.*-{2,}|-{2,}.*\\|")
 
+    /**
+     * Whether [line] looks like guitar tablature. Such lines are kept as they are and written in a `[tab]` block
+     * with the lines around them, which the tab screen shows in a monospace font so they stay aligned.
+     */
+    fun isTablatureLine(line: String): Boolean = TABLATURE.containsMatchIn(line)
+
     fun parse(content: String): TabDocument {
         val normalized = content.replace("\r\n", "\n").replace('\r', '\n')
         val blocks = mutableListOf<EditorBlock>()
@@ -158,7 +164,7 @@ object TabMarkup {
     private fun EditorLine.isChordsOnly(): Boolean = this is ChordLine && text.isBlank() && chords.isNotEmpty()
 
     internal fun parseLine(line: String): EditorLine {
-        if (TABLATURE.containsMatchIn(line) || hasUnclosedChordTag(line)) {
+        if (isTablatureLine(line) || hasUnclosedChordTag(line)) {
             return RawLine(line)
         }
 

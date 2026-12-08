@@ -1,0 +1,291 @@
+package com.gbros.tabslite.ui.create
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tab.TabDifficulty
+import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.editor.EditorMode
+import com.gbros.tabslite.ui.tab.capoText
+import com.gbros.tabslite.ui.theme.AppTheme
+
+/**
+ * A detail of the tab being written that opens in its own bottom sheet
+ */
+enum class TabDetail { Summary, Difficulty, Tuning, Capo, Description }
+
+@Composable
+fun TabDifficulty.label(): String = when (this) {
+    TabDifficulty.NotSet -> stringResource(id = R.string.action_set_difficulty)
+    TabDifficulty.novice -> stringResource(id = R.string.difficulty_novice)
+    TabDifficulty.intermediate -> stringResource(id = R.string.difficulty_intermediate)
+    TabDifficulty.advanced -> stringResource(id = R.string.difficulty_advanced)
+}
+
+@Composable
+fun TabTuning.label(): String = when (this) {
+    TabTuning.Standard -> stringResource(id = R.string.tuner_tuning_standard)
+    TabTuning.DropD -> stringResource(id = R.string.tuner_tuning_drop_d)
+    TabTuning.Celtic -> stringResource(id = R.string.tuning_celtic)
+    TabTuning.OpenG -> stringResource(id = R.string.tuner_tuning_open_g)
+    TabTuning.OpenD -> stringResource(id = R.string.tuner_tuning_open_d)
+    TabTuning.HalfStepDown -> stringResource(id = R.string.tuner_tuning_half_step_down)
+    TabTuning.DoubleDropD -> stringResource(id = R.string.tuning_double_drop_d)
+    TabTuning.OpenC -> stringResource(id = R.string.tuning_open_c)
+}
+
+/**
+ * The tab's details as a row of chips above the editor. Each opens its [TabDetail] sheet, and the
+ * last switches between the visual and markup editors.
+ */
+@Composable
+fun TabDetailChips(
+    isFix: Boolean,
+    difficulty: TabDifficulty,
+    tuning: TabTuning,
+    capo: Int,
+    hasDescription: Boolean,
+    hasSummary: Boolean,
+    editorMode: EditorMode,
+    onOpen: (TabDetail) -> Unit,
+    onEditorModeChange: (EditorMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+    ) {
+        if (isFix) {
+            AssistChip(
+                onClick = { onOpen(TabDetail.Summary) },
+                label = { Text(stringResource(id = if (hasSummary) R.string.label_edit_summary else R.string.action_add_edit_summary)) },
+                leadingIcon = { Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+            )
+        }
+        if (difficulty == TabDifficulty.NotSet) {
+            AssistChip(
+                onClick = { onOpen(TabDetail.Difficulty) },
+                label = { Text(difficulty.label()) },
+                leadingIcon = { Icon(Icons.Default.Warning, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    labelColor = MaterialTheme.colorScheme.onErrorContainer,
+                    leadingIconContentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+                border = null,
+            )
+        } else {
+            AssistChip(onClick = { onOpen(TabDetail.Difficulty) }, label = { Text(difficulty.label()) })
+        }
+        AssistChip(onClick = { onOpen(TabDetail.Tuning) }, label = { Text(tuning.label()) })
+        AssistChip(onClick = { onOpen(TabDetail.Capo) }, label = { Text(stringResource(id = R.string.tab_capo, capoText(capo))) })
+        AssistChip(
+            onClick = { onOpen(TabDetail.Description) },
+            label = { Text(stringResource(id = if (hasDescription) R.string.label_create_tab_version_description else R.string.action_add_description)) },
+            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+        )
+        FilterChip(
+            selected = editorMode == EditorMode.Markup,
+            onClick = { onEditorModeChange(if (editorMode == EditorMode.Markup) EditorMode.Visual else EditorMode.Markup) },
+            label = { Text(stringResource(id = R.string.label_editor_mode_markup)) },
+            leadingIcon = { Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+        )
+    }
+}
+
+/**
+ * The bottom sheet for changing one [TabDetail]
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TabDetailSheet(
+    detail: TabDetail,
+    difficulty: TabDifficulty,
+    tuning: TabTuning,
+    capo: Int,
+    versionDescription: String,
+    summary: String,
+    actions: CreateTabActions,
+    onDismiss: () -> Unit,
+) {
+    // text fields open the sheet fully, so the keyboard doesn't cover them
+    val textDetail = detail == TabDetail.Description || detail == TabDetail.Summary
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = textDetail),
+    ) {
+        Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+            when (detail) {
+                TabDetail.Difficulty -> {
+                    SheetTitle(stringResource(id = R.string.label_create_tab_difficulty), stringResource(id = R.string.hint_create_tab_difficulty))
+                    Choices(
+                        options = TabDifficulty.entries.filter { it != TabDifficulty.NotSet },
+                        selected = difficulty,
+                        label = { it.label() },
+                        onSelect = { actions.difficultyUpdated(it); onDismiss() },
+                    )
+                }
+                TabDetail.Tuning -> {
+                    SheetTitle(stringResource(id = R.string.label_create_tab_tuning), stringResource(id = R.string.hint_create_tab_tuning))
+                    Choices(
+                        options = TabTuning.entries,
+                        selected = tuning,
+                        label = { it.label() },
+                        supportingText = { it.toString() },
+                        onSelect = { actions.tuningUpdated(it); onDismiss() },
+                    )
+                }
+                TabDetail.Capo -> {
+                    SheetTitle(stringResource(id = R.string.label_create_tab_capo), stringResource(id = R.string.hint_create_tab_capo))
+                    CapoStepper(capo = capo, onCapoChange = actions::capoUpdated)
+                    TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                        Text(stringResource(id = R.string.generic_action_done))
+                    }
+                }
+                TabDetail.Description -> {
+                    SheetTitle(stringResource(id = R.string.label_create_tab_version_description), stringResource(id = R.string.hint_create_tab_version_description))
+                    OutlinedTextField(
+                        value = versionDescription,
+                        onValueChange = actions::versionDescriptionUpdated,
+                        minLines = 3,
+                        maxLines = 8,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                        Text(stringResource(id = R.string.generic_action_done))
+                    }
+                }
+                TabDetail.Summary -> {
+                    SheetTitle(stringResource(id = R.string.label_edit_summary), stringResource(id = R.string.hint_edit_summary))
+                    OutlinedTextField(
+                        value = summary,
+                        onValueChange = actions::summaryUpdated,
+                        minLines = 2,
+                        maxLines = 6,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                        Text(stringResource(id = R.string.generic_action_done))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetTitle(text: String, description: String) {
+    Text(text = text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 4.dp))
+    Text(
+        text = description,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 16.dp)
+    )
+}
+
+@Composable
+private fun <T> Choices(
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    supportingText: ((T) -> String)? = null,
+) {
+    Column(modifier = Modifier.selectableGroup()) {
+        options.forEach { option ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = option == selected, onClick = { onSelect(option) }, role = Role.RadioButton)
+                    .padding(vertical = 8.dp)
+            ) {
+                RadioButton(selected = option == selected, onClick = null)
+                Column(modifier = Modifier.padding(start = 16.dp)) {
+                    Text(label(option), style = MaterialTheme.typography.bodyLarge)
+                    if (supportingText != null) {
+                        Text(supportingText(option), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CapoStepper(capo: Int, onCapoChange: (Int) -> Unit) {
+    val range = CreateTabViewModel.CAPO_RANGE
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        FilledTonalIconButton(onClick = { onCapoChange((capo - 1).coerceIn(range)) }, enabled = capo > range.first) {
+            Icon(Icons.Default.Remove, contentDescription = stringResource(id = R.string.action_lower_capo))
+        }
+        Text(
+            text = capoText(capo),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(horizontal = 24.dp)
+        )
+        FilledTonalIconButton(onClick = { onCapoChange((capo + 1).coerceIn(range)) }, enabled = capo < range.last) {
+            Icon(Icons.Default.Add, contentDescription = stringResource(id = R.string.action_raise_capo))
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun TabDetailChipsPreview() {
+    AppTheme {
+        TabDetailChips(
+            isFix = false,
+            difficulty = TabDifficulty.NotSet,
+            tuning = TabTuning.Standard,
+            capo = 2,
+            hasDescription = false,
+            hasSummary = false,
+            editorMode = EditorMode.Visual,
+            onOpen = {},
+            onEditorModeChange = {},
+        )
+    }
+}

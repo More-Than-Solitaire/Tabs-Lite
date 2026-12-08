@@ -1,44 +1,41 @@
 package com.gbros.tabslite.ui.create
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +43,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -53,17 +51,13 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.FontStyle
-import com.gbros.tabslite.data.tab.TabDifficulty
-import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.common.InfoCard
-import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.ui.tab.TabContentBlockView
-import kotlinx.coroutines.launch
+import com.gbros.tabslite.utilities.KeepScreenOn
 import kotlinx.serialization.Serializable
 
 /**
@@ -95,6 +89,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
         CreateTabContentScreen(
             state = state,
             content = viewModel.content,
+            editor = DocumentEditorState(viewModel.editor, viewModel.editorSelection, viewModel.editorComposition, viewModel.editorFocusRequest),
             versionDescription = viewModel.versionDescription,
             summary = viewModel.summary,
             actions = viewModel,
@@ -105,11 +100,16 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+/**
+ * One screen for writing a tab: its details as chips along the top, the editor (or a preview of the
+ * tab) filling the rest, and a review sheet with anything still missing before submitting
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateTabContentScreen(
     state: CreateTabUiState,
     content: TextFieldValue,
+    editor: DocumentEditorState,
     versionDescription: String,
     summary: String,
     actions: CreateTabActions,
@@ -118,35 +118,47 @@ fun CreateTabContentScreen(
     onSignIn: () -> Unit,
 ) {
     val isFix = state.mode == CreateTabMode.SuggestFix
-    val pagerState = rememberPagerState(pageCount = { 3 })
-    val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
+    var showPreview by rememberSaveable { mutableStateOf(false) }
+    var openDetail by rememberSaveable { mutableStateOf<TabDetail?>(null) }
+    var showReview by rememberSaveable { mutableStateOf(false) }
     KeepScreenOn()
 
+    BackHandler(enabled = showPreview) { showPreview = false }
+
     // success dialog
-    var successDialogSuppressed by remember { mutableStateOf(false) }
-    if (state.submissionStatus is LoadingState.Success && !successDialogSuppressed && isFix) {
-        AlertDialog(
-            onDismissRequest = navigateBack,
-            title = { Text(stringResource(id = R.string.message_fix_submitted_title)) },
-            text = { Text(stringResource(id = R.string.message_fix_submitted_description)) },
-            confirmButton = {
-                TextButton(onClick = navigateBack) {
-                    Text(stringResource(id = R.string.generic_action_close))
+    var successDialogSuppressed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.submissionStatus) {
+        if (state.submissionStatus is LoadingState.Success) showReview = false
+    }
+    if (state.submissionStatus is LoadingState.Success && !successDialogSuppressed) {
+        if (isFix) {
+            AlertDialog(
+                onDismissRequest = navigateBack,
+                title = { Text(stringResource(id = R.string.message_fix_submitted_title)) },
+                text = { Text(stringResource(id = R.string.message_fix_submitted_description)) },
+                confirmButton = {
+                    TextButton(onClick = navigateBack) {
+                        Text(stringResource(id = R.string.generic_action_close))
+                    }
                 }
+            )
+        } else {
+            val openNewTab = {
+                successDialogSuppressed = true
+                state.createdTabId?.let(navigateToTabByTabId) ?: navigateBack()
             }
-        )
-    } else if (state.submissionStatus is LoadingState.Success && !successDialogSuppressed) {
-        AlertDialog(
-            onDismissRequest = { successDialogSuppressed = true },
-            title = { Text(stringResource(id = R.string.message_tab_creation_success_title)) },
-            text = { Text(stringResource(id = R.string.message_tab_creation_success_description)) },
-            confirmButton = {
-                TextButton(onClick = { navigateToTabByTabId(state.createdTabId ?: "") }) {
-                    Text(stringResource(id = R.string.action_navigate_to_new_tab))
+            AlertDialog(
+                onDismissRequest = openNewTab,
+                title = { Text(stringResource(id = R.string.message_tab_creation_success_title)) },
+                text = { Text(stringResource(id = R.string.message_tab_creation_success_description)) },
+                confirmButton = {
+                    TextButton(onClick = openNewTab) {
+                        Text(stringResource(id = R.string.action_navigate_to_new_tab))
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 
     // error dialog
@@ -156,7 +168,7 @@ fun CreateTabContentScreen(
         AlertDialog(
             onDismissRequest = { errorDialogSuppressed = true },
             title = { Text(stringResource(id = if (isFix) R.string.action_suggest_fix else R.string.message_tab_creation_failed_title)) },
-            text = { Text(stringResource(id = errorMessage.messageStringRef).format(errorMessage.errorDetails )) },
+            text = { Text(stringResource(id = errorMessage.messageStringRef).format(errorMessage.errorDetails)) },
             confirmButton = {
                 TextButton(onClick = { errorDialogSuppressed = true }) {
                     Text(stringResource(id = R.string.generic_action_close))
@@ -170,284 +182,174 @@ fun CreateTabContentScreen(
             .fillMaxSize()
             .imePadding()
     ) {
+        val modeTitle = stringResource(
+            id = when (state.mode) {
+                CreateTabMode.NewTab -> R.string.title_create_tab
+                CreateTabMode.NewVersion -> R.string.title_new_version
+                CreateTabMode.SuggestFix -> R.string.action_suggest_fix
+            }
+        )
         TopAppBar(
             title = {
-                val title = when (state.mode) {
-                    CreateTabMode.NewTab -> R.string.title_create_tab
-                    CreateTabMode.NewVersion -> R.string.title_new_version
-                    CreateTabMode.SuggestFix -> R.string.action_suggest_fix
+                Column {
+                    Text(text = state.songName.ifEmpty { modeTitle }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (state.songName.isNotEmpty()) {
+                        Text(
+                            text = "${state.artistName} · $modeTitle",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                Text(text = stringResource(id = title))
             },
             navigationIcon = {
                 IconButton(onClick = navigateBack) {
                     Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.generic_action_back))
                 }
+            },
+            actions = {
+                IconButton(onClick = {
+                    keyboardController?.hide()
+                    showPreview = !showPreview
+                }) {
+                    if (showPreview) {
+                        Icon(Icons.Default.Edit, contentDescription = stringResource(id = R.string.action_edit_tab_content))
+                    } else {
+                        Icon(Icons.Default.Visibility, contentDescription = stringResource(id = R.string.generic_action_preview))
+                    }
+                }
             }
         )
-        SecondaryTabRow(selectedTabIndex = pagerState.currentPage) {
-            Tab(text = { Text(stringResource(id = R.string.tab_title_create_tab_details)) },
-                selected = pagerState.currentPage == 0,
-                onClick = { scope.launch { pagerState.animateScrollToPage(0) } })
-            Tab(text = { Text(stringResource(id = R.string.tab_title_create_tab_content)) },
-                selected = pagerState.currentPage == 1,
-                onClick = { scope.launch { pagerState.animateScrollToPage(1) } })
-            Tab(text = { Text(stringResource(id = R.string.generic_action_preview)) },
-                selected = pagerState.currentPage == 2,
-                onClick = {
-                    keyboardController?.hide()
-                    scope.launch { pagerState.animateScrollToPage(2) }
-                })
+
+        if (state.hasPendingFix) {
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                InfoCard(stringResource(id = R.string.message_pending_fix))
+            }
         }
-        HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
-            when (page) {
-                0 -> { // Details page
-                    Column(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        if (!state.isSignedIn) {
-                            SignInToSubmitCard(onSignIn = onSignIn, modifier = Modifier.padding(bottom = 8.dp))
-                        }
-                        if (state.hasPendingFix) {
-                            InfoCard(stringResource(id = R.string.message_pending_fix))
-                        }
-                        if (isFix) {
-                            OutlinedTextField(
-                                value = summary,
-                                onValueChange = actions::summaryUpdated,
-                                label = { Text(stringResource(id = R.string.label_edit_summary)) },
-                                supportingText = { Text(stringResource(id = R.string.hint_edit_summary)) },
-                                singleLine = false,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
 
-                        OutlinedTextField(
-                            value = state.songName,
-                            onValueChange = {},
-                            label = { Text(stringResource(id = R.string.label_create_tab_song_name)) },
-                            enabled = false,
-                            modifier = Modifier.fillMaxWidth()
+        TabDetailChips(
+            isFix = isFix,
+            difficulty = state.difficulty,
+            tuning = state.tuning,
+            capo = state.capo,
+            hasDescription = versionDescription.isNotBlank(),
+            hasSummary = summary.isNotBlank(),
+            editorMode = state.editorMode,
+            onOpen = { keyboardController?.hide(); openDetail = it },
+            onEditorModeChange = actions::editorModeUpdated,
+        )
+        HorizontalDivider()
+
+        Box(modifier = Modifier.weight(1f)) {
+            if (showPreview) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp)
+                ) {
+                    state.preview.forEach { block ->
+                        TabContentBlockView(
+                            block = block,
+                            fontSizeSp = 14f,
+                            fontStyle = state.fontStyle,
+                            onChordClick = {}
                         )
-
-                        OutlinedTextField(
-                            value = state.artistName,
-                            onValueChange = { },
-                            label = { Text(stringResource(id = R.string.label_create_tab_artist_name)) },
-                            enabled = false,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        OutlinedTextField(
-                            value = versionDescription,
-                            onValueChange = actions::versionDescriptionUpdated,
-                            label = { Text(stringResource(id = R.string.label_create_tab_version_description)) },
-                            supportingText = { Text(stringResource(id = R.string.hint_create_tab_version_description)) },
-                            singleLine = false,
-                            minLines = 2,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        val difficultyState = state.difficulty
-                        var difficultyExpanded by remember { mutableStateOf(false) }
-                        ExposedDropdownMenuBox(
-                            expanded = difficultyExpanded,
-                            onExpandedChange = { difficultyExpanded = !difficultyExpanded },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            val fillMaxWidth = Modifier
-                                .fillMaxWidth()
-                            OutlinedTextField(
-                                modifier = fillMaxWidth.menuAnchor(ExposedDropdownMenuAnchorType.SecondaryEditable, true),
-                                value = difficultyState.name,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text(stringResource(id = R.string.label_create_tab_difficulty)) },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = difficultyExpanded) }
-                            )
-                            ExposedDropdownMenu(
-                                expanded = difficultyExpanded,
-                                onDismissRequest = { difficultyExpanded = false }
-                            ) {
-                                TabDifficulty.entries.forEach { item ->
-                                    DropdownMenuItem(
-                                        text = { Text(item.name) },
-                                        onClick = {
-                                            actions.difficultyUpdated(item)
-                                            difficultyExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        val tuningState = state.tuning
-                        var tuningExpanded by remember { mutableStateOf(false) }
-                        ExposedDropdownMenuBox(
-                            expanded = tuningExpanded,
-                            onExpandedChange = { tuningExpanded = !tuningExpanded },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            val fillMaxWidth = Modifier
-                                .fillMaxWidth()
-                            OutlinedTextField(
-                                modifier = fillMaxWidth.menuAnchor(ExposedDropdownMenuAnchorType.SecondaryEditable, true),
-                                value = tuningState.name,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text(stringResource(id = R.string.label_create_tab_tuning)) },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = tuningExpanded) }
-                            )
-                            ExposedDropdownMenu(
-                                expanded = tuningExpanded,
-                                onDismissRequest = { tuningExpanded = false }
-                            ) {
-                                TabTuning.entries.forEach { item ->
-                                    DropdownMenuItem(
-                                        text = { Text(item.name) },
-                                        onClick = {
-                                            actions.tuningUpdated(item)
-                                            tuningExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        val capo = state.capo
-                        OutlinedTextField(
-                            value = capo.toString(),
-                            onValueChange = { actions.capoUpdated(it.toIntOrNull() ?: 0) },
-                            label = { Text(stringResource(id = R.string.label_create_tab_capo)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-
-                        Button(
-                            onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(id = R.string.generic_action_next))
-                        }
                     }
                 }
-                1 -> { // Content page
-                    Column(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxSize()
-                    ) {
-                        val editorMode = state.editorMode
-                        val modes = listOf(
-                            EditorMode.Visual to R.string.label_editor_mode_visual,
-                            EditorMode.Markup to R.string.label_editor_mode_markup
-                        )
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp)) {
-                            modes.forEachIndexed { index, (mode, label) ->
-                                SegmentedButton(
-                                    selected = editorMode == mode,
-                                    onClick = { actions.editorModeUpdated(mode) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size)
-                                ) {
-                                    Text(stringResource(id = label))
-                                }
-                            }
-                        }
+            } else if (state.editorMode == EditorMode.Visual) {
+                DocumentEditor(
+                    content = editor.content,
+                    selection = editor.selection,
+                    composition = editor.composition,
+                    focusRequest = editor.focusRequest,
+                    actions = actions,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                MarkupEditor(
+                    content = content,
+                    actions = actions,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+        }
 
-                        if (editorMode == EditorMode.Visual) {
-                            VisualTabEditor(
-                                document = state.document,
-                                usedChords = state.usedChords,
-                                actions = actions,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                            )
-                        } else {
-                            val tabContent = content
-                            var chordToInsert by remember { mutableStateOf("") }
+        // the keyboard needs the room while typing; the review button comes back once it's closed
+        if (!WindowInsets.isImeVisible) {
+            Button(
+                onClick = { showReview = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(stringResource(id = R.string.action_review_and_submit))
+            }
+        }
+    }
 
-                            OutlinedTextField(
-                                value = tabContent,
-                                onValueChange = actions::contentUpdated,
-                                label = { Text(stringResource(id = R.string.label_create_tab_content)) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                            )
-                            Row(modifier = Modifier.fillMaxWidth()) {
-                                OutlinedTextField(
-                                    value = chordToInsert,
-                                    onValueChange = { chordToInsert = it },
-                                    label = { Text(stringResource(id = R.string.label_create_tab_chord)) },
-                                    modifier = Modifier.weight(1f),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
-                                )
-                                Button(onClick = {
-                                    actions.insertChord(chordToInsert)
-                                    chordToInsert = ""
-                                }) {
-                                    Text(stringResource(id = R.string.action_insert_chord))
-                                }
-                            }
-                        }
+    openDetail?.let { detail ->
+        TabDetailSheet(
+            detail = detail,
+            difficulty = state.difficulty,
+            tuning = state.tuning,
+            capo = state.capo,
+            versionDescription = versionDescription,
+            summary = summary,
+            actions = actions,
+            onDismiss = { openDetail = null },
+        )
+    }
 
-                        Button(
-                            onClick = {
-                                keyboardController?.hide()
-                                scope.launch { pagerState.animateScrollToPage(2) }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(id = R.string.generic_action_preview))
-                        }
-                    }
-                }
-                2 -> { // Preview page
-                    Column(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        val preview = state.preview
-                        preview.forEach { annotation ->
-                            TabContentBlockView (
-                                block = annotation,
-                                fontSizeSp = 14f,
-                                fontStyle = state.fontStyle,
-                                onChordClick = {}
-                            )
-                        }
+    if (showReview) {
+        ReviewTabSheet(
+            state = state,
+            versionDescription = versionDescription,
+            onFixProblem = { problem ->
+                showReview = false
+                showPreview = false
+                openDetail = problem.detail()
+            },
+            onSubmit = actions::submitTab,
+            onSignIn = { showReview = false; onSignIn() },
+            onDismiss = { showReview = false },
+        )
+    }
+}
 
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            Button(
-                                onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(stringResource(id = R.string.generic_action_back))
-                            }
-                            if (state.isSignedIn) {
-                                Button(
-                                    onClick = actions::submitTab,
-                                    modifier = Modifier.weight(1f),
-                                    enabled = state.canSubmit && (state.submissionStatus is LoadingState.NotStarted || state.submissionStatus is LoadingState.Error)
-                                ) {
-                                    Text(stringResource(id = if (isFix) R.string.action_submit_fix else R.string.action_create_tab))
-                                }
-                            } else {
-                                Button(onClick = onSignIn, modifier = Modifier.weight(1f)) {
-                                    Text(stringResource(id = R.string.action_sign_in_to_submit))
-                                }
-                            }
-                        }
-                    }
-                }
+/**
+ * Editing the tab's raw markup, with a field for inserting chords at the cursor
+ */
+@Composable
+private fun MarkupEditor(content: TextFieldValue, actions: CreateTabActions, modifier: Modifier = Modifier) {
+    var chordToInsert by remember { mutableStateOf("") }
+    Column(modifier = modifier) {
+        OutlinedTextField(
+            value = content,
+            onValueChange = actions::contentUpdated,
+            label = { Text(stringResource(id = R.string.label_create_tab_content)) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        )
+        Row(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = chordToInsert,
+                onValueChange = { chordToInsert = it },
+                label = { Text(stringResource(id = R.string.label_create_tab_chord)) },
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+            )
+            TextButton(onClick = {
+                actions.insertChord(chordToInsert)
+                chordToInsert = ""
+            }) {
+                Text(stringResource(id = R.string.action_insert_chord))
             }
         }
     }

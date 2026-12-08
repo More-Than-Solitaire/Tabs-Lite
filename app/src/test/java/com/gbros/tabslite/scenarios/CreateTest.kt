@@ -2,6 +2,7 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.create.CreateTabMode
+import com.gbros.tabslite.ui.create.SubmitProblem
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.testing.TestApp
@@ -86,6 +87,7 @@ class CreateTest {
         assertFalse(screen.state.shown().canSubmit)
 
         screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        assertEquals(listOf(SubmitProblem.NoDifficulty), screen.state.shown().problems)
         screen.difficultyUpdated(TabDifficulty.novice)
         assertTrue(screen.state.shown().canSubmit)
 
@@ -94,6 +96,24 @@ class CreateTest {
         assertEquals(LoadingState.Success, submitted.submissionStatus)
         assertEquals(2, backend.tabsOf("Wonderwall").size)
         assertEquals(listOf(submitted.createdTabId), newHome().state.shown().favorites.songs.map { it.tab.tabId })
+    }
+
+    @Test
+    fun chordsAddedInTheEditorShowAboveTheirWords() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+
+        screen.writeInEditor("[Verse]\nToday is gonna be the day", cursor = "[Verse]\n".length)
+        screen.addChordAtCursor("Em7")
+        screen.writeInEditor("[Verse]\nToday is gonna be the day\nThat they're gonna", cursor = "[Verse]\nToday is ".length)
+        screen.addChordAtCursor("G")
+        assertEquals(listOf("Em7", "G"), screen.state.shown().preview.flatMap { block -> block.content.getStringAnnotations("chord", 0, block.content.length).map { it.item } })
+
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.submitTab()
+        val content = newTabScreen(screen.state.shown().createdTabId!!).state.shown().tab?.content.orEmpty()
+        assertTrue(content, content.contains("{ch:Em7}Today is {ch:G}gonna be the day"))
     }
 
     @Test
@@ -135,7 +155,7 @@ class CreateTest {
         assertEquals(TabDifficulty.intermediate, opened.difficulty)
         assertEquals(2, opened.capo)
         assertFalse(opened.hasPendingFix)
-        assertFalse(opened.canSubmit)  // nothing changed yet
+        assertEquals(listOf(SubmitProblem.NothingChanged), opened.problems)
 
         screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
         screen.summaryUpdated("Fixed a typo")

@@ -80,6 +80,7 @@
     <string name="generic_action_clear">Clear</string>
     <string name="generic_action_preview">Preview</string>
     <string name="generic_action_continue">Continue</string>
+    <string name="generic_action_done">Done</string>
     <string name="generic_action_try_again" translation_description="Button text to retry an action that failed">Try again</string>
     <string name="error">Error</string>
     <string name="info">Info</string>
@@ -162,16 +163,19 @@
     <string name="label_create_tab_song_name" translation_description="The label for the Song Name field when creating a new tab">Song Name</string>
     <string name="label_create_tab_artist_name" translation_description="The label for the Artist Name field when creating a new tab">Artist Name</string>
     <string name="label_create_tab_version_description" translation_description="The label for the Description field when creating a new tab, where the author writes everything that isn't the song itself (background, notes on this version)">Description</string>
-    <string name="hint_create_tab_version_description" translation_description="The help text under the Description field when creating a new tab, explaining what to put there">Optional. Background on the song and notes on this version. Keep these out of the tab content.</string>
+    <string name="hint_create_tab_version_description" translation_description="The help text under the Description title when creating a new tab, explaining what to put there">Optional. Background on the song and notes on this version. Keep these out of the tab content.</string>
     <string name="action_expand_tab_description" translation_description="Accessibility label for tapping a tab's one-line description to show all of it">Show full description</string>
     <string name="action_collapse_tab_description" translation_description="Accessibility label for tapping a tab's expanded description to shrink it back to one line">Show less</string>
     <string name="label_create_tab_difficulty" translation_description="The label for the Difficulty field when creating a new tab">Difficulty</string>
     <string name="label_create_tab_tuning" translation_description="The label for the Tuning field when creating a new tab">Tuning</string>
     <string name="label_create_tab_capo" translation_description="The label for the Capo field when creating a new tab">Capo</string>
+    <string name="hint_create_tab_difficulty" translation_description="The help text under the Difficulty title when creating a new tab, explaining what to pick">How hard this version is to play, so players can find one at their level.</string>
+    <string name="hint_create_tab_tuning" translation_description="The help text under the Tuning title when creating a new tab, explaining what to pick">How the strings are tuned for this version, from the lowest string to the highest.</string>
+    <string name="hint_create_tab_capo" translation_description="The help text under the Capo title when creating a new tab, explaining what to pick">The fret the capo goes on. Write the chord shapes you play with the capo on.</string>
     <string name="title_create_tab" translation_description="The title of the create-tab page">Create new tab</string>
     <string name="title_new_version" translation_description="The title of the create-tab page when it was opened with Add a new version from another tab of the song">New version</string>
     <string name="label_edit_summary" translation_description="The label of the field, when suggesting a fix to a tab, where the user says what they changed">What did you change?</string>
-    <string name="hint_edit_summary" translation_description="The help text under the What did you change? field when suggesting a fix to a tab">Optional. Helps moderators review your fix.</string>
+    <string name="hint_edit_summary" translation_description="The help text under the What did you change? title when suggesting a fix to a tab">Optional. Helps moderators review your fix.</string>
     <string name="action_submit_fix" translation_description="The button that submits the user's suggested fix to a tab for review">Submit fix</string>
     <string name="message_pending_fix" translation_description="Shown when suggesting a fix to a tab the user already suggested a fix to that moderators haven't reviewed yet">You already suggested a fix to this tab, and it\'s waiting for review. It\'s filled in below; submitting again replaces it.</string>
     <string name="message_fix_submitted_title" translation_description="Title of the dialog shown after the user submitted a suggested fix to a tab">Fix submitted</string>
@@ -180,18 +184,35 @@
     <string name="message_sign_in_to_submit" translation_description="Shown to signed out users on the screens for adding songs and tabs. Accounts are free.">Sign in to add songs and tabs or suggest fixes. Accounts are free, and your name isn\'t shown with what you submit.</string>
     <string name="action_sign_in" translation_description="Button that opens the account screen so the user can sign in">Sign in</string>
     <string name="action_sign_in_to_submit" translation_description="Replaces the submit button on the create-tab page while the user is signed out; opens the account screen">Sign in to submit</string>
-    <string name="tab_title_create_tab_details" translation_description="The name of the page tab on the create-tab page where the user enters the tab's details (difficulty, tuning, capo, etc.)">Details</string>
-    <string name="tab_title_create_tab_content" translation_description="The name of the page tab on the create-tab page where the user enters the tab's lyrics and chords">Content</string>
+    <string name="difficulty_novice" translation_description="A tab's difficulty level, shown in the create-tab editor">Novice</string>
+    <string name="difficulty_intermediate" translation_description="A tab's difficulty level, shown in the create-tab editor">Intermediate</string>
+    <string name="difficulty_advanced" translation_description="A tab's difficulty level, shown in the create-tab editor">Advanced</string>
+    <string name="action_set_difficulty" translation_description="Button in the create-tab editor, shown while the tab has no difficulty yet, that opens the difficulty choices">Set difficulty</string>
+    <string name="tuning_celtic" translation_description="Name of a guitar tuning (D A D G A D). Usually left untranslated.">Celtic</string>
+    <string name="tuning_double_drop_d" translation_description="Name of a guitar tuning where both E strings are lowered to D. Usually left untranslated.">Double drop D</string>
+    <string name="tuning_open_c" translation_description="Name of an open tuning that plays a C chord. Usually left untranslated.">Open C</string>
+    <string name="action_lower_capo" translation_description="Accessibility label for the button in the create-tab editor that moves the capo down one fret">Lower capo</string>
+    <string name="action_raise_capo" translation_description="Accessibility label for the button in the create-tab editor that moves the capo up one fret">Raise capo</string>
+    <string name="action_add_description" translation_description="Button in the create-tab editor, shown while the tab has no description yet, that opens the Description field">Add description</string>
+    <string name="action_add_edit_summary" translation_description="Button in the editor for suggesting a fix to a tab, shown while the user hasn't said what they changed, that opens that field">Describe your fix</string>
+    <string name="action_review_and_submit" translation_description="Button at the bottom of the create-tab editor that opens a summary of the tab, with what's still missing, before submitting it">Review and submit</string>
+    <string name="action_edit_tab_content" translation_description="Accessibility label for the button in the create-tab editor that goes back from the preview to editing">Edit</string>
+    <string name="title_review_tab" translation_description="Title of the sheet shown before submitting a new tab or a fix, listing the tab's details and anything still missing">Ready to submit?</string>
+    <string name="message_review_ready" translation_description="Shown on the review sheet before submitting a tab when nothing is missing">Everything\'s filled in.</string>
+    <string name="problem_song_not_loaded" translation_description="Shown on the review sheet before submitting a tab when the song's name and artist couldn't be loaded">The song\'s details haven\'t loaded. Check your connection.</string>
+    <string name="problem_no_content" translation_description="Shown on the review sheet before submitting a tab while the tab is empty">Write the tab\'s chords and lyrics</string>
+    <string name="problem_no_difficulty" translation_description="Shown on the review sheet before submitting a tab while no difficulty is chosen">Choose a difficulty</string>
+    <string name="problem_capo_out_of_range" translation_description="Shown on the review sheet before submitting a tab when the capo fret is too high">The capo must be between fret 0 and 30</string>
+    <string name="problem_description_too_long" translation_description="Shown on the review sheet before submitting a tab when the description is too long">Shorten the description</string>
+    <string name="problem_summary_too_long" translation_description="Shown on the review sheet before suggesting a fix when the What did you change? text is too long">Shorten what you changed</string>
+    <string name="problem_nothing_changed" translation_description="Shown on the review sheet before suggesting a fix to a tab while the user hasn't changed anything">Change something in the tab to suggest a fix</string>
+    <string name="action_fix_problem" translation_description="Button next to something missing on the review sheet before submitting a tab, that opens the place to fill it in">Fix</string>
     <string name="label_editor_mode_visual" translation_description="Option on the create-tab Content page to edit the tab visually, with chords shown above the lyrics">Visual</string>
     <string name="label_editor_mode_markup" translation_description="Option on the create-tab Content page to edit the tab's raw text, including chord markup like {ch:Am}">Markup</string>
     <string name="message_visual_editor_hint" translation_description="Hint shown above the visual tab editor explaining how to add chords">Tap above a word to add a chord. Tap a chord to change, move, or delete it.</string>
     <string name="hint_visual_editor_line" translation_description="Placeholder shown in an empty line of the visual tab editor">Type lyrics or text</string>
-    <string name="action_add_line" translation_description="Button in the visual tab editor that adds a new empty line at the end of the tab">Line</string>
     <string name="action_add_section" translation_description="Button in the visual tab editor that adds a section header such as Verse or Chorus">Section</string>
     <string name="action_add_tablature" translation_description="Button in the visual tab editor that adds a block of empty guitar tablature staff lines">Tablature</string>
-    <string name="action_insert_line_below" translation_description="Menu item in the visual tab editor that inserts an empty line below the current line">Insert line below</string>
-    <string name="action_join_with_previous_line" translation_description="Menu item in the visual tab editor that joins the current line onto the end of the line above it">Join with line above</string>
-    <string name="action_delete_line" translation_description="Menu item in the visual tab editor that deletes the current line">Delete line</string>
     <string name="action_change_chord" translation_description="Menu item in the visual tab editor that changes the name of a chord">Change chord</string>
     <string name="action_move_chord_left" translation_description="Menu item in the visual tab editor that moves a chord one character to the left">Move left</string>
     <string name="action_move_chord_right" translation_description="Menu item in the visual tab editor that moves a chord one character to the right">Move right</string>

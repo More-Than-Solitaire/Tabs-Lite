@@ -2,6 +2,7 @@ package com.gbros.tabslite.ui.create
 
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
@@ -21,24 +22,12 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
-import com.gbros.tabslite.data.tab.editor.ChordLine
+import com.gbros.tabslite.data.tab.editor.DocPosition
+import com.gbros.tabslite.data.tab.editor.DocSelection
+import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.data.tab.editor.EditorMode
-import com.gbros.tabslite.data.tab.editor.LineAddress
-import com.gbros.tabslite.data.tab.editor.TabDocument
 import com.gbros.tabslite.data.tab.editor.TabMarkup
-import com.gbros.tabslite.data.tab.editor.addChord
-import com.gbros.tabslite.data.tab.editor.appendBlock
-import com.gbros.tabslite.data.tab.editor.appendEmptyLine
-import com.gbros.tabslite.data.tab.editor.deleteLine
-import com.gbros.tabslite.data.tab.editor.editLineText
-import com.gbros.tabslite.data.tab.editor.emptyTablatureBlock
-import com.gbros.tabslite.data.tab.editor.insertLineAfter
-import com.gbros.tabslite.data.tab.editor.insertSectionAfter
-import com.gbros.tabslite.data.tab.editor.mergeWithPrevious
-import com.gbros.tabslite.data.tab.editor.moveChord
-import com.gbros.tabslite.data.tab.editor.removeChord
-import com.gbros.tabslite.data.tab.editor.renameChord
-import com.gbros.tabslite.data.tab.editor.splitLine
+import com.gbros.tabslite.data.tab.editor.emptyTablatureStaff
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.data.tab.TabContent
 import kotlinx.coroutines.CancellationException
@@ -66,6 +55,22 @@ enum class CreateTabMode {
 }
 
 /**
+ * Something that stops the tab from being submitted, which the review sheet lists
+ */
+enum class SubmitProblem {
+    /** The song's name and artist haven't loaded, or the song wasn't found */
+    SongNotLoaded,
+    NoContent,
+    NoDifficulty,
+    CapoOutOfRange,
+    DescriptionTooLong,
+    SummaryTooLong,
+
+    /** Suggesting a fix, but nothing differs from the tab */
+    NothingChanged,
+}
+
+/**
  * What the create tab screen shows, apart from the text the user is typing (the content in the text
  * editor, the version description and the summary of a fix), which [CreateTabViewModel] keeps as
  * Compose state
@@ -84,16 +89,6 @@ data class CreateTabUiState(
     val editorMode: EditorMode = EditorMode.Visual,
 
     /**
-     * The structured content edited by the visual editor
-     */
-    val document: TabDocument = TabDocument.empty(),
-
-    /**
-     * Chord names already used in this tab, offered first in the chord picker
-     */
-    val usedChords: List<String> = emptyList(),
-
-    /**
      * The content as the Preview page shows it
      */
     val preview: List<TabContentBlock> = emptyList(),
@@ -108,9 +103,9 @@ data class CreateTabUiState(
     val createdTabId: String? = null,
 
     /**
-     * Whether everything needed to submit has been filled in (and, for a fix, something was changed)
+     * What still has to be done before the tab can be submitted, in the order the review sheet lists it
      */
-    val canSubmit: Boolean = false,
+    val problems: List<SubmitProblem> = listOf(SubmitProblem.SongNotLoaded, SubmitProblem.NoContent, SubmitProblem.NoDifficulty),
 
     /**
      * Whether someone is signed in. Tabs and fixes can only be submitted while signed in.
@@ -122,12 +117,17 @@ data class CreateTabUiState(
      * filled in instead of the tab
      */
     val hasPendingFix: Boolean = false,
-)
+) {
+    /**
+     * Whether everything needed to submit has been filled in (and, for a fix, something was changed)
+     */
+    val canSubmit: Boolean get() = problems.isEmpty()
+}
 
 /**
  * What the user can do on the create tab screen
  */
-interface CreateTabActions : IVisualTabEditorActions {
+interface CreateTabActions : IDocumentEditorActions {
     fun difficultyUpdated(difficulty: TabDifficulty)
     fun capoUpdated(capo: Int)
     fun contentUpdated(content: TextFieldValue)
@@ -185,7 +185,6 @@ class CreateTabViewModel(
         val tuning: TabTuning = TabTuning.Standard,
         val capo: Int = 0,
         val editorMode: EditorMode = EditorMode.Visual,
-        val document: TabDocument = TabDocument.empty(),
         val submissionStatus: LoadingState = LoadingState.NotStarted,
         val createdTabId: String? = null,
         val original: Original? = null,
@@ -200,6 +199,32 @@ class CreateTabViewModel(
      * flow, so the text editor always shows what was just typed.
      */
     var content: TextFieldValue by mutableStateOf(TextFieldValue(""))
+        private set
+
+    /**
+     * The content as the visual editor shows it, kept in step with [content]
+     */
+    var editor: EditorContent by mutableStateOf(EditorContent.fromMarkup(""))
+        private set
+
+    /**
+     * Where the cursor is in the visual editor, or null before it has been placed
+     */
+    var editorSelection: DocSelection? by mutableStateOf(null)
+        private set
+
+    /**
+     * The text the keyboard is still composing in the section with the cursor, kept so autocorrect and
+     * suggestions work across edits
+     */
+    var editorComposition: TextRange? by mutableStateOf(null)
+        private set
+
+    /**
+     * Goes up each time the editor moves the cursor itself (to a new heading, or into tablature), so the screen
+     * moves the focus there
+     */
+    var editorFocusRequest: Int by mutableIntStateOf(0)
         private set
 
     var versionDescription: String by mutableStateOf("")
@@ -228,10 +253,16 @@ class CreateTabViewModel(
         settings.observe { it.fontStyle },
         account.signedInUid,
     ) { form, texts, preview, fontStyle, uid ->
-        val filledIn = texts.content.isNotEmpty() && form.songName.isNotEmpty() && form.artistName.isNotEmpty() &&
-            form.difficulty != TabDifficulty.NotSet && texts.versionDescription.length <= MAX_DESCRIPTION_LENGTH &&
-            form.capo in CAPO_RANGE && texts.summaryLength <= MAX_SUMMARY_LENGTH
         val changed = form.original == null || form.original != Original(texts.content, texts.versionDescription, form.difficulty, form.tuning, form.capo)
+        val problems = buildList {
+            if (form.songName.isEmpty() || form.artistName.isEmpty()) add(SubmitProblem.SongNotLoaded)
+            if (texts.content.isBlank()) add(SubmitProblem.NoContent)
+            if (form.difficulty == TabDifficulty.NotSet) add(SubmitProblem.NoDifficulty)
+            if (form.capo !in CAPO_RANGE) add(SubmitProblem.CapoOutOfRange)
+            if (texts.versionDescription.length > MAX_DESCRIPTION_LENGTH) add(SubmitProblem.DescriptionTooLong)
+            if (texts.summaryLength > MAX_SUMMARY_LENGTH) add(SubmitProblem.SummaryTooLong)
+            if (mode == CreateTabMode.SuggestFix && !changed) add(SubmitProblem.NothingChanged)
+        }
         CreateTabUiState(
             mode = mode,
             songName = form.songName,
@@ -240,13 +271,11 @@ class CreateTabViewModel(
             tuning = form.tuning,
             capo = form.capo,
             editorMode = form.editorMode,
-            document = form.document,
-            usedChords = form.document.usedChords,
             preview = preview,
             fontStyle = fontStyle,
             submissionStatus = form.submissionStatus,
             createdTabId = form.createdTabId,
-            canSubmit = filledIn && (mode != CreateTabMode.SuggestFix || changed),
+            problems = problems,
             isSignedIn = uid != null,
             hasPendingFix = form.hasPendingFix,
         )
@@ -284,48 +313,85 @@ class CreateTabViewModel(
         contentUpdated(TextFieldValue(newText, selection = TextRange(selection.start + textToInsert.length)))
     }
 
-    override fun editorModeUpdated(mode: EditorMode) = form.update { current ->
-        if (mode == EditorMode.Visual && current.editorMode != EditorMode.Visual) {
-            current.copy(editorMode = mode, document = TabMarkup.parse(content.text))
-        } else {
-            current.copy(editorMode = mode)
+    override fun editorModeUpdated(mode: EditorMode) {
+        if (mode == EditorMode.Visual && form.value.editorMode != EditorMode.Visual) startEditing(content.text)
+        form.update { it.copy(editorMode = mode) }
+    }
+
+    override fun sectionTextChanged(sectionIndex: Int, value: TextFieldValue) {
+        val section = editor.sections.getOrNull(sectionIndex) ?: return
+        val textChanged = value.text != editor.textOf(section)
+        if (textChanged) editor = editor.editSection(sectionIndex, value.text)
+        // the edited section's lines start where they did, so the field's selection maps onto them directly
+        val start = EditorContent.positionIn(value.text, section.start, value.selection.min)
+        editorSelection = DocSelection(start, EditorContent.positionIn(value.text, section.start, value.selection.max))
+        editorComposition = value.composition
+        if (textChanged) {
+            writeEditorContent()
+            // typing a line of tablature moves it into a staff of its own; the cursor goes with it
+            if (editor.sectionIndexOf(start) != sectionIndex) {
+                editorComposition = null
+                editorFocusRequest++
+            }
         }
     }
 
-    override fun addChord(address: LineAddress, offset: Int, name: String) = editDocument { it.addChord(address, offset, name) }
+    override fun addChord(line: Int, column: Int, name: String) = editEditor { it.addChord(line, column, name) }
 
-    override fun renameChord(address: LineAddress, chordIndex: Int, name: String) = editDocument { it.renameChord(address, chordIndex, name) }
+    override fun addChordAtCursor(name: String) {
+        val cursor = cursorOrEnd()
+        editEditor { it.addChord(cursor.line, cursor.column, name) }
+    }
 
-    override fun moveChord(address: LineAddress, chordIndex: Int, delta: Int) = editDocument { it.moveChord(address, chordIndex, delta) }
+    override fun renameChord(line: Int, chordIndex: Int, name: String) = editEditor { it.renameChord(line, chordIndex, name) }
 
-    override fun removeChord(address: LineAddress, chordIndex: Int) = editDocument { it.removeChord(address, chordIndex) }
+    override fun moveChord(line: Int, chordIndex: Int, delta: Int) = editEditor { it.moveChord(line, chordIndex, delta) }
 
-    override fun lineTextUpdated(address: LineAddress, text: String) = editDocument { it.editLineText(address, text) }
+    override fun removeChord(line: Int, chordIndex: Int) = editEditor { it.removeChord(line, chordIndex) }
 
-    override fun splitLine(address: LineAddress, offset: Int) = editDocument { it.splitLine(address, offset) }
+    override fun insertSectionHeader(name: String) {
+        val (newContent, cursor) = editor.insertSectionHeader(cursorOrEnd().line, name)
+        moveCursorAfterEdit(newContent, cursor)
+    }
 
-    override fun mergeLineWithPrevious(address: LineAddress) = editDocument { it.mergeWithPrevious(address) }
+    override fun insertTablature() {
+        val (newContent, cursor) = editor.insertStaff(cursorOrEnd().line, emptyTablatureStaff())
+        moveCursorAfterEdit(newContent, cursor)
+    }
 
-    override fun insertLineAfter(address: LineAddress) = editDocument { it.insertLineAfter(address, ChordLine("")) }
+    /** The cursor in the visual editor, or the end of the content if it hasn't been placed */
+    private fun cursorOrEnd(): DocPosition = editorSelection?.start ?: editor.lines.lastIndex.coerceAtLeast(0).let { line ->
+        DocPosition(line, editor.lines.getOrNull(line)?.line?.text?.length ?: 0)
+    }
 
-    override fun deleteLine(address: LineAddress) = editDocument { it.deleteLine(address) }
+    private fun moveCursorAfterEdit(newContent: EditorContent, cursor: DocPosition) {
+        editor = newContent
+        editorSelection = DocSelection(cursor)
+        editorComposition = null
+        editorFocusRequest++
+        writeEditorContent()
+    }
 
-    override fun insertSectionAfter(address: LineAddress, sectionName: String) = editDocument { it.insertSectionAfter(address, sectionName) }
+    private fun editEditor(edit: (EditorContent) -> EditorContent) {
+        editor = edit(editor)
+        writeEditorContent()
+    }
 
-    override fun appendLine() = editDocument { it.appendEmptyLine() }
+    /** Show [markup] in the visual editor */
+    private fun startEditing(markup: String) {
+        editor = EditorContent.fromMarkup(markup)
+        editorSelection = null
+        editorComposition = null
+    }
 
-    override fun appendTablature() = editDocument { it.appendBlock(emptyTablatureBlock()) }
-
-    private fun editDocument(edit: (TabDocument) -> TabDocument) {
-        val newDocument = edit(form.value.document)
-        form.update { it.copy(document = newDocument) }
-        contentUpdated(TextFieldValue(TabMarkup.serialize(newDocument)))
+    private fun writeEditorContent() {
+        contentUpdated(TextFieldValue(TabMarkup.serialize(editor.toDocument())))
     }
 
     override fun submitTab() {
         val current = form.value
         val problem = when {
-            content.text.isEmpty() -> "Content is empty"
+            content.text.isBlank() -> "Content is empty"
             current.songName.isEmpty() -> "Song name is empty"
             current.artistName.isEmpty() -> "Artist name is empty"
             current.difficulty == TabDifficulty.NotSet -> "Difficulty is not set"
@@ -414,9 +480,9 @@ class CreateTabViewModel(
         contentUpdated(TextFieldValue(start.content))
         versionDescriptionUpdated(start.versionDescription)
         summaryUpdated(pendingFix?.summary.orEmpty())
+        startEditing(start.content)
         form.update {
             it.copy(
-                document = TabMarkup.parse(start.content),
                 difficulty = start.difficulty,
                 tuning = start.tuning,
                 capo = start.capo,
@@ -446,7 +512,8 @@ class CreateTabViewModel(
                     val startingTab = tabs.load(startingContentTabId)
                     contentUpdated(TextFieldValue(startingTab.content))
                     versionDescriptionUpdated(startingTab.versionDescription)
-                    form.update { it.copy(document = TabMarkup.parse(startingTab.content), capo = startingTab.capo, tuning = TabTuning.fromString(startingTab.tuning)) }
+                    startEditing(startingTab.content)
+                    form.update { it.copy(capo = startingTab.capo, tuning = TabTuning.fromString(startingTab.tuning)) }
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
@@ -468,7 +535,7 @@ class CreateTabViewModel(
             }
             if (songDetails == null) {
                 Log.e(TAG, "Couldn't find song $selectedSongId for tab creation")
-                form.update { it.copy(songName = "Error: $selectedSongId not found.", artistName = "") }
+                form.update { it.copy(songName = "", artistName = "") }
             } else {
                 form.update { it.copy(songName = songDetails.song_name, artistName = songDetails.artist_name) }
             }
@@ -478,6 +545,6 @@ class CreateTabViewModel(
     companion object {
         private const val MAX_DESCRIPTION_LENGTH = 10000
         private const val MAX_SUMMARY_LENGTH = 500
-        private val CAPO_RANGE = 0..30
+        val CAPO_RANGE = 0..30
     }
 }
