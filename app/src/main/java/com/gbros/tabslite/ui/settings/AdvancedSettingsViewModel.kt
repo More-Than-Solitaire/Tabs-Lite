@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.NowPlayingRepository
+import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +27,12 @@ data class AdvancedSettingsUiState(
      * Always false without Tabs Lite Pro.
      */
     val autoscrollHideSystemBars: Boolean = false,
+
+    /**
+     * What a Bluetooth page turner or foot pedal press does on the tab screen. Page turners are a
+     * Tabs Lite Pro feature.
+     */
+    val pageTurnerMode: PageTurnerMode = Settings().pageTurnerMode,
 
     /**
      * Whether the signed in account has Tabs Lite Pro, which the Pro settings need
@@ -56,6 +63,7 @@ class AdvancedSettingsViewModel(
         AdvancedSettingsUiState(
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity,
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars && isPlus,
+            pageTurnerMode = settings.pageTurnerMode,
             isPlus = isPlus,
             suggestNowPlaying = settings.suggestNowPlaying && isPlus && nowPlayingAccess,
             nowPlayingAccess = nowPlayingAccess,
@@ -72,6 +80,13 @@ class AdvancedSettingsViewModel(
     fun setAutoscrollHideSystemBars(hide: Boolean) {
         if (!account.isPlus.value) return
         viewModelScope.launch { settings.setAutoscrollHideSystemBars(hide) }
+    }
+
+    /**
+     * Set what a page turner / foot pedal press does on the tab screen
+     */
+    fun setPageTurnerMode(mode: PageTurnerMode) {
+        viewModelScope.launch { settings.setPageTurnerMode(mode) }
     }
 
     /**

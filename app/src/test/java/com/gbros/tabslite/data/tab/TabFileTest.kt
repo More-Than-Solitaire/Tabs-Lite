@@ -201,7 +201,7 @@ class TabFileTest {
 
     @Test
     fun appMarkupIsImportedAsItIs() {
-        assertEquals("[tab]{ch:G}Hi[/tab]", TabFile.read("﻿[tab]{ch:G}Hi[/tab]\r\n").content)
+        assertEquals("[tab]{ch:G}Hi[/tab]", TabFile.read(Char(0xFEFF) + "[tab]{ch:G}Hi[/tab]\r\n").content)
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -215,6 +215,19 @@ class TabFileTest {
             val written = TabFile.write(format, sample, "Song", "Artist", 1)
             assertFalse("$format export should import", TabFile.read(written).content.isBlank())
         }
+    }
+
+    @Test
+    fun chordProTitleAndArtistMakeTheSongSearch() {
+        assertEquals("Even If Someone", TabFile.songSearch(TabFile.write(TabFileFormat.ChordPro, sample, "Even If", "Someone", 0)))
+        assertEquals("Wonderwall Oasis", TabFile.songSearch(Char(0xFEFF) + "{t: Wonderwall}\r\n{artist:Oasis}\r\n[Em]Today"))
+        assertEquals("Wonderwall", TabFile.songSearch("{title: Wonderwall}\n[Em]Today"))
+    }
+
+    @Test
+    fun fileWithoutATitleHasNoSongSearch() {
+        assertNull(TabFile.songSearch("{artist: Oasis}\n[Em]Today"))
+        assertNull(TabFile.songSearch(TabFile.write(TabFileFormat.UltimateGuitar, sample, "Even If", "Someone", 0)))
     }
 
     //#endregion

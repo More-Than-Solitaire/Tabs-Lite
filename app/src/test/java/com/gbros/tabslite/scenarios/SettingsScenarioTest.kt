@@ -26,7 +26,7 @@ class SettingsScenarioTest {
         assertEquals(PlaylistsSortBy.Name, home.state.shown().playlistsSortBy)
         assertEquals(ThemeSelection.System, home.state.shown().appTheme)
         assertEquals(FontStyle.Modern, home.state.shown().fontStyle)
-        assertEquals(PageTurnerMode.Autoscroll, home.state.shown().pageTurnerMode)
+        assertEquals(PageTurnerMode.Autoscroll, newAdvancedSettings().state.shown().pageTurnerMode)
 
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         assertEquals(Instrument.Guitar, tab.state.shown().chords.instrument)
@@ -66,6 +66,20 @@ class SettingsScenarioTest {
 
         assertEquals(0f, advanced.state.shown().autoscrollButtonOpacity)
         assertEquals(0f, tab.state.shown().autoscroll.buttonOpacity)
+    }
+
+    @Test
+    fun thePageTurnerModeChosenInAdvancedSettingsAppliesToTabs() = app.scenario {
+        signInWithPro("pro-user")
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        val advanced = newAdvancedSettings()
+        assertEquals(PageTurnerMode.Autoscroll, tab.state.shown().pageTurnerMode)
+
+        advanced.setPageTurnerMode(PageTurnerMode.LineDown)
+        settle()
+
+        assertEquals(PageTurnerMode.LineDown, advanced.state.shown().pageTurnerMode)
+        assertEquals(PageTurnerMode.LineDown, tab.state.shown().pageTurnerMode)
     }
 
     @Test

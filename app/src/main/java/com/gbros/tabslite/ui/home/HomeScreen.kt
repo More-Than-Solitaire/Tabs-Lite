@@ -66,7 +66,6 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.AutoscrollMode
-import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
@@ -101,7 +100,7 @@ fun NavGraphBuilder.homeScreen(
     onNavigateToTab: (String) -> Unit,
     onNavigateToPlaylist: (Int) -> Unit,
     onNavigateToPlaylistEntry: (Int) -> Unit,
-    onNavigateToCreateTab: () -> Unit,
+    onNavigateToCreateTab: (importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToTuner: () -> Unit,
     onNavigateToAdvancedSettings: () -> Unit
@@ -141,7 +140,6 @@ fun NavGraphBuilder.homeScreen(
             onAddSelectedSongsToPlaylist = viewModel::addSelectedSongsToPlaylist,
             onThemeSelectionChange = viewModel::setAppTheme,
             onFontStyleSelectionChange = viewModel::setTextStyle,
-            onPageTurnerModeSelectionChange = viewModel::setPageTurnerMode,
             onAutoscrollModeSelectionChange = viewModel::setAutoscrollMode,
             navigateToPlaylistById = onNavigateToPlaylist,
             navigateToTabByTabId = onNavigateToTab,
@@ -178,12 +176,11 @@ fun HomeScreen(
     onAddSelectedSongsToPlaylist: () -> Unit,
     onThemeSelectionChange: (ThemeSelection) -> Unit,
     onFontStyleSelectionChange: (FontStyle) -> Unit,
-    onPageTurnerModeSelectionChange: (PageTurnerMode) -> Unit,
     onAutoscrollModeSelectionChange: (AutoscrollMode) -> Unit,
     navigateToTabByTabId: (id: String) -> Unit,
     navigateToPlaylistById: (id: Int) -> Unit,
     navigateToPlaylistEntryById: (id: Int) -> Unit,
-    onNavigateToCreateTab: () -> Unit,
+    onNavigateToCreateTab: (importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToTuner: () -> Unit,
     onNavigateToAdvancedSettings: () -> Unit
@@ -218,14 +215,28 @@ fun HomeScreen(
         } // else: user cancelled the action
     }
 
+    // handle importing a tab file: the user picks its song next, then the file fills in the editor.
+    // ChordPro files rarely have a MIME type the picker knows, so any file can be picked.
+    val importTabPickerLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocument()) { fileToImport ->
+        if (fileToImport != null) {
+            onNavigateToCreateTab(fileToImport.toString())
+        } // else: user cancelled the action
+    }
+
     if (showAboutDialog) {
         AboutDialog(
             selectedTheme = state.appTheme,
             selectedFontStyle = state.fontStyle,
-            selectedPageTurnerMode = state.pageTurnerMode,
             selectedAutoscrollMode = state.autoscrollMode,
-            isPlus = state.isPlus,
             onDismissRequest = { showAboutDialog = false },
+            onCreateTabClicked = {
+                showAboutDialog = false
+                onNavigateToCreateTab(null)
+            },
+            onImportTabClicked = {
+                showAboutDialog = false
+                importTabPickerLauncher.launch(arrayOf("*/*"))
+            },
             onNavigateToAccount = {
                 showAboutDialog = false
                 onNavigateToAccount()
@@ -248,13 +259,11 @@ fun HomeScreen(
                 importPlaylistsPickerLauncher.launch("application/json")
             },
             onSwitchThemeMode = onThemeSelectionChange,
-            onNavigateToCreateTab = onNavigateToCreateTab,
             onNavigateToTuner = {
                 showAboutDialog = false
                 onNavigateToTuner()
             },
             onSwitchFontStyle = onFontStyleSelectionChange,
-            onSwitchPageTurnerMode = onPageTurnerModeSelectionChange,
             onSwitchAutoscrollMode = onAutoscrollModeSelectionChange,
             onNavigateToAdvancedSettings = {
                 showAboutDialog = false
@@ -522,7 +531,6 @@ private fun HomeScreenPreview() {
             onAddSelectedSongsToPlaylist = {},
             onThemeSelectionChange = {},
             onFontStyleSelectionChange = {},
-            onPageTurnerModeSelectionChange = {},
             onAutoscrollModeSelectionChange = {},
             navigateToTabByTabId = {},
             navigateToPlaylistById = {},

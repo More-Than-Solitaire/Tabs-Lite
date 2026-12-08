@@ -54,18 +54,20 @@ import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
 
 /**
- * Adding a song that doesn't exist yet, starting with the name the user searched for
+ * Adding a song that doesn't exist yet, starting with the name the user searched for. [importUri] is
+ * a tab file being imported, passed on to the editor once the song is added.
  */
 @Serializable
-data class CreateSongRoute(val songName: String = "")
+data class CreateSongRoute(val songName: String = "", val importUri: String? = null)
 
-fun NavController.navigateToCreateSong(title: String = "") {
-    navigate(CreateSongRoute(title))
+fun NavController.navigateToCreateSong(title: String = "", importUri: String? = null) {
+    navigate(CreateSongRoute(title, importUri))
 }
 
-fun NavGraphBuilder.createSongScreen(onNavigateBack: () -> Unit, navigateToCreateTabContent: (String) -> Unit, onNavigateToAccount: () -> Unit) {
+fun NavGraphBuilder.createSongScreen(onNavigateBack: () -> Unit, navigateToCreateTabContent: (songId: String, importUri: String?) -> Unit, onNavigateToAccount: () -> Unit) {
     composable<CreateSongRoute> { navBackStackEntry ->
-        val title = navBackStackEntry.toRoute<CreateSongRoute>().songName
+        val route = navBackStackEntry.toRoute<CreateSongRoute>()
+        val title = route.songName
         val app = LocalContext.current.appContainer
         val viewModel = viewModel { CreateSongViewModel(title, app.tabs, app.account) }
         val state by viewModel.state.collectAsStateWithLifecycle()
@@ -79,7 +81,7 @@ fun NavGraphBuilder.createSongScreen(onNavigateBack: () -> Unit, navigateToCreat
             onGenreChange = viewModel::songGenreUpdated,
             onCreateSong = viewModel::createSong,
             navigateBack = onNavigateBack,
-            navigateToCreateTabContent = navigateToCreateTabContent,
+            navigateToCreateTabContent = { songId -> navigateToCreateTabContent(songId, route.importUri) },
             onSignIn = onNavigateToAccount,
         )
     }

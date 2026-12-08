@@ -6,6 +6,12 @@
     <string name="app_about" translation_description="A one-line credit shown in small text at the bottom of the About dialog. Keep it short." tools:ignore="TypographyOther">Free and open source, from More Than Solitaire, Inc, a 501(c)(3) nonprofit.</string>
     <string name="app_action_export_playlists" translation_description="The button text to export playlists">Export favorites and playlists</string>
     <string name="app_action_import_playlists" translation_description="The button text to export playlists">Import favorites and playlists</string>
+    <string name="menu_description_import_playlists" translation_description="Small text under Import favorites and playlists in the main menu, saying which file to pick">From a Tabs Lite backup file</string>
+    <string name="menu_action_create_tab" translation_description="Button at the top of the main menu that starts writing a new tab">Create tab</string>
+    <string name="menu_action_import_tab" translation_description="Button at the top of the main menu that picks a tab file to start a new tab from">Import tab</string>
+    <string name="menu_description_import_tab" translation_description="Small text under the Create tab and Import tab buttons in the main menu, saying what files Import tab reads. ChordPro and Ultimate Guitar are names; don't translate them.">Import reads ChordPro and Ultimate Guitar files</string>
+    <string name="menu_section_backup" translation_description="Heading in the main menu above the options to import and export favorites and playlists">Backup</string>
+    <string name="menu_section_settings" translation_description="Heading in the main menu above the app settings (theme, font, autoscroll)">Settings</string>
     <string name="app_action_leave_review" translation_description="The button text to leave a review">Leave review</string>
     <string name="app_action_donate" translation_description="The button text to donate to TabsLite">Donate</string>
     <string name="app_action_search" translation_description="The placeholder text for the search bar">Search TabsLite</string>
@@ -24,6 +30,7 @@
     <string name="font_style_selection_modern" translation_description="Title of the font style option that means use a modern font.">Modern</string>
     <string name="font_style_selection_title" translation_description="Label shown next to the font style selection dropdown">Font style</string>
     <string name="page_turner_selection_title" translation_description="Label shown next to the dropdown that chooses what a Bluetooth page turner or foot pedal press does while viewing a tab">Page turner / pedal</string>
+    <string name="page_turner_setting_description" translation_description="Explains the Page turner / pedal setting in Advanced settings">What pressing a Bluetooth page turner or foot pedal does while a tab is open.</string>
     <string name="page_turner_selection_off" translation_description="Page turner option: ignore page turner and foot pedal presses">Off</string>
     <string name="page_turner_selection_autoscroll" translation_description="Page turner option: pressing forward starts or pauses autoscroll. This is the default option.">Autoscroll</string>
     <string name="page_turner_selection_page" translation_description="Page turner option: pressing forward scrolls down one screen, pressing back scrolls up one screen">Page down</string>
@@ -193,6 +200,8 @@
     <string name="hint_create_tab_tuning" translation_description="The help text under the Tuning title when creating a new tab, explaining what to pick">How the strings are tuned for this version, from the lowest string to the highest.</string>
     <string name="hint_create_tab_capo" translation_description="The help text under the Capo title when creating a new tab, explaining what to pick">The fret the capo goes on. Write the chord shapes you play with the capo on.</string>
     <string name="title_create_tab" translation_description="The title of the create-tab page">Create new tab</string>
+    <string name="title_import_tab" translation_description="The title of the first create-tab page, where the user picks the song for a tab file they chose to import">Import tab</string>
+    <string name="message_import_choose_song" translation_description="Shown on the first page of importing a tab file, above the song search, after the user picked the file">Which song is this tab for? Search for it, or add it if it isn\'t on Tabs Lite yet. The file\'s content fills in the editor next.</string>
     <string name="title_new_version" translation_description="The title of the create-tab page when it was opened with Add a new version from another tab of the song">New version</string>
     <string name="label_edit_summary" translation_description="The label of the field, when suggesting a fix to a tab, where the user says what they changed">What did you change?</string>
     <string name="hint_edit_summary" translation_description="The help text under the What did you change? title when suggesting a fix to a tab">Optional. Helps moderators review your fix.</string>

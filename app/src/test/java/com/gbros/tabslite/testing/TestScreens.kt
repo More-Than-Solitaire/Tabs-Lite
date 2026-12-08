@@ -1,6 +1,7 @@
 package com.gbros.tabslite.testing
 
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.ChordTuning
@@ -330,6 +331,11 @@ class TestAdvancedSettingsScreen internal constructor(
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 
     fun setAutoscrollHideSystemBars(hide: Boolean) = viewModel.setAutoscrollHideSystemBars(hide)
+
+    /**
+     * Choose what a page turner or foot pedal press does (the real screen only offers it with Pro)
+     */
+    fun setPageTurnerMode(mode: PageTurnerMode) = viewModel.setPageTurnerMode(mode)
 
     /**
      * Turn on or off suggesting the song that's playing. Doesn't give notification access: the

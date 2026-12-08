@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.create
 
+import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -37,6 +40,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tab.TabFile
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.Serializable
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -45,25 +52,43 @@ import com.gbros.tabslite.ui.search.TabsSearchBar
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 
 /**
- * The first step of writing a new tab: picking its song
+ * The first step of writing a new tab: picking its song. [importUri] is a tab file the user picked to
+ * import, which fills in the editor once the song is picked.
  */
 @Serializable
-data object CreateTabRoute
+data class CreateTabRoute(val importUri: String? = null)
 
-fun NavController.navigateToCreateTab() {
-    navigate(CreateTabRoute)
+fun NavController.navigateToCreateTab(importUri: String? = null) {
+    navigate(CreateTabRoute(importUri))
 }
 
 fun NavGraphBuilder.createTabScreen(
     onNavigateBack: () -> Unit,
-    onNavigateToSongSelection: (query: String) -> Unit,
+    onNavigateToSongSelection: (query: String, importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
 ) {
-    composable<CreateTabRoute> {
-        val app = LocalContext.current.appContainer
+    composable<CreateTabRoute> { navBackStackEntry ->
+        val importUri = navBackStackEntry.toRoute<CreateTabRoute>().importUri
+        val context = LocalContext.current
+        val app = context.appContainer
         val scope = rememberCoroutineScope()
         val viewModel = remember { TabSearchBarViewModel(tabs = app.tabs, nowPlaying = app.nowPlaying, scope = scope) }
         val signedInUid by app.account.signedInUid.collectAsStateWithLifecycle()
+
+        // start the search with the song an imported ChordPro file names
+        LaunchedEffect(importUri) {
+            if (importUri == null || viewModel.query.isNotEmpty()) return@LaunchedEffect
+            val songSearch = try {
+                TabFile.songSearch(readImportedFile(context.applicationContext.contentResolver, importUri))
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                // the editor reports a file it can't read, once the song is picked
+                Log.w(TAG, "Couldn't read the song from an imported file", ex)
+                null
+            }
+            if (songSearch != null && viewModel.query.isEmpty()) viewModel.onQueryChange(songSearch)
+        }
 
         CreateTabScreen(
             navigateBack = onNavigateBack,
@@ -72,12 +97,15 @@ fun NavGraphBuilder.createTabScreen(
             onQueryChange = viewModel::onQueryChange,
             onTurnOnNowPlaying = viewModel::onTurnOnNowPlaying,
             onDismissNowPlayingBanner = viewModel::onDismissNowPlayingBanner,
-            onNavigateToSongSelection = onNavigateToSongSelection,
+            onNavigateToSongSelection = { query -> onNavigateToSongSelection(query, importUri) },
+            isImporting = importUri != null,
             isSignedIn = signedInUid != null,
             onSignIn = onNavigateToAccount,
         )
     }
 }
+
+private const val TAG = "CreateTabScreen"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,13 +117,14 @@ fun CreateTabScreen(
     onTurnOnNowPlaying: () -> Unit,
     onDismissNowPlayingBanner: () -> Unit,
     onNavigateToSongSelection: (query: String) -> Unit,
+    isImporting: Boolean = false,
     isSignedIn: Boolean = true,
     onSignIn: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Create New Tab") },
+                title = { Text(stringResource(if (isImporting) R.string.title_import_tab else R.string.title_create_tab)) },
                 navigationIcon = {
                     IconButton(onClick = navigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -126,7 +155,11 @@ fun CreateTabScreen(
                 isActive = true
             ) {
                 // Content for Step 1
-                Text("Note: to start with pre-filled tab content for an existing song, navigate to that song and select Edit from the options menu.")
+                if (isImporting) {
+                    Text(stringResource(R.string.message_import_choose_song))
+                } else {
+                    Text("Note: to start with pre-filled tab content for an existing song, navigate to that song and select Edit from the options menu.")
+                }
                 Spacer(Modifier.height(16.dp))
                 TabsSearchBar(
                     leadingIcon = {},

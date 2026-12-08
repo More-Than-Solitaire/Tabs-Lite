@@ -200,6 +200,24 @@ object TabFile {
         return imported.copy(content = imported.content.trim('\n'))
     }
 
+    /**
+     * The song a tab file names, as a search for it: a ChordPro file's title, followed by its artist if it has one.
+     * Null if the file doesn't name its song, as other formats don't.
+     */
+    fun songSearch(text: String): String? {
+        var title: String? = null
+        var artist: String? = null
+        normalize(text).removePrefix(Char(0xFEFF).toString()).lineSequence().forEach { line ->
+            val directive = CHORDPRO_DIRECTIVE.matchEntire(line.trimEnd()) ?: return@forEach
+            val value = directive.groupValues[2].trim().ifEmpty { return@forEach }
+            when (directive.groupValues[1].lowercase()) {
+                "title", "t" -> if (title == null) title = value
+                "artist" -> if (artist == null) artist = value
+            }
+        }
+        return title?.let { listOfNotNull(it, artist).joinToString(" ") }
+    }
+
     private fun isChordPro(text: String): Boolean = text.lineSequence().any { line ->
         CHORDPRO_DIRECTIVE.matches(line) ||
             (SECTION_HEADER.find(line) == null && CHORDPRO_CHORD.findAll(line).any { ChordSimplifier.parse(it.groupValues[1]) != null })
