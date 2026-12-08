@@ -107,6 +107,12 @@ data class Preference(
         const val SYNC_ACCOUNT_UID: String = "SYNC_ACCOUNT_UID"
 
         /**
+         * The client ID this install sends to ultimate-guitar.com (see [DeviceId]). Not a user
+         * setting, so it isn't in [Settings].
+         */
+        const val DEVICE_ID: String = "DEVICE_ID"
+
+        /**
          * The id of the tuning selected in the tuner (see [com.gbros.tabslite.data.tuner.TuningPresets])
          */
         const val TUNER_TUNING_ID: String = "TUNER_TUNING_ID"
