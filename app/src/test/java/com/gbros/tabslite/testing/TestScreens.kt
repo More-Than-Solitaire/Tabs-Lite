@@ -223,6 +223,18 @@ class TestSearchBar internal constructor(private val searchBar: TabSearchBarView
      * Type [text] into the search bar, replacing what's there
      */
     fun type(text: String) = searchBar.onQueryChange(text)
+
+    /**
+     * Tap Turn on in the banner offering to suggest the song that's playing (and Continue in the
+     * dialog asking for notification access, if it shows). Doesn't give notification access: the
+     * real app sends the user to the system settings for that ([TestApp.grantNotificationAccess]).
+     */
+    fun tapTurnOnNowPlaying() = searchBar.onTurnOnNowPlaying()
+
+    /**
+     * Close the banner offering to suggest the song that's playing
+     */
+    fun dismissNowPlayingBanner() = searchBar.onDismissNowPlayingBanner()
 }
 
 /**

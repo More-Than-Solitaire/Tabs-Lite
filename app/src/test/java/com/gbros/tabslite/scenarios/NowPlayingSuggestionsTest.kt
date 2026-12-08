@@ -66,21 +66,67 @@ class NowPlayingSuggestionsTest {
     }
 
     @Test
-    fun nothingIsSuggestedWithoutNotificationAccess() = app.scenario {
+    fun itsOnlyOnWithNotificationAccess() = app.scenario {
         signInWithPro("pro-user")
         musicApp.play("Wonderwall", "Oasis")
         val settings = newAdvancedSettings()
-        settings.setSuggestNowPlaying(true)
 
-        assertTrue(settings.state.shown().suggestNowPlaying)
+        // turned on, but the user came back from the system settings without giving access
+        settings.setSuggestNowPlaying(true)
+        assertFalse(settings.state.shown().suggestNowPlaying)
         assertFalse(settings.state.shown().nowPlayingAccess)
         assertEquals(emptyList<String>(), newHome().searchBar.suggestions.shown().nowPlaying)
 
         grantNotificationAccess()
-        assertTrue(settings.state.shown().nowPlayingAccess)
+        assertTrue(settings.state.shown().suggestNowPlaying)
+        assertEquals(3, newHome().searchBar.suggestions.shown().nowPlaying.size)
 
         revokeNotificationAccess()
+        assertFalse(settings.state.shown().suggestNowPlaying)
         assertEquals(emptyList<String>(), newHome().searchBar.suggestions.shown().nowPlaying)
+    }
+
+    @Test
+    fun proUsersAreOfferedItInTheSearchBar() = app.scenario {
+        signInWithPro("pro-user")
+        musicApp.play("Wonderwall", "Oasis")
+        val searchBar = newHome().searchBar
+        val offer = searchBar.suggestions.shown()
+        assertTrue(offer.offerNowPlaying)
+        assertTrue(offer.nowPlayingNeedsAccess)
+
+        searchBar.tapTurnOnNowPlaying()
+        grantNotificationAccess()
+
+        assertFalse(searchBar.suggestions.shown().offerNowPlaying)
+        assertEquals(listOf("Wonderwall Oasis", "Wonderwall", "Oasis"), searchBar.suggestions.shown().nowPlaying)
+    }
+
+    @Test
+    fun theOfferStaysUntilItWorks() = app.scenario {
+        signInWithPro("pro-user")
+        val searchBar = newHome().searchBar
+
+        // turned on from the banner, but notification access wasn't given
+        searchBar.tapTurnOnNowPlaying()
+        assertTrue(searchBar.suggestions.shown().offerNowPlaying)
+    }
+
+    @Test
+    fun closingTheOfferHidesItForGood() = app.scenario {
+        signInWithPro("pro-user")
+        newHome().searchBar.dismissNowPlayingBanner()
+        settle()
+
+        assertFalse(newHome().searchBar.suggestions.shown().offerNowPlaying)
+        assertFalse(newSearch("Creep").searchBar.suggestions.shown().offerNowPlaying)
+    }
+
+    @Test
+    fun freeUsersArentOfferedIt() = app.scenario {
+        signIn("free-user")
+
+        assertFalse(newHome().searchBar.suggestions.shown().offerNowPlaying)
     }
 
     @Test

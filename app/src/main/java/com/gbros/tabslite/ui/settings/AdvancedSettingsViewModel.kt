@@ -34,7 +34,7 @@ data class AdvancedSettingsUiState(
 
     /**
      * Whether the search bar suggests the song another app is playing. Always false without Tabs
-     * Lite Pro.
+     * Lite Pro or notification access, so it's only shown as on while it actually works.
      */
     val suggestNowPlaying: Boolean = false,
 
@@ -57,7 +57,7 @@ class AdvancedSettingsViewModel(
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity,
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars && isPlus,
             isPlus = isPlus,
-            suggestNowPlaying = settings.suggestNowPlaying && isPlus,
+            suggestNowPlaying = settings.suggestNowPlaying && isPlus && nowPlayingAccess,
             nowPlayingAccess = nowPlayingAccess,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState())

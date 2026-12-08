@@ -56,4 +56,17 @@ class NowPlayingRepository(
         refreshAccess()
         settings.setSuggestNowPlaying(enabled)
     }
+
+    /**
+     * Whether the search bar shows a banner offering this feature: to Tabs Lite Pro users who
+     * haven't got it working yet (it's off, or has no notification access), until they close it
+     */
+    val offerBanner: Flow<Boolean> = combine(settings.settings, hasAccess, account.isPlus) { settings, access, isPlus ->
+        isPlus && !settings.nowPlayingBannerDismissed && !(settings.suggestNowPlaying && access)
+    }.distinctUntilChanged()
+
+    /**
+     * Never show the banner again
+     */
+    suspend fun dismissBanner() = settings.setNowPlayingBannerDismissed(true)
 }

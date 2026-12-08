@@ -80,6 +80,12 @@ data class Settings(
      * access, which the user grants in the system settings.
      */
     val suggestNowPlaying: Boolean = false,
+
+    /**
+     * Whether the user has closed the search bar's banner offering [suggestNowPlaying], so it's
+     * never shown again
+     */
+    val nowPlayingBannerDismissed: Boolean = false,
 ) {
     /**
      * The chords to show with these settings, or null for every chord as written
@@ -120,6 +126,8 @@ data class Settings(
                 chordSimplifyCustom = values[Preference.CHORD_SIMPLIFY_CUSTOM]?.toBooleanStrictOrNull() ?: defaults.chordSimplifyCustom,
                 chordCustomization = parseChordCustomization(values[Preference.CHORD_SIMPLIFY_CUSTOMIZATION]),
                 suggestNowPlaying = values[Preference.SEARCH_SUGGEST_NOW_PLAYING]?.toBooleanStrictOrNull() ?: defaults.suggestNowPlaying,
+                nowPlayingBannerDismissed = values[Preference.NOW_PLAYING_BANNER_DISMISSED]?.toBooleanStrictOrNull()
+                    ?: defaults.nowPlayingBannerDismissed,
             )
         }
 
@@ -206,6 +214,7 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setChordCustomization(customization: ChordCustomization) =
         save(Preference.CHORD_SIMPLIFY_CUSTOMIZATION, Json.encodeToString(customization))
     suspend fun setSuggestNowPlaying(enabled: Boolean) = save(Preference.SEARCH_SUGGEST_NOW_PLAYING, enabled.toString())
+    suspend fun setNowPlayingBannerDismissed(dismissed: Boolean) = save(Preference.NOW_PLAYING_BANNER_DISMISSED, dismissed.toString())
 
     private suspend fun save(name: String, value: String) = dataAccess.upsert(Preference(name, value))
 }
