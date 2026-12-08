@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
+import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.PlaylistRepository.NetworkState
 import com.gbros.tabslite.data.SettingsRepository
@@ -34,7 +35,12 @@ class AppContainer(private val context: Context) {
 
     private val dataAccess: DataAccess get() = database.dataAccess()
 
-    val backend: TabsBackend = BackendConnection
+    /**
+     * The client ID sent to ultimate-guitar.com, saved so it stays the same between app runs
+     */
+    private val deviceId = DeviceId { dataAccess }
+
+    val backend: TabsBackend = BackendConnection.apply { deviceIdSource = deviceId }
 
     /**
      * For work that should outlive any one screen
