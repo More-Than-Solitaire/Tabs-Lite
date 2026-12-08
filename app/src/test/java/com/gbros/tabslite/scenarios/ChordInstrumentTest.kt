@@ -1,0 +1,89 @@
+package com.gbros.tabslite.scenarios
+
+import com.gbros.tabslite.data.chord.ChordTuning
+import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.testing.TestApp
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class ChordInstrumentTest {
+    @get:Rule
+    val app = TestApp()
+
+    private val guitar = ChordTuning.standard(Instrument.Guitar)!!
+    private val dadgad = ChordTuning.find(Instrument.Guitar, "D A D G A D")!!
+    private val banjo = ChordTuning.standard(Instrument.Banjo)!!
+    private val tenorBanjo = ChordTuning.standard(Instrument.TenorBanjo)!!
+
+    private companion object {
+        const val G_SONG = "{ch:G}Some lyrics"
+    }
+
+    private fun TestApp.addGChords() {
+        backend.addChord("G", listOf(3, 0, 0, 0, 2, 3), guitar)
+        backend.addChord("G", listOf(0, 0, 0, 0, 5, 5), dadgad)
+        backend.addChord("G", listOf(0, 0, 0, 0, 0), banjo)
+        backend.addChord("G", listOf(2, 0, 0, 0), tenorBanjo)
+    }
+
+    @Test
+    fun banjoShowsFiveStringShapes() = app.scenario {
+        addGChords()
+        val tab = newTabScreen(backend.addTab(songName = "Foggy Mountain Breakdown", content = G_SONG).tabId)
+        assertEquals(guitar, tab.state.shown().chords.tuning)
+
+        tab.chooseInstrument(Instrument.Banjo)
+        settle()
+
+        val chords = tab.state.shown().chords
+        assertEquals(Instrument.Banjo, chords.instrument)
+        assertEquals(banjo, chords.tuning)
+        assertEquals(listOf("G D G B D"), chords.pinnedVariations.map { it.tuning })
+        assertEquals(5, chords.pinnedVariations.single().openChordMarkers.size)
+    }
+
+    @Test
+    fun proInstrumentsAndTuningsNeedPro() = app.scenario {
+        addGChords()
+        signIn("user-1")
+        val tab = newTabScreen(backend.addTab(songName = "Danny Boy", content = G_SONG).tabId)
+
+        // the chord sheet sends someone without Pro to the account screen instead, but a choice
+        // saved while they had Pro falls back to the free ones
+        tab.chooseTuning(dadgad)
+        settle()
+        assertEquals(guitar, tab.state.shown().chords.tuning)
+        assertEquals(listOf("E A D G B E"), tab.state.shown().chords.pinnedVariations.map { it.tuning })
+
+        tab.chooseInstrument(Instrument.TenorBanjo)
+        settle()
+        assertEquals(Instrument.Guitar, tab.state.shown().chords.instrument)
+    }
+
+    @Test
+    fun proTuningsShowTheirShapesAndApplyToEveryTab() = app.scenario {
+        addGChords()
+        signInWithPro("user-1")
+        newTabScreen(backend.addTab(songName = "Danny Boy", content = G_SONG).tabId).chooseTuning(dadgad)
+        settle()
+
+        val otherTab = newTabScreen(backend.addTab(songName = "Scarborough Fair", content = G_SONG).tabId)
+        assertEquals(dadgad, otherTab.state.shown().chords.tuning)
+        assertEquals(listOf("D A D G A D"), otherTab.state.shown().chords.pinnedVariations.map { it.tuning })
+
+        // switching instrument and back keeps the guitar's tuning
+        otherTab.chooseInstrument(Instrument.TenorBanjo)
+        settle()
+        assertEquals(tenorBanjo, otherTab.state.shown().chords.tuning)
+        otherTab.chooseInstrument(Instrument.Guitar)
+        settle()
+        assertEquals(dadgad, otherTab.state.shown().chords.tuning)
+
+        losePro()
+        assertEquals(guitar, otherTab.state.shown().chords.tuning)
+    }
+}

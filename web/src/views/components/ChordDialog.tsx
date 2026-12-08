@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fetchChordShapes } from '../../data/chords';
 import { pianoVoicings } from '../../model/pianoChord';
-import type { ChordInstrument } from '../../store/settings';
+import type { ChordChoice } from '../../model/chordInstruments';
+import type { Preferences } from '../../store/settings';
+import { ChordInstrumentPicker } from './ChordInstrumentPicker';
 import { PianoKeyboard } from './PianoKeyboard';
 import { toDiagram, type ChordShape } from '../../model/chordDiagram';
 import { ChordDiagram } from './ChordDiagram';
@@ -10,14 +12,19 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'loaded'; shapes:
 
 interface Props {
   chord: string;
-  instrument: ChordInstrument;
+  /** The instrument and tuning shown, after the Pro fallback (`chordChoice`). */
+  choice: ChordChoice;
+  chordTunings: Preferences['chordTunings'];
+  isPlus: boolean;
   useFlats: boolean;
-  onInstrumentChange: (instrument: ChordInstrument) => void;
+  /** Called with the preferences to save when another instrument or tuning is picked. */
+  onChoiceChange: (change: Partial<Preferences>) => void;
   onClose: () => void;
 }
 
 /** Modal with the shapes for one chord, like the app's chord bottom sheet. */
-export function ChordDialog({ chord, instrument, useFlats, onInstrumentChange, onClose }: Props) {
+export function ChordDialog({ chord, choice, chordTunings, isPlus, useFlats, onChoiceChange, onClose }: Props) {
+  const { instrument, tuning } = choice;
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [index, setIndex] = useState(0);
@@ -30,14 +37,14 @@ export function ChordDialog({ chord, instrument, useFlats, onInstrumentChange, o
     let cancelled = false;
     setState({ kind: 'loading' });
     setIndex(0);
-    if (instrument === 'piano') return;
-    fetchChordShapes(chord, instrument)
+    if (instrument === 'piano' || !tuning) return;
+    fetchChordShapes(chord, instrument, tuning.notes)
       .then((shapes) => !cancelled && setState({ kind: 'loaded', shapes }))
       .catch(() => !cancelled && setState({ kind: 'error' }));
     return () => {
       cancelled = true;
     };
-  }, [chord, instrument]);
+  }, [chord, instrument, tuning]);
 
   const piano = useMemo(() => (instrument === 'piano' ? (pianoVoicings(chord) ?? []) : null), [chord, instrument]);
   const shapes = state.kind === 'loaded' ? state.shapes : [];
@@ -59,13 +66,7 @@ export function ChordDialog({ chord, instrument, useFlats, onInstrumentChange, o
             ✕
           </button>
         </header>
-        <div class="segmented" role="group" aria-label="Instrument">
-          {(['guitar', 'ukulele', 'piano'] as const).map((i) => (
-            <button key={i} type="button" aria-pressed={instrument === i} onClick={() => onInstrumentChange(i)}>
-              {i.charAt(0).toUpperCase() + i.slice(1)}
-            </button>
-          ))}
-        </div>
+        <ChordInstrumentPicker choice={choice} isPlus={isPlus} chordTunings={chordTunings} onChange={onChoiceChange} />
         <div class="diagram-area">
           {piano ? (
             piano[index] ? (

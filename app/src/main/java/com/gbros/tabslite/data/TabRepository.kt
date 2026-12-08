@@ -2,7 +2,7 @@ package com.gbros.tabslite.data
 
 import android.util.Log
 import com.gbros.tabslite.data.chord.ChordVariation
-import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
@@ -278,35 +278,26 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
     //#region chords
 
     /**
-     * The stored shapes of [chord] for [instrument]
+     * The stored shapes of [chord] in [tuning]
      */
-    fun observeChordVariations(chord: String, instrument: Instrument): Flow<List<ChordVariation>> = dataAccess.observeChordVariations(chord, instrument)
+    fun observeChordVariations(chord: String, tuning: ChordTuning): Flow<List<ChordVariation>> =
+        dataAccess.observeChordVariations(chord, tuning.instrument, tuning.notes)
 
     /**
-     * One stored shape for each of [chords] that has any, for [instrument]
+     * One stored shape for each of [chords] that has any, in [tuning]
      */
-    fun observeFirstChordVariations(chords: List<String>, instrument: Instrument): Flow<List<ChordVariation>> = dataAccess.observeFirstChordVariations(chords, instrument)
+    fun observeFirstChordVariations(chords: List<String>, tuning: ChordTuning): Flow<List<ChordVariation>> =
+        dataAccess.observeFirstChordVariations(chords, tuning.instrument, tuning.notes)
 
     /**
-     * Make sure the shapes for each of [chords] are stored for [instrument], downloading the ones
-     * that aren't. Piano chords are generated, so there's nothing to download for them.
+     * Make sure the shapes for each of [chords] are stored for [tuning], downloading the ones that
+     * aren't
      */
-    suspend fun downloadChords(chords: List<String>, instrument: Instrument) {
-        if (instrument == Instrument.Piano) return
-
-        val alreadyDownloaded = dataAccess.findAll(chords, instrument)
+    suspend fun downloadChords(chords: List<String>, tuning: ChordTuning) {
+        val alreadyDownloaded = dataAccess.findAll(chords, tuning.instrument, tuning.notes)
         val missing = chords.filter { it !in alreadyDownloaded }
         if (missing.isNotEmpty()) {
-            fetchChords(missing)
-        }
-    }
-
-    /**
-     * Fetch and store the guitar and ukulele shapes for [chords]
-     */
-    private suspend fun fetchChords(chords: List<String>) {
-        for (instrument in listOf(Instrument.Guitar, Instrument.Ukulele)) {
-            dataAccess.insertAll(backend.fetchChordVariations(chords, instrument).values.flatten())
+            dataAccess.insertAll(backend.fetchChordVariations(missing, tuning).values.flatten())
         }
     }
 

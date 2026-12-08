@@ -48,4 +48,24 @@ describe('toDiagram', () => {
     expect(d.barres).toEqual([{ fret: 3, from: 2, to: 3, finger: 1 }]);
     expect(d.dots).toEqual([{ string: 1, fret: 4, finger: 2 }]);
   });
+
+  it('draws the 5-string banjo with its short g string leftmost', () => {
+    // C in open G: strings 1–4 are D B G D, string 5 is the short g, muted when g isn't in the chord
+    const d = toDiagram({ id: 'banjo:C:x-2-0-1-2', frets: [2, 1, 0, 2, 0], fingers: [3, 1, 0, 2, 0], barres: [] });
+    expect(d.strings).toBe(5);
+    expect(d.firstFret).toBe(1);
+    expect(d.open).toEqual([0, 2]);
+    expect(d.dots).toEqual([
+      { string: 1, fret: 2, finger: 2 },
+      { string: 3, fret: 1, finger: 1 },
+      { string: 4, fret: 2, finger: 3 },
+    ]);
+  });
+
+  it('draws tenor banjo shapes on four strings', () => {
+    const d = toDiagram({ id: 'tenor banjo:G:0-0-0-2', frets: [2, 0, 0, 0], fingers: [1, 0, 0, 0], barres: [] });
+    expect(d.strings).toBe(4);
+    expect(d.open).toEqual([0, 1, 2]);
+    expect(d.dots).toEqual([{ string: 3, fret: 2, finger: 1 }]);
+  });
 });

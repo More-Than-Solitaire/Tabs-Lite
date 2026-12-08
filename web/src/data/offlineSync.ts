@@ -4,13 +4,15 @@
  * yet are downloaded, along with diagrams for their chords on the chosen instrument. Tabs outside the
  * library are trimmed to the most recently used.
  */
+import { getAccount, subscribeAccount } from '../account/account';
 import { transposeContent } from '../model/chord';
+import { chordChoice } from '../model/chordInstruments';
 import { libraryTabIds, missingTabIds, tabsToEvict } from '../model/offline';
 import { parseTabContent } from '../model/tabContent';
 import { getLibrary, subscribeLibrary } from '../store/library';
 import { deleteSavedTabs, savedChordKeys, savedTabInfo } from '../store/offline';
 import { loadPreferences, loadTabSettings, subscribePreferences } from '../store/settings';
-import { chordKey, fetchChordShapes, type Instrument } from './chords';
+import { chordKey, fetchChordShapes } from './chords';
 import { fetchTabs, normalizeTabId } from './tabs';
 
 const DELAY_MS = 2000;
@@ -26,6 +28,7 @@ export function startOfflineSync() {
   };
   subscribeLibrary(schedule);
   subscribePreferences(schedule); // a different instrument needs other chord diagrams
+  subscribeAccount(schedule); // so do Tabs Lite Pro tunings, once the account has loaded
   window.addEventListener('online', schedule);
   schedule();
 }
@@ -66,9 +69,10 @@ let lastChordCheck = '';
 
 /** Whether the chord diagrams for the library on the chosen instrument might not all be saved. */
 async function chordsMissing(ids: string[]): Promise<boolean> {
-  const { instrument, useFlats } = loadPreferences();
-  const check = `${instrument}|${useFlats}|${ids.join(',')}`;
-  if (instrument === 'piano' || check === lastChordCheck) return false;
+  const prefs = loadPreferences();
+  const { instrument, tuning } = chordChoice(prefs, getAccount().isPlus);
+  const check = `${instrument}|${tuning?.notes}|${prefs.useFlats}|${ids.join(',')}`;
+  if (!tuning || check === lastChordCheck) return false;
   lastChordCheck = check;
   return true;
 }
@@ -92,13 +96,13 @@ function neededChords(tabs: Map<string, { content: string }>, library: ReturnTyp
 
 /** Downloads missing chord diagrams. False if it stopped early because the connection dropped. */
 async function saveChords(chords: Set<string>): Promise<boolean> {
-  const { instrument } = loadPreferences();
-  if (instrument === 'piano') return true; // piano voicings are computed, not downloaded
+  const { instrument, tuning } = chordChoice(loadPreferences(), getAccount().isPlus);
+  if (instrument === 'piano' || !tuning) return true; // piano voicings are computed, not downloaded
   const saved = await savedChordKeys();
   for (const chord of chords) {
     if (!navigator.onLine) return false;
-    if (saved.has(chordKey(chord, instrument as Instrument))) continue;
-    await fetchChordShapes(chord, instrument as Instrument).catch(() => {});
+    if (saved.has(chordKey(chord, instrument, tuning.notes))) continue;
+    await fetchChordShapes(chord, instrument, tuning.notes).catch(() => {});
   }
   return true;
 }

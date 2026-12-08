@@ -30,6 +30,7 @@ import com.gbros.tabslite.data.chord.ChordEvent
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.ChordSequence
+import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
@@ -152,7 +153,17 @@ enum class UseFlatsToggleLocation {
  */
 data class TabChordsUiState(
     val instrument: Instrument = Settings().instrument,
+
+    /**
+     * The tuning chords are shown in, or null for an instrument without strings (piano)
+     */
+    val tuning: ChordTuning? = ChordTuning.standard(Settings().instrument),
     val useFlats: Boolean = Settings().useFlats,
+
+    /**
+     * Whether the user has Tabs Lite Pro, which the Pro instruments and tunings need
+     */
+    val isPlus: Boolean = false,
 
     /**
      * Whether the user wants chord diagrams pinned to the top (tabs without chords show none anyway)
@@ -160,7 +171,7 @@ data class TabChordsUiState(
     val pinned: Boolean = Settings().pinChords,
 
     /**
-     * One shape for each chord in the tab, for guitar or ukulele
+     * One shape for each chord in the tab, for a stringed instrument
      */
     val pinnedVariations: List<ChordVariation> = emptyList(),
 
@@ -420,47 +431,55 @@ class TabViewModel(
 
     /**
      * The instrument from the settings, except that ukulele chord tabs show ukulele chords to
-     * someone who'd otherwise see guitar ones, until they pick an instrument here
+     * someone who'd otherwise see guitar ones, until they pick an instrument here; with the tuning
+     * chosen for it (null for piano). Pro instruments and tunings fall back to guitar and the
+     * standard tuning without Tabs Lite Pro.
      */
-    private val instrument: Flow<Instrument> = combine(
-        settings.observe { it.instrument },
+    private val instrument: Flow<Pair<Instrument, ChordTuning?>> = combine(
+        settings.settings,
+        account.isPlus,
         source.map { it?.tab?.tabType }.distinctUntilChanged(),
         screen.map { it.instrumentChosenHere }.distinctUntilChanged(),
-    ) { preferred, tabType, chosenHere ->
-        chosenHere ?: if (tabType == TabType.Ukulele && preferred == Instrument.Guitar) Instrument.Ukulele else preferred
+    ) { settings, isPlus, tabType, chosenHere ->
+        val preferred = chosenHere
+            ?: if (tabType == TabType.Ukulele && settings.instrument == Instrument.Guitar) Instrument.Ukulele else settings.instrument
+        val instrument = if (preferred.isPlus && !isPlus) Instrument.Guitar else preferred
+        instrument to settings.chordTuning(instrument, isPlus)
     }.distinctUntilChanged()
 
     private val pinnedChords: Flow<Pair<List<ChordVariation>, List<PianoChordVoicing>>> = combine(
         transposed.map { it?.content?.chords?.toList().orEmpty() }.distinctUntilChanged(),
-        instrument,
-    ) { chords, instrument -> chords to instrument }.flatMapLatest { (chords, instrument) ->
-        if (instrument == Instrument.Piano) {
+        instrument.map { it.second }.distinctUntilChanged(),
+    ) { chords, tuning -> chords to tuning }.flatMapLatest { (chords, tuning) ->
+        if (tuning == null) {
             flowOf(emptyList<ChordVariation>() to chords.mapNotNull { PianoChord.voicings(it)?.firstOrNull() })
         } else {
-            downloadChords(chords, instrument)
-            tabs.observeFirstChordVariations(chords, instrument).map { it to emptyList() }
+            downloadChords(chords, tuning)
+            tabs.observeFirstChordVariations(chords, tuning).map { it to emptyList() }
         }
     }
 
     private val chordDetails: Flow<ChordDetailsUiState?> = combine(
         screen.map { it.chordDetailsChord }.distinctUntilChanged(),
-        instrument,
-    ) { chord, instrument -> chord to instrument }.flatMapLatest { (chord, instrument) ->
+        instrument.map { it.second }.distinctUntilChanged(),
+    ) { chord, tuning -> chord to tuning }.flatMapLatest { (chord, tuning) ->
         when {
             chord == null -> flowOf(null)
-            instrument == Instrument.Piano -> flowOf(ChordDetailsUiState(chord, pianoVoicings = PianoChord.voicings(chord).orEmpty(), loadingState = LoadingState.Success))
+            tuning == null -> flowOf(ChordDetailsUiState(chord, pianoVoicings = PianoChord.voicings(chord).orEmpty(), loadingState = LoadingState.Success))
             else -> {
-                downloadChords(listOf(chord), instrument)
-                tabs.observeChordVariations(chord, instrument)
+                downloadChords(listOf(chord), tuning)
+                tabs.observeChordVariations(chord, tuning)
                     .map { ChordDetailsUiState(chord, variations = it, loadingState = LoadingState.Success) }
                     .onStart { emit(ChordDetailsUiState(chord)) }
             }
         }
     }
 
-    private val chords: Flow<Pair<TabChordsUiState, ChordDetailsUiState?>> = combine(settings.settings, instrument, pinnedChords, chordDetails, account.isPlus) { settings, instrument, pinned, details, isPlus ->
+    private val chords: Flow<Pair<TabChordsUiState, ChordDetailsUiState?>> = combine(settings.settings, instrument, pinnedChords, chordDetails, account.isPlus) { settings, (instrument, tuning), pinned, details, isPlus ->
         TabChordsUiState(
             instrument = instrument,
+            tuning = tuning,
+            isPlus = isPlus,
             useFlats = settings.useFlats,
             pinned = settings.pinChords,
             pinnedVariations = pinned.first,
@@ -661,17 +680,17 @@ class TabViewModel(
     }
 
     /**
-     * Make sure the shapes of [chords] for [instrument] are stored, so the chord diagrams can show them
+     * Make sure the shapes of [chords] in [tuning] are stored, so the chord diagrams can show them
      */
-    private fun downloadChords(chords: List<String>, instrument: Instrument) {
+    private fun downloadChords(chords: List<String>, tuning: ChordTuning) {
         if (chords.isEmpty()) return
         viewModelScope.launch(ioDispatcher) {
             try {
-                tabs.downloadChords(chords, instrument)
+                tabs.downloadChords(chords, tuning)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't download chords $chords for $instrument", ex)
+                Log.w(TAG, "Couldn't download chords $chords for ${tuning.instrument} in ${tuning.notes}", ex)
             }
         }
     }
@@ -1033,6 +1052,17 @@ class TabViewModel(
     fun onInstrumentSelected(instrument: Instrument) {
         screen.update { it.copy(instrumentChosenHere = instrument) }
         viewModelScope.launch(ioDispatcher) { settings.setInstrument(instrument) }
+    }
+
+    /**
+     * Show chords for [tuning]'s instrument in [tuning], here and (as the new setting) in other tabs
+     */
+    fun onTuningSelected(tuning: ChordTuning) {
+        screen.update { it.copy(instrumentChosenHere = tuning.instrument) }
+        viewModelScope.launch(ioDispatcher) {
+            settings.setInstrument(tuning.instrument)
+            settings.setChordTuning(tuning)
+        }
     }
 
     /**

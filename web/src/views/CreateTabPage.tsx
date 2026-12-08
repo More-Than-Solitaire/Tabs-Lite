@@ -16,6 +16,7 @@ import {
   type NewTabFields,
   type SongInfo,
 } from '../model/newTab';
+import { chordChoice } from '../model/chordInstruments';
 import { isFavorite, toggleFavorite } from '../model/playlists';
 import { parseTabContent } from '../model/tabContent';
 import { emptyDocument, usedChords, type EditorMode, type TabDocument } from '../model/tabDocument';
@@ -424,6 +425,7 @@ function Preview({ content }: { content: string }) {
   const parsed = useMemo(() => parseTabContent(content), [content]);
   const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
   const [openChord, setOpenChord] = useState<string | null>(null);
+  const { isPlus } = useAccount();
   if (parsed.blocks.length === 0) return <p class="status">Nothing to preview yet.</p>;
   return (
     <>
@@ -433,11 +435,13 @@ function Preview({ content }: { content: string }) {
       {openChord && (
         <ChordDialog
           chord={openChord}
-          instrument={prefs.instrument}
+          choice={chordChoice(prefs, isPlus)}
+          chordTunings={prefs.chordTunings}
+          isPlus={isPlus}
           useFlats={prefs.useFlats}
-          onInstrumentChange={(instrument) =>
+          onChoiceChange={(change) =>
             setPrefs((p) => {
-              const next = { ...p, instrument };
+              const next = { ...p, ...change };
               savePreferences(next);
               return next;
             })

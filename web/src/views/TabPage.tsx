@@ -22,6 +22,7 @@ import {
   type Preferences,
   type TabSettings,
 } from '../store/settings';
+import { chordChoice } from '../model/chordInstruments';
 import { ChordDialog } from './components/ChordDialog';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
@@ -224,7 +225,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         {parsed.chords.length > 0 && (
           <ChordStrip
             chords={parsed.chords}
-            instrument={prefs.instrument}
+            choice={chordChoice(prefs, isPlus)}
             useFlats={prefs.useFlats}
             pinned={prefs.pinChords}
             onPinnedChange={(pinned) => updatePrefs(() => ({ pinChords: pinned }))}
@@ -331,9 +332,11 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
       {openChord && (
         <ChordDialog
           chord={openChord}
-          instrument={prefs.instrument}
+          choice={chordChoice(prefs, isPlus)}
+          chordTunings={prefs.chordTunings}
+          isPlus={isPlus}
           useFlats={prefs.useFlats}
-          onInstrumentChange={(instrument) => updatePrefs(() => ({ instrument }))}
+          onChoiceChange={(change) => updatePrefs(() => change)}
           onClose={() => setOpenChord(null)}
         />
       )}

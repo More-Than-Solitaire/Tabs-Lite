@@ -3,6 +3,7 @@ package com.gbros.tabslite.testing
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordQuality
+import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabType
@@ -457,6 +458,11 @@ class TestTabScreen internal constructor(
      * Pick which instrument chord diagrams are shown for
      */
     fun chooseInstrument(instrument: Instrument) = viewModel.onInstrumentSelected(instrument)
+
+    /**
+     * Pick which tuning chord diagrams are shown in (this also picks its instrument)
+     */
+    fun chooseTuning(tuning: ChordTuning) = viewModel.onTuningSelected(tuning)
 
     /**
      * Transpose the tab up a half step

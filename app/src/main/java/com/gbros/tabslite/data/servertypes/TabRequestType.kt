@@ -4,8 +4,8 @@ import com.chrynan.chords.model.ChordMarker
 import com.chrynan.chords.model.Finger
 import com.chrynan.chords.model.FretNumber
 import com.chrynan.chords.model.StringNumber
+import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
-import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabTuning
 import com.google.firebase.firestore.IgnoreExtraProperties
@@ -97,7 +97,7 @@ class TabRequestType(
                 }
             }
 
-            fun toChordVariation(chordName: String, instrument: Instrument): ChordVariation {
+            fun toChordVariation(chordName: String, tuning: ChordTuning): ChordVariation {
                 val noteMarkerSet = ArrayList<ChordMarker.Note>()
                 val openMarkerSet = ArrayList<ChordMarker.Open>()
                 val mutedMarkerSet = ArrayList<ChordMarker.Muted>()
@@ -144,15 +144,16 @@ class TabRequestType(
                     varId = id.lowercase(), chordId = chordName,
                     noteChordMarkers = noteMarkerSet, openChordMarkers = openMarkerSet,
                     mutedChordMarkers = mutedMarkerSet, barChordMarkers = barMarkerSet,
-                    instrument = instrument
+                    instrument = tuning.instrument,
+                    tuning = tuning.notes,
                 )
             }
         }
 
-        fun getChordVariations(instrument: Instrument): List<ChordVariation> {
+        fun getChordVariations(tuning: ChordTuning): List<ChordVariation> {
             val result = ArrayList<ChordVariation>()
             for (variation in variations) {
-                result.add(variation.toChordVariation(chord, instrument))
+                result.add(variation.toChordVariation(chord, tuning))
             }
 
             return result

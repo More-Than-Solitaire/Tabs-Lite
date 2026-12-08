@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { fetchChordShapes } from '../../data/chords';
 import { toDiagram, type Diagram } from '../../model/chordDiagram';
 import { pianoVoicings } from '../../model/pianoChord';
-import type { ChordInstrument } from '../../store/settings';
+import type { ChordChoice } from '../../model/chordInstruments';
 import { ChordDiagram } from './ChordDiagram';
 import { PianoKeyboard } from './PianoKeyboard';
 
 interface Props {
   chords: string[];
-  instrument: ChordInstrument;
+  /** The instrument and tuning shown, after the Pro fallback (`chordChoice`). */
+  choice: ChordChoice;
   useFlats: boolean;
   pinned: boolean;
   onPinnedChange: (pinned: boolean) => void;
@@ -16,7 +17,7 @@ interface Props {
 }
 
 /** A row with a diagram of every chord in the tab; tapping one opens its dialog. */
-export function ChordStrip({ chords, instrument, useFlats, pinned, onPinnedChange, onChord }: Props) {
+export function ChordStrip({ chords, choice, useFlats, pinned, onPinnedChange, onChord }: Props) {
   return (
     <div class="chord-strip">
       <ul class="chord-strip-list" aria-label="Chords in this tab">
@@ -24,7 +25,7 @@ export function ChordStrip({ chords, instrument, useFlats, pinned, onPinnedChang
           <li key={chord}>
             <button type="button" class="chord-strip-item" onClick={() => onChord(chord)} title={`Show ${chord} shapes`}>
               <span class="chord-strip-name">{chord}</span>
-              <ChordPreview chord={chord} instrument={instrument} useFlats={useFlats} />
+              <ChordPreview chord={chord} choice={choice} useFlats={useFlats} />
             </button>
           </li>
         ))}
@@ -44,20 +45,21 @@ export function ChordStrip({ chords, instrument, useFlats, pinned, onPinnedChang
 }
 
 /** The first shape of a chord, or its root-position voicing on piano. */
-function ChordPreview({ chord, instrument, useFlats }: { chord: string; instrument: ChordInstrument; useFlats: boolean }) {
+function ChordPreview({ chord, choice, useFlats }: { chord: string; choice: ChordChoice; useFlats: boolean }) {
+  const { instrument, tuning } = choice;
   const [diagram, setDiagram] = useState<Diagram | null | undefined>(undefined);
 
   useEffect(() => {
-    if (instrument === 'piano') return;
+    if (instrument === 'piano' || !tuning) return;
     let cancelled = false;
     setDiagram(undefined);
-    fetchChordShapes(chord, instrument)
+    fetchChordShapes(chord, instrument, tuning.notes)
       .then((shapes) => !cancelled && setDiagram(shapes[0] ? toDiagram(shapes[0]) : null))
       .catch(() => !cancelled && setDiagram(null));
     return () => {
       cancelled = true;
     };
-  }, [chord, instrument]);
+  }, [chord, instrument, tuning]);
 
   const voicing = useMemo(() => (instrument === 'piano' ? pianoVoicings(chord)?.[0] : undefined), [chord, instrument]);
 

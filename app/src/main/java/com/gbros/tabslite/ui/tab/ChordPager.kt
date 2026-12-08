@@ -14,14 +14,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.chrynan.chords.model.Chord
 import com.chrynan.chords.model.ChordChart
 import com.chrynan.chords.model.ChordMarker
 import com.chrynan.chords.model.Finger
 import com.chrynan.chords.model.FretNumber
+import com.chrynan.chords.model.StringLabel
 import com.chrynan.chords.model.StringNumber
 import com.chrynan.chords.util.maxFret
 import com.chrynan.chords.util.minFret
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
@@ -114,26 +117,7 @@ fun ChordPager(
     TitledChordPager(title = title, pageCount = chordVariations.size, modifier = modifier) { page ->
 
             val chord = chordVariations[page].toChrynanChord()
-            // set which frets are shown for this chord
-            val defaultMaxFret = 3
-            val defaultMinFret = 1
-            val endFret = max(
-                chord.maxFret,
-                defaultMaxFret
-            )                                 // last fret shown
-            val startFret = min(
-                chord.minFret,
-                max(chord.maxFret - 2, defaultMinFret)
-            )    // first fret shown
-
-            // get the chart layout based on the selected instrument
-            val chartLayout = when (chordVariations[page].instrument) {
-                Instrument.Ukulele -> ChordChart.STANDARD_TUNING_UKELELE
-                Instrument.Guitar, Instrument.Piano -> ChordChart.STANDARD_TUNING_GUITAR_CHART  // piano uses PianoChordPager instead
-            }.copy(
-                fretStart = FretNumber(startFret),
-                fretEnd = FretNumber(endFret)
-            )
+            val chartLayout = chordChart(chordVariations[page], chord)
 
             ChordDiagram(
                 chord = chord,
@@ -143,6 +127,26 @@ fun ChordPager(
                     .height(240.dp),
             )
     }
+}
+
+/**
+ * A chart for [chord] ([variation] as a chrynan chord) with one string, labelled with its note, for
+ * each string of [variation]'s instrument in its tuning. It shows at least three frets, from the
+ * first fret unless the shape is higher up the neck.
+ */
+@OptIn(ExperimentalUnsignedTypes::class)
+fun chordChart(variation: ChordVariation, chord: Chord): ChordChart {
+    // a shape with no fretted notes (every string open or muted) has no fret range of its own
+    val hasNotes = chord.markers.any { it is ChordMarker.Note || it is ChordMarker.Bar }
+    val endFret = if (hasNotes) max(chord.maxFret, 3) else 3
+    val startFret = if (hasNotes) min(chord.minFret, max(chord.maxFret - 2, 1)).coerceAtLeast(1) else 1
+    val stringNames = ChordTuning.stringLabels(variation.instrument, variation.tuning)
+    return ChordChart(
+        fretStart = FretNumber(startFret),
+        fretEnd = FretNumber(endFret),
+        stringCount = stringNames.size,
+        stringLabels = stringNames.mapIndexed { index, name -> StringLabel(StringNumber(index + 1), name) }.toSet(),
+    )
 }
 
 //region preview
@@ -173,7 +177,8 @@ fun UkulelePreview() {
             ),
             arrayListOf(),
             arrayListOf(),
-            Instrument.Ukulele
+            Instrument.Ukulele,
+            "G C E A"
         ),
         ChordVariation("varid1234", "Am",
             arrayListOf(
@@ -189,7 +194,8 @@ fun UkulelePreview() {
                 ChordMarker.Muted(StringNumber(6))
             ),
             arrayListOf(),
-            Instrument.Ukulele
+            Instrument.Ukulele,
+            "G C E A"
         ),
         ChordVariation("varid1234", "Am",
             arrayListOf(
@@ -205,7 +211,8 @@ fun UkulelePreview() {
                 ChordMarker.Muted(StringNumber(6))
             ),
             arrayListOf(),
-            Instrument.Ukulele
+            Instrument.Ukulele,
+            "G C E A"
         )
     )
 
@@ -234,7 +241,8 @@ fun ChordPagerPreview() {
                 ChordMarker.Muted(StringNumber(6))
             ),
             arrayListOf(),
-            Instrument.Guitar
+            Instrument.Guitar,
+            "E A D G B E"
         ),
         ChordVariation("varid1234", "Am",
             arrayListOf(
@@ -250,7 +258,8 @@ fun ChordPagerPreview() {
                 ChordMarker.Muted(StringNumber(6))
             ),
             arrayListOf(),
-            Instrument.Guitar
+            Instrument.Guitar,
+            "E A D G B E"
         ),
         ChordVariation("varid1234", "Am",
             arrayListOf(
@@ -266,7 +275,8 @@ fun ChordPagerPreview() {
                 ChordMarker.Muted(StringNumber(6))
             ),
             arrayListOf(),
-            Instrument.Guitar
+            Instrument.Guitar,
+            "E A D G B E"
         )
     )
 
@@ -295,7 +305,8 @@ fun ChordPagerBarredChordsPreview() {
             barChordMarkers = arrayListOf(
                 ChordMarker.Bar(FretNumber(3), Finger.INDEX, StringNumber(1), StringNumber(5))
             ),
-            Instrument.Guitar
+            Instrument.Guitar,
+            "E A D G B E"
         ),
         ChordVariation("varid1234", "Am",
             arrayListOf(
@@ -311,7 +322,8 @@ fun ChordPagerBarredChordsPreview() {
                 ChordMarker.Muted(StringNumber(6))
             ),
             arrayListOf(),
-            Instrument.Guitar
+            Instrument.Guitar,
+            "E A D G B E"
         ),
         ChordVariation("varid1234", "Am",
             arrayListOf(
@@ -327,7 +339,8 @@ fun ChordPagerBarredChordsPreview() {
                 ChordMarker.Muted(StringNumber(6))
             ),
             arrayListOf(),
-            Instrument.Guitar
+            Instrument.Guitar,
+            "E A D G B E"
         )
     )
 
