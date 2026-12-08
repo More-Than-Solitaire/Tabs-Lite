@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
+import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.PlaylistRepository.NetworkState
@@ -36,7 +37,12 @@ class AppContainer(private val context: Context) {
 
     private val dataAccess: DataAccess get() = database.dataAccess()
 
-    val backend: TabsBackend = BackendConnection
+    /**
+     * The client ID sent to ultimate-guitar.com, saved so it stays the same between app runs
+     */
+    private val deviceId = DeviceId { dataAccess }
+
+    val backend: TabsBackend = BackendConnection.apply { deviceIdSource = deviceId }
 
     /**
      * For work that should outlive any one screen
@@ -87,6 +93,23 @@ class AppContainer(private val context: Context) {
     fun onAppForeground() {
         if (backgroundWorkStarted.get()) nowPlaying.refreshAccess()
         if (backgroundWorkStarted.get()) playlists.retryMissingTabDownloads()
+    }
+
+    /**
+     * Called when the system is low on memory. Forgets the content of downloaded tabs that aren't in
+     * a playlist or open; they're downloaded again when next opened. Does nothing before
+     * [startBackgroundWork], since the database may not be usable yet.
+     */
+    fun onLowMemory() {
+        if (!backgroundWorkStarted.get()) return
+        appScope.launch {
+            try {
+                val cleared = tabs.clearUnusedContent()
+                Log.i(TAG, "Low on memory: cleared the content of $cleared cached tabs")
+            } catch (ex: SQLiteException) {
+                Log.w(TAG, "Couldn't clear cached tabs: ${ex.message}", ex)
+            }
+        }
     }
 
     /**

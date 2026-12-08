@@ -36,6 +36,7 @@ import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
 import android.content.Context
 import android.net.Uri
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +55,11 @@ abstract class OpenScreen {
     protected open val stateFlows: List<StateFlow<*>> = emptyList()
 
     private val collectors = mutableListOf<Job>()
+
+    /**
+     * Holds this screen's ViewModel, cleared when the screen is closed
+     */
+    internal var viewModelStore: ViewModelStore? = null
 
     internal fun startObserving(scope: CoroutineScope) {
         stateFlows.forEach { flow -> collectors.add(scope.launch { flow.collect { } }) }
@@ -101,6 +107,23 @@ class TestHomeScreen internal constructor(
      * Create a new, empty playlist from the Playlists tab
      */
     fun createPlaylist(title: String, description: String = "") = viewModel.createPlaylist(title, description)
+
+    /**
+     * Pick the song in Favorites or Popular named [songName] (a long press on the first, then taps),
+     * or unpick it if it's picked
+     */
+    fun pickSong(songName: String) {
+        val shown = state.value.favorites.songs + state.value.popular.songs
+        viewModel.toggleSongSelected(shown.first { it.tab.songName == songName }.entry.entryId)
+    }
+
+    /**
+     * Add the picked songs to [playlist] with the add to playlist button
+     */
+    fun addPickedSongsTo(playlist: Playlist) {
+        viewModel.chooseSelectionTargetPlaylist(playlist)
+        viewModel.addSelectedSongsToPlaylist()
+    }
 
     /**
      * Import a playlist backup file containing [fileContent], as from the settings menu
@@ -152,6 +175,34 @@ class TestPlaylistScreen internal constructor(
      * Delete the playlist with the trash button, confirming the dialog
      */
     fun delete() = viewModel.playlistDeleted()
+
+    /**
+     * Pick the song at [index] (a long press on the first, then taps), or unpick it if it's picked
+     */
+    fun pickSong(index: Int) = viewModel.toggleSongSelected(state.value.songs[index].entry.entryId)
+
+    /**
+     * Stop picking songs, with the close button or back
+     */
+    fun clearPickedSongs() = viewModel.clearSongSelection()
+
+    /**
+     * Add the picked songs to [playlist] with the add to playlist button
+     */
+    fun addPickedSongsTo(playlist: Playlist) {
+        viewModel.chooseSelectionTargetPlaylist(playlist)
+        viewModel.addSelectedSongsToPlaylist()
+    }
+
+    /**
+     * In the add to playlist dialog, create a playlist named [title] to add the picked songs to
+     */
+    fun createPlaylistForPickedSongs(title: String) = viewModel.createSelectionTargetPlaylist(title, "")
+
+    /**
+     * Confirm the add to playlist dialog with the playlist it has chosen
+     */
+    fun confirmAddPickedSongs() = viewModel.addSelectedSongsToPlaylist()
 }
 
 /**

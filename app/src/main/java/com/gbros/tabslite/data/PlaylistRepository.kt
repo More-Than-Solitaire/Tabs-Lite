@@ -346,6 +346,16 @@ class PlaylistRepository(
      */
     suspend fun addToPlaylist(playlistId: Int, tabId: String, transpose: Int) = dataAccess.appendToPlaylist(playlistId, tabId, transpose)
 
+    /**
+     * Add [songs] to the end of a playlist in the order given, each with the transposition it has
+     * where it was picked from
+     */
+    suspend fun addAllToPlaylist(playlistId: Int, songs: List<PlaylistTab>) {
+        for (song in songs) {
+            addToPlaylist(playlistId, song.tab.tabId, song.entry.transpose)
+        }
+    }
+
     suspend fun addToFavorites(tabId: String, transpose: Int) = addToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, tabId, transpose)
 
     suspend fun removeFromFavorites(tabId: String) = dataAccess.deleteTabFromPlaylist(tabId, Playlist.FAVORITES_PLAYLIST_ID)

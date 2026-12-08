@@ -72,8 +72,10 @@ import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HideSystemBars
@@ -139,8 +141,8 @@ fun NavGraphBuilder.tabScreen(
     onNavigateToArtistIdSongList: (artistId: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
-    onNavigateToNewVersion: (songId: String, tabId: String) -> Unit,
-    onNavigateToSuggestFix: (songId: String, tabId: String) -> Unit,
+    onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
 ) {
     composable<TabRoute>(
@@ -189,8 +191,8 @@ private fun TabDestination(
     onNavigateToArtistIdSongList: (artistId: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
-    onNavigateToNewVersion: (songId: String, tabId: String) -> Unit,
-    onNavigateToSuggestFix: (songId: String, tabId: String) -> Unit,
+    onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
 ) {
     val app = LocalContext.current.appContainer
@@ -269,7 +271,7 @@ private fun TabDestination(
             onInstrumentSelected = viewModel::onInstrumentSelected,
             onUseFlatsToggled = viewModel::onUseFlatsToggled,
             onChordsPinnedToggled = viewModel::onChordsPinnedToggled,
-            onExportToPdfClick = viewModel::onExportToPdfClick,
+            onExport = viewModel::onExport,
             onUserMessageShown = viewModel::onUserMessageShown,
             onRate = viewModel::onRate,
             onSignInToRate = onNavigateToAccount,
@@ -318,15 +320,15 @@ fun TabScreen(
     onInstrumentSelected: (instrument: Instrument) -> Unit,
     onUseFlatsToggled: (useFlats: Boolean) -> Unit,
     onChordsPinnedToggled: (pinChords: Boolean) -> Unit,
-    onExportToPdfClick: (exportFile: Uri, contentResolver: ContentResolver) -> Unit,
+    onExport: (format: TabFileFormat, exportFile: Uri, contentResolver: ContentResolver) -> Unit,
     onUserMessageShown: () -> Unit,
     onRate: (stars: Int) -> Unit,
     /**
      * Opens the account screen, for signing in to rate the tab or write a note on it
      */
     onSignInToRate: () -> Unit,
-    onNewVersionClick: (songId: String, tabId: String) -> Unit,
-    onSuggestFixClick: (songId: String, tabId: String) -> Unit,
+    onNewVersionClick: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onSuggestFixClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSaveNote: (text: String) -> Unit = {},
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
@@ -335,6 +337,8 @@ fun TabScreen(
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
     var showEditChoice by rememberSaveable { mutableStateOf(false) }
+    // a file the user picked to import, while they choose whether it's a fix or a new version
+    var importUri by rememberSaveable { mutableStateOf<String?>(null) }
     // handle autoscroll
     val scrollState = rememberLazyListState()
     val tab = state.tab
@@ -449,13 +453,22 @@ fun TabScreen(
                 onCreatePlaylist = onCreatePlaylist,
                 onPlaylistSelectionChange = onAddPlaylistDialogPlaylistSelected,
                 selectPlaylistConfirmButtonEnabled = state.addToPlaylist.selected != null,
-                onExportToPdfClick = onExportToPdfClick,
+                onExport = onExport,
                 onChordsPinnedToggled = onChordsPinnedToggled,
                 onEditTabClick = {
                     if (tab != null) {
+                        importUri = null
                         showEditChoice = true
                     } else {
                         Log.w(TAG, "onEditTabClick called before the tab loaded")
+                    }
+                },
+                onImportFile = { file ->
+                    if (tab != null) {
+                        importUri = file.toString()
+                        showEditChoice = true
+                    } else {
+                        Log.w(TAG, "onImportFile called before the tab loaded")
                     }
                 },
                 hasNote = state.myNote != null,
@@ -607,13 +620,14 @@ fun TabScreen(
 
     if (showEditChoice && tab != null) {
         EditTabChoiceDialog(
+            title = stringResource(if (importUri != null) R.string.title_import_as else R.string.title_edit_tab_choice),
             onSuggestFix = {
                 showEditChoice = false
-                onSuggestFixClick(tab.songId, tab.tabId)
+                onSuggestFixClick(tab.songId, tab.tabId, importUri)
             },
             onAddNewVersion = {
                 showEditChoice = false
-                onNewVersionClick(tab.songId, tab.tabId)
+                onNewVersionClick(tab.songId, tab.tabId, importUri)
             },
             onDismiss = { showEditChoice = false },
         )
@@ -786,14 +800,14 @@ private fun TabViewPreview() {
             onInstrumentSelected = { },
             onUseFlatsToggled = { },
             onArtistClicked = { },
-            onExportToPdfClick = { _, _ -> },
+            onExport = { _, _, _ -> },
             onUserMessageShown = { },
             onRate = { },
             onSignInToRate = { },
             onNavigateToTabByTabId = { _ -> },
             onChordsPinnedToggled = { },
-            onNewVersionClick = { _, _ -> },
-            onSuggestFixClick = { _, _ -> },
+            onNewVersionClick = { _, _, _ -> },
+            onSuggestFixClick = { _, _, _ -> },
         )
     }
 }

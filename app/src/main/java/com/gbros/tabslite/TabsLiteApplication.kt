@@ -13,4 +13,9 @@ class TabsLiteApplication: Application() {
         super.onCreate()
         UsageMetrics.init(this)
     }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        container.onLowMemory()
+    }
 }

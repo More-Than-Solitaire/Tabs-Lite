@@ -23,6 +23,8 @@ import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
+import com.gbros.tabslite.ui.common.SongSelection
+import com.gbros.tabslite.ui.common.SongSelectionUiState
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -92,6 +94,11 @@ data class HomeUiState(
      * The result of the last import or export, to show the user (cleared once shown)
      */
     val userMessage: UserMessage? = null,
+
+    /**
+     * The songs picked from Favorites or Popular to add to a playlist
+     */
+    val selection: SongSelectionUiState = SongSelectionUiState(),
 )
 
 /**
@@ -113,12 +120,15 @@ class HomeViewModel(
 
     private val progress = MutableStateFlow(Progress())
 
+    private val selection = SongSelection(playlists, viewModelScope)
+
     private val songLists = combine(
         playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID),
         playlists.observePlaylistTabs(Playlist.TOP_TABS_PLAYLIST_ID),
         playlists.observePlaylists(),
         settings.settings,
-    ) { favorites, popular, playlistList, settings ->
+        selection.state,
+    ) { favorites, popular, playlistList, settings, selection ->
         HomeUiState(
             favorites = SongListUiState(sortSongs(favorites, settings.favoritesSort), settings.favoritesSort),
             popular = SongListUiState(sortSongs(popular, settings.popularSort), settings.popularSort),
@@ -128,6 +138,7 @@ class HomeViewModel(
             fontStyle = settings.fontStyle,
             pageTurnerMode = settings.pageTurnerMode,
             autoscrollMode = settings.autoscrollMode,
+            selection = selection,
         )
     }
 
@@ -199,6 +210,28 @@ class HomeViewModel(
 
     fun createPlaylist(title: String, description: String) {
         playlists.edit { createPlaylist(title, description) }
+    }
+
+    /**
+     * Pick or unpick a song in Favorites or Popular
+     */
+    fun toggleSongSelected(entryId: Int) = selection.toggle(entryId)
+
+    fun clearSongSelection() = selection.clear()
+
+    fun chooseSelectionTargetPlaylist(playlist: Playlist) = selection.chooseTarget(playlist)
+
+    fun createSelectionTargetPlaylist(title: String, description: String) = selection.createTarget(title, description)
+
+    /**
+     * Add the picked songs to the playlist chosen for them, in the order they're shown (Favorites
+     * first, if songs are picked from both lists)
+     */
+    fun addSelectedSongsToPlaylist() {
+        val state = state.value
+        val target = state.selection.targetPlaylist ?: return
+        selection.addTo(target, state.favorites.songs + state.popular.songs)
+        progress.update { it.copy(userMessage = UserMessage(R.string.message_songs_added_to_playlist, listOf(target.title))) }
     }
 
     /**

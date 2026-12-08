@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.common
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,15 @@ fun SongListView(
     navigateToTabById: (id: String) -> Unit,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(4.dp),
     emptyListText: String = stringResource(id = R.string.message_empty_list),
+    /**
+     * The playlist entries of the songs picked to add to a playlist (see [SongSelection])
+     */
+    selectedEntryIds: Set<Int> = emptySet(),
+    /**
+     * Pick or unpick a song, or null if songs can't be picked from this list. A long press picks a
+     * song; while any are picked, a tap picks or unpicks instead of opening the song.
+     */
+    onToggleSelected: ((entryId: Int) -> Unit)? = null,
 ){
     Column {
         if (songs.isEmpty()) {
@@ -63,16 +73,25 @@ fun SongListView(
                         top = WindowInsets.safeDrawing.getTop(LocalDensity.current),
                     )))
                 }
-                items(songs) { song ->
+                items(songs, key = { it.entry.entryId }) { song ->
+                    val open = {
+                        if (navigateByPlaylistEntryId) {
+                            navigateToTabByPlaylistEntryId(song.entry.entryId)
+                        } else {
+                            navigateToTabById(song.tab.tabId)
+                        }
+                    }
                     SongListItem(
-                        modifier = Modifier.clickable {
-                            if (navigateByPlaylistEntryId) {
-                                navigateToTabByPlaylistEntryId(song.entry.entryId)
-                            } else {
-                                navigateToTabById(song.tab.tabId)
-                            }
+                        modifier = if (onToggleSelected == null) {
+                            Modifier.clickable(onClick = open)
+                        } else {
+                            Modifier.combinedClickable(
+                                onClick = { if (selectedEntryIds.isEmpty()) open() else onToggleSelected(song.entry.entryId) },
+                                onLongClick = { onToggleSelected(song.entry.entryId) },
+                            )
                         },
                         song = song.tab,
+                        selected = song.entry.entryId in selectedEntryIds,
                     )
                 }
                 item {

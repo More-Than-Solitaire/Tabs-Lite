@@ -86,7 +86,10 @@ class TestApp : TestRule {
     private lateinit var playlists: PlaylistRepository
     private lateinit var nowPlaying: NowPlayingRepository
 
-    private val viewModels = ViewModelStore()
+    /**
+     * Each opened screen's ViewModel, in a store of its own so closing the screen can clear it
+     */
+    private val viewModelStores = mutableListOf<ViewModelStore>()
     private val openScreens = mutableListOf<OpenScreen>()
 
     //#region running scenarios
@@ -201,6 +204,14 @@ class TestApp : TestRule {
     }
 
     /**
+     * The system runs low on memory, as [com.gbros.tabslite.AppContainer.onLowMemory] handles
+     */
+    fun lowMemory() {
+        TestScope(dispatcher).launch { tabs.clearUnusedContent() }
+        settle()
+    }
+
+    /**
      * The system lets the app use the network again, but the server can't be reached for a little
      * longer (as when Firestore is still reconnecting). Runs [whileUnreachableMs] of the app's work
      * before the server answers again.
@@ -285,19 +296,20 @@ class TestApp : TestRule {
     }
 
     /**
-     * Start writing a version of the song with [songId], starting from the content of [startingTabId] if given
+     * Start writing a version of the song with [songId], starting from the content of [startingTabId] if given,
+     * or from a file the user picked to import, which [importFile] reads
      */
-    fun newCreateTab(songId: String, startingTabId: String? = null): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account))
+    fun newCreateTab(songId: String, startingTabId: String? = null, importFile: (suspend () -> String)? = null): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
     /**
      * Start suggesting a fix to the tab with [tabId] of the song with [songId], as from the tab screen's
-     * Edit tab, Suggest a fix
+     * Edit tab, Suggest a fix (or from a file the user picked to import, which [importFile] reads)
      */
-    fun newSuggestFix(songId: String, tabId: String): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account))
+    fun newSuggestFix(songId: String, tabId: String, importFile: (suspend () -> String)? = null): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
@@ -337,8 +349,19 @@ class TestApp : TestRule {
     }
 
     private fun open(screen: OpenScreen) {
+        screen.viewModelStore = viewModelStores.last()
         openScreens.add(screen)
         screen.startObserving(TestScope(dispatcher))
+        settle()
+    }
+
+    /**
+     * Close [screen], as the back button does, clearing its ViewModel
+     */
+    fun close(screen: OpenScreen) {
+        screen.stopObserving()
+        screen.viewModelStore?.clear()
+        openScreens.remove(screen)
         settle()
     }
 
@@ -351,7 +374,8 @@ class TestApp : TestRule {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = viewModel as T
         }
-        return ViewModelProvider(viewModels, factory)["viewModel${openScreens.size}-${System.identityHashCode(viewModel)}", viewModel.javaClass]
+        val store = ViewModelStore().also(viewModelStores::add)
+        return ViewModelProvider(store, factory)["viewModel", viewModel.javaClass]
     }
 
     //#endregion
@@ -394,7 +418,8 @@ class TestApp : TestRule {
     private fun stop() {
         openScreens.forEach { it.stopObserving() }
         openScreens.clear()
-        viewModels.clear()
+        viewModelStores.forEach { it.clear() }
+        viewModelStores.clear()
         settle()
         database.close()
         Dispatchers.resetMain()

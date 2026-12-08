@@ -39,6 +39,8 @@ import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.data.tab.TabFile
+import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.TAG
@@ -687,26 +689,39 @@ class TabViewModel(
 
     //#region event handling
 
-    fun onExportToPdfClick(exportFile: Uri, contentResolver: ContentResolver) {
+    /**
+     * Write the tab to [exportFile] in [format], as it's shown (transposed, with chords simplified)
+     */
+    fun onExport(format: TabFileFormat, exportFile: Uri, contentResolver: ContentResolver) {
         val tab = source.value?.tab
-        val title = "${tab?.songName.orEmpty()} - ${tab?.artistName.orEmpty()}"
+        val songName = tab?.songName.orEmpty()
+        val artistName = tab?.artistName.orEmpty()
+        val capo = tab?.capo ?: 0
         val content = transposed.value?.text.orEmpty()
+        val isPdf = format == TabFileFormat.Pdf
         viewModelScope.launch(ioDispatcher) {
             val message = try {
                 val outputStream = contentResolver.openOutputStream(exportFile) ?: throw IllegalStateException("Couldn't open $exportFile for writing")
-                outputStream.use { writeTabPdf(title, content, it) }
-                UserMessage(R.string.message_pdf_export_success)
+                outputStream.use { out ->
+                    if (isPdf) {
+                        writeTabPdf("$songName - $artistName", content, out)
+                    } else {
+                        out.write(TabFile.write(format, content, songName, artistName, capo).toByteArray(Charsets.UTF_8))
+                        out.flush()
+                    }
+                }
+                UserMessage(if (isPdf) R.string.message_pdf_export_success else R.string.message_export_success)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.e(TAG, "Unexpected error during PDF export", ex)
+                Log.e(TAG, "Unexpected error during $format export", ex)
                 // don't leave an empty or partial file behind
                 try {
                     DocumentsContract.deleteDocument(contentResolver, exportFile)
                 } catch (deleteEx: Exception) {
-                    Log.w(TAG, "Couldn't delete incomplete PDF export", deleteEx)
+                    Log.w(TAG, "Couldn't delete incomplete $format export", deleteEx)
                 }
-                UserMessage(R.string.message_pdf_export_failed, isError = true)
+                UserMessage(if (isPdf) R.string.message_pdf_export_failed else R.string.message_export_failed, isError = true)
             }
             screen.update { it.copy(userMessage = message) }
         }
@@ -1063,6 +1078,20 @@ class TabViewModel(
     //#endregion
 
     init {
+        // keep this tab's content while it's shown, even if it isn't in a playlist and the system
+        // runs low on memory
+        viewModelScope.launch {
+            var held: String? = null
+            try {
+                source.map { it?.tab?.tabId ?: tabId }.distinctUntilChanged().collect { id ->
+                    held?.let(tabs::releaseContent)
+                    held = id?.also(tabs::holdContent)
+                }
+            } finally {
+                held?.let(tabs::releaseContent)
+            }
+        }
+
         // load the tab content from the database (or the internet if no cached database value)
         load()
 

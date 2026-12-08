@@ -63,6 +63,9 @@
     <string name="placeholder_playlist_title" translation_description="Placeholder text for Playlist Title entry field">Playlist Title</string>
     <string name="placeholder_playlist_description" translation_description="Placeholder text for Playlist Description entry field">Playlist Description</string>
     <string name="playlist_empty_description" translation_description="The description shown on the playlist screen for an empty playlist with no songs added">Add songs to your playlist by finding the song you\'d like and selecting the three dot menu at the top right of the screen.</string>
+    <string name="song_selection_action_clear" translation_description="Screen reader label of the button that stops picking songs from a list (to add them to a playlist)">Clear selection</string>
+    <string name="song_selected" translation_description="Screen reader label of the check mark on a song the user picked from a list (to add it to a playlist)">Selected</string>
+    <string name="message_songs_added_to_playlist" translation_description="Short confirmation shown after the songs the user picked from a list were added to a playlist. %1$s is the playlist's title">Added to %1$s</string>
     <string name="select_playlist_dialog_no_selection" translation_description="The playlist text shown when there's no playlist selected in the Add To Playlist dialog. This can happen when no playlists have been created yet.">Select a playlist…</string>
     <string name="empty_favorites" translation_description="The text shown on the Favorites page when no songs have been favorited">Select the heart icon on any song to save it offline in this list.</string>
     <string name="empty_popular" translation_description="The text shown on the Popular page when no popular songs have been loaded from the internet (yet).">Today\'s popular songs will load when you\'re connected to the internet.</string>
@@ -295,6 +298,25 @@
     <string name="description_suggest_fix" translation_description="Explains the Suggest a fix option in the Edit this tab dialog: small corrections that replace the current tab once approved">Typos, chord placement, or moving notes into the description. Replaces this tab once moderators approve it.</string>
     <string name="action_add_new_version" translation_description="Option in the Edit this tab dialog for writing a different version of the song, starting from the tab the user is viewing">Add a new version</string>
     <string name="description_add_new_version" translation_description="Explains the Add a new version option in the Edit this tab dialog: a separate tab of the same song that's listed alongside this one">Different wording, chords or verse arrangement. Appears next to this one as its own version.</string>
+
+    <!-- Importing and exporting a single tab -->
+    <string name="action_import_export" translation_description="Option in the tab screen's three-dot menu that opens a dialog for exporting the tab to a file or importing one">Import / export</string>
+    <string name="title_import_export" translation_description="Title of the dialog for exporting the tab to a file (PDF, ChordPro, Ultimate Guitar, plain text) or importing a tab from a file">Import or export this tab</string>
+    <string name="label_export" translation_description="Heading above the export options in the Import or export this tab dialog">Export</string>
+    <string name="label_import" translation_description="Heading above the import option in the Import or export this tab dialog">Import</string>
+    <string name="description_export_pdf" translation_description="Explains the Export to PDF option in the Import or export this tab dialog">For printing or sharing. Chords as you see them, transposed.</string>
+    <string name="action_export_chordpro" translation_description="Option in the Import or export this tab dialog. ChordPro is the name of a file format for songs with chords; don't translate it.">Export to ChordPro</string>
+    <string name="description_export_chordpro" translation_description="Explains the Export to ChordPro option. ChordPro is the name of a file format; don't translate it.">A .cho file that many songbook apps can open.</string>
+    <string name="action_export_ultimate_guitar" translation_description="Option in the Import or export this tab dialog. Ultimate Guitar is the name of a website; don't translate it.">Export to Ultimate Guitar format</string>
+    <string name="description_export_ultimate_guitar" translation_description="Explains the Export to Ultimate Guitar format option: a text file with chords marked up the way Ultimate Guitar's tab editor writes them, like [ch]Am[/ch]">A text file with chords marked up like [ch]Am[/ch], as Ultimate Guitar writes them.</string>
+    <string name="action_export_plain_text" translation_description="Option in the Import or export this tab dialog for exporting the tab as a plain text file">Export to plain text</string>
+    <string name="description_export_plain_text" translation_description="Explains the Export to plain text option: a text file with the chords written on the line above the lyrics">A text file with the chords above the lyrics.</string>
+    <string name="action_import_from_file" translation_description="Option in the Import or export this tab dialog for picking a file to import">Import from a file</string>
+    <string name="description_import_from_file" translation_description="Explains the Import from a file option: the file's tab fills in the editor for a fix to this tab or a new version of the song, which the user checks before submitting. ChordPro and Ultimate Guitar are names; don't translate them.">A ChordPro or Ultimate Guitar file, as a fix to this tab or a new version. You can check it before submitting.</string>
+    <string name="title_import_as" translation_description="Title of the dialog shown after the user picked a file to import, where they choose between suggesting it as a fix to this tab and adding it as a new version of the song">Import this file as</string>
+    <string name="message_export_success" translation_description="Short confirmation shown after a tab was exported to a file">Exported</string>
+    <string name="message_export_failed" translation_description="Error message shown when exporting a tab to a file failed">Couldn\'t export the tab. Please try again.</string>
+    <string name="message_import_failed" translation_description="Error message shown in the tab editor when a file the user picked to import couldn't be read as a tab. %s is the error message from the system.">Couldn\'t import the file. %s</string>
 
     <!-- Tabs Lite Pro and accounts -->
     <string name="plus_title" translation_description="The name of the paid Tabs Lite subscription. Usually left untranslated.">Tabs Lite Pro</string>
