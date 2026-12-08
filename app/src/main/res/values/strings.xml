@@ -211,12 +211,8 @@
     <string name="label_editor_mode_markup" translation_description="Option on the create-tab Content page to edit the tab's raw text, including chord markup like {ch:Am}">Markup</string>
     <string name="message_visual_editor_hint" translation_description="Hint shown above the visual tab editor explaining how to add chords">Tap above a word to add a chord. Tap a chord to change, move, or delete it.</string>
     <string name="hint_visual_editor_line" translation_description="Placeholder shown in an empty line of the visual tab editor">Type lyrics or text</string>
-    <string name="action_add_line" translation_description="Button in the visual tab editor that adds a new empty line at the end of the tab">Line</string>
     <string name="action_add_section" translation_description="Button in the visual tab editor that adds a section header such as Verse or Chorus">Section</string>
     <string name="action_add_tablature" translation_description="Button in the visual tab editor that adds a block of empty guitar tablature staff lines">Tablature</string>
-    <string name="action_insert_line_below" translation_description="Menu item in the visual tab editor that inserts an empty line below the current line">Insert line below</string>
-    <string name="action_join_with_previous_line" translation_description="Menu item in the visual tab editor that joins the current line onto the end of the line above it">Join with line above</string>
-    <string name="action_delete_line" translation_description="Menu item in the visual tab editor that deletes the current line">Delete line</string>
     <string name="action_change_chord" translation_description="Menu item in the visual tab editor that changes the name of a chord">Change chord</string>
     <string name="action_move_chord_left" translation_description="Menu item in the visual tab editor that moves a chord one character to the left">Move left</string>
     <string name="action_move_chord_right" translation_description="Menu item in the visual tab editor that moves a chord one character to the right">Move right</string>

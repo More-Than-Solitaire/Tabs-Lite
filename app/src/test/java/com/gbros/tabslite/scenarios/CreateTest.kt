@@ -99,6 +99,24 @@ class CreateTest {
     }
 
     @Test
+    fun chordsAddedInTheEditorShowAboveTheirWords() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+
+        screen.writeInEditor("[Verse]\nToday is gonna be the day", cursor = "[Verse]\n".length)
+        screen.addChordAtCursor("Em7")
+        screen.writeInEditor("[Verse]\nToday is gonna be the day\nThat they're gonna", cursor = "[Verse]\nToday is ".length)
+        screen.addChordAtCursor("G")
+        assertEquals(listOf("Em7", "G"), screen.state.shown().preview.flatMap { block -> block.content.getStringAnnotations("chord", 0, block.content.length).map { it.item } })
+
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.submitTab()
+        val content = newTabScreen(screen.state.shown().createdTabId!!).state.shown().tab?.content.orEmpty()
+        assertTrue(content, content.contains("{ch:Em7}Today is {ch:G}gonna be the day"))
+    }
+
+    @Test
     fun aTabCanStartFromAnotherVersion() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Intro]\n{ch:Em7} {ch:G}", capo = 2, versionDescription = "Played with a capo on 2")
 

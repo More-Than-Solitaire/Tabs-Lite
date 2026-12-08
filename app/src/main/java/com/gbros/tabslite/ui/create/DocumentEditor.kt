@@ -1,0 +1,564 @@
+package com.gbros.tabslite.ui.create
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.toFontFamily
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tab.editor.ChordLine
+import com.gbros.tabslite.data.tab.editor.DocPosition
+import com.gbros.tabslite.data.tab.editor.DocSelection
+import com.gbros.tabslite.data.tab.editor.EditorContent
+import com.gbros.tabslite.data.tab.editor.EditorSection
+import com.gbros.tabslite.ui.tab.ChordButton
+import com.gbros.tabslite.ui.theme.AppTheme
+
+private const val EDITOR_FONT_SIZE_SP = 16f
+
+/** How tall each line of text is, as a multiple of the font size: the room above the letters holds the chords */
+private const val LINE_HEIGHT_EM = 2.4f
+
+/**
+ * What the visual tab editor can do to the content
+ */
+interface IDocumentEditorActions {
+    /**
+     * The text field showing the section at [sectionIndex] changed: its text, or just where the cursor is
+     */
+    fun sectionTextChanged(sectionIndex: Int, value: TextFieldValue)
+    fun addChord(line: Int, column: Int, name: String)
+
+    /**
+     * Put a chord above the character after the cursor
+     */
+    fun addChordAtCursor(name: String)
+    fun renameChord(line: Int, chordIndex: Int, name: String)
+    fun moveChord(line: Int, chordIndex: Int, delta: Int)
+    fun removeChord(line: Int, chordIndex: Int)
+
+    /**
+     * Start a new section such as `[Chorus]` at the cursor
+     */
+    fun insertSectionHeader(name: String)
+
+    /**
+     * Add an empty staff of tablature below the line with the cursor
+     */
+    fun insertTablature()
+}
+
+/**
+ * What the visual editor shows: the content, where the cursor is, and the text the keyboard is composing.
+ * [focusRequest] goes up whenever the cursor should take the focus.
+ */
+data class DocumentEditorState(
+    val content: EditorContent,
+    val selection: DocSelection?,
+    val composition: TextRange?,
+    val focusRequest: Int,
+)
+
+private sealed interface ChordPickerRequest {
+    data class Add(val position: DocPosition) : ChordPickerRequest
+    data object AddAtCursor : ChordPickerRequest
+    data class Rename(val line: Int, val chordIndex: Int, val current: String) : ChordPickerRequest
+}
+
+/**
+ * The visual tab editor: the content as one document to write in, with chords drawn above the text and tablature
+ * in staves of its own, and a bar of chords and sections to insert at the cursor
+ */
+@Composable
+fun DocumentEditor(
+    content: EditorContent,
+    selection: DocSelection?,
+    composition: TextRange?,
+    focusRequest: Int,
+    actions: IDocumentEditorActions,
+    modifier: Modifier = Modifier,
+) {
+    var chordPicker by remember { mutableStateOf<ChordPickerRequest?>(null) }
+    val monoFont = remember { Font(R.font.roboto_mono_regular).toFontFamily() }
+    val textStyle = TextStyle(
+        fontFamily = monoFont,
+        fontSize = EDITOR_FONT_SIZE_SP.sp,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    val textMeasurer = rememberTextMeasurer()
+    val charWidthPx = remember(textStyle) { textMeasurer.measure("0".repeat(10), textStyle).size.width / 10f }
+    val selectedSection = selection?.let { content.sectionIndexOf(it.start) }
+
+    Column(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = stringResource(id = R.string.message_visual_editor_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            content.sections.forEachIndexed { index, section ->
+                key(index) {
+                    val text = content.textOf(section)
+                    val holdsSelection = selectedSection == index
+                    val value = if (holdsSelection && selection != null) {
+                        val fieldSelection = TextRange(content.offsetIn(section, selection.start), content.offsetIn(section, selection.end))
+                        TextFieldValue(text, fieldSelection, composition?.takeIf { it.max <= text.length })
+                    } else {
+                        TextFieldValue(text, TextRange(text.length))
+                    }
+                    val focusRequester = remember { FocusRequester() }
+                    LaunchedEffect(focusRequest) {
+                        if (focusRequest > 0 && holdsSelection) focusRequester.requestFocus()
+                    }
+                    when (section.kind) {
+                        EditorSection.Kind.Text -> ChordTextField(
+                            content = content,
+                            section = section,
+                            value = value,
+                            textStyle = textStyle,
+                            charWidthPx = charWidthPx,
+                            showPlaceholder = content.sections.size == 1,
+                            focusRequester = focusRequester,
+                            onValueChange = { actions.sectionTextChanged(index, it) },
+                            onAddChord = { chordPicker = ChordPickerRequest.Add(it) },
+                            onChangeChord = { line, chordIndex, name -> chordPicker = ChordPickerRequest.Rename(line, chordIndex, name) },
+                            onMoveChord = actions::moveChord,
+                            onDeleteChord = actions::removeChord,
+                        )
+                        EditorSection.Kind.Staff -> StaffField(
+                            value = value,
+                            textStyle = textStyle,
+                            focusRequester = focusRequester,
+                            onValueChange = { actions.sectionTextChanged(index, it) },
+                        )
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider()
+        EditorChordBar(
+            usedChords = content.usedChords,
+            onInsertChord = actions::addChordAtCursor,
+            onNewChord = { chordPicker = ChordPickerRequest.AddAtCursor },
+            onInsertSection = actions::insertSectionHeader,
+            onInsertTablature = actions::insertTablature,
+        )
+    }
+
+    chordPicker?.let { request ->
+        ChordPickerDialog(
+            title = stringResource(id = if (request is ChordPickerRequest.Rename) R.string.action_change_chord else R.string.title_add_chord),
+            initialChord = (request as? ChordPickerRequest.Rename)?.current.orEmpty(),
+            usedChords = content.usedChords,
+            onConfirm = { name ->
+                when (request) {
+                    is ChordPickerRequest.Add -> actions.addChord(request.position.line, request.position.column, name)
+                    ChordPickerRequest.AddAtCursor -> actions.addChordAtCursor(name)
+                    is ChordPickerRequest.Rename -> actions.renameChord(request.line, request.chordIndex, name)
+                }
+                chordPicker = null
+            },
+            onDismiss = { chordPicker = null }
+        )
+    }
+}
+
+/**
+ * A chord drawn above the text: the [chordIndex]th chord of document line [line], above character [anchor] of the
+ * section's text, or [extraColumns] characters past it when it's past the end of its line
+ */
+private data class ChordMark(val line: Int, val chordIndex: Int, val name: String, val anchor: Int, val extraColumns: Int)
+
+private fun chordMarks(content: EditorContent, section: EditorSection): List<ChordMark> {
+    val marks = mutableListOf<ChordMark>()
+    var lineStart = 0
+    for (line in section.start until section.end) {
+        val editorLine = content.lines[line].line
+        (editorLine as? ChordLine)?.chords?.forEachIndexed { index, chord ->
+            val column = chord.offset.coerceAtMost(editorLine.text.length)
+            marks += ChordMark(line, index, chord.name, lineStart + column, chord.offset - column)
+        }
+        lineStart += editorLine.text.length + 1
+    }
+    return marks
+}
+
+/**
+ * A section of text, with its chords drawn in the room above each line. Tapping in that room above a letter adds a
+ * chord there; tapping a chord opens its menu.
+ */
+@Composable
+private fun ChordTextField(
+    content: EditorContent,
+    section: EditorSection,
+    value: TextFieldValue,
+    textStyle: TextStyle,
+    charWidthPx: Float,
+    showPlaceholder: Boolean,
+    focusRequester: FocusRequester,
+    onValueChange: (TextFieldValue) -> Unit,
+    onAddChord: (DocPosition) -> Unit,
+    onChangeChord: (line: Int, chordIndex: Int, name: String) -> Unit,
+    onMoveChord: (line: Int, chordIndex: Int, delta: Int) -> Unit,
+    onDeleteChord: (line: Int, chordIndex: Int) -> Unit,
+) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // where the chords were last drawn, so a tap on one isn't taken as a tap to add a chord
+    val chordBounds = remember { mutableListOf<Rect>() }
+    val fieldStyle = textStyle.copy(
+        lineHeight = LINE_HEIGHT_EM.em,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None),
+    )
+    val fontSizePx = with(LocalDensity.current) { EDITOR_FONT_SIZE_SP.sp.toPx() }
+    val marks = chordMarks(content, section)
+    val currentOnAddChord by rememberUpdatedState(onAddChord)
+    val currentText by rememberUpdatedState(value.text)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(section.start, charWidthPx) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val textLayout = layout ?: return@awaitEachGesture
+                    if (chordBounds.any { it.inflate(8.dp.toPx()).contains(down.position) }) return@awaitEachGesture
+                    val target = chordTarget(textLayout, currentText, down.position, fontSizePx, charWidthPx) ?: return@awaitEachGesture
+                    val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
+                    if ((up.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
+                    // a tap above the letters adds a chord rather than moving the cursor
+                    up.consume()
+                    currentOnAddChord(EditorContent.positionIn(currentText, section.start, target.first).let { it.copy(column = it.column + target.second) })
+                }
+            }
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            textStyle = fieldStyle,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            visualTransformation = SectionHeaderTransformation,
+            onTextLayout = { layout = it },
+            decorationBox = { innerTextField ->
+                Box {
+                    if (showPlaceholder && value.text.isEmpty()) {
+                        Text(
+                            text = stringResource(id = R.string.hint_visual_editor_line),
+                            style = fieldStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                        )
+                    }
+                    innerTextField()
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+        )
+
+        Layout(
+            modifier = Modifier.matchParentSize(),
+            content = {
+                marks.forEach { mark ->
+                    ChordMenuButton(
+                        name = mark.name,
+                        onChange = { onChangeChord(mark.line, mark.chordIndex, mark.name) },
+                        onMoveLeft = { onMoveChord(mark.line, mark.chordIndex, -1) },
+                        onMoveRight = { onMoveChord(mark.line, mark.chordIndex, 1) },
+                        onDelete = { onDeleteChord(mark.line, mark.chordIndex) },
+                    )
+                }
+            }
+        ) { measurables, constraints ->
+            val placeables = measurables.map { it.measure(Constraints()) }
+            val textLayout = layout
+            chordBounds.clear()
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                if (textLayout == null || marks.size != placeables.size) return@layout
+                val gap = 4.dp.roundToPx()
+                val lastRight = mutableMapOf<Int, Int>()
+                marks.indices
+                    .map { i -> i to chordPlace(textLayout, marks[i], charWidthPx) }
+                    .sortedWith(compareBy({ it.second.first }, { it.second.second }))
+                    .forEach { (i, place) ->
+                        val (visualLine, x) = place
+                        val placeable = placeables[i]
+                        val left = maxOf(x.toInt(), lastRight[visualLine] ?: 0)
+                            .coerceAtMost((constraints.maxWidth - placeable.width).coerceAtLeast(0))
+                        lastRight[visualLine] = left + placeable.width + gap
+                        val top = (textLayout.getLineBaseline(visualLine) - fontSizePx - placeable.height)
+                            .toInt()
+                            .coerceAtLeast(textLayout.getLineTop(visualLine).toInt())
+                        placeable.placeRelative(left, top)
+                        chordBounds += Rect(left.toFloat(), top.toFloat(), (left + placeable.width).toFloat(), (top + placeable.height).toFloat())
+                    }
+            }
+        }
+    }
+}
+
+/** The visual line a chord is drawn above, and how far from the left */
+private fun chordPlace(layout: TextLayoutResult, mark: ChordMark, charWidthPx: Float): Pair<Int, Float> {
+    val anchor = mark.anchor.coerceIn(0, layout.layoutInput.text.length)
+    val visualLine = layout.getLineForOffset(anchor)
+    return visualLine to layout.getHorizontalPosition(anchor, usePrimaryDirection = true) + mark.extraColumns * charWidthPx
+}
+
+/**
+ * Where a tap at [position] would put a chord: the offset of the character under it in [text], and how many
+ * characters past the end of its line it is. Null if the tap isn't in the room above a line of text.
+ */
+private fun chordTarget(layout: TextLayoutResult, text: String, position: Offset, fontSizePx: Float, charWidthPx: Float): Pair<Int, Int>? {
+    if (position.y < 0 || position.y > layout.size.height) return null
+    val visualLine = layout.getLineForVerticalPosition(position.y)
+    val baseline = layout.getLineBaseline(visualLine)
+    if (position.y > baseline - fontSizePx * 0.9f) return null
+
+    val lineEnd = layout.getLineEnd(visualLine, visibleEnd = true)
+    val lineRight = layout.getHorizontalPosition(lineEnd, usePrimaryDirection = true)
+    if (position.x > lineRight) {
+        // past the end of the text: keep the column the tap was in
+        val extra = ((position.x - lineRight) / charWidthPx).toInt()
+        val endsLogicalLine = lineEnd >= text.length || text[lineEnd] == '\n'
+        return if (endsLogicalLine) lineEnd to extra else lineEnd to 0
+    }
+    var offset = layout.getOffsetForPosition(Offset(position.x, baseline - 1))
+    // the offset is the nearest boundary between letters; the chord goes above the letter that was tapped
+    if (offset > layout.getLineStart(visualLine) && layout.getHorizontalPosition(offset, usePrimaryDirection = true) > position.x) offset--
+    return offset to 0
+}
+
+/**
+ * Bolds lines that are section headings such as `[Chorus]`, without moving any characters
+ */
+private val SectionHeaderTransformation = VisualTransformation { text ->
+    val heading = Regex("^\\s*\\[[^\\[\\]]+]\\s*$", RegexOption.MULTILINE)
+    val styled = buildAnnotatedString {
+        append(text)
+        heading.findAll(text.text).forEach { addStyle(SpanStyle(fontWeight = FontWeight.Bold), it.range.first, it.range.last + 1) }
+    }
+    TransformedText(styled, OffsetMapping.Identity)
+}
+
+/**
+ * A staff of tablature: monospace lines that keep their alignment, scrolled sideways rather than wrapped (the
+ * sideways scroll gives the field all the width it needs)
+ */
+@Composable
+private fun StaffField(
+    value: TextFieldValue,
+    textStyle: TextStyle,
+    focusRequester: FocusRequester,
+    onValueChange: (TextFieldValue) -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp))
+            .horizontalScroll(rememberScrollState())
+            .padding(8.dp)
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            textStyle = textStyle,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            modifier = Modifier
+                .widthIn(min = 200.dp)
+                .focusRequester(focusRequester)
+        )
+    }
+}
+
+/**
+ * A chord above the text, with a menu to change, move or delete it
+ */
+@Composable
+private fun ChordMenuButton(
+    name: String,
+    onChange: () -> Unit,
+    onMoveLeft: () -> Unit,
+    onMoveRight: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    Box {
+        ChordButton(text = name, fontSizeSp = EDITOR_FONT_SIZE_SP, onClick = { menuExpanded = true })
+        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(id = R.string.action_change_chord)) },
+                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                onClick = { menuExpanded = false; onChange() }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(id = R.string.action_move_chord_left)) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) },
+                onClick = onMoveLeft // keep the menu open so the chord can be nudged repeatedly
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(id = R.string.action_move_chord_right)) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null) },
+                onClick = onMoveRight
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(id = R.string.generic_action_delete)) },
+                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                onClick = { menuExpanded = false; onDelete() }
+            )
+        }
+    }
+}
+
+/**
+ * The bar under the editor: a section heading, the chords already in the tab, a new chord, or a staff of
+ * tablature, each added at the cursor
+ */
+@Composable
+private fun EditorChordBar(
+    usedChords: List<String>,
+    onInsertChord: (String) -> Unit,
+    onNewChord: () -> Unit,
+    onInsertSection: (String) -> Unit,
+    onInsertTablature: () -> Unit,
+) {
+    val sections = listOf(
+        R.string.section_intro, R.string.section_verse, R.string.section_pre_chorus, R.string.section_chorus,
+        R.string.section_bridge, R.string.section_solo, R.string.section_outro,
+    ).map { stringResource(id = it) }
+    var sectionMenuExpanded by remember { mutableStateOf(false) }
+    val addIcon = @Composable { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) }
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+    ) {
+        Box {
+            AssistChip(
+                onClick = { sectionMenuExpanded = true },
+                label = { Text(stringResource(id = R.string.action_add_section)) },
+                leadingIcon = addIcon,
+            )
+            DropdownMenu(expanded = sectionMenuExpanded, onDismissRequest = { sectionMenuExpanded = false }) {
+                sections.forEach { section ->
+                    DropdownMenuItem(
+                        text = { Text(section) },
+                        onClick = { sectionMenuExpanded = false; onInsertSection(section) }
+                    )
+                }
+            }
+        }
+        usedChords.forEach { chord ->
+            AssistChip(
+                onClick = { onInsertChord(chord) },
+                label = { Text(chord, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
+            )
+        }
+        AssistChip(
+            onClick = onNewChord,
+            label = { Text(stringResource(id = R.string.label_create_tab_chord)) },
+            leadingIcon = addIcon,
+        )
+        AssistChip(
+            onClick = onInsertTablature,
+            label = { Text(stringResource(id = R.string.action_add_tablature)) },
+            leadingIcon = addIcon,
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun DocumentEditorPreview() {
+    AppTheme {
+        DocumentEditor(
+            content = EditorContent.fromMarkup("[Chorus]\n[tab]{ch:Bb}Even if the {ch:F}sun refused to shine\nEven if we {ch:Gm}lived[/tab]\n[tab]e|--0--|\nB|--1--|[/tab]"),
+            selection = null,
+            composition = null,
+            focusRequest = 0,
+            actions = object : IDocumentEditorActions {
+                override fun sectionTextChanged(sectionIndex: Int, value: TextFieldValue) {}
+                override fun addChord(line: Int, column: Int, name: String) {}
+                override fun addChordAtCursor(name: String) {}
+                override fun renameChord(line: Int, chordIndex: Int, name: String) {}
+                override fun moveChord(line: Int, chordIndex: Int, delta: Int) {}
+                override fun removeChord(line: Int, chordIndex: Int) {}
+                override fun insertSectionHeader(name: String) {}
+                override fun insertTablature() {}
+            },
+        )
+    }
+}
