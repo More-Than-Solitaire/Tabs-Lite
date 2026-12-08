@@ -67,7 +67,7 @@ fun NavGraphBuilder.songVersionScreen(
         val route = navBackStackEntry.toRoute<SongVersionRoute>()
         val app = LocalContext.current.appContainer
         val viewModel = viewModel {
-            SongVersionViewModel(route.songId, app.tabs, TabType.entries.firstOrNull { it.name == route.type })
+            SongVersionViewModel(route.songId, app.tabs, app.nowPlaying, TabType.entries.firstOrNull { it.name == route.type })
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
@@ -77,6 +77,8 @@ fun NavGraphBuilder.songVersionScreen(
             searchBarQuery = viewModel.tabSearchBarViewModel.query,
             searchBarSuggestions = searchBarSuggestions,
             onTabSearchBarQueryChange = viewModel.tabSearchBarViewModel::onQueryChange,
+            onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
+            onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
             onTypeSelected = viewModel::onTypeSelected,
             onNavigateToTabByTabId = onNavigateToTabByTabId,
             onNavigateBack = onNavigateBack,
@@ -92,6 +94,8 @@ fun SongVersionScreen(
     searchBarQuery: String,
     searchBarSuggestions: SearchSuggestionsUiState,
     onTabSearchBarQueryChange: (newQuery: String) -> Unit,
+    onTurnOnNowPlaying: () -> Unit,
+    onDismissNowPlayingBanner: () -> Unit,
     onTypeSelected: (TabType) -> Unit,
     onNavigateToTabByTabId: (id: String) -> Unit,
     onNavigateBack: () -> Unit,
@@ -116,6 +120,8 @@ fun SongVersionScreen(
             suggestions = searchBarSuggestions,
             onSearch = onNavigateToSearch,
             onQueryChange = onTabSearchBarQueryChange,
+            onTurnOnNowPlaying = onTurnOnNowPlaying,
+            onDismissNowPlayingBanner = onDismissNowPlayingBanner,
             onNavigateToTabById = onNavigateToTabByTabId,
             onNavigateToPlaylistEntryById = onNavigateToTabByPlaylistEntryId
         )
@@ -223,6 +229,8 @@ private fun SongVersionScreenPreview() {
             searchBarQuery = "Long Time Ago",
             searchBarSuggestions = SearchSuggestionsUiState(),
             onTabSearchBarQueryChange = {},
+            onTurnOnNowPlaying = {},
+            onDismissNowPlayingBanner = {},
             onTypeSelected = {},
             onNavigateToTabByTabId = {},
             onNavigateBack = {},

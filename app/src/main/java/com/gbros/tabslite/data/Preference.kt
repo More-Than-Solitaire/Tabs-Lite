@@ -165,5 +165,15 @@ data class Preference(
          */
         const val CHORD_SIMPLIFY_CUSTOMIZATION: String = "CHORD_SIMPLIFY_CUSTOMIZATION"
 
+        /**
+         * Whether the search bar suggests the song another app is playing
+         */
+        const val SEARCH_SUGGEST_NOW_PLAYING: String = "SEARCH_SUGGEST_NOW_PLAYING"
+
+        /**
+         * Whether the user has closed the search bar's banner offering to suggest the song that's playing
+         */
+        const val NOW_PLAYING_BANNER_DISMISSED: String = "NOW_PLAYING_BANNER_DISMISSED"
+
     }
 }

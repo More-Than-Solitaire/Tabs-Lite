@@ -50,7 +50,19 @@
                 <data android:scheme="https" android:host="tabslite.firebaseapp.com" android:pathPrefix="/__/auth/links" />
             </intent-filter>
         </activity>
-    
+
+    <!-- does nothing itself: with notification access, the app may read what other apps are playing,
+         to suggest it as a search. Notifications themselves are never read. -->
+    <service
+        android:name=".data.media.NowPlayingListenerService"
+        android:label="@string/now_playing_listener_label"
+        android:exported="true"
+        android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+        <intent-filter>
+            <action android:name="android.service.notification.NotificationListenerService" />
+        </intent-filter>
+    </service>
+
     <!-- Required: set your sentry.io project identifier (DSN) -->
     <meta-data android:name="io.sentry.dsn" android:value="https://48211cd414ea57566ed1f6fef06a7bc4@o4510925368393728.ingest.us.sentry.io/4510925369901056" />
 

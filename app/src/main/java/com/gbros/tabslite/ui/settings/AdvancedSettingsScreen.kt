@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -51,6 +52,7 @@ import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.ui.common.ProBadge
+import com.gbros.tabslite.ui.common.NotificationAccessDialog
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
@@ -68,14 +70,22 @@ fun NavController.navigateToAdvancedSettings() {
 fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit) {
     composable<AdvancedSettingsRoute> {
         val appContainer = LocalContext.current.appContainer
-        val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account) }
+        val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account, appContainer.nowPlaying) }
         val state by viewModel.state.collectAsStateWithLifecycle()
+
+        // notification access is given in the system settings, so check again on coming back
+        LifecycleResumeEffect(Unit) {
+            viewModel.refreshNowPlayingAccess()
+            onPauseOrDispose { }
+        }
+
         AdvancedSettingsScreen(
             state = state,
             onNavigateBack = onNavigateBack,
             onAutoscrollButtonOpacityChange = viewModel::setAutoscrollButtonOpacity,
             onAutoscrollHideSystemBarsChange = viewModel::setAutoscrollHideSystemBars,
             onNavigateToAccount = onNavigateToAccount,
+            onSuggestNowPlayingChange = viewModel::setSuggestNowPlaying,
         )
     }
 }
@@ -91,6 +101,7 @@ fun AdvancedSettingsScreen(
     onAutoscrollButtonOpacityChange: (Float) -> Unit,
     onAutoscrollHideSystemBarsChange: (Boolean) -> Unit,
     onNavigateToAccount: () -> Unit,
+    onSuggestNowPlayingChange: (Boolean) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -119,6 +130,82 @@ fun AdvancedSettingsScreen(
                 onNavigateToAccount = onNavigateToAccount,
                 modifier = Modifier.padding(top = 24.dp)
             )
+            SuggestNowPlayingSetting(
+                enabled = state.suggestNowPlaying,
+                hasAccess = state.nowPlayingAccess,
+                isPlus = state.isPlus,
+                onEnabledChange = onSuggestNowPlayingChange,
+                onNavigateToAccount = onNavigateToAccount,
+                modifier = Modifier.padding(top = 24.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Whether the search bar suggests the song another app is playing, which needs notification access:
+ * without it, it's off, and turning it on first explains why, then sends the user to the system
+ * settings to give it. A Tabs Lite Pro setting: without Pro it shows as off and locked, and tapping
+ * it opens the Pro account screen.
+ */
+@Composable
+private fun SuggestNowPlayingSetting(
+    enabled: Boolean,
+    hasAccess: Boolean,
+    isPlus: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    onNavigateToAccount: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var askForAccess by remember { mutableStateOf(false) }
+    if (askForAccess) {
+        NotificationAccessDialog(
+            onContinue = {
+                askForAccess = false
+                onEnabledChange(true)
+            },
+            onDismiss = { askForAccess = false },
+        )
+    }
+    val onToggle = { turnOn: Boolean -> if (turnOn && !hasAccess) askForAccess = true else onEnabledChange(turnOn) }
+
+    Column(modifier = modifier.widthIn(max = 600.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (isPlus) {
+                        Modifier.toggleable(value = enabled, role = Role.Switch, onValueChange = onToggle)
+                    } else {
+                        Modifier.clickable(onClick = onNavigateToAccount)
+                    }
+                )
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(id = R.string.now_playing_setting_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    ProBadge(isPlus = isPlus)
+                }
+                Text(
+                    text = stringResource(id = R.string.now_playing_setting_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            // the whole row toggles it, so the switch itself takes no clicks
+            Switch(checked = enabled && isPlus, onCheckedChange = null, enabled = isPlus)
+        }
+        if (!isPlus) {
+            TextButton(onClick = onNavigateToAccount) {
+                Text(text = stringResource(id = R.string.plus_action_get))
+            }
         }
     }
 }
@@ -235,6 +322,7 @@ private fun AdvancedSettingsScreenPreview() {
             onAutoscrollButtonOpacityChange = {},
             onAutoscrollHideSystemBarsChange = {},
             onNavigateToAccount = {},
+            onSuggestNowPlayingChange = {},
         )
     }
 }
@@ -243,11 +331,12 @@ private fun AdvancedSettingsScreenPreview() {
 private fun AdvancedSettingsScreenWithProPreview() {
     AppTheme {
         AdvancedSettingsScreen(
-            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true),
+            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true, suggestNowPlaying = true, nowPlayingAccess = true),
             onNavigateBack = {},
             onAutoscrollButtonOpacityChange = {},
             onAutoscrollHideSystemBarsChange = {},
             onNavigateToAccount = {},
+            onSuggestNowPlayingChange = {},
         )
     }
 }

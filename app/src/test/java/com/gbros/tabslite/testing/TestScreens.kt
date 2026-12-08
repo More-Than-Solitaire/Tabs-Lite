@@ -84,7 +84,9 @@ class TestHomeScreen internal constructor(
      */
     val state: StateFlow<HomeUiState> = viewModel.state
 
-    override val stateFlows: List<StateFlow<*>> = listOf(state)
+    val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
 
     /**
      * Pick the app theme in the settings menu
@@ -226,6 +228,18 @@ class TestSearchBar internal constructor(private val searchBar: TabSearchBarView
      * Type [text] into the search bar, replacing what's there
      */
     fun type(text: String) = searchBar.onQueryChange(text)
+
+    /**
+     * Tap Turn on in the banner offering to suggest the song that's playing (and Continue in the
+     * dialog asking for notification access, if it shows). Doesn't give notification access: the
+     * real app sends the user to the system settings for that ([TestApp.grantNotificationAccess]).
+     */
+    fun tapTurnOnNowPlaying() = searchBar.onTurnOnNowPlaying()
+
+    /**
+     * Close the banner offering to suggest the song that's playing
+     */
+    fun dismissNowPlayingBanner() = searchBar.onDismissNowPlayingBanner()
 }
 
 /**
@@ -314,6 +328,12 @@ class TestAdvancedSettingsScreen internal constructor(
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 
     fun setAutoscrollHideSystemBars(hide: Boolean) = viewModel.setAutoscrollHideSystemBars(hide)
+
+    /**
+     * Turn on or off suggesting the song that's playing. Doesn't give notification access: the
+     * real screen sends the user to the system settings for that ([TestApp.grantNotificationAccess]).
+     */
+    fun setSuggestNowPlaying(enabled: Boolean) = viewModel.setSuggestNowPlaying(enabled)
 }
 
 /**

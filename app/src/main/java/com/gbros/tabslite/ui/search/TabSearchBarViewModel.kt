@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.utilities.TAG
@@ -32,6 +33,23 @@ data class SearchSuggestionsUiState(
      * Searches to suggest
      */
     val searches: List<String> = emptyList(),
+
+    /**
+     * Searches for the song another app is playing that match the query (all of them while it's
+     * empty), if the user has turned that on
+     */
+    val nowPlaying: List<String> = emptyList(),
+
+    /**
+     * Whether to show the banner offering to suggest the song that's playing
+     */
+    val offerNowPlaying: Boolean = false,
+
+    /**
+     * Whether turning on suggesting the song that's playing also needs the user to give
+     * notification access in the system settings
+     */
+    val nowPlayingNeedsAccess: Boolean = false,
 )
 
 /**
@@ -42,6 +60,7 @@ data class SearchSuggestionsUiState(
 class TabSearchBarViewModel(
     initialQuery: String = "",
     private val tabs: TabRepository,
+    private val nowPlaying: NowPlayingRepository,
     /**
      * Where suggestions are fetched: the owning screen's scope, so fetches stop when it closes
      */
@@ -56,11 +75,35 @@ class TabSearchBarViewModel(
 
     private val queries = MutableStateFlow(initialQuery)
 
-    val suggestions: StateFlow<SearchSuggestionsUiState> = queries
-        .flatMapLatest { query ->
-            combine(tabs.tabSuggestions(query), tabs.searchSuggestions(query)) { tabSuggestions, searches -> SearchSuggestionsUiState(tabSuggestions, searches) }
-        }
+    private val librarySuggestions = queries.flatMapLatest { query ->
+        combine(tabs.tabSuggestions(query), tabs.searchSuggestions(query)) { tabSuggestions, searches -> SearchSuggestionsUiState(tabSuggestions, searches) }
+    }
+
+    val suggestions: StateFlow<SearchSuggestionsUiState> = combine(
+        librarySuggestions,
+        queries,
+        nowPlaying.suggestedTrack,
+        nowPlaying.offerBanner,
+        nowPlaying.hasAccess,
+    ) { library, query, track, offer, hasAccess ->
+        library.copy(nowPlaying = track?.suggestionsFor(query).orEmpty(), offerNowPlaying = offer, nowPlayingNeedsAccess = !hasAccess)
+    }
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), SearchSuggestionsUiState())
+
+    /**
+     * Turn on suggesting the song that's playing, from the banner. If notification access is
+     * missing, the screen also sends the user to the system settings for it.
+     */
+    fun onTurnOnNowPlaying() {
+        scope.launch { nowPlaying.setSuggestNowPlaying(true) }
+    }
+
+    /**
+     * Close the banner offering to suggest the song that's playing, for good
+     */
+    fun onDismissNowPlayingBanner() {
+        scope.launch { nowPlaying.dismissBanner() }
+    }
 
     /**
      * Show [newQuery] and fetch search suggestions for it
