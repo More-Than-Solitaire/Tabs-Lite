@@ -12,4 +12,8 @@
         <item quantity="one">%1$s, %2$d cent flat</item>
         <item quantity="other">%1$s, %2$d cents flat</item>
     </plurals>
+    <plurals name="song_selection_count" translation_description="Title of the bar shown while the user picks songs from a list to add to a playlist. %d is the number of songs picked">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
 </resources>

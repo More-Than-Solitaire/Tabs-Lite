@@ -10,8 +10,10 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
+import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.audio.AudioInput
@@ -21,6 +23,7 @@ import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.home.HomeViewModel
+import com.gbros.tabslite.ui.home.StorageStatus
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
@@ -69,6 +72,11 @@ class TestApp : TestRule {
     val backend = FakeTabsBackend()
 
     /**
+     * Another app playing music on the device
+     */
+    val musicApp = FakeMusicApp()
+
+    /**
      * Runs all of the app's background work. Advanced by [settle].
      */
     val dispatcher = StandardTestDispatcher()
@@ -78,8 +86,18 @@ class TestApp : TestRule {
     private lateinit var tabs: TabRepository
     private lateinit var account: AccountRepository
     private lateinit var playlists: PlaylistRepository
+    private lateinit var nowPlaying: NowPlayingRepository
+    private lateinit var tabCache: TabCacheCleaner
 
-    private val viewModels = ViewModelStore()
+    /**
+     * The app's clock, moved on by [passHours]
+     */
+    private var nowMs = 1_800_000_000_000L
+
+    /**
+     * Each opened screen's ViewModel, in a store of its own so closing the screen can clear it
+     */
+    private val viewModelStores = mutableListOf<ViewModelStore>()
     private val openScreens = mutableListOf<OpenScreen>()
 
     //#region running scenarios
@@ -168,11 +186,47 @@ class TestApp : TestRule {
     }
 
     /**
+     * The user gives Tabs Lite notification access in the system settings (which lets it see what
+     * [musicApp] plays), then comes back to the app
+     */
+    fun grantNotificationAccess() {
+        musicApp.setAccess(true)
+        bringToForeground()
+    }
+
+    /**
+     * The user takes notification access away from Tabs Lite in the system settings, then comes back
+     */
+    fun revokeNotificationAccess() {
+        musicApp.setAccess(false)
+        bringToForeground()
+    }
+
+    /**
      * The user comes back to the app, e.g. turns the screen back on
      */
     fun bringToForeground() {
         playlists.retryMissingTabDownloads()
+        nowPlaying.refreshAccess()
         settle()
+    }
+
+    /**
+     * The app comes to the foreground while the device is [low] on storage (100 MB of 64 GB free,
+     * or 10 GB if not), as [com.gbros.tabslite.AppContainer.onAppForeground] handles
+     */
+    fun foregroundWithLowStorage(low: Boolean = true) {
+        val mb = 1024L * 1024L
+        val free = if (low) 100 * mb else 10 * 1024 * mb
+        TestScope(dispatcher).launch { tabCache.clearIfStorageIsLow(usableBytes = free, totalBytes = 64 * 1024 * mb) }
+        settle()
+    }
+
+    /**
+     * Let [hours] pass on the app's clock
+     */
+    fun passHours(hours: Int) {
+        nowMs += hours * 60L * 60L * 1000L
     }
 
     /**
@@ -193,10 +247,11 @@ class TestApp : TestRule {
     //#region screens
 
     /**
-     * Open the home screen (Favorites, Popular, playlists)
+     * Open the home screen (Favorites, Popular, playlists). [storage] is the device storage, for the
+     * storage full banner.
      */
-    fun newHome(): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), ioDispatcher = dispatcher))
+    fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), nowPlaying = nowPlaying, ioDispatcher = dispatcher, storage = storage))
         return TestHomeScreen(viewModel).also(::open)
     }
 
@@ -212,6 +267,7 @@ class TestApp : TestRule {
                 letUserChooseTypes = true,
                 tabs = tabs,
                 settings = SettingsRepository(dataAccess),
+                nowPlaying = nowPlaying,
             )
         )
         return TestSearchScreen(viewModel).also(::open)
@@ -230,7 +286,7 @@ class TestApp : TestRule {
      * [type] first if it has any
      */
     fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
-        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, initialType = type))
+        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, nowPlaying = nowPlaying, initialType = type))
         return TestSongVersionScreen(viewModel).also(::open)
     }
 
@@ -246,7 +302,7 @@ class TestApp : TestRule {
      * Open the advanced settings screen, as from the settings dialog
      */
     fun newAdvancedSettings(): TestAdvancedSettingsScreen {
-        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess), account))
+        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess), account, nowPlaying))
         return TestAdvancedSettingsScreen(viewModel).also(::open)
     }
 
@@ -259,19 +315,20 @@ class TestApp : TestRule {
     }
 
     /**
-     * Start writing a version of the song with [songId], starting from the content of [startingTabId] if given
+     * Start writing a version of the song with [songId], starting from the content of [startingTabId] if given,
+     * or from a file the user picked to import, which [importFile] reads
      */
-    fun newCreateTab(songId: String, startingTabId: String? = null): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account))
+    fun newCreateTab(songId: String, startingTabId: String? = null, importFile: (suspend () -> String)? = null): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
     /**
      * Start suggesting a fix to the tab with [tabId] of the song with [songId], as from the tab screen's
-     * Edit tab, Suggest a fix
+     * Edit tab, Suggest a fix (or from a file the user picked to import, which [importFile] reads)
      */
-    fun newSuggestFix(songId: String, tabId: String): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account))
+    fun newSuggestFix(songId: String, tabId: String, importFile: (suspend () -> String)? = null): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
@@ -311,8 +368,19 @@ class TestApp : TestRule {
     }
 
     private fun open(screen: OpenScreen) {
+        screen.viewModelStore = viewModelStores.last()
         openScreens.add(screen)
         screen.startObserving(TestScope(dispatcher))
+        settle()
+    }
+
+    /**
+     * Close [screen], as the back button does, clearing its ViewModel
+     */
+    fun close(screen: OpenScreen) {
+        screen.stopObserving()
+        screen.viewModelStore?.clear()
+        openScreens.remove(screen)
         settle()
     }
 
@@ -325,7 +393,8 @@ class TestApp : TestRule {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = viewModel as T
         }
-        return ViewModelProvider(viewModels, factory)["viewModel${openScreens.size}-${System.identityHashCode(viewModel)}", viewModel.javaClass]
+        val store = ViewModelStore().also(viewModelStores::add)
+        return ViewModelProvider(store, factory)["viewModel", viewModel.javaClass]
     }
 
     //#endregion
@@ -358,6 +427,8 @@ class TestApp : TestRule {
         // never started, so nobody is signed in and Firebase isn't touched
         account = AccountRepository(context, dataAccess, TestScope(dispatcher))
         playlists = PlaylistRepository(database, backend, account, TestScope(dispatcher))
+        nowPlaying = NowPlayingRepository(SettingsRepository(dataAccess), account, musicApp)
+        tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })
 
         // what the app inserts on first launch
         TestScope(dispatcher).launch { DefaultData.insert(dataAccess) }
@@ -367,7 +438,8 @@ class TestApp : TestRule {
     private fun stop() {
         openScreens.forEach { it.stopObserving() }
         openScreens.clear()
-        viewModels.clear()
+        viewModelStores.forEach { it.clear() }
+        viewModelStores.clear()
         settle()
         database.close()
         Dispatchers.resetMain()

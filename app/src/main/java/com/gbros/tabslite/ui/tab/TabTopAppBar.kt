@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
@@ -38,14 +39,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -54,6 +54,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.AddToPlaylistDialog
 
@@ -73,8 +74,12 @@ fun TabTopAppBar(isFavorite: Boolean,
                  onPlaylistSelectionChange: (Playlist) -> Unit,
                  onFavoriteButtonClick: () -> Unit,
                  onChordsPinnedToggled: (pinChords: Boolean) -> Unit = {},
-                 onExportToPdfClick: (exportFile: Uri, contentResolver: ContentResolver) -> Unit,
+                 onExport: (format: TabFileFormat, exportFile: Uri, contentResolver: ContentResolver) -> Unit,
                  onEditTabClick: () -> Unit,
+                 /**
+                  * The user picked a file to import into a fix or a new version of this tab
+                  */
+                 onImportFile: (file: Uri) -> Unit = {},
                  /**
                   * Whether the user has a note on this tab, and whether they can write one (they're signed in)
                   */
@@ -96,12 +101,21 @@ fun TabTopAppBar(isFavorite: Boolean,
     // remember whether the Add To Playlist dialog is shown currently
     var showAddToPlaylistDialog by remember { mutableStateOf(false) }
 
-    // handle pdf export
+    // remember whether the Import / export dialog is shown currently
+    var showImportExportDialog by remember { mutableStateOf(false) }
+
+    // handle export: the user picks where to save the file in the format they chose
     val contentResolver = LocalContext.current.contentResolver
+    var exportFormat by rememberSaveable { mutableStateOf(TabFileFormat.Pdf) }
     val exportDataFilePickerActivityLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK && result.data?.data != null) {
-            onExportToPdfClick(result.data!!.data!!, contentResolver)
+            onExport(exportFormat, result.data!!.data!!, contentResolver)
         } // else: user cancelled the action
+    }
+
+    // handle import. ChordPro files rarely have a MIME type the picker knows, so any file can be picked.
+    val importFilePickerLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) onImportFile(uri)
     }
 
     val topAppBarState = rememberTopAppBarState()
@@ -240,23 +254,13 @@ fun TabTopAppBar(isFavorite: Boolean,
                 DropdownMenuItem(
                     text = {
                         Row {
-                            Icon(
-                                imageVector = ImageVector.vectorResource(R.drawable.ic_picture_as_pdf),
-                                contentDescription = stringResource(R.string.generic_action_export_to_pdf),
-                            )
-                            Text(text = stringResource(R.string.generic_action_export_to_pdf), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                            Icon(imageVector = Icons.Default.ImportExport, contentDescription = null)
+                            Text(text = stringResource(R.string.action_import_export), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
                         }
                     },
                     onClick = {
                         showMenu = false
-                        // handle pdf export
-                        val exportFileIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "application/pdf"
-                            putExtra(Intent.EXTRA_TITLE, "$title.pdf")
-
-                        }
-                        exportDataFilePickerActivityLauncher.launch(exportFileIntent)
+                        showImportExportDialog = true
                     }
                 )
                 DropdownMenuItem(
@@ -293,6 +297,26 @@ fun TabTopAppBar(isFavorite: Boolean,
             onDismiss = { showAddToPlaylistDialog = false }
         )
     }
+
+    if (showImportExportDialog) {
+        TabImportExportDialog(
+            onExport = { format ->
+                showImportExportDialog = false
+                exportFormat = format
+                val exportFileIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = format.mimeType
+                    putExtra(Intent.EXTRA_TITLE, "$title.${format.extension}")
+                }
+                exportDataFilePickerActivityLauncher.launch(exportFileIntent)
+            },
+            onImport = {
+                showImportExportDialog = false
+                importFilePickerLauncher.launch(arrayOf("*/*"))
+            },
+            onDismiss = { showImportExportDialog = false },
+        )
+    }
 }
 
 @Composable @Preview
@@ -314,7 +338,7 @@ private fun TabTopAppBarPreview() {
             onNavigateBack = {},
             onReloadClick = {},
             onChordsPinnedToggled = {},
-            onExportToPdfClick = {_, _ ->},
+            onExport = { _, _, _ -> },
             title = "",
             onEditTabClick = {}
         )

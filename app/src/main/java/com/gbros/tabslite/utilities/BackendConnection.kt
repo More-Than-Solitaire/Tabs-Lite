@@ -4,6 +4,7 @@ import android.accounts.AuthenticatorException
 import android.content.res.Resources.NotFoundException
 import android.os.Build
 import android.util.Log
+import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
@@ -17,7 +18,6 @@ import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.BackendConnection.apiKey
-import com.gbros.tabslite.utilities.BackendConnection.deviceId
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import com.gbros.tabslite.utilities.TabsBackend.SearchException
 import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
@@ -27,6 +27,8 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.MemoryCacheSettings
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
@@ -56,7 +58,6 @@ import java.security.NoSuchAlgorithmException
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.random.Random
 
 /**
  * The API interface handling all API-specific logic to get data from the server (or send to the server)
@@ -79,9 +80,27 @@ object BackendConnection : TabsBackend {
 
     //#region public data
 
-    private var storeDeviceId: String? = null
-    private val deviceId: String
-        get() = fetchDeviceId()
+    /**
+     * The client ID sent to ultimate-guitar.com. [com.gbros.tabslite.AppContainer] sets it to the
+     * one saved in the database; until then, one is made up for this run.
+     */
+    @Volatile
+    var deviceIdSource: DeviceId = DeviceId(load = { null }, save = {})
+
+    /**
+     * Keep Firestore's cache in memory instead of on disk, for when the device storage is full
+     * (Firestore stops the app when it can't write its disk cache). Only works before Firestore is
+     * first used.
+     */
+    fun keepCacheInMemory() {
+        try {
+            db.firestoreSettings = FirebaseFirestoreSettings.Builder(db.firestoreSettings)
+                .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
+                .build()
+        } catch (ex: IllegalStateException) {
+            Log.w(TAG, "Firestore was already used, so its cache stays on disk", ex)
+        }
+    }
 
     //#endregion
 
@@ -629,6 +648,7 @@ object BackendConnection : TabsBackend {
      */
     private suspend fun authenticatedStream(url: String): InputStream = withContext(Dispatchers.IO) {
         Log.v(TAG, "Getting authenticated stream for url: $url.")
+        val deviceId = deviceIdSource.get()
         try {
             apiKeyFetchLock.lock()
 
@@ -748,7 +768,7 @@ object BackendConnection : TabsBackend {
         apiKey = null
         val simpleDateFormat = SimpleDateFormat("yyyy-MM-dd:H", Locale.US)
         simpleDateFormat.timeZone = TimeZone.getTimeZone("UTC")
-        val stringBuilder = StringBuilder(deviceId)
+        val stringBuilder = StringBuilder(deviceIdSource.get())
 
         val serverTime = fetchServerTime()
         stringBuilder.append(serverTime)
@@ -769,7 +789,7 @@ object BackendConnection : TabsBackend {
      * @throws Exception if time fetch could not be completed for an unknown reason
      */
     private suspend fun fetchServerTime(): String = withContext(Dispatchers.IO) {
-        val devId = deviceId
+        val devId = deviceIdSource.get()
         val lastResult: ServerTimestampType
         val conn = URL("https://api.ultimate-guitar.com/api/v1/common/hello").openConnection() as HttpURLConnection
         conn.setRequestProperty("Accept", "application/json")
@@ -820,28 +840,6 @@ object BackendConnection : TabsBackend {
             ret = stringBuilder.toString()
         }
         return ret
-    }
-
-    /**
-     * Ensures that we have a current deviceId stored.  Creates new ID if needed.  Shouldn't be called
-     * directly; use [deviceId] instead.
-     *
-     * @return The current deviceId (setting it if need be)
-     */
-    private fun fetchDeviceId(): String {
-        val copyOfCurrentDeviceId = storeDeviceId
-        return if (copyOfCurrentDeviceId != null) {
-            copyOfCurrentDeviceId
-        } else {
-            // generate a new device id
-            var newId = ""
-            val charList = charArrayOf('1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f')
-            while(newId.length < 16) {
-                newId += charList[Random.nextInt(0, 15)]
-            }
-            storeDeviceId = newId
-            newId
-        }
     }
 
     //#endregion

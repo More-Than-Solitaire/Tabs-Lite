@@ -2,6 +2,7 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.TabContent
+import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.create.CreateTabMode
 import com.gbros.tabslite.ui.create.FretPadKey
 import com.gbros.tabslite.ui.create.SubmitProblem
@@ -238,5 +239,49 @@ class CreateTest {
         val bobs = newSuggestFix(wonderwall.songId, wonderwall.tabId)
         assertFalse(bobs.state.shown().hasPendingFix)
         assertEquals("{ch:Em7}Today", bobs.content)
+    }
+
+    @Test
+    fun anImportedChordProFileBecomesANewVersion() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Intro]\n{ch:Em7} {ch:G}", capo = 2, versionDescription = "Played with a capo on 2")
+        val file = "{title: Wonderwall}\n{capo: 4}\n{comment: Verse}\n[Em7]Today is gonna be the [G]day"
+
+        val screen = newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId, importFile = { file })
+
+        val shown = screen.state.shown()
+        assertEquals(CreateTabMode.NewVersion, shown.mode)
+        assertEquals("[Verse]\n[tab]{ch:Em7}Today is gonna be the {ch:G}day[/tab]", screen.content)
+        assertEquals(4, shown.capo)
+        assertEquals(listOf("[Verse]", "Today is gonna be the day"), shown.preview.map { it.content.text })
+        // the rest still comes from the version it started from
+        assertEquals("Played with a capo on 2", screen.description)
+    }
+
+    @Test
+    fun anImportedUltimateGuitarFileCanBeSuggestedAsAFix() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Verse]\n{ch:Em7}Today is gona be the day", capo = 2, difficulty = "intermediate")
+        val file = "[Verse]\n[tab][ch]Em7[/ch]\nToday is gonna be the day[/tab]"
+
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId, importFile = { file })
+
+        val shown = screen.state.shown()
+        assertEquals(CreateTabMode.SuggestFix, shown.mode)
+        assertEquals("[Verse]\n[tab]{ch:Em7}Today is gonna be the day[/tab]", screen.content)
+        assertEquals(2, shown.capo)  // the file doesn't say
+        assertTrue(shown.canSubmit)
+    }
+
+    @Test
+    fun aFileThatIsNotATabShowsAnError() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "{ch:Em7}Today")
+
+        val unreadable = newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId, importFile = { throw java.io.IOException("Couldn't open it") })
+        val error = unreadable.state.shown().submissionStatus
+        assertTrue(error is LoadingState.Error && error.messageStringRef == R.string.message_import_failed)
+        assertEquals("{ch:Em7}Today", unreadable.content)
+
+        val empty = newCreateTab(wonderwall.songId, importFile = { "\n\n" })
+        assertTrue(empty.state.shown().submissionStatus is LoadingState.Error)
     }
 }

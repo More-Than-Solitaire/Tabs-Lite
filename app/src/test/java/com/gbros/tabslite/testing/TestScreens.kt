@@ -37,6 +37,7 @@ import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.ui.tab.UseFlatsToggleLocation
 import android.content.Context
 import android.net.Uri
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,11 @@ abstract class OpenScreen {
     protected open val stateFlows: List<StateFlow<*>> = emptyList()
 
     private val collectors = mutableListOf<Job>()
+
+    /**
+     * Holds this screen's ViewModel, cleared when the screen is closed
+     */
+    internal var viewModelStore: ViewModelStore? = null
 
     internal fun startObserving(scope: CoroutineScope) {
         stateFlows.forEach { flow -> collectors.add(scope.launch { flow.collect { } }) }
@@ -79,12 +85,19 @@ class TestHomeScreen internal constructor(
      */
     val state: StateFlow<HomeUiState> = viewModel.state
 
-    override val stateFlows: List<StateFlow<*>> = listOf(state)
+    val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
 
     /**
      * Pick the app theme in the settings menu
      */
     fun chooseTheme(theme: ThemeSelection) = viewModel.setAppTheme(theme)
+
+    /**
+     * Tap Try again on the storage full banner
+     */
+    fun tapStorageFullTryAgain() = viewModel.onStorageFullTryAgain()
 
     /**
      * Pick how autoscroll moves in the settings menu
@@ -100,6 +113,23 @@ class TestHomeScreen internal constructor(
      * Create a new, empty playlist from the Playlists tab
      */
     fun createPlaylist(title: String, description: String = "") = viewModel.createPlaylist(title, description)
+
+    /**
+     * Pick the song in Favorites or Popular named [songName] (a long press on the first, then taps),
+     * or unpick it if it's picked
+     */
+    fun pickSong(songName: String) {
+        val shown = state.value.favorites.songs + state.value.popular.songs
+        viewModel.toggleSongSelected(shown.first { it.tab.songName == songName }.entry.entryId)
+    }
+
+    /**
+     * Add the picked songs to [playlist] with the add to playlist button
+     */
+    fun addPickedSongsTo(playlist: Playlist) {
+        viewModel.chooseSelectionTargetPlaylist(playlist)
+        viewModel.addSelectedSongsToPlaylist()
+    }
 
     /**
      * Import a playlist backup file containing [fileContent], as from the settings menu
@@ -151,6 +181,34 @@ class TestPlaylistScreen internal constructor(
      * Delete the playlist with the trash button, confirming the dialog
      */
     fun delete() = viewModel.playlistDeleted()
+
+    /**
+     * Pick the song at [index] (a long press on the first, then taps), or unpick it if it's picked
+     */
+    fun pickSong(index: Int) = viewModel.toggleSongSelected(state.value.songs[index].entry.entryId)
+
+    /**
+     * Stop picking songs, with the close button or back
+     */
+    fun clearPickedSongs() = viewModel.clearSongSelection()
+
+    /**
+     * Add the picked songs to [playlist] with the add to playlist button
+     */
+    fun addPickedSongsTo(playlist: Playlist) {
+        viewModel.chooseSelectionTargetPlaylist(playlist)
+        viewModel.addSelectedSongsToPlaylist()
+    }
+
+    /**
+     * In the add to playlist dialog, create a playlist named [title] to add the picked songs to
+     */
+    fun createPlaylistForPickedSongs(title: String) = viewModel.createSelectionTargetPlaylist(title, "")
+
+    /**
+     * Confirm the add to playlist dialog with the playlist it has chosen
+     */
+    fun confirmAddPickedSongs() = viewModel.addSelectedSongsToPlaylist()
 }
 
 /**
@@ -171,6 +229,18 @@ class TestSearchBar internal constructor(private val searchBar: TabSearchBarView
      * Type [text] into the search bar, replacing what's there
      */
     fun type(text: String) = searchBar.onQueryChange(text)
+
+    /**
+     * Tap Turn on in the banner offering to suggest the song that's playing (and Continue in the
+     * dialog asking for notification access, if it shows). Doesn't give notification access: the
+     * real app sends the user to the system settings for that ([TestApp.grantNotificationAccess]).
+     */
+    fun tapTurnOnNowPlaying() = searchBar.onTurnOnNowPlaying()
+
+    /**
+     * Close the banner offering to suggest the song that's playing
+     */
+    fun dismissNowPlayingBanner() = searchBar.onDismissNowPlayingBanner()
 }
 
 /**
@@ -259,6 +329,12 @@ class TestAdvancedSettingsScreen internal constructor(
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 
     fun setAutoscrollHideSystemBars(hide: Boolean) = viewModel.setAutoscrollHideSystemBars(hide)
+
+    /**
+     * Turn on or off suggesting the song that's playing. Doesn't give notification access: the
+     * real screen sends the user to the system settings for that ([TestApp.grantNotificationAccess]).
+     */
+    fun setSuggestNowPlaying(enabled: Boolean) = viewModel.setSuggestNowPlaying(enabled)
 }
 
 /**

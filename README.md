@@ -17,3 +17,7 @@ Save songs for offline access by adding them to your Favorites or a playlist. Th
 Quickly find the content you're looking for with a beautiful Material Design built for speed and simplicity. Search hundreds of thousands of available songs by title or author name. The core app is free with no ads!
 
 Key changes are as simple as a touch of a button with built in transposition. Or find the fingering for any chord by simply tapping the chord name!
+
+# Translate
+
+Tabs Lite's translations are managed on [Crowdin](https://crowdin.com/project/tabs-lite). To help translate the app into your language, join the project there; new translations are synced into this repository automatically. Please don't edit the `values-xx/` translation folders directly, since Crowdin overwrites them.

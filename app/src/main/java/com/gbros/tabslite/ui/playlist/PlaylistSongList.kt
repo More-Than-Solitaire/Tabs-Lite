@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.playlist
 
 import android.util.Log
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,8 +13,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -22,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -46,7 +51,16 @@ fun PlaylistSongList(
     songs: List<PlaylistTab>,
     navigateToTabByPlaylistEntryId: (entryId: Int) -> Unit,
     onReorder: (fromIndex: Int, toIndex: Int) -> Unit,
-    onRemove: (tabToRemove: PlaylistTab) -> Unit
+    onRemove: (tabToRemove: PlaylistTab) -> Unit,
+    /**
+     * The playlist entries of the songs picked to add to another playlist (see [SongSelection])
+     */
+    selectedEntryIds: Set<Int> = emptySet(),
+    /**
+     * Pick or unpick a song. A long press picks a song; while any are picked, a tap picks or
+     * unpicks instead of opening the song, and songs can't be swiped away.
+     */
+    onToggleSelected: (entryId: Int) -> Unit = {},
 ) {
     // Use remember to create a MutableState object with a mutable collection type
     var reorderedSongsForDisplay by remember { mutableStateOf(songs) }
@@ -103,11 +117,22 @@ fun PlaylistSongList(
                     val interactionSource = remember { MutableInteractionSource() }
                     MaterialSwipeToDismiss(
                         onRemove = { onRemove(it) },
-                        enable = !isDragging,
+                        enable = !isDragging && selectedEntryIds.isEmpty(),
                         content = {
+                            val selected = it.entry.entryId in selectedEntryIds
                             Card(
-                                onClick = { navigateToTabByPlaylistEntryId(it.entry.entryId) },
-                                interactionSource = interactionSource
+                                modifier = Modifier
+                                    .clip(CardDefaults.shape)
+                                    .combinedClickable(
+                                        interactionSource = interactionSource,
+                                        indication = ripple(),
+                                        onClick = {
+                                            if (selectedEntryIds.isEmpty()) navigateToTabByPlaylistEntryId(it.entry.entryId)
+                                            else onToggleSelected(it.entry.entryId)
+                                        },
+                                        onLongClick = { onToggleSelected(it.entry.entryId) },
+                                    ),
+                                colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
                             ) {
                                 Row {
                                     IconButton(
@@ -130,7 +155,7 @@ fun PlaylistSongList(
                                             contentDescription = stringResource(R.string.generic_action_drag_to_reorder)
                                         )
                                     }
-                                    SongListItem(song = it.tab)
+                                    SongListItem(song = it.tab, selected = selected)
                                 }
                             }
                         }

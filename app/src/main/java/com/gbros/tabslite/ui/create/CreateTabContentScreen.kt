@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.create
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,32 +59,63 @@ import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.tab.TabContentBlockView
 import com.gbros.tabslite.utilities.KeepScreenOn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 import kotlinx.serialization.Serializable
 
 /**
  * Writing a new version of the song with [songId], starting from the content of [tabId] if given, or
- * suggesting a fix to the tab with [editTabId]
+ * suggesting a fix to the tab with [editTabId]. If [importUri] is given, the content (and capo) is
+ * read from that file (ChordPro or Ultimate Guitar) instead.
  */
 @Serializable
-data class CreateTabContentRoute(val songId: String, val tabId: String? = null, val editTabId: String? = null)
+data class CreateTabContentRoute(val songId: String, val tabId: String? = null, val editTabId: String? = null, val importUri: String? = null)
 
 fun NavController.navigateToCreateTabContent(songId: String) {
     navigate(CreateTabContentRoute(songId))
 }
 
-fun NavController.navigateToPrefilledCreateTabContent(songId: String, tabId: String) {
-    navigate(CreateTabContentRoute(songId, tabId))
+fun NavController.navigateToPrefilledCreateTabContent(songId: String, tabId: String, importUri: String? = null) {
+    navigate(CreateTabContentRoute(songId, tabId, importUri = importUri))
 }
 
-fun NavController.navigateToSuggestTabFix(songId: String, tabId: String) {
-    navigate(CreateTabContentRoute(songId, editTabId = tabId))
+fun NavController.navigateToSuggestTabFix(songId: String, tabId: String, importUri: String? = null) {
+    navigate(CreateTabContentRoute(songId, editTabId = tabId, importUri = importUri))
 }
+
+/**
+ * The most of an imported file that's read: tabs are a few kilobytes, so anything bigger isn't one
+ */
+private const val MAX_IMPORT_BYTES = 1_000_000
 
 fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit, onNavigateToAccount: () -> Unit) {
     composable<CreateTabContentRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<CreateTabContentRoute>()
-        val app = LocalContext.current.appContainer
-        val viewModel = viewModel { CreateTabViewModel(route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account) }
+        val context = LocalContext.current
+        val app = context.appContainer
+        // the application's, so the ViewModel doesn't keep the activity. Read permission for a picked file is the app's.
+        val contentResolver = context.applicationContext.contentResolver
+        val importFile: (suspend () -> String)? = route.importUri?.let { uri ->
+            {
+                withContext(Dispatchers.IO) {
+                    val input = contentResolver.openInputStream(Uri.parse(uri)) ?: throw IOException("Couldn't open $uri")
+                    val bytes = ByteArrayOutputStream()
+                    input.use {
+                        val buffer = ByteArray(8 * 1024)
+                        while (true) {
+                            val read = it.read(buffer)
+                            if (read < 0) break
+                            bytes.write(buffer, 0, read)
+                            if (bytes.size() > MAX_IMPORT_BYTES) throw IOException("The file is too big to be a tab")
+                        }
+                    }
+                    bytes.toString(Charsets.UTF_8.name())
+                }
+            }
+        }
+        val viewModel = viewModel { CreateTabViewModel(route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, importFile = importFile) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         CreateTabContentScreen(

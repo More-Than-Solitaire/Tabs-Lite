@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.search
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.SettingsRepository
@@ -70,6 +71,7 @@ class SearchViewModel(
     private val letUserChooseTypes: Boolean,
     private val tabs: TabRepository,
     private val settings: SettingsRepository,
+    nowPlaying: NowPlayingRepository,
 ) : ViewModel() {
 
     private data class Pages(
@@ -107,7 +109,7 @@ class SearchViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query))
 
-    val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query, tabs = tabs, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query, tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
 
     /**
      * Fetch the next page of results, unless one is already being fetched or there are no more. A

@@ -3,7 +3,12 @@ package com.gbros.tabslite.ui.common
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,13 +29,27 @@ import com.gbros.tabslite.ui.theme.AppTheme
 fun SongListItem(
     modifier: Modifier = Modifier,
     song: Tab,
+    /**
+     * Whether the song is picked (see [SongSelection]), which highlights it
+     */
+    selected: Boolean = false,
 ) {
-    Card {
+    Card(
+        colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = modifier
                 .absolutePadding(5.dp, 5.dp, 5.dp, 5.dp)
         ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = stringResource(R.string.song_selected),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)

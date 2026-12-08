@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
@@ -22,6 +23,8 @@ import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
+import com.gbros.tabslite.ui.common.SongSelection
+import com.gbros.tabslite.ui.common.SongSelectionUiState
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -91,7 +94,47 @@ data class HomeUiState(
      * The result of the last import or export, to show the user (cleared once shown)
      */
     val userMessage: UserMessage? = null,
+
+    /**
+     * The songs picked from Favorites or Popular to add to a playlist
+     */
+    val selection: SongSelectionUiState = SongSelectionUiState(),
+
+    /**
+     * Whether the device storage was full when the app started, so it runs on an in-memory copy of
+     * the saved playlists and nothing the user changes is saved
+     */
+    val storageFull: Boolean = false,
 )
+
+/**
+ * The device storage, as the home screen's storage full banner needs it
+ */
+interface StorageStatus {
+    /**
+     * Whether the app is running on an in-memory copy of the saved data because storage was full
+     */
+    val startedFull: Boolean
+
+    /**
+     * Whether storage is still too full to open the saved database
+     */
+    fun isFull(): Boolean
+
+    /**
+     * Restart the app, so it opens the saved database
+     */
+    fun restartApp()
+
+    /**
+     * Storage that was never full
+     */
+    object Available : StorageStatus {
+        override val startedFull = false
+        override fun isFull() = false
+        override fun restartApp() {}
+    }
+}
 
 /**
  * The home screen: Favorites, Popular, the user's playlists, and the settings menu
@@ -101,22 +144,27 @@ class HomeViewModel(
     private val playlists: PlaylistRepository,
     account: AccountRepository,
     private val settings: SettingsRepository,
+    nowPlaying: NowPlayingRepository,
     /**
      * Where backup files are read and written, which blocks
      */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val storage: StorageStatus = StorageStatus.Available,
 ) : ViewModel() {
 
     private data class Progress(val importProgress: Float = 0f, val userMessage: UserMessage? = null)
 
     private val progress = MutableStateFlow(Progress())
 
+    private val selection = SongSelection(playlists, viewModelScope)
+
     private val songLists = combine(
         playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID),
         playlists.observePlaylistTabs(Playlist.TOP_TABS_PLAYLIST_ID),
         playlists.observePlaylists(),
         settings.settings,
-    ) { favorites, popular, playlistList, settings ->
+        selection.state,
+    ) { favorites, popular, playlistList, settings, selection ->
         HomeUiState(
             favorites = SongListUiState(sortSongs(favorites, settings.favoritesSort), settings.favoritesSort),
             popular = SongListUiState(sortSongs(popular, settings.popularSort), settings.popularSort),
@@ -126,6 +174,7 @@ class HomeViewModel(
             fontStyle = settings.fontStyle,
             pageTurnerMode = settings.pageTurnerMode,
             autoscrollMode = settings.autoscrollMode,
+            selection = selection,
         )
     }
 
@@ -149,10 +198,23 @@ class HomeViewModel(
             isPlus = isPlus,
             importProgress = if (import.importProgress > 0f) import.importProgress else progress.importProgress,
             userMessage = progress.userMessage ?: import.userMessage,
+            storageFull = storage.startedFull,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(storageFull = storage.startedFull))
 
-    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
+
+    /**
+     * Try again on the storage full banner: restart on the saved database if storage has been
+     * freed, or say it's still full
+     */
+    fun onStorageFullTryAgain() {
+        if (storage.isFull()) {
+            progress.update { it.copy(userMessage = UserMessage(R.string.message_storage_still_full, isError = true)) }
+        } else {
+            storage.restartApp()
+        }
+    }
 
     //#region settings
 
@@ -197,6 +259,28 @@ class HomeViewModel(
 
     fun createPlaylist(title: String, description: String) {
         playlists.edit { createPlaylist(title, description) }
+    }
+
+    /**
+     * Pick or unpick a song in Favorites or Popular
+     */
+    fun toggleSongSelected(entryId: Int) = selection.toggle(entryId)
+
+    fun clearSongSelection() = selection.clear()
+
+    fun chooseSelectionTargetPlaylist(playlist: Playlist) = selection.chooseTarget(playlist)
+
+    fun createSelectionTargetPlaylist(title: String, description: String) = selection.createTarget(title, description)
+
+    /**
+     * Add the picked songs to the playlist chosen for them, in the order they're shown (Favorites
+     * first, if songs are picked from both lists)
+     */
+    fun addSelectedSongsToPlaylist() {
+        val state = state.value
+        val target = state.selection.targetPlaylist ?: return
+        selection.addTo(target, state.favorites.songs + state.popular.songs)
+        progress.update { it.copy(userMessage = UserMessage(R.string.message_songs_added_to_playlist, listOf(target.title))) }
     }
 
     /**

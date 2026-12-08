@@ -22,6 +22,7 @@ import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabDifficulty
+import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
@@ -180,6 +181,11 @@ class CreateTabViewModel(
     account: AccountRepository,
     /** The time in milliseconds, for telling a two-digit fret from two notes */
     private val clock: () -> Long = { SystemClock.elapsedRealtime() },
+    /**
+     * Reads a file the user picked to import (ChordPro or Ultimate Guitar), whose content and capo
+     * replace the tab's; null if nothing is being imported
+     */
+    importFile: (suspend () -> String)? = null,
 ) : ViewModel(), CreateTabActions {
 
     private val mode = when {
@@ -642,9 +648,26 @@ class CreateTabViewModel(
 
     private fun difficultyOf(name: String) = TabDifficulty.entries.firstOrNull { it != TabDifficulty.NotSet && it.name == name } ?: TabDifficulty.NotSet
 
+    /**
+     * Fill in the content and capo from the imported file, over whatever was filled in from the tab
+     */
+    private suspend fun prefillImport(readFile: suspend () -> String) {
+        try {
+            val imported = TabFile.read(readFile())
+            contentUpdated(TextFieldValue(imported.content))
+            startEditing(imported.content)
+            form.update { current -> current.copy(capo = imported.capo?.takeIf { it in CAPO_RANGE } ?: current.capo) }
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            Log.w(TAG, "Couldn't import a tab file", ex)
+            form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_import_failed, errorDetails = ex.message ?: "Unknown error")) }
+        }
+    }
+
     init {
-        if (editTabId != null) {
-            viewModelScope.launch {
+        viewModelScope.launch {
+            if (editTabId != null) {
                 try {
                     prefillFix(tabs.load(editTabId))
                 } catch (ex: CancellationException) {
@@ -653,9 +676,7 @@ class CreateTabViewModel(
                     Log.e(TAG, "Error loading tab $editTabId to fix", ex)
                     form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_prefilling_tab_failed, errorDetails = ex.message ?: "Unknown error")) }
                 }
-            }
-        } else if (startingContentTabId != null) {
-            viewModelScope.launch {
+            } else if (startingContentTabId != null) {
                 try {
                     val startingTab = tabs.load(startingContentTabId)
                     contentUpdated(TextFieldValue(startingTab.content))
@@ -669,6 +690,9 @@ class CreateTabViewModel(
                     form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_prefilling_tab_failed, errorDetails = ex.message ?: "Unknown error")) }
                 }
             }
+
+            // after the tab, so the file's content replaces the tab's
+            if (importFile != null) prefillImport(importFile)
         }
 
         // fetch the song's name and artist to show

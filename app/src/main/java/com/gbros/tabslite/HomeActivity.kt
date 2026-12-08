@@ -1,8 +1,9 @@
 package com.gbros.tabslite
 
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.util.Log
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -20,8 +21,6 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
-import com.gbros.tabslite.utilities.TAG
-import com.gbros.tabslite.ui.home.StorageFullScreen
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 
@@ -34,18 +33,6 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()  // enabled by default on Android 15+ (API 35+), but this is for lower Android versions
-
-        // With no free storage the database can't even be opened (SQLite needs to create its -shm
-        // file), and every screen depends on it, so explain the problem instead of crashing
-        if (filesDir.usableSpace < MIN_FREE_STORAGE_BYTES) {
-            Log.w(TAG, "Device storage is full (${filesDir.usableSpace} bytes free). Not opening the database.")
-            setContent {
-                AppTheme {
-                    StorageFullScreen(onTryAgain = ::recreate)
-                }
-            }
-            return
-        }
 
         appContainer.startBackgroundWork()
         handleEmailSignInLink(intent)
@@ -66,7 +53,8 @@ class HomeActivity : ComponentActivity() {
         }
 
         // wrap the content so Bluetooth page turner presses can be intercepted before Android's
-        // touch mode handling swallows the first one
+        // touch mode handling swallows the first one. Its focus also stops Android 8.1 and older
+        // from focusing (and so opening) the search bar by itself; see HardwareKeyInterceptingLayout
         val rootLayout = HardwareKeyInterceptingLayout(this).apply {
             addView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
@@ -82,12 +70,6 @@ class HomeActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // the storage full screen is showing and the database can't be opened. Keep the link so
-        // onCreate handles it once there's space and the user taps Try again (which recreates).
-        if (filesDir.usableSpace < MIN_FREE_STORAGE_BYTES) {
-            setIntent(intent)
-            return
-        }
         handleEmailSignInLink(intent)
         newIntents.tryEmit(intent)
     }
@@ -109,12 +91,14 @@ class HomeActivity : ComponentActivity() {
             Toast.makeText(this@HomeActivity, message, Toast.LENGTH_LONG).show()
         }
     }
-
-    companion object {
-        /**
-         * Below this much free space, the database can't reliably be opened
-         */
-        private const val MIN_FREE_STORAGE_BYTES = 1024L * 1024L
-    }
 }
 
+/**
+ * Restart the app from the home screen in a new process, e.g. so it opens the saved database once
+ * storage has been freed
+ */
+fun restartApp(context: Context) {
+    val intent = Intent.makeRestartActivityTask(ComponentName(context, HomeActivity::class.java))
+    context.startActivity(intent)
+    Runtime.getRuntime().exit(0)
+}

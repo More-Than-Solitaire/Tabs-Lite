@@ -176,7 +176,7 @@ private fun SearchDestination(
     onNavigateToCreateNewSong: ((String) -> Unit)? = null,
 ) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, letUserChooseTypes, app.tabs, app.settings) }
+    val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
 
@@ -186,6 +186,8 @@ private fun SearchDestination(
         searchBarSuggestions = searchBarSuggestions,
         onMoreSearchResultsNeeded = viewModel::onMoreSearchResultsNeeded,
         onTabSearchBarQueryChange = viewModel.tabSearchBarViewModel::onQueryChange,
+        onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
+        onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
         onNavigateToSongVersionsBySongId = onNavigateToSongId,
         onNavigateBack = onNavigateBack,
         onNavigateToSearch = onNavigateToSearch,
@@ -203,6 +205,8 @@ fun SearchScreen(
     searchBarSuggestions: SearchSuggestionsUiState,
     onMoreSearchResultsNeeded: () -> Unit,
     onTabSearchBarQueryChange: (newQuery: String) -> Unit,
+    onTurnOnNowPlaying: () -> Unit,
+    onDismissNowPlayingBanner: () -> Unit,
     onNavigateToSongVersionsBySongId: (songId: String, type: TabType?) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToSearch: (query: String) -> Unit,
@@ -234,6 +238,8 @@ fun SearchScreen(
             suggestions = searchBarSuggestions,
             onSearch = onNavigateToSearch,
             onQueryChange = onTabSearchBarQueryChange,
+            onTurnOnNowPlaying = onTurnOnNowPlaying,
+            onDismissNowPlayingBanner = onDismissNowPlayingBanner,
             onNavigateToTabById = onNavigateToTabByTabId,
             onNavigateToPlaylistEntryById = onNavigateToPlaylistEntryByEntryId
         )
@@ -359,6 +365,8 @@ private fun SearchScreenPreview() {
             onNavigateBack = {},
             onNavigateToSearch = {},
             onTabSearchBarQueryChange = {},
+            onTurnOnNowPlaying = {},
+            onDismissNowPlayingBanner = {},
             onNavigateToTabByTabId = {},
             onNavigateToPlaylistEntryByEntryId = {},
             onNavigateToCreateNewSong = {}
@@ -379,6 +387,8 @@ private fun SearchScreenPreviewError() {
             onNavigateBack = {},
             onNavigateToSearch = {},
             onTabSearchBarQueryChange = {},
+            onTurnOnNowPlaying = {},
+            onDismissNowPlayingBanner = {},
             onNavigateToTabByTabId = {},
             onNavigateToPlaylistEntryByEntryId = {}
         )
