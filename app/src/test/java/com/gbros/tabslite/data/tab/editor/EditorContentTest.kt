@@ -182,7 +182,7 @@ class EditorContentTest {
 
     @Test
     fun insertingAStaffPutsItBelowTheLine() {
-        val (inserted, cursor) = content("one", "two").insertStaff(0, emptyTablatureStaff())
+        val (inserted, cursor) = content("one", "two").insertStaff(0, TabStaff.emptyStaff(TabStaff.stringNames(listOf("E", "A", "D", "G", "B", "E"))))
         assertEquals(listOf(Kind.Text, Kind.Staff, Kind.Text), inserted.sections.map { it.kind })
         assertEquals(DocPosition(1, 0), cursor)
         assertEquals("two", inserted.lines.last().line.text)

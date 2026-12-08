@@ -1,0 +1,244 @@
+package com.gbros.tabslite.ui.create
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tab.editor.StaffCursor
+import com.gbros.tabslite.data.tab.editor.TabStaff
+import com.gbros.tabslite.ui.theme.AppTheme
+
+/**
+ * A key on the [FretPad]
+ */
+sealed interface FretPadKey {
+    data class Digit(val digit: Int) : FretPadKey
+    data class Symbol(val symbol: Char) : FretPadKey
+    data object Clear : FretPadKey
+    data object Left : FretPadKey
+    data object Right : FretPadKey
+    data object Up : FretPadKey
+    data object Down : FretPadKey
+    data object InsertColumn : FretPadKey
+    data object DeleteColumn : FretPadKey
+    data object Bar : FretPadKey
+}
+
+/**
+ * A staff of tablature shown as a grid: tapping a cell puts the cursor there for the fret pad. Lines keep their
+ * alignment and scroll sideways rather than wrapping.
+ */
+@Composable
+fun TabStaffGrid(
+    lines: List<String>,
+    cursor: StaffCursor?,
+    textStyle: TextStyle,
+    charWidthPx: Float,
+    onCellTapped: (line: Int, column: Int) -> Unit,
+    onEditAsText: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val scroll = rememberScrollState()
+    val highlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+    val currentOnCellTapped by rememberUpdatedState(onCellTapped)
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    // keep the cursor in view as it moves along the staff
+    LaunchedEffect(cursor?.column, scroll.viewportSize) {
+        val column = cursor?.column ?: return@LaunchedEffect
+        val left = column * charWidthPx
+        val viewport = scroll.viewportSize
+        if (viewport > 0 && (left < scroll.value || left + charWidthPx * 2 > scroll.value + viewport)) {
+            scroll.animateScrollTo((left - viewport / 2f).toInt().coerceAtLeast(0))
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp))
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(scroll)
+                .padding(8.dp)
+        ) {
+            Text(
+                text = lines.joinToString("\n"),
+                style = textStyle,
+                softWrap = false,
+                onTextLayout = { layout = it },
+                modifier = Modifier
+                    .drawBehind {
+                        val textLayout = layout ?: return@drawBehind
+                        if (cursor == null || cursor.line >= textLayout.lineCount) return@drawBehind
+                        val text = lines.getOrNull(cursor.line).orEmpty()
+                        // a two-digit fret is one note: highlight both digits
+                        val wide = text.getOrNull(cursor.column)?.isDigit() == true && text.getOrNull(cursor.column + 1)?.isDigit() == true
+                        val top = textLayout.getLineTop(cursor.line)
+                        drawRect(
+                            color = highlight,
+                            topLeft = Offset(cursor.column * charWidthPx, top),
+                            size = Size(charWidthPx * (if (wide) 2 else 1), textLayout.getLineBottom(cursor.line) - top),
+                        )
+                    }
+                    .pointerInput(charWidthPx) {
+                        detectTapGestures { position ->
+                            val textLayout = layout ?: return@detectTapGestures
+                            val line = textLayout.getLineForVerticalPosition(position.y)
+                            currentOnCellTapped(line, (position.x / charWidthPx).toInt())
+                        }
+                    }
+            )
+        }
+        Box {
+            IconButton(onClick = { menuExpanded = true }) {
+                Icon(Icons.Default.MoreVert, contentDescription = stringResource(id = R.string.generic_action_more))
+            }
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(id = R.string.action_edit_as_text)) },
+                    onClick = { menuExpanded = false; onEditAsText() }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(id = R.string.action_delete_tablature)) },
+                    onClick = { menuExpanded = false; onDelete() }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Keys for writing tablature, shown instead of the keyboard while a staff has the cursor: frets, techniques,
+ * moving the cursor, and adding or removing columns
+ */
+@Composable
+fun FretPad(onKey: (FretPadKey) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(id = R.string.message_fret_pad_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp)
+            )
+            TextButton(onClick = onDone) {
+                Text(stringResource(id = R.string.generic_action_done))
+            }
+        }
+        KeyRow {
+            (1..9).plus(0).forEach { digit -> PadKey(label = digit.toString(), onClick = { onKey(FretPadKey.Digit(digit)) }) }
+        }
+        KeyRow {
+            TabStaff.SYMBOLS.forEach { symbol -> PadKey(label = symbol.toString(), onClick = { onKey(FretPadKey.Symbol(symbol)) }) }
+            PadKey(label = "|", description = stringResource(id = R.string.action_add_bar_line), onClick = { onKey(FretPadKey.Bar) })
+        }
+        KeyRow {
+            PadKey(icon = Icons.AutoMirrored.Filled.ArrowBack, description = stringResource(id = R.string.action_previous_column), onClick = { onKey(FretPadKey.Left) })
+            PadKey(icon = Icons.Default.KeyboardArrowUp, description = stringResource(id = R.string.action_string_above), onClick = { onKey(FretPadKey.Up) })
+            PadKey(icon = Icons.Default.KeyboardArrowDown, description = stringResource(id = R.string.action_string_below), onClick = { onKey(FretPadKey.Down) })
+            PadKey(icon = Icons.AutoMirrored.Filled.ArrowForward, description = stringResource(id = R.string.action_next_column), onClick = { onKey(FretPadKey.Right) })
+            PadKey(icon = Icons.Default.Add, description = stringResource(id = R.string.action_insert_column), onClick = { onKey(FretPadKey.InsertColumn) })
+            PadKey(icon = Icons.Default.Remove, description = stringResource(id = R.string.action_delete_column), onClick = { onKey(FretPadKey.DeleteColumn) })
+            PadKey(icon = Icons.AutoMirrored.Filled.Backspace, description = stringResource(id = R.string.action_clear_note), onClick = { onKey(FretPadKey.Clear) })
+        }
+    }
+}
+
+@Composable
+private fun KeyRow(content: @Composable RowScope.() -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth(), content = content)
+}
+
+@Composable
+private fun RowScope.PadKey(onClick: () -> Unit, label: String? = null, icon: ImageVector? = null, description: String? = null) {
+    FilledTonalButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(0.dp),
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier
+            .weight(1f)
+            .height(44.dp)
+            .then(if (description != null && icon == null) Modifier.semantics { contentDescription = description } else Modifier)
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
+        } else {
+            Text(label.orEmpty(), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun FretPadPreview() {
+    AppTheme {
+        FretPad(onKey = {}, onDone = {})
+    }
+}

@@ -1,10 +1,13 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.ui.create.CreateTabMode
+import com.gbros.tabslite.ui.create.FretPadKey
 import com.gbros.tabslite.ui.create.SubmitProblem
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
+import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,6 +69,7 @@ class CreateTest {
         // nothing gets through if the screen submits anyway
         tab.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
         tab.difficultyUpdated(TabDifficulty.novice)
+        tab.tuningUpdated(TabTuning.Standard)
         tab.submitTab()
         assertTrue(tab.state.shown().submissionStatus is LoadingState.Error)
         assertEquals(1, backend.tabsOf("Wonderwall").size)
@@ -87,8 +91,9 @@ class CreateTest {
         assertFalse(screen.state.shown().canSubmit)
 
         screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
-        assertEquals(listOf(SubmitProblem.NoDifficulty), screen.state.shown().problems)
+        assertEquals(listOf(SubmitProblem.NoDifficulty, SubmitProblem.NoTuning), screen.state.shown().problems)
         screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
         assertTrue(screen.state.shown().canSubmit)
 
         screen.submitTab()
@@ -111,9 +116,51 @@ class CreateTest {
         assertEquals(listOf("Em7", "G"), screen.state.shown().preview.flatMap { block -> block.content.getStringAnnotations("chord", 0, block.content.length).map { it.item } })
 
         screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
         screen.submitTab()
         val content = newTabScreen(screen.state.shown().createdTabId!!).state.shown().tab?.content.orEmpty()
         assertTrue(content, content.contains("{ch:Em7}Today is {ch:G}gonna be the day"))
+    }
+
+    @Test
+    fun tablatureWaitsForATuningAndIsWrittenWithTheFretPad() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.writeInEditor("Intro riff")
+
+        // the staff's strings are named after the tuning, so that comes first
+        screen.insertTablature()
+        assertTrue(screen.state.shown().askForTuning)
+        assertFalse(screen.content.contains("|"))
+        screen.tuningUpdated(TabTuning.DropD)
+        assertFalse(screen.state.shown().askForTuning)
+
+        // two digits tapped together make one fret; the cursor stays put until moved
+        screen.fretPadKey(FretPadKey.Digit(1))
+        screen.fretPadKey(FretPadKey.Digit(2))
+        screen.fretPadKey(FretPadKey.Right)
+        screen.fretPadKey(FretPadKey.Right)
+        screen.fretPadKey(FretPadKey.Down)
+        screen.fretPadKey(FretPadKey.Digit(0))
+        screen.closeFretPad()
+
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.submitTab()
+        val content = newTabScreen(screen.state.shown().createdTabId!!).state.shown().tab?.content.orEmpty()
+        val staff = TabContent(content).contentBlocks.single { it.monospace }.content.text.lines()
+        assertEquals(listOf("E|12-", "B|--0", "G|---", "D|---", "A|---", "D|---"), staff.map { it.take(5) })
+    }
+
+    @Test
+    fun typingTablatureAsksForATuning() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.writeInEditor("e|--0--3--|")
+        assertTrue(screen.state.shown().askForTuning)
+        screen.tuningSheetClosed()
+        assertFalse(screen.state.shown().askForTuning)
+        assertTrue(SubmitProblem.NoTuning in screen.state.shown().problems)
     }
 
     @Test
@@ -135,6 +182,7 @@ class CreateTest {
         val screen = newCreateTab(wonderwall.songId)
         screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
         screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
         screen.versionDescriptionUpdated("Recorded in 1995. This version leaves out the cello part.")
 
         screen.submitTab()

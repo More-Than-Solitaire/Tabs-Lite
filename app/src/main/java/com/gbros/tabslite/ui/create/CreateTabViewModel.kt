@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.create
 
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,7 +28,9 @@ import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.data.tab.editor.TabMarkup
-import com.gbros.tabslite.data.tab.editor.emptyTablatureStaff
+import com.gbros.tabslite.data.tab.editor.EditorSection
+import com.gbros.tabslite.data.tab.editor.StaffCursor
+import com.gbros.tabslite.data.tab.editor.TabStaff
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.data.tab.TabContent
 import kotlinx.coroutines.CancellationException
@@ -62,6 +65,9 @@ enum class SubmitProblem {
     SongNotLoaded,
     NoContent,
     NoDifficulty,
+
+    /** No tuning has been chosen */
+    NoTuning,
     CapoOutOfRange,
     DescriptionTooLong,
     SummaryTooLong,
@@ -80,8 +86,16 @@ data class CreateTabUiState(
     val songName: String = "",
     val artistName: String = "",
     val difficulty: TabDifficulty = TabDifficulty.NotSet,
-    val tuning: TabTuning = TabTuning.Standard,
+    /**
+     * The tuning the tab is written for, or null until one is chosen
+     */
+    val tuning: TabTuning? = null,
     val capo: Int = 0,
+
+    /**
+     * The tuning sheet should open: tablature needs a tuning first, to name its strings
+     */
+    val askForTuning: Boolean = false,
 
     /**
      * Which editor the Content page shows
@@ -105,7 +119,7 @@ data class CreateTabUiState(
     /**
      * What still has to be done before the tab can be submitted, in the order the review sheet lists it
      */
-    val problems: List<SubmitProblem> = listOf(SubmitProblem.SongNotLoaded, SubmitProblem.NoContent, SubmitProblem.NoDifficulty),
+    val problems: List<SubmitProblem> = listOf(SubmitProblem.SongNotLoaded, SubmitProblem.NoContent, SubmitProblem.NoDifficulty, SubmitProblem.NoTuning),
 
     /**
      * Whether someone is signed in. Tabs and fixes can only be submitted while signed in.
@@ -140,6 +154,11 @@ interface CreateTabActions : IDocumentEditorActions {
     fun tuningUpdated(tuning: TabTuning)
 
     /**
+     * The tuning sheet closed, whether or not a tuning was chosen
+     */
+    fun tuningSheetClosed()
+
+    /**
      * Insert a chord at the cursor in the text editor
      */
     fun insertChord(chord: String)
@@ -159,6 +178,8 @@ class CreateTabViewModel(
     private val playlists: PlaylistRepository,
     settings: SettingsRepository,
     account: AccountRepository,
+    /** The time in milliseconds, for telling a two-digit fret from two notes */
+    private val clock: () -> Long = { SystemClock.elapsedRealtime() },
 ) : ViewModel(), CreateTabActions {
 
     private val mode = when {
@@ -174,15 +195,27 @@ class CreateTabViewModel(
         val content: String,
         val versionDescription: String,
         val difficulty: TabDifficulty,
-        val tuning: TabTuning,
+        val tuning: TabTuning?,
         val capo: Int,
     )
+
+    /**
+     * Why the tuning sheet was opened without the user asking
+     */
+    private enum class TuningRequest {
+        /** To insert a staff of tablature once a tuning is chosen */
+        InsertTablature,
+
+        /** Tablature was typed or pasted */
+        Tablature,
+    }
 
     private data class Form(
         val songName: String = "",
         val artistName: String = "",
         val difficulty: TabDifficulty = TabDifficulty.NotSet,
-        val tuning: TabTuning = TabTuning.Standard,
+        val tuning: TabTuning? = null,
+        val tuningRequest: TuningRequest? = null,
         val capo: Int = 0,
         val editorMode: EditorMode = EditorMode.Visual,
         val submissionStatus: LoadingState = LoadingState.NotStarted,
@@ -227,6 +260,23 @@ class CreateTabViewModel(
     var editorFocusRequest: Int by mutableIntStateOf(0)
         private set
 
+    /**
+     * The fret pad is open in place of the keyboard, writing in the staff with the cursor
+     */
+    var fretPadOpen: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * The staff with the cursor is shown as text to type in, rather than as a grid for the fret pad
+     */
+    var staffAsText: Boolean by mutableStateOf(false)
+        private set
+
+    /** The last digit written with the fret pad, which a second digit can join to make a two-digit fret */
+    private data class LastDigit(val cursor: StaffCursor, val digit: Int, val time: Long)
+
+    private var lastDigit: LastDigit? = null
+
     var versionDescription: String by mutableStateOf("")
         private set
 
@@ -258,6 +308,7 @@ class CreateTabViewModel(
             if (form.songName.isEmpty() || form.artistName.isEmpty()) add(SubmitProblem.SongNotLoaded)
             if (texts.content.isBlank()) add(SubmitProblem.NoContent)
             if (form.difficulty == TabDifficulty.NotSet) add(SubmitProblem.NoDifficulty)
+            if (form.tuning == null) add(SubmitProblem.NoTuning)
             if (form.capo !in CAPO_RANGE) add(SubmitProblem.CapoOutOfRange)
             if (texts.versionDescription.length > MAX_DESCRIPTION_LENGTH) add(SubmitProblem.DescriptionTooLong)
             if (texts.summaryLength > MAX_SUMMARY_LENGTH) add(SubmitProblem.SummaryTooLong)
@@ -270,6 +321,7 @@ class CreateTabViewModel(
             difficulty = form.difficulty,
             tuning = form.tuning,
             capo = form.capo,
+            askForTuning = form.tuningRequest != null,
             editorMode = form.editorMode,
             preview = preview,
             fontStyle = fontStyle,
@@ -302,7 +354,13 @@ class CreateTabViewModel(
         summaryLength.value = summary.length
     }
 
-    override fun tuningUpdated(tuning: TabTuning) = form.update { it.copy(tuning = tuning) }
+    override fun tuningUpdated(tuning: TabTuning) {
+        val request = form.value.tuningRequest
+        form.update { it.copy(tuning = tuning, tuningRequest = null) }
+        if (request == TuningRequest.InsertTablature) insertTablature()
+    }
+
+    override fun tuningSheetClosed() = form.update { it.copy(tuningRequest = null) }
 
     override fun insertChord(chord: String) {
         if (chord.isEmpty()) return
@@ -321,20 +379,103 @@ class CreateTabViewModel(
     override fun sectionTextChanged(sectionIndex: Int, value: TextFieldValue) {
         val section = editor.sections.getOrNull(sectionIndex) ?: return
         val textChanged = value.text != editor.textOf(section)
+        val stavesBefore = editor.sections.count { it.kind == EditorSection.Kind.Staff }
         if (textChanged) editor = editor.editSection(sectionIndex, value.text)
         // the edited section's lines start where they did, so the field's selection maps onto them directly
         val start = EditorContent.positionIn(value.text, section.start, value.selection.min)
         editorSelection = DocSelection(start, EditorContent.positionIn(value.text, section.start, value.selection.max))
         editorComposition = value.composition
+        fretPadOpen = false
+        if (section.kind == EditorSection.Kind.Text) staffAsText = false
         if (textChanged) {
             writeEditorContent()
-            // typing a line of tablature moves it into a staff of its own; the cursor goes with it
+            // typing a line of tablature moves it into a staff of its own; the cursor goes with it, to keep typing
             if (editor.sectionIndexOf(start) != sectionIndex) {
                 editorComposition = null
+                staffAsText = true
                 editorFocusRequest++
+            }
+            val stavesAfter = editor.sections.count { it.kind == EditorSection.Kind.Staff }
+            if (stavesAfter > stavesBefore && form.value.tuning == null) {
+                form.update { if (it.tuningRequest == null) it.copy(tuningRequest = TuningRequest.Tablature) else it }
             }
         }
     }
+
+    override fun staffCellTapped(sectionIndex: Int, line: Int, column: Int) {
+        val section = editor.sections.getOrNull(sectionIndex)?.takeIf { it.kind == EditorSection.Kind.Staff } ?: return
+        val lines = staffLines(section)
+        lastDigit = null
+        if (lines.getOrNull(line)?.let(TabStaff::isStringLine) != true) {
+            // a line that isn't a string of a staff can only be edited as text
+            editStaffAsText(sectionIndex)
+            return
+        }
+        val cursor = TabStaff.clamp(lines, StaffCursor(line, column))
+        editorSelection = DocSelection(DocPosition(section.start + cursor.line, cursor.column))
+        editorComposition = null
+        staffAsText = false
+        fretPadOpen = true
+    }
+
+    override fun fretPadKey(key: FretPadKey) {
+        val position = editorSelection?.start ?: return
+        val section = editor.sectionIndexOf(position)?.let { editor.sections[it] }?.takeIf { it.kind == EditorSection.Kind.Staff } ?: return
+        val lines = staffLines(section)
+        val cursor = StaffCursor(position.line - section.start, position.column)
+        val edit = when (key) {
+            is FretPadKey.Digit -> {
+                val now = clock()
+                val previous = lastDigit
+                // a second digit tapped quickly on the same cell makes a two-digit fret
+                val twoDigits = previous != null && previous.cursor == cursor && now - previous.time < TWO_DIGIT_WINDOW_MS && previous.digit in 1..2
+                lastDigit = if (twoDigits) null else LastDigit(cursor, key.digit, now)
+                TabStaff.writeFret(lines, cursor, if (twoDigits) previous.digit * 10 + key.digit else key.digit)
+            }
+            is FretPadKey.Symbol -> TabStaff.writeSymbol(lines, cursor, key.symbol)
+            FretPadKey.Clear -> TabStaff.clear(lines, cursor)
+            FretPadKey.Left -> TabStaff.move(lines, cursor, columns = -1)
+            FretPadKey.Right -> TabStaff.move(lines, cursor, columns = 1)
+            FretPadKey.Up -> TabStaff.move(lines, cursor, columns = 0, strings = -1)
+            FretPadKey.Down -> TabStaff.move(lines, cursor, columns = 0, strings = 1)
+            FretPadKey.InsertColumn -> TabStaff.insertColumn(lines, cursor)
+            FretPadKey.DeleteColumn -> TabStaff.deleteColumn(lines, cursor)
+            FretPadKey.Bar -> TabStaff.addBar(lines, cursor)
+        }
+        if (key !is FretPadKey.Digit) lastDigit = null
+        if (edit.lines != lines) {
+            editor = editor.replaceLines(section.start, edit.lines)
+            writeEditorContent()
+        }
+        editorSelection = DocSelection(DocPosition(section.start + edit.cursor.line, edit.cursor.column))
+    }
+
+    override fun closeFretPad() {
+        fretPadOpen = false
+        lastDigit = null
+    }
+
+    override fun editStaffAsText(sectionIndex: Int) {
+        val section = editor.sections.getOrNull(sectionIndex) ?: return
+        val position = editorSelection?.start
+        if (position == null || editor.sectionIndexOf(position) != sectionIndex) editorSelection = DocSelection(DocPosition(section.start, 0))
+        editorComposition = null
+        fretPadOpen = false
+        staffAsText = true
+        editorFocusRequest++
+    }
+
+    override fun deleteStaff(sectionIndex: Int) {
+        val section = editor.sections.getOrNull(sectionIndex)?.takeIf { it.kind == EditorSection.Kind.Staff } ?: return
+        fretPadOpen = false
+        staffAsText = false
+        editor = editor.removeLines(section.start, section.end)
+        editorSelection = null
+        editorComposition = null
+        writeEditorContent()
+    }
+
+    private fun staffLines(section: EditorSection): List<String> = (section.start until section.end).map { editor.lines[it].line.text }
 
     override fun addChord(line: Int, column: Int, name: String) = editEditor { it.addChord(line, column, name) }
 
@@ -355,8 +496,14 @@ class CreateTabViewModel(
     }
 
     override fun insertTablature() {
-        val (newContent, cursor) = editor.insertStaff(cursorOrEnd().line, emptyTablatureStaff())
-        moveCursorAfterEdit(newContent, cursor)
+        // the staff's strings are named after the tuning, so choose that first
+        val tuning = form.value.tuning ?: return form.update { it.copy(tuningRequest = TuningRequest.InsertTablature) }
+        val staff = TabStaff.emptyStaff(TabStaff.stringNames(tuning.strings))
+        val (newContent, cursor) = editor.insertStaff(cursorOrEnd().line, staff)
+        moveCursorAfterEdit(newContent, cursor.copy(column = TabStaff.firstColumn(staff.first())))
+        staffAsText = false
+        fretPadOpen = true
+        lastDigit = null
     }
 
     /** The cursor in the visual editor, or the end of the content if it hasn't been placed */
@@ -395,6 +542,7 @@ class CreateTabViewModel(
             current.songName.isEmpty() -> "Song name is empty"
             current.artistName.isEmpty() -> "Artist name is empty"
             current.difficulty == TabDifficulty.NotSet -> "Difficulty is not set"
+            current.tuning == null -> "Tuning is not set"
             versionDescription.length > MAX_DESCRIPTION_LENGTH -> "Version description is too long"
             current.capo !in CAPO_RANGE -> "Capo must be between 0 and 30"
             summary.length > MAX_SUMMARY_LENGTH -> "Summary is too long"
@@ -416,7 +564,7 @@ class CreateTabViewModel(
             content = content.text,
             version_description = versionDescription,
             difficulty = current.difficulty.name,
-            tuning = current.tuning.toString(),
+            tuning = requireNotNull(current.tuning).toString(),
             capo = current.capo,
         )
 
@@ -441,7 +589,7 @@ class CreateTabViewModel(
             content = content.text,
             version_description = versionDescription,
             difficulty = current.difficulty.name,
-            tuning = current.tuning.toString(),
+            tuning = requireNotNull(current.tuning).toString(),
             capo = current.capo,
             summary = summary,
         )
@@ -546,5 +694,8 @@ class CreateTabViewModel(
         private const val MAX_DESCRIPTION_LENGTH = 10000
         private const val MAX_SUMMARY_LENGTH = 500
         val CAPO_RANGE = 0..30
+
+        /** How soon a second digit has to follow the first to make a two-digit fret */
+        private const val TWO_DIGIT_WINDOW_MS = 1000L
     }
 }

@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
@@ -49,6 +50,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -76,6 +79,7 @@ import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.data.tab.editor.EditorSection
+import com.gbros.tabslite.data.tab.editor.StaffCursor
 import com.gbros.tabslite.ui.tab.ChordButton
 import com.gbros.tabslite.ui.theme.AppTheme
 
@@ -108,20 +112,36 @@ interface IDocumentEditorActions {
     fun insertSectionHeader(name: String)
 
     /**
-     * Add an empty staff of tablature below the line with the cursor
+     * Add an empty staff of tablature below the line with the cursor, once a tuning is chosen
      */
     fun insertTablature()
+
+    /**
+     * A cell of the staff at [sectionIndex] was tapped: [line] of the staff, [column] characters in
+     */
+    fun staffCellTapped(sectionIndex: Int, line: Int, column: Int)
+    fun fretPadKey(key: FretPadKey)
+    fun closeFretPad()
+
+    /**
+     * Type in the staff at [sectionIndex] as plain text instead of with the fret pad
+     */
+    fun editStaffAsText(sectionIndex: Int)
+    fun deleteStaff(sectionIndex: Int)
 }
 
 /**
  * What the visual editor shows: the content, where the cursor is, and the text the keyboard is composing.
- * [focusRequest] goes up whenever the cursor should take the focus.
+ * [focusRequest] goes up whenever the cursor should take the focus. While [fretPadOpen], the fret pad writes in the
+ * staff with the cursor; [staffAsText] shows that staff as text to type in instead.
  */
 data class DocumentEditorState(
     val content: EditorContent,
     val selection: DocSelection?,
     val composition: TextRange?,
     val focusRequest: Int,
+    val fretPadOpen: Boolean = false,
+    val staffAsText: Boolean = false,
 )
 
 private sealed interface ChordPickerRequest {
@@ -136,14 +156,22 @@ private sealed interface ChordPickerRequest {
  */
 @Composable
 fun DocumentEditor(
-    content: EditorContent,
-    selection: DocSelection?,
-    composition: TextRange?,
-    focusRequest: Int,
+    state: DocumentEditorState,
     actions: IDocumentEditorActions,
     modifier: Modifier = Modifier,
 ) {
+    val content = state.content
+    val selection = state.selection
     var chordPicker by remember { mutableStateOf<ChordPickerRequest?>(null) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    // the fret pad takes the keyboard's place
+    LaunchedEffect(state.fretPadOpen) {
+        if (state.fretPadOpen) {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
+    }
     val monoFont = remember { Font(R.font.roboto_mono_regular).toFontFamily() }
     val textStyle = TextStyle(
         fontFamily = monoFont,
@@ -173,13 +201,14 @@ fun DocumentEditor(
                     val holdsSelection = selectedSection == index
                     val value = if (holdsSelection && selection != null) {
                         val fieldSelection = TextRange(content.offsetIn(section, selection.start), content.offsetIn(section, selection.end))
-                        TextFieldValue(text, fieldSelection, composition?.takeIf { it.max <= text.length })
+                        TextFieldValue(text, fieldSelection, state.composition?.takeIf { it.max <= text.length })
                     } else {
                         TextFieldValue(text, TextRange(text.length))
                     }
                     val focusRequester = remember { FocusRequester() }
-                    LaunchedEffect(focusRequest) {
-                        if (focusRequest > 0 && holdsSelection) focusRequester.requestFocus()
+                    val showsField = section.kind == EditorSection.Kind.Text || (state.staffAsText && holdsSelection)
+                    LaunchedEffect(state.focusRequest, showsField) {
+                        if (state.focusRequest > 0 && holdsSelection && showsField && !state.fretPadOpen) focusRequester.requestFocus()
                     }
                     when (section.kind) {
                         EditorSection.Kind.Text -> ChordTextField(
@@ -195,26 +224,43 @@ fun DocumentEditor(
                             onChangeChord = { line, chordIndex, name -> chordPicker = ChordPickerRequest.Rename(line, chordIndex, name) },
                             onMoveChord = actions::moveChord,
                             onDeleteChord = actions::removeChord,
+                            onFocused = actions::closeFretPad,
                         )
-                        EditorSection.Kind.Staff -> StaffField(
-                            value = value,
-                            textStyle = textStyle,
-                            focusRequester = focusRequester,
-                            onValueChange = { actions.sectionTextChanged(index, it) },
-                        )
+                        EditorSection.Kind.Staff -> if (showsField) {
+                            StaffField(
+                                value = value,
+                                textStyle = textStyle,
+                                focusRequester = focusRequester,
+                                onValueChange = { actions.sectionTextChanged(index, it) },
+                            )
+                        } else {
+                            TabStaffGrid(
+                                lines = (section.start until section.end).map { content.lines[it].line.text },
+                                cursor = selection?.start?.takeIf { holdsSelection && state.fretPadOpen }?.let { StaffCursor(it.line - section.start, it.column) },
+                                textStyle = textStyle,
+                                charWidthPx = charWidthPx,
+                                onCellTapped = { line, column -> actions.staffCellTapped(index, line, column) },
+                                onEditAsText = { actions.editStaffAsText(index) },
+                                onDelete = { actions.deleteStaff(index) },
+                            )
+                        }
                     }
                 }
             }
         }
 
         HorizontalDivider()
-        EditorChordBar(
-            usedChords = content.usedChords,
-            onInsertChord = actions::addChordAtCursor,
-            onNewChord = { chordPicker = ChordPickerRequest.AddAtCursor },
-            onInsertSection = actions::insertSectionHeader,
-            onInsertTablature = actions::insertTablature,
-        )
+        if (state.fretPadOpen) {
+            FretPad(onKey = actions::fretPadKey, onDone = actions::closeFretPad)
+        } else {
+            EditorChordBar(
+                usedChords = content.usedChords,
+                onInsertChord = actions::addChordAtCursor,
+                onNewChord = { chordPicker = ChordPickerRequest.AddAtCursor },
+                onInsertSection = actions::insertSectionHeader,
+                onInsertTablature = actions::insertTablature,
+            )
+        }
     }
 
     chordPicker?.let { request ->
@@ -273,6 +319,7 @@ private fun ChordTextField(
     onChangeChord: (line: Int, chordIndex: Int, name: String) -> Unit,
     onMoveChord: (line: Int, chordIndex: Int, delta: Int) -> Unit,
     onDeleteChord: (line: Int, chordIndex: Int) -> Unit,
+    onFocused: () -> Unit,
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     // where the chords were last drawn, so a tap on one isn't taken as a tap to add a chord
@@ -324,6 +371,7 @@ private fun ChordTextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester)
+                .onFocusChanged { if (it.isFocused) onFocused() }
         )
 
         Layout(
@@ -545,10 +593,7 @@ private fun EditorChordBar(
 private fun DocumentEditorPreview() {
     AppTheme {
         DocumentEditor(
-            content = EditorContent.fromMarkup("[Chorus]\n[tab]{ch:Bb}Even if the {ch:F}sun refused to shine\nEven if we {ch:Gm}lived[/tab]\n[tab]e|--0--|\nB|--1--|[/tab]"),
-            selection = null,
-            composition = null,
-            focusRequest = 0,
+            state = DocumentEditorState(EditorContent.fromMarkup("[Chorus]\n[tab]{ch:Bb}Even if the {ch:F}sun refused to shine\nEven if we {ch:Gm}lived[/tab]\n[tab]e|--0--|\nB|--1--|[/tab]"), selection = null, composition = null, focusRequest = 0),
             actions = object : IDocumentEditorActions {
                 override fun sectionTextChanged(sectionIndex: Int, value: TextFieldValue) {}
                 override fun addChord(line: Int, column: Int, name: String) {}
@@ -558,6 +603,11 @@ private fun DocumentEditorPreview() {
                 override fun removeChord(line: Int, chordIndex: Int) {}
                 override fun insertSectionHeader(name: String) {}
                 override fun insertTablature() {}
+                override fun staffCellTapped(sectionIndex: Int, line: Int, column: Int) {}
+                override fun fretPadKey(key: FretPadKey) {}
+                override fun closeFretPad() {}
+                override fun editStaffAsText(sectionIndex: Int) {}
+                override fun deleteStaff(sectionIndex: Int) {}
             },
         )
     }

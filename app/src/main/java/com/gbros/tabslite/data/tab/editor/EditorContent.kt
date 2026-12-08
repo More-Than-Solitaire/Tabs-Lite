@@ -150,6 +150,27 @@ data class EditorContent(val lines: List<DocLine>) {
         return EditorContent(newLines) to DocPosition(at, 0)
     }
 
+    /**
+     * Replace the text of the lines from [start] with [texts], one for one, as tablature (raw lines). Each line
+     * keeps its block.
+     */
+    fun replaceLines(start: Int, texts: List<String>): EditorContent {
+        val newLines = lines.toMutableList()
+        texts.forEachIndexed { i, text ->
+            val index = start + i
+            if (index in newLines.indices) newLines[index] = newLines[index].copy(line = RawLine(text))
+        }
+        return EditorContent(newLines)
+    }
+
+    /**
+     * Remove the lines from [start] up to [end]
+     */
+    fun removeLines(start: Int, end: Int): EditorContent {
+        if (start !in 0..end || end > lines.size) return this
+        return EditorContent(lines.subList(0, start) + lines.subList(end, lines.size))
+    }
+
     fun toDocument(): TabDocument {
         if (lines.isEmpty()) return TabDocument.empty()
         val blocks = mutableListOf<EditorBlock>()

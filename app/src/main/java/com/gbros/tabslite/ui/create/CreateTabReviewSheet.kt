@@ -38,6 +38,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
  */
 fun SubmitProblem.detail(): TabDetail? = when (this) {
     SubmitProblem.NoDifficulty -> TabDetail.Difficulty
+    SubmitProblem.NoTuning -> TabDetail.Tuning
     SubmitProblem.CapoOutOfRange -> TabDetail.Capo
     SubmitProblem.DescriptionTooLong -> TabDetail.Description
     SubmitProblem.SummaryTooLong -> TabDetail.Summary
@@ -50,6 +51,7 @@ private fun SubmitProblem.message(): String = stringResource(
         SubmitProblem.SongNotLoaded -> R.string.problem_song_not_loaded
         SubmitProblem.NoContent -> R.string.problem_no_content
         SubmitProblem.NoDifficulty -> R.string.problem_no_difficulty
+        SubmitProblem.NoTuning -> R.string.problem_no_tuning
         SubmitProblem.CapoOutOfRange -> R.string.problem_capo_out_of_range
         SubmitProblem.DescriptionTooLong -> R.string.problem_description_too_long
         SubmitProblem.SummaryTooLong -> R.string.problem_summary_too_long
@@ -122,7 +124,7 @@ private fun ReviewTabContent(
             if (state.difficulty != TabDifficulty.NotSet) {
                 DetailText(stringResource(id = R.string.tab_difficulty, state.difficulty.label()))
             }
-            DetailText(stringResource(id = R.string.tab_tuning, "${state.tuning.label()} (${state.tuning})"))
+            state.tuning?.let { tuning -> DetailText(stringResource(id = R.string.tab_tuning, "${tuning.label()} (${tuning})")) }
             DetailText(stringResource(id = R.string.tab_capo, capoText(state.capo)))
             if (versionDescription.isNotBlank()) {
                 Text(
