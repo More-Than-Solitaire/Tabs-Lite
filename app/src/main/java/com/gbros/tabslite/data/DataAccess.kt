@@ -83,6 +83,15 @@ interface DataAccess {
     suspend fun insertTabsIfMissing(tabs: List<Tab>)
 
     /**
+     * Forget the downloaded content of every tab that isn't in a playlist (Favorites and Popular
+     * included), except [keepTabIds]. The rest of each tab stays, as search results store it.
+     *
+     * @return how many tabs' content was forgotten
+     */
+    @Query("UPDATE tabs SET content = '' WHERE content != '' AND id NOT IN (SELECT tab_id FROM playlist_entry) AND id NOT IN (:keepTabIds)")
+    suspend fun clearContentOfTabsNotInPlaylists(keepTabIds: List<String>): Int
+
+    /**
      * Get top 7 downloaded tabs whose id, title, or artist matches the provided query, with the
      * playlist entry each is in, if any
      */

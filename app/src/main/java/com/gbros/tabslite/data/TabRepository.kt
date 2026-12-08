@@ -42,6 +42,37 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
     }
 
     /**
+     * How many open screens show each tab, so [clearUnusedContent] keeps their content
+     */
+    private val openTabCounts = mutableMapOf<String, Int>()
+
+    /**
+     * Keep the content of the tab with [tabId] while a screen shows it, until [releaseContent]
+     */
+    fun holdContent(tabId: String) = synchronized(openTabCounts) {
+        openTabCounts[tabId] = (openTabCounts[tabId] ?: 0) + 1
+    }
+
+    /**
+     * Undo one [holdContent]
+     */
+    fun releaseContent(tabId: String) = synchronized(openTabCounts) {
+        val count = openTabCounts[tabId] ?: return@synchronized
+        if (count <= 1) openTabCounts.remove(tabId) else openTabCounts[tabId] = count - 1
+    }
+
+    /**
+     * Forget the downloaded content of the tabs that aren't in a playlist (Favorites and Popular
+     * included) or open, to free space. They're downloaded again when next opened.
+     *
+     * @return how many tabs' content was forgotten
+     */
+    suspend fun clearUnusedContent(): Int {
+        val open = synchronized(openTabCounts) { openTabCounts.keys.toList() }
+        return dataAccess.clearContentOfTabsNotInPlaylists(open)
+    }
+
+    /**
      * Every stored version of a song
      */
     fun observeVersions(songId: String): Flow<List<Tab>> = dataAccess.getTabsBySongId(songId)
