@@ -97,6 +97,23 @@ class SettingsScenarioTest {
     }
 
     @Test
+    fun autoscrollPausesWhenTheUserLeavesTheApp() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        tab.tapAutoscroll()
+        settle()
+        assertEquals(false, tab.state.shown().autoscroll.paused)
+
+        tab.leaveApp()
+        settle()
+        assertEquals(true, tab.state.shown().autoscroll.paused)
+
+        // coming back leaves it paused until the user starts it again
+        tab.tapAutoscroll()
+        settle()
+        assertEquals(false, tab.state.shown().autoscroll.paused)
+    }
+
+    @Test
     fun hidingTheSystemBarsNeedsPro() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         val advanced = newAdvancedSettings()

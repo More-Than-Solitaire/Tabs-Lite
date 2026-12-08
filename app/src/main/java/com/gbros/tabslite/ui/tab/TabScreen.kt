@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -217,6 +218,9 @@ private fun TabDestination(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // stop autoscrolling when the user leaves the app or this screen
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onScreenHidden() }
 
     ChordFollowMicrophone(
         wantsMicrophone = state.wantsMicrophone,
