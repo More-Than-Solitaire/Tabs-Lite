@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useAccount } from '../account/account';
+import { chordChoice } from '../model/chordInstruments';
 import { MAX_OTHER_TABS } from '../model/offline';
 import { savedTabInfo } from '../store/offline';
 import { loadPreferences, updatePreferences, type Preferences } from '../store/settings';
+import { ChordInstrumentPicker } from './components/ChordInstrumentPicker';
 import { ProBadge } from './components/ProBadge';
 import { exportLibrary } from './PlaylistsPage';
 
@@ -69,14 +71,10 @@ export function SettingsPage() {
           <input type="checkbox" checked={prefs.pinChords} onChange={(e) => set({ pinChords: e.currentTarget.checked })} /> Pin the
           chord diagrams to the top while scrolling
         </label>
-        <label>
-          Chord diagrams for{' '}
-          <select value={prefs.instrument} onChange={(e) => set({ instrument: e.currentTarget.value as Preferences['instrument'] })}>
-            <option value="guitar">Guitar</option>
-            <option value="ukulele">Ukulele</option>
-            <option value="piano">Piano</option>
-          </select>
-        </label>
+        <div class="chord-instrument-setting">
+          <span>Chord diagrams for</span>
+          <ChordInstrumentPicker choice={chordChoice(prefs, isPlus)} isPlus={isPlus} chordTunings={prefs.chordTunings} onChange={set} />
+        </div>
       </fieldset>
       <OfflineSettings />
       <fieldset>

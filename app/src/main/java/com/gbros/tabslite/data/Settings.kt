@@ -3,6 +3,7 @@ package com.gbros.tabslite.data
 import android.util.Log
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordProfile
+import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.Note
@@ -74,12 +75,27 @@ data class Settings(
      */
     val chordSimplifyCustom: Boolean = false,
     val chordCustomization: ChordCustomization = ChordCustomization(),
+
+    /**
+     * The tuning chosen for each instrument's chord diagrams, by the tuning's notes. An instrument
+     * that isn't in it uses its standard tuning.
+     */
+    val chordTunings: Map<Instrument, String> = emptyMap(),
 ) {
     /**
      * The chords to show with these settings, or null for every chord as written
      */
     fun chordProfile(isPlus: Boolean): ChordProfile? =
         ChordProfile.effective(chordSimplifyLevel, chordCustomization.takeIf { chordSimplifyCustom && isPlus })
+
+    /**
+     * The tuning to show [instrument]'s chords in: the chosen one, or the standard tuning if none
+     * was chosen or the chosen one needs Tabs Lite Pro and [isPlus] is false. Null for an
+     * instrument without strings.
+     */
+    fun chordTuning(instrument: Instrument, isPlus: Boolean): ChordTuning? =
+        ChordTuning.find(instrument, chordTunings[instrument])?.takeIf { !it.isPlus || isPlus }
+            ?: ChordTuning.standard(instrument)
 
     companion object {
         /**
@@ -113,7 +129,26 @@ data class Settings(
                     ?: defaults.chordSimplifyLevel,
                 chordSimplifyCustom = values[Preference.CHORD_SIMPLIFY_CUSTOM]?.toBooleanStrictOrNull() ?: defaults.chordSimplifyCustom,
                 chordCustomization = parseChordCustomization(values[Preference.CHORD_SIMPLIFY_CUSTOMIZATION]),
+                chordTunings = parseChordTunings(values[Preference.CHORD_TUNINGS]),
             )
+        }
+
+        /**
+         * The known tunings in a JSON map of instrument name to tuning notes; unknown instruments
+         * and tunings are left out
+         */
+        private fun parseChordTunings(json: String?): Map<Instrument, String> {
+            if (json.isNullOrBlank()) return emptyMap()
+            return try {
+                Json.decodeFromString<Map<String, String>>(json).mapNotNull { (name, notes) ->
+                    val instrument = Instrument.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
+                    if (ChordTuning.forInstrument(instrument).none { it.notes == notes }) return@mapNotNull null
+                    instrument to notes
+                }.toMap()
+            } catch (ex: Exception) {
+                Log.w("tabslite.Settings", "Couldn't read chord tunings: ${ex.message}", ex)
+                emptyMap()
+            }
         }
 
         private inline fun <reified T : Enum<T>> String?.toEnumOr(default: T): T =
@@ -198,6 +233,14 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setChordSimplifyCustom(enabled: Boolean) = save(Preference.CHORD_SIMPLIFY_CUSTOM, enabled.toString())
     suspend fun setChordCustomization(customization: ChordCustomization) =
         save(Preference.CHORD_SIMPLIFY_CUSTOMIZATION, Json.encodeToString(customization))
+
+    /**
+     * Show [tuning]'s instrument's chords in [tuning] from now on
+     */
+    suspend fun setChordTuning(tuning: ChordTuning) {
+        val tunings = current().chordTunings + (tuning.instrument to tuning.notes)
+        save(Preference.CHORD_TUNINGS, Json.encodeToString(tunings.mapKeys { it.key.name }))
+    }
 
     private suspend fun save(name: String, value: String) = dataAccess.upsert(Preference(name, value))
 }

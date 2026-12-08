@@ -2,6 +2,7 @@ package com.gbros.tabslite.testing
 
 import android.content.res.Resources.NotFoundException
 import com.gbros.tabslite.data.SearchSuggestions
+import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.servertypes.SearchRequestType
@@ -54,7 +55,7 @@ class FakeTabsBackend : TabsBackend {
     private val songs = linkedMapOf<String, SongRequestType>()
     private val artists = linkedMapOf<String, String>()  // artist ID to name
     private val artistCreators = mutableMapOf<String, String>()  // artist ID to the uid that submitted it
-    private val chords = mutableMapOf<Pair<String, Instrument>, MutableList<ChordVariation>>()
+    private val chords = mutableMapOf<Pair<String, ChordTuning>, MutableList<ChordVariation>>()
     private val suggestionsByPrefix = mutableMapOf<String, List<String>>()
     private val ratings = mutableMapOf<Pair<String, String>, Int>()  // (user ID, tab ID) to stars
     private val notes = mutableMapOf<Pair<String, String>, String>()  // (user ID, tab ID) to note
@@ -137,16 +138,18 @@ class FakeTabsBackend : TabsBackend {
     /**
      * Put a chord fingering online.
      *
-     * @param [frets] the fret held on each string, low to high; -1 for a muted string, 0 for open
+     * @param [frets] the fret held on each string, string 1 (the highest) first like the real data;
+     * -1 for a muted string, 0 for open
+     * @param [tuning] the instrument and tuning the fingering is for, standard guitar by default
      */
     @Synchronized
-    fun addChord(chord: String, frets: List<Int>, instrument: Instrument = Instrument.Guitar) {
-        val variations = chords.getOrPut(chord to instrument) { mutableListOf() }
+    fun addChord(chord: String, frets: List<Int>, tuning: ChordTuning = ChordTuning.standard(Instrument.Guitar)!!) {
+        val variations = chords.getOrPut(chord to tuning) { mutableListOf() }
         val variation = TabRequestType.ChordInfo.VarInfo(
-            id = "$chord-${instrument.name}-${variations.size}",
+            id = "$chord-${tuning.instrument.name}-${variations.size}",
             frets = frets,
-            fingers = frets.map { 0 },
-        ).toChordVariation(chord, instrument)
+            fingers = frets.map { if (it > 0) 1 else 0 },
+        ).toChordVariation(chord, tuning)
         variations.add(variation)
     }
 
@@ -240,9 +243,9 @@ class FakeTabsBackend : TabsBackend {
             .filter { it.songName == songName && it.status in allowedStatuses && it.content.isNotBlank() && it.tabId !in takenDown }
     }
 
-    override suspend fun fetchChordVariations(chordIds: List<CharSequence>, instrument: Instrument): Map<String, List<ChordVariation>> = respond {
+    override suspend fun fetchChordVariations(chordIds: List<CharSequence>, tuning: ChordTuning): Map<String, List<ChordVariation>> = respond {
         chordIds.map { it.toString() }.distinct()
-            .mapNotNull { chord -> chords[chord to instrument]?.let { chord to it.toList() } }
+            .mapNotNull { chord -> chords[chord to tuning]?.let { chord to it.toList() } }
             .toMap()
     }
 

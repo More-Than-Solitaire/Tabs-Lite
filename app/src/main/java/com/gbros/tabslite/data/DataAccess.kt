@@ -277,20 +277,20 @@ interface DataAccess {
 
     //#region chord variation table
 
-    @Query("SELECT * FROM chord_variation WHERE chord_id = :chordId AND instrument = :instrument")
-    suspend fun getChordVariations(chordId: String, instrument: Instrument): List<ChordVariation>
+    @Query("SELECT * FROM chord_variation WHERE chord_id = :chordId AND instrument = :instrument AND tuning = :tuning")
+    suspend fun getChordVariations(chordId: String, instrument: Instrument, tuning: String): List<ChordVariation>
 
     /**
      * Get one variation for each chordId
      */
-    @Query("SELECT * FROM chord_variation WHERE chord_id IN (:chordIds) AND instrument = :instrument GROUP BY chord_id")
-    fun observeFirstChordVariations(chordIds: List<String>, instrument: Instrument): Flow<List<ChordVariation>>
+    @Query("SELECT * FROM chord_variation WHERE chord_id IN (:chordIds) AND instrument = :instrument AND tuning = :tuning GROUP BY chord_id")
+    fun observeFirstChordVariations(chordIds: List<String>, instrument: Instrument, tuning: String): Flow<List<ChordVariation>>
 
-    @Query("SELECT * FROM chord_variation WHERE chord_id = :chordId AND instrument = :instrument")
-    fun observeChordVariations(chordId: String, instrument: Instrument): Flow<List<ChordVariation>>
+    @Query("SELECT * FROM chord_variation WHERE chord_id = :chordId AND instrument = :instrument AND tuning = :tuning")
+    fun observeChordVariations(chordId: String, instrument: Instrument, tuning: String): Flow<List<ChordVariation>>
 
-    @Query("SELECT DISTINCT chord_id FROM chord_variation WHERE chord_id IN (:chordIds) AND instrument = :instrument")
-    suspend fun findAll(chordIds: List<String>, instrument: Instrument): List<String>
+    @Query("SELECT DISTINCT chord_id FROM chord_variation WHERE chord_id IN (:chordIds) AND instrument = :instrument AND tuning = :tuning")
+    suspend fun findAll(chordIds: List<String>, instrument: Instrument, tuning: String): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(chords: List<ChordVariation>)

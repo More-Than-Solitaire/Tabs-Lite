@@ -77,11 +77,12 @@ class SettingsTest {
     fun unreadableValuesFallBackToTheDefaults() {
         // e.g. a value written by a newer version, or an option that was renamed
         val settings = Settings.fromPreferences(mapOf(
-            Preference.INSTRUMENT to "Banjo",
+            Preference.INSTRUMENT to "Kazoo",
             Preference.USE_FLATS to "yes",
             Preference.AUTOSCROLL_DELAY to "fast",
             Preference.APP_THEME to "",
             Preference.TUNER_CUSTOM_TUNINGS to "not json",
+            Preference.CHORD_TUNINGS to "not json",
         ))
 
         assertEquals(Instrument.Guitar, settings.instrument)
@@ -89,6 +90,21 @@ class SettingsTest {
         assertEquals(0.5f, settings.autoscrollSpeed)
         assertEquals(ThemeSelection.System, settings.appTheme)
         assertEquals(emptyList<Any>(), settings.customTunings)
+        assertEquals(emptyMap<Instrument, String>(), settings.chordTunings)
+    }
+
+    @Test
+    fun chordTuningsKeepOnlyKnownInstrumentsAndTunings() {
+        val settings = Settings.fromPreferences(mapOf(
+            Preference.CHORD_TUNINGS to """{"Guitar":"D A D G A D","Ukulele":"A D F# B","Kazoo":"C"}""",
+        ))
+
+        assertEquals(mapOf(Instrument.Guitar to "D A D G A D"), settings.chordTunings)
+        assertEquals("D A D G A D", settings.chordTuning(Instrument.Guitar, isPlus = true)?.notes)
+        // a Pro tuning falls back to standard without Pro
+        assertEquals("E A D G B E", settings.chordTuning(Instrument.Guitar, isPlus = false)?.notes)
+        assertEquals("G C E A", settings.chordTuning(Instrument.Ukulele, isPlus = true)?.notes)
+        assertEquals(null, settings.chordTuning(Instrument.Piano, isPlus = true))
     }
 
     @Test

@@ -3,7 +3,7 @@ package com.gbros.tabslite.utilities
 import android.content.res.Resources.NotFoundException
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordVariation
-import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
@@ -83,11 +83,11 @@ interface TabsBackend {
     suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean = false): List<Tab>
 
     /**
-     * Fingerings for each of [chordIds] on [instrument].
+     * Fingerings for each of [chordIds] in [tuning].
      *
      * @return Map from chord name to its fingerings. Chords that couldn't be fetched are left out.
      */
-    suspend fun fetchChordVariations(chordIds: List<CharSequence>, instrument: Instrument): Map<String, List<ChordVariation>>
+    suspend fun fetchChordVariations(chordIds: List<CharSequence>, tuning: ChordTuning): Map<String, List<ChordVariation>>
 
     /**
      * Create a new song, or find the existing one with the same name, artist and genre. Songs,

@@ -91,7 +91,12 @@
     <string name="instrument_title_guitar">Guitar</string>
     <string name="instrument_title_ukulele">Ukulele</string>
     <string name="instrument_title_banjo">Banjo</string>
+    <string name="instrument_title_tenor_banjo">Tenor banjo</string>
     <string name="instrument_title_piano">Piano</string>
+    <string name="chord_instrument_menu_description" translation_description="Accessibility description of the arrow that opens the menu of instruments chord diagrams can be shown for">Choose instrument</string>
+    <string name="chord_tuning_menu_description" translation_description="Accessibility description of the arrow that opens the menu of tunings chord diagrams can be shown in">Choose tuning</string>
+    <string name="chord_tuning_name_with_notes" translation_description="A tuning in the chord diagrams tuning menu. %1$s is the tuning name (like Drop D), %2$s its string notes (like D A D G B E)">%1$s (%2$s)</string>
+    <string name="chord_option_selected" translation_description="Accessibility description of the check mark next to the selected instrument or tuning">Selected</string>
     <string name="piano_root_position" translation_description="Label under a piano chord diagram showing the chord with its root note lowest">Root position</string>
     <string name="piano_inversion" translation_description="Label under a piano chord diagram showing an inversion of the chord. %d is the inversion number (1, 2, 3)">Inversion %d</string>
 
@@ -321,6 +326,7 @@
     <string name="plus_benefit_pedal" translation_description="Tabs Lite Pro benefit: Bluetooth page turner and foot pedal support">Bluetooth page turner and foot pedal support</string>
     <string name="plus_benefit_support" translation_description="Tabs Lite Pro benefit: support requests are answered first">Priority support</string>
     <string name="plus_benefit_tuner" translation_description="Tabs Lite Pro benefit: extra features in the instrument tuner">Alternate and custom tunings, more instruments, and pitch calibration in the tuner</string>
+    <string name="plus_benefit_chord_tunings" translation_description="Tabs Lite Pro benefit: chord diagrams can be shown for tenor banjo and in alternate tunings">Chord diagrams for tenor banjo and in alternate tunings</string>
     <string name="plus_benefit_simplify" translation_description="Tabs Lite Pro benefit: the user picks exactly which kinds of chord simplified tabs keep">Pick exactly which chords simplified tabs keep</string>
     <string name="plus_action_subscribe" translation_description="Button to buy the yearly Tabs Lite Pro subscription. %1$s is the localized yearly price, e.g. $7.00">Subscribe for %1$s / year</string>
     <string name="plus_action_get" translation_description="Short button that opens the Tabs Lite Pro screen, shown next to features that need Pro">Get Pro</string>

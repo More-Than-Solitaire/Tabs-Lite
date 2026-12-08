@@ -165,5 +165,13 @@ data class Preference(
          */
         const val CHORD_SIMPLIFY_CUSTOMIZATION: String = "CHORD_SIMPLIFY_CUSTOMIZATION"
 
+        /**
+         * The tuning chosen for each instrument's chord diagrams, as JSON of a map from
+         * [com.gbros.tabslite.data.chord.Instrument] name to the tuning's notes
+         * ([com.gbros.tabslite.data.chord.ChordTuning.notes]). An instrument that isn't in it uses
+         * its standard tuning.
+         */
+        const val CHORD_TUNINGS: String = "CHORD_TUNINGS"
+
     }
 }
