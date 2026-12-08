@@ -22,6 +22,7 @@ import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.home.HomeViewModel
+import com.gbros.tabslite.ui.home.StorageStatus
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
@@ -221,10 +222,11 @@ class TestApp : TestRule {
     //#region screens
 
     /**
-     * Open the home screen (Favorites, Popular, playlists)
+     * Open the home screen (Favorites, Popular, playlists). [storage] is the device storage, for the
+     * storage full banner.
      */
-    fun newHome(): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), ioDispatcher = dispatcher))
+    fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), ioDispatcher = dispatcher, storage = storage))
         return TestHomeScreen(viewModel).also(::open)
     }
 

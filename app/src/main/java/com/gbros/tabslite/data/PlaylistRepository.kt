@@ -67,9 +67,12 @@ class PlaylistRepository(
      * Start the playlists' background work: syncing with the signed in account, keeping shared
      * playlists up to date, refreshing Popular, and downloading playlist tabs that haven't been
      * downloaded yet. Call once.
+     *
+     * @param sync Whether to sync with the signed in account. Off while the device storage is full,
+     * since the playlists are then an in-memory copy whose changes are lost.
      */
-    fun start() {
-        syncer.start()
+    fun start(sync: Boolean = true) {
+        if (sync) syncer.start()
         sharing.start()
         scope.launch { refreshTopTabs() }
         downloadMissingTabsInBackground()

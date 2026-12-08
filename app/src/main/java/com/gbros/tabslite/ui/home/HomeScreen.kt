@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -59,6 +60,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
 import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.isStorageFull
+import com.gbros.tabslite.restartApp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
@@ -104,8 +107,16 @@ fun NavGraphBuilder.homeScreen(
     onNavigateToAdvancedSettings: () -> Unit
 ) {
     composable<HomeRoute> {
-        val app = LocalContext.current.appContainer
-        val viewModel = viewModel { HomeViewModel(app.tabs, app.playlists, app.account, app.settings) }
+        val context = LocalContext.current
+        val app = context.appContainer
+        val viewModel = viewModel {
+            val storage = object : StorageStatus {
+                override val startedFull = app.storageFull
+                override fun isFull() = isStorageFull(context)
+                override fun restartApp() = restartApp(context)
+            }
+            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, storage = storage)
+        }
         val state by viewModel.state.collectAsStateWithLifecycle()
         HomeScreen(
             state = state,
@@ -119,6 +130,7 @@ fun NavGraphBuilder.homeScreen(
             onExportPlaylists = viewModel::exportPlaylists,
             onImportPlaylists = viewModel::importPlaylists,
             onUserMessageShown = viewModel::onUserMessageShown,
+            onStorageFullTryAgain = viewModel::onStorageFullTryAgain,
             onCreatePlaylist = viewModel::createPlaylist,
             onToggleSongSelected = viewModel::toggleSongSelected,
             onClearSongSelection = viewModel::clearSongSelection,
@@ -153,6 +165,7 @@ fun HomeScreen(
     onExportPlaylists: (destinationFile: Uri, contentResolver: ContentResolver) -> Unit,
     onImportPlaylists: (sourceFile: Uri, contentResolver: ContentResolver) -> Unit,
     onUserMessageShown: () -> Unit,
+    onStorageFullTryAgain: () -> Unit,
     onCreatePlaylist: (title: String, description: String) -> Unit,
     onToggleSongSelected: (entryId: Int) -> Unit,
     onClearSongSelection: () -> Unit,
@@ -296,6 +309,12 @@ fun HomeScreen(
                             .zIndex(2f),  // the search bar draws itself above its siblings
                     )
                 }
+            }
+            if (state.storageFull) {
+                StorageFullBanner(
+                    onTryAgain = onStorageFullTryAgain,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
             }
             PrimaryTabRow (
                 selectedTabIndex = pagerState.currentPage,
@@ -486,6 +505,7 @@ private fun HomeScreenPreview() {
             onExportPlaylists = {_,_->},
             onImportPlaylists = {_,_->},
             onUserMessageShown = {},
+            onStorageFullTryAgain = {},
             onCreatePlaylist = {_,_->},
             onToggleSongSelected = {},
             onClearSongSelection = {},

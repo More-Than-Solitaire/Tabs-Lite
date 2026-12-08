@@ -27,6 +27,8 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.MemoryCacheSettings
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
@@ -84,6 +86,21 @@ object BackendConnection : TabsBackend {
      */
     @Volatile
     var deviceIdSource: DeviceId = DeviceId(load = { null }, save = {})
+
+    /**
+     * Keep Firestore's cache in memory instead of on disk, for when the device storage is full
+     * (Firestore stops the app when it can't write its disk cache). Only works before Firestore is
+     * first used.
+     */
+    fun keepCacheInMemory() {
+        try {
+            db.firestoreSettings = FirebaseFirestoreSettings.Builder(db.firestoreSettings)
+                .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
+                .build()
+        } catch (ex: IllegalStateException) {
+            Log.w(TAG, "Firestore was already used, so its cache stays on disk", ex)
+        }
+    }
 
     //#endregion
 
