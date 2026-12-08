@@ -15,6 +15,7 @@ import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -50,6 +51,21 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
      */
     suspend fun refreshVersions(songId: String) {
         dataAccess.upsertAll(backend.fetchTabsBySongId(songId))
+    }
+
+    /**
+     * Store every version of [tab]'s song if no other version of its type is stored, or if [force].
+     * A tab opened without searching first (from a playlist, a link or Popular) may have none of its
+     * other versions stored. [Tab.versionsCount] can't tell whether some are missing: search sets it
+     * from one page of results, and Firestore's copy is often stale.
+     */
+    suspend fun refreshVersionsIfMissing(tab: Tab, force: Boolean = false) {
+        if (tab.songId.isBlank()) return
+        if (!force) {
+            val othersStored = observeVersions(tab.songId).first().any { it.type == tab.type && it.tabId != tab.tabId }
+            if (othersStored) return
+        }
+        refreshVersions(tab.songId)
     }
 
     /**
