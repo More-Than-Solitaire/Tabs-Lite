@@ -29,8 +29,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -55,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -80,7 +83,6 @@ import com.gbros.tabslite.utilities.SafeUriHandler
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -217,6 +219,9 @@ private fun TabDestination(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // stop autoscrolling when the user leaves the app or this screen
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onScreenHidden() }
 
     ChordFollowMicrophone(
         wantsMicrophone = state.wantsMicrophone,
@@ -675,12 +680,18 @@ fun TabScreen(
 
     // scroll at the set speed if timed autoscroll isn't paused
     if (!state.autoscroll.paused && state.autoscroll.mode == AutoscrollMode.Timed) {
-        val autoscrollDelay = state.autoscroll.delayMs
-        LaunchedEffect(key1 = autoscrollDelay) {
+        // read the latest speed each frame, so moving the slider doesn't restart the scrolling
+        val autoscrollDelay by rememberUpdatedState(state.autoscroll.delayMs)
+        LaunchedEffect(Unit) {
+            // scroll by the time since the last frame, so the speed doesn't depend on the refresh rate
+            val pacer = AutoscrollPacer()
             while (isActive) {
-                delay(autoscrollDelay.toLong())
+                val frameTimeNanos = withFrameNanos { it }
                 if (!scrollState.isScrollInProgress && scrollState.canScrollForward) {  // pause autoscroll while user is manually scrolling
-                    scrollState.scrollBy(1f)
+                    val px = pacer.pixelsFor(frameTimeNanos, autoscrollDelay)
+                    if (px > 0) scrollState.scrollBy(px.toFloat())
+                } else {
+                    pacer.skip(frameTimeNanos)
                 }
             }
         }

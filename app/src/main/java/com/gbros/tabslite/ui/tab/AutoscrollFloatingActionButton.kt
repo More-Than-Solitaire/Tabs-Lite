@@ -66,6 +66,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlin.math.log2
+import kotlin.math.pow
 
 /**
  * Shortest delay between 1px autoscrolls (fastest speed), in milliseconds
@@ -80,24 +82,65 @@ private const val MIDDLE_AUTOSCROLL_DELAY_MS = 15f
 /**
  * Longest delay between 1px autoscrolls (slowest speed), in milliseconds
  */
-private const val MAX_AUTOSCROLL_DELAY_MS = 75f
+private const val MAX_AUTOSCROLL_DELAY_MS = 74f
+
+/**
+ * Exponent of the speed curve, chosen so the middle of the slider gives [MIDDLE_AUTOSCROLL_DELAY_MS]
+ */
+private val AUTOSCROLL_CURVE_EXPONENT =
+    log2((MAX_AUTOSCROLL_DELAY_MS - MIN_AUTOSCROLL_DELAY_MS) / (MIDDLE_AUTOSCROLL_DELAY_MS - MIN_AUTOSCROLL_DELAY_MS))
 
 /**
  * The delay between 1px autoscrolls, in milliseconds, for the autoscroll speed slider at
- * [sliderPosition] (0 to 1, where 1 is fastest). The curve is a quadratic, so the slider gives finer
- * control at the slow end, where small changes are easier to notice.
+ * [sliderPosition] (0 to 1, where 1 is fastest). It's a power curve through (0, [MAX_AUTOSCROLL_DELAY_MS]),
+ * (0.5, [MIDDLE_AUTOSCROLL_DELAY_MS]) and (1, [MIN_AUTOSCROLL_DELAY_MS]). It only reaches the fastest
+ * speed at the very top, so every slider position is a different speed.
  */
 fun autoscrollDelayMs(sliderPosition: Float): Float {
-    // a quadratic through (0, min), (0.5, max - middle) and (1, max), flipped so a higher slider position is a shorter delay
-    val y1 = MIN_AUTOSCROLL_DELAY_MS
-    val y2 = MAX_AUTOSCROLL_DELAY_MS - MIDDLE_AUTOSCROLL_DELAY_MS
-    val y3 = MAX_AUTOSCROLL_DELAY_MS
-    val a = (2 * y3) - (4 * (y2 - y1)) - (2 * y1)
-    val b = 4 * (y2 - y1) - y3
-    val c = y1
-    val x = sliderPosition
-    val curve = (a * x * x) + (b * x) + c
-    return (MAX_AUTOSCROLL_DELAY_MS - curve).coerceIn(MIN_AUTOSCROLL_DELAY_MS, MAX_AUTOSCROLL_DELAY_MS)
+    val distanceFromFastest = 1f - sliderPosition.coerceIn(0f, 1f)
+    return MIN_AUTOSCROLL_DELAY_MS +
+        (MAX_AUTOSCROLL_DELAY_MS - MIN_AUTOSCROLL_DELAY_MS) * distanceFromFastest.pow(AUTOSCROLL_CURVE_EXPONENT)
+}
+
+/**
+ * Longest gap between frames that autoscroll catches up on, in milliseconds. After a longer gap (the
+ * app was in the background, or a frame stalled) it scrolls as if only this much time had passed, so
+ * the tab doesn't jump.
+ */
+private const val MAX_AUTOSCROLL_FRAME_MS = 100f
+
+/**
+ * Turns the time between frames into a distance to scroll, so autoscroll moves at the same speed
+ * whatever the screen's refresh rate and however long each frame takes to draw. It scrolls whole
+ * pixels and carries the fraction over to the next frame.
+ */
+class AutoscrollPacer {
+    private var lastFrameNanos: Long? = null
+    private var leftoverPx = 0f
+
+    /**
+     * The whole number of pixels to scroll for the frame at [frameTimeNanos], with [delayMs] per
+     * pixel. The first frame scrolls nothing, since there's no earlier frame to measure from.
+     */
+    fun pixelsFor(frameTimeNanos: Long, delayMs: Float): Int {
+        val last = lastFrameNanos
+        lastFrameNanos = frameTimeNanos
+        if (last == null) return 0
+        val elapsedMs = ((frameTimeNanos - last) / 1_000_000f).coerceIn(0f, MAX_AUTOSCROLL_FRAME_MS)
+        val px = leftoverPx + elapsedMs / delayMs
+        val wholePx = px.toInt()
+        leftoverPx = px - wholePx
+        return wholePx
+    }
+
+    /**
+     * Don't scroll for the time up to [frameTimeNanos], for when autoscroll was held (the user is
+     * scrolling by hand, or the end of the tab is showing)
+     */
+    fun skip(frameTimeNanos: Long) {
+        lastFrameNanos = frameTimeNanos
+        leftoverPx = 0f
+    }
 }
 
 /**

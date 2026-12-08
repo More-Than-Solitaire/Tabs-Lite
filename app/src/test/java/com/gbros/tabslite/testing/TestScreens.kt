@@ -407,6 +407,11 @@ class TestTabScreen internal constructor(
     fun tapAutoscroll() = viewModel.onAutoscrollButtonClick()
 
     /**
+     * Leave the screen, e.g. by switching to another app
+     */
+    fun leaveApp() = viewModel.onScreenHidden()
+
+    /**
      * Pick timed autoscroll or chord following with the toggle by the autoscroll button
      */
     fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.onAutoscrollModeChange(mode)
