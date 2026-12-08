@@ -13,19 +13,24 @@ class AutoscrollDelayTest {
 
     @Test
     fun theMiddleOfTheSliderIsTheDefaultSpeed() {
-        assertEquals(15.5f, autoscrollDelayMs(0.5f), 0.001f)
+        assertEquals(15f, autoscrollDelayMs(0.5f), 0.001f)
     }
 
     @Test
-    fun movingTheSliderUpNeverScrollsSlower() {
+    fun movingTheSliderUpAlwaysScrollsFaster() {
         val delays = (0..100).map { autoscrollDelayMs(it / 100f) }
-        delays.zipWithNext().forEach { (before, after) -> assertTrue("$after should be at most $before", after <= before) }
+        delays.zipWithNext().forEach { (before, after) -> assertTrue("$after should be less than $before", after < before) }
     }
 
     @Test
-    fun theTopOfTheSliderIsAllTheFastestSpeed() {
-        // the curve reaches the shortest delay at about 0.83 and is held there (it peaks past it, at about 0.91)
-        assertEquals(1f, autoscrollDelayMs(0.85f), 0.001f)
-        assertTrue(autoscrollDelayMs(0.8f) > 1f)
+    fun onlyTheTopOfTheSliderIsTheFastestSpeed() {
+        assertTrue(autoscrollDelayMs(0.99f) > 1f)
+        assertTrue(autoscrollDelayMs(0.9f) > autoscrollDelayMs(0.95f))
+    }
+
+    @Test
+    fun positionsOutsideTheSliderAreHeldToItsEnds() {
+        assertEquals(74f, autoscrollDelayMs(-0.5f), 0.001f)
+        assertEquals(1f, autoscrollDelayMs(1.5f), 0.001f)
     }
 }
