@@ -79,7 +79,10 @@ class TestApp : TestRule {
     private lateinit var account: AccountRepository
     private lateinit var playlists: PlaylistRepository
 
-    private val viewModels = ViewModelStore()
+    /**
+     * Each opened screen's ViewModel, in a store of its own so closing the screen can clear it
+     */
+    private val viewModelStores = mutableListOf<ViewModelStore>()
     private val openScreens = mutableListOf<OpenScreen>()
 
     //#region running scenarios
@@ -172,6 +175,14 @@ class TestApp : TestRule {
      */
     fun bringToForeground() {
         playlists.retryMissingTabDownloads()
+        settle()
+    }
+
+    /**
+     * The system runs low on memory, as [com.gbros.tabslite.AppContainer.onLowMemory] handles
+     */
+    fun lowMemory() {
+        TestScope(dispatcher).launch { tabs.clearUnusedContent() }
         settle()
     }
 
@@ -312,8 +323,19 @@ class TestApp : TestRule {
     }
 
     private fun open(screen: OpenScreen) {
+        screen.viewModelStore = viewModelStores.last()
         openScreens.add(screen)
         screen.startObserving(TestScope(dispatcher))
+        settle()
+    }
+
+    /**
+     * Close [screen], as the back button does, clearing its ViewModel
+     */
+    fun close(screen: OpenScreen) {
+        screen.stopObserving()
+        screen.viewModelStore?.clear()
+        openScreens.remove(screen)
         settle()
     }
 
@@ -326,7 +348,8 @@ class TestApp : TestRule {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = viewModel as T
         }
-        return ViewModelProvider(viewModels, factory)["viewModel${openScreens.size}-${System.identityHashCode(viewModel)}", viewModel.javaClass]
+        val store = ViewModelStore().also(viewModelStores::add)
+        return ViewModelProvider(store, factory)["viewModel", viewModel.javaClass]
     }
 
     //#endregion
@@ -368,7 +391,8 @@ class TestApp : TestRule {
     private fun stop() {
         openScreens.forEach { it.stopObserving() }
         openScreens.clear()
-        viewModels.clear()
+        viewModelStores.forEach { it.clear() }
+        viewModelStores.clear()
         settle()
         database.close()
         Dispatchers.resetMain()

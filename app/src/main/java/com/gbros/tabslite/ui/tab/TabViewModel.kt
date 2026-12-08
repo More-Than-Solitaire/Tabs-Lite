@@ -1078,6 +1078,20 @@ class TabViewModel(
     //#endregion
 
     init {
+        // keep this tab's content while it's shown, even if it isn't in a playlist and the system
+        // runs low on memory
+        viewModelScope.launch {
+            var held: String? = null
+            try {
+                source.map { it?.tab?.tabId ?: tabId }.distinctUntilChanged().collect { id ->
+                    held?.let(tabs::releaseContent)
+                    held = id?.also(tabs::holdContent)
+                }
+            } finally {
+                held?.let(tabs::releaseContent)
+            }
+        }
+
         // load the tab content from the database (or the internet if no cached database value)
         load()
 

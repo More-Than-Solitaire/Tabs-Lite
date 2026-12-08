@@ -36,6 +36,7 @@ import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
 import android.content.Context
 import android.net.Uri
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +55,11 @@ abstract class OpenScreen {
     protected open val stateFlows: List<StateFlow<*>> = emptyList()
 
     private val collectors = mutableListOf<Job>()
+
+    /**
+     * Holds this screen's ViewModel, cleared when the screen is closed
+     */
+    internal var viewModelStore: ViewModelStore? = null
 
     internal fun startObserving(scope: CoroutineScope) {
         stateFlows.forEach { flow -> collectors.add(scope.launch { flow.collect { } }) }

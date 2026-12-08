@@ -90,6 +90,23 @@ class AppContainer(private val context: Context) {
     }
 
     /**
+     * Called when the system is low on memory. Forgets the content of downloaded tabs that aren't in
+     * a playlist or open; they're downloaded again when next opened. Does nothing before
+     * [startBackgroundWork], since the database may not be usable yet.
+     */
+    fun onLowMemory() {
+        if (!backgroundWorkStarted.get()) return
+        appScope.launch {
+            try {
+                val cleared = tabs.clearUnusedContent()
+                Log.i(TAG, "Low on memory: cleared the content of $cleared cached tabs")
+            } catch (ex: SQLiteException) {
+                Log.w(TAG, "Couldn't clear cached tabs: ${ex.message}", ex)
+            }
+        }
+    }
+
+    /**
      * Tell the playlists when the device's connection changes, including when the system blocks or
      * unblocks the app's network access (e.g. Doze while the screen is off), so downloads carry on
      * once the internet is back
