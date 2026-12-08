@@ -154,7 +154,7 @@ fun TabDetailSheet(
         Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             when (detail) {
                 TabDetail.Difficulty -> {
-                    SheetTitle(stringResource(id = R.string.label_create_tab_difficulty))
+                    SheetTitle(stringResource(id = R.string.label_create_tab_difficulty), stringResource(id = R.string.hint_create_tab_difficulty))
                     Choices(
                         options = TabDifficulty.entries.filter { it != TabDifficulty.NotSet },
                         selected = difficulty,
@@ -163,7 +163,7 @@ fun TabDetailSheet(
                     )
                 }
                 TabDetail.Tuning -> {
-                    SheetTitle(stringResource(id = R.string.label_create_tab_tuning))
+                    SheetTitle(stringResource(id = R.string.label_create_tab_tuning), stringResource(id = R.string.hint_create_tab_tuning))
                     Choices(
                         options = TabTuning.entries,
                         selected = tuning,
@@ -173,18 +173,17 @@ fun TabDetailSheet(
                     )
                 }
                 TabDetail.Capo -> {
-                    SheetTitle(stringResource(id = R.string.label_create_tab_capo))
+                    SheetTitle(stringResource(id = R.string.label_create_tab_capo), stringResource(id = R.string.hint_create_tab_capo))
                     CapoStepper(capo = capo, onCapoChange = actions::capoUpdated)
                     TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
                         Text(stringResource(id = R.string.generic_action_done))
                     }
                 }
                 TabDetail.Description -> {
-                    SheetTitle(stringResource(id = R.string.label_create_tab_version_description))
+                    SheetTitle(stringResource(id = R.string.label_create_tab_version_description), stringResource(id = R.string.hint_create_tab_version_description))
                     OutlinedTextField(
                         value = versionDescription,
                         onValueChange = actions::versionDescriptionUpdated,
-                        supportingText = { Text(stringResource(id = R.string.hint_create_tab_version_description)) },
                         minLines = 3,
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth()
@@ -194,11 +193,10 @@ fun TabDetailSheet(
                     }
                 }
                 TabDetail.Summary -> {
-                    SheetTitle(stringResource(id = R.string.label_edit_summary))
+                    SheetTitle(stringResource(id = R.string.label_edit_summary), stringResource(id = R.string.hint_edit_summary))
                     OutlinedTextField(
                         value = summary,
                         onValueChange = actions::summaryUpdated,
-                        supportingText = { Text(stringResource(id = R.string.hint_edit_summary)) },
                         minLines = 2,
                         maxLines = 6,
                         modifier = Modifier.fillMaxWidth()
@@ -213,8 +211,14 @@ fun TabDetailSheet(
 }
 
 @Composable
-private fun SheetTitle(text: String) {
-    Text(text = text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 16.dp))
+private fun SheetTitle(text: String, description: String) {
+    Text(text = text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 4.dp))
+    Text(
+        text = description,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 16.dp)
+    )
 }
 
 @Composable
