@@ -22,7 +22,7 @@ class LowStorageTest {
         val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[ch]Em7[/ch] Today is gonna be the day")
         close(newTabScreen(tab.tabId))
 
-        lowStorage()
+        foregroundWithLowStorage()
         disconnect()
 
         val offline = newTabScreen(tab.tabId)
@@ -43,7 +43,7 @@ class LowStorageTest {
         settle()
         close(screen)
 
-        lowStorage()
+        foregroundWithLowStorage()
         disconnect()
 
         val offline = newTabScreen(tab.tabId)
@@ -56,14 +56,37 @@ class LowStorageTest {
         val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[ch]Em7[/ch] Today is gonna be the day")
         val screen = newTabScreen(tab.tabId)
 
-        lowStorage()
+        foregroundWithLowStorage()
 
         assertEquals("[ch]Em7[/ch] Today is gonna be the day", screen.state.shown().tab?.content)
 
         // and it's forgotten once closed
         close(screen)
-        lowStorage()
+        passHours(24)
+        foregroundWithLowStorage()
         disconnect()
         assertEquals("", newTabScreen(tab.tabId).state.shown().tab?.content)
+    }
+
+    @Test
+    fun itClearsAtMostOnceADay() = app.scenario {
+        foregroundWithLowStorage()
+        val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[ch]Em7[/ch] Today is gonna be the day")
+        close(newTabScreen(tab.tabId))
+
+        passHours(23)
+        foregroundWithLowStorage()
+        disconnect()
+        assertEquals("[ch]Em7[/ch] Today is gonna be the day", newTabScreen(tab.tabId).state.shown().tab?.content)
+    }
+
+    @Test
+    fun nothingIsClearedWithEnoughStorage() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[ch]Em7[/ch] Today is gonna be the day")
+        close(newTabScreen(tab.tabId))
+
+        foregroundWithLowStorage(low = false)
+        disconnect()
+        assertEquals("[ch]Em7[/ch] Today is gonna be the day", newTabScreen(tab.tabId).state.shown().tab?.content)
     }
 }

@@ -12,6 +12,7 @@ import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.audio.AudioInput
@@ -78,6 +79,12 @@ class TestApp : TestRule {
     private lateinit var tabs: TabRepository
     private lateinit var account: AccountRepository
     private lateinit var playlists: PlaylistRepository
+    private lateinit var tabCache: TabCacheCleaner
+
+    /**
+     * The app's clock, moved on by [passHours]
+     */
+    private var nowMs = 1_800_000_000_000L
 
     /**
      * Each opened screen's ViewModel, in a store of its own so closing the screen can clear it
@@ -179,11 +186,21 @@ class TestApp : TestRule {
     }
 
     /**
-     * The device is low on storage when the app comes to the foreground, as [com.gbros.tabslite.AppContainer.onAppForeground] handles
+     * The app comes to the foreground while the device is [low] on storage (100 MB of 64 GB free,
+     * or 10 GB if not), as [com.gbros.tabslite.AppContainer.onAppForeground] handles
      */
-    fun lowStorage() {
-        TestScope(dispatcher).launch { tabs.clearUnusedContent() }
+    fun foregroundWithLowStorage(low: Boolean = true) {
+        val mb = 1024L * 1024L
+        val free = if (low) 100 * mb else 10 * 1024 * mb
+        TestScope(dispatcher).launch { tabCache.clearIfStorageIsLow(usableBytes = free, totalBytes = 64 * 1024 * mb) }
         settle()
+    }
+
+    /**
+     * Let [hours] pass on the app's clock
+     */
+    fun passHours(hours: Int) {
+        nowMs += hours * 60L * 60L * 1000L
     }
 
     /**
@@ -382,6 +399,7 @@ class TestApp : TestRule {
         // never started, so nobody is signed in and Firebase isn't touched
         account = AccountRepository(context, dataAccess, TestScope(dispatcher))
         playlists = PlaylistRepository(database, backend, account, TestScope(dispatcher))
+        tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })
 
         // what the app inserts on first launch
         TestScope(dispatcher).launch { DefaultData.insert(dataAccess) }

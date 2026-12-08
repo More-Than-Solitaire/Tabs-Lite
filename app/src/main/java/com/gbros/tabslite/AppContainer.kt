@@ -13,9 +13,9 @@ import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.PlaylistRepository.NetworkState
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.utilities.BackendConnection
-import com.gbros.tabslite.utilities.LowStorage
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.CoroutineScope
@@ -94,21 +94,25 @@ class AppContainer(private val context: Context) {
     }
 
     /**
-     * If the device is low on storage ([LowStorage]), forget the content of downloaded tabs that
-     * aren't in a playlist or open, and shrink the database file to give the space back. They're
-     * downloaded again when next opened. Android has no broadcast for low storage any more, so this
-     * is checked each time the app comes to the foreground.
+     * Clears cached tabs when storage is low, at most once a day. VACUUM gives the space freed inside
+     * the database file back to the device; it needs some temporary space, so it can fail when
+     * storage is very low.
+     */
+    private val tabCache by lazy {
+        TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") })
+    }
+
+    /**
+     * If the device is low on storage, forget the content of downloaded tabs that aren't in a
+     * playlist or open (see [TabCacheCleaner]). Android has no broadcast for low storage any more,
+     * so this is checked each time the app comes to the foreground.
      */
     private fun clearCachedTabsIfStorageIsLow() {
         appScope.launch {
             val dir = context.filesDir
-            if (!LowStorage.isLow(dir.usableSpace, dir.totalSpace)) return@launch
             try {
-                val cleared = tabs.clearUnusedContent()
+                val cleared = tabCache.clearIfStorageIsLow(dir.usableSpace, dir.totalSpace) ?: return@launch
                 Log.i(TAG, "Low on storage (${dir.usableSpace} bytes free): cleared the content of $cleared cached tabs")
-                // clearing only frees pages inside the database file; VACUUM gives them back to the
-                // device. It needs some temporary space, so it can fail when storage is very low.
-                if (cleared > 0) database.openHelper.writableDatabase.execSQL("VACUUM")
             } catch (ex: SQLiteException) {
                 Log.w(TAG, "Couldn't clear cached tabs: ${ex.message}", ex)
             }
