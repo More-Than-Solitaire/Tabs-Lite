@@ -397,7 +397,7 @@
     <string name="tuner_tuning_open_e" translation_description="Name of an open tuning that plays an E chord. Usually left untranslated.">Open E</string>
     <string name="tuner_tuning_low_g" translation_description="Name of a ukulele tuning where the G string is an octave lower than standard">Low G</string>
     <string name="tuner_tuning_low_c" translation_description="Name of a 7-string guitar tuning (the Brazilian 7-string) where the lowest string is C">Low C</string>
-    <string name="tuner_tuning_russian" translation_description="Name of the Russian 7-string guitar tuning, D G B D G B D">Russian</string>
+    <string name="tuner_tuning_russian_open_g" translation_description="Name of the Russian 7-string guitar tuning, D G B D G B D, an open tuning that plays a G chord. Separate from the 6-string Open G so it can be named differently if needed.">Open G</string>
     <string name="tuner_tuning_baritone" translation_description="Name of the baritone ukulele tuning">Baritone</string>
     <string name="tuner_tuning_double_c" translation_description="Name of a banjo tuning. Usually left untranslated.">Double C</string>
     <string name="tuner_tuning_label" translation_description="Button showing the selected instrument and tuning. %1$s is the instrument, %2$s is the tuning name">%1$s · %2$s</string>

@@ -61,7 +61,7 @@ data class ChordTuning(
                 ChordTuning(Instrument.SevenStringGuitar, "A E A D G B E", isPlus = true, R.string.tuner_tuning_drop_a),
                 ChordTuning(Instrument.SevenStringGuitar, "A D G C F A D", isPlus = true, R.string.tuner_tuning_full_step_down),
                 ChordTuning(Instrument.SevenStringGuitar, "C E A D G B E", isPlus = true, R.string.tuner_tuning_low_c),
-                ChordTuning(Instrument.SevenStringGuitar, "D G B D G B D", isPlus = true, R.string.tuner_tuning_russian),
+                ChordTuning(Instrument.SevenStringGuitar, "D G B D G B D", isPlus = true, R.string.tuner_tuning_russian_open_g),
             ),
             Instrument.Ukulele to listOf(
                 ChordTuning(Instrument.Ukulele, "G C E A", isPlus = false, R.string.tuner_tuning_standard),
