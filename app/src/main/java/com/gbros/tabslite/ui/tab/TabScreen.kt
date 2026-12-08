@@ -321,7 +321,7 @@ fun TabScreen(
     onCreatePlaylist: (title: String, description: String) -> Unit,
     onInstrumentSelected: (instrument: Instrument) -> Unit,
     onTuningSelected: (tuning: ChordTuning) -> Unit,
-    onUseFlatsToggled: (useFlats: Boolean) -> Unit,
+    onUseFlatsToggled: (useFlats: Boolean, from: UseFlatsToggleLocation) -> Unit,
     onChordsPinnedToggled: (pinChords: Boolean) -> Unit,
     onExport: (format: TabFileFormat, exportFile: Uri, contentResolver: ContentResolver) -> Unit,
     onUserMessageShown: () -> Unit,
@@ -478,6 +478,9 @@ fun TabScreen(
                 hasNote = state.myNote != null,
                 canEditNote = state.canEditNote,
                 onNoteClick = { if (state.canEditNote) showNoteDialog = true else onSignInToRate() },
+                showUseFlats = hasChords,
+                useFlats = state.chords.useFlats,
+                onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
             )
 
             Text(  // Tab title
@@ -664,7 +667,7 @@ fun TabScreen(
             onInstrumentSelected = onInstrumentSelected,
             onTuningSelected = onTuningSelected,
             onNavigateToAccount = onSignInToRate,
-            onUseFlatsToggled = onUseFlatsToggled
+            onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) }
         )
     }
 
@@ -807,7 +810,7 @@ private fun TabViewPreview() {
             onZoomFinished = { },
             onInstrumentSelected = { },
             onTuningSelected = { },
-            onUseFlatsToggled = { },
+            onUseFlatsToggled = { _, _ -> },
             onArtistClicked = { },
             onExport = { _, _, _ -> },
             onUserMessageShown = { },

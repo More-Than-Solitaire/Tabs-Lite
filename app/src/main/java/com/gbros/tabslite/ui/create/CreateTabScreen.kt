@@ -62,7 +62,7 @@ fun NavGraphBuilder.createTabScreen(
     composable<CreateTabRoute> {
         val app = LocalContext.current.appContainer
         val scope = rememberCoroutineScope()
-        val viewModel = remember { TabSearchBarViewModel(tabs = app.tabs, scope = scope) }
+        val viewModel = remember { TabSearchBarViewModel(tabs = app.tabs, nowPlaying = app.nowPlaying, scope = scope) }
         val signedInUid by app.account.signedInUid.collectAsStateWithLifecycle()
 
         CreateTabScreen(
@@ -70,6 +70,8 @@ fun NavGraphBuilder.createTabScreen(
             searchBarQuery = viewModel.query,
             searchBarSuggestions = viewModel.suggestions.collectAsStateWithLifecycle().value,
             onQueryChange = viewModel::onQueryChange,
+            onTurnOnNowPlaying = viewModel::onTurnOnNowPlaying,
+            onDismissNowPlayingBanner = viewModel::onDismissNowPlayingBanner,
             onNavigateToSongSelection = onNavigateToSongSelection,
             isSignedIn = signedInUid != null,
             onSignIn = onNavigateToAccount,
@@ -84,6 +86,8 @@ fun CreateTabScreen(
     searchBarQuery: String,
     searchBarSuggestions: SearchSuggestionsUiState,
     onQueryChange: (newQuery: String) -> Unit,
+    onTurnOnNowPlaying: () -> Unit,
+    onDismissNowPlayingBanner: () -> Unit,
     onNavigateToSongSelection: (query: String) -> Unit,
     isSignedIn: Boolean = true,
     onSignIn: () -> Unit = {},
@@ -129,6 +133,8 @@ fun CreateTabScreen(
                     query = searchBarQuery,
                     suggestions = searchBarSuggestions,
                     onQueryChange = onQueryChange,
+                    onTurnOnNowPlaying = onTurnOnNowPlaying,
+                    onDismissNowPlayingBanner = onDismissNowPlayingBanner,
                     onSearch = onNavigateToSongSelection
                 )
             }
@@ -203,6 +209,8 @@ fun CreateTabScreenPreview() {
             searchBarQuery = "",
             searchBarSuggestions = SearchSuggestionsUiState(),
             onQueryChange = {},
+            onTurnOnNowPlaying = {},
+            onDismissNowPlayingBanner = {},
             onNavigateToSongSelection = {}
         )
     }

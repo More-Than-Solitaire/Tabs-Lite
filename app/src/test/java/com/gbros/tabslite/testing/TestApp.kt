@@ -10,6 +10,7 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
+import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
@@ -71,6 +72,11 @@ class TestApp : TestRule {
     val backend = FakeTabsBackend()
 
     /**
+     * Another app playing music on the device
+     */
+    val musicApp = FakeMusicApp()
+
+    /**
      * Runs all of the app's background work. Advanced by [settle].
      */
     val dispatcher = StandardTestDispatcher()
@@ -80,6 +86,7 @@ class TestApp : TestRule {
     private lateinit var tabs: TabRepository
     private lateinit var account: AccountRepository
     private lateinit var playlists: PlaylistRepository
+    private lateinit var nowPlaying: NowPlayingRepository
     private lateinit var tabCache: TabCacheCleaner
 
     /**
@@ -179,10 +186,28 @@ class TestApp : TestRule {
     }
 
     /**
+     * The user gives Tabs Lite notification access in the system settings (which lets it see what
+     * [musicApp] plays), then comes back to the app
+     */
+    fun grantNotificationAccess() {
+        musicApp.setAccess(true)
+        bringToForeground()
+    }
+
+    /**
+     * The user takes notification access away from Tabs Lite in the system settings, then comes back
+     */
+    fun revokeNotificationAccess() {
+        musicApp.setAccess(false)
+        bringToForeground()
+    }
+
+    /**
      * The user comes back to the app, e.g. turns the screen back on
      */
     fun bringToForeground() {
         playlists.retryMissingTabDownloads()
+        nowPlaying.refreshAccess()
         settle()
     }
 
@@ -226,7 +251,7 @@ class TestApp : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), ioDispatcher = dispatcher, storage = storage))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), nowPlaying = nowPlaying, ioDispatcher = dispatcher, storage = storage))
         return TestHomeScreen(viewModel).also(::open)
     }
 
@@ -242,6 +267,7 @@ class TestApp : TestRule {
                 letUserChooseTypes = true,
                 tabs = tabs,
                 settings = SettingsRepository(dataAccess),
+                nowPlaying = nowPlaying,
             )
         )
         return TestSearchScreen(viewModel).also(::open)
@@ -260,7 +286,7 @@ class TestApp : TestRule {
      * [type] first if it has any
      */
     fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
-        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, initialType = type))
+        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, nowPlaying = nowPlaying, initialType = type))
         return TestSongVersionScreen(viewModel).also(::open)
     }
 
@@ -276,7 +302,7 @@ class TestApp : TestRule {
      * Open the advanced settings screen, as from the settings dialog
      */
     fun newAdvancedSettings(): TestAdvancedSettingsScreen {
-        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess), account))
+        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess), account, nowPlaying))
         return TestAdvancedSettingsScreen(viewModel).also(::open)
     }
 
@@ -401,6 +427,7 @@ class TestApp : TestRule {
         // never started, so nobody is signed in and Firebase isn't touched
         account = AccountRepository(context, dataAccess, TestScope(dispatcher))
         playlists = PlaylistRepository(database, backend, account, TestScope(dispatcher))
+        nowPlaying = NowPlayingRepository(SettingsRepository(dataAccess), account, musicApp)
         tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })
 
         // what the app inserts on first launch

@@ -12,12 +12,14 @@ import com.gbros.tabslite.data.DATABASE_NAME
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.DeviceId
+import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.PlaylistRepository.NetworkState
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.media.MediaSessionNowPlayingSource
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
@@ -83,7 +85,9 @@ class AppContainer(private val context: Context) {
 
     val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, appScope) }
 
-    private val backgroundWorkStarted = AtomicBoolean(false)
+    val nowPlaying: NowPlayingRepository by lazy { NowPlayingRepository(settings, account, MediaSessionNowPlayingSource(context)) }
+
+    private val backgroundWorkStarted =AtomicBoolean(false)
 
     /**
      * Start the app-wide background work: account and playlist sync, the rows every install needs,
@@ -135,13 +139,15 @@ class AppContainer(private val context: Context) {
 
     /**
      * Called when the app comes to the foreground. Downloads that failed while it was in the
-     * background (where the system may block its network access) are tried again, and cached tabs
-     * are cleared if the device is low on storage.
+     * background (where the system may block its network access) are tried again, cached tabs
+     * are cleared if the device is low on storage, and notification access is checked again, since
+     * the user may have changed it in the system settings.
      */
     fun onAppForeground() {
         if (!backgroundWorkStarted.get()) return
         playlists.retryMissingTabDownloads()
         clearCachedTabsIfStorageIsLow()
+        nowPlaying.refreshAccess()
     }
 
     /**

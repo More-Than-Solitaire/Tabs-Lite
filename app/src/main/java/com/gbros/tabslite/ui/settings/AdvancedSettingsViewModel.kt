@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,17 +31,34 @@ data class AdvancedSettingsUiState(
      * Whether the signed in account has Tabs Lite Pro, which the Pro settings need
      */
     val isPlus: Boolean = false,
+
+    /**
+     * Whether the search bar suggests the song another app is playing. Always false without Tabs
+     * Lite Pro or notification access, so it's only shown as on while it actually works.
+     */
+    val suggestNowPlaying: Boolean = false,
+
+    /**
+     * Whether the app has the notification access it needs to see what's playing
+     */
+    val nowPlayingAccess: Boolean = false,
 )
 
 /**
  * Settings most people won't need to change
  */
-class AdvancedSettingsViewModel(private val settings: SettingsRepository, private val account: AccountRepository) : ViewModel() {
-    val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus) { settings, isPlus ->
+class AdvancedSettingsViewModel(
+    private val settings: SettingsRepository,
+    private val account: AccountRepository,
+    private val nowPlaying: NowPlayingRepository,
+) : ViewModel() {
+    val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus, nowPlaying.hasAccess) { settings, isPlus, nowPlayingAccess ->
         AdvancedSettingsUiState(
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity,
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars && isPlus,
             isPlus = isPlus,
+            suggestNowPlaying = settings.suggestNowPlaying && isPlus && nowPlayingAccess,
+            nowPlayingAccess = nowPlayingAccess,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState())
 
@@ -55,4 +73,17 @@ class AdvancedSettingsViewModel(private val settings: SettingsRepository, privat
         if (!account.isPlus.value) return
         viewModelScope.launch { settings.setAutoscrollHideSystemBars(hide) }
     }
+
+    /**
+     * Suggest the song another app is playing in the search bar. Without notification access the
+     * screen also sends the user to the system settings to give it.
+     */
+    fun setSuggestNowPlaying(enabled: Boolean) {
+        viewModelScope.launch { nowPlaying.setSuggestNowPlaying(enabled) }
+    }
+
+    /**
+     * Check notification access again, e.g. on coming back from the system settings
+     */
+    fun refreshNowPlayingAccess() = nowPlaying.refreshAccess()
 }
