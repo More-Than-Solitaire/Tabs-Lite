@@ -179,9 +179,9 @@ class TestApp : TestRule {
     }
 
     /**
-     * The system runs low on memory, as [com.gbros.tabslite.AppContainer.onLowMemory] handles
+     * The device is low on storage when the app comes to the foreground, as [com.gbros.tabslite.AppContainer.onAppForeground] handles
      */
-    fun lowMemory() {
+    fun lowStorage() {
         TestScope(dispatcher).launch { tabs.clearUnusedContent() }
         settle()
     }

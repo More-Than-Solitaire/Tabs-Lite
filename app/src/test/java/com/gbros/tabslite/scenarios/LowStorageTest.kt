@@ -10,10 +10,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * When the system is low on memory, tabs that were downloaded but aren't in a playlist are forgotten
+ * When the device is low on storage, tabs that were downloaded but aren't in a playlist are forgotten
  */
 @RunWith(RobolectricTestRunner::class)
-class LowMemoryTest {
+class LowStorageTest {
     @get:Rule
     val app = TestApp()
 
@@ -22,7 +22,7 @@ class LowMemoryTest {
         val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[ch]Em7[/ch] Today is gonna be the day")
         close(newTabScreen(tab.tabId))
 
-        lowMemory()
+        lowStorage()
         disconnect()
 
         val offline = newTabScreen(tab.tabId)
@@ -43,7 +43,7 @@ class LowMemoryTest {
         settle()
         close(screen)
 
-        lowMemory()
+        lowStorage()
         disconnect()
 
         val offline = newTabScreen(tab.tabId)
@@ -56,13 +56,13 @@ class LowMemoryTest {
         val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[ch]Em7[/ch] Today is gonna be the day")
         val screen = newTabScreen(tab.tabId)
 
-        lowMemory()
+        lowStorage()
 
         assertEquals("[ch]Em7[/ch] Today is gonna be the day", screen.state.shown().tab?.content)
 
         // and it's forgotten once closed
         close(screen)
-        lowMemory()
+        lowStorage()
         disconnect()
         assertEquals("", newTabScreen(tab.tabId).state.shown().tab?.content)
     }
