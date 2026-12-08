@@ -9,6 +9,7 @@ import org.junit.Test
 class ChordTuningTest {
     private val stringCounts = mapOf(
         Instrument.Guitar to 6,
+        Instrument.SevenStringGuitar to 7,
         Instrument.Ukulele to 4,
         Instrument.Banjo to 5,
         Instrument.TenorBanjo to 4,
@@ -54,6 +55,8 @@ class ChordTuningTest {
         assertEquals(listOf("A", "D", "G", "C"), ChordTuning.standard(Instrument.TenorBanjo)?.stringLabels)
         assertEquals(listOf("A", "E", "C", "G"), ChordTuning.standard(Instrument.Ukulele)?.stringLabels)
         assertEquals(listOf("d", "A", "G", "D", "A", "D"), ChordTuning.find(Instrument.Guitar, "D A D G A D")?.stringLabels)
+        assertEquals(listOf("e", "B", "G", "D", "A", "E", "C"), ChordTuning.find(Instrument.SevenStringGuitar, "C E A D G B E")?.stringLabels)
+        assertEquals(listOf("d", "B", "G", "D", "B", "G", "D"), ChordTuning.find(Instrument.SevenStringGuitar, "D G B D G B D")?.stringLabels)
     }
 
     @Test
