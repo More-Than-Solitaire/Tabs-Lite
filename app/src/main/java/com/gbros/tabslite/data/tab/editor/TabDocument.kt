@@ -7,23 +7,10 @@ package com.gbros.tabslite.data.tab.editor
  * into blocks that are either inside a `[tab]...[/tab]` wrapper (chords drawn above the following character) or
  * outside one (chords drawn inline). Each block holds one or more lines.
  *
- * Use [TabMarkup.parse] and [TabMarkup.serialize] to convert to and from the stored markup string.
+ * Use [TabMarkup.parse] and [TabMarkup.serialize] to convert to and from the stored markup string, and
+ * [EditorContent] to edit it.
  */
 data class TabDocument(val blocks: List<EditorBlock>) {
-    /**
-     * Every line in the document in display order, with its address.
-     */
-    val lines: List<LineRef>
-        get() = blocks.flatMapIndexed { blockIndex, block ->
-            block.lines.mapIndexed { lineIndex, line -> LineRef(LineAddress(blockIndex, lineIndex), line, block.inTab) }
-        }
-
-    /**
-     * The distinct chord names used anywhere in the document, in order of first appearance.
-     */
-    val usedChords: List<String>
-        get() = blocks.flatMap { b -> b.lines.filterIsInstance<ChordLine>().flatMap { l -> l.chords.map { it.name } } }.distinct()
-
     companion object {
         /**
          * A document with a single empty line, ready for the user to start typing.
@@ -62,7 +49,7 @@ data class ChordLine(override val text: String, val chords: List<PlacedChord> = 
 
 /**
  * A line kept verbatim as markup, e.g. tablature (`e|--0--|`) or a line with a malformed chord tag. The visual
- * editor edits it as plain monospace text.
+ * editor shows tablature as a staff and other raw lines as plain text.
  */
 data class RawLine(override val text: String) : EditorLine
 
@@ -71,10 +58,6 @@ data class RawLine(override val text: String) : EditorLine
  * places the chord after the last character.
  */
 data class PlacedChord(val offset: Int, val name: String)
-
-data class LineAddress(val block: Int, val line: Int)
-
-data class LineRef(val address: LineAddress, val line: EditorLine, val inTab: Boolean)
 
 /**
  * Which editor the create-tab Content page shows: the visual (chords above lyrics) editor or the raw markup editor.

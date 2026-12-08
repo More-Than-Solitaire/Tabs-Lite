@@ -89,6 +89,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
         CreateTabContentScreen(
             state = state,
             content = viewModel.content,
+            editor = DocumentEditorState(viewModel.editor, viewModel.editorSelection, viewModel.editorComposition, viewModel.editorFocusRequest),
             versionDescription = viewModel.versionDescription,
             summary = viewModel.summary,
             actions = viewModel,
@@ -108,6 +109,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
 fun CreateTabContentScreen(
     state: CreateTabUiState,
     content: TextFieldValue,
+    editor: DocumentEditorState,
     versionDescription: String,
     summary: String,
     actions: CreateTabActions,
@@ -258,13 +260,13 @@ fun CreateTabContentScreen(
                     }
                 }
             } else if (state.editorMode == EditorMode.Visual) {
-                VisualTabEditor(
-                    document = state.document,
-                    usedChords = state.usedChords,
+                DocumentEditor(
+                    content = editor.content,
+                    selection = editor.selection,
+                    composition = editor.composition,
+                    focusRequest = editor.focusRequest,
                     actions = actions,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 16.dp, end = 4.dp, top = 8.dp)
+                    modifier = Modifier.fillMaxSize()
                 )
             } else {
                 MarkupEditor(
