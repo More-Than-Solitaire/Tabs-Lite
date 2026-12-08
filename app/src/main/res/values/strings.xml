@@ -99,6 +99,7 @@
     <string name="info">Info</string>
 
     <string name="instrument_title_guitar">Guitar</string>
+    <string name="instrument_title_guitar_7" translation_description="A guitar with seven strings (a low B below the usual six), in the menu of instruments chord diagrams can be shown for">7-string guitar</string>
     <string name="instrument_title_ukulele">Ukulele</string>
     <string name="instrument_title_banjo">Banjo</string>
     <string name="instrument_title_tenor_banjo">Tenor banjo</string>
@@ -337,7 +338,7 @@
     <string name="plus_benefit_pedal" translation_description="Tabs Lite Pro benefit: Bluetooth page turner and foot pedal support">Bluetooth page turner and foot pedal support</string>
     <string name="plus_benefit_support" translation_description="Tabs Lite Pro benefit: support requests are answered first">Priority support</string>
     <string name="plus_benefit_tuner" translation_description="Tabs Lite Pro benefit: extra features in the instrument tuner">Alternate and custom tunings, more instruments, and pitch calibration in the tuner</string>
-    <string name="plus_benefit_chord_tunings" translation_description="Tabs Lite Pro benefit: chord diagrams can be shown for tenor banjo and in alternate tunings">Chord diagrams for tenor banjo and in alternate tunings</string>
+    <string name="plus_benefit_chord_tunings" translation_description="Tabs Lite Pro benefit: chord diagrams can be shown for 7-string guitar and tenor banjo, and in alternate tunings">Chord diagrams for 7-string guitar and tenor banjo, and in alternate tunings</string>
     <string name="plus_benefit_simplify" translation_description="Tabs Lite Pro benefit: the user picks exactly which kinds of chord simplified tabs keep">Pick exactly which chords simplified tabs keep</string>
     <string name="plus_action_subscribe" translation_description="Button to buy the yearly Tabs Lite Pro subscription. %1$s is the localized yearly price, e.g. $7.00">Subscribe for %1$s / year</string>
     <string name="plus_action_get" translation_description="Short button that opens the Tabs Lite Pro screen, shown next to features that need Pro">Get Pro</string>

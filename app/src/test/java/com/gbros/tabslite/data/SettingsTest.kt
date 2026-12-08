@@ -114,6 +114,15 @@ class SettingsTest {
     }
 
     @Test
+    fun sevenStringGuitarIsReadBack() {
+        // SettingsRepository.setInstrument stores the enum's name
+        val settings = Settings.fromPreferences(mapOf(Preference.INSTRUMENT to Instrument.SevenStringGuitar.name))
+
+        assertEquals(Instrument.SevenStringGuitar, settings.instrument)
+        assertEquals("B E A D G B E", settings.chordTuning(Instrument.SevenStringGuitar, isPlus = true)?.notes)
+    }
+
+    @Test
     fun theTunerReferencePitchStaysInRange() {
         assertEquals(Note.MAX_A4_HZ, Settings.fromPreferences(mapOf(Preference.TUNER_A4 to "1000")).tunerA4Hz, 0.0)
         assertEquals(Note.MIN_A4_HZ, Settings.fromPreferences(mapOf(Preference.TUNER_A4 to "1")).tunerA4Hz, 0.0)

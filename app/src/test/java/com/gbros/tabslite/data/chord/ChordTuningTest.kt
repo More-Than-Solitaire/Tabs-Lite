@@ -49,6 +49,7 @@ class ChordTuningTest {
     @Test
     fun theHighestStringIsLowercaseWhenItsNoteRepeats() {
         assertEquals(listOf("e", "B", "G", "D", "A", "E"), ChordTuning.standard(Instrument.Guitar)?.stringLabels)
+        assertEquals(listOf("e", "B", "G", "D", "A", "E", "B"), ChordTuning.standard(Instrument.SevenStringGuitar)?.stringLabels)
         assertEquals(listOf("D", "B", "G", "D", "g"), ChordTuning.standard(Instrument.Banjo)?.stringLabels)
         assertEquals(listOf("A", "D", "G", "C"), ChordTuning.standard(Instrument.TenorBanjo)?.stringLabels)
         assertEquals(listOf("A", "E", "C", "G"), ChordTuning.standard(Instrument.Ukulele)?.stringLabels)

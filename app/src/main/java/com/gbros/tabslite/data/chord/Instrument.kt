@@ -12,6 +12,10 @@ import com.gbros.tabslite.R
  */
 enum class Instrument(@param:StringRes val nameRes: Int, val firestoreId: String?, val isPlus: Boolean) {
     Guitar(R.string.instrument_title_guitar, "guitar", isPlus = false),
+
+    /** 7-string guitar, with a low B below the guitar's six strings */
+    SevenStringGuitar(R.string.instrument_title_guitar_7, "7-string guitar", isPlus = true),
+
     Ukulele(R.string.instrument_title_ukulele, "ukulele", isPlus = false),
 
     /** 5-string banjo */

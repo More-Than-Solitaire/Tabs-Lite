@@ -56,6 +56,9 @@ data class ChordTuning(
                 ChordTuning(Instrument.Guitar, "B F# B E G# C#", isPlus = true),
                 ChordTuning(Instrument.Guitar, "Bb F Bb Eb G C", isPlus = true),
             ),
+            Instrument.SevenStringGuitar to listOf(
+                ChordTuning(Instrument.SevenStringGuitar, "B E A D G B E", isPlus = false, R.string.tuner_tuning_standard),
+            ),
             Instrument.Ukulele to listOf(
                 ChordTuning(Instrument.Ukulele, "G C E A", isPlus = false, R.string.tuner_tuning_standard),
                 ChordTuning(Instrument.Ukulele, "D G B E", isPlus = true, R.string.tuner_tuning_baritone),
