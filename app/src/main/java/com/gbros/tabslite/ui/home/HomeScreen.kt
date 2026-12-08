@@ -103,7 +103,7 @@ fun NavGraphBuilder.homeScreen(
 ) {
     composable<HomeRoute> {
         val app = LocalContext.current.appContainer
-        val viewModel = viewModel { HomeViewModel(app.tabs, app.playlists, app.account, app.settings) }
+        val viewModel = viewModel { HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.nowPlaying) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         HomeScreen(
             state = state,

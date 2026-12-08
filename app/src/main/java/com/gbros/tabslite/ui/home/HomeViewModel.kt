@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
@@ -101,6 +102,7 @@ class HomeViewModel(
     private val playlists: PlaylistRepository,
     account: AccountRepository,
     private val settings: SettingsRepository,
+    nowPlaying: NowPlayingRepository,
     /**
      * Where backup files are read and written, which blocks
      */
@@ -152,7 +154,7 @@ class HomeViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
-    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
 
     //#region settings
 

@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.utilities.TAG
@@ -32,6 +33,12 @@ data class SearchSuggestionsUiState(
      * Searches to suggest
      */
     val searches: List<String> = emptyList(),
+
+    /**
+     * Searches for the song another app is playing that match the query (all of them while it's
+     * empty), if the user has turned that on
+     */
+    val nowPlaying: List<String> = emptyList(),
 )
 
 /**
@@ -42,6 +49,7 @@ data class SearchSuggestionsUiState(
 class TabSearchBarViewModel(
     initialQuery: String = "",
     private val tabs: TabRepository,
+    nowPlaying: NowPlayingRepository,
     /**
      * Where suggestions are fetched: the owning screen's scope, so fetches stop when it closes
      */
@@ -56,10 +64,13 @@ class TabSearchBarViewModel(
 
     private val queries = MutableStateFlow(initialQuery)
 
-    val suggestions: StateFlow<SearchSuggestionsUiState> = queries
-        .flatMapLatest { query ->
-            combine(tabs.tabSuggestions(query), tabs.searchSuggestions(query)) { tabSuggestions, searches -> SearchSuggestionsUiState(tabSuggestions, searches) }
-        }
+    private val librarySuggestions = queries.flatMapLatest { query ->
+        combine(tabs.tabSuggestions(query), tabs.searchSuggestions(query)) { tabSuggestions, searches -> SearchSuggestionsUiState(tabSuggestions, searches) }
+    }
+
+    val suggestions: StateFlow<SearchSuggestionsUiState> = combine(librarySuggestions, queries, nowPlaying.suggestedTrack) { library, query, track ->
+        library.copy(nowPlaying = track?.suggestionsFor(query).orEmpty())
+    }
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), SearchSuggestionsUiState())
 
     /**

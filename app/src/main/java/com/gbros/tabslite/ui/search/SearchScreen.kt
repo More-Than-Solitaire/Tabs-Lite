@@ -176,7 +176,7 @@ private fun SearchDestination(
     onNavigateToCreateNewSong: ((String) -> Unit)? = null,
 ) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, letUserChooseTypes, app.tabs, app.settings) }
+    val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
 

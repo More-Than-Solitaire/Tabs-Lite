@@ -67,7 +67,7 @@ fun NavGraphBuilder.songVersionScreen(
         val route = navBackStackEntry.toRoute<SongVersionRoute>()
         val app = LocalContext.current.appContainer
         val viewModel = viewModel {
-            SongVersionViewModel(route.songId, app.tabs, TabType.entries.firstOrNull { it.name == route.type })
+            SongVersionViewModel(route.songId, app.tabs, app.nowPlaying, TabType.entries.firstOrNull { it.name == route.type })
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()

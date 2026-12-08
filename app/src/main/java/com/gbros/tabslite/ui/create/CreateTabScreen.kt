@@ -62,7 +62,7 @@ fun NavGraphBuilder.createTabScreen(
     composable<CreateTabRoute> {
         val app = LocalContext.current.appContainer
         val scope = rememberCoroutineScope()
-        val viewModel = remember { TabSearchBarViewModel(tabs = app.tabs, scope = scope) }
+        val viewModel = remember { TabSearchBarViewModel(tabs = app.tabs, nowPlaying = app.nowPlaying, scope = scope) }
         val signedInUid by app.account.signedInUid.collectAsStateWithLifecycle()
 
         CreateTabScreen(

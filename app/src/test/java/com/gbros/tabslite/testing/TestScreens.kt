@@ -78,7 +78,9 @@ class TestHomeScreen internal constructor(
      */
     val state: StateFlow<HomeUiState> = viewModel.state
 
-    override val stateFlows: List<StateFlow<*>> = listOf(state)
+    val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
 
     /**
      * Pick the app theme in the settings menu
@@ -258,6 +260,12 @@ class TestAdvancedSettingsScreen internal constructor(
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 
     fun setAutoscrollHideSystemBars(hide: Boolean) = viewModel.setAutoscrollHideSystemBars(hide)
+
+    /**
+     * Turn on or off suggesting the song that's playing. Doesn't give notification access: the
+     * real screen sends the user to the system settings for that ([TestApp.grantNotificationAccess]).
+     */
+    fun setSuggestNowPlaying(enabled: Boolean) = viewModel.setSuggestNowPlaying(enabled)
 }
 
 /**

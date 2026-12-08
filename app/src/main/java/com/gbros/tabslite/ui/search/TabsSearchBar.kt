@@ -93,6 +93,14 @@ fun TabsSearchBar(
         },
         content = {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), state = lazyColumnState) {
+                items(items = suggestions.nowPlaying) { nowPlayingSuggestion ->
+                    NowPlayingSuggestion(
+                        suggestionText = nowPlayingSuggestion,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        onSearch(nowPlayingSuggestion)
+                    }
+                }
                 if (query.isNotBlank()) {
                     items(items = suggestions.tabs) { suggestedTab ->
                         SuggestedTab(
@@ -132,6 +140,7 @@ fun TabsSearchBarPreview() {
             suggestions = SearchSuggestionsUiState(
                 tabs = listOf(TabSuggestion(Tab("0"), entryId = null, playlistId = null)),
                 searches = listOf("suggestion1", "suggestion 2"),
+                nowPlaying = listOf("Test query song"),
             ),
             leadingIcon = { Icon(
                 imageVector = ImageVector.vectorResource(id = R.drawable.ic_launcher_foreground),
