@@ -71,7 +71,7 @@ fun ChordDiagram(
             height = size.height,
             stringCount = stringCount,
             fretCount = fretCount,
-            labelBand = paint.textSize * 1.5f,
+            labelBand = paint.textSize * 1.8f,
             sideBand = widestFretLabel + paint.textSize * 0.5f,
             showBottomLabels = stringLabels.isNotEmpty(),
             minLineWidth = 1.dp.toPx(),
@@ -194,7 +194,9 @@ internal fun chordDiagramLayout(
 ): ChordDiagramLayout {
     val gaps = (stringCount - 1).coerceAtLeast(1)
     val availableWidth = (width - 2 * sideBand).coerceAtLeast(0f)
-    val availableHeight = (height - labelBand - (if (showBottomLabels) labelBand else 0f)).coerceAtLeast(0f)
+    // without labels below the grid, keep a little room so the last fret isn't on the edge
+    val bottomBand = if (showBottomLabels) labelBand else labelBand / 4
+    val availableHeight = (height - labelBand - bottomBand).coerceAtLeast(0f)
 
     val fretSpacing = availableHeight / fretCount
     // notes may hang half a note past the outer strings, so the grid's full width is gaps * spacing + one note
