@@ -26,9 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.chrynan.chords.compose.ChordWidget
 import com.chrynan.chords.model.ChordMarker
-import com.chrynan.chords.model.ChordViewData
 import com.chrynan.chords.model.FretNumber
 import com.chrynan.chords.model.StringNumber
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -149,26 +147,17 @@ private fun ChordDiagramChip(
         val chord = variation.toChrynanChord()
         val chartLayout = chordChart(variation, chord)
 
-        ChordWidget(
+        ChordDiagram(
             chord = chord,
             chart = chartLayout,
             modifier = Modifier
                 .width(80.dp)
                 .height(100.dp),
-            viewData = ChordViewData(
-                noteColor = MaterialTheme.colorScheme.primary.toChrynanRgba(),
-                noteLabelTextColor = MaterialTheme.colorScheme.onPrimary.toChrynanRgba(),
-                fretColor = MaterialTheme.colorScheme.onBackground.toChrynanRgba(),
-                fretLabelTextColor = MaterialTheme.colorScheme.onBackground.toChrynanRgba(),
-                stringColor = MaterialTheme.colorScheme.onBackground.toChrynanRgba(),
-                stringLabelTextColor = MaterialTheme.colorScheme.onBackground.toChrynanRgba(),
-                mutedStringText = "x",
-                openStringText = "",
-                showFingerNumbers = false,
-                // a diagram as tall as the chip is too wide for it with more than six strings, so
-                // the fret numbers would overlap the strings
-                fitToHeight = chartLayout.stringCount <= 6
-            )
+            showFingerNumbers = false,
+            showStringLabels = false,
+            mutedStringText = "x",
+            openStringText = "",
+            labelTextSize = 10.sp,
         )
     }
 }

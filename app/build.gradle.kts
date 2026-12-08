@@ -135,7 +135,7 @@ dependencies {
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.google.identity.googleid)
     implementation(libs.android.billing.ktx)
-    implementation(libs.chrynan.chords.compose)
+    implementation(libs.chrynan.chords.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
