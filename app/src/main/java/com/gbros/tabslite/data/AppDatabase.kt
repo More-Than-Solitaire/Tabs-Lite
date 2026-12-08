@@ -15,6 +15,8 @@ import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabSettings
+import java.io.File
+import java.util.concurrent.Callable
 
 const val DATABASE_NAME = "local-tabs-db"
 
@@ -25,6 +27,19 @@ const val DATABASE_NAME = "local-tabs-db"
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dataAccess(): DataAccess
+
+    /**
+     * Copy the playlists, their tabs and the settings saved in the database file [file] into this
+     * (in-memory, see [inMemory]) database, reading the file without changing it. Screens watching
+     * this database update once it's done.
+     *
+     * @return how many rows were copied
+     */
+    fun copySavedData(file: File): Int {
+        if (!file.exists()) return 0
+        // through Room's transaction, so it tells the screens' queries the tables changed
+        return runInTransaction(Callable { SavedDataCopy.copy(file, openHelper.writableDatabase) })
+    }
 
     // The bulk writes below use multi-row statements instead of Room's list @Insert/@Update/@Upsert,
     // which run one statement per row. Sentry reports those startup writes as N+1 queries.
@@ -104,6 +119,12 @@ abstract class AppDatabase : RoomDatabase() {
             }
             return maxOf(maxEntryId, sequence) + 1
         }
+
+        /**
+         * A new, empty database that only lives in memory, for when the device storage is too full
+         * to open the saved one. Nothing written to it is saved. Fill it with [copySavedData].
+         */
+        fun inMemory(context: Context): AppDatabase = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
 
         // For Singleton instantiation
         @Volatile private var instance: AppDatabase? = null
