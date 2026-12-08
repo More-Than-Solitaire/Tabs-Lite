@@ -780,6 +780,15 @@ class TabViewModel(
     }
 
     /**
+     * Called when the screen is no longer visible (the user switched apps, locked the phone or
+     * opened another screen). Autoscroll pauses so the tab doesn't keep moving out of sight; the
+     * user starts it again with the button when they come back.
+     */
+    fun onScreenHidden() {
+        screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
+    }
+
+    /**
      * Switch between timed autoscroll and following the chords. Saved for every tab.
      */
     fun onAutoscrollModeChange(mode: AutoscrollMode) {
