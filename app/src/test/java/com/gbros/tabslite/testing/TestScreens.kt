@@ -98,6 +98,11 @@ class TestHomeScreen internal constructor(
     fun chooseTheme(theme: ThemeSelection) = viewModel.setAppTheme(theme)
 
     /**
+     * Write [message] (and [email]) in the main menu's Send feedback form and tap Send
+     */
+    fun sendFeedback(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
+
+    /**
      * Tap Try again on the storage full banner
      */
     fun tapStorageFullTryAgain() = viewModel.onStorageFullTryAgain()
@@ -457,6 +462,11 @@ class TestTabScreen internal constructor(
      * Write [text] in the note dialog and tap Save (an empty note deletes it)
      */
     fun saveNote(text: String) = viewModel.onSaveNote(text)
+
+    /**
+     * Tap Report a problem in the three-dot menu, write [message] and tap Send
+     */
+    fun reportProblem(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
 
     /**
      * Pull down to reload the tab from the internet

@@ -28,6 +28,8 @@ import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
+import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.UserFeedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
@@ -75,6 +77,12 @@ class TestApp : TestRule {
      * Another app playing music on the device
      */
     val musicApp = FakeMusicApp()
+
+    /**
+     * The feedback the user sent from the app, oldest first
+     */
+    val sentFeedback = mutableListOf<UserFeedback>()
+    private val feedback = FeedbackSender { sent, _ -> sentFeedback.add(sent) }
 
     /**
      * Runs all of the app's background work. Advanced by [settle].
@@ -251,7 +259,7 @@ class TestApp : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), nowPlaying = nowPlaying, ioDispatcher = dispatcher, storage = storage))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), nowPlaying = nowPlaying, ioDispatcher = dispatcher, storage = storage, feedback = feedback))
         return TestHomeScreen(viewModel).also(::open)
     }
 
@@ -362,6 +370,7 @@ class TestApp : TestRule {
                 account = account,
                 settings = SettingsRepository(dataAccess),
                 ioDispatcher = dispatcher,
+                feedback = feedback,
             )
         )
         return TestTabScreen(viewModel).also(::open)

@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.home
 
 import android.content.ContentResolver
+import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -21,6 +22,9 @@ import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.SentryFeedback
+import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongSelection
@@ -141,7 +145,7 @@ interface StorageStatus {
 class HomeViewModel(
     tabs: TabRepository,
     private val playlists: PlaylistRepository,
-    account: AccountRepository,
+    private val account: AccountRepository,
     private val settings: SettingsRepository,
     nowPlaying: NowPlayingRepository,
     /**
@@ -149,6 +153,7 @@ class HomeViewModel(
      */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val storage: StorageStatus = StorageStatus.Available,
+    private val feedback: FeedbackSender = SentryFeedback,
 ) : ViewModel() {
 
     private data class Progress(val importProgress: Float = 0f, val userMessage: UserMessage? = null)
@@ -350,6 +355,19 @@ class HomeViewModel(
 
         playlists.startImport(backup.playlists)
         return null
+    }
+
+    /**
+     * Send the feedback the user wrote in the main menu's Send feedback form, with [screenshot] of
+     * the home screen if they kept it
+     */
+    fun sendFeedback(message: String, email: String?, screenshot: Bitmap?) {
+        if (message.isBlank()) return
+        val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value)
+        viewModelScope.launch {
+            withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
+            progress.update { it.copy(userMessage = UserMessage(R.string.message_feedback_sent)) }
+        }
     }
 
     /**

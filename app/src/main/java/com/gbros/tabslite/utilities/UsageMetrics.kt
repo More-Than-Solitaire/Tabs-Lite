@@ -346,6 +346,20 @@ object UsageMetrics {
         count("playlist.import", null, outcomeAttributes(outcome))
     }
 
+    /**
+     * The user sent feedback from the app (only whether it had a screenshot and an email, never what it says)
+     */
+    fun feedbackSent(hasScreenshot: Boolean, hasEmail: Boolean, outcome: Outcome) {
+        count(
+            "feedback.send",
+            null,
+            outcomeAttributes(outcome) + listOf(
+                SentryAttribute.booleanAttribute("screenshot", hasScreenshot),
+                SentryAttribute.booleanAttribute("email", hasEmail),
+            ),
+        )
+    }
+
     private fun outcomeAttributes(outcome: Outcome) = listOf(SentryAttribute.stringAttribute("outcome", outcome.value))
 
     //#endregion

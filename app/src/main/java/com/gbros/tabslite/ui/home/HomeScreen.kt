@@ -4,6 +4,7 @@ import android.app.Activity.RESULT_OK
 import android.content.ContentResolver
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -74,6 +76,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongListView
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
@@ -139,6 +142,7 @@ fun NavGraphBuilder.homeScreen(
             onExportPlaylists = viewModel::exportPlaylists,
             onImportPlaylists = viewModel::importPlaylists,
             onUserMessageShown = viewModel::onUserMessageShown,
+            onSendFeedback = viewModel::sendFeedback,
             onStorageFullTryAgain = viewModel::onStorageFullTryAgain,
             onCreatePlaylist = viewModel::createPlaylist,
             onToggleSongSelected = viewModel::toggleSongSelected,
@@ -191,7 +195,8 @@ fun HomeScreen(
     onNavigateToCreateTab: (importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToTuner: () -> Unit,
-    onNavigateToAdvancedSettings: () -> Unit
+    onNavigateToAdvancedSettings: () -> Unit,
+    onSendFeedback: (message: String, email: String?, screenshot: Bitmap?) -> Unit = { _, _, _ -> },
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     val secondaryPagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
@@ -207,6 +212,7 @@ fun HomeScreen(
     var pagerNav by remember { mutableIntStateOf(-1) }
     
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     val contentResolver = LocalContext.current.contentResolver
 
     // handle playlist data export
@@ -276,7 +282,22 @@ fun HomeScreen(
             onNavigateToAdvancedSettings = {
                 showAboutDialog = false
                 onNavigateToAdvancedSettings()
+            },
+            onSendFeedbackClicked = {
+                showAboutDialog = false
+                showFeedbackSheet = true
             }
+        )
+    }
+
+    if (showFeedbackSheet) {
+        FeedbackSheet(
+            title = stringResource(R.string.feedback_title),
+            onSend = { message, email, screenshot ->
+                showFeedbackSheet = false
+                onSendFeedback(message, email, screenshot)
+            },
+            onDismiss = { showFeedbackSheet = false }
         )
     }
 

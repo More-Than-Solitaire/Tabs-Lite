@@ -2,6 +2,7 @@ package com.gbros.tabslite.ui.tab
 
 import android.Manifest
 import android.content.ContentResolver
+import android.graphics.Bitmap
 import android.content.res.Resources.NotFoundException
 import android.net.Uri
 import android.os.SystemClock
@@ -46,6 +47,9 @@ import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.SentryFeedback
+import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -69,6 +73,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // font size constraints, measured in sp
 private const val MIN_FONT_SIZE_SP = 6f
@@ -353,6 +358,7 @@ class TabViewModel(
      * Where downloads, parsing, PDF writing and listening run
      */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val feedback: FeedbackSender = SentryFeedback,
 ) : ViewModel() {
 
     //#region state
@@ -785,6 +791,23 @@ class TabViewModel(
                 UserMessage(if (isPdf) R.string.message_pdf_export_failed else R.string.message_export_failed, isError = true)
             }
             screen.update { it.copy(userMessage = message) }
+        }
+    }
+
+    /**
+     * Send the problem the user reported with this tab from its menu, with [screenshot] of the tab
+     * if they kept it
+     */
+    fun sendFeedback(message: String, email: String?, screenshot: Bitmap?) {
+        if (message.isBlank()) return
+        val tags = UserFeedback.tags(
+            signedIn = account.signedInUid.value != null,
+            pro = account.isPlus.value,
+            "tab_id" to (source.value?.tab?.tabId ?: tabId),
+        )
+        viewModelScope.launch {
+            withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
+            screen.update { it.copy(userMessage = UserMessage(R.string.message_feedback_sent)) }
         }
     }
 
