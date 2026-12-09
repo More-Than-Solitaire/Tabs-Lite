@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.Tuning
@@ -55,6 +56,7 @@ fun CustomTuningEditor(
     existing: Tuning?,
     initialInstrument: TunerInstrument,
     useFlats: Boolean,
+    notation: ChordNotation = ChordNotation.English,
     onSave: (Tuning) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -95,7 +97,7 @@ fun CustomTuningEditor(
                             Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.tuner_action_lower_string, index + 1))
                         }
                         Text(
-                            text = Note.nameWithOctave(midi, useFlats),
+                            text = Note.nameWithOctave(midi, useFlats, notation),
                             style = MaterialTheme.typography.titleMedium,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.weight(1f)

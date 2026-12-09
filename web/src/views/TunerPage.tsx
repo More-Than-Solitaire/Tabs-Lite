@@ -20,6 +20,7 @@ import {
   type TunerInstrument,
   type TunerMode,
 } from '../model/tuner';
+import { displayChord, type ChordNotation } from '../model/chord';
 import { noteName } from '../model/pianoChord';
 import { loadPreferences } from '../store/settings';
 import { clampA4, customTunings, loadTunerSettings, saveTunerSettings, withCustomTuning, type TunerSettings } from '../store/tuner';
@@ -41,7 +42,7 @@ export function TunerPage() {
     saveTunerSettings(next);
     setSettingsState(next);
   };
-  const useFlats = loadPreferences().useFlats;
+  const { useFlats, chordNotation: notation } = loadPreferences();
 
   const custom = customTunings(settings);
   const saved = presetById(settings.tuningId) ?? custom.find((t) => t.id === settings.tuningId) ?? GUITAR_STANDARD;
@@ -186,7 +187,7 @@ export function TunerPage() {
               <optgroup key={instrument} label={INSTRUMENTS[instrument].name + (INSTRUMENTS[instrument].isPlus && !isPlus ? ' (Pro)' : '')}>
                 {presetsFor(instrument).map((t) => (
                   <option key={t.id} value={t.id} disabled={!isAvailable(t, isPlus)}>
-                    {INSTRUMENTS[instrument].name} · {t.name} ({t.strings.map((m) => noteName(m, useFlats)).join(' ')})
+                    {INSTRUMENTS[instrument].name} · {t.name} ({t.strings.map((m) => displayChord(noteName(m, useFlats), notation)).join(' ')})
                     {!isAvailable(t, isPlus) ? ' · Pro' : ''}
                   </option>
                 ))}
@@ -216,7 +217,7 @@ export function TunerPage() {
         <div class={`note-bubble${reading?.inTune ? ' in-tune' : ''}`} aria-live="polite">
           {reading ? (
             <>
-              <span class="note-name">{noteName(reading.targetMidi, useFlats)}</span>
+              <span class="note-name">{displayChord(noteName(reading.targetMidi, useFlats), notation)}</span>
               <span class="note-detail">{reading.inTune ? '✓' : formatCents(reading.cents)}</span>
             </>
           ) : (
@@ -227,7 +228,7 @@ export function TunerPage() {
         <PitchTrail trail={trail} />
         <p class="tuner-status">
           {status}
-          {reading && <span class="hint"> · {nameWithOctave(reading.targetMidi, useFlats)} · {reading.hz.toFixed(1)} Hz</span>}
+          {reading && <span class="hint"> · {nameWithOctave(reading.targetMidi, useFlats, notation)} · {reading.hz.toFixed(1)} Hz</span>}
         </p>
       </div>
 
@@ -241,10 +242,10 @@ export function TunerPage() {
                 type="button"
                 class={`string-chip${active ? ' active' : ''}${tuned.has(i) ? ' tuned' : ''}`}
                 aria-pressed={mode === 'Manual' ? i === selectedString : undefined}
-                aria-label={`String ${i + 1}, ${nameWithOctave(midi, useFlats)}${tuned.has(i) ? ', tuned' : ''}`}
+                aria-label={`String ${i + 1}, ${nameWithOctave(midi, useFlats, notation)}${tuned.has(i) ? ', tuned' : ''}`}
                 onClick={() => selectString(i)}
               >
-                {noteName(midi, useFlats)}
+                {displayChord(noteName(midi, useFlats), notation)}
                 <small>{Math.floor(midi / 12) - 1}</small>
               </button>
             );
@@ -309,7 +310,7 @@ export function TunerPage() {
           {custom.map((t) => (
             <div key={t.id} class="custom-tuning-row">
               <span>
-                {INSTRUMENTS[t.instrument].name} · {t.name} ({t.strings.map((m) => noteName(m, useFlats)).join(' ')})
+                {INSTRUMENTS[t.instrument].name} · {t.name} ({t.strings.map((m) => displayChord(noteName(m, useFlats), notation)).join(' ')})
               </span>
               <button type="button" disabled={!isPlus} onClick={() => setEditing(t)}>
                 Edit
@@ -330,6 +331,7 @@ export function TunerPage() {
         <CustomTuningEditor
           initial={editing}
           useFlats={useFlats}
+          notation={notation}
           onClose={() => setEditing(null)}
           onPlay={(midi) => playTone(frequency(midi, a4Hz))}
           onSave={(t) => {
@@ -418,6 +420,7 @@ function PitchTrail({ trail }: { trail: (number | null)[] }) {
 function CustomTuningEditor({
   initial,
   useFlats,
+  notation,
   onClose,
   onSave,
   onDelete,
@@ -425,6 +428,7 @@ function CustomTuningEditor({
 }: {
   initial: Tuning;
   useFlats: boolean;
+  notation: ChordNotation;
   onClose: () => void;
   onSave: (t: Tuning) => void;
   onDelete?: () => void;
@@ -470,7 +474,7 @@ function CustomTuningEditor({
                 −
               </button>
               <button type="button" class="string-note" title="Play" onClick={() => onPlay(midi)}>
-                {nameWithOctave(midi, useFlats)}
+                {nameWithOctave(midi, useFlats, notation)}
               </button>
               <button type="button" aria-label={`Raise string ${i + 1}`} onClick={() => shift(i, 1)}>
                 +

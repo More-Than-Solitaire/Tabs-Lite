@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.audio.TunerReading
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.roundToInt
@@ -35,6 +36,7 @@ import kotlin.math.roundToInt
 fun NoteBubble(
     reading: TunerReading?,
     useFlats: Boolean,
+    notation: ChordNotation = ChordNotation.English,
     modifier: Modifier = Modifier,
     diameter: Dp = 112.dp,
 ) {
@@ -53,7 +55,7 @@ fun NoteBubble(
                 } else {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = Note.name(reading.targetMidi, useFlats),
+                            text = Note.name(reading.targetMidi, useFlats, notation),
                             style = MaterialTheme.typography.displayMedium,
                             fontWeight = FontWeight.Medium,
                         )

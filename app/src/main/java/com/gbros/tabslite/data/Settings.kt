@@ -2,6 +2,7 @@ package com.gbros.tabslite.data
 
 import android.util.Log
 import com.gbros.tabslite.data.chord.ChordCustomization
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
@@ -33,6 +34,11 @@ data class Settings(
     val autoscrollSpeed: Float = 0.5f,
     val instrument: Instrument = Instrument.Guitar,
     val useFlats: Boolean = false,
+
+    /**
+     * How chord and note names are shown
+     */
+    val chordNotation: ChordNotation = ChordNotation.English,
     val appTheme: ThemeSelection = ThemeSelection.System,
     val pinChords: Boolean = false,
     val fontStyle: FontStyle = FontStyle.Modern,
@@ -122,6 +128,7 @@ data class Settings(
                 autoscrollSpeed = values[Preference.AUTOSCROLL_DELAY]?.toFloatOrNull() ?: defaults.autoscrollSpeed,
                 instrument = values[Preference.INSTRUMENT].toEnumOr(defaults.instrument),
                 useFlats = values[Preference.USE_FLATS]?.toBooleanStrictOrNull() ?: defaults.useFlats,
+                chordNotation = values[Preference.CHORD_NOTATION].toEnumOr(defaults.chordNotation),
                 appTheme = values[Preference.APP_THEME].toEnumOr(defaults.appTheme),
                 pinChords = values[Preference.PIN_CHORDS]?.toBooleanStrictOrNull() ?: defaults.pinChords,
                 fontStyle = values[Preference.FONT_STYLE].toEnumOr(defaults.fontStyle),
@@ -223,6 +230,7 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setAutoscrollSpeed(sliderPosition: Float) = save(Preference.AUTOSCROLL_DELAY, sliderPosition.toString())
     suspend fun setInstrument(instrument: Instrument) = save(Preference.INSTRUMENT, instrument.name)
     suspend fun setUseFlats(useFlats: Boolean) = save(Preference.USE_FLATS, useFlats.toString())
+    suspend fun setChordNotation(notation: ChordNotation) = save(Preference.CHORD_NOTATION, notation.name)
     suspend fun setAppTheme(theme: ThemeSelection) = save(Preference.APP_THEME, theme.name)
     suspend fun setPinChords(pinChords: Boolean) = save(Preference.PIN_CHORDS, pinChords.toString())
     suspend fun setFontStyle(style: FontStyle) = save(Preference.FONT_STYLE, style.name)

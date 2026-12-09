@@ -208,6 +208,8 @@ describe('notes and tunings', () => {
   it('names notes', () => {
     expect(nameWithOctave(40, false)).toBe('E2');
     expect(nameWithOctave(60, false)).toBe('C4');
+    expect(nameWithOctave(59, false, 'german')).toBe('H3');
+    expect(nameWithOctave(64, false, 'solfege')).toBe('Mi4');
     expect(nameWithOctave(59, false)).toBe('B3');
     expect(nameWithOctave(61, false)).toBe('C#4');
     expect(nameWithOctave(61, true)).toBe('Db4');

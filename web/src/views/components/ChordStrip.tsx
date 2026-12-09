@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { fetchChordShapes } from '../../data/chords';
+import { displayChord, type ChordNotation } from '../../model/chord';
 import { toDiagram, type Diagram } from '../../model/chordDiagram';
 import { pianoVoicings } from '../../model/pianoChord';
 import type { ChordChoice } from '../../model/chordInstruments';
@@ -11,21 +12,23 @@ interface Props {
   /** The instrument and tuning shown, after the Pro fallback (`chordChoice`). */
   choice: ChordChoice;
   useFlats: boolean;
+  /** How chord names are drawn; `chords` and clicks stay English. */
+  notation?: ChordNotation;
   pinned: boolean;
   onPinnedChange: (pinned: boolean) => void;
   onChord: (chord: string) => void;
 }
 
 /** A row with a diagram of every chord in the tab; tapping one opens its dialog. */
-export function ChordStrip({ chords, choice, useFlats, pinned, onPinnedChange, onChord }: Props) {
+export function ChordStrip({ chords, choice, useFlats, notation = 'english', pinned, onPinnedChange, onChord }: Props) {
   return (
     <div class="chord-strip">
       <ul class="chord-strip-list" aria-label="Chords in this tab">
         {chords.map((chord) => (
           <li key={chord}>
-            <button type="button" class="chord-strip-item" onClick={() => onChord(chord)} title={`Show ${chord} shapes`}>
-              <span class="chord-strip-name">{chord}</span>
-              <ChordPreview chord={chord} choice={choice} useFlats={useFlats} />
+            <button type="button" class="chord-strip-item" onClick={() => onChord(chord)} title={`Show ${displayChord(chord, notation)} shapes`}>
+              <span class="chord-strip-name">{displayChord(chord, notation)}</span>
+              <ChordPreview chord={chord} choice={choice} useFlats={useFlats} notation={notation} />
             </button>
           </li>
         ))}
@@ -45,7 +48,18 @@ export function ChordStrip({ chords, choice, useFlats, pinned, onPinnedChange, o
 }
 
 /** The first shape of a chord, or its root-position voicing on piano. */
-function ChordPreview({ chord, choice, useFlats }: { chord: string; choice: ChordChoice; useFlats: boolean }) {
+function ChordPreview({
+  chord,
+  choice,
+  useFlats,
+  notation,
+}: {
+  chord: string;
+  choice: ChordChoice;
+  useFlats: boolean;
+  notation: ChordNotation;
+}) {
+  const shown = displayChord(chord, notation);
   const { instrument, tuning } = choice;
   const [diagram, setDiagram] = useState<Diagram | null | undefined>(undefined);
 
@@ -65,14 +79,14 @@ function ChordPreview({ chord, choice, useFlats }: { chord: string; choice: Chor
 
   if (instrument === 'piano') {
     return voicing ? (
-      <PianoKeyboard voicing={voicing} useFlats={useFlats} label={`${chord} on piano`} />
+      <PianoKeyboard voicing={voicing} useFlats={useFlats} notation={notation} label={`${shown} on piano`} />
     ) : (
       <span class="chord-strip-missing">?</span>
     );
   }
   if (diagram === undefined) return <span class="chord-strip-missing" aria-label="Loading" />;
   if (diagram === null) return <span class="chord-strip-missing">?</span>;
-  return <ChordDiagram diagram={diagram} label={`${chord} chord diagram`} />;
+  return <ChordDiagram diagram={diagram} label={`${shown} chord diagram`} />;
 }
 
 function PinIcon({ filled }: { filled: boolean }) {

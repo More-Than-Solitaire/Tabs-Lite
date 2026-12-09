@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,6 +24,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -51,6 +54,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.common.NotificationAccessDialog
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -86,6 +90,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onAutoscrollHideSystemBarsChange = viewModel::setAutoscrollHideSystemBars,
             onNavigateToAccount = onNavigateToAccount,
             onSuggestNowPlayingChange = viewModel::setSuggestNowPlaying,
+            onChordNotationChange = viewModel::setChordNotation,
         )
     }
 }
@@ -102,6 +107,7 @@ fun AdvancedSettingsScreen(
     onAutoscrollHideSystemBarsChange: (Boolean) -> Unit,
     onNavigateToAccount: () -> Unit,
     onSuggestNowPlayingChange: (Boolean) -> Unit,
+    onChordNotationChange: (ChordNotation) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -138,8 +144,55 @@ fun AdvancedSettingsScreen(
                 onNavigateToAccount = onNavigateToAccount,
                 modifier = Modifier.padding(top = 24.dp)
             )
+            ChordNotationSetting(
+                notation = state.chordNotation,
+                onNotationChange = onChordNotationChange,
+                modifier = Modifier.padding(top = 24.dp)
+            )
         }
     }
+}
+
+/**
+ * How chord and note names are shown: English (B), German (H), or Do Re Mi
+ */
+@Composable
+private fun ChordNotationSetting(
+    notation: ChordNotation,
+    onNotationChange: (ChordNotation) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.widthIn(max = 600.dp).selectableGroup()) {
+        Text(text = stringResource(id = R.string.chord_notation_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(id = R.string.chord_notation_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        ChordNotation.entries.forEach { option ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = option == notation, role = Role.RadioButton, onClick = { onNotationChange(option) })
+                    .padding(vertical = 4.dp)
+            ) {
+                // the whole row selects it, so the button itself takes no clicks
+                RadioButton(selected = option == notation, onClick = null, modifier = Modifier.padding(end = 16.dp))
+                Text(text = stringResource(id = option.labelResId()), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
+/**
+ * The string resource that names this notation in settings
+ */
+private fun ChordNotation.labelResId(): Int = when (this) {
+    ChordNotation.English -> R.string.chord_notation_selection_english
+    ChordNotation.German -> R.string.chord_notation_selection_german
+    ChordNotation.Solfege -> R.string.chord_notation_selection_solfege
 }
 
 /**
@@ -323,6 +376,7 @@ private fun AdvancedSettingsScreenPreview() {
             onAutoscrollHideSystemBarsChange = {},
             onNavigateToAccount = {},
             onSuggestNowPlayingChange = {},
+            onChordNotationChange = {},
         )
     }
 }
@@ -331,12 +385,13 @@ private fun AdvancedSettingsScreenPreview() {
 private fun AdvancedSettingsScreenWithProPreview() {
     AppTheme {
         AdvancedSettingsScreen(
-            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true, suggestNowPlaying = true, nowPlayingAccess = true),
+            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true, suggestNowPlaying = true, nowPlayingAccess = true, chordNotation = ChordNotation.German),
             onNavigateBack = {},
             onAutoscrollButtonOpacityChange = {},
             onAutoscrollHideSystemBarsChange = {},
             onNavigateToAccount = {},
             onSuggestNowPlayingChange = {},
+            onChordNotationChange = {},
         )
     }
 }

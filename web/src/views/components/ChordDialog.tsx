@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fetchChordShapes } from '../../data/chords';
+import { displayChord, type ChordNotation } from '../../model/chord';
 import { pianoVoicings } from '../../model/pianoChord';
 import type { ChordChoice } from '../../model/chordInstruments';
 import type { Preferences } from '../../store/settings';
@@ -17,13 +18,25 @@ interface Props {
   chordTunings: Preferences['chordTunings'];
   isPlus: boolean;
   useFlats: boolean;
+  /** How the chord and note names are drawn; `chord` stays English for the lookups. */
+  notation?: ChordNotation;
   /** Called with the preferences to save when another instrument or tuning is picked. */
   onChoiceChange: (change: Partial<Preferences>) => void;
   onClose: () => void;
 }
 
 /** Modal with the shapes for one chord, like the app's chord bottom sheet. */
-export function ChordDialog({ chord, choice, chordTunings, isPlus, useFlats, onChoiceChange, onClose }: Props) {
+export function ChordDialog({
+  chord,
+  choice,
+  chordTunings,
+  isPlus,
+  useFlats,
+  notation = 'english',
+  onChoiceChange,
+  onClose,
+}: Props) {
+  const shown = displayChord(chord, notation);
   const { instrument, tuning } = choice;
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -61,7 +74,7 @@ export function ChordDialog({ chord, choice, chordTunings, isPlus, useFlats, onC
     >
       <div class="chord-dialog-content">
         <header>
-          <h2>{chord}</h2>
+          <h2>{shown}</h2>
           <button type="button" class="icon-button" aria-label="Close" onClick={() => dialog.current?.close()}>
             ✕
           </button>
@@ -70,7 +83,7 @@ export function ChordDialog({ chord, choice, chordTunings, isPlus, useFlats, onC
         <div class="diagram-area">
           {piano ? (
             piano[index] ? (
-              <PianoKeyboard voicing={piano[index]} useFlats={useFlats} label={`${chord} on piano`} />
+              <PianoKeyboard voicing={piano[index]} useFlats={useFlats} notation={notation} label={`${shown} on piano`} />
             ) : (
               <p class="status">This chord name isn't recognized for piano.</p>
             )
@@ -79,7 +92,7 @@ export function ChordDialog({ chord, choice, chordTunings, isPlus, useFlats, onC
               {state.kind === 'loading' && <p class="status">Loading…</p>}
               {state.kind === 'error' && <p class="status error">Couldn't load this chord.</p>}
               {state.kind === 'loaded' && !diagram && <p class="status">No diagrams for this chord.</p>}
-              {diagram && <ChordDiagram diagram={diagram} label={`${chord} chord diagram`} />}
+              {diagram && <ChordDiagram diagram={diagram} label={`${shown} chord diagram`} />}
             </>
           )}
         </div>

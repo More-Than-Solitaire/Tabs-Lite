@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.tuner
 
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.PianoChord
 import kotlin.math.log2
 import kotlin.math.pow
@@ -41,9 +42,10 @@ object Note {
     fun cents(hz: Double, targetMidi: Int, a4Hz: Double = DEFAULT_A4_HZ): Double = 1200.0 * log2(hz / frequency(targetMidi, a4Hz))
 
     /**
-     * The note name without an octave, e.g. "A" or "C#"
+     * The note name without an octave in [notation], e.g. "A" or "C#" (or "La", "Do#")
      */
-    fun name(midi: Int, useFlats: Boolean): String = PianoChord.noteName(midi, useFlats)
+    fun name(midi: Int, useFlats: Boolean, notation: ChordNotation = ChordNotation.English): String =
+        notation.display(PianoChord.noteName(midi, useFlats))
 
     /**
      * The scientific pitch notation octave of a MIDI note (C4 = middle C)
@@ -53,5 +55,6 @@ object Note {
     /**
      * The note name with octave, e.g. "E2"
      */
-    fun nameWithOctave(midi: Int, useFlats: Boolean): String = name(midi, useFlats) + octave(midi)
+    fun nameWithOctave(midi: Int, useFlats: Boolean, notation: ChordNotation = ChordNotation.English): String =
+        name(midi, useFlats, notation) + octave(midi)
 }

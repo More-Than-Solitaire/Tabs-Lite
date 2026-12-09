@@ -1,3 +1,4 @@
+import type { ChordNotation } from '../model/chord';
 import type { ChordInstrument, StringInstrument } from '../model/chordInstruments';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, type ChordCustomization } from '../model/chordSimplify';
 
@@ -20,6 +21,8 @@ export type SortBy = 'dateAdded' | 'songName' | 'artistName';
 /** Settings shared by all tabs, mirroring the app's `Preference` rows. */
 export interface Preferences {
   useFlats: boolean;
+  /** How chord and note names are shown (H for B, or Do Re Mi). Tab content stays English. */
+  chordNotation: ChordNotation;
   instrument: ChordInstrument;
   /** The tuning chosen for each instrument's chord diagrams, by its notes; missing means standard. */
   chordTunings: Partial<Record<StringInstrument, string>>;
@@ -38,6 +41,7 @@ export interface Preferences {
 export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, fontSize: 15, scrollSpeed: 5 };
 const DEFAULT_PREFERENCES: Preferences = {
   useFlats: false,
+  chordNotation: 'english',
   instrument: 'guitar',
   chordTunings: {},
   theme: 'system',
