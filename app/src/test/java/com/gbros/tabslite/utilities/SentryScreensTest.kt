@@ -1,5 +1,7 @@
 package com.gbros.tabslite.utilities
 
+import io.sentry.JsonObjectWriter
+import io.sentry.NoOpLogger
 import io.sentry.NoOpScopes
 import io.sentry.SentryTracer
 import io.sentry.TransactionContext
@@ -9,6 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.StringWriter
 
 class SentryScreensTest {
     @Test
@@ -22,16 +25,25 @@ class SentryScreensTest {
 
     @Test
     fun navigationTransactionsLeaveOutArguments() {
-        val navigation = transaction("navigation").apply { contexts.trace!!.setData("arguments", mapOf("query" to "my search")) }
-        assertNull(SentryScreens.scrubNavigation(navigation).contexts.trace!!.data["arguments"])
+        // the way SentryNavigationListener sets them: on the transaction, before it's sent
+        val navigation = transaction("navigation", mapOf("query" to "my search"))
+        assertFalse(json(SentryScreens.scrubNavigation(navigation)).contains("my search"))
 
-        val other = transaction("ui.load").apply { contexts.trace!!.setData("arguments", "kept") }
-        assertEquals("kept", SentryScreens.scrubNavigation(other).contexts.trace!!.data["arguments"])
+        val other = transaction("ui.load", "kept")
+        assertTrue(json(SentryScreens.scrubNavigation(other)).contains("kept"))
     }
 
-    private fun transaction(op: String) = SentryTransaction(
-        SentryTracer(TransactionContext("com.gbros.tabslite.ui.search.SearchRoute/{query}", op), NoOpScopes.getInstance())
-    )
+    private fun transaction(op: String, arguments: Any): SentryTransaction {
+        val tracer = SentryTracer(TransactionContext("com.gbros.tabslite.ui.search.SearchRoute/{query}", op), NoOpScopes.getInstance())
+        tracer.setData("arguments", arguments)
+        return SentryTransaction(tracer)
+    }
+
+    private fun json(transaction: SentryTransaction): String {
+        val writer = StringWriter()
+        transaction.serialize(JsonObjectWriter(writer, 100), NoOpLogger.getInstance())
+        return writer.toString()
+    }
 
     @Test
     fun theAccountScreenIsPrivate() {
