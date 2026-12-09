@@ -58,6 +58,9 @@ fun ChordModalBottomSheet(
     onNavigateToAccount: () -> Unit,
     onUseFlatsToggled: (Boolean) -> Unit,
     notation: ChordNotation = ChordNotation.English,
+    onNotationChange: (ChordNotation) -> Unit = {},
+    simplify: SimplifyChordsUiState = SimplifyChordsUiState(),
+    onSimplifyClick: () -> Unit = {},
 ){
     // the English chord name, written in the chosen notation
     val shownTitle = notation.display(title)
@@ -90,7 +93,14 @@ fun ChordModalBottomSheet(
                     onTuningSelected = onTuningSelected,
                     onNavigateToAccount = onNavigateToAccount,
                 )
-                UseFlatsToggle(useFlats, onUseFlatsToggled)
+                ChordSettingsButton(
+                    useFlats = useFlats,
+                    onUseFlatsToggled = onUseFlatsToggled,
+                    simplify = simplify,
+                    onSimplifyClick = onSimplifyClick,
+                    notation = notation,
+                    onNotationChange = onNotationChange,
+                )
             }
             if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
                 // piano chords are generated locally, so there's no loading state to wait for

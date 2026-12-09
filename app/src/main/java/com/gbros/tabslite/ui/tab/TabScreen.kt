@@ -70,6 +70,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
@@ -297,6 +298,7 @@ private fun TabDestination(
                 onKeepRepeatsToggled = viewModel::onSimplifyKeepRepeatsToggled,
                 onNavigateToAccount = onNavigateToAccount,
             ),
+            onChordNotationChange = viewModel::onChordNotationChange,
         )
     }
 }
@@ -344,6 +346,7 @@ fun TabScreen(
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
+    onChordNotationChange: (ChordNotation) -> Unit = {},
 ) {
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
@@ -678,6 +681,10 @@ fun TabScreen(
             onNavigateToAccount = onSignInToRate,
             onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
             notation = state.chords.chordNotation,
+            onNotationChange = onChordNotationChange,
+            simplify = state.chords.simplify,
+            // opens on top of the chord sheet, so closing it comes back to the chord
+            onSimplifyClick = { showSimplifySheet = true },
         )
     }
 

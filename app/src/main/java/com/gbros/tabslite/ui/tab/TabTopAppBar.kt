@@ -10,7 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Notes
@@ -24,7 +23,6 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,9 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -211,25 +206,8 @@ fun TabTopAppBar(isFavorite: Boolean,
                     }
                 )
                 if (showUseFlats) {
-                    DropdownMenuItem(
-                        text = {
-                            Row {
-                                // the same italic "b" as the toggle in the chord sheet, in the icon's place
-                                Text(
-                                    text = "b",
-                                    fontStyle = FontStyle.Italic,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .width(24.dp)
-                                        .padding(top = 2.dp)
-                                        .clearAndSetSemantics { }
-                                )
-                                Text(text = stringResource(R.string.tab_use_flats), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                            }
-                        },
-                        trailingIcon = {
-                            Checkbox(checked = useFlats, onCheckedChange = null)
-                        },
+                    UseFlatsMenuItem(
+                        useFlats = useFlats,
                         onClick = {
                             showMenu = false
                             onUseFlatsToggled(!useFlats)
