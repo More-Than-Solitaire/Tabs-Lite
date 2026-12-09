@@ -574,9 +574,8 @@ class TabViewModel(
         tabPart,
         chords,
         combine(
-            // hiding the system bars is a Tabs Lite Pro setting
-            combine(settings.settings, account.isPlus) { settings, isPlus ->
-                Triple(settings.fontStyle, settings.autoscrollButtonOpacity, settings.autoscrollHideSystemBars && isPlus)
+            settings.settings.map { settings ->
+                Triple(settings.fontStyle, settings.autoscrollButtonOpacity, settings.autoscrollHideSystemBars)
             }.distinctUntilChanged(),
             pageTurnerMode,
             account.signedInUid

@@ -26,7 +26,6 @@ class SettingsScenarioTest {
         assertEquals(PlaylistsSortBy.Name, home.state.shown().playlistsSortBy)
         assertEquals(ThemeSelection.System, home.state.shown().appTheme)
         assertEquals(FontStyle.Modern, home.state.shown().fontStyle)
-        assertEquals(PageTurnerMode.Autoscroll, newAdvancedSettings().state.shown().pageTurnerMode)
 
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         assertEquals(Instrument.Guitar, tab.state.shown().chords.instrument)
@@ -73,6 +72,8 @@ class SettingsScenarioTest {
         signInWithPro("pro-user")
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         val advanced = newAdvancedSettings()
+        // with Pro the page turner starts out controlling autoscroll
+        assertEquals(PageTurnerMode.Autoscroll, advanced.state.shown().pageTurnerMode)
         assertEquals(PageTurnerMode.Autoscroll, tab.state.shown().pageTurnerMode)
 
         advanced.setPageTurnerMode(PageTurnerMode.LineDown)
@@ -84,10 +85,10 @@ class SettingsScenarioTest {
 
     @Test
     fun theSystemBarsHideOnlyWhileAutoscrollingWhenChosen() = app.scenario {
-        signInWithPro("pro-user")
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         val advanced = newAdvancedSettings()
-        assertEquals(true, advanced.state.shown().isPlus)
+        // a free setting
+        assertEquals(false, advanced.state.shown().isPlus)
         assertEquals(false, advanced.state.shown().autoscrollHideSystemBars)
 
         // off by default: autoscrolling leaves the bars alone
@@ -128,29 +129,25 @@ class SettingsScenarioTest {
     }
 
     @Test
-    fun hidingTheSystemBarsNeedsPro() = app.scenario {
+    fun thePageTurnerShowsOffWithoutPro() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         val advanced = newAdvancedSettings()
         assertEquals(false, advanced.state.shown().isPlus)
 
-        // without Pro the switch does nothing
-        advanced.setAutoscrollHideSystemBars(true)
+        // without Pro it's off, and choosing a mode does nothing
+        assertEquals(PageTurnerMode.Off, advanced.state.shown().pageTurnerMode)
+        advanced.setPageTurnerMode(PageTurnerMode.LineDown)
         settle()
-        assertEquals(false, advanced.state.shown().autoscrollHideSystemBars)
-        tab.tapAutoscroll()
-        settle()
-        assertEquals(false, tab.state.shown().autoscroll.systemBarsHidden)
-        tab.tapAutoscroll()
+        assertEquals(PageTurnerMode.Off, advanced.state.shown().pageTurnerMode)
+        assertEquals(PageTurnerMode.Off, tab.state.shown().pageTurnerMode)
 
-        // turned on with Pro, then the subscription ends: the bars stay put
+        // chosen with Pro, then the subscription ends: it shows as off again
         signInWithPro("pro-user")
-        advanced.setAutoscrollHideSystemBars(true)
+        advanced.setPageTurnerMode(PageTurnerMode.LineDown)
         settle()
-        assertEquals(true, advanced.state.shown().autoscrollHideSystemBars)
+        assertEquals(PageTurnerMode.LineDown, advanced.state.shown().pageTurnerMode)
         losePro()
-        assertEquals(false, advanced.state.shown().autoscrollHideSystemBars)
-        tab.tapAutoscroll()
-        settle()
-        assertEquals(false, tab.state.shown().autoscroll.systemBarsHidden)
+        assertEquals(PageTurnerMode.Off, advanced.state.shown().pageTurnerMode)
+        assertEquals(PageTurnerMode.Off, tab.state.shown().pageTurnerMode)
     }
 }

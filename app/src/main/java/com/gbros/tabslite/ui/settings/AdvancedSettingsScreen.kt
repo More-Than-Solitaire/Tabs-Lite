@@ -134,9 +134,7 @@ fun AdvancedSettingsScreen(
             )
             AutoscrollHideSystemBarsSetting(
                 hide = state.autoscrollHideSystemBars,
-                isPlus = state.isPlus,
                 onHideChange = onAutoscrollHideSystemBarsChange,
-                onNavigateToAccount = onNavigateToAccount,
                 modifier = Modifier.padding(top = 24.dp)
             )
             PageTurnerSetting(
@@ -228,7 +226,7 @@ private fun SuggestNowPlayingSetting(
 
 /**
  * What a Bluetooth page turner or foot pedal press does on the tab screen. A Tabs Lite Pro setting:
- * without Pro the dropdown is replaced by a button to get Pro.
+ * without Pro the dropdown shows Off, disabled, with a button to get Pro.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -254,37 +252,38 @@ private fun PageTurnerSetting(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp)
         )
+        // without Pro the dropdown shows Off and can't be opened
+        var expanded by remember { mutableStateOf(false) }
+        ExposedDropdownMenuBox(
+            expanded = expanded && isPlus,
+            onExpandedChange = { if (isPlus) expanded = !expanded },
+            modifier = Modifier.padding(top = 8.dp)
+        ) {
+            TextField(
+                value = stringResource(id = (if (isPlus) mode else PageTurnerMode.Off).labelResId()),
+                onValueChange = {},
+                readOnly = true,
+                enabled = isPlus,
+                singleLine = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && isPlus) },
+                colors = ExposedDropdownMenuDefaults.textFieldColors(),
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = isPlus)
+            )
+            ExposedDropdownMenu(expanded = expanded && isPlus, onDismissRequest = { expanded = false }) {
+                PageTurnerMode.entries.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(id = option.labelResId())) },
+                        onClick = {
+                            onModeChange(option)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
         if (!isPlus) {
             TextButton(onClick = onNavigateToAccount) {
                 Text(text = stringResource(id = R.string.plus_action_get))
-            }
-        } else {
-            var expanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(
-                expanded = expanded,
-                onExpandedChange = { expanded = !expanded },
-                modifier = Modifier.padding(top = 8.dp)
-            ) {
-                TextField(
-                    value = stringResource(id = mode.labelResId()),
-                    onValueChange = {},
-                    readOnly = true,
-                    singleLine = true,
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                    colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                )
-                ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    PageTurnerMode.entries.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(id = option.labelResId())) },
-                            onClick = {
-                                onModeChange(option)
-                                expanded = false
-                            }
-                        )
-                    }
-                }
             }
         }
     }
@@ -301,55 +300,36 @@ private fun PageTurnerMode.labelResId(): Int = when (this) {
 }
 
 /**
- * A Tabs Lite Pro setting: without Pro it shows as off and locked, and tapping it opens the Pro
- * account screen
+ * Hide the status and navigation bars while autoscroll runs
  */
 @Composable
 private fun AutoscrollHideSystemBarsSetting(
     hide: Boolean,
-    isPlus: Boolean,
     onHideChange: (Boolean) -> Unit,
-    onNavigateToAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.widthIn(max = 600.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (isPlus) {
-                        Modifier.toggleable(value = hide, role = Role.Switch, onValueChange = onHideChange)
-                    } else {
-                        Modifier.clickable(onClick = onNavigateToAccount)
-                    }
-                )
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(id = R.string.autoscroll_hide_system_bars_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    ProBadge(isPlus = isPlus)
-                }
-                Text(
-                    text = stringResource(id = R.string.autoscroll_hide_system_bars_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-            // the whole row toggles it, so the switch itself takes no clicks
-            Switch(checked = hide && isPlus, onCheckedChange = null, enabled = isPlus)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier
+            .widthIn(max = 600.dp)
+            .fillMaxWidth()
+            .toggleable(value = hide, role = Role.Switch, onValueChange = onHideChange)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(id = R.string.autoscroll_hide_system_bars_title),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = stringResource(id = R.string.autoscroll_hide_system_bars_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
-        if (!isPlus) {
-            TextButton(onClick = onNavigateToAccount) {
-                Text(text = stringResource(id = R.string.plus_action_get))
-            }
-        }
+        // the whole row toggles it, so the switch itself takes no clicks
+        Switch(checked = hide, onCheckedChange = null)
     }
 }
 

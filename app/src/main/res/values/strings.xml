@@ -12,6 +12,8 @@
     <string name="menu_description_import_tab" translation_description="Small text under the Create tab and Import tab buttons in the main menu, saying what files Import tab reads. ChordPro and Ultimate Guitar are names; don't translate them.">Import reads ChordPro and Ultimate Guitar files</string>
     <string name="menu_section_backup" translation_description="Heading in the main menu above the options to import and export favorites and playlists">Backup</string>
     <string name="menu_section_settings" translation_description="Heading in the main menu above the app settings (theme, font, autoscroll)">Settings</string>
+    <string name="smart_scroll_title" translation_description="Main menu switch. When on, autoscroll listens through the microphone to the chords being played and scrolls to keep up with them, instead of scrolling at a set speed. Smart Scroll is the feature's name.">Smart Scroll</string>
+    <string name="smart_scroll_description" translation_description="Explanation under the Smart Scroll switch in the main menu">Autoscroll follows the chords you play</string>
     <string name="app_action_leave_review" translation_description="The button text to leave a review">Leave review</string>
     <string name="app_action_donate" translation_description="The button text to donate to TabsLite">Donate</string>
     <string name="app_action_search" translation_description="The placeholder text for the search bar">Search TabsLite</string>

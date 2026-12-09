@@ -366,14 +366,6 @@ private fun AutoscrollModeToggle(
     }
 }
 
-/**
- * The string resource that names this autoscroll mode in settings
- */
-fun AutoscrollMode.labelResId(): Int = when (this) {
-    AutoscrollMode.Timed -> R.string.autoscroll_mode_timed
-    AutoscrollMode.FollowChords -> R.string.autoscroll_mode_follow_chords
-}
-
 @Composable @Preview
 private fun AutoscrollFollowChordsPreview() {
     AppTheme {

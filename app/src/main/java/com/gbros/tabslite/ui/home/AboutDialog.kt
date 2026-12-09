@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -38,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -55,6 +57,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -64,7 +67,6 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.ThemeSelection
-import com.gbros.tabslite.ui.tab.labelResId
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.tryOpenUri
 
@@ -372,13 +374,23 @@ private fun SettingsRows(
         },
         onSelect = onSwitchFontStyle
     )
-    // autoscroll: timed, or following the chords being played
-    DropdownSetting(
-        label = stringResource(R.string.autoscroll_mode_selection_title),
-        selected = selectedAutoscrollMode,
-        options = AutoscrollMode.entries,
-        optionLabel = { mode -> stringResource(id = mode.labelResId()) },
-        onSelect = onSwitchAutoscrollMode
+    // Smart Scroll: autoscroll follows the chords being played instead of a set speed
+    val smartScroll = selectedAutoscrollMode == AutoscrollMode.FollowChords
+    ListItem(
+        headlineContent = { Text(text = stringResource(R.string.smart_scroll_title)) },
+        supportingContent = { Text(text = stringResource(R.string.smart_scroll_description)) },
+        trailingContent = {
+            Switch(
+                checked = smartScroll,
+                onCheckedChange = null
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.toggleable(
+            value = smartScroll,
+            role = Role.Switch,
+            onValueChange = { on -> onSwitchAutoscrollMode(if (on) AutoscrollMode.FollowChords else AutoscrollMode.Timed) }
+        )
     )
     // settings most people won't need to change, including the page turner
     MenuRow(
