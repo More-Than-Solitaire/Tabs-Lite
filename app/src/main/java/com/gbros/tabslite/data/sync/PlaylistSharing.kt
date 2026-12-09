@@ -3,11 +3,11 @@ package com.gbros.tabslite.data.sync
 import android.util.Log
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.utilities.TAG
 import com.google.firebase.Firebase
-import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.CoroutineScope
@@ -25,27 +25,27 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 
 /**
- * Publishes read-only snapshots of playlists that Tabs Lite Pro subscribers share with a link
- * (`sharedPlaylists/{shareId}`), keeps them up to date, and loads snapshots shared by others.
+ * Shares Tabs Lite Pro subscribers' playlists with a link, and loads playlists shared by others.
+ * Sharing a playlist sets the visibility of its synced document (`playlists/{id}`, see
+ * [RemotePlaylists]) to [RemotePlaylists.LINK], so the link always shows the current playlist.
  *
- * The account's published snapshots are found by querying for its `ownerUid`, so every signed-in
- * device knows which playlists are shared without storing anything locally. While Pro is active,
- * [PlaylistSyncer] calls [republish] after each sync so the snapshots follow playlist edits. Owned by
- * [com.gbros.tabslite.data.PlaylistRepository].
+ * The account's shared playlists are found by querying for its `ownerUid`, so every signed-in
+ * device knows which playlists are shared without storing anything locally. Favorites can't be
+ * shared. Owned by [com.gbros.tabslite.data.PlaylistRepository].
  */
 class PlaylistSharing(private val dataAccess: DataAccess, private val account: AccountRepository, private val scope: CoroutineScope) {
-    private val collection get() = Firebase.firestore.collection(SharedPlaylist.COLLECTION)
+    private val collection get() = Firebase.firestore.collection(RemotePlaylists.COLLECTION)
     private var started = false
 
-    private val _published = MutableStateFlow<List<SharedPlaylist.Published>>(emptyList())
+    private val _shared = MutableStateFlow<Set<String>>(emptySet())
 
     /**
-     * The snapshots the signed-in account has published. Empty when signed out.
+     * The sync IDs of the playlists the signed-in account shares. Empty when signed out.
      */
-    val published: StateFlow<List<SharedPlaylist.Published>> = _published.asStateFlow()
+    val shared: StateFlow<Set<String>> = _shared.asStateFlow()
 
     /**
-     * Watch the signed-in account's published snapshots. Safe to call more than once.
+     * Watch the signed-in account's shared playlists. Safe to call more than once.
      */
     fun start() {
         if (started) return
@@ -53,37 +53,36 @@ class PlaylistSharing(private val dataAccess: DataAccess, private val account: A
 
         scope.launch {
             account.currentUser.map { user -> user?.uid }.distinctUntilChanged().collectLatest { uid ->
-                _published.value = emptyList()
+                _shared.value = emptySet()
                 if (uid != null) {
-                    publishedBy(uid).collect { _published.value = it }
+                    sharedBy(uid).collect { _shared.value = it }
                 }
             }
         }
     }
 
-    private fun publishedBy(uid: String): Flow<List<SharedPlaylist.Published>> = callbackFlow {
-        val registration = collection.whereEqualTo("ownerUid", uid).addSnapshotListener { snapshot, error ->
+    private fun sharedBy(uid: String): Flow<Set<String>> = callbackFlow {
+        val query = collection
+            .whereEqualTo(RemotePlaylists.OWNER_FIELD, uid)
+            .whereEqualTo(RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.LINK)
+        val registration = query.addSnapshotListener { snapshot, error ->
             if (error != null) {
                 Log.w(TAG, "Couldn't load shared playlists", error)
             } else if (snapshot != null) {
-                trySend(snapshot.documents.mapNotNull { document ->
-                    val syncId = document.getString("syncId") ?: return@mapNotNull null
-                    SharedPlaylist.Published(document.id, syncId, document.getString("hash").orEmpty())
-                })
+                trySend(snapshot.documents.map { document -> document.id }.toSet())
             }
         }
         awaitClose { registration.remove() }
     }
 
     /**
-     * The share ID a playlist is published under, or null if it isn't shared
+     * Whether a playlist is shared
      */
-    fun shareIdFor(syncId: String): Flow<String?> =
-        published.map { shares -> shares.firstOrNull { it.syncId == syncId }?.shareId }.distinctUntilChanged()
+    fun isShared(syncId: String): Flow<Boolean> = shared.map { syncId in it }.distinctUntilChanged()
 
     /**
-     * Publish a playlist, or return its existing link if it's already shared. Waits for the server
-     * to accept the snapshot, so the link works as soon as it's returned.
+     * Share a playlist, or return its link if it's already shared. Waits for the server to accept
+     * the change, so the link works as soon as it's returned.
      *
      * @return The link to the shared playlist
      * @throws ShareException if it couldn't be shared
@@ -92,30 +91,44 @@ class PlaylistSharing(private val dataAccess: DataAccess, private val account: A
         val uid = account.currentUser.value?.uid ?: throw ShareException("Sign in to share playlists")
         if (!account.isPlus.value) throw ShareException("Sharing playlists needs Tabs Lite Pro")
         val playlist = dataAccess.getPlaylist(playlistId)
-        published.value.firstOrNull { it.syncId == playlist.syncId }?.let { return SharedPlaylist.link(it.shareId) }
+        if (playlist.syncId == PlaylistSync.FAVORITES_SYNC_ID || !RemotePlaylists.isId(playlist.syncId)) {
+            throw ShareException("This playlist can't be shared")
+        }
+        val link = SharedPlaylist.link(playlist.syncId)
+        if (playlist.syncId in shared.value) return link
 
-        val document = collection.document()
-        val data = toDocument(snapshotOf(playlist)) + mapOf("ownerUid" to uid, "syncId" to playlist.syncId)
+        val document = collection.document(playlist.syncId)
         try {
-            withTimeout(WRITE_TIMEOUT_MS) { document.set(data).await() }
+            withTimeout(WRITE_TIMEOUT_MS) {
+                if (document.get(Source.SERVER).await().exists()) {
+                    document.update(RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.LINK).await()
+                } else {
+                    // not synced to the account yet: upload it now, shared
+                    val entries = dataAccess.getOrderedEntriesInPlaylist(playlistId)
+                        .map { entry -> PlaylistSync.Entry(entry.tabId, entry.transpose, entry.dateAdded) }
+                    val content = PlaylistSync.contentOf(playlist.syncId, playlist.title, playlist.description, entries)
+                    val data = RemotePlaylists.document(uid, playlist.dateCreated, content, dataAccess.loadTabNames(entries.map { it.tabId })) +
+                        mapOf(RemotePlaylists.VISIBILITY_FIELD to RemotePlaylists.LINK, RemotePlaylists.UPDATED_AT_FIELD to FieldValue.serverTimestamp())
+                    document.set(data, SetOptions.merge()).await()
+                }
+            }
         } catch (ex: Exception) {
             Log.w(TAG, "Couldn't share playlist ${playlist.syncId}", ex)
             throw ShareException("Couldn't share the playlist. Check your internet connection and try again.", ex)
         }
-        return SharedPlaylist.link(document.id)
+        return link
     }
 
     /**
-     * Stop sharing a playlist: its published snapshots are deleted and their links stop working
+     * Stop sharing a playlist, so its link stops working
      *
      * @throws ShareException if it couldn't be unshared
      */
     suspend fun stopSharing(syncId: String) {
+        if (syncId !in shared.value) return
         try {
             withTimeout(WRITE_TIMEOUT_MS) {
-                for (share in published.value.filter { it.syncId == syncId }) {
-                    collection.document(share.shareId).delete().await()
-                }
+                collection.document(syncId).update(RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.PRIVATE).await()
             }
         } catch (ex: Exception) {
             Log.w(TAG, "Couldn't stop sharing playlist $syncId", ex)
@@ -124,90 +137,35 @@ class PlaylistSharing(private val dataAccess: DataAccess, private val account: A
     }
 
     /**
-     * Delete the snapshots of a playlist that was deleted. Not awaited: Firestore sends it when online.
-     */
-    fun deleteSharesOf(syncId: String) {
-        for (share in published.value.filter { it.syncId == syncId }) {
-            collection.document(share.shareId).delete().addOnFailureListener { ex ->
-                Log.w(TAG, "Couldn't delete the shared copy of playlist $syncId", ex)
-            }
-        }
-    }
-
-    /**
-     * Update every published snapshot whose playlist changed on this device. Writes aren't awaited:
-     * Firestore applies them to its cache right away and sends them when online.
-     */
-    suspend fun republish() {
-        val shares = published.value
-        if (shares.isEmpty()) return
-        val sharedSyncIds = shares.map { it.syncId }.toSet()
-        val local = dataAccess.getSyncablePlaylists()
-            .filter { it.syncId in sharedSyncIds }
-            .associate { playlist -> playlist.syncId to snapshotOf(playlist) }
-
-        for ((shareId, snapshot) in SharedPlaylist.planRepublish(shares, local)) {
-            // update() keeps ownerUid and syncId, and fails rather than recreating a deleted share
-            collection.document(shareId).update(toDocument(snapshot)).addOnFailureListener { ex ->
-                Log.w(TAG, "Couldn't update shared playlist $shareId", ex)
-            }
-        }
-    }
-
-    /**
      * Load a playlist someone shared
      *
-     * @return The snapshot, or null if there's no such shared playlist (or it was unshared)
+     * @return The playlist, or null if there's no such shared playlist (or it was unshared)
      * @throws Exception if it couldn't be loaded
      */
     suspend fun load(shareId: String): SharedPlaylist.Snapshot? {
-        val document = collection.document(shareId).get(Source.SERVER).await()
-        return if (document.exists()) parse(document) else null
-    }
-
-    private suspend fun snapshotOf(playlist: Playlist): SharedPlaylist.Snapshot {
-        val entries = dataAccess.getOrderedEntriesInPlaylist(playlist.playlistId)
-        val names = entries.map { it.tabId }.distinct().chunked(500)
-            .flatMap { chunk -> dataAccess.getTabNames(chunk) }
-            .associateBy { it.tabId }
-        return SharedPlaylist.Snapshot(
-            title = playlist.title,
-            description = playlist.description,
-            entries = entries.map { entry ->
-                val name = names[entry.tabId]
-                SharedPlaylist.Entry(entry.tabId, entry.transpose, name?.songName.orEmpty(), name?.artistName.orEmpty())
-            },
-        )
-    }
-
-    private fun toDocument(snapshot: SharedPlaylist.Snapshot): Map<String, Any> = mapOf(
-        "title" to snapshot.title,
-        "description" to snapshot.description,
-        "entries" to snapshot.entries.map { entry ->
-            mapOf("tabId" to entry.tabId, "transpose" to entry.transpose, "songName" to entry.songName, "artistName" to entry.artistName)
-        },
-        "hash" to snapshot.hash,
-        "updatedAt" to FieldValue.serverTimestamp(),
-    )
-
-    private fun parse(document: DocumentSnapshot): SharedPlaylist.Snapshot {
-        val entries = (document.get("entries") as? List<*>).orEmpty().mapNotNull { item ->
-            val fields = item as? Map<*, *> ?: return@mapNotNull null
-            val tabId = fields["tabId"] as? String ?: return@mapNotNull null
-            SharedPlaylist.Entry(
-                tabId = tabId,
-                transpose = (fields["transpose"] as? Number)?.toInt() ?: 0,
-                songName = fields["songName"] as? String ?: "",
-                artistName = fields["artistName"] as? String ?: "",
-            )
+        if (!RemotePlaylists.isId(shareId)) return null
+        val document = try {
+            collection.document(shareId).get(Source.SERVER).await()
+        } catch (ex: FirebaseFirestoreException) {
+            // the rules only let others read a playlist while it's shared
+            if (ex.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) return null
+            throw ex
         }
-        return SharedPlaylist.Snapshot(document.getString("title").orEmpty(), document.getString("description").orEmpty(), entries)
+        return document.data?.let(RemotePlaylists::parseShared)
     }
 
     companion object {
         private const val WRITE_TIMEOUT_MS = 15_000L
     }
 }
+
+/**
+ * The song and artist name of each of these tabs that's on the device, by tab ID
+ */
+internal suspend fun DataAccess.loadTabNames(tabIds: Collection<String>): Map<String, Pair<String, String>> =
+    tabIds.distinct().chunked(500) // stay under SQLite's variable limit
+        .flatMap { chunk -> getTabNames(chunk) }
+        .associate { name -> name.tabId to (name.songName to name.artistName) }
 
 /**
  * Thrown when a playlist couldn't be shared or unshared; the message is shown to the user

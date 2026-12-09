@@ -4,8 +4,8 @@ import { initAccount, subscribeAccount } from './account/account';
 import { startSharing } from './account/sharing';
 import { startSync } from './account/sync';
 import { startOfflineSync } from './data/offlineSync';
-import { FAVORITES_ID } from './model/playlists';
-import { isShareId } from './model/sharedPlaylist';
+import { FAVORITES_ID, getPlaylist } from './model/playlists';
+import { getLibrary } from './store/library';
 import { interceptLinks, useLocation } from './router';
 import { initSentry, setReportTags } from './sentry';
 import { registerServiceWorker } from './serviceWorker';
@@ -53,9 +53,9 @@ function App({ url }: { url: URL }) {
   const playlist = path.match(/^\/playlist\/([^/]+)\/?$/);
   if (playlist) {
     const id = decodeURIComponent(playlist[1]);
-    // links shared from the app use the same path as local playlists
-    if (isShareId(id)) return <SharedPlaylistPage key={id} shareId={id} />;
-    return <PlaylistPage key={id} playlistId={id} />;
+    // shared links use the same path as local playlists: one in this browser opens as its own
+    if (id === FAVORITES_ID || getPlaylist(getLibrary(), id)) return <PlaylistPage key={id} playlistId={id} />;
+    return <SharedPlaylistPage key={id} shareId={id} />;
   }
 
   const letter = url.searchParams.get('letter');

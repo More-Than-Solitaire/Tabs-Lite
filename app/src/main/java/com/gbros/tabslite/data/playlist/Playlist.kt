@@ -52,7 +52,7 @@ data class Playlist(
 
     /**
      * The ID that identifies this playlist on every device in a Tabs Lite Pro account
-     * (`users/{uid}/playlists/{syncId}`). Unlike [playlistId], it's the same on every device.
+     * (the account's `playlists/{syncId}` document). Unlike [playlistId], it's the same on every device.
      */
     @ColumnInfo(name = "sync_id", defaultValue = "''") val syncId: String = newSyncId(playlistId)
 ) {

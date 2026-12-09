@@ -13,6 +13,8 @@ import {
   toPlaylistFile,
   updatePlaylist,
   appendEntry,
+  newPlaylistId,
+  upgradePlaylistId,
 } from '../src/model/playlists';
 
 describe('favorites', () => {
@@ -81,5 +83,25 @@ describe('parseLibrary', () => {
   it('falls back to an empty library', () => {
     expect(parseLibrary(null)).toEqual(emptyLibrary());
     expect(parseLibrary({ favorites: { id: 'x', entries: [{ tabId: 'a' }] } }).favorites.id).toBe(FAVORITES_ID);
+  });
+});
+
+describe('playlist IDs', () => {
+  it('are 32 lowercase hex characters', () => {
+    expect(newPlaylistId()).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it('upgrades stored IDs to that shape', () => {
+    const id = 'a'.repeat(32);
+    expect(upgradePlaylistId(id)).toBe(id);
+    expect(upgradePlaylistId('3F2B8C1E-4D5A-4B6C-9E7F-0A1B2C3D4E5F')).toBe('3f2b8c1e4d5a4b6c9e7f0a1b2c3d4e5f');
+    const odd = upgradePlaylistId('imported-1');
+    expect(odd).toMatch(/^[0-9a-f]{32}$/);
+    expect(upgradePlaylistId('imported-1')).toBe(odd); // the same on every load
+  });
+
+  it('are upgraded when the library loads', () => {
+    const library = parseLibrary({ playlists: [{ id: '3f2b8c1e-4d5a-4b6c-9e7f-0a1b2c3d4e5f', title: 'Gig', entries: [] }] });
+    expect(library.playlists[0].id).toBe('3f2b8c1e4d5a4b6c9e7f0a1b2c3d4e5f');
   });
 });

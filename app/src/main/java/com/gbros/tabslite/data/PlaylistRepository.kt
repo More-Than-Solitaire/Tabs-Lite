@@ -61,13 +61,13 @@ class PlaylistRepository(
 ) {
     private val dataAccess = database.dataAccess()
     private val sharing = PlaylistSharing(dataAccess, account, scope)
-    private val syncer = PlaylistSyncer(dataAccess, account, sharing, scope)
+    private val syncer = PlaylistSyncer(dataAccess, account, scope)
 
     //#region background work
 
     /**
-     * Start the playlists' background work: syncing with the signed in account, keeping shared
-     * playlists up to date, refreshing Popular, and downloading playlist tabs that haven't been
+     * Start the playlists' background work: syncing with the signed in account, watching which
+     * playlists it shares, refreshing Popular, and downloading playlist tabs that haven't been
      * downloaded yet. Call once.
      *
      * @param sync Whether to sync with the signed in account. Off while the device storage is full,
@@ -579,7 +579,7 @@ class PlaylistRepository(
     /**
      * The sync IDs of the playlists the signed in account shares with a link
      */
-    val sharedSyncIds: Flow<Set<String>> = sharing.published.map { shares -> shares.map { it.syncId }.toSet() }
+    val sharedSyncIds: Flow<Set<String>> = sharing.shared
 
     /**
      * The link a playlist is shared at, or null if it isn't shared
@@ -588,11 +588,12 @@ class PlaylistRepository(
     fun observeShareLink(playlistId: Int): Flow<String?> = dataAccess.observePlaylist(playlistId)
         .map { playlist -> playlist?.syncId }
         .distinctUntilChanged()
-        .flatMapLatest { syncId -> if (syncId == null) flowOf(null) else sharing.shareIdFor(syncId) }
-        .map { shareId -> shareId?.let(SharedPlaylist::link) }
+        .flatMapLatest { syncId ->
+            if (syncId == null) flowOf(null) else sharing.isShared(syncId).map { shared -> if (shared) SharedPlaylist.link(syncId) else null }
+        }
 
     /**
-     * Publish a playlist, or get its link if it's already shared. Needs a signed in Pro account.
+     * Share a playlist, or get its link if it's already shared. Needs a signed in Pro account.
      *
      * @return the link to the shared playlist
      * @throws com.gbros.tabslite.data.sync.ShareException if it couldn't be shared

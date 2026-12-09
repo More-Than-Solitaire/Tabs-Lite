@@ -2,7 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { doc, getDoc } from 'firebase/firestore/lite';
 import { db } from '../firebase';
-import { copySharedPlaylist, parseSharedPlaylist, type SharedPlaylist } from '../model/sharedPlaylist';
+import { isPlaylistId, parseShared, PLAYLISTS } from '../model/remotePlaylists';
+import { copySharedPlaylist, type SharedPlaylist } from '../model/sharedPlaylist';
 import { navigate } from '../router';
 import { updateLibrary } from '../store/library';
 
@@ -21,17 +22,21 @@ export function SharedPlaylistPage({ shareId }: { shareId: string }) {
 
   useEffect(() => {
     let cancelled = false;
+    if (!isPlaylistId(shareId)) {
+      setState({ kind: 'missing' });
+      return;
+    }
     setState({ kind: 'loading' });
-    getDoc(doc(db, 'sharedPlaylists', shareId)).then(
+    getDoc(doc(db, PLAYLISTS, shareId)).then(
       (snap) => {
         if (cancelled) return;
-        if (!snap.exists()) return setState({ kind: 'missing' });
-        const playlist = parseSharedPlaylist(shareId, snap.data());
+        const playlist = snap.exists() ? parseShared(shareId, snap.data()) : null;
+        if (!playlist) return setState({ kind: 'missing' });
         setState({ kind: 'loaded', playlist });
         document.title = `${playlist.title || 'Shared playlist'} · Tabs Lite`;
       },
       (e) => {
-        // permission-denied: the share was removed, or this account doesn't have Pro
+        // permission-denied: the playlist is private (no longer shared) or was deleted
         const missing = (e as { code?: string }).code === 'permission-denied';
         if (!missing) reportError(e, 'shared_playlist.load');
         if (!cancelled) setState({ kind: missing ? 'missing' : 'error' });
