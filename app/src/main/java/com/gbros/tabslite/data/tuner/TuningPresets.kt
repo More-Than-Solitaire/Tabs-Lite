@@ -20,6 +20,10 @@ object TuningPresets {
         Tuning("guitar_open_g", TunerInstrument.Guitar, listOf(38, 43, 50, 55, 59, 62), isPlus = true, nameRes = R.string.tuner_tuning_open_g),
         Tuning("guitar_open_d", TunerInstrument.Guitar, listOf(38, 45, 50, 54, 57, 62), isPlus = true, nameRes = R.string.tuner_tuning_open_d),
         Tuning("guitar_open_e", TunerInstrument.Guitar, listOf(40, 47, 52, 56, 59, 64), isPlus = true, nameRes = R.string.tuner_tuning_open_e),
+        // Baritone guitar: a 6-string tuned a fourth (B), fifth (A) or major third (C) below standard
+        Tuning("guitar_baritone_b", TunerInstrument.Guitar, listOf(35, 40, 45, 50, 54, 59), isPlus = true, nameRes = R.string.tuner_tuning_baritone_b),
+        Tuning("guitar_baritone_a", TunerInstrument.Guitar, listOf(33, 38, 43, 48, 52, 57), isPlus = true, nameRes = R.string.tuner_tuning_baritone_a),
+        Tuning("guitar_baritone_c", TunerInstrument.Guitar, listOf(36, 41, 46, 51, 55, 60), isPlus = true, nameRes = R.string.tuner_tuning_baritone_c),
 
         // 12-string guitar: the four lowest courses are octave pairs, the top two are unison pairs
         Tuning("guitar12_standard", TunerInstrument.Guitar12, listOf(40, 52, 45, 57, 50, 62, 55, 67, 59, 59, 64, 64), isPlus = false, nameRes = R.string.tuner_tuning_standard),
