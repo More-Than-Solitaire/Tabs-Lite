@@ -446,6 +446,11 @@
     <string name="tuner_permission_denied_body" translation_description="Shown after the user denied microphone permission">The tuner needs microphone access to hear your instrument. You can still play reference tones and tune by ear.</string>
     <string name="tuner_permission_open_settings" translation_description="Button that opens the app's Android settings page so the user can grant microphone permission">Open settings</string>
     <string name="tuner_microphone_error" translation_description="Shown when the tuner couldn't start listening">Couldn\'t open the microphone. Another app might be using it.</string>
+    <string name="tuner_group_guitars" translation_description="Heading above the guitars (6, 7 and 12-string) in the tuner's list of instruments">Guitars</string>
+    <string name="tuner_group_basses" translation_description="Heading above the bass guitars in the tuner's list of instruments">Basses</string>
+    <string name="tuner_group_folk" translation_description="Heading above the ukulele, banjos and mandolin in the tuner's list of instruments">Folk</string>
+    <string name="tuner_group_orchestral" translation_description="Heading above the violin, viola and cello in the tuner's list of instruments">Orchestral</string>
+    <string name="tuner_current_tuning" translation_description="Shown under the instrument the tuner is set to, in the list of instruments. %1$s is the tuning's name, %2$s its notes, e.g. Drop D · D A D G B E">%1$s · %2$s</string>
     <string name="tuner_custom_tunings" translation_description="Heading above the list of tunings the user created">Custom tunings</string>
     <string name="tuner_action_create_custom" translation_description="Button to create a new custom tuning">Create custom tuning</string>
     <string name="tuner_action_edit_custom" translation_description="Button to edit a custom tuning">Edit tuning</string>
