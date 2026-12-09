@@ -96,6 +96,12 @@ object BackendConnection : TabsBackend {
     /** Firestore rejects 'in' queries with more than 30 comparison values */
     private const val FIRESTORE_MAX_IN_VALUES = 30
 
+    /**
+     * The tab statuses the Firestore rules let anyone read. Taken-down tabs are readable so they can
+     * be listed as removed, but have no content.
+     */
+    private val READABLE_STATUSES = listOf("approved", "pending", Tab.TAKEDOWN_STATUS)
+
     private val gson = Gson()
 
     private var apiKey: String? = null
@@ -423,8 +429,9 @@ object BackendConnection : TabsBackend {
     }
 
     /**
-     * Download the passed tabs (at most 15, see the Firestore disjunction limit) without storing
-     * them. Callers are responsible for saving the result, e.g. with
+     * Download the passed tabs (at most [TabsBackend.MAX_TABS_PER_FETCH], see the Firestore
+     * disjunction limit) without storing them. Taken-down tabs come back with blank content.
+     * Callers are responsible for saving the result, e.g. with
      * [com.gbros.tabslite.data.AppDatabase.upsertTabs].
      */
     override suspend fun fetchTabs(
@@ -434,7 +441,7 @@ object BackendConnection : TabsBackend {
 
         val tabCollection = db.collection("tabs")
         val tabQuery = tabCollection
-            .whereIn("status", listOf("approved", "pending")) // must filter so firestore rules know that this is a valid query
+            .whereIn("status", READABLE_STATUSES) // must filter so firestore rules know that this is a valid query
             .whereIn("id", tabIds)
         // from the server only: offline, the default falls back to Firestore's (usually empty) cache,
         // which looks like the tabs don't exist rather than like there's no internet
@@ -464,14 +471,15 @@ object BackendConnection : TabsBackend {
 
     /**
      * Fetch all tabs from Firestore with the passed songId. This is useful for search results to ensure
-     * that user-generated tabs are included in the song version list.
+     * that user-generated tabs are included in the song version list. Includes taken-down versions
+     * (with blank content), so they can be listed as removed.
      *
      * @param songId The ID of the song to fetch tabs for
      */
     override suspend fun fetchTabsBySongId(songId: String): List<Tab> = withContext(Dispatchers.IO) {
         val tabCollectionRef = db.collection("tabs")
         val query = tabCollectionRef
-                        .whereEqualTo("status", "approved")
+                        .whereIn("status", listOf("approved", Tab.TAKEDOWN_STATUS))
                         .whereEqualTo("song_id", songId)
                         .limit(150)
 
@@ -486,7 +494,7 @@ object BackendConnection : TabsBackend {
                 try {
                     val tabRequest = document.toObject<TabRequestType>()
                     val tab = tabRequest?.toTab()
-                    if (tab?.content?.isBlank() == false) {
+                    if (tab != null && (tab.content.isNotBlank() || tab.isTakenDown())) {
                         tab
                     } else {
                         Log.w(TAG, "Fetched tab ${document.id} for song $songId couldn't be parsed, or has blank content. Skipping.")

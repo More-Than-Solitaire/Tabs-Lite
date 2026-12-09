@@ -73,7 +73,7 @@ class SongVersionViewModel(
             songName = versions.firstOrNull()?.songName.orEmpty(),
             typeCounts = typeCounts,
             selectedType = selected,
-            versions = byType[selected].orEmpty().sortedByDescending { it.votes },
+            versions = byType[selected].orEmpty().sortedWith(compareBy<Tab> { it.isTakenDown() }.thenByDescending { it.votes }),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongVersionUiState())
 

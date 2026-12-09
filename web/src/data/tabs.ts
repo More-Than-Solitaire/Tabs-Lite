@@ -1,6 +1,7 @@
 import { collection, getDocs, limit, query, where, type DocumentData } from 'firebase/firestore/lite';
 import { db } from '../firebase';
 import { needsRefresh } from '../model/offline';
+import { keepSavedContent, TAKEDOWN_STATUS } from '../model/versions';
 import { getSavedTabs, saveTabs } from '../store/offline';
 
 /** A tab as stored in the Firestore `tabs` collection (subset of `TabRequestType`). */
@@ -20,11 +21,13 @@ export interface Tab {
   tonality: string;
   difficulty: string;
   versionDescription: string;
+  /** `approved`, `pending`, or [TAKEDOWN_STATUS] for a tab taken down for legal reasons (whose content is empty). */
+  status: string;
   content: string;
 }
 
-/** Firestore rules only allow tab queries that filter on these statuses. */
-export const READABLE_STATUSES = ['approved', 'pending'];
+/** Firestore rules only allow tab queries that filter on these statuses. Taken-down tabs are readable, without content. */
+export const READABLE_STATUSES = ['approved', 'pending', TAKEDOWN_STATUS];
 
 /** Prefix for tab IDs imported from ultimate-guitar.com. Old share links used the bare number. */
 const UG_ID_PREFIX = '7567-';
@@ -62,8 +65,8 @@ export async function fetchTab(tabId: string): Promise<Tab | null> {
   return (await download([id])).get(id) ?? null;
 }
 
-/** Firestore allows 30 disjunctions per query: 2 statuses × 15 IDs. */
-const MAX_IDS_PER_QUERY = 15;
+/** Firestore allows 30 disjunctions per query: 3 statuses × 10 IDs. */
+const MAX_IDS_PER_QUERY = 10;
 
 /** Adds a tab to the caches, e.g. one this browser just created. */
 export function cacheTab(tab: Tab) {
@@ -117,8 +120,15 @@ async function download(ids: string[]): Promise<Map<string, Tab>> {
     if (!navigator.onLine) throw new OfflineError();
     throw e;
   }
+  // a tab taken down since it was saved comes without content: keep showing the saved copy
+  const takenDown = [...result.values()].filter((tab) => tab.status === TAKEDOWN_STATUS && tab.content.trim() === '').map((tab) => tab.id);
+  if (takenDown.length) {
+    const saved = await getSavedTabs(takenDown);
+    for (const id of takenDown) result.set(id, keepSavedContent(result.get(id)!, tabCache.get(id) ?? saved.get(id)?.tab));
+  }
   result.forEach((tab) => tabCache.set(tab.id, tab));
-  await saveTabs([...result.values()]);
+  // a taken-down tab with nothing saved has nothing worth saving
+  await saveTabs([...result.values()].filter((tab) => tab.content.trim() !== ''));
   return result;
 }
 
@@ -139,6 +149,7 @@ export function toTab(d: DocumentData): Tab {
     tonality: str(d.tonality_name),
     difficulty: str(d.difficulty),
     versionDescription: str(d.version_description),
+    status: str(d.status),
     content: str(d.content),
   };
 }

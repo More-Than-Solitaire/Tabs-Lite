@@ -10,6 +10,7 @@ import { effectiveProfile, simplifyContent } from '../model/chordSimplify';
 import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
 import { pageTurnerAction } from '../model/pageTurner';
 import { ratingSummary } from '../model/rating';
+import { isTakenDown } from '../model/versions';
 import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist } from '../model/playlists';
 import { useAccount } from '../account/account';
 import { updateLibrary, useLibrary } from '../store/library';
@@ -85,8 +86,41 @@ export function TabPage({ tabId, context }: { tabId: string; context?: PlaylistC
     case 'error':
       return <p class="status error">Couldn't load this tab: {state.message}</p>;
     case 'loaded':
+      if (isTakenDown(state.tab) && state.tab.content.trim() === '') return <TakenDown tab={state.tab} />;
       return <TabView tab={state.tab} context={context} />;
   }
+}
+
+/** A tab taken down for legal reasons, with no copy saved on this device. */
+function TakenDown({ tab }: { tab: Tab }) {
+  return (
+    <article>
+      <header class="tab-header">
+        <h1>{tab.songName}</h1>
+        {tab.artistName && (
+          <p class="artist">
+            <a href={artistUrl(tab.artistId, tab.artistName)}>{tab.artistName}</a>
+          </p>
+        )}
+      </header>
+      <p class="status">
+        This tab was taken down at the copyright holder's request.
+        {tab.songId && (
+          <>
+            {' '}
+            Try <a href={`/song/${encodeURIComponent(tab.songId)}`}>another version of this song</a>.
+          </>
+        )}
+      </p>
+      {tab.songId && (
+        <div class="tab-actions">
+          <a class="button" href={createTabUrl(tab.songId, tab.id)} title="Appears next to this one as its own version.">
+            New version
+          </a>
+        </div>
+      )}
+    </article>
+  );
 }
 
 const MIN_FONT = 10;
@@ -211,13 +245,16 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         </button>
         {tab.songId && (
           <>
-            <a
-              class="button"
-              href={suggestFixUrl(tab.songId, tab.id)}
-              title="Typos, chord placement, or moving notes into the description. Replaces this tab once moderators approve it."
-            >
-              Suggest a fix
-            </a>
+            {/* a taken-down tab can't be fixed, only replaced by a new version */}
+            {!isTakenDown(tab) && (
+              <a
+                class="button"
+                href={suggestFixUrl(tab.songId, tab.id)}
+                title="Typos, chord placement, or moving notes into the description. Replaces this tab once moderators approve it."
+              >
+                Suggest a fix
+              </a>
+            )}
             <a
               class="button"
               href={createTabUrl(tab.songId, tab.id)}
@@ -229,6 +266,10 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         )}
         {shareMessage && <span class="status">{shareMessage}</span>}
       </div>
+
+      {isTakenDown(tab) && (
+        <p class="notice">This tab was taken down at the copyright holder's request. You're seeing the copy saved on this device.</p>
+      )}
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
       <div class={pinChords ? 'tab-controls pinned' : 'tab-controls'}>
@@ -330,7 +371,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
       </div>
 
       {/* rate the tab once you've seen all of it */}
-      <TabRating tab={tab} />
+      {!isTakenDown(tab) && <TabRating tab={tab} />}
 
       {playlist && context && entry && <PlaylistNavigation playlistId={context.playlistId} index={context.index} />}
 

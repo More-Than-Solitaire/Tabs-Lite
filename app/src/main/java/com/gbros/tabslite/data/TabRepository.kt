@@ -29,17 +29,28 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
 
     /**
      * Make sure the full tab (not just the part shown in search results) is stored, downloading it
-     * if its content hasn't been downloaded yet, or if [forceDownload].
+     * if its content hasn't been downloaded yet, or if [forceDownload]. A tab that was taken down
+     * keeps the content already downloaded to this device.
      *
      * @return the stored tab
      */
     suspend fun load(tabId: String, forceDownload: Boolean = false): Tab {
         return if (forceDownload || !dataAccess.existsWithContent(tabId)) {
             Log.d(TAG, "Fetching tab $tabId from internet (force = $forceDownload)")
-            backend.fetchTab(tabId).also { dataAccess.upsert(it) }
+            withSavedContent(backend.fetchTab(tabId)).also { dataAccess.upsert(it) }
         } else {
             dataAccess.getTabInstance(tabId)
         }
+    }
+
+    /**
+     * [tab] as fetched, but if it was taken down (so it was fetched without content), with the
+     * content already downloaded to this device, if any
+     */
+    private suspend fun withSavedContent(tab: Tab): Tab {
+        if (!tab.isTakenDown() || tab.content.isNotBlank()) return tab
+        val saved = dataAccess.getContent(tab.tabId)
+        return if (saved.isNullOrBlank()) tab else tab.copy(content = saved)
     }
 
     /**
@@ -82,7 +93,7 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
      * Store every version of a song, including ones other users created, which search doesn't return
      */
     suspend fun refreshVersions(songId: String) {
-        dataAccess.upsertAll(backend.fetchTabsBySongId(songId))
+        dataAccess.upsertAll(backend.fetchTabsBySongId(songId).map { withSavedContent(it) })
     }
 
     /**

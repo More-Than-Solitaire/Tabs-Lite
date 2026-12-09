@@ -3,7 +3,7 @@ import { reportError } from '../sentry';
 import { artistUrl, fetchSong, fetchSongVersions, type Song } from '../data/songs';
 import type { Tab } from '../data/tabs';
 import { ratingSummary } from '../model/rating';
-import { selectedType, typeCounts, versionsOfType } from '../model/versions';
+import { isTakenDown, selectedType, typeCounts, versionsOfType } from '../model/versions';
 import { navigate } from '../router';
 import { createTabUrl } from './CreateTabPage';
 import { SearchBox } from './components/SearchBox';
@@ -99,17 +99,31 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
         </p>
       ) : (
         <ul class="version-list">
-          {versions.map((tab) => (
-            <li key={tab.id}>
-              <a href={`/tab/${encodeURIComponent(tab.id)}`}>
-                {tab.part ? `${capitalize(tab.part)} · ` : ''}Version {tab.version || 1}
-              </a>
-              <span class="song-meta">
-                {ratingSummary(tab.rating, tab.votes)}
-                {tab.difficulty && ` · ${tab.difficulty}`}
-              </span>
-            </li>
-          ))}
+          {versions.map((tab) =>
+            isTakenDown(tab) ? (
+              // still a link: a copy saved on this device can be opened
+              <li key={tab.id} class="taken-down">
+                <a href={`/tab/${encodeURIComponent(tab.id)}`}>
+                  <s>
+                    {tab.part ? `${capitalize(tab.part)} · ` : ''}Version {tab.version || 1}
+                  </s>
+                </a>
+                <span class="song-meta" title="Taken down at the copyright holder's request">
+                  Removed
+                </span>
+              </li>
+            ) : (
+              <li key={tab.id}>
+                <a href={`/tab/${encodeURIComponent(tab.id)}`}>
+                  {tab.part ? `${capitalize(tab.part)} · ` : ''}Version {tab.version || 1}
+                </a>
+                <span class="song-meta">
+                  {ratingSummary(tab.rating, tab.votes)}
+                  {tab.difficulty && ` · ${tab.difficulty}`}
+                </span>
+              </li>
+            ),
+          )}
         </ul>
       )}
     </article>

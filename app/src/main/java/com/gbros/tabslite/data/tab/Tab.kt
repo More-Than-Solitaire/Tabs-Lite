@@ -60,6 +60,12 @@ data class Tab(
         Regex("\\{ch:(.*?)\\}").findAll(content).map { it.groupValues[1] }.distinct().toList()
 
     /**
+     * Whether this tab was taken down for legal reasons (usually at the copyright holder's request).
+     * Its content was removed from the server, but a copy already downloaded to this device is kept.
+     */
+    fun isTakenDown(): Boolean = status == TAKEDOWN_STATUS
+
+    /**
      * This tab's values in [COLUMNS] order, for writing tabs with raw SQL
      * ([com.gbros.tabslite.data.AppDatabase.upsertTabs]).
      */
@@ -71,6 +77,12 @@ data class Tab(
     )
 
     companion object {
+        /**
+         * The status of a tab taken down for legal reasons. The server keeps its details, so it can
+         * be listed as removed, but not its content.
+         */
+        const val TAKEDOWN_STATUS = "takedown"
+
         /**
          * Every column of the tabs table, in [toBindArgs] order. When adding a field to this class,
          * add it to both, or [com.gbros.tabslite.data.AppDatabase.upsertTabs] will reset it to its

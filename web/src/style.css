@@ -710,6 +710,12 @@ button[aria-pressed='true'] {
   border-bottom: 1px solid var(--border);
 }
 
+/* a version taken down for legal reasons */
+.version-list li.taken-down a,
+.version-list li.taken-down .song-meta {
+  color: var(--muted);
+}
+
 .song-list a {
   display: flex;
   flex-wrap: wrap;

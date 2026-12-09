@@ -42,6 +42,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.RatingIcon
+import com.gbros.tabslite.ui.common.VersionTitle
 import com.gbros.tabslite.ui.common.label
 import kotlinx.serialization.Serializable
 
@@ -174,8 +175,9 @@ private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 val title = stringResource(R.string.tab_version_number, version.version)
-                Text(
-                    text = if (version.part.isBlank()) title else "$title · ${version.part}",
+                VersionTitle(
+                    title = if (version.part.isBlank()) title else "$title · ${version.part}",
+                    isTakenDown = version.isTakenDown(),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 val details = versionDetails(version)
@@ -224,7 +226,11 @@ private fun SongVersionScreenPreview() {
                 songName = "Long Time Ago",
                 typeCounts = mapOf(TabType.Chords to 2, TabType.Tabs to 1),
                 selectedType = TabType.Chords,
-                versions = listOf(version, version.copy(tabId = "2", version = 2, votes = 2, rating = 4.5, capo = 0, part = "Intro")),
+                versions = listOf(
+                    version,
+                    version.copy(tabId = "2", version = 2, votes = 2, rating = 4.5, capo = 0, part = "Intro"),
+                    version.copy(tabId = "3", version = 3, votes = 9, rating = 4.1, status = Tab.TAKEDOWN_STATUS),
+                ),
             ),
             searchBarQuery = "Long Time Ago",
             searchBarSuggestions = SearchSuggestionsUiState(),

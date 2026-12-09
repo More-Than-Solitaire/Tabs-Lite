@@ -215,8 +215,7 @@ class PlaylistRepository(
                 if (idsToFetch.isEmpty()) return@onEach
 
                 Log.d(TAG, "New empty tabs to fetch: ${idsToFetch.size}")
-                // firestore allows at most 30 disjunctions, and each tab counts twice for status in [approved, pending]
-                idsToFetch.chunked(15).forEach { batch -> scope.launch { downloadTabs(batch) } }
+                idsToFetch.chunked(TabsBackend.MAX_TABS_PER_FETCH).forEach { batch -> scope.launch { downloadTabs(batch) } }
             }
             .launchIn(scope)
     }

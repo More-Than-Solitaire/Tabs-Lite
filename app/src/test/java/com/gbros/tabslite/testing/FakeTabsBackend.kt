@@ -136,6 +136,15 @@ class FakeTabsBackend : TabsBackend {
     }
 
     /**
+     * Mark a tab as taken down for legal reasons, as the backend does: it stays online with status
+     * [Tab.TAKEDOWN_STATUS] and its content removed, so it can still be listed as removed.
+     */
+    @Synchronized
+    fun takeDownForLegalReasons(tabId: String) {
+        tabs[tabId] = tabs.getValue(tabId).copy(status = Tab.TAKEDOWN_STATUS, content = "")
+    }
+
+    /**
      * Put a chord fingering online.
      *
      * @param [frets] the fret held on each string, string 1 (the highest) first like the real data;
@@ -234,7 +243,7 @@ class FakeTabsBackend : TabsBackend {
 
     override suspend fun fetchTabsBySongId(songId: String): List<Tab> = respond {
         tabs.values
-            .filter { it.songId == songId && it.status == "approved" && it.content.isNotBlank() && it.tabId !in takenDown }
+            .filter { it.songId == songId && it.tabId !in takenDown && ((it.status == "approved" && it.content.isNotBlank()) || it.isTakenDown()) }
     }
 
     override suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean): List<Tab> = respond {

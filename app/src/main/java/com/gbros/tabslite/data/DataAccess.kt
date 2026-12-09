@@ -60,6 +60,12 @@ interface DataAccess {
     @Query("SELECT EXISTS(SELECT 1 FROM tabs WHERE id = :tabId AND content != '' LIMIT 1)")
     suspend fun existsWithContent(tabId: String): Boolean
 
+    /**
+     * The stored content of a tab, or null if the tab isn't stored
+     */
+    @Query("SELECT content FROM tabs WHERE id = :tabId")
+    suspend fun getContent(tabId: String): String?
+
     @Query("SELECT * FROM tabs WHERE song_id = :songId")
     fun getTabsBySongId(songId: String): Flow<List<Tab>>
 

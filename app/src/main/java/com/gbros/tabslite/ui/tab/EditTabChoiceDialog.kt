@@ -23,11 +23,13 @@ import com.gbros.tabslite.ui.theme.AppTheme
 /**
  * Asks whether the user wants to fix this tab (replacing it once approved) or write a new version
  * of the song starting from it. Importing a file asks the same, with its own [title].
+ *
+ * @param onSuggestFix null to leave out suggesting a fix (a tab that was taken down can't be fixed)
  */
 @Composable
 fun EditTabChoiceDialog(
     title: String = stringResource(id = R.string.title_edit_tab_choice),
-    onSuggestFix: () -> Unit,
+    onSuggestFix: (() -> Unit)?,
     onAddNewVersion: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -36,12 +38,14 @@ fun EditTabChoiceDialog(
         title = { Text(title) },
         text = {
             Column {
-                EditTabChoice(
-                    icon = Icons.Default.Edit,
-                    title = stringResource(id = R.string.action_suggest_fix),
-                    description = stringResource(id = R.string.description_suggest_fix),
-                    onClick = onSuggestFix,
-                )
+                if (onSuggestFix != null) {
+                    EditTabChoice(
+                        icon = Icons.Default.Edit,
+                        title = stringResource(id = R.string.action_suggest_fix),
+                        description = stringResource(id = R.string.description_suggest_fix),
+                        onClick = onSuggestFix,
+                    )
+                }
                 EditTabChoice(
                     icon = Icons.Default.LibraryAdd,
                     title = stringResource(id = R.string.action_add_new_version),

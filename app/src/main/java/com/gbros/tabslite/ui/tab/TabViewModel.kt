@@ -532,7 +532,7 @@ class TabViewModel(
         .map { it?.tab?.let { tab -> tab.songId to tab.type } }
         .distinctUntilChanged()
         .flatMapLatest { song ->
-            if (song == null) flowOf(emptyList()) else tabs.observeVersions(song.first).map { versions -> versions.filter { it.type == song.second } }
+            if (song == null) flowOf(emptyList()) else tabs.observeVersions(song.first).map { versions -> versions.filter { it.type == song.second }.sortedBy { it.isTakenDown() } }
         }
 
     /**
@@ -656,8 +656,15 @@ class TabViewModel(
                 } else {
                     val tab = tabs.load(id, forceDownload = forceReload)
                     refreshVersions(tab, force = forceReload)
-                    outcome = UsageMetrics.Outcome.SUCCESS
-                    LoadingState.Success
+                    if (tab.isTakenDown() && tab.content.isBlank()) {
+                        // taken down for legal reasons before it was downloaded to this device
+                        Log.i(TAG, "Tab $id was taken down.")
+                        outcome = UsageMetrics.Outcome.UNAVAILABLE
+                        LoadingState.Error(R.string.message_tab_taken_down)
+                    } else {
+                        outcome = UsageMetrics.Outcome.SUCCESS
+                        LoadingState.Success
+                    }
                 }
             } catch (ex: CancellationException) {
                 throw ex

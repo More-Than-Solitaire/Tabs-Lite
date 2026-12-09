@@ -51,7 +51,8 @@ interface TabsBackend {
     suspend fun searchSuggest(query: String): SearchSuggestions?
 
     /**
-     * Download the passed tabs (at most 15, see the Firestore disjunction limit).
+     * Download the passed tabs (at most [MAX_TABS_PER_FETCH]). Tabs taken down for legal reasons
+     * ([Tab.isTakenDown]) come back with blank content.
      *
      * @throws NotFoundException if none of the tabs exist
      */
@@ -71,7 +72,7 @@ interface TabsBackend {
 
     /**
      * All approved tabs of the song with [songId] that have content, of every type, including
-     * user-created ones
+     * user-created ones, and the ones taken down for legal reasons (with blank content)
      */
     suspend fun fetchTabsBySongId(songId: String): List<Tab>
 
@@ -189,4 +190,12 @@ interface TabsBackend {
     class UnavailableForLegalReasonsException(message: String) : NotFoundException(message)
 
     //#endregion
+
+    companion object {
+        /**
+         * The most tabs [fetchTabs] takes at once. Firestore allows at most 30 disjunctions, and the
+         * query filters on 3 statuses (approved, pending, taken down), so each tab counts 3 times.
+         */
+        const val MAX_TABS_PER_FETCH = 10
+    }
 }

@@ -22,6 +22,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -32,11 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.ui.common.VersionTitle
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.ProportionallyFilledStar
 import androidx.compose.ui.platform.LocalConfiguration
@@ -53,6 +56,10 @@ fun TabSummary(
     capo: Int,
     key: String,
     version: Int,
+    /**
+     * Whether this version was taken down for legal reasons, which strikes it through
+     */
+    isTakenDown: Boolean = false,
     songVersions: List<Tab>,
     onNavigateToTabById: (String) -> Unit,
     /**
@@ -109,9 +116,10 @@ fun TabSummary(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     TextField(
-                        value = "Version $version",
+                        value = stringResource(R.string.tab_version_number, version),
                         onValueChange = {},
                         readOnly = true,
+                        textStyle = if (isTakenDown) LocalTextStyle.current.copy(textDecoration = TextDecoration.LineThrough) else LocalTextStyle.current,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionDropdownExpanded) },
                         colors = ExposedDropdownMenuDefaults.textFieldColors(),
                         modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
@@ -126,8 +134,11 @@ fun TabSummary(
                                     Row (
                                         modifier = Modifier.height(24.dp)
                                     ) {
-                                        Text(stringResource(R.string.tab_version_number, selectionOption.version))
-                                        if (selectionOption.votes > 0) {
+                                        VersionTitle(
+                                            title = stringResource(R.string.tab_version_number, selectionOption.version),
+                                            isTakenDown = selectionOption.isTakenDown(),
+                                        )
+                                        if (selectionOption.votes > 0 && !selectionOption.isTakenDown()) {
                                             Spacer(Modifier.weight(1f))
                                             val numStars = String.format(LocalConfiguration.current.locales[0], "%.1f", selectionOption.rating)
                                             Text(numStars, modifier = Modifier.padding(horizontal = 4.dp))
@@ -173,7 +184,7 @@ private fun TabSummaryPreview() {
             capo = 2,
             key = "C",
             version = 1,
-            songVersions = listOf(tab),
+            songVersions = listOf(tab, tab.copy(tabId = "1", version = 2, status = Tab.TAKEDOWN_STATUS)),
             onNavigateToTabById = {}
         )
     }

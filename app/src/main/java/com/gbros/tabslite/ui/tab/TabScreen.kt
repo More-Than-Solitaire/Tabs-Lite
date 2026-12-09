@@ -86,6 +86,7 @@ import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.SafeUriHandler
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import io.sentry.Sentry
 import kotlinx.coroutines.isActive
@@ -525,12 +526,20 @@ fun TabScreen(
                 capo = tab?.capo ?: 0,
                 key = tab?.tonalityName.orEmpty(),
                 version = tab?.version ?: 0,
+                isTakenDown = tab?.isTakenDown() == true,
                 songVersions = state.songVersions,
                 onNavigateToTabById = onNavigateToTabByTabId,
                 belowVersions = if (hasChords) {
                     { modifier -> SimplifyChordsButton(state = state.chords.simplify, onClick = { showSimplifySheet = true }, modifier = modifier) }
                 } else null,
             )
+
+            if (tab?.isTakenDown() == true && state.content.isNotEmpty()) {
+                // taken down after it was downloaded: the saved copy is still shown
+                Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                    InfoCard(text = stringResource(R.string.message_tab_taken_down_saved_copy))
+                }
+            }
 
             val note = state.myNote
             if (note != null && state.canEditNote) {
@@ -579,16 +588,18 @@ fun TabScreen(
                 )
             }
             item {
-                // rate the tab once you've seen all of it
-                TabRating(
-                    rating = tab?.rating ?: 0.0,
-                    votes = tab?.votes ?: 0,
-                    myRating = state.myRating,
-                    canRate = state.canRate,
-                    onRate = onRate,
-                    onSignInToRate = onSignInToRate,
-                    modifier = Modifier.padding(top = 32.dp)
-                )
+                // rate the tab once you've seen all of it (a taken-down tab can't be rated)
+                if (tab?.isTakenDown() != true) {
+                    TabRating(
+                        rating = tab?.rating ?: 0.0,
+                        votes = tab?.votes ?: 0,
+                        myRating = state.myRating,
+                        canRate = state.canRate,
+                        onRate = onRate,
+                        onSignInToRate = onSignInToRate,
+                        modifier = Modifier.padding(top = 32.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.padding(vertical = 24.dp))
                 if (playlist != null) {
                     TabPlaylistNavigation(
@@ -640,9 +651,11 @@ fun TabScreen(
     if (showEditChoice && tab != null) {
         EditTabChoiceDialog(
             title = stringResource(if (importUri != null) R.string.title_import_as else R.string.title_edit_tab_choice),
-            onSuggestFix = {
-                showEditChoice = false
-                onSuggestFixClick(tab.songId, tab.tabId, importUri)
+            onSuggestFix = if (tab.isTakenDown()) null else {
+                {
+                    showEditChoice = false
+                    onSuggestFixClick(tab.songId, tab.tabId, importUri)
+                }
             },
             onAddNewVersion = {
                 showEditChoice = false
