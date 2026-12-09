@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -15,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +28,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -103,7 +105,7 @@ fun ChordSettingsButton(
 }
 
 /**
- * A "Use flats" checkbox menu item, with an italic "b" in the icon's place
+ * A "Use flats" menu item with a switch, and an italic "b" in the icon's place
  */
 @Composable
 fun UseFlatsMenuItem(useFlats: Boolean, onClick: () -> Unit) {
@@ -122,8 +124,13 @@ fun UseFlatsMenuItem(useFlats: Boolean, onClick: () -> Unit) {
                 Text(text = stringResource(R.string.tab_use_flats), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
             }
         },
-        trailingIcon = { Checkbox(checked = useFlats, onCheckedChange = null) },
+        // the whole item toggles it, so the switch itself takes no clicks
+        trailingIcon = { Switch(checked = useFlats, onCheckedChange = null) },
         onClick = onClick,
+        modifier = Modifier.semantics {
+            role = Role.Switch
+            toggleableState = ToggleableState(useFlats)
+        },
     )
 }
 
