@@ -10,7 +10,6 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
-import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.PlaylistRepository.ImportStatus
 import com.gbros.tabslite.data.Settings
@@ -73,7 +72,6 @@ data class HomeUiState(
 
     val appTheme: ThemeSelection = Settings().appTheme,
     val fontStyle: FontStyle = Settings().fontStyle,
-    val pageTurnerMode: PageTurnerMode = Settings().pageTurnerMode,
 
     /**
      * Whether autoscroll scrolls at a set speed or follows the chords being played
@@ -172,7 +170,6 @@ class HomeViewModel(
             playlistsSortBy = settings.playlistSort,
             appTheme = settings.appTheme,
             fontStyle = settings.fontStyle,
-            pageTurnerMode = settings.pageTurnerMode,
             autoscrollMode = settings.autoscrollMode,
             selection = selection,
         )
@@ -224,13 +221,6 @@ class HomeViewModel(
 
     fun setTextStyle(style: FontStyle) {
         viewModelScope.launch { settings.setFontStyle(style) }
-    }
-
-    /**
-     * Set what a page turner / foot pedal press does on the tab screen
-     */
-    fun setPageTurnerMode(mode: PageTurnerMode) {
-        viewModelScope.launch { settings.setPageTurnerMode(mode) }
     }
 
     /**

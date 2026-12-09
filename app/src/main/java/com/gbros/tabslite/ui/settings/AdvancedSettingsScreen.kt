@@ -19,7 +19,13 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.TextField
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +60,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.common.NotificationAccessDialog
@@ -88,6 +95,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onNavigateBack = onNavigateBack,
             onAutoscrollButtonOpacityChange = viewModel::setAutoscrollButtonOpacity,
             onAutoscrollHideSystemBarsChange = viewModel::setAutoscrollHideSystemBars,
+            onPageTurnerModeChange = viewModel::setPageTurnerMode,
             onNavigateToAccount = onNavigateToAccount,
             onSuggestNowPlayingChange = viewModel::setSuggestNowPlaying,
             onChordNotationChange = viewModel::setChordNotation,
@@ -105,6 +113,7 @@ fun AdvancedSettingsScreen(
     onNavigateBack: () -> Unit,
     onAutoscrollButtonOpacityChange: (Float) -> Unit,
     onAutoscrollHideSystemBarsChange: (Boolean) -> Unit,
+    onPageTurnerModeChange: (PageTurnerMode) -> Unit,
     onNavigateToAccount: () -> Unit,
     onSuggestNowPlayingChange: (Boolean) -> Unit,
     onChordNotationChange: (ChordNotation) -> Unit,
@@ -131,8 +140,13 @@ fun AdvancedSettingsScreen(
             )
             AutoscrollHideSystemBarsSetting(
                 hide = state.autoscrollHideSystemBars,
-                isPlus = state.isPlus,
                 onHideChange = onAutoscrollHideSystemBarsChange,
+                modifier = Modifier.padding(top = 24.dp)
+            )
+            PageTurnerSetting(
+                mode = state.pageTurnerMode,
+                isPlus = state.isPlus,
+                onModeChange = onPageTurnerModeChange,
                 onNavigateToAccount = onNavigateToAccount,
                 modifier = Modifier.padding(top = 24.dp)
             )
@@ -264,55 +278,111 @@ private fun SuggestNowPlayingSetting(
 }
 
 /**
- * A Tabs Lite Pro setting: without Pro it shows as off and locked, and tapping it opens the Pro
- * account screen
+ * What a Bluetooth page turner or foot pedal press does on the tab screen. A Tabs Lite Pro setting:
+ * without Pro the dropdown shows Off, disabled, with a button to get Pro.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AutoscrollHideSystemBarsSetting(
-    hide: Boolean,
+private fun PageTurnerSetting(
+    mode: PageTurnerMode,
     isPlus: Boolean,
-    onHideChange: (Boolean) -> Unit,
+    onModeChange: (PageTurnerMode) -> Unit,
     onNavigateToAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.widthIn(max = 600.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (isPlus) {
-                        Modifier.toggleable(value = hide, role = Role.Switch, onValueChange = onHideChange)
-                    } else {
-                        Modifier.clickable(onClick = onNavigateToAccount)
-                    }
-                )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(id = R.string.page_turner_selection_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            ProBadge(isPlus = isPlus)
+        }
+        Text(
+            text = stringResource(id = R.string.page_turner_setting_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        // without Pro the dropdown shows Off and can't be opened
+        var expanded by remember { mutableStateOf(false) }
+        ExposedDropdownMenuBox(
+            expanded = expanded && isPlus,
+            onExpandedChange = { if (isPlus) expanded = !expanded },
+            modifier = Modifier.padding(top = 8.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(id = R.string.autoscroll_hide_system_bars_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f, fill = false)
+            TextField(
+                value = stringResource(id = (if (isPlus) mode else PageTurnerMode.Off).labelResId()),
+                onValueChange = {},
+                readOnly = true,
+                enabled = isPlus,
+                singleLine = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && isPlus) },
+                colors = ExposedDropdownMenuDefaults.textFieldColors(),
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = isPlus)
+            )
+            ExposedDropdownMenu(expanded = expanded && isPlus, onDismissRequest = { expanded = false }) {
+                PageTurnerMode.entries.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(id = option.labelResId())) },
+                        onClick = {
+                            onModeChange(option)
+                            expanded = false
+                        }
                     )
-                    ProBadge(isPlus = isPlus)
                 }
-                Text(
-                    text = stringResource(id = R.string.autoscroll_hide_system_bars_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
             }
-            // the whole row toggles it, so the switch itself takes no clicks
-            Switch(checked = hide && isPlus, onCheckedChange = null, enabled = isPlus)
         }
         if (!isPlus) {
             TextButton(onClick = onNavigateToAccount) {
                 Text(text = stringResource(id = R.string.plus_action_get))
             }
         }
+    }
+}
+
+/**
+ * The string resource that names this page turner mode in the settings dropdown
+ */
+private fun PageTurnerMode.labelResId(): Int = when (this) {
+    PageTurnerMode.Off -> R.string.page_turner_selection_off
+    PageTurnerMode.Autoscroll -> R.string.page_turner_selection_autoscroll
+    PageTurnerMode.PageDown -> R.string.page_turner_selection_page
+    PageTurnerMode.LineDown -> R.string.page_turner_selection_line
+}
+
+/**
+ * Hide the status and navigation bars while autoscroll runs
+ */
+@Composable
+private fun AutoscrollHideSystemBarsSetting(
+    hide: Boolean,
+    onHideChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier
+            .widthIn(max = 600.dp)
+            .fillMaxWidth()
+            .toggleable(value = hide, role = Role.Switch, onValueChange = onHideChange)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(id = R.string.autoscroll_hide_system_bars_title),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = stringResource(id = R.string.autoscroll_hide_system_bars_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        // the whole row toggles it, so the switch itself takes no clicks
+        Switch(checked = hide, onCheckedChange = null)
     }
 }
 
@@ -374,6 +444,7 @@ private fun AdvancedSettingsScreenPreview() {
             onNavigateBack = {},
             onAutoscrollButtonOpacityChange = {},
             onAutoscrollHideSystemBarsChange = {},
+            onPageTurnerModeChange = {},
             onNavigateToAccount = {},
             onSuggestNowPlayingChange = {},
             onChordNotationChange = {},
@@ -389,6 +460,7 @@ private fun AdvancedSettingsScreenWithProPreview() {
             onNavigateBack = {},
             onAutoscrollButtonOpacityChange = {},
             onAutoscrollHideSystemBarsChange = {},
+            onPageTurnerModeChange = {},
             onNavigateToAccount = {},
             onSuggestNowPlayingChange = {},
             onChordNotationChange = {},

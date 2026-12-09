@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.NowPlayingRepository
+import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.chord.ChordNotation
@@ -24,9 +25,14 @@ data class AdvancedSettingsUiState(
 
     /**
      * Whether the status and navigation bars are hidden on the tab screen while autoscroll runs.
-     * Always false without Tabs Lite Pro.
      */
     val autoscrollHideSystemBars: Boolean = false,
+
+    /**
+     * What a Bluetooth page turner or foot pedal press does on the tab screen. Page turners are a
+     * Tabs Lite Pro feature, so this is [PageTurnerMode.Off] without Pro.
+     */
+    val pageTurnerMode: PageTurnerMode = Settings().pageTurnerMode,
 
     /**
      * Whether the signed in account has Tabs Lite Pro, which the Pro settings need
@@ -61,7 +67,9 @@ class AdvancedSettingsViewModel(
     val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus, nowPlaying.hasAccess) { settings, isPlus, nowPlayingAccess ->
         AdvancedSettingsUiState(
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity,
-            autoscrollHideSystemBars = settings.autoscrollHideSystemBars && isPlus,
+            autoscrollHideSystemBars = settings.autoscrollHideSystemBars,
+            // the page turner is a Tabs Lite Pro setting, so it shows as off without Pro
+            pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             isPlus = isPlus,
             suggestNowPlaying = settings.suggestNowPlaying && isPlus && nowPlayingAccess,
             nowPlayingAccess = nowPlayingAccess,
@@ -74,11 +82,19 @@ class AdvancedSettingsViewModel(
     }
 
     /**
-     * Hide the system bars while autoscrolling, a Tabs Lite Pro setting (ignored without Pro)
+     * Hide the system bars while autoscrolling
      */
     fun setAutoscrollHideSystemBars(hide: Boolean) {
-        if (!account.isPlus.value) return
         viewModelScope.launch { settings.setAutoscrollHideSystemBars(hide) }
+    }
+
+    /**
+     * Set what a page turner / foot pedal press does on the tab screen, a Tabs Lite Pro setting
+     * (ignored without Pro)
+     */
+    fun setPageTurnerMode(mode: PageTurnerMode) {
+        if (!account.isPlus.value) return
+        viewModelScope.launch { settings.setPageTurnerMode(mode) }
     }
 
     /**

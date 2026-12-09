@@ -76,9 +76,10 @@ data class ArtistSongsRoute(val artistId: String)
 
 /**
  * Search results for picking the song a new tab is a version of. Includes songs still pending review.
+ * [importUri] is a tab file being imported, passed on to the editor once the song is picked.
  */
 @Serializable
-data class SongSelectionRoute(val query: String)
+data class SongSelectionRoute(val query: String, val importUri: String? = null)
 
 fun NavController.navigateToSearch(query: String) {
     navigate(SearchRoute(query))
@@ -89,8 +90,8 @@ fun NavController.navigateToArtistIdSongList(artistId: String) {
     navigate(ArtistSongsRoute(artistId))
 }
 
-fun NavController.navigateToSongSelection(query: String) {
-    navigate(SongSelectionRoute(query))
+fun NavController.navigateToSongSelection(query: String, importUri: String? = null) {
+    navigate(SongSelectionRoute(query, importUri))
 }
 
 /**
@@ -138,23 +139,24 @@ fun NavGraphBuilder.listSongsByArtistIdScreen(
 }
 
 /**
- * Pick the song a new tab is a version of
+ * Pick the song a new tab is a version of. The tab file being imported, if any, is passed on with it.
  */
 fun NavGraphBuilder.selectSongByTitleScreen(
-    onNavigateToSongId: (String) -> Unit,
-    onNavigateToSearch: (String) -> Unit,
-    onNavigateToCreateNewSong: (String) -> Unit,
+    onNavigateToSongId: (songId: String, importUri: String?) -> Unit,
+    onNavigateToSearch: (query: String, importUri: String?) -> Unit,
+    onNavigateToCreateNewSong: (songName: String, importUri: String?) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
     composable<SongSelectionRoute> { navBackStackEntry ->
+        val route = navBackStackEntry.toRoute<SongSelectionRoute>()
         SearchDestination(
-            query = navBackStackEntry.toRoute<SongSelectionRoute>().query,
+            query = route.query,
             allowPending = true,
             letUserChooseTypes = false,
-            onNavigateToSongId = { songId, _ -> onNavigateToSongId(songId) },
-            onNavigateToSearch = onNavigateToSearch,
+            onNavigateToSongId = { songId, _ -> onNavigateToSongId(songId, route.importUri) },
+            onNavigateToSearch = { query -> onNavigateToSearch(query, route.importUri) },
             onNavigateBack = onNavigateBack,
-            onNavigateToCreateNewSong = onNavigateToCreateNewSong,
+            onNavigateToCreateNewSong = { songName -> onNavigateToCreateNewSong(songName, route.importUri) },
         )
     }
 }

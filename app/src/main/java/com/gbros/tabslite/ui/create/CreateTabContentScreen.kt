@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.create
 
+import android.content.ContentResolver
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -73,8 +74,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CreateTabContentRoute(val songId: String, val tabId: String? = null, val editTabId: String? = null, val importUri: String? = null)
 
-fun NavController.navigateToCreateTabContent(songId: String) {
-    navigate(CreateTabContentRoute(songId))
+fun NavController.navigateToCreateTabContent(songId: String, importUri: String? = null) {
+    navigate(CreateTabContentRoute(songId, importUri = importUri))
 }
 
 fun NavController.navigateToPrefilledCreateTabContent(songId: String, tabId: String, importUri: String? = null) {
@@ -90,6 +91,24 @@ fun NavController.navigateToSuggestTabFix(songId: String, tabId: String, importU
  */
 private const val MAX_IMPORT_BYTES = 1_000_000
 
+/**
+ * Read the tab file at [uri] that the user picked to import, as text
+ */
+internal suspend fun readImportedFile(contentResolver: ContentResolver, uri: String): String = withContext(Dispatchers.IO) {
+    val input = contentResolver.openInputStream(Uri.parse(uri)) ?: throw IOException("Couldn't open $uri")
+    val bytes = ByteArrayOutputStream()
+    input.use {
+        val buffer = ByteArray(8 * 1024)
+        while (true) {
+            val read = it.read(buffer)
+            if (read < 0) break
+            bytes.write(buffer, 0, read)
+            if (bytes.size() > MAX_IMPORT_BYTES) throw IOException("The file is too big to be a tab")
+        }
+    }
+    bytes.toString(Charsets.UTF_8.name())
+}
+
 fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit, onNavigateToAccount: () -> Unit) {
     composable<CreateTabContentRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<CreateTabContentRoute>()
@@ -97,24 +116,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
         val app = context.appContainer
         // the application's, so the ViewModel doesn't keep the activity. Read permission for a picked file is the app's.
         val contentResolver = context.applicationContext.contentResolver
-        val importFile: (suspend () -> String)? = route.importUri?.let { uri ->
-            {
-                withContext(Dispatchers.IO) {
-                    val input = contentResolver.openInputStream(Uri.parse(uri)) ?: throw IOException("Couldn't open $uri")
-                    val bytes = ByteArrayOutputStream()
-                    input.use {
-                        val buffer = ByteArray(8 * 1024)
-                        while (true) {
-                            val read = it.read(buffer)
-                            if (read < 0) break
-                            bytes.write(buffer, 0, read)
-                            if (bytes.size() > MAX_IMPORT_BYTES) throw IOException("The file is too big to be a tab")
-                        }
-                    }
-                    bytes.toString(Charsets.UTF_8.name())
-                }
-            }
-        }
+        val importFile: (suspend () -> String)? = route.importUri?.let { uri -> { readImportedFile(contentResolver, uri) } }
         val viewModel = viewModel { CreateTabViewModel(route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, importFile = importFile) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
