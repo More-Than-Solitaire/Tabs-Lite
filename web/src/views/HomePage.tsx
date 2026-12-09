@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
 import { fetchPopularSongs, type Song } from '../data/songs';
 import { fetchTabs, type Tab } from '../data/tabs';
@@ -86,7 +87,7 @@ function PopularSongs() {
 
   useEffect(() => {
     fetchPopularSongs().then(setPopular, (e) => {
-      console.error(e);
+      reportError(e, 'home.popular');
       setPopular('error');
     });
   }, []);
@@ -119,7 +120,7 @@ function YourLibrary() {
     fetchTabs(recent.map((e) => e.tabId)).then(
       (result) => !cancelled && setTabs(result),
       (e) => {
-        console.error(e);
+        reportError(e, 'home.recent');
         if (!cancelled) setTabs(new Map());
       },
     );

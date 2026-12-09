@@ -278,6 +278,78 @@ object UsageMetrics {
 
     //#endregion
 
+    //#region reliability metrics
+
+    /**
+     * How an operation the user started turned out, so failure rates can be compared with the
+     * number of attempts (Sentry issues only count the failures)
+     */
+    enum class Outcome(val value: String) {
+        SUCCESS("success"),
+        /** no internet */
+        OFFLINE("offline"),
+        /** the thing asked for doesn't exist or is blocked (e.g. a taken-down tab) */
+        UNAVAILABLE("unavailable"),
+        /** the user cancelled */
+        CANCELLED("cancelled"),
+        ERROR("error"),
+    }
+
+    /**
+     * A tab finished loading (or failed to)
+     */
+    fun tabLoaded(outcome: Outcome, durationMs: Double) {
+        distribution("tab.load.duration_ms", durationMs, MetricsUnit.Duration.MILLISECOND, null, outcomeAttributes(outcome))
+    }
+
+    /**
+     * One run of Pro playlist sync finished
+     */
+    fun playlistSyncFinished(outcome: Outcome) {
+        count("playlist.sync", null, outcomeAttributes(outcome))
+    }
+
+    /**
+     * A sign-in attempt finished
+     *
+     * @param method "google" or "email_link"
+     */
+    fun signInFinished(method: String, outcome: Outcome) {
+        count("account.sign_in", null, outcomeAttributes(outcome) + SentryAttribute.stringAttribute("method", method))
+    }
+
+    /**
+     * A Pro purchase flow finished
+     */
+    fun proPurchaseFinished(outcome: Outcome) {
+        count("pro.purchase", null, outcomeAttributes(outcome))
+    }
+
+    /**
+     * The user exported something to a file
+     *
+     * @param what "tab" or "playlists"
+     * @param format e.g. "pdf", "txt" or "json"
+     */
+    fun exportFinished(what: String, format: String, outcome: Outcome) {
+        count(
+            "export",
+            null,
+            outcomeAttributes(outcome) + listOf(SentryAttribute.stringAttribute("what", what), SentryAttribute.stringAttribute("format", format)),
+        )
+    }
+
+    /**
+     * The user imported a playlist backup file
+     */
+    fun playlistImportFinished(outcome: Outcome) {
+        count("playlist.import", null, outcomeAttributes(outcome))
+    }
+
+    private fun outcomeAttributes(outcome: Outcome) = listOf(SentryAttribute.stringAttribute("outcome", outcome.value))
+
+    //#endregion
+
     //#region helpers
 
     private fun distribution(name: String, value: Double, unit: String?, state: TabDisplayState?, extra: List<SentryAttribute> = emptyList()) {

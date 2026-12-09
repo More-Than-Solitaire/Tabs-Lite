@@ -34,6 +34,7 @@ Run the same checks locally with:
 4. Approve the pending deployment on the workflow run (Actions → Release → *Review deployments*).
 5. The workflow:
    - builds a signed AAB and APK and uploads the mapping file and source context to Sentry
+   - attaches the commits since the last release to the Sentry release (needs the GitHub integration in Sentry; a failure here doesn't stop the release)
    - creates a **draft** GitHub Release with the AAB, the APK and `mapping.txt` attached
    - uploads the AAB to the Play **internal** track
 6. Check the draft GitHub Release and publish it. Promote the build from internal to production in the Play Console.

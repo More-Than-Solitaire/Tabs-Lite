@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
 import { artistUrl } from '../data/songs';
 import { fetchMyRating, rateTab } from '../data/ratings';
 import { fetchMyNote, saveMyNote } from '../data/notes';
@@ -48,9 +49,18 @@ export function TabPage({ tabId, context }: { tabId: string; context?: PlaylistC
   useEffect(() => {
     let cancelled = false;
     setState({ kind: 'loading' });
+    const started = performance.now();
+    const loaded = (outcome: Outcome) => recordMetric('tab.load.duration_ms', performance.now() - started, 'millisecond', { outcome });
     fetchTab(tabId)
-      .then((tab) => !cancelled && setState(tab ? { kind: 'loaded', tab } : { kind: 'notFound' }))
-      .catch((e: unknown) => !cancelled && setState(e instanceof OfflineError ? { kind: 'offline' } : { kind: 'error', message: String(e) }));
+      .then((tab) => {
+        loaded(tab ? 'success' : 'unavailable');
+        if (!cancelled) setState(tab ? { kind: 'loaded', tab } : { kind: 'notFound' });
+      })
+      .catch((e: unknown) => {
+        loaded(e instanceof OfflineError ? 'offline' : failureOutcome(e));
+        if (!(e instanceof OfflineError)) reportError(e, 'tab.load', { tab_id: tabId });
+        if (!cancelled) setState(e instanceof OfflineError ? { kind: 'offline' } : { kind: 'error', message: String(e) });
+      });
     return () => {
       cancelled = true;
     };

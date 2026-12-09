@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { reportError } from '../sentry';
 import { fetchTabs, type Tab } from '../data/tabs';
 import { deletePlaylist, FAVORITES_ID, getPlaylist, moveEntry, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
 import { navigate } from '../router';
@@ -36,7 +37,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
     fetchTabs(ids).then(
       (result) => !cancelled && setTabs(result),
       (e) => {
-        console.error(e);
+        reportError(e, 'playlist.load');
         if (!cancelled) setError(true);
       },
     );

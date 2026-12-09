@@ -12,6 +12,7 @@ import com.gbros.tabslite.data.tab.SongSearchResult
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.CancellationException
@@ -139,7 +140,7 @@ class SearchViewModel(
             } catch (ex: TabsBackend.NoInternetException) {
                 LoadingState.Error(R.string.message_search_no_internet)
             } catch (ex: Exception) {
-                Log.e(TAG, "Unexpected error loading search results: ${ex.message}", ex)
+                ErrorReports.unexpected(TAG, "Unexpected error loading search results: ${ex.message}", ex, "search.load")
                 LoadingState.Error(R.string.message_search_unexpected_error)
             }
             pages.update { it.copy(loadingState = loadingState) }
@@ -179,7 +180,7 @@ class SearchViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't fetch exact song name matches for '$query'", ex)
+                Log.w(TAG, "Couldn't fetch exact song name matches", ex)
             }
         }
 

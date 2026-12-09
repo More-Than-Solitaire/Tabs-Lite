@@ -13,6 +13,7 @@ import com.gbros.tabslite.data.sync.ShareException
 import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.common.SongSelectionUiState
 import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -151,7 +152,7 @@ class PlaylistViewModel(
         val moving = songs.getOrNull(fromIndex)
         val target = songs.getOrNull(toIndex)
         if (moving == null || target == null) {
-            Log.e(TAG, "Can't move song $fromIndex to $toIndex in a playlist of ${songs.size}")
+            ErrorReports.problem(TAG, "Can't move song $fromIndex to $toIndex in a playlist of ${songs.size}", "playlist.move")
             return
         }
         Log.d(TAG, "Moving ${moving.tab.songName} to ${if (toIndex > fromIndex) "after" else "before"} ${target.tab.songName}")

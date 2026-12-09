@@ -2,6 +2,7 @@ package com.gbros.tabslite
 
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ import com.gbros.tabslite.ui.tab.navigateToPlaylistEntry
 import com.gbros.tabslite.ui.tab.navigateToTab
 import com.gbros.tabslite.ui.tab.swapToTab
 import com.gbros.tabslite.ui.tab.tabScreen
+import com.gbros.tabslite.utilities.SentryScreens
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import com.gbros.tabslite.ui.tuner.navigateToTuner
@@ -56,6 +58,10 @@ import com.gbros.tabslite.ui.tuner.tunerScreen
 @Composable
 fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     val navController = rememberNavController()
+    DisposableEffect(navController) {
+        val listener = SentryScreens.track(navController)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
 
     LaunchedEffect(newIntents) {
         newIntents.collect { intent -> navController.handleDeepLink(intent) }

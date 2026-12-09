@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Auth, User } from 'firebase/auth';
 import { doc, getDoc, Timestamp } from 'firebase/firestore/lite';
 import { app, db, useEmulators } from '../firebase';
+import { countMetric, failureOutcome } from '../sentry';
 
 /**
  * Tabs Lite accounts on the web, mirroring the app's AccountRepository: Firebase sign-in (Google or an
@@ -138,9 +139,24 @@ export function isCurrent(e: Entitlement | null, now = new Date()): boolean {
 // ---- Signing in ----
 
 export async function signInWithGoogle(): Promise<void> {
-  const auth = await loadAuth();
-  const { GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
-  await signInWithPopup(auth, new GoogleAuthProvider());
+  await measureSignIn('google', async () => {
+    const auth = await loadAuth();
+    const { GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
+    await signInWithPopup(auth, new GoogleAuthProvider());
+  });
+}
+
+/** Counts how sign-ins turn out (the same metric as the app's), passing on any error */
+async function measureSignIn(method: string, signIn: () => Promise<void>): Promise<void> {
+  try {
+    await signIn();
+    countMetric('account.sign_in', { method, outcome: 'success' });
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    const cancelled = code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request';
+    countMetric('account.sign_in', { method, outcome: cancelled ? 'cancelled' : failureOutcome(e) });
+    throw e;
+  }
 }
 
 export async function sendEmailLink(email: string): Promise<void> {
@@ -174,9 +190,11 @@ export function pendingEmail(): string | null {
 }
 
 export async function completeEmailSignIn(email: string, url = location.href): Promise<void> {
-  const auth = await loadAuth();
-  const { signInWithEmailLink } = await import('firebase/auth');
-  await signInWithEmailLink(auth, email.trim(), url);
+  await measureSignIn('email_link', async () => {
+    const auth = await loadAuth();
+    const { signInWithEmailLink } = await import('firebase/auth');
+    await signInWithEmailLink(auth, email.trim(), url);
+  });
   try {
     localStorage.removeItem(PENDING_EMAIL_KEY);
   } catch {

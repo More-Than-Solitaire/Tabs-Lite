@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
 import { createTab, fetchMyTabFix, fetchSongInfo, submitTabFix } from '../data/create';
 import { fetchTab } from '../data/tabs';
@@ -84,7 +85,7 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
     fetchSongInfo(songId).then(
       (song) => !cancelled && setSongState(song ? { kind: 'loaded', song } : { kind: 'notFound' }),
       (e) => {
-        console.error(e);
+        reportError(e, 'create_tab.song_details');
         if (!cancelled) setSongState({ kind: 'error' });
       },
     );
@@ -101,7 +102,7 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
           setTuning(tuningFromString(tab.tuning) ?? STANDARD_TUNING);
         },
         (e) => {
-          console.error(e);
+          reportError(e, 'create_tab.load_fix');
           if (!cancelled) setPrefillError(String(e?.message ?? e));
         },
       );
@@ -140,7 +141,7 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
         setSummary(pending?.summary ?? '');
       },
       (e) => {
-        console.error(e);
+        reportError(e, 'create_tab.prefill');
         if (!cancelled) setPrefillError(String(e?.message ?? e));
       },
     );
@@ -192,7 +193,7 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
       updateLibrary((lib) => (isFavorite(lib, tab.id) ? lib : toggleFavorite(lib, tab.id, 0)));
       setSubmission({ kind: 'done', tabId: tab.id });
     } catch (e) {
-      console.error('Error submitting tab', e);
+      reportError(e, 'create_tab.submit');
       setSubmission({ kind: 'error', message: (e as Error)?.message ?? String(e) });
     }
   };

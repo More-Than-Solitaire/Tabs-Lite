@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { reportError } from '../sentry';
 import { artistsByLetterPager, fetchPopularArtists, popularSongsPager, songsByLetterPager, type ArtistItem, type Pager } from '../data/browse';
 import { LETTERS, type ArtistSummary } from '../model/browse';
 import { SongList } from './components/SongList';
@@ -41,7 +42,7 @@ function PopularArtists() {
   const [artists, setArtists] = useState<ArtistSummary[] | 'error' | null>(null);
   useEffect(() => {
     fetchPopularArtists().then(setArtists, (e) => {
-      console.error(e);
+      reportError(e, 'browse.popular_artists');
       setArtists('error');
     });
   }, []);
@@ -100,7 +101,7 @@ function usePager<T>(create: () => Pager<T>, key: string): PagedState<T> {
         setState((s) => ({ items: [...(reset ? [] : s.items), ...next], loading: false, error: false, done: p.done }));
       },
       (e) => {
-        console.error(e);
+        reportError(e, 'browse.page');
         if (pager.current === p) setState((s) => ({ ...s, loading: false, error: true }));
       },
     );

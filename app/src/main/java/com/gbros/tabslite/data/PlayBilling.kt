@@ -17,7 +17,9 @@ import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.acknowledgePurchase
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -153,10 +155,22 @@ class PlayBilling(private val context: Context, private val scope: CoroutineScop
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: MutableList<Purchase>?) {
         when (billingResult.responseCode) {
-            BillingClient.BillingResponseCode.OK -> scope.launch { handlePurchases(purchases.orEmpty()) }
-            BillingClient.BillingResponseCode.USER_CANCELED -> Log.i(TAG, "Pro purchase cancelled")
+            BillingClient.BillingResponseCode.OK -> {
+                UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.SUCCESS)
+                scope.launch { handlePurchases(purchases.orEmpty()) }
+            }
+            BillingClient.BillingResponseCode.USER_CANCELED -> {
+                Log.i(TAG, "Pro purchase cancelled")
+                UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.CANCELLED)
+            }
             else -> {
-                Log.w(TAG, "Pro purchase failed: ${billingResult.responseCode} ${billingResult.debugMessage}")
+                ErrorReports.problem(
+                    TAG,
+                    "Pro purchase failed: ${billingResult.responseCode} ${billingResult.debugMessage}",
+                    "pro.purchase",
+                    ErrorReports.tags("response_code" to billingResult.responseCode),
+                )
+                UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.ERROR)
                 _purchaseFailed.value = true
             }
         }
@@ -201,7 +215,7 @@ class PlayBilling(private val context: Context, private val scope: CoroutineScop
                 )
                 Log.i(TAG, "Pro purchase acknowledged: ${ackResult?.responseCode}")
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't acknowledge the Pro purchase", ex)
+                ErrorReports.unexpected(TAG, "Couldn't acknowledge the Pro purchase", ex, "pro.acknowledge")
             }
         }
 

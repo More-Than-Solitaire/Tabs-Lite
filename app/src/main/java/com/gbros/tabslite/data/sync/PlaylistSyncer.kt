@@ -6,7 +6,10 @@ import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.sync.PlaylistSync.Action
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.UsageMetrics
+import kotlinx.coroutines.CancellationException
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentSnapshot
@@ -81,8 +84,12 @@ class PlaylistSyncer(
                 try {
                     reconcile(collection, snapshot)
                     sharing.republish()
+                    UsageMetrics.playlistSyncFinished(UsageMetrics.Outcome.SUCCESS)
+                } catch (ex: CancellationException) {
+                    throw ex
                 } catch (ex: Exception) {
-                    Log.w(TAG, "Playlist sync failed", ex)
+                    ErrorReports.unexpected(TAG, "Playlist sync failed", ex, "playlist.sync")
+                    UsageMetrics.playlistSyncFinished(if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
                 }
             }
     }

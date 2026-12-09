@@ -1,20 +1,100 @@
 /**
- * Error reporting with Sentry. Off unless VITE_SENTRY_DSN is set at build time, and loaded as a
- * separate chunk so it doesn't slow the first render.
+ * Error reporting, logs and metrics with Sentry. Off unless VITE_SENTRY_DSN is set at build time,
+ * and loaded as a separate chunk so it doesn't slow the first render; errors thrown before it
+ * loads are kept and sent once it has.
+ *
+ * Report unexpected failures with [reportError]; expected ones (offline, a closed popup) are
+ * dropped. Never put search queries, emails or account IDs in messages or tags.
  */
+import { isExpected, routeName } from './model/errors';
+
+type SentrySdk = typeof import('@sentry/browser');
+
 const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
+const enabled = !!dsn && !import.meta.env.DEV;
+
+let sdk: Promise<SentrySdk> | null = null;
+
+function withSentry(use: (Sentry: SentrySdk) => void): void {
+  void sdk?.then(use);
+}
 
 export function initSentry(): void {
-  if (!dsn || import.meta.env.DEV) return;
-  void import('@sentry/browser').then((Sentry) => {
+  if (!enabled) return;
+
+  // errors from before the SDK loads would otherwise be lost
+  const early: unknown[] = [];
+  const onError = (e: ErrorEvent) => early.push(e.error ?? e.message);
+  const onRejection = (e: PromiseRejectionEvent) => early.push(e.reason);
+  addEventListener('error', onError);
+  addEventListener('unhandledrejection', onRejection);
+
+  sdk = import('@sentry/browser').then((Sentry) => {
     Sentry.init({
       dsn,
       release: import.meta.env.VITE_RELEASE || undefined,
       environment: location.hostname === 'localhost' ? 'development' : location.hostname.startsWith('tabslite--') ? 'preview' : 'production',
-      integrations: [Sentry.browserTracingIntegration(), Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] })],
+      // the site works offline: keep reports until there's a connection
+      transport: Sentry.makeBrowserOfflineTransport(Sentry.makeFetchTransport),
+      integrations: [
+        Sentry.browserTracingIntegration({
+          // one transaction name per kind of page, not per tab
+          beforeStartSpan: (options) => ({
+            ...options,
+            name: routeName(options.name),
+            attributes: { ...options.attributes, 'sentry.source': 'route' },
+          }),
+        }),
+        Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] }),
+      ],
       tracesSampleRate: 0.1,
+      beforeSend: (event, hint) => (isExpected(hint.originalException, navigator.onLine) ? null : event),
     });
+    removeEventListener('error', onError);
+    removeEventListener('unhandledrejection', onRejection);
+    for (const error of early.splice(0)) {
+      if (!isExpected(error, navigator.onLine)) Sentry.captureException(error, { mechanism: { type: 'early', handled: false } });
+    }
+    return Sentry;
   });
+}
+
+/**
+ * Log [error] and, unless it's expected, report it as an issue.
+ *
+ * @param what the operation that failed, e.g. `tab.load`, which stays the same whatever the
+ *   error says, so issues can be searched for by it
+ * @param tags extra searchable context, e.g. `tab_id`
+ */
+export function reportError(error: unknown, what: string, tags: Record<string, string> = {}): void {
+  console.error(what, error);
+  if (!enabled || isExpected(error, navigator.onLine)) return;
+  withSentry((Sentry) => Sentry.captureException(error, { tags: { what, ...tags } }));
+}
+
+/** Tags added to every later report, e.g. whether someone is signed in */
+export function setReportTags(tags: Record<string, string>): void {
+  withSentry((Sentry) => Sentry.setTags(tags));
+}
+
+/** How an operation the user started turned out, so failure rates can be compared with attempts */
+export type Outcome = 'success' | 'offline' | 'unavailable' | 'cancelled' | 'error';
+
+/** The outcome for a failure: offline when it's an expected network failure */
+export function failureOutcome(error: unknown): Outcome {
+  return isExpected(error, navigator.onLine) ? 'offline' : 'error';
+}
+
+/** Count one occurrence of [name] (same names as the app's metrics) */
+export function countMetric(name: string, attributes: Record<string, string | number | boolean> = {}): void {
+  if (!enabled) return;
+  withSentry((Sentry) => Sentry.metrics.count(name, 1, { attributes }));
+}
+
+/** Record a value of [name] (same names as the app's metrics) */
+export function recordMetric(name: string, value: number, unit: 'millisecond' | 'second' | undefined, attributes: Record<string, string | number | boolean> = {}): void {
+  if (!enabled) return;
+  withSentry((Sentry) => Sentry.metrics.distribution(name, value, { unit, attributes }));
 }
 
 /**
@@ -24,9 +104,9 @@ export function initSentry(): void {
  * reported.
  */
 export function reportChordFetch(chord: string, instrument: string, tuning: string, error?: unknown): void {
-  if (!dsn || import.meta.env.DEV) return;
-  if (error && (!navigator.onLine || (error as { code?: string }).code === 'unavailable')) return;
-  void import('@sentry/browser').then((Sentry) => {
+  if (!enabled) return;
+  if (error && isExpected(error, navigator.onLine)) return;
+  withSentry((Sentry) => {
     Sentry.withScope((scope) => {
       scope.setTags({ chord, instrument, tuning });
       if (error) {
