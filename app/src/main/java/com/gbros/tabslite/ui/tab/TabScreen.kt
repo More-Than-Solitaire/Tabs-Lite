@@ -2,6 +2,7 @@ package com.gbros.tabslite.ui.tab
 
 import android.annotation.SuppressLint
 import android.content.ContentResolver
+import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -86,6 +87,7 @@ import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.SafeUriHandler
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import io.sentry.Sentry
 import kotlinx.coroutines.isActive
@@ -286,6 +288,7 @@ private fun TabDestination(
             onRate = viewModel::onRate,
             onSignInToRate = onNavigateToAccount,
             onSaveNote = viewModel::onSaveNote,
+            onSendFeedback = viewModel::sendFeedback,
             onNewVersionClick = onNavigateToNewVersion,
             onSuggestFixClick = onNavigateToSuggestFix,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
@@ -343,6 +346,7 @@ fun TabScreen(
     onNewVersionClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSuggestFixClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSaveNote: (text: String) -> Unit = {},
+    onSendFeedback: (message: String, email: String?, screenshot: Bitmap?) -> Unit = { _, _, _ -> },
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
@@ -351,6 +355,7 @@ fun TabScreen(
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
     var showEditChoice by rememberSaveable { mutableStateOf(false) }
+    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     // a file the user picked to import, while they choose whether it's a fix or a new version
     var importUri by rememberSaveable { mutableStateOf<String?>(null) }
     // handle autoscroll
@@ -491,6 +496,7 @@ fun TabScreen(
                 showUseFlats = hasChords,
                 useFlats = state.chords.useFlats,
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
+                onReportProblemClick = { showFeedbackSheet = true },
             )
 
             Text(  // Tab title
@@ -701,6 +707,17 @@ fun TabScreen(
         runningOpacity = state.autoscroll.buttonOpacity,
         revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused),
     )
+
+    if (showFeedbackSheet) {
+        FeedbackSheet(
+            title = stringResource(R.string.feedback_title_tab),
+            onSend = { message, email, screenshot ->
+                showFeedbackSheet = false
+                onSendFeedback(message, email, screenshot)
+            },
+            onDismiss = { showFeedbackSheet = false }
+        )
+    }
 
     // one-time messages to the user (e.g. PDF export result); drawn last so it's on top of the content
     UserMessageSnackbarHost(

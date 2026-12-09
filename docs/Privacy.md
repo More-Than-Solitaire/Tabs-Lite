@@ -50,6 +50,7 @@ Want to learn more about what we do with any information we collect? <a data-cu
 <strong><em>In Short:</em></strong><strong><em> </em></strong><em>We collect personal information that you provide to us.</em> 
 We collect personal information that you voluntarily provide to us when you express an interest in obtaining information about us or our products and Services, when you participate in activities on the Services, or otherwise when you contact us. 
 <strong>Sensitive Information.</strong> We do not process sensitive information. 
+<strong>Feedback.</strong> If you use "Send feedback" in the app's menu or "Report a problem" on a tab, we receive what you write, the email address you enter (optional, so we can reply), and, unless you turn it off, a screenshot of the app screen you were on, which may show whatever was on that screen. The feedback also includes the app version, your device model and operating system version, the ID of the tab you reported, and whether you were signed in and had Tabs Lite Pro (but not which account). It is sent to and stored by Sentry, our diagnostics provider, and is used to fix problems and answer you. 
 All personal information that you provide to us must be true, complete, and accurate, and you must notify us of any changes to such personal information. 
 
 ### Information automatically collected by the app and website
