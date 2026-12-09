@@ -4,6 +4,10 @@
         <item quantity="one">%d version</item>
         <item quantity="other">%d versions</item>
     </plurals>
+    <plurals name="tuner_tuning_count" translation_description="Shown under an instrument in the tuner's list of instruments: how many tunings it has">
+        <item quantity="one">%d tuning</item>
+        <item quantity="other">%d tunings</item>
+    </plurals>
     <plurals name="tuner_a11y_sharp" translation_description="Screen reader announcement on the tuner. %1$s is the note, %2$d the number of cents the note is too high">
         <item quantity="one">%1$s, %2$d cent sharp</item>
         <item quantity="other">%1$s, %2$d cents sharp</item>

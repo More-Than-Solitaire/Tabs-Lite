@@ -65,6 +65,15 @@ object TuningPresets {
     fun byId(id: String?): Tuning? = all.firstOrNull { it.id == id }
 
     /**
+     * The tuning the tuner uses: the saved one (built-in or custom) if the user can use it, or
+     * its [freeFallback]
+     */
+    fun current(savedId: String?, customTunings: List<Tuning>, isPlus: Boolean): Tuning {
+        val saved = byId(savedId) ?: customTunings.firstOrNull { it.id == savedId } ?: GUITAR_STANDARD
+        return if (saved.isAvailable(isPlus)) saved else freeFallback(saved)
+    }
+
+    /**
      * The tuning to use when [selected] needs Pro but the user doesn't have it: the standard
      * tuning for the same instrument, or 6-string guitar standard if the instrument needs Pro
      */

@@ -17,7 +17,9 @@ import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.audio.AudioInput
+import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.tuner.TunerViewModel
+import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
 import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
@@ -339,6 +341,15 @@ class TestApp : TestRule {
         val audioInput = AudioInput(ApplicationProvider.getApplicationContext())
         val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, audioInput))
         return TestTunerScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Open the tuner's tuning picker on [instrument]'s tunings, as from the tuner, or on the list of
+     * instruments if it's null
+     */
+    fun newTuningPicker(instrument: TunerInstrument? = TunerInstrument.Guitar): TestTuningPickerScreen {
+        val viewModel = keep(TuningPickerViewModel(SettingsRepository(dataAccess), account, instrument))
+        return TestTuningPickerScreen(viewModel).also(::open)
     }
 
     /**

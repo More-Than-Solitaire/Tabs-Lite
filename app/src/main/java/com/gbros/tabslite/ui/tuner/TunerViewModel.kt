@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 /**
  * What the tuner screen shows
@@ -52,7 +51,6 @@ data class TunerUiState(
     val trail: List<Float?> = emptyList(),
 
     val tuning: Tuning = TuningPresets.GUITAR_STANDARD,
-    val customTunings: List<Tuning> = emptyList(),
     val mode: TunerMode = Settings().tunerMode,
 
     /**
@@ -92,7 +90,6 @@ class TunerViewModel(
      */
     private data class Config(
         val tuning: Tuning = TuningPresets.GUITAR_STANDARD,
-        val customTunings: List<Tuning> = emptyList(),
         val mode: TunerMode = Settings().tunerMode,
         val a4Hz: Double = Note.DEFAULT_A4_HZ,
         val hapticsEnabled: Boolean = Settings().tunerHaptics,
@@ -114,10 +111,8 @@ class TunerViewModel(
 
     // started eagerly: the tracker follows the settings even while the screen isn't collecting
     private val config: StateFlow<Config> = combine(settings.settings, account.isPlus) { settings, isPlus ->
-        val saved = TuningPresets.byId(settings.tunerTuningId) ?: settings.customTunings.firstOrNull { it.id == settings.tunerTuningId } ?: TuningPresets.GUITAR_STANDARD
         Config(
-            tuning = if (saved.isAvailable(isPlus)) saved else TuningPresets.freeFallback(saved),
-            customTunings = settings.customTunings,
+            tuning = TuningPresets.current(settings.tunerTuningId, settings.customTunings, isPlus),
             mode = settings.tunerMode,
             a4Hz = if (isPlus) settings.tunerA4Hz else Note.DEFAULT_A4_HZ,
             hapticsEnabled = settings.tunerHaptics,
@@ -134,7 +129,6 @@ class TunerViewModel(
             reading = live.reading,
             trail = live.trail,
             tuning = config.tuning,
-            customTunings = config.customTunings,
             mode = config.mode,
             selectedString = live.selectedString,
             tunedStrings = live.tunedStrings,
@@ -236,10 +230,6 @@ class TunerViewModel(
         if (config.value.mode != TunerMode.Manual) setMode(TunerMode.Manual)
     }
 
-    fun selectTuning(tuning: Tuning) {
-        save { setTunerTuningId(tuning.id) }
-    }
-
     /**
      * Play the reference tone for a string, or for the current string/note if [stringIndex] is null
      */
@@ -267,25 +257,6 @@ class TunerViewModel(
 
     fun setHapticsEnabled(enabled: Boolean) {
         save { setTunerHaptics(enabled) }
-    }
-
-    /**
-     * Save a new custom tuning (if its id is blank) or update an existing one, then select it
-     */
-    fun saveCustomTuning(tuning: Tuning) {
-        if (!config.value.isPlus) return
-        val isNew = tuning.id.isBlank()
-        val toSave = if (isNew) tuning.copy(id = CUSTOM_ID_PREFIX + UUID.randomUUID().toString()) else tuning
-        val updated = config.value.customTunings.filter { it.id != toSave.id } + toSave
-        save { setCustomTunings(updated) }
-        selectTuning(toSave)
-        UsageMetrics.tunerCustomTuningSaved(toSave.instrument.name, isNew)
-    }
-
-    fun deleteCustomTuning(tuning: Tuning) {
-        val updated = config.value.customTunings.filter { it.id != tuning.id }
-        save { setCustomTunings(updated) }
-        if (config.value.tuning.id == tuning.id) selectTuning(TuningPresets.forInstrument(tuning.instrument).first())
     }
 
     fun onPermissionResult(granted: Boolean) {
@@ -372,8 +343,6 @@ class TunerViewModel(
     //#endregion
 
     companion object {
-        const val CUSTOM_ID_PREFIX = "custom_"
-
         private const val SMALL_WINDOW = 4096
         private const val LARGE_WINDOW = 8192
         private const val HOP_SIZE = 1024
