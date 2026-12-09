@@ -25,6 +25,16 @@ class ChordTransposeTest {
     }
 
     @Test
+    fun aGermanHIsReadAsB() {
+        assertEquals("B", up("H", 0))
+        assertEquals("Bm7", up("Hm7", 0))
+        assertEquals("Cm7", up("Hm7", 1))
+        assertEquals("G/B", up("G/H", 0))
+        // a written B stays B
+        assertEquals("B", up("B", 0))
+    }
+
+    @Test
     fun transposingWrapsAroundTheOctave() {
         assertEquals("B", up("C", -1))
         assertEquals("C", up("A", 3))

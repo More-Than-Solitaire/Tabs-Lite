@@ -1,3 +1,4 @@
+import { displayChord, type ChordNotation } from '../../model/chord';
 import { allKeys, noteName, type PianoVoicing } from '../../model/pianoChord';
 
 const WHITE_PITCHES = [0, 2, 4, 5, 7, 9, 11];
@@ -8,7 +9,18 @@ const BLACK_W = 14;
 const BLACK_H = 68;
 
 /** An SVG keyboard with the voicing's keys highlighted, like the app's PianoKeyboard. */
-export function PianoKeyboard({ voicing, useFlats, label }: { voicing: PianoVoicing; useFlats: boolean; label: string }) {
+export function PianoKeyboard({
+  voicing,
+  useFlats,
+  notation = 'english',
+  label,
+}: {
+  voicing: PianoVoicing;
+  useFlats: boolean;
+  notation?: ChordNotation;
+  label: string;
+}) {
+  const name = (key: number) => displayChord(noteName(key, useFlats), notation);
   const pressed = new Set(allKeys(voicing));
   const highest = Math.max(...pressed);
   const octaves = Math.max(2, Math.ceil((highest + 1) / 12));
@@ -28,9 +40,7 @@ export function PianoKeyboard({ voicing, useFlats, label }: { voicing: PianoVoic
             class={pressed.has(key) ? 'white pressed' : 'white'}
           />
           {pressed.has(key) && (
-            <text x={1 + i * WHITE_W + WHITE_W / 2} y={WHITE_H + 18} text-anchor="middle" class="note-label">
-              {noteName(key, useFlats)}
-            </text>
+            <NoteLabel x={1 + i * WHITE_W + WHITE_W / 2} name={name(key)} />
           )}
         </g>
       ))}
@@ -43,9 +53,7 @@ export function PianoKeyboard({ voicing, useFlats, label }: { voicing: PianoVoic
           <g key={blackKey}>
             <rect x={x} y={1} width={BLACK_W} height={BLACK_H} class={pressed.has(blackKey) ? 'black pressed' : 'black'} />
             {pressed.has(blackKey) && (
-              <text x={x + BLACK_W / 2} y={WHITE_H + 18} text-anchor="middle" class="note-label">
-                {noteName(blackKey, useFlats)}
-              </text>
+              <NoteLabel x={x + BLACK_W / 2} name={name(blackKey)} />
             )}
           </g>
         );
@@ -59,6 +67,21 @@ export function PianoKeyboard({ voicing, useFlats, label }: { voicing: PianoVoic
         />
       )}
     </svg>
+  );
+}
+
+/** A pressed key's note name under the keyboard, squeezed to a key's width if it's long (Sol#). */
+function NoteLabel({ x, name }: { x: number; name: string }) {
+  return (
+    <text
+      x={x}
+      y={WHITE_H + 18}
+      text-anchor="middle"
+      class="note-label"
+      {...(name.length > 2 ? { textLength: WHITE_W, lengthAdjust: 'spacingAndGlyphs' } : {})}
+    >
+      {name}
+    </text>
   );
 }
 

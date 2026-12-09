@@ -14,6 +14,7 @@ import com.gbros.tabslite.audio.TunerReading
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.TunerMode
 import com.gbros.tabslite.data.tuner.Tuning
@@ -67,6 +68,7 @@ data class TunerUiState(
     val a4Hz: Double = Note.DEFAULT_A4_HZ,
     val hapticsEnabled: Boolean = Settings().tunerHaptics,
     val useFlats: Boolean = Settings().useFlats,
+    val notation: ChordNotation = Settings().chordNotation,
     val isPlus: Boolean = false,
 
     /**
@@ -95,6 +97,7 @@ class TunerViewModel(
         val a4Hz: Double = Note.DEFAULT_A4_HZ,
         val hapticsEnabled: Boolean = Settings().tunerHaptics,
         val useFlats: Boolean = Settings().useFlats,
+        val notation: ChordNotation = Settings().chordNotation,
         val isPlus: Boolean = false,
     )
 
@@ -119,6 +122,7 @@ class TunerViewModel(
             a4Hz = if (isPlus) settings.tunerA4Hz else Note.DEFAULT_A4_HZ,
             hapticsEnabled = settings.tunerHaptics,
             useFlats = settings.useFlats,
+            notation = settings.chordNotation,
             isPlus = isPlus,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Config())
@@ -137,6 +141,7 @@ class TunerViewModel(
             a4Hz = config.a4Hz,
             hapticsEnabled = config.hapticsEnabled,
             useFlats = config.useFlats,
+            notation = config.notation,
             isPlus = config.isPlus,
             microphoneError = live.microphoneError,
         )

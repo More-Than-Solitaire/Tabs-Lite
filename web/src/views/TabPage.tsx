@@ -227,6 +227,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
             chords={parsed.chords}
             choice={chordChoice(prefs, isPlus)}
             useFlats={prefs.useFlats}
+            notation={prefs.chordNotation}
             pinned={prefs.pinChords}
             onPinnedChange={(pinned) => updatePrefs(() => ({ pinChords: pinned }))}
             onChord={setOpenChord}
@@ -315,7 +316,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
       <TabNote tabId={tab.id} />
 
       <div class="tab-content" style={{ fontSize: `${settings.fontSize}px` }}>
-        <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} />
+        <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} notation={prefs.chordNotation} />
       </div>
 
       {/* rate the tab once you've seen all of it */}
@@ -336,6 +337,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
           chordTunings={prefs.chordTunings}
           isPlus={isPlus}
           useFlats={prefs.useFlats}
+          notation={prefs.chordNotation}
           onChoiceChange={(change) => updatePrefs(() => change)}
           onClose={() => setOpenChord(null)}
         />

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.chrynan.chords.model.ChordMarker
 import com.chrynan.chords.model.FretNumber
 import com.chrynan.chords.model.StringNumber
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
@@ -44,6 +45,7 @@ fun PinnedChords(
     instrument: Instrument,
     modifier: Modifier = Modifier,
     pianoChords: List<PianoChordVoicing> = emptyList(),
+    notation: ChordNotation = ChordNotation.English,
     onChordClick: (String) -> Unit = {}
 ) {
     // Calculate top padding: status bar
@@ -67,6 +69,7 @@ fun PinnedChords(
                 pianoChords.forEach { voicing ->
                     PianoChordChip(
                         voicing = voicing,
+                        title = notation.display(voicing.chordId),
                         onClick = { onChordClick(voicing.chordId) }
                     )
                 }
@@ -74,6 +77,7 @@ fun PinnedChords(
                 chords.forEach { chord ->
                     ChordDiagramChip(
                         chord = chord,
+                        title = notation.display(chord.chordId),
                         onClick = { onChordClick(chord.chordId) }
                     )
                 }
@@ -88,6 +92,7 @@ fun PinnedChords(
 @Composable
 private fun PianoChordChip(
     voicing: PianoChordVoicing,
+    title: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
@@ -100,7 +105,7 @@ private fun PianoChordChip(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = voicing.chordId,
+            text = title,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
@@ -123,6 +128,7 @@ private fun PianoChordChip(
 @Composable
 private fun ChordDiagramChip(
     chord: ChordVariation,
+    title: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
@@ -135,7 +141,7 @@ private fun ChordDiagramChip(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = chord.chordId,
+            text = title,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,

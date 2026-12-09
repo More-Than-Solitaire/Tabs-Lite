@@ -24,6 +24,7 @@ import com.chrynan.chords.model.StringNumber
 import com.chrynan.chords.util.maxFret
 import com.chrynan.chords.util.minFret
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
@@ -74,6 +75,7 @@ fun PianoChordPager(
     voicings: List<PianoChordVoicing>,
     useFlats: Boolean,
     modifier: Modifier = Modifier,
+    notation: ChordNotation = ChordNotation.English,
 ) {
     TitledChordPager(title = title, pageCount = voicings.size, modifier = modifier) { page ->
         val voicing = voicings[page]
@@ -89,6 +91,7 @@ fun PianoChordPager(
                 voicing = voicing,
                 showNoteNames = true,
                 useFlats = useFlats,
+                notation = notation,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),

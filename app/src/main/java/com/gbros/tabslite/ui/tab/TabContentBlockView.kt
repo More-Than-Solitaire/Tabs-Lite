@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.ui.theme.AppTheme
 
@@ -57,6 +58,7 @@ fun TabContentBlockView(
     block: TabContentBlock,
     fontSizeSp: Float,
     fontStyle: FontStyle,
+    notation: ChordNotation = ChordNotation.English,
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onChordClick: (chord: String) -> Unit
@@ -66,6 +68,7 @@ fun TabContentBlockView(
             modifier = modifier,
             block = block,
             fontSizeSp = fontSizeSp,
+            notation = notation,
             highlightedChordOffset = highlightedChordOffset,
             onHighlightedChordPositioned = onHighlightedChordPositioned,
             onChordClick = onChordClick
@@ -94,6 +97,7 @@ fun TabContentBlockView(
             ),
             chordFontFamily = selectedChordFontFamily,
             chordFontSizeSp = fontSizeSp,
+            notation = notation,
             softWrap = true,
             highlightedChordOffset = highlightedChordOffset,
             onHighlightedChordPositioned = onHighlightedChordPositioned,
@@ -113,6 +117,7 @@ private fun MonospaceBlockView(
     modifier: Modifier = Modifier,
     block: TabContentBlock,
     fontSizeSp: Float,
+    notation: ChordNotation,
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onChordClick: (chord: String) -> Unit
@@ -165,6 +170,7 @@ private fun MonospaceBlockView(
                     ),
                     chordFontFamily = chordFontFamily,
                     chordFontSizeSp = fittedFontSizeSp,
+                    notation = notation,
                     softWrap = false,
                     highlightedChordOffset = highlightedChordOffset,
                     onHighlightedChordPositioned = onHighlightedChordPositioned,
@@ -185,6 +191,7 @@ private fun ChordAnnotatedText(
     textStyle: TextStyle,
     chordFontFamily: FontFamily?,
     chordFontSizeSp: Float,
+    notation: ChordNotation,
     softWrap: Boolean,
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
@@ -211,7 +218,8 @@ private fun ChordAnnotatedText(
                 val chord = if (annotation.item.startsWith("{il}")) annotation.item.substring(4) else annotation.item
                 val highlighted = annotation.start == highlightedChordOffset
                 ChordButton(
-                    text = chord,
+                    // shown in the chosen notation, but clicks and lookups use the English name
+                    text = notation.display(chord),
                     fontFamily = chordFontFamily,
                     fontSizeSp = chordFontSizeSp,
                     highlighted = highlighted,

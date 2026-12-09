@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enharmonic, normalizeTranspose, transposeChord, transposeContent } from '../src/model/chord';
+import { displayChord, enharmonic, normalizeTranspose, transposeChord, transposeContent } from '../src/model/chord';
 
 describe('transposeChord', () => {
   it('moves the root and keeps the chord quality', () => {
@@ -60,5 +60,63 @@ describe('normalizeTranspose', () => {
     expect(normalizeTranspose(12)).toBe(0);
     expect(normalizeTranspose(-13)).toBe(-1);
     expect(normalizeTranspose(5)).toBe(5);
+  });
+});
+
+describe('reading a German H', () => {
+  it('reads H as B, so it transposes and finds chord shapes', () => {
+    expect(transposeChord('H', 0, false)).toBe('B');
+    expect(transposeChord('Hm7', 1, false)).toBe('Cm7');
+    expect(transposeChord('G/H', 0, false)).toBe('G/B');
+    expect(transposeChord('B', 0, false)).toBe('B');
+  });
+});
+
+// Cases ported from the app's ChordNotationTest.kt
+describe('displayChord', () => {
+  it('shows chords as written in English', () => {
+    for (const chord of ['C', 'Bbm7', 'A#', 'G/B', 'N.C.', '']) expect(displayChord(chord, 'english')).toBe(chord);
+  });
+
+  it('writes B as H in German', () => {
+    expect(displayChord('B', 'german')).toBe('H');
+    expect(displayChord('Bm7', 'german')).toBe('Hm7');
+    expect(displayChord('Bsus4', 'german')).toBe('Hsus4');
+  });
+
+  it('writes the note between A and H as B in German, either way it is spelled', () => {
+    expect(displayChord('Bb', 'german')).toBe('B');
+    expect(displayChord('Bbm', 'german')).toBe('Bm');
+    expect(displayChord('A#7', 'german')).toBe('B7');
+  });
+
+  it('leaves other chords as written in German', () => {
+    for (const chord of ['C', 'C#m', 'Db', 'Eb7', 'F#', 'Ab', 'Am', 'Cb']) expect(displayChord(chord, 'german')).toBe(chord);
+  });
+
+  it('keeps the accidental and the rest of the chord in solfège', () => {
+    expect(displayChord('C', 'solfege')).toBe('Do');
+    expect(displayChord('D', 'solfege')).toBe('Re');
+    expect(displayChord('Em', 'solfege')).toBe('Mim');
+    expect(displayChord('F#m7', 'solfege')).toBe('Fa#m7');
+    expect(displayChord('Gmaj7', 'solfege')).toBe('Solmaj7');
+    expect(displayChord('A', 'solfege')).toBe('La');
+    expect(displayChord('Bb', 'solfege')).toBe('Sib');
+    expect(displayChord('B', 'solfege')).toBe('Si');
+  });
+
+  it('converts both the chord and the bass note of a slash chord', () => {
+    expect(displayChord('G/B', 'german')).toBe('G/H');
+    expect(displayChord('Bb/D', 'german')).toBe('B/D');
+    expect(displayChord('G/B', 'solfege')).toBe('Sol/Si');
+    expect(displayChord('Dm/C', 'solfege')).toBe('Rem/Do');
+  });
+
+  it("leaves things that aren't chords alone", () => {
+    for (const notation of ['english', 'german', 'solfege'] as const) {
+      expect(displayChord('N.C.', notation)).toBe('N.C.');
+      expect(displayChord('x', notation)).toBe('x');
+      expect(displayChord('', notation)).toBe('');
+    }
   });
 });

@@ -76,6 +76,20 @@ export function SettingsPage() {
           <ChordInstrumentPicker choice={chordChoice(prefs, isPlus)} isPlus={isPlus} chordTunings={prefs.chordTunings} onChange={set} />
         </div>
       </fieldset>
+      <fieldset>
+        <legend>Chord names</legend>
+        <p class="hint">How chords and notes are named in tabs, chord diagrams and the tuner.</p>
+        <Choice
+          name="chordNotation"
+          value={prefs.chordNotation}
+          options={[
+            ['english', 'English (C D E F G A B)'],
+            ['german', 'German (C D E F G A H)'],
+            ['solfege', 'Do Re Mi (Do Re Mi Fa Sol La Si)'],
+          ]}
+          onChange={(chordNotation) => set({ chordNotation })}
+        />
+      </fieldset>
       <OfflineSettings />
       <fieldset>
         <legend>Backup</legend>

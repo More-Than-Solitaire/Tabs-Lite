@@ -2,6 +2,7 @@ package com.gbros.tabslite.testing
 
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.ThemeSelection
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
@@ -336,6 +337,8 @@ class TestAdvancedSettingsScreen internal constructor(
      * real screen sends the user to the system settings for that ([TestApp.grantNotificationAccess]).
      */
     fun setSuggestNowPlaying(enabled: Boolean) = viewModel.setSuggestNowPlaying(enabled)
+
+    fun setChordNotation(notation: ChordNotation) = viewModel.setChordNotation(notation)
 }
 
 /**
@@ -473,6 +476,12 @@ class TestTabScreen internal constructor(
      * Check or uncheck "Use flats" in the three-dot menu
      */
     fun setUseFlats(useFlats: Boolean) = viewModel.onUseFlatsToggled(useFlats, UseFlatsToggleLocation.Menu)
+
+    /**
+     * Tap a chord in the tab, which opens its shapes. [chord] is the name the chord button was
+     * given, always in English.
+     */
+    fun tapChord(chord: String) = viewModel.onChordClick(chord)
 
     /**
      * Move the simplify chords slider to [level], from 0 (majors only) to 4 (every chord as written)

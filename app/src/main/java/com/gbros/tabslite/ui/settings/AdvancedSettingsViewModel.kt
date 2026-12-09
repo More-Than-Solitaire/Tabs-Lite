@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.chord.ChordNotation
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -42,6 +43,11 @@ data class AdvancedSettingsUiState(
      * Whether the app has the notification access it needs to see what's playing
      */
     val nowPlayingAccess: Boolean = false,
+
+    /**
+     * How chord and note names are shown
+     */
+    val chordNotation: ChordNotation = Settings().chordNotation,
 )
 
 /**
@@ -59,6 +65,7 @@ class AdvancedSettingsViewModel(
             isPlus = isPlus,
             suggestNowPlaying = settings.suggestNowPlaying && isPlus && nowPlayingAccess,
             nowPlayingAccess = nowPlayingAccess,
+            chordNotation = settings.chordNotation,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState())
 
@@ -80,6 +87,10 @@ class AdvancedSettingsViewModel(
      */
     fun setSuggestNowPlaying(enabled: Boolean) {
         viewModelScope.launch { nowPlaying.setSuggestNowPlaying(enabled) }
+    }
+
+    fun setChordNotation(notation: ChordNotation) {
+        viewModelScope.launch { settings.setChordNotation(notation) }
     }
 
     /**

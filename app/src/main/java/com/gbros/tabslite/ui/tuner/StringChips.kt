@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -46,6 +47,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 fun StringChips(
     strings: List<Int>,
     useFlats: Boolean,
+    notation: ChordNotation = ChordNotation.English,
     activeIndex: Int?,
     tunedStrings: Set<Int>,
     onStringClick: (Int) -> Unit,
@@ -62,11 +64,11 @@ fun StringChips(
         strings.forEachIndexed { index, midi ->
             val isActive = index == activeIndex
             val isTuned = index in tunedStrings
-            val name = Note.name(midi, useFlats)
+            val name = Note.name(midi, useFlats, notation)
             val description = if (isTuned) {
-                stringResource(R.string.tuner_a11y_string_tuned, index + 1, Note.nameWithOctave(midi, useFlats))
+                stringResource(R.string.tuner_a11y_string_tuned, index + 1, Note.nameWithOctave(midi, useFlats, notation))
             } else {
-                stringResource(R.string.tuner_a11y_string, index + 1, Note.nameWithOctave(midi, useFlats))
+                stringResource(R.string.tuner_a11y_string, index + 1, Note.nameWithOctave(midi, useFlats, notation))
             }
             val container = when {
                 isActive -> MaterialTheme.colorScheme.primary

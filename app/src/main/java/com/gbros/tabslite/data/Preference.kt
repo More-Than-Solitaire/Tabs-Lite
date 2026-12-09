@@ -56,6 +56,12 @@ data class Preference(
         const val USE_FLATS: String = "USE_FLATS"
 
         /**
+         * The preference name for the [com.gbros.tabslite.data.chord.ChordNotation] chord and note
+         * names are shown in
+         */
+        const val CHORD_NOTATION: String = "CHORD_NOTATION"
+
+        /**
          * The preference name for the [ThemeSelection] to use
          */
         const val APP_THEME: String = "APP_THEME"

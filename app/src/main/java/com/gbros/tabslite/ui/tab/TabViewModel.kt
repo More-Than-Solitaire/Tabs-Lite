@@ -27,6 +27,7 @@ import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordEvent
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.ChordSequence
@@ -161,6 +162,12 @@ data class TabChordsUiState(
     val useFlats: Boolean = Settings().useFlats,
 
     /**
+     * How chord and note names are shown. Chord names in the state are always English; this only
+     * changes how they're drawn.
+     */
+    val chordNotation: ChordNotation = Settings().chordNotation,
+
+    /**
      * Whether the user has Tabs Lite Pro, which the Pro instruments and tunings need
      */
     val isPlus: Boolean = false,
@@ -198,6 +205,11 @@ data class SimplifyChordsUiState(
     val customize: Boolean = Settings().chordSimplifyCustom,
     val customization: ChordCustomization = Settings().chordCustomization,
     val isPlus: Boolean = false,
+
+    /**
+     * How the example chord names are written
+     */
+    val notation: ChordNotation = Settings().chordNotation,
 ) {
     /**
      * The chords the checkboxes show: the level's chords with the user's changes on top
@@ -411,22 +423,29 @@ class TabViewModel(
      * The tab's content after transposition (of both tablature fret numbers and chords), useFlats
      * and simplifying chords
      */
-    private data class TransposedContent(val text: String, val content: TabContent)
+    private data class TransposedContent(val text: String, val content: TabContent, val notation: ChordNotation)
 
-    private data class ContentOptions(val content: String, val transpose: Int, val useFlats: Boolean, val simplify: ChordProfile?)
+    private data class ContentOptions(
+        val content: String,
+        val transpose: Int,
+        val useFlats: Boolean,
+        val simplify: ChordProfile?,
+        val notation: ChordNotation,
+    )
 
     private val transposed: StateFlow<TransposedContent?> = combine(
         source,
         screen.map { it.unsavedTranspose }.distinctUntilChanged(),
         settings.observe { it.useFlats },
         combine(settings.settings, account.isPlus) { settings, isPlus -> settings.chordProfile(isPlus) }.distinctUntilChanged(),
-    ) { source, unsavedTranspose, useFlats, simplify ->
-        ContentOptions(source?.tab?.content.orEmpty(), source?.savedTranspose ?: unsavedTranspose, useFlats, simplify)
-    }.distinctUntilChanged().map { (content, transpose, useFlats, simplify) ->
+        settings.observe { it.chordNotation },
+    ) { source, unsavedTranspose, useFlats, simplify, notation ->
+        ContentOptions(source?.tab?.content.orEmpty(), source?.savedTranspose ?: unsavedTranspose, useFlats, simplify, notation)
+    }.distinctUntilChanged().map { (content, transpose, useFlats, simplify, notation) ->
         // transposing first, so a simplified chord is spelled like the transposed one
         val transposedText = TabContent.transpose(content, transpose, useFlats)
         val text = if (simplify == null) transposedText else TabContent.simplify(transposedText, simplify)
-        TransposedContent(text, TabContent(text))
+        TransposedContent(text, TabContent(text, notation), notation)
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /**
@@ -481,6 +500,7 @@ class TabViewModel(
             tuning = tuning,
             isPlus = isPlus,
             useFlats = settings.useFlats,
+            chordNotation = settings.chordNotation,
             pinned = settings.pinChords,
             pinnedVariations = pinned.first,
             pinnedPianoChords = pinned.second,
@@ -489,6 +509,7 @@ class TabViewModel(
                 customize = settings.chordSimplifyCustom,
                 customization = settings.chordCustomization,
                 isPlus = isPlus,
+                notation = settings.chordNotation,
             ),
         ) to details
     }
@@ -728,13 +749,14 @@ class TabViewModel(
         val artistName = tab?.artistName.orEmpty()
         val capo = tab?.capo ?: 0
         val content = transposed.value?.text.orEmpty()
+        val notation = transposed.value?.notation ?: ChordNotation.English
         val isPdf = format == TabFileFormat.Pdf
         viewModelScope.launch(ioDispatcher) {
             val message = try {
                 val outputStream = contentResolver.openOutputStream(exportFile) ?: throw IllegalStateException("Couldn't open $exportFile for writing")
                 outputStream.use { out ->
                     if (isPdf) {
-                        writeTabPdf("$songName - $artistName", content, out)
+                        writeTabPdf("$songName - $artistName", content, out, notation)
                     } else {
                         out.write(TabFile.write(format, content, songName, artistName, capo).toByteArray(Charsets.UTF_8))
                         out.flush()

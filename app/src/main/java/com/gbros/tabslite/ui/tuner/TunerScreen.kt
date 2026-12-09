@@ -81,6 +81,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.TunerReading
 import com.gbros.tabslite.appContainer
@@ -211,6 +212,7 @@ fun TunerScreen(
     val a4Hz = state.a4Hz
     val hapticsEnabled = state.hapticsEnabled
     val useFlats = state.useFlats
+    val notation = state.notation
     val isPlus = state.isPlus
     val microphoneError = state.microphoneError
 
@@ -255,7 +257,7 @@ fun TunerScreen(
 
         val trailArea = @Composable { modifier: Modifier ->
             if (permission == MicrophonePermission.Granted && !microphoneError) {
-                TrailWithBubble(reading = reading, trail = trail, useFlats = useFlats, modifier = modifier)
+                TrailWithBubble(reading = reading, trail = trail, useFlats = useFlats, notation = notation, modifier = modifier)
             } else {
                 Box(modifier = modifier, contentAlignment = Alignment.Center) {
                     MicrophoneCard(
@@ -269,11 +271,12 @@ fun TunerScreen(
         }
         val controls = @Composable { modifier: Modifier ->
             Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-                StatusLine(reading = reading, allTuned = tunedStrings.size == tuning.strings.size && mode != TunerMode.Chromatic, useFlats = useFlats)
+                StatusLine(reading = reading, allTuned = tunedStrings.size == tuning.strings.size && mode != TunerMode.Chromatic, useFlats = useFlats, notation = notation)
                 Spacer(Modifier.height(12.dp))
                 StringChips(
                     strings = tuning.strings,
                     useFlats = useFlats,
+                    notation = notation,
                     activeIndex = activeIndex,
                     tunedStrings = tunedStrings,
                     onStringClick = onStringClick,
@@ -323,6 +326,7 @@ fun TunerScreen(
             customTunings = customTunings,
             isPlus = isPlus,
             useFlats = useFlats,
+            notation = notation,
             onSelect = {
                 onSelectTuning(it)
                 showPicker = false
@@ -343,6 +347,7 @@ fun TunerScreen(
             existing = editingTuning,
             initialInstrument = instrument,
             useFlats = useFlats,
+            notation = notation,
             onSave = {
                 onSaveCustomTuning(it)
                 editorInstrument = null
@@ -373,7 +378,7 @@ fun TunerScreen(
 }
 
 @Composable
-private fun TrailWithBubble(reading: TunerReading?, trail: List<Float?>, useFlats: Boolean, modifier: Modifier = Modifier) {
+private fun TrailWithBubble(reading: TunerReading?, trail: List<Float?>, useFlats: Boolean, notation: ChordNotation, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier = modifier) {
         val bubbleSize = if (maxHeight < 260.dp) 88.dp else 112.dp
         val bubbleCenterPx = with(LocalDensity.current) { (bubbleSize / 2 + 8.dp).toPx() }
@@ -388,6 +393,7 @@ private fun TrailWithBubble(reading: TunerReading?, trail: List<Float?>, useFlat
                 NoteBubble(
                     reading = reading,
                     useFlats = useFlats,
+                    notation = notation,
                     diameter = bubbleSize,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -399,7 +405,7 @@ private fun TrailWithBubble(reading: TunerReading?, trail: List<Float?>, useFlat
 }
 
 @Composable
-private fun StatusLine(reading: TunerReading?, allTuned: Boolean, useFlats: Boolean) {
+private fun StatusLine(reading: TunerReading?, allTuned: Boolean, useFlats: Boolean, notation: ChordNotation) {
     val status = when {
         reading == null && allTuned -> stringResource(R.string.tuner_all_strings_tuned)
         reading == null -> stringResource(R.string.tuner_status_listening)
@@ -412,7 +418,7 @@ private fun StatusLine(reading: TunerReading?, allTuned: Boolean, useFlats: Bool
     val hz = reading?.let { stringResource(R.string.tuner_hz, String.format(locale, "%.1f", it.hz)) }
 
     // screen reader announcement, updated at most once a second
-    val currentAnnouncement by rememberUpdatedState(reading?.let { announcement(it, useFlats) } ?: status)
+    val currentAnnouncement by rememberUpdatedState(reading?.let { announcement(it, useFlats, notation) } ?: status)
     var announcement by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         while (true) {
@@ -440,8 +446,8 @@ private fun StatusLine(reading: TunerReading?, allTuned: Boolean, useFlats: Bool
 }
 
 @Composable
-private fun announcement(reading: TunerReading, useFlats: Boolean): String {
-    val note = Note.nameWithOctave(reading.targetMidi, useFlats)
+private fun announcement(reading: TunerReading, useFlats: Boolean, notation: ChordNotation): String {
+    val note = Note.nameWithOctave(reading.targetMidi, useFlats, notation)
     val cents = reading.cents.roundToInt()
     return when {
         reading.inTune || cents == 0 -> stringResource(R.string.tuner_a11y_in_tune, note)

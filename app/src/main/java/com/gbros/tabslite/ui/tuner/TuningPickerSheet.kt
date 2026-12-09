@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.Tuning
@@ -55,7 +56,7 @@ fun tuningName(tuning: Tuning): String = tuning.customName ?: stringResource(tun
 /**
  * The tuning's notes, e.g. "E A D G B E"
  */
-fun tuningNotes(tuning: Tuning, useFlats: Boolean): String = tuning.strings.joinToString(" ") { Note.name(it, useFlats) }
+fun tuningNotes(tuning: Tuning, useFlats: Boolean, notation: ChordNotation = ChordNotation.English): String = tuning.strings.joinToString(" ") { Note.name(it, useFlats, notation) }
 
 /**
  * Bottom sheet for picking an instrument and tuning. Pro-only options are shown with a lock and
@@ -68,6 +69,7 @@ fun TuningPickerSheet(
     customTunings: List<Tuning>,
     isPlus: Boolean,
     useFlats: Boolean,
+    notation: ChordNotation = ChordNotation.English,
     onSelect: (Tuning) -> Unit,
     onCreateCustom: (TunerInstrument) -> Unit,
     onEditCustom: (Tuning) -> Unit,
@@ -113,6 +115,7 @@ fun TuningPickerSheet(
                         isSelected = tuning.id == selected.id,
                         isLocked = !tuning.isAvailable(isPlus),
                         useFlats = useFlats,
+                        notation = notation,
                         onClick = { if (tuning.isAvailable(isPlus)) onSelect(tuning) else onNavigateToAccount() }
                     )
                 }
@@ -131,6 +134,7 @@ fun TuningPickerSheet(
                         isSelected = tuning.id == selected.id,
                         isLocked = !isPlus,
                         useFlats = useFlats,
+                        notation = notation,
                         onClick = { if (isPlus) onSelect(tuning) else onNavigateToAccount() },
                         trailing = {
                             Row {
@@ -176,13 +180,14 @@ private fun TuningRow(
     isSelected: Boolean,
     isLocked: Boolean,
     useFlats: Boolean,
+    notation: ChordNotation = ChordNotation.English,
     onClick: () -> Unit,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         headlineContent = { Text(tuningName(tuning)) },
-        supportingContent = { Text(tuningNotes(tuning, useFlats)) },
+        supportingContent = { Text(tuningNotes(tuning, useFlats, notation)) },
         leadingContent = {
             when {
                 isSelected -> Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)

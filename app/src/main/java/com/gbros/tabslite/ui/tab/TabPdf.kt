@@ -5,6 +5,7 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.tab.TabContent
 import java.io.OutputStream
 
@@ -13,11 +14,12 @@ import java.io.OutputStream
  * chord drawn above the character it belongs to.
  *
  * @param transposedContent the tab's content (with `{ch:...}` chord tags), already transposed
+ * @param notation how chord names are written
  */
-fun writeTabPdf(title: String, transposedContent: String, out: OutputStream) {
+fun writeTabPdf(title: String, transposedContent: String, out: OutputStream, notation: ChordNotation = ChordNotation.English) {
     val doc = PdfDocument()
     try {
-        drawTab(doc, title, transposedContent)
+        drawTab(doc, title, transposedContent, notation)
         doc.writeTo(out)
         out.flush()
     } finally {
@@ -25,7 +27,7 @@ fun writeTabPdf(title: String, transposedContent: String, out: OutputStream) {
     }
 }
 
-private fun drawTab(doc: PdfDocument, title: String, transposedContent: String) {
+private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, notation: ChordNotation) {
     val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create() // A4 page size
 
     // Margins
@@ -70,7 +72,7 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String) 
     // Each block is a separate line (or group of lines) with its surrounding line breaks trimmed, so join them with newlines,
     // keeping the blank line before a block that starts a new paragraph
     val annotatedContent: AnnotatedString = buildAnnotatedString {
-        TabContent(transposedContent).contentBlocks.forEachIndexed { index, block ->
+        TabContent(transposedContent, notation).contentBlocks.forEachIndexed { index, block ->
             if (index > 0) append(if (block.spaceBefore) "\n\n" else "\n")
             append(block.content)
         }
@@ -122,6 +124,7 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String) 
             if (isInline) {
                 chordText = chordText.substring(4)
             }
+            chordText = notation.display(chordText)
 
             // Draw the chord text above the current position
             if (!isInline) {

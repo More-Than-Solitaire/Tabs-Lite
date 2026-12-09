@@ -2,6 +2,7 @@
  * Notes, instruments and tunings for the tuner. Port of the app's `data/tuner/Note.kt`,
  * `Tuning.kt` and `TuningPresets.kt`; keep both in step. MIDI note 69 is A4, middle C (C4) is 60.
  */
+import { displayChord, type ChordNotation } from './chord';
 import { noteName } from './pianoChord';
 
 export const A4_MIDI = 69;
@@ -32,9 +33,9 @@ export function octave(midi: number): number {
   return Math.floor(midi / 12) - 1;
 }
 
-/** The note name with octave, e.g. "E2". */
-export function nameWithOctave(midi: number, useFlats: boolean): string {
-  return noteName(midi, useFlats) + octave(midi);
+/** The note name with octave, e.g. "E2" (or "Mi2" in solfège), like the app's `Note.nameWithOctave`. */
+export function nameWithOctave(midi: number, useFlats: boolean, notation: ChordNotation = 'english'): string {
+  return displayChord(noteName(midi, useFlats), notation) + octave(midi);
 }
 
 export type TunerInstrument =
