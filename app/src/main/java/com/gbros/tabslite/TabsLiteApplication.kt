@@ -1,6 +1,7 @@
 package com.gbros.tabslite
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.SentryScreens
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -25,9 +26,12 @@ class TabsLiteApplication: Application() {
      */
     private fun initSentry() {
         SentryAndroid.init(this) { options ->
-            // enough to see slow screens and startup; errors and metrics aren't sampled
-            options.tracesSampleRate = 0.2
+            // enough to see slow screens and startup; errors and metrics aren't sampled. Debug
+            // builds keep every trace, so performance work on a phone shows up right away.
+            val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+            options.tracesSampleRate = if (debuggable) 1.0 else 0.2
             options.isEnableTimeToFullDisplayTracing = true
+            options.setBeforeSendTransaction { transaction, _ -> SentryScreens.scrubNavigation(transaction) }
 
             // warnings and errors logged with android.util.Log, as searchable Sentry logs
             options.logs.isEnabled = true
