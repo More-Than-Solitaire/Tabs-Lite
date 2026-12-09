@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { reportError } from '../sentry';
 import { artistUrl, fetchSong, fetchSongVersions, type Song } from '../data/songs';
 import type { Tab } from '../data/tabs';
 import { ratingSummary } from '../model/rating';
@@ -22,7 +23,7 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
         setState(versions.length === 0 && !song ? { kind: 'notFound' } : { kind: 'loaded', song, versions });
       },
       (e) => {
-        console.error(e);
+        reportError(e, 'song.versions', { song_id: songId });
         if (!cancelled) setState({ kind: 'error' });
       },
     );

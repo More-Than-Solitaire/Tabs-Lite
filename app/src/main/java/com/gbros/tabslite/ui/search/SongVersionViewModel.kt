@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 
 import kotlinx.coroutines.CancellationException
@@ -93,7 +94,7 @@ class SongVersionViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.e(TAG, "Error fetching all tabs for song $songId", ex)
+                ErrorReports.unexpected(TAG, "Error fetching all tabs for song $songId", ex, "song.versions")
             }
         }
 

@@ -1,4 +1,5 @@
 import preact from '@preact/preset-vite';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
@@ -30,6 +31,25 @@ function serviceWorker(): Plugin {
   };
 }
 
+/**
+ * Source maps go to Sentry, so its stack traces show the TypeScript, and are deleted before
+ * deploying. Only when SENTRY_AUTH_TOKEN is set (CI on master); other builds have no source maps.
+ */
+const uploadSourceMaps = !!process.env.SENTRY_AUTH_TOKEN;
+
 export default defineConfig({
-  plugins: [preact(), serviceWorker()],
+  build: { sourcemap: uploadSourceMaps ? 'hidden' : false },
+  plugins: [
+    preact(),
+    serviceWorker(),
+    uploadSourceMaps &&
+      sentryVitePlugin({
+        org: 'more-than-solitaire',
+        project: process.env.SENTRY_PROJECT || 'tabslite-web',
+        authToken: process.env.SENTRY_AUTH_TOKEN,
+        release: { name: process.env.VITE_RELEASE || undefined },
+        sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map'] },
+        telemetry: false,
+      }),
+  ],
 });

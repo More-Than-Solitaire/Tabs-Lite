@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { reportError } from '../sentry';
 import { scrollToAnchor } from '../router';
 
 /** Static pages carried over from the old GitHub Pages site (`docs/`). */
@@ -26,7 +27,7 @@ export function ContentPage({ page }: { page: ContentPageId }) {
     Promise.all([load(), import('marked')]).then(
       ([content, { marked }]) => setHtml(marked.parse(content.default, { async: false })),
       (e) => {
-        console.error(e);
+        reportError(e, 'content.load');
         setHtml('error');
       },
     );

@@ -1,8 +1,6 @@
 package com.gbros.tabslite.utilities
 
-import android.util.Log
 import com.gbros.tabslite.data.chord.ChordTuning
-import com.google.firebase.firestore.FirebaseFirestoreException
 import io.sentry.Sentry
 import io.sentry.SentryLevel
 
@@ -12,8 +10,6 @@ import io.sentry.SentryLevel
  * issue per instrument and tuning, so an issue's `chord` tag lists the chords it's missing.
  */
 object ChordFetchReports {
-    private const val TAG = "ChordFetchReports"
-
     /**
      * The server has no shapes for [chord] in [tuning]
      */
@@ -32,7 +28,7 @@ object ChordFetchReports {
      * The query for [chords] in [tuning] failed. Not reported when the device is offline.
      */
     fun queryFailed(chords: List<String>, tuning: ChordTuning, ex: Exception) {
-        if (ex is FirebaseFirestoreException && ex.code == FirebaseFirestoreException.Code.UNAVAILABLE) return
+        if (ErrorReports.isExpected(ex)) return
         capture {
             Sentry.captureException(ex) { scope ->
                 scope.setTag("instrument", instrument(tuning))
@@ -57,11 +53,5 @@ object ChordFetchReports {
 
     private fun instrument(tuning: ChordTuning): String = tuning.instrument.firestoreId ?: tuning.instrument.name
 
-    private inline fun capture(report: () -> Unit) {
-        try {
-            report()
-        } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't report to Sentry: ${ex.message}", ex)
-        }
-    }
+    private inline fun capture(report: () -> Unit) = ErrorReports.capture(report)
 }

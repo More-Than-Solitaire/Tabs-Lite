@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { reportError } from '../sentry';
 import { doc, getDoc } from 'firebase/firestore/lite';
 import { db } from '../firebase';
 import { copySharedPlaylist, parseSharedPlaylist, type SharedPlaylist } from '../model/sharedPlaylist';
@@ -30,8 +31,10 @@ export function SharedPlaylistPage({ shareId }: { shareId: string }) {
         document.title = `${playlist.title || 'Shared playlist'} · Tabs Lite`;
       },
       (e) => {
-        console.error(e);
-        if (!cancelled) setState({ kind: (e as { code?: string }).code === 'permission-denied' ? 'missing' : 'error' });
+        // permission-denied: the share was removed, or this account doesn't have Pro
+        const missing = (e as { code?: string }).code === 'permission-denied';
+        if (!missing) reportError(e, 'shared_playlist.load');
+        if (!cancelled) setState({ kind: missing ? 'missing' : 'error' });
       },
     );
     return () => {

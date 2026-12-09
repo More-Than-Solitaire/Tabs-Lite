@@ -12,8 +12,10 @@ import com.gbros.tabslite.data.sync.PlaylistSharing
 import com.gbros.tabslite.data.sync.PlaylistSyncer
 import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.data.tab.TabWithTranspose
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
+import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -95,7 +97,7 @@ class PlaylistRepository(
         } catch (ex: TabsBackend.NoInternetException) {
             Log.i(TAG, "Initial top tabs fetch failed due to no internet connection.", ex)
         } catch (ex: Exception) {
-            Log.e(TAG, "Unexpected exception during initial top tabs fetch: ${ex.message}", ex)
+            ErrorReports.unexpected(TAG, "Unexpected exception during initial top tabs fetch: ${ex.message}", ex, "playlist.top_tabs")
         }
     }
 
@@ -243,7 +245,7 @@ class PlaylistRepository(
             Log.w(TAG, "Empty tabs not found: ${ex.message}")
             unavailable = batch.toSet()
         } catch (ex: Exception) {
-            Log.e(TAG, "Exception during empty tab fetch: ${ex.message}", ex)
+            ErrorReports.unexpected(TAG, "Exception during empty tab fetch: ${ex.message}", ex, "playlist.download_tabs")
             failed = batch.toSet()
         } finally {
             downloads.update { state ->
@@ -457,11 +459,13 @@ class PlaylistRepository(
                 // pause at 100% for a moment before the progress goes away
                 _importStatus.value = ImportStatus.Running(1f)
                 delay(700)
+                UsageMetrics.playlistImportFinished(UsageMetrics.Outcome.SUCCESS)
                 ImportStatus.Finished(result)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.e(TAG, "Unexpected error during playlist import: ${ex.message}", ex)
+                ErrorReports.unexpected(TAG, "Unexpected error during playlist import: ${ex.message}", ex, "playlist.import")
+                UsageMetrics.playlistImportFinished(UsageMetrics.Outcome.ERROR)
                 ImportStatus.Failed
             }
         }
@@ -500,7 +504,8 @@ class PlaylistRepository(
                 throw ex
             } catch (ex: Exception) {
                 failedPlaylists++
-                Log.e(TAG, "Import of playlist ${playlist.title} (id: ${playlist.playlistId}) failed: ${ex.message}", ex)
+                // not the title: the user wrote it
+                ErrorReports.unexpected(TAG, "Import of playlist ${playlist.playlistId} failed: ${ex.message}", ex, "playlist.import")
             }
         }
 

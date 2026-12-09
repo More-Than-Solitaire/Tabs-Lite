@@ -86,6 +86,7 @@ import com.gbros.tabslite.utilities.SafeUriHandler
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
+import io.sentry.Sentry
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -222,6 +223,12 @@ private fun TabDestination(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // a tab link that opened the app is fully shown once its content loads
+    val tabShown = state.loadingState is LoadingState.Success
+    LaunchedEffect(tabShown) {
+        if (tabShown) Sentry.reportFullyDisplayed()
+    }
 
     // stop autoscrolling when the user leaves the app or this screen
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onScreenHidden() }

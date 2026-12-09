@@ -45,6 +45,7 @@ import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -646,39 +647,46 @@ class TabViewModel(
     private fun load(forceReload: Boolean = false) {
         screen.update { it.copy(loadingState = LoadingState.Loading) }
         viewModelScope.launch(ioDispatcher) {
+            val started = System.nanoTime()
+            var outcome = UsageMetrics.Outcome.ERROR
             val loadingState = try {
                 val id = resolveTabId()
                 if (id == null) {
-                    Log.e(TAG, "Couldn't get the tab for tab $tabId / playlist entry $entryId")
+                    ErrorReports.problem(TAG, "Couldn't get the tab for tab $tabId / playlist entry $entryId", "tab.load.no_id")
                     if (entryId != null) LoadingState.Error(R.string.message_tab_load_from_playlist_unexpected_error) else LoadingState.Error(R.string.message_tab_load_unexpected_error, "tabId and entryId both null")
                 } else {
                     val tab = tabs.load(id, forceDownload = forceReload)
                     refreshVersions(tab, force = forceReload)
+                    outcome = UsageMetrics.Outcome.SUCCESS
                     LoadingState.Success
                 }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: TabsBackend.NoInternetException) {
                 Log.i(TAG, "No internet while fetching tab $tabId / playlist entry $entryId", ex)
+                outcome = UsageMetrics.Outcome.OFFLINE
                 LoadingState.Error(R.string.message_tab_load_no_internet)
             } catch (ex: TabsBackend.UnavailableForLegalReasonsException) {
                 Log.i(TAG, "Tab $tabId / playlist entry $entryId unavailable for legal reasons.")
+                outcome = UsageMetrics.Outcome.UNAVAILABLE
                 LoadingState.Error(R.string.message_tab_unavailable_for_legal_reasons)
             } catch (ex: NotFoundException) {
                 if (resolvedTabId?.startsWith(UG_TAB_ID_PREFIX) == true) {
                     // Ultimate Guitar search still lists tabs that were taken down (usually at the copyright
                     // holder's request), but their content was never stored in Firestore, so this is expected
                     Log.i(TAG, "Tab $resolvedTabId / playlist entry $entryId not found; probably taken down.")
+                    outcome = UsageMetrics.Outcome.UNAVAILABLE
                     LoadingState.Error(R.string.message_tab_unavailable_for_legal_reasons)
                 } else {
                     // this shouldn't happen. Tabs Lite's own tabs are only ever opened from IDs the app got from Firestore.
-                    Log.e(TAG, "Tab $resolvedTabId / playlist entry $entryId not found.", ex)
+                    ErrorReports.unexpected(TAG, "Tab $resolvedTabId / playlist entry $entryId not found.", ex, "tab.load.not_found", ErrorReports.tags("tab_id" to resolvedTabId))
                     if (entryId != null) LoadingState.Error(R.string.message_tab_playlist_entry_not_found) else LoadingState.Error(R.string.message_tab_not_found)
                 }
             } catch (ex: Exception) {
-                Log.e(TAG, "Unexpected error loading tab $tabId / playlist entry $entryId: ${ex.message}", ex)
+                ErrorReports.unexpected(TAG, "Unexpected error loading tab $tabId / playlist entry $entryId: ${ex.message}", ex, "tab.load", ErrorReports.tags("tab_id" to (resolvedTabId ?: tabId)))
                 LoadingState.Error(R.string.message_tab_load_unexpected_error, ex.message.toString())
             }
+            UsageMetrics.tabLoaded(outcome, (System.nanoTime() - started) / 1_000_000.0)
             screen.update { it.copy(loadingState = loadingState) }
         }
     }
@@ -762,11 +770,13 @@ class TabViewModel(
                         out.flush()
                     }
                 }
+                UsageMetrics.exportFinished("tab", format.name.lowercase(), UsageMetrics.Outcome.SUCCESS)
                 UserMessage(if (isPdf) R.string.message_pdf_export_success else R.string.message_export_success)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.e(TAG, "Unexpected error during $format export", ex)
+                ErrorReports.unexpected(TAG, "Unexpected error during $format export", ex, "tab.export", ErrorReports.tags("format" to format))
+                UsageMetrics.exportFinished("tab", format.name.lowercase(), UsageMetrics.Outcome.ERROR)
                 // don't leave an empty or partial file behind
                 try {
                     DocumentsContract.deleteDocument(contentResolver, exportFile)
@@ -1183,7 +1193,7 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.e(TAG, "Couldn't load saved tab settings: ${ex.message}", ex)
+                ErrorReports.unexpected(TAG, "Couldn't load saved tab settings: ${ex.message}", ex, "tab.settings")
             }
         }
 

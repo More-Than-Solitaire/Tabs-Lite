@@ -21,6 +21,7 @@ import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.media.MediaSessionNowPlayingSource
 import com.gbros.tabslite.utilities.BackendConnection
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.CompletableDeferred
@@ -113,7 +114,7 @@ class AppContainer(private val context: Context) {
                 Log.i(TAG, "Storage is full: copied $rows saved rows into memory")
             } catch (ex: Exception) {
                 // the lists start empty instead
-                Log.e(TAG, "Couldn't copy the saved database into memory: ${ex.message}", ex)
+                ErrorReports.unexpected(TAG, "Couldn't copy the saved database into memory: ${ex.message}", ex, "storage.copy_saved_data")
             }
             savedDataCopied.complete(Unit)
             // after the copy, so Popular's refresh and the default rows don't clash with it
@@ -132,7 +133,7 @@ class AppContainer(private val context: Context) {
             try {
                 DefaultData.insert(dataAccess)
             } catch (ex: SQLiteException) {
-                Log.e(TAG, "Couldn't insert the default playlists: ${ex.message}", ex)
+                ErrorReports.unexpected(TAG, "Couldn't insert the default playlists: ${ex.message}", ex, "data.default_playlists")
             }
         }
     }

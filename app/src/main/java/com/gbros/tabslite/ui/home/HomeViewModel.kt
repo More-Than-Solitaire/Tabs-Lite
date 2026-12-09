@@ -21,6 +21,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongSelection
@@ -302,11 +303,13 @@ class HomeViewModel(
                 }
                 progress.update { it.copy(importProgress = 1f) }
                 delay(700)
+                UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.SUCCESS)
                 UserMessage(R.string.message_playlist_export_success)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.e(TAG, "Unexpected error during playlist export: ${ex.message}", ex)
+                ErrorReports.unexpected(TAG, "Unexpected error during playlist export: ${ex.message}", ex, "playlist.export")
+                UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.ERROR)
                 UserMessage(R.string.message_playlist_import_export_unexpected_error, isError = true)
             }
             progress.value = Progress(userMessage = message)
@@ -326,7 +329,7 @@ class HomeViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.e(TAG, "Unexpected error during playlist import: ${ex.message}", ex)
+                ErrorReports.unexpected(TAG, "Unexpected error during playlist import: ${ex.message}", ex, "playlist.import")
                 UserMessage(R.string.message_playlist_import_export_unexpected_error, isError = true)
             }
             // from here, the import's progress and outcome come from the repository

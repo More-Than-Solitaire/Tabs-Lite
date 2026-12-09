@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
 import { searchSongs, type Song } from '../data/songs';
 import { navigate } from '../router';
@@ -28,7 +29,7 @@ export function CreateStartPage({ query }: { query: string }) {
     searchSongs(query).then(
       (songs) => !cancelled && setState({ kind: 'loaded', songs }),
       (e) => {
-        console.error(e);
+        reportError(e, 'create.search');
         if (!cancelled) setState({ kind: 'error' });
       },
     );

@@ -282,7 +282,7 @@ object BackendConnection : TabsBackend {
             return@withContext null
         } catch (ex: UnknownHostException) {
             // no internet access
-            throw NoInternetException("No internet access to fetch search suggestions for query $q", ex)
+            throw NoInternetException("No internet access to fetch search suggestions", ex)
         } catch (ex: Exception) {
             UsageMetrics.searchSuggestionsRequested(q.length, UsageMetrics.SearchOutcome.ERROR)
             val message = "SearchSuggest ${ex.javaClass.canonicalName} while finding search suggestions. Probably no internet; no search suggestions added"
@@ -312,8 +312,8 @@ object BackendConnection : TabsBackend {
         } catch (ex: NoInternetException) {
             throw ex  // pass through NoInternetExceptions
         } catch (ex: Exception) {
-            Log.e(TAG, "Unexpected exception reading search results for page $page of query '$title': ${ex.message}", ex)
-            throw SearchException("Couldn't fetch search results for page $page of query '$title': ${ex.message}", ex)
+            Log.w(TAG, "Unexpected exception reading search results for page $page", ex)
+            throw SearchException("Couldn't fetch search results for page $page", ex)
         }
 
         var result: SearchRequestType
@@ -322,7 +322,7 @@ object BackendConnection : TabsBackend {
         try {
             val searchResultTypeToken = object : TypeToken<SearchRequestType>() {}.type
             result = gson.fromJson(jsonReader, searchResultTypeToken)
-            Log.v(TAG, "Search for $title page $page success.")
+            Log.v(TAG, "Search page $page success.")
         } catch (syntaxException: JsonSyntaxException) {
             // usually this block happens when the end of the exact query is reached and a 'did you mean' suggestion is available
             try {
@@ -332,8 +332,8 @@ object BackendConnection : TabsBackend {
                 result = SearchRequestType(suggestedSearch)
             } catch (_: IllegalStateException) {
                 inputStream.close()
-                val message = "Search illegal state exception!  Check SearchRequestType for consistency with data.  Query: $title, page $page"
-                Log.e(TAG, message, syntaxException)
+                val message = "Search illegal state exception!  Check SearchRequestType for consistency with data.  Page $page"
+                Log.w(TAG, message, syntaxException)
                 throw SearchException(message, syntaxException)
             }
         } finally {
@@ -489,11 +489,11 @@ object BackendConnection : TabsBackend {
                     if (tab?.content?.isBlank() == false) {
                         tab
                     } else {
-                        Log.e(TAG, "Fetched tab ${document.id} for song $songId couldn't be parsed, or has blank content. Skipping.")
+                        Log.w(TAG, "Fetched tab ${document.id} for song $songId couldn't be parsed, or has blank content. Skipping.")
                         null
                     }
                 } catch (ex: Exception) {
-                    Log.e(TAG, "Error processing a tab document (${document.id}) for songId $songId", ex)
+                    ErrorReports.unexpected(TAG, "Error processing a tab document (${document.id}) for songId $songId", ex, "tab.parse", mapOf("tab_id" to document.id))
                     null // Continue processing other tabs
                 }
             }
@@ -519,7 +519,7 @@ object BackendConnection : TabsBackend {
         try {
             val querySnapshot = query.get().await()
             if (querySnapshot.isEmpty) {
-                Log.d(TAG, "No tabs found for song: $songName")
+                Log.d(TAG, "No tabs found for that song name")
                 return@withContext emptyList() // No tabs found, so we're done.
             }
 
@@ -530,11 +530,11 @@ object BackendConnection : TabsBackend {
                     if (tab?.content?.isBlank() == false) {
                         tab
                     } else {
-                        Log.e(TAG, "Fetched tab ${document.id} for song $songName couldn't be parsed, or has blank content. Skipping.")
+                        Log.w(TAG, "Fetched tab ${document.id} couldn't be parsed, or has blank content. Skipping.")
                         null
                     }
                 } catch (ex: Exception) {
-                    Log.e(TAG, "Error processing a tab document (${document.id}) for songId $songName", ex)
+                    ErrorReports.unexpected(TAG, "Error processing a tab document (${document.id})", ex, "tab.parse", mapOf("tab_id" to document.id))
                     null // Continue processing other tabs
                 }
             }
@@ -542,7 +542,7 @@ object BackendConnection : TabsBackend {
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            throw TabFetchException("Error fetching tabs for songName $songName from Firestore.", ex)
+            throw TabFetchException("Error fetching tabs by song name from Firestore.", ex)
         }
     }
 

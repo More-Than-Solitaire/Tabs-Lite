@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
 import { createArtist, createSong, fetchArtistId } from '../data/create';
 import { SONG_GENRES } from '../model/newTab';
@@ -46,7 +47,7 @@ export function CreateSongPage({ initialName }: { initialName: string }) {
       const id = await fetchArtistId(name);
       setArtist(id ? { kind: 'found', id } : { kind: 'notFound' });
     } catch (e) {
-      console.error(e);
+      reportError(e, 'create_song.find_artist');
       setArtist({ kind: 'error', message: (e as Error)?.message ?? String(e) });
     }
   };
@@ -58,7 +59,7 @@ export function CreateSongPage({ initialName }: { initialName: string }) {
     try {
       setArtist({ kind: 'found', id: await createArtist(name) });
     } catch (e) {
-      console.error(e);
+      reportError(e, 'create_song.create_artist');
       setArtist({ kind: 'error', message: `Couldn’t create that new artist: ${(e as Error)?.message ?? e}` });
     }
   };
@@ -72,7 +73,7 @@ export function CreateSongPage({ initialName }: { initialName: string }) {
       const songId = await createSong(songName.trim(), artist.id, artistName.trim(), genre);
       navigate(createTabUrl(songId), true);
     } catch (e) {
-      console.error(e);
+      reportError(e, 'create_song.submit');
       setState({ kind: 'error', message: (e as Error)?.message ?? String(e) });
     }
   };

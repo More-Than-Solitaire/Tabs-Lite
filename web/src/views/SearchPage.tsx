@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { reportError } from '../sentry';
 import { searchSongs, type Song } from '../data/songs';
 import { createSongUrl } from './CreateSongPage';
 import { SearchBox } from './components/SearchBox';
@@ -20,7 +21,7 @@ export function SearchPage({ query }: { query: string }) {
     searchSongs(query).then(
       (songs) => !cancelled && setState({ kind: 'loaded', songs }),
       (e) => {
-        console.error(e);
+        reportError(e, 'search.load');
         if (!cancelled) setState({ kind: 'error' });
       },
     );

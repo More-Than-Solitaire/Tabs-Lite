@@ -32,6 +32,7 @@ import com.gbros.tabslite.data.tab.editor.TabMarkup
 import com.gbros.tabslite.data.tab.editor.EditorSection
 import com.gbros.tabslite.data.tab.editor.StaffCursor
 import com.gbros.tabslite.data.tab.editor.TabStaff
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.data.tab.TabContent
 import kotlinx.coroutines.CancellationException
@@ -555,7 +556,7 @@ class CreateTabViewModel(
             else -> null
         }
         if (problem != null) {
-            Log.e(TAG, "Missing or invalid data in CreateTabViewModel.submitTab() ($problem); the app shouldn't have let the user click Submit")
+            ErrorReports.problem(TAG, "Missing or invalid data in CreateTabViewModel.submitTab() ($problem); the app shouldn't have let the user click Submit", "create_tab.invalid_submit")
             form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_tab_creation_failed_missing_arguments)) }
             return
         }
@@ -583,7 +584,7 @@ class CreateTabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.e(TAG, "Error submitting tab", ex)
+                ErrorReports.unexpected(TAG, "Error submitting tab", ex, "create_tab.submit")
                 form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_tab_creation_failed, errorDetails = ex.message ?: "")) }
             }
         }
@@ -608,7 +609,7 @@ class CreateTabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.e(TAG, "Error submitting a fix to tab $tabId", ex)
+                ErrorReports.unexpected(TAG, "Error submitting a fix to tab $tabId", ex, "create_tab.submit_fix", ErrorReports.tags("tab_id" to tabId))
                 form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_fix_failed, errorDetails = ex.message ?: "")) }
             }
         }
@@ -673,7 +674,7 @@ class CreateTabViewModel(
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
-                    Log.e(TAG, "Error loading tab $editTabId to fix", ex)
+                    ErrorReports.unexpected(TAG, "Error loading tab $editTabId to fix", ex, "create_tab.load_fix", ErrorReports.tags("tab_id" to editTabId))
                     form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_prefilling_tab_failed, errorDetails = ex.message ?: "Unknown error")) }
                 }
             } else if (startingContentTabId != null) {
@@ -686,7 +687,7 @@ class CreateTabViewModel(
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
-                    Log.e(TAG, "Error prefilling tab content", ex)
+                    ErrorReports.unexpected(TAG, "Error prefilling tab content", ex, "create_tab.prefill")
                     form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_prefilling_tab_failed, errorDetails = ex.message ?: "Unknown error")) }
                 }
             }
@@ -702,7 +703,7 @@ class CreateTabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.e(TAG, "Error fetching song details for tab creation", ex)
+                ErrorReports.unexpected(TAG, "Error fetching song details for tab creation", ex, "create_tab.song_details")
                 null
             }
             if (songDetails == null) {

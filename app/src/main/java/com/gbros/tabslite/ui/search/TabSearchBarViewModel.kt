@@ -120,7 +120,7 @@ class TabSearchBarViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't fetch search suggestions for '$newQuery'", ex)
+                Log.w(TAG, "Couldn't fetch search suggestions", ex)
             }
         }
     }

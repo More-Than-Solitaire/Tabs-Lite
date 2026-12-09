@@ -31,6 +31,9 @@ jobs:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # full history, so the Sentry release lists the commits since the last one
+          fetch-depth: 0
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -104,6 +107,23 @@ jobs:
           name: release-${{ steps.version.outputs.name }}
           path: ${{ steps.files.outputs.dir }}
           if-no-files-found: error
+
+      # The app reports as com.gbros.tabslite@<versionName>+<versionCode>; attaching the commits
+      # lets Sentry suggest which commit caused a new issue.
+      - name: Associate commits with the Sentry release
+        if: ${{ env.DRY_RUN != 'true' }}
+        # nice to have: never block the GitHub Release or the Play upload
+        continue-on-error: true
+        uses: getsentry/action-release@2e505a70ff06dac263413242aa3617fec90134e5 # v3.9.1
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: more-than-solitaire
+          SENTRY_PROJECT: android
+        with:
+          release: com.gbros.tabslite@${{ steps.version.outputs.name }}+${{ steps.version.outputs.code }}
+          set_commits: auto
+          ignore_missing: true
+          disable_telemetry: true
 
       - name: Create draft GitHub Release
         if: ${{ env.DRY_RUN != 'true' }}

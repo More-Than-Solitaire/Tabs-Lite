@@ -58,6 +58,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import io.sentry.Sentry
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.isStorageFull
@@ -118,6 +121,11 @@ fun NavGraphBuilder.homeScreen(
             HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.nowPlaying, storage = storage)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        LaunchedEffect(viewModel) {
+            // the first state after the placeholder is the saved data: the app's start is done
+            viewModel.state.drop(1).first()
+            Sentry.reportFullyDisplayed()
+        }
         HomeScreen(
             state = state,
             onFavoriteSongListSortByChange = viewModel::sortFavorites,

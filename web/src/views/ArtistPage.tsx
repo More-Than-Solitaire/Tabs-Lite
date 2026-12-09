@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { reportError } from '../sentry';
 import { fetchArtistSongs, type Song } from '../data/songs';
 import { SearchBox } from './components/SearchBox';
 import { SongList } from './components/SongList';
@@ -19,7 +20,7 @@ export function ArtistPage({ artistId }: { artistId: string }) {
         if (artistName) document.title = `${artistName} · Tabs Lite`;
       },
       (e) => {
-        console.error(e);
+        reportError(e, 'artist.load', { artist_id: artistId });
         if (!cancelled) setState({ kind: 'error' });
       },
     );

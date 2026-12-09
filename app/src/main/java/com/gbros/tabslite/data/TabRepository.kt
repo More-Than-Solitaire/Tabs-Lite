@@ -11,6 +11,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.RatingResult
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -214,7 +215,7 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
             }
 
             // fallback to empty result list. Normally we shouldn't get here
-            Log.e(TAG, "Empty search result fallback after 3 Did You Mean tries. Shouldn't happen normally.")
+            ErrorReports.problem(TAG, "Empty search result fallback after 3 Did You Mean tries. Shouldn't happen normally.", "search.did_you_mean_loop")
             return listOf()
         }
 
@@ -222,7 +223,7 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
          * @throws DidYouMeanException if there are no results, but there's a suggested query
          */
         private suspend fun fetchPage(page: Int): List<Tab> {
-            Log.d(TAG, "starting search '$query' page $page artist $artistId")
+            Log.d(TAG, "starting search page $page artist $artistId")
             val hasQuery = query.isNotBlank()
             val hasArtistFilter = !artistId.isNullOrBlank() && artistId != "0"
             val searchResult = try {

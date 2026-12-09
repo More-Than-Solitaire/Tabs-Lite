@@ -6,6 +6,7 @@ import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 
 /**
@@ -64,7 +65,7 @@ data class PlaylistEntry(
                 val nextId = entry.nextEntryId
                 if (nextId != null && nextId in usedIds) {
                     val errorMessage = "Error!  Playlist ${entry.playlistId} linked list is broken: circular reference"
-                    Log.e(TAG, errorMessage)
+                    ErrorReports.problem(TAG, errorMessage, "playlist.linked_list.circular")
                     throw BrokenLinkedListException(errorMessage, items.map { entryOf(it).entryId })
                 }
                 current = itemsById[nextId]
@@ -80,7 +81,7 @@ data class PlaylistEntry(
                         append("{playlistId: ${e.playlistId}, entryId: ${e.entryId}, nextEntryId: ${e.nextEntryId}, prevEntryId: ${e.prevEntryId}},\n")
                     }
                 }
-                Log.e(TAG, errorString)
+                ErrorReports.problem(TAG, errorString, "playlist.linked_list.broken")
                 sorted.addAll(remaining)
                 throw BrokenLinkedListException(errorString, sorted.map { entryOf(it).entryId })
             }

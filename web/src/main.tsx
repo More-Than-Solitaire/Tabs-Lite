@@ -1,13 +1,13 @@
 import { render } from 'preact';
 import './style.css';
-import { initAccount } from './account/account';
+import { initAccount, subscribeAccount } from './account/account';
 import { startSharing } from './account/sharing';
 import { startSync } from './account/sync';
 import { startOfflineSync } from './data/offlineSync';
 import { FAVORITES_ID } from './model/playlists';
 import { isShareId } from './model/sharedPlaylist';
 import { interceptLinks, useLocation } from './router';
-import { initSentry } from './sentry';
+import { initSentry, setReportTags } from './sentry';
 import { registerServiceWorker } from './serviceWorker';
 import { applyTheme } from './store/settings';
 import { isLetter } from './model/browse';
@@ -30,6 +30,7 @@ import { SongPage } from './views/SongPage';
 import { TabPage } from './views/TabPage';
 import { TunerPage } from './views/TunerPage';
 import { AppBanner } from './views/components/AppBanner';
+import { ErrorBoundary } from './views/components/ErrorBoundary';
 import { OfflineBanner } from './views/components/OfflineBanner';
 
 function App({ url }: { url: URL }) {
@@ -141,7 +142,9 @@ function Root() {
       <OfflineBanner />
       <Header path={url.pathname} />
       <main>
-        <App url={url} />
+        <ErrorBoundary key={url.pathname}>
+          <App url={url} />
+        </ErrorBoundary>
       </main>
       <Footer />
     </>
@@ -149,6 +152,8 @@ function Root() {
 }
 
 initSentry();
+// whether someone is signed in and has Pro, never who they are
+subscribeAccount((account) => setReportTags({ signed_in: String(account.user != null), pro: String(account.isPlus) }));
 applyTheme();
 initAccount();
 startSharing();

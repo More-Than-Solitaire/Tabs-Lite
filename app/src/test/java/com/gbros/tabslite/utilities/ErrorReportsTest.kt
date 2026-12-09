@@ -1,0 +1,65 @@
+package com.gbros.tabslite.utilities
+
+import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
+import com.gbros.tabslite.utilities.TabsBackend.SearchException
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+
+class ErrorReportsTest {
+    @Test
+    fun offlineAndCancelledAreExpected() {
+        assertTrue(ErrorReports.isExpected(NoInternetException()))
+        assertTrue(ErrorReports.isExpected(UnknownHostException("api.ultimate-guitar.com")))
+        assertTrue(ErrorReports.isExpected(SocketTimeoutException()))
+        assertTrue(ErrorReports.isExpected(CancellationException("left the screen")))
+        assertTrue(ErrorReports.isExpected(FirebaseNetworkException("offline")))
+        assertTrue(ErrorReports.isExpected(FirebaseFirestoreException("offline", FirebaseFirestoreException.Code.UNAVAILABLE)))
+    }
+
+    @Test
+    fun anExpectedCauseMakesTheWrapperExpected() {
+        assertTrue(ErrorReports.isExpected(SearchException("Couldn't fetch search results", UnknownHostException())))
+        assertTrue(ErrorReports.isExpected(IllegalStateException("outer", IOException("middle", SocketTimeoutException()))))
+    }
+
+    @Test
+    fun bugsAreNotExpected() {
+        assertFalse(ErrorReports.isExpected(IllegalStateException("broken")))
+        assertFalse(ErrorReports.isExpected(SearchException("parse failed", IllegalStateException())))
+        assertFalse(ErrorReports.isExpected(FirebaseFirestoreException("rules", FirebaseFirestoreException.Code.PERMISSION_DENIED)))
+    }
+
+    @Test
+    fun aCauseLoopIsNotFollowedForever() {
+        val first = IOException("first")
+        val second = IOException("second", first)
+        first.initCause(second)
+        assertFalse(ErrorReports.isExpected(first))
+    }
+
+    @Test
+    fun searchQueriesAreScrubbedFromUrls() {
+        assertEquals(
+            "FileNotFoundException: https://api.ultimate-guitar.com/api/v1/tab/search?title=[query]&page=2&type[]=300",
+            ErrorReports.scrub("FileNotFoundException: https://api.ultimate-guitar.com/api/v1/tab/search?title=wonder%20wall&page=2&type[]=300"),
+        )
+        assertEquals(
+            "https://api.ultimate-guitar.com/api/v1/tab/suggestion?q=[query] failed",
+            ErrorReports.scrub("https://api.ultimate-guitar.com/api/v1/tab/suggestion?q=wonde failed"),
+        )
+        assertEquals("Couldn't load tab 12345", ErrorReports.scrub("Couldn't load tab 12345"))
+    }
+
+    @Test
+    fun nullTagsAreLeftOut() {
+        assertEquals(mapOf("tab_id" to "7"), ErrorReports.tags("tab_id" to 7, "entry_id" to null))
+    }
+}

@@ -11,7 +11,9 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.NoCredentialException
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.UsageMetrics
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -25,11 +27,13 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.firestore
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.functions
+import io.sentry.Sentry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.security.MessageDigest
@@ -191,6 +195,20 @@ class AccountRepository(context: Context, private val dataAccess: DataAccess, pr
             _signedInUid.value = user?.uid
         }
 
+        // tag Sentry reports with whether someone is signed in and has Pro (never who they are)
+        scope.launch {
+            combine(signedInUid, isPlus) { uid, plus -> (uid != null) to plus }
+                .distinctUntilChanged()
+                .collect { (signedIn, plus) ->
+                    ErrorReports.capture {
+                        Sentry.configureScope { scope ->
+                            scope.setTag("signed_in", signedIn.toString())
+                            scope.setTag("pro", plus.toString())
+                        }
+                    }
+                }
+        }
+
         // link this device's purchase to the account whenever both exist and the account doesn't
         // have Pro yet. This covers buying before signing in, signing in later, and app restarts.
         scope.launch {
@@ -258,16 +276,22 @@ class AccountRepository(context: Context, private val dataAccess: DataAccess, pr
             if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
                 auth.signInWithCredential(GoogleAuthProvider.getCredential(googleCredential.idToken, null)).await()
+                UsageMetrics.signInFinished("google", UsageMetrics.Outcome.SUCCESS)
                 null
             } else {
+                ErrorReports.problem(TAG, "Unexpected credential type ${credential.type}", "account.sign_in.google.credential_type")
+                UsageMetrics.signInFinished("google", UsageMetrics.Outcome.ERROR)
                 "Unexpected credential type"
             }
         } catch (_: GetCredentialCancellationException) {
+            UsageMetrics.signInFinished("google", UsageMetrics.Outcome.CANCELLED)
             null
         } catch (_: NoCredentialException) {
+            UsageMetrics.signInFinished("google", UsageMetrics.Outcome.UNAVAILABLE)
             "No Google account found on this device. Add one in system settings, or sign in with an email link."
         } catch (ex: Exception) {
-            Log.w(TAG, "Google sign-in failed", ex)
+            ErrorReports.unexpected(TAG, "Google sign-in failed", ex, "account.sign_in.google")
+            UsageMetrics.signInFinished("google", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
             ex.localizedMessage ?: ex.toString()
         }
     }
@@ -358,9 +382,12 @@ class AccountRepository(context: Context, private val dataAccess: DataAccess, pr
             auth.signInWithEmailLink(email, link).await()
             dataAccess.upsert(Preference(Preference.PENDING_SIGN_IN_EMAIL, ""))
             _pendingEmailLink.value = null
+            UsageMetrics.signInFinished("email_link", UsageMetrics.Outcome.SUCCESS)
             null
         } catch (ex: Exception) {
+            // usually an expired or already used link
             Log.w(TAG, "Email link sign-in failed", ex)
+            UsageMetrics.signInFinished("email_link", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
             ex.localizedMessage ?: ex.toString()
         }
     }
@@ -376,15 +403,16 @@ class AccountRepository(context: Context, private val dataAccess: DataAccess, pr
                 .await()
             _linkState.value = LinkState.Linked
         } catch (ex: FirebaseFunctionsException) {
-            Log.w(TAG, "Couldn't link the Play purchase: ${ex.code}", ex)
             _linkState.value = if (ex.code == FirebaseFunctionsException.Code.ALREADY_EXISTS) {
+                Log.w(TAG, "Couldn't link the Play purchase: ${ex.code}", ex)
                 LinkState.BelongsToAnotherAccount
             } else {
+                ErrorReports.unexpected(TAG, "Couldn't link the Play purchase: ${ex.code}", ex, "pro.link_purchase", ErrorReports.tags("code" to ex.code))
                 attemptedPurchaseTokens.remove(purchaseToken)
                 LinkState.Failed(ex.localizedMessage)
             }
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't link the Play purchase", ex)
+            ErrorReports.unexpected(TAG, "Couldn't link the Play purchase", ex, "pro.link_purchase")
             attemptedPurchaseTokens.remove(purchaseToken)
             _linkState.value = LinkState.Failed(ex.localizedMessage)
         }
