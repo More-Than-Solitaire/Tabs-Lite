@@ -10,6 +10,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withAnnotation
 import androidx.compose.ui.text.withStyle
 import com.gbros.tabslite.data.chord.Chord
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordSimplifier
 import com.gbros.tabslite.utilities.TAG
@@ -18,8 +19,11 @@ import com.gbros.tabslite.utilities.TAG
  * Tab content (with `{ch:...}` chord tags) split into blocks to show, with each chord annotated
  * and links added. Links have no click handler of their own, so they open with the screen's
  * `LocalUriHandler`.
+ *
+ * Chord annotations and [chords] always hold English names; [notation] only sets the width kept
+ * for inline chords, so it matches the name drawn over it.
  */
-class TabContent(content: String) {
+class TabContent(content: String, private val notation: ChordNotation = ChordNotation.English) {
     val contentBlocks: List<TabContentBlock>
     val chords: Set<String>
 
@@ -180,7 +184,7 @@ class TabContent(content: String) {
                 if (inline) {
                     // leave content for the button to cover so the spacing isn't weird
                     withStyle(SpanStyle().copy(color = Color.Transparent)) {
-                        append(chordMatch.chordName)
+                        append(notation.display(chordMatch.chordName))
                     }
                     append('\u00A0')  // non-breaking space to give room for button padding
                 } else {

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.tuner
 
+import com.gbros.tabslite.data.chord.ChordNotation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -38,6 +39,8 @@ class NoteTest {
         assertEquals("C#4", Note.nameWithOctave(61, useFlats = false))
         assertEquals("Db4", Note.nameWithOctave(61, useFlats = true))
         assertEquals("B0", Note.nameWithOctave(23, useFlats = false))
+        assertEquals("H3", Note.nameWithOctave(59, useFlats = false, notation = ChordNotation.German))
+        assertEquals("Mi4", Note.nameWithOctave(64, useFlats = false, notation = ChordNotation.Solfege))
     }
 
     @Test

@@ -32,6 +32,7 @@ import com.chrynan.chords.model.FretNumber
 import com.chrynan.chords.model.StringNumber
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
@@ -55,8 +56,11 @@ fun ChordModalBottomSheet(
     onInstrumentSelected: (Instrument) -> Unit,
     onTuningSelected: (ChordTuning) -> Unit,
     onNavigateToAccount: () -> Unit,
-    onUseFlatsToggled: (Boolean) -> Unit
+    onUseFlatsToggled: (Boolean) -> Unit,
+    notation: ChordNotation = ChordNotation.English,
 ){
+    // the English chord name, written in the chosen notation
+    val shownTitle = notation.display(title)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val screenWidth = LocalConfiguration.current.smallestScreenWidthDp
@@ -91,14 +95,15 @@ fun ChordModalBottomSheet(
             if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
                 // piano chords are generated locally, so there's no loading state to wait for
                 PianoChordPager(
-                    title = title,
+                    title = shownTitle,
                     voicings = pianoVoicings,
                     useFlats = useFlats,
+                    notation = notation,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             } else if (instrument != Instrument.Piano && loadingState is LoadingState.Success) {
                 ChordPager(
-                    title = title,
+                    title = shownTitle,
                     chordVariations = chordVariations,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -116,7 +121,7 @@ fun ChordModalBottomSheet(
                         ErrorCard(
                             text = String.format(
                                 stringResource(id = R.string.message_chord_load_failed),
-                                title
+                                shownTitle
                             )
                         )
                     } else {

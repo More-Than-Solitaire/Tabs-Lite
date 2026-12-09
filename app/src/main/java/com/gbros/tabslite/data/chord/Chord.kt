@@ -10,7 +10,7 @@ object Chord {
 
     /**
      * Transpose one chord a specified number of steps up or down. Also converts to the correct form
-     * (flats vs sharps)
+     * (flats vs sharps), reading a German H as B
      */
     fun transposeChord(chord: CharSequence, halfSteps: Int, useFlats: Boolean): String {
         val numSteps = abs(halfSteps)
@@ -19,6 +19,8 @@ object Chord {
         val chordParts = chord.split('/').toTypedArray()  // handle chords with a base note like G/B
         for (i in chordParts.indices) {
             if (chordParts[i] != "") {
+                // German notation writes B as H; read it as B so it transposes and finds chord shapes
+                if (chordParts[i].startsWith('H')) chordParts[i] = "B" + chordParts[i].substring(1)
                 if (up) {
                     // transpose up
                     for (j in 0 until numSteps) {

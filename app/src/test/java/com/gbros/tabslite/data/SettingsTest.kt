@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data
 
 import com.gbros.tabslite.data.chord.ChordCustomization
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.Instrument
@@ -24,6 +25,7 @@ class SettingsTest {
         assertEquals(0.5f, settings.autoscrollSpeed)
         assertEquals(Instrument.Guitar, settings.instrument)
         assertEquals(false, settings.useFlats)
+        assertEquals(ChordNotation.English, settings.chordNotation)
         assertEquals(ThemeSelection.System, settings.appTheme)
         assertEquals(false, settings.pinChords)
         assertEquals(FontStyle.Modern, settings.fontStyle)
@@ -48,6 +50,7 @@ class SettingsTest {
             Preference.AUTOSCROLL_DELAY to "0.8",
             Preference.INSTRUMENT to "Ukulele",
             Preference.USE_FLATS to "true",
+            Preference.CHORD_NOTATION to "Solfege",
             Preference.APP_THEME to "ForceDark",
             Preference.PAGE_TURNER_MODE to "PageDown",
             Preference.AUTOSCROLL_MODE to "FollowChords",
@@ -65,6 +68,7 @@ class SettingsTest {
         assertEquals(0.8f, settings.autoscrollSpeed)
         assertEquals(Instrument.Ukulele, settings.instrument)
         assertEquals(true, settings.useFlats)
+        assertEquals(ChordNotation.Solfege, settings.chordNotation)
         assertEquals(ThemeSelection.ForceDark, settings.appTheme)
         assertEquals(PageTurnerMode.PageDown, settings.pageTurnerMode)
         assertEquals(AutoscrollMode.FollowChords, settings.autoscrollMode)
@@ -85,6 +89,7 @@ class SettingsTest {
         val settings = Settings.fromPreferences(mapOf(
             Preference.INSTRUMENT to "Kazoo",
             Preference.USE_FLATS to "yes",
+            Preference.CHORD_NOTATION to "Klingon",
             Preference.AUTOSCROLL_DELAY to "fast",
             Preference.APP_THEME to "",
             Preference.TUNER_CUSTOM_TUNINGS to "not json",
@@ -93,6 +98,7 @@ class SettingsTest {
 
         assertEquals(Instrument.Guitar, settings.instrument)
         assertEquals(false, settings.useFlats)
+        assertEquals(ChordNotation.English, settings.chordNotation)
         assertEquals(0.5f, settings.autoscrollSpeed)
         assertEquals(ThemeSelection.System, settings.appTheme)
         assertEquals(emptyList<Any>(), settings.customTunings)

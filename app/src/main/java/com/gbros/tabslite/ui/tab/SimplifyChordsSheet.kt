@@ -163,7 +163,7 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
                         selected = kept,
                         // major chords are always kept, so that chip stays on
                         onClick = { if (quality != ChordQuality.MAJOR) actions.onQualityToggled(quality, !kept) },
-                        label = { Text("C" + quality.suffix) },
+                        label = { Text(state.notation.display("C" + quality.suffix)) },
                         enabled = state.isPlus,
                     )
                 }

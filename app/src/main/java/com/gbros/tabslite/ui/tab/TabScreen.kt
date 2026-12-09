@@ -547,6 +547,7 @@ fun TabScreen(
                     chords = state.chords.pinnedVariations,
                     pianoChords = state.chords.pinnedPianoChords,
                     instrument = state.chords.instrument,
+                    notation = state.chords.chordNotation,
                     onChordClick = onTextClick
                 )
             }
@@ -561,6 +562,7 @@ fun TabScreen(
                     block = block,
                     fontSizeSp = state.fontSizeSp,
                     fontStyle = state.fontStyle,
+                    notation = state.chords.chordNotation,
                     highlightedChordOffset = playingChord?.charOffset,
                     onHighlightedChordPositioned = { y -> playingChord?.let { followedChordPosition.chord = it to y } },
                     onChordClick = onTextClick
@@ -667,7 +669,8 @@ fun TabScreen(
             onInstrumentSelected = onInstrumentSelected,
             onTuningSelected = onTuningSelected,
             onNavigateToAccount = onSignInToRate,
-            onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) }
+            onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
+            notation = state.chords.chordNotation,
         )
     }
 

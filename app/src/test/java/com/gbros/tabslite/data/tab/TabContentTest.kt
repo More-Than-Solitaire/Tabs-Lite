@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data.tab
 
 import com.gbros.tabslite.data.chord.ChordCustomization
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -81,6 +82,13 @@ class TabContentTest {
     fun textOutsideTabBlocksIsNeverMonospace() {
         val content = "e|-----0-----|\nB|-----1-----|"
         assertEquals(listOf(Triple(content, false, false)), blocks(content))
+    }
+
+    @Test
+    fun inlineChordsKeepRoomForTheNameAsShownButStayEnglish() {
+        val block = TabContent("Intro: {ch:G} {ch:Bb}", ChordNotation.Solfege).contentBlocks.single().content
+        assertEquals("Intro: Sol  Sib ", block.text)
+        assertEquals(listOf("{il}G", "{il}Bb"), block.getStringAnnotations("chord", 0, block.length).map { it.item })
     }
 }
 

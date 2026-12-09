@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -49,6 +50,7 @@ private val KEY_OUTLINE_COLOR = Color(0xFF424242)
  *
  * @param showNoteNames Whether to label the pressed keys with their note names
  * @param useFlats Whether note names use flats (Bb) or sharps (A#)
+ * @param notation How note names are written
  */
 @Composable
 fun PianoKeyboard(
@@ -56,6 +58,7 @@ fun PianoKeyboard(
     modifier: Modifier = Modifier,
     showNoteNames: Boolean = false,
     useFlats: Boolean = false,
+    notation: ChordNotation = ChordNotation.English,
 ) {
     val pressedColor = MaterialTheme.colorScheme.primary
     val pressedLabelColor = MaterialTheme.colorScheme.onPrimary
@@ -87,12 +90,14 @@ fun PianoKeyboard(
 
         fun DrawScope.drawLabel(key: Int, centerX: Float, bottomY: Float, keyWidth: Float) {
             if (!showNoteNames || key !in allKeys) return
+            val label = notation.display(PianoChord.noteName(key, useFlats))
             val style = TextStyle(
                 color = labelColorFor(key),
-                fontSize = (keyWidth * 0.42f).toSp(),
+                // names longer than two characters (Sol#) are made smaller to fit on the key
+                fontSize = (keyWidth * 0.42f * min(1f, 2f / label.length)).toSp(),
                 fontWeight = FontWeight.Bold,
             )
-            val layout = textMeasurer.measure(PianoChord.noteName(key, useFlats), style)
+            val layout = textMeasurer.measure(label, style)
             drawText(
                 textLayoutResult = layout,
                 topLeft = Offset(
