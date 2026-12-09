@@ -9,17 +9,19 @@ import com.gbros.tabslite.data.sync.PlaylistSync.Action
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
-import kotlinx.coroutines.CancellationException
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.CollectionReference
-import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.firestore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -31,11 +33,12 @@ import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.tasks.await
 
 /**
- * Keeps Favorites and user playlists in sync with the signed-in Tabs Lite Pro account
- * (`users/{uid}/playlists/{syncId}` in Firestore). Runs only while someone is signed in with Pro;
- * local playlists are never touched otherwise, and stay on the device when Pro ends.
+ * Keeps Favorites and user playlists in sync with the signed-in Tabs Lite Pro account (its
+ * documents in `playlists/{id}`, see [RemotePlaylists]). Runs only while someone is signed in with
+ * Pro; local playlists are never touched otherwise, and stay on the device when Pro ends.
  *
  * Whenever the account's playlists or the local ones change, every playlist is reconciled with
  * [PlaylistSync.plan] and the resulting actions are applied here. Firestore queues writes while
@@ -45,7 +48,6 @@ import kotlinx.coroutines.sync.withLock
 class PlaylistSyncer(
     private val dataAccess: DataAccess,
     private val account: AccountRepository,
-    private val sharing: PlaylistSharing,
     private val scope: CoroutineScope,
 ) {
     private val mutex = Mutex()
@@ -71,19 +73,19 @@ class PlaylistSyncer(
     @OptIn(FlowPreview::class)
     private suspend fun syncAccount(uid: String) {
         resetIfAccountChanged(uid)
-        val collection = Firebase.firestore.collection("users").document(uid).collection("playlists")
+        val ids = RemotePlaylists.Ids(favoritesId = resolveFavoritesId(uid))
+        val collection = Firebase.firestore.collection(RemotePlaylists.COLLECTION)
+        val query = collection.whereEqualTo(RemotePlaylists.OWNER_FIELD, uid)
 
         // Wait for the first snapshot from the server before doing anything: a cached snapshot can
         // be stale or incomplete, and reconciling against it could resurrect or drop playlists.
-        val remote = remoteSnapshots(collection).dropWhile { snapshot -> snapshot.metadata.isFromCache }
+        val remote = remoteSnapshots(query).dropWhile { snapshot -> snapshot.metadata.isFromCache }
         val localChanges = dataAccess.observePlaylistChanges().debounce(LOCAL_CHANGE_DEBOUNCE_MS)
-        // shared playlists are republished after every sync, and whenever the account shares another one
-        combine(remote, localChanges, sharing.published) { snapshot, _, _ -> snapshot }
+        combine(remote, localChanges) { snapshot, _ -> snapshot }
             .conflate()
             .collect { snapshot ->
                 try {
-                    reconcile(collection, snapshot)
-                    sharing.republish()
+                    reconcile(Account(uid, ids, collection), snapshot)
                     UsageMetrics.playlistSyncFinished(UsageMetrics.Outcome.SUCCESS)
                 } catch (ex: CancellationException) {
                     throw ex
@@ -95,20 +97,54 @@ class PlaylistSyncer(
     }
 
     /**
+     * Where the signed-in account's playlists are written
+     */
+    private class Account(val uid: String, val ids: RemotePlaylists.Ids, val collection: CollectionReference)
+
+    /**
      * Forget what was synced with a previous account, so this device merges with the new account
-     * instead of deleting playlists that are missing from it
+     * instead of deleting playlists that are missing from it. The playlists get new sync IDs too:
+     * their old IDs are the previous account's documents, which this account can't write.
      */
     private suspend fun resetIfAccountChanged(uid: String) = mutex.withLock {
         if (dataAccess.getPreferenceValue(Preference.SYNC_ACCOUNT_UID) != uid) {
             dataAccess.clearSyncStates()
+            dataAccess.regenerateSyncIds()
             dataAccess.upsert(Preference(Preference.SYNC_ACCOUNT_UID, uid))
         }
     }
 
-    private fun remoteSnapshots(collection: CollectionReference): Flow<QuerySnapshot> = callbackFlow {
+    /**
+     * The document ID of the account's Favorites (`users/{uid}.favoritesPlaylistId`), choosing one
+     * if the account doesn't have one yet. A transaction, so two devices syncing for the first time
+     * agree on one. Needs the server, so it retries until it's reached.
+     */
+    private suspend fun resolveFavoritesId(uid: String): String {
+        val firestore = Firebase.firestore
+        val user = firestore.collection(RemotePlaylists.USERS_COLLECTION).document(uid)
+        var retryDelay = FAVORITES_RETRY_MIN_MS
+        while (true) {
+            try {
+                return firestore.runTransaction { transaction ->
+                    transaction.get(user).getString(RemotePlaylists.FAVORITES_ID_FIELD)
+                        ?: RemotePlaylists.newId().also { id ->
+                            transaction.set(user, mapOf(RemotePlaylists.FAVORITES_ID_FIELD to id), SetOptions.merge())
+                        }
+                }.await()
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                Log.w(TAG, "Couldn't load the account's Favorites ID", ex)
+                delay(retryDelay)
+                retryDelay = (retryDelay * 2).coerceAtMost(FAVORITES_RETRY_MAX_MS)
+            }
+        }
+    }
+
+    private fun remoteSnapshots(query: Query): Flow<QuerySnapshot> = callbackFlow {
         // include metadata changes so the switch from cached to server data is seen even when the
         // documents themselves didn't change
-        val registration = collection.addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+        val registration = query.addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
             if (error != null) {
                 Log.w(TAG, "Couldn't load synced playlists", error)
             } else if (snapshot != null) {
@@ -118,14 +154,18 @@ class PlaylistSyncer(
         awaitClose { registration.remove() }
     }
 
-    private suspend fun reconcile(collection: CollectionReference, snapshot: QuerySnapshot) = mutex.withLock {
-        val remote = snapshot.documents.mapNotNull { document -> parseRemote(document) }
+    private suspend fun reconcile(account: Account, snapshot: QuerySnapshot) = mutex.withLock {
+        val remote = snapshot.documents.map { document ->
+            RemotePlaylists.parseRemote(account.ids.toLocal(document.id), document.data.orEmpty())
+        }
         val local = loadLocal()
         val lastSyncedHashes = dataAccess.getSyncStates().associate { state -> state.syncId to state.lastSyncedHash }
 
         for (action in PlaylistSync.plan(local, remote, lastSyncedHashes)) {
             try {
-                perform(collection, action)
+                perform(account, action)
+            } catch (ex: CancellationException) {
+                throw ex
             } catch (ex: Exception) {
                 Log.w(TAG, "Couldn't sync playlist ${action.syncId}", ex)
             }
@@ -156,29 +196,10 @@ class PlaylistSyncer(
     private suspend fun loadEntries(playlistId: Int): List<PlaylistSync.Entry> =
         dataAccess.getOrderedEntriesInPlaylist(playlistId).map { entry -> PlaylistSync.Entry(entry.tabId, entry.transpose, entry.dateAdded) }
 
-    private fun parseRemote(document: DocumentSnapshot): PlaylistSync.RemotePlaylist? {
-        if (document.id == Playlist.TOP_TABS_SYNC_ID) return null
-        val entries = (document.get("entries") as? List<*>).orEmpty().mapNotNull { item ->
-            val fields = item as? Map<*, *> ?: return@mapNotNull null
-            val tabId = fields["tabId"] as? String ?: return@mapNotNull null
-            PlaylistSync.Entry(
-                tabId = tabId,
-                transpose = (fields["transpose"] as? Number)?.toInt() ?: 0,
-                dateAdded = (fields["dateAdded"] as? Number)?.toLong() ?: 0L,
-            )
-        }
-        return PlaylistSync.RemotePlaylist(
-            syncId = document.id,
-            dateCreated = (document.get("dateCreated") as? Number)?.toLong() ?: 0L,
-            deleted = document.getBoolean("deleted") ?: false,
-            content = PlaylistSync.contentOf(document.id, document.getString("title").orEmpty(), document.getString("description").orEmpty(), entries),
-        )
-    }
-
-    private suspend fun perform(collection: CollectionReference, action: Action) {
+    private suspend fun perform(account: Account, action: Action) {
         when (action) {
             is Action.Upload -> {
-                write(collection, action.syncId, action.playlist.dateCreated, action.playlist.content)
+                write(account, action.syncId, action.playlist.dateCreated, action.playlist.content)
                 dataAccess.upsert(SyncState(action.syncId, action.playlist.content.hash))
             }
             is Action.ApplyRemote -> {
@@ -187,7 +208,7 @@ class PlaylistSyncer(
             }
             is Action.Merge -> {
                 dataAccess.applySyncedPlaylist(action.syncId, action.dateCreated, action.merged)
-                write(collection, action.syncId, action.dateCreated, action.merged)
+                write(account, action.syncId, action.dateCreated, action.merged)
                 dataAccess.upsert(SyncState(action.syncId, action.merged.hash))
             }
             is Action.DeleteLocal -> {
@@ -196,17 +217,11 @@ class PlaylistSyncer(
             }
             is Action.UploadDeletion -> {
                 if (action.syncId == PlaylistSync.FAVORITES_SYNC_ID) return // Favorites can't be deleted
-                val tombstone = mapOf(
-                    "title" to "",
-                    "description" to "",
-                    "entries" to emptyList<Any>(),
-                    "deleted" to true,
-                    "updatedAt" to FieldValue.serverTimestamp(),
-                )
-                collection.document(action.syncId).set(tombstone).addOnFailureListener { ex ->
+                val tombstone = RemotePlaylists.tombstone(account.uid) + (RemotePlaylists.UPDATED_AT_FIELD to FieldValue.serverTimestamp())
+                val remoteId = account.ids.toRemote(action.syncId)
+                account.collection.document(remoteId).set(tombstone, SetOptions.merge()).addOnFailureListener { ex ->
                     Log.w(TAG, "Couldn't delete synced playlist ${action.syncId}", ex)
                 }
-                sharing.deleteSharesOf(action.syncId)
                 dataAccess.deleteSyncState(action.syncId)
             }
             is Action.MarkSynced -> dataAccess.upsert(SyncState(action.syncId, action.hash))
@@ -215,21 +230,15 @@ class PlaylistSyncer(
     }
 
     /**
-     * Write a playlist to the account. The write isn't awaited: Firestore applies it to its cache
-     * right away and sends it when online, which can be much later.
+     * Write a playlist to the account. It's merged into the document so its visibility is kept. The
+     * write isn't awaited: Firestore applies it to its cache right away and sends it when online,
+     * which can be much later.
      */
-    private fun write(collection: CollectionReference, syncId: String, dateCreated: Long, content: PlaylistSync.Content) {
-        val document = mapOf(
-            "title" to content.title,
-            "description" to content.description,
-            "dateCreated" to dateCreated,
-            "updatedAt" to FieldValue.serverTimestamp(),
-            "deleted" to false,
-            "entries" to content.entries.map { entry ->
-                mapOf("tabId" to entry.tabId, "transpose" to entry.transpose, "dateAdded" to entry.dateAdded)
-            },
-        )
-        collection.document(syncId).set(document).addOnFailureListener { ex ->
+    private suspend fun write(account: Account, syncId: String, dateCreated: Long, content: PlaylistSync.Content) {
+        val names = dataAccess.loadTabNames(content.entries.map { it.tabId })
+        val document = RemotePlaylists.document(account.uid, dateCreated, content, names) +
+            (RemotePlaylists.UPDATED_AT_FIELD to FieldValue.serverTimestamp())
+        account.collection.document(account.ids.toRemote(syncId)).set(document, SetOptions.merge()).addOnFailureListener { ex ->
             // Rejected (for example Pro just ended): forget the sync state so the next sync merges
             // this playlist rather than treating the account's older copy as newer.
             Log.w(TAG, "Couldn't upload playlist $syncId", ex)
@@ -239,5 +248,7 @@ class PlaylistSyncer(
 
     companion object {
         private const val LOCAL_CHANGE_DEBOUNCE_MS = 1000L
+        private const val FAVORITES_RETRY_MIN_MS = 5_000L
+        private const val FAVORITES_RETRY_MAX_MS = 5 * 60_000L
     }
 }
