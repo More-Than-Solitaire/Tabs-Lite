@@ -58,8 +58,8 @@ import com.gbros.tabslite.ui.tuner.tunerScreen
  */
 @Composable
 fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
-    // a Sentry transaction per screen change, to time navigation (our own breadcrumbs leave out
-    // the route's arguments, so Sentry's are off)
+    // a Sentry transaction per screen change, to time navigation (the Gradle plugin's automatic
+    // version is off, and so are Sentry's breadcrumbs: ours leave out the route's arguments)
     val navController = rememberNavController().withSentryObservableEffect(enableNavigationBreadcrumbs = false)
     DisposableEffect(navController) {
         val listener = SentryScreens.track(navController)
