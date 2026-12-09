@@ -33,6 +33,25 @@ class RemotePlaylistsTest {
     }
 
     @Test
+    fun oldDashedIdsLoseTheirDashes() {
+        assertEquals("3f2b8c1e4d5a4b6c9e7f0a1b2c3d4e5f", RemotePlaylists.upgradeId("3F2B8C1E-4D5A-4B6C-9E7F-0A1B2C3D4E5F"))
+        assertEquals("ce7a899a21954574803b3033bd130daa", RemotePlaylists.upgradeId("ce7a899a-2195-4574-803b-3033bd130daa"))
+    }
+
+    @Test
+    fun validIdsAreNotUpgraded() {
+        val id = RemotePlaylists.newId()
+        assertEquals(id, RemotePlaylists.upgradeId(id))
+    }
+
+    @Test
+    fun otherIdsAreUpgradedLikeTheWebDoes() {
+        // the start of sha256("imported-1"), as upgradePlaylistId in web/src/model/playlists.ts gives
+        assertEquals("04ad2f0e095e49acb5547fa28dfed155", RemotePlaylists.upgradeId("imported-1"))
+        assertTrue(RemotePlaylists.isId(RemotePlaylists.upgradeId("favorites-old")))
+    }
+
+    @Test
     fun favoritesMapsToTheAccountsFavoritesDocument() {
         assertEquals(ids.favoritesId, ids.toRemote(PlaylistSync.FAVORITES_SYNC_ID))
         assertEquals(PlaylistSync.FAVORITES_SYNC_ID, ids.toLocal(ids.favoritesId))

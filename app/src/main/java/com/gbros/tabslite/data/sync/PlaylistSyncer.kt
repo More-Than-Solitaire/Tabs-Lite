@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Keeps Favorites and user playlists in sync with the signed-in Tabs Lite Pro account (its
@@ -54,6 +55,13 @@ class PlaylistSyncer(
     private var started = false
 
     /**
+     * The content the account refused to save, as its hash by sync ID, so it isn't written again
+     * until the playlist changes (see [PlaylistSync.plan]). Cleared when the app restarts or another
+     * account starts syncing, so a refused write is retried at most once per launch.
+     */
+    private val rejectedHashes = ConcurrentHashMap<String, String>()
+
+    /**
      * Start syncing whenever a Pro account is signed in. Safe to call more than once.
      */
     fun start() {
@@ -72,7 +80,8 @@ class PlaylistSyncer(
 
     @OptIn(FlowPreview::class)
     private suspend fun syncAccount(uid: String) {
-        resetIfAccountChanged(uid)
+        rejectedHashes.clear()
+        prepareLocal(uid)
         val ids = RemotePlaylists.Ids(favoritesId = resolveFavoritesId(uid))
         val collection = Firebase.firestore.collection(RemotePlaylists.COLLECTION)
         val query = collection.whereEqualTo(RemotePlaylists.OWNER_FIELD, uid)
@@ -102,11 +111,14 @@ class PlaylistSyncer(
     private class Account(val uid: String, val ids: RemotePlaylists.Ids, val collection: CollectionReference)
 
     /**
-     * Forget what was synced with a previous account, so this device merges with the new account
-     * instead of deleting playlists that are missing from it. The playlists get new sync IDs too:
-     * their old IDs are the previous account's documents, which this account can't write.
+     * Get local playlists ready to sync with [uid]'s account. Playlists from older versions get
+     * valid IDs, since the account can't save their old ones. If a different account synced last,
+     * what was synced with it is forgotten, so this device merges with the new account instead of
+     * deleting playlists that are missing from it, and the playlists get new sync IDs: their old IDs
+     * are the previous account's documents, which this account can't write.
      */
-    private suspend fun resetIfAccountChanged(uid: String) = mutex.withLock {
+    private suspend fun prepareLocal(uid: String) = mutex.withLock {
+        dataAccess.upgradeSyncIds()
         if (dataAccess.getPreferenceValue(Preference.SYNC_ACCOUNT_UID) != uid) {
             dataAccess.clearSyncStates()
             dataAccess.regenerateSyncIds()
@@ -161,7 +173,7 @@ class PlaylistSyncer(
         val local = loadLocal()
         val lastSyncedHashes = dataAccess.getSyncStates().associate { state -> state.syncId to state.lastSyncedHash }
 
-        for (action in PlaylistSync.plan(local, remote, lastSyncedHashes)) {
+        for (action in PlaylistSync.plan(local, remote, lastSyncedHashes, rejectedHashes.toMap())) {
             try {
                 perform(account, action)
             } catch (ex: CancellationException) {
@@ -238,9 +250,13 @@ class PlaylistSyncer(
         val names = dataAccess.loadTabNames(content.entries.map { it.tabId })
         val document = RemotePlaylists.document(account.uid, dateCreated, content, names) +
             (RemotePlaylists.UPDATED_AT_FIELD to FieldValue.serverTimestamp())
+        rejectedHashes.remove(syncId)
         account.collection.document(account.ids.toRemote(syncId)).set(document, SetOptions.merge()).addOnFailureListener { ex ->
-            // Rejected (for example Pro just ended): forget the sync state so the next sync merges
-            // this playlist rather than treating the account's older copy as newer.
+            // Rejected (for example Pro just ended). Firestore rolls the write back, which starts
+            // another sync, so remember not to write this content again until the playlist changes.
+            // Forget the sync state so the next sync merges this playlist rather than treating the
+            // account's older copy as newer.
+            rejectedHashes[syncId] = content.hash
             Log.w(TAG, "Couldn't upload playlist $syncId", ex)
             scope.launch { mutex.withLock { dataAccess.deleteSyncState(syncId) } }
         }

@@ -18,6 +18,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.Playlist.Companion.FAVORITES_PLAYLIST_ID
 import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
 import com.gbros.tabslite.data.sync.PlaylistSync
+import com.gbros.tabslite.data.sync.RemotePlaylists
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabName
@@ -427,6 +428,29 @@ interface DataAccess {
      */
     @Query("UPDATE playlist SET sync_id = lower(hex(randomblob(16))) WHERE id NOT IN (-1, -2)")
     suspend fun regenerateSyncIds()
+
+    @Query("UPDATE playlist SET sync_id = :newSyncId WHERE sync_id = :oldSyncId")
+    suspend fun changePlaylistSyncId(oldSyncId: String, newSyncId: String)
+
+    @Query("UPDATE sync_state SET sync_id = :newSyncId WHERE sync_id = :oldSyncId")
+    suspend fun changeSyncStateId(oldSyncId: String, newSyncId: String)
+
+    /**
+     * Give user playlists whose sync ID isn't a playlist ID the account accepts (older versions used
+     * UUIDs with dashes) the ID [RemotePlaylists.upgradeId] gives them, keeping their sync state.
+     */
+    @Transaction
+    suspend fun upgradeSyncIds() {
+        val playlists = getSyncablePlaylists().filter { playlist -> playlist.playlistId != FAVORITES_PLAYLIST_ID && playlist.syncId.isNotBlank() }
+        val taken = playlists.mapTo(mutableSetOf()) { playlist -> playlist.syncId }
+        for (playlist in playlists) {
+            if (RemotePlaylists.isId(playlist.syncId)) continue
+            val upgraded = RemotePlaylists.upgradeId(playlist.syncId).takeUnless { it in taken } ?: RemotePlaylists.newId()
+            changePlaylistSyncId(playlist.syncId, upgraded)
+            changeSyncStateId(playlist.syncId, upgraded)
+            taken += upgraded
+        }
+    }
 
     //#endregion
 
