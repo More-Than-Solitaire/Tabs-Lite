@@ -17,7 +17,9 @@ import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.audio.AudioInput
+import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.tuner.TunerViewModel
+import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
 import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
@@ -28,6 +30,8 @@ import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
+import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.UserFeedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
@@ -75,6 +79,12 @@ class TestApp : TestRule {
      * Another app playing music on the device
      */
     val musicApp = FakeMusicApp()
+
+    /**
+     * The feedback the user sent from the app, oldest first
+     */
+    val sentFeedback = mutableListOf<UserFeedback>()
+    private val feedback = FeedbackSender { sent, _ -> sentFeedback.add(sent) }
 
     /**
      * Runs all of the app's background work. Advanced by [settle].
@@ -251,7 +261,7 @@ class TestApp : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), nowPlaying = nowPlaying, ioDispatcher = dispatcher, storage = storage))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), nowPlaying = nowPlaying, ioDispatcher = dispatcher, storage = storage, feedback = feedback))
         return TestHomeScreen(viewModel).also(::open)
     }
 
@@ -342,6 +352,15 @@ class TestApp : TestRule {
     }
 
     /**
+     * Open the tuner's tuning picker on [instrument]'s tunings, as from the tuner, or on the list of
+     * instruments if it's null
+     */
+    fun newTuningPicker(instrument: TunerInstrument? = TunerInstrument.Guitar): TestTuningPickerScreen {
+        val viewModel = keep(TuningPickerViewModel(SettingsRepository(dataAccess), account, instrument))
+        return TestTuningPickerScreen(viewModel).also(::open)
+    }
+
+    /**
      * Open the tab with [tabId], as from search results or a link
      */
     fun newTabScreen(tabId: String): TestTabScreen = openTabScreen(tabId = tabId, entryId = null)
@@ -362,6 +381,7 @@ class TestApp : TestRule {
                 account = account,
                 settings = SettingsRepository(dataAccess),
                 ioDispatcher = dispatcher,
+                feedback = feedback,
             )
         )
         return TestTabScreen(viewModel).also(::open)

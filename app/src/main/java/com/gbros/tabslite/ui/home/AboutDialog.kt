@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.ButtonDefaults
@@ -92,6 +93,7 @@ fun AboutDialog(
     onSwitchFontStyle: (FontStyle) -> Unit,
     onSwitchAutoscrollMode: (AutoscrollMode) -> Unit,
     onNavigateToAdvancedSettings: () -> Unit,
+    onSendFeedbackClicked: () -> Unit,
 ) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Dialog(
@@ -150,6 +152,16 @@ fun AboutDialog(
                             )
                         }
                     }
+                    val feedback = @Composable { shape: Shape ->
+                        MenuSection(shape = shape) {
+                            MenuRow(
+                                icon = Icons.Default.Feedback,
+                                title = stringResource(id = R.string.menu_action_send_feedback),
+                                description = stringResource(id = R.string.menu_description_send_feedback),
+                                onClick = onSendFeedbackClicked
+                            )
+                        }
+                    }
 
                     if (isLandscape) {
                         // two columns, so the actions and the settings both fit with little scrolling
@@ -165,7 +177,8 @@ fun AboutDialog(
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                actions { index -> groupedShape(index, count = 3) }
+                                actions { index -> groupedShape(index, count = 4) }
+                                feedback(groupedShape(3, count = 4))
                             }
                             Column(
                                 modifier = Modifier
@@ -184,8 +197,9 @@ fun AboutDialog(
                                 .padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            actions { index -> groupedShape(index, count = 4) }
-                            settings(groupedShape(3, count = 4))
+                            actions { index -> groupedShape(index, count = 5) }
+                            settings(groupedShape(3, count = 5))
+                            feedback(groupedShape(4, count = 5))
                         }
                         ReviewDonateButtons(onNavigateToAccount)
                     }
@@ -504,6 +518,7 @@ private fun AboutDialogPreview() {
             onSwitchFontStyle = {},
             onSwitchAutoscrollMode = {},
             onNavigateToAdvancedSettings = {},
+            onSendFeedbackClicked = {},
         )
     }
 }

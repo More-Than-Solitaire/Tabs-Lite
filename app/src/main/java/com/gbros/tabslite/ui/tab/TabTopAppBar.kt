@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
@@ -87,6 +88,10 @@ fun TabTopAppBar(isFavorite: Boolean,
                  showUseFlats: Boolean = true,
                  useFlats: Boolean = false,
                  onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
+                 /**
+                  * Opens the feedback form, to report a problem with this tab
+                  */
+                 onReportProblemClick: () -> Unit = {},
 ) {
     val currentContext = LocalContext.current
 
@@ -255,6 +260,18 @@ fun TabTopAppBar(isFavorite: Boolean,
                         showMenu = false
                         // navigate to tab edit screen
                         onEditTabClick()
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        Row {
+                            Icon(imageVector = Icons.Default.Flag, contentDescription = null)
+                            Text(text = stringResource(R.string.tab_action_report_problem), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                        }
+                    },
+                    onClick = {
+                        showMenu = false
+                        onReportProblemClick()
                     }
                 )
             }

@@ -9,9 +9,12 @@ import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.ui.tuner.TunerUiState
 import com.gbros.tabslite.ui.tuner.TunerViewModel
+import com.gbros.tabslite.ui.tuner.TuningPickerUiState
+import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.gbros.tabslite.data.tab.SongGenre
@@ -96,6 +99,11 @@ class TestHomeScreen internal constructor(
      * Pick the app theme in the settings menu
      */
     fun chooseTheme(theme: ThemeSelection) = viewModel.setAppTheme(theme)
+
+    /**
+     * Write [message] (and [email]) in the main menu's Send feedback form and tap Send
+     */
+    fun sendFeedback(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
 
     /**
      * Tap Try again on the storage full banner
@@ -425,11 +433,37 @@ class TestTunerScreen internal constructor(
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
-    fun chooseTuning(tuning: Tuning) = viewModel.selectTuning(tuning)
-
     fun tapString(index: Int) = viewModel.selectString(index)
 
     fun setA4(hz: Double) = viewModel.setA4(hz)
+}
+
+/**
+ * The tuner's instrument and tuning picker
+ */
+class TestTuningPickerScreen internal constructor(
+    private val viewModel: TuningPickerViewModel,
+) : OpenScreen() {
+
+    val state: StateFlow<TuningPickerUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    fun openInstrument(instrument: TunerInstrument) = viewModel.showInstrument(instrument)
+
+    /**
+     * Go back from an instrument's tunings to the list of instruments
+     */
+    fun backToInstruments() = viewModel.showInstrumentList()
+
+    fun chooseTuning(tuning: Tuning) = viewModel.selectTuning(tuning)
+
+    /**
+     * Save a custom tuning from the editor (a new one has a blank id)
+     */
+    fun saveCustomTuning(tuning: Tuning) = viewModel.saveCustomTuning(tuning)
+
+    fun deleteCustomTuning(tuning: Tuning) = viewModel.deleteCustomTuning(tuning)
 }
 
 /**
@@ -457,6 +491,11 @@ class TestTabScreen internal constructor(
      * Write [text] in the note dialog and tap Save (an empty note deletes it)
      */
     fun saveNote(text: String) = viewModel.onSaveNote(text)
+
+    /**
+     * Tap Report a problem in the three-dot menu, write [message] and tap Send
+     */
+    fun reportProblem(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
 
     /**
      * Pull down to reload the tab from the internet

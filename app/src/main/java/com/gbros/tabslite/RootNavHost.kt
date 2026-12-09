@@ -45,7 +45,9 @@ import com.gbros.tabslite.utilities.SentryScreens
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import com.gbros.tabslite.ui.tuner.navigateToTuner
+import com.gbros.tabslite.ui.tuner.navigateToTuningPicker
 import com.gbros.tabslite.ui.tuner.tunerScreen
+import com.gbros.tabslite.ui.tuner.tuningPickerScreen
 
 /**
  * This nav graph is a collection of all pages in the app, and has the responsibility of passing nav
@@ -108,6 +110,12 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         )
 
         tunerScreen(
+            onNavigateBack = navController::popBackStack,
+            onNavigateToAccount = navController::navigateToAccount,
+            onNavigateToTuningPicker = navController::navigateToTuningPicker
+        )
+
+        tuningPickerScreen(
             onNavigateBack = navController::popBackStack,
             onNavigateToAccount = navController::navigateToAccount
         )

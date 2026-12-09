@@ -449,6 +449,11 @@
     <string name="tuner_permission_denied_body" translation_description="Shown after the user denied microphone permission">The tuner needs microphone access to hear your instrument. You can still play reference tones and tune by ear.</string>
     <string name="tuner_permission_open_settings" translation_description="Button that opens the app's Android settings page so the user can grant microphone permission">Open settings</string>
     <string name="tuner_microphone_error" translation_description="Shown when the tuner couldn't start listening">Couldn\'t open the microphone. Another app might be using it.</string>
+    <string name="tuner_group_guitars" translation_description="Heading above the guitars (6, 7 and 12-string) in the tuner's list of instruments">Guitars</string>
+    <string name="tuner_group_basses" translation_description="Heading above the bass guitars in the tuner's list of instruments">Basses</string>
+    <string name="tuner_group_folk" translation_description="Heading above the ukulele, banjos and mandolin in the tuner's list of instruments">Folk</string>
+    <string name="tuner_group_orchestral" translation_description="Heading above the violin, viola and cello in the tuner's list of instruments">Orchestral</string>
+    <string name="tuner_current_tuning" translation_description="Shown under the instrument the tuner is set to, in the list of instruments. %1$s is the tuning's name, %2$s its notes, e.g. Drop D · D A D G B E">%1$s · %2$s</string>
     <string name="tuner_custom_tunings" translation_description="Heading above the list of tunings the user created">Custom tunings</string>
     <string name="tuner_action_create_custom" translation_description="Button to create a new custom tuning">Create custom tuning</string>
     <string name="tuner_action_edit_custom" translation_description="Button to edit a custom tuning">Edit tuning</string>
@@ -485,5 +490,23 @@
     <string name="search_result_type_count" translation_description="Badge on a search result: a kind of tab (e.g. Chords) and how many versions of that kind the song has">%1$s %2$d</string>
     <string name="song_version_capo" translation_description="Shown under a version of a song in the list of its versions: which fret the capo goes on">Capo %d</string>
     <string name="song_versions_type_tab" translation_description="Tab on the song versions screen: a kind of tab (e.g. Chords) and how many versions of that kind the song has">%1$s (%2$d)</string>
+
+    <string name="menu_action_send_feedback" translation_description="Main menu item that opens a form for sending feedback to the developers">Send feedback</string>
+    <string name="menu_description_send_feedback" translation_description="Small text under Send feedback in the main menu">Report a bug or suggest an idea</string>
+    <string name="tab_action_report_problem" translation_description="Item in the tab screen's three-dot menu that opens the feedback form about this tab">Report a problem</string>
+    <string name="feedback_title" translation_description="Title of the feedback form">Send feedback</string>
+    <string name="feedback_title_tab" translation_description="Title of the feedback form when it's opened from a tab, to report a problem with that tab">Report a problem with this tab</string>
+    <string name="feedback_description" translation_description="Text under the feedback form's title">Tell us what went wrong or what you\'d like to see.</string>
+    <string name="feedback_hint_message" translation_description="Label of the feedback form's main text field">What happened?</string>
+    <string name="feedback_hint_email" translation_description="Label of the feedback form's optional email field">Email (optional)</string>
+    <string name="feedback_email_supporting" translation_description="Small text under the feedback form's email field">Only if you\'d like a reply</string>
+    <string name="feedback_include_screenshot" translation_description="Switch in the feedback form: whether to send a screenshot of the screen the user was on">Include a screenshot</string>
+    <string name="feedback_screenshot_description" translation_description="Accessibility description of the small screenshot preview in the feedback form">Screenshot that will be sent</string>
+    <string name="feedback_disclosure" translation_description="Small text above the feedback form's Send button saying what is sent with the feedback">Sent with your app version and device model.</string>
+    <string name="feedback_privacy_policy" translation_description="Link in the feedback form to the privacy policy">Privacy policy</string>
+    <string name="feedback_error_empty" translation_description="Error under the feedback form's text field when the user tries to send without writing anything">Write your feedback first</string>
+    <string name="feedback_action_cancel" translation_description="Button that closes the feedback form without sending">Cancel</string>
+    <string name="feedback_action_send" translation_description="Button that sends the feedback">Send</string>
+    <string name="message_feedback_sent" translation_description="Message shown after the user sent feedback">Thanks, your feedback was sent</string>
 
 </resources>
