@@ -1,4 +1,3 @@
-import io.sentry.android.gradle.extensions.InstrumentationFeature
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -162,10 +161,4 @@ sentry {
     autoUploadProguardMapping.set(sentryUploadEnabled)
     autoUploadSourceContext.set(sentryUploadEnabled)
     uploadNativeSymbols.set(sentryUploadEnabled)
-
-    // COMPOSE would wrap rememberNavController() in withSentryObservableEffect() with its defaults,
-    // whose breadcrumbs carry route arguments (search queries). RootNavHost calls it explicitly.
-    tracingInstrumentation {
-        features.set(setOf(InstrumentationFeature.DATABASE, InstrumentationFeature.FILE_IO, InstrumentationFeature.OKHTTP))
-    }
 }

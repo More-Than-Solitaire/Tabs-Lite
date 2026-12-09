@@ -31,7 +31,6 @@ class TabsLiteApplication: Application() {
             val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
             options.tracesSampleRate = if (debuggable) 1.0 else 0.2
             options.isEnableTimeToFullDisplayTracing = true
-            options.setBeforeSendTransaction { transaction, _ -> SentryScreens.scrubNavigation(transaction) }
 
             // warnings and errors logged with android.util.Log, as searchable Sentry logs
             options.logs.isEnabled = true
