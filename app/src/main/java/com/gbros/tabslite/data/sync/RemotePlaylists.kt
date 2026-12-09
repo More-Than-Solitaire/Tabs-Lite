@@ -1,5 +1,7 @@
 package com.gbros.tabslite.data.sync
 
+import java.security.MessageDigest
+import java.util.Locale
 import java.util.UUID
 
 /**
@@ -42,6 +44,21 @@ object RemotePlaylists {
      * Whether [id] has the shape of a playlist ID
      */
     fun isId(id: String): Boolean = ID_PATTERN.matches(id)
+
+    /**
+     * The ID a playlist from an older version should have. Older versions used UUIDs with dashes,
+     * which lose them; anything else that isn't an ID gets one derived from it (the start of its
+     * SHA-256), so every device upgrades the same playlist to the same ID. The web app does the same
+     * in `upgradePlaylistId` (`web/src/model/playlists.ts`).
+     */
+    fun upgradeId(id: String): String {
+        if (isId(id)) return id
+        val stripped = id.replace("-", "").lowercase(Locale.ROOT)
+        if (isId(stripped)) return stripped
+        return MessageDigest.getInstance("SHA-256").digest(id.toByteArray())
+            .joinToString("") { byte -> "%02x".format(byte) }
+            .take(32)
+    }
 
     /**
      * Maps between sync IDs on the device and document IDs in the account. They're the same except

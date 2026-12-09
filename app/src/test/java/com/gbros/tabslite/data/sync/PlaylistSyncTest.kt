@@ -192,6 +192,54 @@ class PlaylistSyncTest {
         assertEquals(listOf(Action.Forget::class, Action.Upload::class, Action.ApplyRemote::class), actions.map { it::class })
     }
 
+    @Test
+    fun refusedUploadIsNotRetriedWhenTheAccountsCopyIsRolledBack() {
+        // the account refused to save "a"; rolling the write back left it without the playlist
+        val refused = content("a")
+        val actions = PlaylistSync.plan(
+            local = listOf(local(refused)),
+            remote = emptyList(),
+            lastSyncedHashes = emptyMap(),
+            rejectedHashes = mapOf("p1" to refused.hash),
+        )
+        assertEquals(emptyList<Action>(), actions)
+    }
+
+    @Test
+    fun refusedPlaylistIsUploadedAgainOnceItChanges() {
+        val actions = PlaylistSync.plan(
+            local = listOf(local(content("a", "b"))),
+            remote = emptyList(),
+            lastSyncedHashes = emptyMap(),
+            rejectedHashes = mapOf("p1" to content("a").hash),
+        )
+        assertEquals(listOf(Action.Upload("p1", local(content("a", "b")))), actions)
+    }
+
+    @Test
+    fun refusedMergeIsNotRetried() {
+        val merged = content("b", "a")
+        val actions = PlaylistSync.plan(
+            local = listOf(local(content("a"))),
+            remote = listOf(remote(content("b"))),
+            lastSyncedHashes = mapOf("p1" to syncedAs(content())),
+            rejectedHashes = mapOf("p1" to merged.hash),
+        )
+        assertEquals(emptyList<Action>(), actions)
+    }
+
+    @Test
+    fun refusalOfOnePlaylistDoesNotHoldBackOthers() {
+        val refused = content("a")
+        val actions = PlaylistSync.plan(
+            local = listOf(local(refused, syncId = "p1"), local(refused, syncId = "p2")),
+            remote = listOf(remote(content("b"), syncId = "p3")),
+            lastSyncedHashes = emptyMap(),
+            rejectedHashes = mapOf("p1" to refused.hash),
+        )
+        assertEquals(listOf("p2", "p3"), actions.map { it.syncId })
+    }
+
     //#endregion
 
     //#region merge
