@@ -420,6 +420,14 @@ interface DataAccess {
     @Query("DELETE FROM sync_state")
     suspend fun clearSyncStates()
 
+    /**
+     * Give every user playlist a new random sync ID (the shape of [Playlist.newSyncId]), so a newly
+     * signed in account uploads them as its own documents. Favorites and Popular keep their fixed
+     * IDs.
+     */
+    @Query("UPDATE playlist SET sync_id = lower(hex(randomblob(16))) WHERE id NOT IN (-1, -2)")
+    suspend fun regenerateSyncIds()
+
     //#endregion
 
     //#region preference table

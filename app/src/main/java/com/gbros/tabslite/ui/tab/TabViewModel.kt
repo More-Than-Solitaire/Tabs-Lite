@@ -1108,6 +1108,13 @@ class TabViewModel(
         viewModelScope.launch(ioDispatcher) { settings.setUseFlats(useFlats) }
     }
 
+    /**
+     * Show chord and note names in [notation]
+     */
+    fun onChordNotationChange(notation: ChordNotation) {
+        viewModelScope.launch(ioDispatcher) { settings.setChordNotation(notation) }
+    }
+
     fun onChordsPinnedToggled(pinChords: Boolean) {
         viewModelScope.launch(ioDispatcher) { settings.setPinChords(pinChords) }
     }

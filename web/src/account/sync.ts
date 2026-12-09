@@ -1,16 +1,30 @@
-import { collection, doc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore/lite';
+import { collection, doc, getDocs, query, runTransaction, serverTimestamp, setDoc, where } from 'firebase/firestore/lite';
+import { fetchTabs, normalizeTabId } from '../data/tabs';
 import { db } from '../firebase';
-import { FAVORITES_ID, type Playlist, type PlaylistLibrary } from '../model/playlists';
-import { contentHash, contentOf, plan, TOP_TABS_SYNC_ID, type Action, type Content, type LocalPlaylist, type RemotePlaylist } from '../model/playlistSync';
+import { FAVORITES_ID, newPlaylistId, type Playlist, type PlaylistLibrary } from '../model/playlists';
+import { contentHash, contentOf, plan, type Action, type Content, type LocalPlaylist } from '../model/playlistSync';
+import {
+  FAVORITES_ID_FIELD,
+  isShared,
+  namesOf,
+  parseRemote,
+  playlistDocument,
+  PLAYLISTS,
+  toLocalId,
+  toRemoteId,
+  tombstone,
+  USERS,
+  type Names,
+} from '../model/remotePlaylists';
 import { getLibrary, subscribeLibrary, updateLibrary } from '../store/library';
 import { getAccount, subscribeAccount } from './account';
-import { deleteSharesOf, republish } from './sharing';
+import { refreshShares } from './sharing';
 
 /**
- * Keeps this browser's Favorites and playlists in sync with a signed-in Pro account
- * (`users/{uid}/playlists/{syncId}`), using the same reconciliation as the app's
- * PlaylistSyncer. Firestore Lite has no realtime listeners, so it syncs when it starts, a
- * moment after each local change, when the page regains focus, and every minute while visible.
+ * Keeps this browser's Favorites and playlists in sync with a signed-in Pro account (its documents
+ * in `playlists/{id}`, see model/remotePlaylists.ts), using the same reconciliation as the app's
+ * PlaylistSyncer. Firestore Lite has no realtime listeners, so it syncs when it starts, a moment
+ * after each local change, when the page regains focus, and every minute while visible.
  */
 
 const STATE_KEY = 'tabslite:syncState';
@@ -32,6 +46,8 @@ let activeUid: string | null = null;
 let running: Promise<void> = Promise.resolve();
 let debounce: ReturnType<typeof setTimeout> | undefined;
 let applyingRemote = false;
+/** The account's Favorites document ID, once known */
+let favorites: { uid: string; id: string } | null = null;
 
 export function getSyncStatus(): SyncStatus {
   return status;
@@ -80,20 +96,20 @@ async function syncOnce(uid: string) {
   setStatus({ kind: 'syncing' });
   try {
     const state = loadState(uid);
-    const playlists = collection(db, 'users', uid, 'playlists');
-    const snapshot = await getDocs(playlists);
-    const remote = snapshot.docs.filter((d) => d.id !== TOP_TABS_SYNC_ID).map((d) => parseRemote(d.id, d.data()));
+    const favoritesId = await resolveFavoritesId(uid);
+    const playlists = collection(db, PLAYLISTS);
+    const snapshot = await getDocs(query(playlists, where('ownerUid', '==', uid)));
+    const remoteDocs = new Map(snapshot.docs.map((d) => [toLocalId(favoritesId, d.id), d.data()]));
+    const remote = [...remoteDocs].map(([id, data]) => parseRemote(id, data));
     const actions = plan(toLocal(getLibrary()), remote, state.hashes);
 
     const writes: Promise<unknown>[] = [];
-    const deletions: string[] = [];
     let library = getLibrary();
     for (const action of actions) {
       library = applyLocally(library, action);
-      const write = remoteWrite(action);
-      if (write) writes.push(setDoc(doc(playlists, action.syncId), write));
+      const write = await remoteWrite(uid, action, remoteDocs.get(action.syncId));
+      if (write) writes.push(setDoc(doc(playlists, toRemoteId(favoritesId, action.syncId)), write, { merge: true }));
       updateHashes(state, action);
-      if (action.kind === 'deleteLocal' || action.kind === 'uploadDeletion') deletions.push(action.syncId);
     }
     if (library !== getLibrary()) {
       applyingRemote = true;
@@ -107,12 +123,9 @@ async function syncOnce(uid: string) {
     state.lastSynced = Date.now();
     saveState(state);
     setStatus({ kind: 'synced', at: state.lastSynced });
-    // shared snapshots follow the playlists: deleted ones are unshared, edited ones republished
-    try {
-      for (const syncId of deletions) await deleteSharesOf(syncId);
-      await republish();
-    } catch (e) {
-      console.warn("Couldn't update shared playlists", e);
+    // deleted playlists stop being shared
+    if (actions.some((a) => a.kind === 'uploadDeletion' || a.kind === 'deleteLocal')) {
+      void refreshShares().catch((e) => console.warn("Couldn't load shared playlists", e));
     }
   } catch (e) {
     console.warn('Playlist sync failed', e);
@@ -127,6 +140,24 @@ async function syncOnce(uid: string) {
   }
 }
 
+/**
+ * The document ID of the account's Favorites (`users/{uid}.favoritesPlaylistId`), choosing one if
+ * the account doesn't have one yet. A transaction, so two devices syncing for the first time agree.
+ */
+async function resolveFavoritesId(uid: string): Promise<string> {
+  if (favorites?.uid === uid) return favorites.id;
+  const user = doc(db, USERS, uid);
+  const id = await runTransaction(db, async (transaction) => {
+    const existing = (await transaction.get(user)).get(FAVORITES_ID_FIELD);
+    if (typeof existing === 'string') return existing;
+    const created = newPlaylistId();
+    transaction.set(user, { [FAVORITES_ID_FIELD]: created }, { merge: true });
+    return created;
+  });
+  favorites = { uid, id };
+  return id;
+}
+
 function toLocal(library: PlaylistLibrary): LocalPlaylist[] {
   const entries = (p: Playlist) => p.entries.map((e) => ({ tabId: e.tabId, transpose: e.transpose, dateAdded: e.dateAdded }));
   return [
@@ -134,19 +165,6 @@ function toLocal(library: PlaylistLibrary): LocalPlaylist[] {
     // Favorites always exists, so it's never mistaken for deleted
     { syncId: FAVORITES_ID, dateCreated: 0, content: contentOf(FAVORITES_ID, '', '', entries(library.favorites)) },
   ];
-}
-
-function parseRemote(id: string, data: Record<string, unknown>): RemotePlaylist {
-  const entries = (Array.isArray(data.entries) ? data.entries : []).flatMap((item) => {
-    const e = item as Record<string, unknown>;
-    return typeof e?.tabId === 'string' ? [{ tabId: e.tabId, transpose: Number(e.transpose) || 0, dateAdded: Number(e.dateAdded) || 0 }] : [];
-  });
-  return {
-    syncId: id,
-    dateCreated: Number(data.dateCreated) || 0,
-    deleted: data.deleted === true,
-    content: contentOf(id, typeof data.title === 'string' ? data.title : '', typeof data.description === 'string' ? data.description : '', entries),
-  };
 }
 
 function applyLocally(library: PlaylistLibrary, action: Action): PlaylistLibrary {
@@ -174,15 +192,14 @@ function setLocal(library: PlaylistLibrary, syncId: string, dateCreated: number,
   };
 }
 
-/** The document to write for an action, matching the app's format, or null if none. */
-function remoteWrite(action: Action): Record<string, unknown> | null {
-  const document = (dateCreated: number, content: Content) => ({
-    title: content.title,
-    description: content.description,
-    dateCreated,
+/**
+ * The fields to merge into the account's document for an action, matching the app's format, or
+ * null if none. `existing` is the document as it is now.
+ */
+async function remoteWrite(uid: string, action: Action, existing: Record<string, unknown> | undefined): Promise<Record<string, unknown> | null> {
+  const document = async (dateCreated: number, content: Content) => ({
+    ...playlistDocument(uid, dateCreated, content, await namesFor(content, existing)),
     updatedAt: serverTimestamp(),
-    deleted: false,
-    entries: content.entries.map((e) => ({ tabId: e.tabId, transpose: e.transpose, dateAdded: e.dateAdded })),
   });
   switch (action.kind) {
     case 'upload':
@@ -191,10 +208,30 @@ function remoteWrite(action: Action): Record<string, unknown> | null {
       return document(action.dateCreated, action.merged);
     case 'uploadDeletion':
       if (action.syncId === FAVORITES_ID) return null; // Favorites can't be deleted
-      return { title: '', description: '', entries: [], deleted: true, updatedAt: serverTimestamp() };
+      return { ...tombstone(uid), updatedAt: serverTimestamp() };
     default:
       return null;
   }
+}
+
+/**
+ * Song and artist names to write with a playlist: the ones its document already has (the app fills
+ * them in from its downloaded tabs), and for a shared playlist, any missing ones loaded here.
+ */
+async function namesFor(content: Content, existing: Record<string, unknown> | undefined): Promise<Names> {
+  const names = namesOf(existing);
+  const missing = content.entries.map((e) => e.tabId).filter((id) => !names.has(id));
+  if (!missing.length || !isShared(existing)) return names;
+  try {
+    const tabs = await fetchTabs(missing);
+    for (const id of missing) {
+      const tab = tabs.get(normalizeTabId(id));
+      if (tab) names.set(id, { songName: tab.songName, artistName: tab.artistName });
+    }
+  } catch (e) {
+    console.warn("Couldn't load tab names for a shared playlist", e);
+  }
+  return names;
 }
 
 function updateHashes(state: SyncState, action: Action) {
@@ -219,15 +256,30 @@ function updateHashes(state: SyncState, action: Action) {
   }
 }
 
-/** Sync state for this account; a different account starts fresh, so it merges instead of deleting. */
+/**
+ * Sync state for this account. A different account starts fresh, so it merges instead of
+ * deleting, and the playlists here get new IDs: their old IDs are the previous account's
+ * documents, which this account can't write.
+ */
 function loadState(uid: string): SyncState {
+  let saved: SyncState | null = null;
   try {
-    const saved = JSON.parse(localStorage.getItem(STATE_KEY) ?? 'null') as SyncState | null;
-    if (saved?.uid === uid && saved.hashes) return saved;
+    saved = JSON.parse(localStorage.getItem(STATE_KEY) ?? 'null') as SyncState | null;
   } catch {
     // corrupt or disabled storage
   }
-  return { uid, hashes: {} };
+  if (saved?.uid === uid && saved.hashes) return saved;
+  if (saved?.uid) {
+    applyingRemote = true;
+    try {
+      updateLibrary((library) => ({ ...library, playlists: library.playlists.map((p) => ({ ...p, id: newPlaylistId() })) }));
+    } finally {
+      applyingRemote = false;
+    }
+  }
+  const fresh = { uid, hashes: {} };
+  saveState(fresh);
+  return fresh;
 }
 
 function saveState(state: SyncState) {

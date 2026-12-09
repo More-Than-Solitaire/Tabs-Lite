@@ -48,7 +48,8 @@ describe('chord instruments and tunings', () => {
 
   it('labels tunings by name and notes', () => {
     expect(tuningLabel(TUNINGS.guitar[1])).toBe('Drop D (D A D G B E)');
-    expect(tuningLabel(TUNINGS.guitar[8])).toBe('C# F# B E G# C#');
+    expect(tuningLabel(TUNINGS.guitar[8])).toBe('C# Standard (C# F# B E G# C#)');
+    expect(tuningLabel({ notes: 'C G C G C E', pro: true })).toBe('C G C G C E');
   });
 
   it('keeps the saved-shape key from before tunings for standard tuning', () => {

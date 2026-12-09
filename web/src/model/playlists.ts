@@ -3,6 +3,7 @@
  * (`PlaylistFileExportType` / `SelfContainedPlaylist` in the Android app). Pure functions only, so
  * they're unit tested directly.
  */
+import { sha256Hex } from './sha256';
 
 /** The sync ID the app uses for Favorites on every device (`PlaylistSync.FAVORITES_SYNC_ID`). */
 export const FAVORITES_ID = 'favorites';
@@ -40,8 +41,20 @@ export function emptyLibrary(): PlaylistLibrary {
   return { favorites: emptyFavorites(), playlists: [] };
 }
 
+/** 32 lowercase hex characters, like the app's `Playlist.newSyncId` and what the rules accept. */
 export function newPlaylistId(): string {
-  return crypto.randomUUID();
+  return crypto.randomUUID().replaceAll('-', '');
+}
+
+/**
+ * The ID a stored playlist should have. Older versions used UUIDs with dashes, which lose them;
+ * anything else that isn't 32 hex characters gets one derived from it, so it's the same on every
+ * load until the library is next saved.
+ */
+export function upgradePlaylistId(id: string): string {
+  if (/^[0-9a-f]{32}$/.test(id)) return id;
+  const stripped = id.replaceAll('-', '').toLowerCase();
+  return /^[0-9a-f]{32}$/.test(stripped) ? stripped : sha256Hex(id).slice(0, 32);
 }
 
 export function isFavorite(library: PlaylistLibrary, tabId: string): boolean {
@@ -211,7 +224,10 @@ export function parseLibrary(value: unknown): PlaylistLibrary {
   if (!isObject(value)) return emptyLibrary();
   const favorites = parsePlaylist(value.favorites) ?? emptyFavorites();
   const playlists = Array.isArray(value.playlists) ? value.playlists.map(parsePlaylist).filter((p): p is Playlist => !!p) : [];
-  return { favorites: { ...favorites, id: FAVORITES_ID }, playlists: playlists.filter((p) => p.id !== FAVORITES_ID) };
+  return {
+    favorites: { ...favorites, id: FAVORITES_ID },
+    playlists: playlists.filter((p) => p.id !== FAVORITES_ID).map((p) => ({ ...p, id: upgradePlaylistId(p.id) })),
+  };
 }
 
 function parsePlaylist(value: unknown): Playlist | null {

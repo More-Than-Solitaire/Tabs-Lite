@@ -4,7 +4,7 @@ import java.security.MessageDigest
 
 /**
  * The pure decision logic for syncing playlists with the account's Firestore copy
- * (`users/{uid}/playlists/{syncId}`). Nothing here touches Android, Room or Firestore, so it's
+ * (`playlists/{syncId}`, see [RemotePlaylists]). Nothing here touches Android, Room or Firestore, so it's
  * unit tested directly; [PlaylistSyncer] carries out the actions.
  *
  * Each playlist is compared three ways: the local copy, the remote copy, and the content hash both
