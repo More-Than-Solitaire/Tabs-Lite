@@ -10,7 +10,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
@@ -557,7 +557,7 @@ class CreateTabViewModel(
         }
         if (problem != null) {
             ErrorReports.problem(TAG, "Missing or invalid data in CreateTabViewModel.submitTab() ($problem); the app shouldn't have let the user click Submit", "create_tab.invalid_submit")
-            form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_tab_creation_failed_missing_arguments)) }
+            form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.TabCreationFailedMissingArguments)) }
             return
         }
 
@@ -585,7 +585,7 @@ class CreateTabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Error submitting tab", ex, "create_tab.submit")
-                form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_tab_creation_failed, errorDetails = ex.message ?: "")) }
+                form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.TabCreationFailed, errorDetails = ex.message ?: "")) }
             }
         }
     }
@@ -610,7 +610,7 @@ class CreateTabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Error submitting a fix to tab $tabId", ex, "create_tab.submit_fix", ErrorReports.tags("tab_id" to tabId))
-                form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_fix_failed, errorDetails = ex.message ?: "")) }
+                form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.FixFailed, errorDetails = ex.message ?: "")) }
             }
         }
     }
@@ -662,7 +662,7 @@ class CreateTabViewModel(
             throw ex
         } catch (ex: Exception) {
             AppLog.w(TAG, "Couldn't import a tab file", ex)
-            form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_import_failed, errorDetails = ex.message ?: "Unknown error")) }
+            form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.ImportFailed, errorDetails = ex.message ?: "Unknown error")) }
         }
     }
 
@@ -675,7 +675,7 @@ class CreateTabViewModel(
                     throw ex
                 } catch (ex: Exception) {
                     ErrorReports.unexpected(TAG, "Error loading tab $editTabId to fix", ex, "create_tab.load_fix", ErrorReports.tags("tab_id" to editTabId))
-                    form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_prefilling_tab_failed, errorDetails = ex.message ?: "Unknown error")) }
+                    form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.PrefillingTabFailed, errorDetails = ex.message ?: "Unknown error")) }
                 }
             } else if (startingContentTabId != null) {
                 try {
@@ -688,7 +688,7 @@ class CreateTabViewModel(
                     throw ex
                 } catch (ex: Exception) {
                     ErrorReports.unexpected(TAG, "Error prefilling tab content", ex, "create_tab.prefill")
-                    form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_prefilling_tab_failed, errorDetails = ex.message ?: "Unknown error")) }
+                    form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.PrefillingTabFailed, errorDetails = ex.message ?: "Unknown error")) }
                 }
             }
 

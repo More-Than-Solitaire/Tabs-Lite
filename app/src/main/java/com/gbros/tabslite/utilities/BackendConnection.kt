@@ -1,7 +1,6 @@
 package com.gbros.tabslite.utilities
 
 import android.accounts.AuthenticatorException
-import android.content.res.Resources.NotFoundException
 import android.os.Build
 import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.SearchSuggestions
@@ -9,7 +8,6 @@ import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.servertypes.ArtistRequestType
 import com.gbros.tabslite.data.servertypes.SearchRequestType
-import com.gbros.tabslite.data.servertypes.SearchSuggestionType
 import com.gbros.tabslite.data.servertypes.ServerTimestampType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
@@ -34,10 +32,6 @@ import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
 import com.google.firebase.functions.functions
-import com.google.gson.Gson
-import com.google.gson.JsonSyntaxException
-import com.google.gson.reflect.TypeToken
-import com.google.gson.stream.JsonReader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -45,6 +39,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import kotlin.time.Clock
+import kotlinx.serialization.SerializationException
 
 /**
  * The ultimate-guitar.com search URL for [title], optionally limited to the artist [artistId], on
@@ -83,7 +78,6 @@ object BackendConnection : TabsBackend {
     /** Firestore rejects 'in' queries with more than 30 comparison values */
     private const val FIRESTORE_MAX_IN_VALUES = 30
 
-    private val gson = Gson()
 
     private var apiKey: String? = null
 
@@ -259,9 +253,7 @@ object BackendConnection : TabsBackend {
             }
             if (response.status >= 400) throw IOException("Server returned HTTP response code: ${response.status} for search suggestions")
             val suggestions = response.body.let { body ->
-                val jsonReader = JsonReader(body.reader())
-                val searchSuggestionTypeToken = object : TypeToken<SearchSuggestionType>() {}.type
-                gson.fromJson<SearchSuggestionType>(jsonReader, searchSuggestionTypeToken).suggestions
+                UgJson.searchSuggestions(body)
             }
             UsageMetrics.searchSuggestionsRequested(
                 q.length,
@@ -308,25 +300,15 @@ object BackendConnection : TabsBackend {
             throw SearchException("Couldn't fetch search results for page $page", ex)
         }
 
-        var result: SearchRequestType
-        val jsonReader = JsonReader(body.reader())
-
+        val result: SearchRequestType
         try {
-            val searchResultTypeToken = object : TypeToken<SearchRequestType>() {}.type
-            result = gson.fromJson(jsonReader, searchResultTypeToken)
+            // when the exact query has no more results, UG may answer with a "did you mean" suggestion instead
+            result = UgJson.searchPage(body)
             AppLog.v(TAG, "Search page $page success.")
-        } catch (syntaxException: JsonSyntaxException) {
-            // usually this block happens when the end of the exact query is reached and a 'did you mean' suggestion is available
-            try {
-                val stringTypeToken = object : TypeToken<String>() {}.type
-                val suggestedSearch: String = gson.fromJson(jsonReader, stringTypeToken)
-
-                result = SearchRequestType(suggestedSearch)
-            } catch (_: IllegalStateException) {
-                val message = "Search illegal state exception!  Check SearchRequestType for consistency with data.  Page $page"
-                AppLog.w(TAG, message, syntaxException)
-                throw SearchException(message, syntaxException)
-            }
+        } catch (ex: SerializationException) {
+            val message = "Search results didn't parse!  Check SearchRequestType for consistency with data.  Page $page"
+            AppLog.w(TAG, message, ex)
+            throw SearchException(message, ex)
         }
 
         return@withContext result
@@ -400,13 +382,7 @@ object BackendConnection : TabsBackend {
         // 'type[]=300' means just chords (all instruments? use 300, 400, 700, and 800)
         // 'order=hits_daily' means get top tabs today not overall.  For overall use 'hits'
         val topTabSearchResults = authenticatedGet("https://api.ultimate-guitar.com/api/v1/tab/explore?date=0&genre=0&level=0&order=hits_daily&page=1&type=0&official=0").let { body ->
-            val jsonReader = JsonReader(body.reader())
-            val typeToken = object : TypeToken<List<SearchRequestType.SearchResultTab>>() {}.type
-
-             return@let (gson.fromJson(
-                jsonReader,
-                typeToken
-            ) as List<SearchRequestType.SearchResultTab>)
+            UgJson.topTabs(body)
         }
         return@withContext topTabSearchResults.map { t -> t.toTab() }
     }
@@ -807,15 +783,15 @@ object BackendConnection : TabsBackend {
             val response = UgHttp.get("https://api.ultimate-guitar.com/api/v1/common/hello", headers)
             if (response.status >= 400) throw IOException("Server returned HTTP response code: ${response.status} for the hello handshake")
             response.body.let { body ->
-                val jsonReader = JsonReader(body.reader())
-                val serverTimestampTypeToken = object : TypeToken<ServerTimestampType>() {}.type
-                lastResult = Gson().fromJson(jsonReader, serverTimestampTypeToken)
+                lastResult = UgJson.serverTimestamp(body)
                 lastResult
             }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: IllegalStateException) {
             throw IllegalStateException("Error converting types while performing hello handshake. Check proguard rules.", ex)
+        } catch (ex: SerializationException) {
+            throw IllegalStateException("Error converting types while performing hello handshake.", ex)
         } catch (ex: Exception) {
             if (NetworkErrors.isUnknownHost(ex)) throw NoInternetException("Unknown host while performing hello handshake. Probably not connected to the internet.", ex)
             throw Exception( "Unexpected error getting hello handshake (server time). We may not be connected to the internet.", ex)

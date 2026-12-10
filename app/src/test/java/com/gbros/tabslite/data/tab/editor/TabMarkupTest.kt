@@ -1,8 +1,11 @@
 package com.gbros.tabslite.data.tab.editor
 
 import com.gbros.tabslite.data.tab.TabContent
-import com.google.gson.JsonElement
-import com.google.gson.JsonParser
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,7 +69,7 @@ class TabMarkupTest {
     @Test
     fun roundTripAssetTabRendersSame() {
         val json = File("src/main/assets/EvenIfFullTab.json").readText()
-        val content = findContent(JsonParser.parseString(json)) ?: error("no content in asset")
+        val content = findContent(Json.parseToJsonElement(json)) ?: error("no content in asset")
         // the asset uses the legacy [ch] syntax; convert it to the syntax the app stores and renders
         val converted = content.replace(Regex("\\[ch](.*?)\\[/ch]"), "{ch:$1}")
         assertTrue(converted.contains("{ch:"))
@@ -190,14 +193,13 @@ class TabMarkupTest {
     }
 
     private fun findContent(element: JsonElement): String? {
-        when {
-            element.isJsonObject -> {
-                for ((key, value) in element.asJsonObject.entrySet()) {
-                    if (key == "content" && value.isJsonPrimitive) return value.asString
-                    findContent(value)?.let { return it }
-                }
+        when (element) {
+            is JsonObject -> for ((key, value) in element) {
+                if (key == "content" && value is JsonPrimitive && value.isString) return value.content
+                findContent(value)?.let { return it }
             }
-            element.isJsonArray -> element.asJsonArray.forEach { child -> findContent(child)?.let { return it } }
+            is JsonArray -> element.forEach { child -> findContent(child)?.let { return it } }
+            else -> {}
         }
         return null
     }
