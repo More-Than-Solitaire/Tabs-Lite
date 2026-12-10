@@ -59,16 +59,17 @@ struct PlaylistScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if let link = state.shareLink, let url = URL(string: link) {
+                if state.isPlus, let link = state.shareLink, let url = URL(string: link) {
                     ShareLink(item: url, subject: Text(state.title)) {
                         Label(L.s("playlist_action_send_link"), systemImage: "square.and.arrow.up")
                     }
                 }
                 Menu {
-                    Button { showingShare = true } label: {
+                    // sharing needs Pro: without it, Share opens the Pro screen (as on Android)
+                    Button { if state.isPlus { showingShare = true } else { router.push(.account) } } label: {
                         Label(L.s("playlist_action_share"), systemImage: "link")
                     }
-                    if state.shareLink != nil {
+                    if state.isPlus && state.shareLink != nil {
                         Button { viewModel.stopSharing() } label: {
                             Label(L.s("playlist_action_stop_sharing"), systemImage: "link.badge.plus")
                         }
@@ -114,10 +115,7 @@ struct PlaylistScreen: View {
             Text(state.title)
         }
         .sheet(isPresented: $showingShare) {
-            SharePlaylistSheet(state: state, viewModel: viewModel, onGetPro: {
-                showingShare = false
-                router.push(.account)
-            })
+            SharePlaylistSheet(state: state, viewModel: viewModel)
         }
         .sheet(isPresented: $addingToPlaylist) {
             AddToPlaylistSheet(
@@ -148,7 +146,6 @@ struct PlaylistScreen: View {
 private struct SharePlaylistSheet: View {
     let state: PlaylistUiState
     let viewModel: any PlaylistViewModeling
-    let onGetPro: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -158,10 +155,7 @@ private struct SharePlaylistSheet: View {
                 if let error = state.shareError {
                     Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                 }
-                if !state.isPlus {
-                    HStack { ProBadge(); Text(L.s("plus_benefit_share")).font(.subheadline) }
-                    Button(L.s("plus_action_get"), action: onGetPro).buttonStyle(.borderedProminent)
-                } else if let link = state.shareLink, let url = URL(string: link) {
+                if let link = state.shareLink, let url = URL(string: link) {
                     Text(link).font(.footnote.monospaced()).textSelection(.enabled)
                     ShareLink(item: url) {
                         Label(L.s("playlist_action_send_link"), systemImage: "square.and.arrow.up")

@@ -76,17 +76,17 @@ public final class FakeTabViewModel: TabViewModeling {
         state.autoscroll = autoscroll
 
         var chords = TabChordsUiState()
-        chords.instrument = settings.instrument
-        chords.tuning = settings.chordTuning
+        chords.instrument = instrument
+        chords.tuning = chordTuning
         chords.useFlats = settings.useFlats
         chords.chordNotation = settings.chordNotation
         chords.isPlus = store.isPlus
         chords.pinned = settings.pinChords
         let names = chordNames
-        if settings.instrument == .piano {
+        if instrument == .piano {
             chords.pinnedPianoChords = names.compactMap { SampleChords.pianoVoicings(chord: $0).first }
         } else {
-            chords.pinnedVariations = names.compactMap { SampleChords.variations(chord: $0, instrument: settings.instrument).first }
+            chords.pinnedVariations = names.compactMap { SampleChords.variations(chord: $0, instrument: instrument).first }
         }
         var simplify = SimplifyChordsUiState()
         simplify.level = settings.chordSimplifyLevel
@@ -175,7 +175,7 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onReload() { refreshContent() }
 
     public func onChordClick(chord: String) {
-        let instrument = store.settings.instrument
+        let instrument = self.instrument
         if instrument == .piano {
             chordDetails = ChordDetailsUiState(chord: chord, pianoVoicings: SampleChords.pianoVoicings(chord: chord), loadingState: .success)
         } else {
@@ -241,23 +241,42 @@ public final class FakeTabViewModel: TabViewModeling {
         store.settings.fontSizeSp = fontSize
     }
 
+    /// The chords' instrument: a Pro one falls back to guitar without Pro, as `TabViewModel.instrument` does
+    private var instrument: Instrument {
+        let preferred = store.settings.instrument
+        return preferred.isPlus && !store.isPlus ? .guitar : preferred
+    }
+
+    /// The tuning chosen for `instrument`, or its standard one when that needs Pro the user doesn't have
+    /// (`Settings.chordTuning`)
+    private var chordTuning: ChordTuning? {
+        let instrument = self.instrument
+        if let saved = store.settings.chordTuning, saved.instrument == instrument, saved.isAvailable(isPlus: store.isPlus) { return saved }
+        return ChordTuning.standard(instrument)
+    }
+
     public func onInstrumentSelected(instrument: Instrument) {
+        guard !instrument.isPlus || store.isPlus else { return }
         store.settings.instrument = instrument
         store.settings.chordTuning = ChordTuning.standard(instrument)
         if let chord = chordDetails?.chord { onChordClick(chord: chord) }
     }
 
-    public func onTuningSelected(tuning: ChordTuning) { store.settings.chordTuning = tuning }
+    public func onTuningSelected(tuning: ChordTuning) {
+        guard tuning.isAvailable(isPlus: store.isPlus) else { return }
+        store.settings.chordTuning = tuning
+    }
     public func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation) { store.settings.useFlats = useFlats; refreshContent() }
     public func onChordNotationChange(notation: ChordNotation) { store.settings.chordNotation = notation }
     public func onChordsPinnedToggled(pinChords: Bool) { store.settings.pinChords = pinChords }
     public func onSimplifyLevelChange(level: Int) { store.settings.chordSimplifyLevel = min(max(level, 0), 4); refreshContent() }
     public func onSimplifyCustomizeToggled(customize: Bool) { store.settings.chordSimplifyCustom = customize }
     public func onSimplifyQualityToggled(quality: ChordQuality, keep: Bool) {
+        guard store.isPlus else { return }
         var c = store.settings.chordCustomization
         if keep { c.added.insert(quality); c.removed.remove(quality) } else { c.added.remove(quality); c.removed.insert(quality) }
         store.settings.chordCustomization = c
     }
-    public func onSimplifyKeepBassToggled(keep: Bool) { store.settings.chordCustomization.keepBass = keep }
-    public func onSimplifyKeepRepeatsToggled(keep: Bool) { store.settings.chordCustomization.keepRepeats = keep }
+    public func onSimplifyKeepBassToggled(keep: Bool) { if store.isPlus { store.settings.chordCustomization.keepBass = keep } }
+    public func onSimplifyKeepRepeatsToggled(keep: Bool) { if store.isPlus { store.settings.chordCustomization.keepRepeats = keep } }
 }

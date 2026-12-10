@@ -90,16 +90,41 @@ struct RatingPicker: View {
     }
 }
 
-/// The Tabs Lite Pro badge (`ProBadge.kt`)
+/// Marks a Tabs Lite Pro feature (`ProBadge.kt`): "Pro" with a star, filled, when the account has Pro, or
+/// with a lock, outlined, when it doesn't
 struct ProBadge: View {
+    let isPlus: Bool
+
     var body: some View {
-        Text(L.s("plus_badge"))
-            .font(.caption2.weight(.bold))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(.tint, in: Capsule())
-            .foregroundStyle(.background)
-            .accessibilityLabel(L.s("plus_title"))
+        HStack(spacing: 3) {
+            Text(L.s("plus_badge"))
+            Image(systemName: isPlus ? "star.fill" : "lock.fill").imageScale(.small)
+        }
+        .font(.caption.weight(.semibold))
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        // on the tint, the background colour: white on the dark light-mode tint, black on the bright dark-mode one
+        .foregroundStyle(isPlus ? AnyShapeStyle(.background) : AnyShapeStyle(.secondary))
+        .background {
+            if isPlus {
+                Capsule().fill(.tint)
+            } else {
+                Capsule().strokeBorder(.quaternary, lineWidth: 1)
+            }
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L.s(isPlus ? "plus_badge_unlocked_description" : "plus_setting_locked"))
+    }
+}
+
+/// The lock beside a tuner option that needs Tabs Lite Pro (the tuner uses a lock rather than the badge, as
+/// on Android)
+struct ProLock: View {
+    var body: some View {
+        Image(systemName: "lock.fill")
+            .foregroundStyle(.secondary)
+            .accessibilityLabel(L.s("tuner_plus_locked"))
     }
 }
 

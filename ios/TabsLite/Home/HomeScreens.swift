@@ -203,7 +203,7 @@ struct SettingsScreen: View {
                     HStack {
                         Label(L.s("plus_title"), systemImage: "person.crop.circle")
                         Spacer()
-                        if state.isPlus { ProBadge() }
+                        if state.isPlus { ProBadge(isPlus: true) }
                     }
                 }
             }

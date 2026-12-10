@@ -46,6 +46,8 @@ public struct Tuning: Identifiable, Hashable, Sendable {
     public var nameKey: String?
     public var customName: String?
     public var isCustom: Bool { customName != nil }
+    /// `Tuning.isAvailable`: whether it can be used, with or without Pro (custom tunings always need Pro)
+    public func isAvailable(isPlus: Bool) -> Bool { isPlus || (!self.isPlus && !instrument.isPlus) }
 
     public init(id: String, instrument: TunerInstrument, strings: [Int], isPlus: Bool = false, nameKey: String? = nil, customName: String? = nil) {
         self.id = id
@@ -102,7 +104,7 @@ public enum TuningPresets {
     public static let all: [Tuning] = [
         guitarStandard,
         Tuning(id: "guitar_drop_d", instrument: .guitar, strings: [38, 45, 50, 55, 59, 64], nameKey: "tuner_tuning_drop_d"),
-        Tuning(id: "guitar_half_step_down", instrument: .guitar, strings: [39, 44, 49, 54, 58, 63], nameKey: "tuner_tuning_half_step_down"),
+        Tuning(id: "guitar_half_step_down", instrument: .guitar, strings: [39, 44, 49, 54, 58, 63], isPlus: true, nameKey: "tuner_tuning_half_step_down"),
         Tuning(id: "guitar_dadgad", instrument: .guitar, strings: [38, 45, 50, 55, 57, 62], isPlus: true, nameKey: "tuner_tuning_dadgad"),
         Tuning(id: "guitar_open_g", instrument: .guitar, strings: [38, 43, 50, 55, 59, 62], isPlus: true, nameKey: "tuner_tuning_open_g"),
         Tuning(id: "guitar12_standard", instrument: .guitar12, strings: [40, 45, 50, 55, 59, 64], nameKey: "tuner_tuning_standard"),
@@ -111,7 +113,7 @@ public enum TuningPresets {
         Tuning(id: "bass_drop_d", instrument: .bass, strings: [26, 33, 38, 43], nameKey: "tuner_tuning_drop_d"),
         Tuning(id: "bass5_standard", instrument: .bass5, strings: [23, 28, 33, 38, 43], nameKey: "tuner_tuning_standard"),
         Tuning(id: "ukulele_standard", instrument: .ukulele, strings: [67, 60, 64, 69], nameKey: "tuner_tuning_standard"),
-        Tuning(id: "ukulele_low_g", instrument: .ukulele, strings: [55, 60, 64, 69], nameKey: "tuner_tuning_low_g"),
+        Tuning(id: "ukulele_low_g", instrument: .ukulele, strings: [55, 60, 64, 69], isPlus: true, nameKey: "tuner_tuning_low_g"),
         Tuning(id: "banjo_open_g", instrument: .banjo, strings: [67, 50, 55, 59, 62], nameKey: "tuner_tuning_open_g"),
         Tuning(id: "tenor_banjo_standard", instrument: .tenorBanjo, strings: [48, 55, 62, 69], nameKey: "tuner_tuning_standard"),
         Tuning(id: "mandolin_standard", instrument: .mandolin, strings: [55, 62, 69, 76], isPlus: true, nameKey: "tuner_tuning_standard"),
@@ -119,6 +121,19 @@ public enum TuningPresets {
         Tuning(id: "viola_standard", instrument: .viola, strings: [48, 55, 62, 69], isPlus: true, nameKey: "tuner_tuning_standard"),
         Tuning(id: "cello_standard", instrument: .cello, strings: [36, 43, 50, 57], isPlus: true, nameKey: "tuner_tuning_standard"),
     ]
+
+    /// `TuningPresets.current`: the saved tuning, or a free one in its place when it needs Pro the user doesn't have
+    public static func current(savedId: String?, customTunings: [Tuning], isPlus: Bool) -> Tuning {
+        let saved = all.first { $0.id == savedId } ?? customTunings.first { $0.id == savedId } ?? guitarStandard
+        return saved.isAvailable(isPlus: isPlus) ? saved : freeFallback(saved)
+    }
+
+    /// `TuningPresets.freeFallback`: the instrument's first free tuning, or 6-string guitar standard if the
+    /// instrument needs Pro
+    public static func freeFallback(_ selected: Tuning) -> Tuning {
+        if selected.instrument.isPlus { return guitarStandard }
+        return all.first { $0.instrument == selected.instrument && !$0.isPlus } ?? guitarStandard
+    }
 }
 
 // MARK: - Account
