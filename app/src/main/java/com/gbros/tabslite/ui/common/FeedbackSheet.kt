@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.BitmapScreenshot
+import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.captureScreenshot
 import com.gbros.tabslite.utilities.openWebPage
 
@@ -68,7 +70,7 @@ private const val PRIVACY_POLICY_URL = "https://tabslite.com/privacy"
 @Composable
 fun FeedbackSheet(
     title: String,
-    onSend: (message: String, email: String?, screenshot: Bitmap?) -> Unit,
+    onSend: (message: String, email: String?, screenshot: Screenshot?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     // the screen behind the sheet: the sheet, and the menu it was opened from, are windows of their own
@@ -99,7 +101,7 @@ fun FeedbackSheet(
                 if (message.isBlank()) {
                     showEmptyError = true
                 } else {
-                    onSend(message.trim(), email.trim().ifEmpty { null }, screenshot?.takeIf { includeScreenshot })
+                    onSend(message.trim(), email.trim().ifEmpty { null }, screenshot?.takeIf { includeScreenshot }?.let(::BitmapScreenshot))
                 }
             },
             onCancel = onDismiss,

@@ -2,7 +2,6 @@ package com.gbros.tabslite.ui.tab
 
 import android.app.Activity.RESULT_OK
 import android.content.ClipData
-import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -70,7 +69,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                  onPlaylistSelectionChange: (Playlist) -> Unit,
                  onFavoriteButtonClick: () -> Unit,
                  onChordsPinnedToggled: (pinChords: Boolean) -> Unit = {},
-                 onExport: (format: TabFileFormat, exportFile: Uri, contentResolver: ContentResolver) -> Unit,
+                 onExport: (format: TabFileFormat, exportFile: String) -> Unit,
                  onEditTabClick: () -> Unit,
                  /**
                   * The user picked a file to import into a fix or a new version of this tab
@@ -105,11 +104,10 @@ fun TabTopAppBar(isFavorite: Boolean,
     var showImportExportDialog by remember { mutableStateOf(false) }
 
     // handle export: the user picks where to save the file in the format they chose
-    val contentResolver = LocalContext.current.contentResolver
     var exportFormat by rememberSaveable { mutableStateOf(TabFileFormat.Pdf) }
     val exportDataFilePickerActivityLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK && result.data?.data != null) {
-            onExport(exportFormat, result.data!!.data!!, contentResolver)
+            onExport(exportFormat, result.data!!.data!!.toString())
         } // else: user cancelled the action
     }
 
@@ -333,7 +331,7 @@ private fun TabTopAppBarPreview() {
             onNavigateBack = {},
             onReloadClick = {},
             onChordsPinnedToggled = {},
-            onExport = { _, _, _ -> },
+            onExport = { _, _ -> },
             title = "",
             onEditTabClick = {}
         )

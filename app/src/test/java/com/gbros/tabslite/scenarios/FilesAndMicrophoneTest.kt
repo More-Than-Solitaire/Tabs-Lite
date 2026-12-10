@@ -1,0 +1,155 @@
+package com.gbros.tabslite.scenarios
+
+import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.tab.TabFileFormat
+import com.gbros.tabslite.testing.TestApp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Exporting and importing files the user picks, and listening to the microphone to follow chords
+ */
+@RunWith(RobolectricTestRunner::class)
+class FilesAndMicrophoneTest {
+    @get:Rule
+    val app = TestApp()
+
+    private val chordTab = "[Verse]\n[tab]{ch:C}Hey there {ch:G}Delilah[/tab]"
+
+    //#region playlist backups
+
+    @Test
+    fun exportedPlaylistsCanBeImportedAgain() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        newTabScreen(wonderwall.tabId).tapFavorite()
+        settle()
+        val home = newHome()
+
+        val file = home.exportPlaylists()
+
+        assertEquals(Message.PlaylistExportSuccess, home.state.shown().userMessage?.message)
+        assertTrue(documents.text(file).orEmpty().contains(wonderwall.tabId))
+
+        // a fresh import of the same file finds a backup with something in it
+        home.dismissMessage()
+        home.importPlaylistsFrom(file)
+        assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
+    }
+
+    @Test
+    fun aBackupThatCantBeWrittenSaysSo() = app.scenario {
+        val home = newHome()
+        documents.unwritable.add("Tabs Lite backup.json")
+
+        home.exportPlaylists()
+
+        val message = home.state.shown().userMessage
+        assertEquals(Message.PlaylistImportExportUnexpectedError, message?.message)
+        assertEquals(true, message?.isError)
+    }
+
+    @Test
+    fun aFileThatCantBeOpenedIsReportedAsEmpty() = app.scenario {
+        val home = newHome()
+
+        home.importPlaylistsFrom("missing.json")
+
+        assertEquals(Message.PlaylistImportEmptyFile, home.state.shown().userMessage?.message)
+    }
+
+    @Test
+    fun aFileThatIsntABackupSaysSo() = app.scenario {
+        val home = newHome()
+
+        home.importPlaylists("Shopping list: milk, eggs")
+
+        assertEquals(Message.PlaylistImportNotABackup, home.state.shown().userMessage?.message)
+    }
+
+    //#endregion
+
+    //#region tab export
+
+    @Test
+    fun aTabIsExportedToPdfAsShown() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
+        tab.transposeUp()
+        settle()
+
+        val file = tab.export(TabFileFormat.Pdf)
+
+        assertEquals(Message.PdfExportSuccess, tab.state.shown().userMessage?.message)
+        val pdf = documents.text(file).orEmpty()
+        assertTrue(pdf, pdf.startsWith("PDF Hey There Delilah - Plain White T's"))
+        assertTrue("the PDF has the transposed chords: $pdf", pdf.contains("{ch:C#}Hey there {ch:G#}Delilah"))
+    }
+
+    @Test
+    fun aTabIsExportedToChordPro() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
+
+        val file = tab.export(TabFileFormat.ChordPro)
+
+        assertEquals(Message.ExportSuccess, tab.state.shown().userMessage?.message)
+        val chordPro = documents.text(file).orEmpty()
+        assertTrue(chordPro, chordPro.contains("{title: Hey There Delilah}"))
+        assertTrue(chordPro, chordPro.contains("[C]Hey there [G]Delilah"))
+    }
+
+    @Test
+    fun aFailedPdfExportLeavesNoFileBehind() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
+        pdfWriter.failing = true
+
+        val file = tab.export(TabFileFormat.Pdf)
+
+        val message = tab.state.shown().userMessage
+        assertEquals(Message.PdfExportFailed, message?.message)
+        assertEquals(true, message?.isError)
+        assertFalse(documents.exists(file))
+    }
+
+    //#endregion
+
+    //#region microphone
+
+    @Test
+    fun followingChordsListensToTheMicrophone() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        tab.tapAutoscroll()
+        settle()
+
+        tab.startListening()
+        settle()
+
+        assertEquals(1, microphone.timesOpened)
+        // listening highlights the chord the player is at, starting from the first
+        assertEquals("C", tab.state.shown().currentChord?.name)
+    }
+
+    @Test
+    fun aMicrophoneThatCantBeOpenedFallsBackToTimedScrolling() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        tab.tapAutoscroll()
+        settle()
+        microphone.failing = true
+
+        tab.startListening()
+        settle()
+
+        val message = tab.state.shown().userMessage
+        assertEquals(Message.ChordFollowMicrophoneError, message?.message)
+        assertEquals(true, message?.isError)
+        assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
+    }
+
+    //#endregion
+}
