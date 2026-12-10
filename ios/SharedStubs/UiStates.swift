@@ -273,8 +273,32 @@ public struct CreateSongUiState: Hashable, Sendable {
     public init() {}
 }
 
-/// `ui.create.CreateTabUiState`. The editor text and selection are plain values here (the Android screen
-/// keeps them in Compose `TextFieldValue` state, which session (c) is replacing with these).
+/// `ui.create.TextSelection`: a range of characters in a text field (UTF-16), from `start` to `end`; a
+/// selection made backwards has `start` after `end`, and an empty one is the cursor
+public struct TextSelection: Hashable, Sendable {
+    public var start: Int
+    public var end: Int
+    public init(_ start: Int, _ end: Int? = nil) { self.start = start; self.end = end ?? start }
+    public var min: Int { Swift.min(start, end) }
+    public var max: Int { Swift.max(start, end) }
+}
+
+/// `ui.create.DocumentEditorState`: what the visual editor shows. `focusRequest` goes up whenever the cursor
+/// should take the focus. While `fretPadOpen`, the fret pad writes in the staff with the cursor; `staffAsText`
+/// shows that staff as text to type in instead. `revision` goes up when the ViewModel changed the content or
+/// selection itself, rather than taking in what was typed.
+public struct DocumentEditorState: Hashable, Sendable {
+    public var content = EditorContent.fromMarkup("")
+    public var selection: DocSelection? = nil
+    public var composition: TextSelection? = nil
+    public var focusRequest = 0
+    public var fretPadOpen = false
+    public var staffAsText = false
+    public var revision = 0
+    public init() {}
+}
+
+/// `ui.create.CreateTabUiState`
 public struct CreateTabUiState: Hashable, Sendable {
     public var mode: CreateTabMode = .newTab
     public var songName = ""
@@ -283,7 +307,7 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var tuning: TabTuning? = nil
     public var capo = 0
     public var askForTuning = false
-    public var editorMode: EditorMode = .markup
+    public var editorMode: EditorMode = .visual
     public var preview: [TabContentBlock] = []
     public var fontStyle: FontStyle = .modern
     public var submissionStatus: LoadingState = .notStarted
@@ -291,12 +315,18 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var problems: [SubmitProblem] = [.songNotLoaded, .noContent, .noDifficulty, .noTuning]
     public var isSignedIn = false
     public var hasPendingFix = false
-    // typed text (Compose `mutableStateOf` on Android today)
+    /// The tab content markup and the selection in it: the source of truth, which the visual editor writes back to
     public var content = ""
     public var selectionStart = 0
     public var selectionEnd = 0
+    /// Goes up when the ViewModel changed `content` itself rather than taking in what was typed
+    public var contentRevision = 0
     public var versionDescription = ""
     public var summary = ""
+    /// Goes up when the ViewModel filled in `versionDescription` or `summary` itself
+    public var detailsRevision = 0
+    /// What the visual editor shows
+    public var editor = DocumentEditorState()
     public init() {}
     public var canSubmit: Bool { problems.isEmpty }
 }

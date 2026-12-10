@@ -27,6 +27,11 @@ object TuningPresets {
         Tuning("guitar7_standard", TunerInstrument.Guitar7, listOf(35, 40, 45, 50, 55, 59, 64), isPlus = true, name = TuningName.Standard),
         Tuning("guitar7_drop_a", TunerInstrument.Guitar7, listOf(33, 40, 45, 50, 55, 59, 64), isPlus = true, name = TuningName.DropA),
 
+        // Baritone guitar: a 6-string with a longer scale, tuned a fourth (B), fifth (A) or major third (C) below standard
+        Tuning("baritone_b_standard", TunerInstrument.BaritoneGuitar, listOf(35, 40, 45, 50, 54, 59), isPlus = true, name = TuningName.BStandard),
+        Tuning("baritone_a_standard", TunerInstrument.BaritoneGuitar, listOf(33, 38, 43, 48, 52, 57), isPlus = true, name = TuningName.AStandard),
+        Tuning("baritone_c_standard", TunerInstrument.BaritoneGuitar, listOf(36, 41, 46, 51, 55, 60), isPlus = true, name = TuningName.CStandard),
+
         // 4-string bass
         Tuning("bass_standard", TunerInstrument.Bass, listOf(28, 33, 38, 43), isPlus = false, name = TuningName.Standard),
         Tuning("bass_drop_d", TunerInstrument.Bass, listOf(26, 33, 38, 43), isPlus = false, name = TuningName.DropD),

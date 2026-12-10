@@ -80,6 +80,23 @@ class TunerTest {
     }
 
     @Test
+    fun proUsersCanTuneABaritoneGuitar() = app.scenario {
+        val baritone = TuningPresets.forInstrument(TunerInstrument.BaritoneGuitar).first()
+        newTuningPicker().chooseTuning(baritone)
+        settle()
+        assertNotEquals(baritone, newTuner().state.shown().tuning)
+
+        signInWithPro("user-1")
+        newTuningPicker().chooseTuning(baritone)
+        settle()
+
+        val shown = newTuner().state.shown().tuning
+        assertEquals(baritone, shown)
+        // B1 E2 A2 D3 F#3 B3
+        assertEquals(listOf(35, 40, 45, 50, 54, 59), shown.strings)
+    }
+
+    @Test
     fun tappingAStringTunesItManually() = app.scenario {
         val tuner = newTuner()
 
