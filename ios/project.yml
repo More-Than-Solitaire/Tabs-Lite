@@ -1,0 +1,105 @@
+# XcodeGen spec for the Tabs Lite iOS app. Generate the project with `xcodegen generate` in this folder;
+# the generated TabsLite.xcodeproj is not checked in.
+name: TabsLite
+options:
+  bundleIdPrefix: com.gbros
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+targets:
+  # The Swift stand-in for the Kotlin `:shared` module: UI state types, ViewModel protocols and fakes with
+  # sample data. See INTEGRATION.md for how it's replaced.
+  SharedStubs:
+    type: framework
+    platform: iOS
+    sources:
+      - path: SharedStubs
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite.SharedStubs
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+        DEFINES_MODULE: YES
+
+  TabsLite:
+    type: application
+    platform: iOS
+    sources:
+      - path: TabsLite
+    dependencies:
+      - target: SharedStubs
+    info:
+      path: TabsLite/Info.plist
+      properties:
+        CFBundleDisplayName: Tabs Lite
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.music
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSMicrophoneUsageDescription: Tabs Lite listens to your instrument to tune it and to follow the chords you play.
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: com.gbros.tabslite
+            CFBundleURLSchemes:
+              - tabslite
+    entitlements:
+      path: TabsLite/TabsLite.entitlements
+      properties:
+        com.apple.developer.associated-domains:
+          - applinks:tabslite.com
+        com.apple.developer.applesignin:
+          - Default
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+
+  TabsLiteTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: TabsLiteTests
+    dependencies:
+      - target: TabsLite
+      - target: SharedStubs
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  TabsLite:
+    build:
+      targets:
+        TabsLite: all
+        TabsLiteTests: [test]
+    test:
+      targets:
+        - TabsLiteTests
+      gatherCoverageData: false

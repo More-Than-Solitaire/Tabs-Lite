@@ -1,0 +1,234 @@
+import SharedStubs
+import SwiftUI
+
+/// The tab's details above its content (`TabSummary.kt`, `TabDescription.kt`, `TabRating.kt`, `TabNote.kt`)
+struct TabHeader: View {
+    let state: TabUiState
+    let tab: Tab
+    let viewModel: any TabViewModeling
+    let onArtist: () -> Void
+    let onVersion: (Tab) -> Void
+    let onSignIn: () -> Void
+    let onEditNote: () -> Void
+    @State private var descriptionExpanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(tab.songName)
+                .font(.largeTitle.bold())
+                .accessibilityAddTraits(.isHeader)
+            Button(action: onArtist) {
+                Text(tab.artistName).font(.title3)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.tint)
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { details }
+                VStack(alignment: .leading, spacing: 4) { details }
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+
+            if !tab.versionDescription.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(tab.versionDescription)
+                        .font(.callout)
+                        .lineLimit(descriptionExpanded ? nil : 3)
+                    Button(descriptionExpanded ? L.s("action_collapse_tab_description") : L.s("action_expand_tab_description")) {
+                        withAnimation { descriptionExpanded.toggle() }
+                    }
+                    .font(.footnote)
+                }
+            }
+
+            HStack(spacing: 12) {
+                if state.songVersions.count > 1 {
+                    Menu {
+                        ForEach(state.songVersions) { version in
+                            Button { onVersion(version) } label: {
+                                Text((version.tabType?.label ?? version.type) + " · " + L.s("tab_version_number", version.version) + " · ★ " + version.rating.formatted(.number.precision(.fractionLength(1))))
+                            }
+                            .disabled(version.tabId == tab.tabId)
+                        }
+                    } label: {
+                        Label(L.s("tab_version_abbreviation", String(tab.version)), systemImage: "square.stack")
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.bordered)
+                }
+                RatingStars(rating: tab.rating, votes: tab.votes)
+            }
+
+            ratingRow
+            noteRow
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var details: some View {
+        if let type = tab.tabType { TabTypeLabel(type: type) }
+        Text(L.s("tab_difficulty", tab.difficultyLabel))
+        Text(L.s("tab_tuning", tab.tuning))
+        Text(L.s("tab_capo", L.capo(tab.capo)))
+        if !tab.tonalityName.isEmpty { Text(L.s("tab_key", tab.tonalityName)) }
+        Text(L.s("tab_author", tab.contributorUserName))
+    }
+
+    @ViewBuilder private var ratingRow: some View {
+        if state.canRate {
+            HStack {
+                Text(L.s("tab_your_rating")).font(.subheadline)
+                RatingPicker(myRating: state.myRating) { viewModel.onRate(stars: $0) }
+            }
+        } else {
+            Button(L.s("tab_sign_in_to_rate"), action: onSignIn).font(.subheadline)
+        }
+    }
+
+    @ViewBuilder private var noteRow: some View {
+        if let note = state.myNote {
+            Button(action: onEditNote) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(L.s("tab_note_title"), systemImage: "note.text").font(.caption.bold())
+                    Text(note).font(.callout).multilineTextAlignment(.leading)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.yellow.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(L.s("tab_edit_note"))
+        } else if state.canEditNote {
+            Button(action: onEditNote) { Label(L.s("tab_add_note"), systemImage: "note.text.badge.plus") }
+                .font(.subheadline)
+        } else {
+            Button(L.s("tab_sign_in_to_add_note"), action: onSignIn).font(.subheadline)
+        }
+    }
+}
+
+/// Transpose and simplify, above the content (`TabTransposeSection.kt`)
+struct TransposeBar: View {
+    let state: TabUiState
+    let viewModel: any TabViewModeling
+    let onSimplify: () -> Void
+
+    var body: some View {
+        HStack {
+            Stepper {
+                Text(L.s("tab_transpose", state.transpose)).monospacedDigit()
+            } onIncrement: {
+                viewModel.onTransposeUpClick()
+            } onDecrement: {
+                viewModel.onTransposeDownClick()
+            }
+            .contextMenu {
+                Button(L.s("generic_action_clear")) { viewModel.onTransposeResetClick() }
+            }
+            .accessibilityValue(String(state.transpose))
+            Spacer(minLength: 16)
+            Button(action: onSimplify) {
+                Label(L.s("tab_simplify"), systemImage: state.chords.simplify.active ? "wand.and.stars.inverse" : "wand.and.stars")
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+}
+
+/// Simplify the chords (`SimplifyChordsSheet.kt`): a level slider, and Pro customization of what each level keeps
+struct SimplifyChordsSheet: View {
+    let simplify: SimplifyChordsUiState
+    let viewModel: any TabViewModeling
+    let onGetPro: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(L.s("simplify_level_\(simplify.level)")).font(.headline)
+                        Text(L.s("simplify_level_\(simplify.level)_description")).font(.footnote).foregroundStyle(.secondary)
+                        Slider(
+                            value: Binding(get: { Double(simplify.level) }, set: { viewModel.onSimplifyLevelChange(level: Int($0.rounded())) }),
+                            in: 0...Double(SimplifyChordsUiState.originalLevel),
+                            step: 1
+                        ) {
+                            Text(L.s("simplify_title"))
+                        } minimumValueLabel: {
+                            Text(L.s("simplify_beginner")).font(.caption)
+                        } maximumValueLabel: {
+                            Text(L.s("simplify_advanced")).font(.caption)
+                        }
+                        .accessibilityValue(L.s("simplify_level_\(simplify.level)"))
+                    }
+                }
+
+                Section {
+                    Toggle(isOn: Binding(get: { simplify.customize }, set: { viewModel.onSimplifyCustomizeToggled(customize: $0) })) {
+                        HStack { Text(L.s("simplify_customize")); if !simplify.isPlus { ProBadge() } }
+                    }
+                    .disabled(!simplify.isPlus)
+                    if simplify.customize && simplify.isPlus {
+                        ForEach(ChordQuality.allCases.filter { $0 != .major }, id: \.self) { quality in
+                            Toggle("C" + quality.suffix, isOn: Binding(
+                                get: { simplify.customization.keeps(quality, level: simplify.level) },
+                                set: { viewModel.onSimplifyQualityToggled(quality: quality, keep: $0) }
+                            ))
+                            .font(.body.monospaced())
+                        }
+                        Toggle(L.s("simplify_keep_bass"), isOn: Binding(get: { simplify.customization.keepBass ?? (simplify.level >= 3) }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) }))
+                        Toggle(L.s("simplify_keep_repeats"), isOn: Binding(get: { simplify.customization.keepRepeats }, set: { viewModel.onSimplifyKeepRepeatsToggled(keep: $0) }))
+                    }
+                } footer: {
+                    if simplify.isPlus {
+                        Text(L.s("simplify_customize_description"))
+                    } else {
+                        Button(L.s("simplify_plus_needed"), action: onGetPro)
+                    }
+                }
+            }
+            .navigationTitle(L.s("simplify_title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(L.s("generic_action_done")) { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// Write or change the user's private note on a tab
+struct NoteSheet: View {
+    let initial: String
+    let onSave: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var text: String
+
+    init(initial: String, onSave: @escaping (String) -> Void) {
+        self.initial = initial
+        self.onSave = onSave
+        _text = State(initialValue: initial)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField(L.s("tab_note_hint"), text: $text, axis: .vertical).lineLimit(3...12)
+            }
+            .navigationTitle(L.s("tab_note_title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L.s("generic_action_save")) {
+                        onSave(text)
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}

@@ -1,0 +1,412 @@
+import SharedStubs
+import SwiftUI
+
+/// The start of creating a tab (`CreateTabScreen.kt`): search for the song it's a version of
+struct CreateTabStartScreen: View {
+    let viewModel: any CreateTabStartViewModeling
+    let importUri: URL?
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        List {
+            Section {
+                Label(importUri == nil ? L.s("ios_create_tab_search_hint") : L.s("message_import_choose_song"), systemImage: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+            }
+            if !viewModel.isSignedIn {
+                SignInToSubmitCard { router.push(.account) }
+            }
+        }
+        .navigationTitle(importUri == nil ? L.s("title_create_tab") : L.s("title_import_tab"))
+        .navigationBarTitleDisplayMode(.inline)
+        .tabSearch(viewModel.tabSearchBarViewModel) { router.push(.songSelection(query: $0, importUri: importUri)) }
+    }
+}
+
+/// Tells a signed-out user they need to sign in to submit (`SignInToSubmitCard.kt`)
+struct SignInToSubmitCard: View {
+    let onSignIn: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(L.s("message_sign_in_to_submit"), systemImage: "person.crop.circle.badge.exclamationmark")
+            Button(L.s("action_sign_in_to_submit"), action: onSignIn).buttonStyle(.borderedProminent)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// A new song for a tab whose song isn't in the app yet (`CreateSongScreen.kt`)
+struct CreateSongScreen: View {
+    let viewModel: any CreateSongViewModeling
+    let importUri: URL?
+    @Environment(Router.self) private var router
+
+    private var state: CreateSongUiState { viewModel.state }
+
+    var body: some View {
+        Form {
+            if !state.isSignedIn {
+                SignInToSubmitCard { router.push(.account) }
+            }
+            Section {
+                TextField(L.s("label_create_tab_song_name"), text: Binding(get: { viewModel.songName }, set: { viewModel.songNameUpdated(name: $0) }))
+                    .textInputAutocapitalization(.words)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        TextField(L.s("label_create_tab_artist_name"), text: Binding(get: { state.artistName }, set: { viewModel.artistNameUpdated(name: $0) }))
+                            .textInputAutocapitalization(.words)
+                        switch state.artistFetchState {
+                        case .loading: ProgressView()
+                        case .success: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(L.s("generic_action_done"))
+                        default: EmptyView()
+                        }
+                    }
+                    if case .error = state.artistFetchState {
+                        Text(L.error(state.artistFetchState) ?? "").font(.footnote).foregroundStyle(.red)
+                        Button(L.s("action_create_artist")) { viewModel.createNewArtist() }.font(.footnote)
+                    }
+                }
+                Picker(L.s("label_create_song_genre"), selection: Binding(get: { state.songGenre }, set: { viewModel.songGenreUpdated(genre: $0) })) {
+                    ForEach(SongGenre.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+            }
+            Section {
+                Button {
+                    viewModel.createSong()
+                } label: {
+                    HStack {
+                        Text(L.s("action_create_song_and_continue"))
+                        if state.songCreationState == .loading { Spacer(); ProgressView() }
+                    }
+                }
+                .disabled(!state.canCreate)
+            } footer: {
+                if let error = L.error(state.songCreationState) { Text(error).foregroundStyle(.red) }
+            }
+        }
+        .navigationTitle(L.s("title_create_song"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: state.newSongId) { _, songId in
+            if let songId { router.replaceTop(with: .createTabContent(songId: songId, tabId: nil, editTabId: nil, importUri: importUri)) }
+        }
+    }
+}
+
+/// Writing a tab, a new version of one, or a fix to one (`CreateTabContentScreen.kt`), in the markup editor
+/// with a preview. The visual editor and fret pad (`DocumentEditor.kt`, `FretPad.kt`) aren't ported yet.
+struct CreateTabContentScreen: View {
+    let viewModel: any CreateTabViewModeling
+    @Environment(Router.self) private var router
+    @State private var showingPreview = false
+    @State private var pickingChord = false
+    @State private var reviewing = false
+    @State private var detailsExpanded = true
+
+    private var state: CreateTabUiState { viewModel.state }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !state.isSignedIn {
+                SignInToSubmitCard { router.push(.account) }.padding(.horizontal)
+            }
+            if detailsExpanded { details }
+            Picker(L.s("label_create_tab_content"), selection: $showingPreview) {
+                Text(L.s("label_editor_mode_markup")).tag(false)
+                Text(L.s("generic_action_preview")).tag(true)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+
+            if showingPreview {
+                ScrollView {
+                    TabContentView(blocks: state.preview, fontSize: 14, fontStyle: state.fontStyle, notation: .english, onChordClick: { _ in })
+                        .padding()
+                }
+            } else {
+                MarkupTextView(
+                    text: state.content,
+                    selection: state.selectionStart..<max(state.selectionEnd, state.selectionStart),
+                    onChange: { text, range in viewModel.contentUpdated(content: text, selectionStart: range.lowerBound, selectionEnd: range.upperBound) }
+                )
+                .accessibilityLabel(L.s("label_create_tab_content"))
+                insertBar
+            }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { withAnimation { detailsExpanded.toggle() } } label: {
+                    Label(L.s("ios_tab_details"), systemImage: detailsExpanded ? "chevron.up.circle" : "info.circle")
+                }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(L.s("action_review_and_submit")) { reviewing = true }
+            }
+        }
+        .sheet(isPresented: $pickingChord) {
+            ChordPickerSheet { viewModel.insertChord(chord: $0) }
+        }
+        .sheet(isPresented: Binding(get: { state.askForTuning }, set: { if !$0 { viewModel.tuningSheetClosed() } })) {
+            TuningChoiceSheet(selected: state.tuning) { viewModel.tuningUpdated(tuning: $0) }
+        }
+        .sheet(isPresented: $reviewing) {
+            ReviewSheet(state: state, viewModel: viewModel, onOpenTab: { tabId in
+                reviewing = false
+                router.replaceTop(with: .tab(tabId: tabId))
+            }, onSignIn: {
+                reviewing = false
+                router.push(.account)
+            })
+        }
+    }
+
+    private var title: String {
+        switch state.mode {
+        case .newTab: L.s("title_create_tab")
+        case .newVersion: L.s("title_new_version")
+        case .suggestFix: L.s("action_suggest_fix")
+        }
+    }
+
+    private var details: some View {
+        Form {
+            Section {
+                LabeledContent(L.s("label_create_tab_song_name"), value: state.songName)
+                LabeledContent(L.s("label_create_tab_artist_name"), value: state.artistName)
+                Picker(L.s("label_create_tab_difficulty"), selection: Binding(get: { state.difficulty }, set: { viewModel.difficultyUpdated(difficulty: $0) })) {
+                    ForEach(TabDifficulty.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Picker(L.s("label_create_tab_tuning"), selection: Binding(get: { state.tuning }, set: { if let t = $0 { viewModel.tuningUpdated(tuning: t) } })) {
+                    if state.tuning == nil { Text(L.s("action_set_tuning")).tag(TabTuning?.none) }
+                    ForEach(TabTuning.allCases, id: \.self) { Text($0.label).tag(TabTuning?.some($0)) }
+                }
+                Stepper(value: Binding(get: { state.capo }, set: { viewModel.capoUpdated(capo: $0) }), in: 0...24) {
+                    LabeledContent(L.s("label_create_tab_capo"), value: L.capo(state.capo))
+                }
+                TextField(L.s("label_create_tab_version_description"), text: Binding(get: { state.versionDescription }, set: { viewModel.versionDescriptionUpdated(versionDescription: $0) }), prompt: Text(L.s("hint_create_tab_version_description")), axis: .vertical)
+                    .lineLimit(1...4)
+                if state.mode == .suggestFix {
+                    TextField(L.s("label_edit_summary"), text: Binding(get: { state.summary }, set: { viewModel.summaryUpdated(summary: $0) }), prompt: Text(L.s("hint_edit_summary")))
+                }
+            }
+        }
+        .frame(maxHeight: 330)
+    }
+
+    /// Chords, sections and tablature to insert at the cursor
+    private var insertBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack {
+                Button { pickingChord = true } label: { Label(L.s("action_insert_chord"), systemImage: "plus.circle") }
+                Menu {
+                    ForEach(["section_intro", "section_verse", "section_pre_chorus", "section_chorus", "section_bridge", "section_solo", "section_outro"], id: \.self) { key in
+                        Button(L.s(key)) { viewModel.insertSectionHeader(name: L.s(key)) }
+                    }
+                } label: {
+                    Label(L.s("action_add_section"), systemImage: "text.insert")
+                }
+                Button { viewModel.insertTablature() } label: { Label(L.s("action_add_tablature"), systemImage: "line.3.horizontal") }
+            }
+            .buttonStyle(.bordered)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+        }
+        .background(.bar)
+    }
+}
+
+/// Pick a chord to insert (`ChordPickerDialog.kt`): common chords, or any name typed in
+private struct ChordPickerSheet: View {
+    let onPick: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    private static let roots = ["C", "D", "E", "F", "G", "A", "B"]
+    private static let kinds = ["", "m", "7", "m7", "maj7", "sus4"]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(L.s("label_create_tab_chord"), text: $name)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .onSubmit(pick)
+                }
+                Section {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
+                        ForEach(Self.kinds, id: \.self) { kind in
+                            ForEach(Self.roots, id: \.self) { root in
+                                Button(root + kind) {
+                                    name = root + kind
+                                    pick()
+                                }
+                                .buttonStyle(.bordered)
+                                .font(.callout.monospaced())
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(L.s("title_add_chord"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L.s("action_insert_chord"), action: pick).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty) }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func pick() {
+        let chord = name.trimmingCharacters(in: .whitespaces)
+        guard !chord.isEmpty else { return }
+        onPick(chord)
+        dismiss()
+    }
+}
+
+/// Asked for before inserting tablature, whose staff lines are named after the strings
+private struct TuningChoiceSheet: View {
+    let selected: TabTuning?
+    let onPick: (TabTuning) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(TabTuning.allCases, id: \.self) { tuning in
+                Button {
+                    onPick(tuning)
+                    dismiss()
+                } label: {
+                    LabeledContent(tuning.label, value: tuning.notes)
+                }
+                .foregroundStyle(.primary)
+            }
+            .navigationTitle(L.s("hint_create_tab_tuning"))
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+/// What's left to fix before submitting, the rights notice, and submitting (`CreateTabReviewSheet.kt`)
+private struct ReviewSheet: View {
+    let state: CreateTabUiState
+    let viewModel: any CreateTabViewModeling
+    let onOpenTab: (String) -> Void
+    let onSignIn: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if state.submissionStatus == .success {
+                    Section {
+                        Label(state.mode == .suggestFix ? L.s("message_fix_submitted_title") : L.s("message_tab_creation_success_title"), systemImage: "checkmark.seal.fill")
+                            .font(.headline)
+                            .foregroundStyle(.green)
+                        Text(state.mode == .suggestFix ? L.s("message_fix_submitted_description") : L.s("message_tab_creation_success_description"))
+                        if let tabId = state.createdTabId {
+                            Button(L.s("action_navigate_to_new_tab")) { onOpenTab(tabId) }
+                        }
+                    }
+                } else {
+                    Section {
+                        if state.problems.isEmpty {
+                            Label(L.s("message_review_ready"), systemImage: "checkmark.circle").foregroundStyle(.green)
+                        }
+                        ForEach(state.problems, id: \.self) { problem in
+                            Label(L.s(problem.messageKey), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
+                        }
+                    }
+                    Section {
+                        Text(L.s("create_tab_rights_notice")).font(.footnote)
+                        Link(L.s("create_tab_copyright_policy"), destination: URL(string: "https://tabslite.com/dmca")!).font(.footnote)
+                    }
+                    if let error = L.error(state.submissionStatus) {
+                        Section { Text(error).foregroundStyle(.red) }
+                    }
+                    Section {
+                        if state.isSignedIn {
+                            Button {
+                                viewModel.submitTab()
+                            } label: {
+                                HStack {
+                                    Text(state.mode == .suggestFix ? L.s("action_submit_fix") : L.s("action_create_tab"))
+                                    if state.submissionStatus == .loading { Spacer(); ProgressView() }
+                                }
+                            }
+                            .disabled(!state.canSubmit || state.submissionStatus == .loading)
+                        } else {
+                            Button(L.s("action_sign_in_to_submit"), action: onSignIn)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(L.s("title_review_tab"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// A monospaced text editor that reports its selection, so chords and sections go in at the cursor. SwiftUI's
+/// `TextEditor` only exposes the selection from iOS 18.
+struct MarkupTextView: UIViewRepresentable {
+    let text: String
+    /// UTF-16 offsets, as `CreateTabUiState.selectionStart` / `selectionEnd` are
+    let selection: Range<Int>
+    let onChange: (_ text: String, _ selection: Range<Int>) -> Void
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: 15, weight: .regular))
+        view.adjustsFontForContentSizeCategory = true
+        view.autocapitalizationType = .none
+        view.autocorrectionType = .no
+        view.smartQuotesType = .no
+        view.smartDashesType = .no
+        view.alwaysBounceVertical = true
+        view.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
+        view.delegate = context.coordinator
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.onChange = onChange
+        context.coordinator.isUpdating = true
+        defer { context.coordinator.isUpdating = false }
+        if view.text != text {
+            view.text = text
+        }
+        let length = (text as NSString).length
+        let range = NSRange(location: min(selection.lowerBound, length), length: min(selection.count, max(length - selection.lowerBound, 0)))
+        if view.selectedRange != range { view.selectedRange = range }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onChange: onChange) }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var onChange: (_ text: String, _ selection: Range<Int>) -> Void
+        var isUpdating = false
+        init(onChange: @escaping (_ text: String, _ selection: Range<Int>) -> Void) { self.onChange = onChange }
+
+        func textViewDidChange(_ textView: UITextView) { report(textView) }
+        func textViewDidChangeSelection(_ textView: UITextView) { report(textView) }
+
+        private func report(_ textView: UITextView) {
+            guard !isUpdating else { return }
+            let range = textView.selectedRange
+            onChange(textView.text, range.location..<(range.location + range.length))
+        }
+    }
+}
+
+#Preview("Create tab") {
+    NavigationStack { CreateTabContentScreen(viewModel: FakeCreateTabViewModel(songId: "song-amazing-grace", tabId: "sample-amazing-grace")) }.environment(Router())
+}
