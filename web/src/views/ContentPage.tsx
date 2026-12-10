@@ -7,6 +7,7 @@ const PAGES = {
   privacy: { title: 'Privacy policy', heading: null, load: () => import('../content/privacy.md?raw') },
   'delete-account': { title: 'Delete your account', heading: null, load: () => import('../content/delete-account.md?raw') },
   acknowledgements: { title: 'Acknowledgements', heading: 'Acknowledgements', load: () => import('../content/acknowledgements.md?raw') },
+  dmca: { title: 'Copyright and DMCA policy', heading: 'Copyright and DMCA policy', load: () => import('../content/dmca.md?raw') },
 } as const;
 
 export type ContentPageId = keyof typeof PAGES;

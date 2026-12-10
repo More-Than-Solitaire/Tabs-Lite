@@ -39,7 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,7 +52,7 @@ import androidx.core.graphics.createBitmap
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.captureScreenshot
-import com.gbros.tabslite.utilities.tryOpenUri
+import com.gbros.tabslite.utilities.openWebPage
 
 private const val PRIVACY_POLICY_URL = "https://tabslite.com/privacy"
 
@@ -127,7 +127,7 @@ private fun FeedbackForm(
     onSend: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .verticalScroll(rememberScrollState())
@@ -202,7 +202,7 @@ private fun FeedbackForm(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            TextButton(onClick = { uriHandler.tryOpenUri(PRIVACY_POLICY_URL) }) {
+            TextButton(onClick = { context.openWebPage(PRIVACY_POLICY_URL) }) {
                 Text(stringResource(R.string.feedback_privacy_policy), style = MaterialTheme.typography.bodySmall)
             }
         }

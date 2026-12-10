@@ -56,6 +56,8 @@
     <string name="now_playing_setting_description" translation_description="Explanation under the setting that makes the search bar suggest the song another app is playing">When you open search, suggest the song your music app is playing.</string>
     <string name="chord_notation_title" translation_description="Title of the setting that picks how chord and note names are written (e.g. B, H, or Si)">Chord names</string>
     <string name="chord_notation_description" translation_description="Explanation under the chord names setting. The chord names in a tab's text are not changed, only how they are shown">How chords and notes are named in tabs, chord diagrams, and the tuner.</string>
+    <string name="advanced_settings_copyright" translation_description="Title of the row at the bottom of Advanced settings that opens the website's copyright (DMCA) policy">Copyright and DMCA</string>
+    <string name="advanced_settings_copyright_description" translation_description="Text under the Copyright and DMCA row in Advanced settings">How to report a tab that infringes your copyright</string>
     <string name="chord_notation_selection_english" translation_description="Chord names setting option: English letter names. Keep the note letters as they are">English (C D E F G A B)</string>
     <string name="chord_notation_selection_german" translation_description="Chord names setting option: German and Central European names, where B is written H. Keep the note letters as they are">German (C D E F G A H)</string>
     <string name="chord_notation_selection_solfege" translation_description="Chord names setting option: solfège names as used in Italy, France, Spain and Latin America. Keep the note names as they are">Do Re Mi (Do Re Mi Fa Sol La Si)</string>
@@ -235,6 +237,8 @@
     <string name="action_edit_tab_content" translation_description="Accessibility label for the button in the create-tab editor that goes back from the preview to editing">Edit</string>
     <string name="title_review_tab" translation_description="Title of the sheet shown before submitting a new tab or a fix, listing the tab's details and anything still missing">Ready to submit?</string>
     <string name="message_review_ready" translation_description="Shown on the review sheet before submitting a tab when nothing is missing">Everything\'s filled in.</string>
+    <string name="create_tab_rights_notice" translation_description="Small text on the review sheet before submitting a new tab or a fix">Only submit tabs you wrote or have the right to share.</string>
+    <string name="create_tab_copyright_policy" translation_description="Button on the review sheet before submitting a tab that opens the website's copyright policy">Copyright policy</string>
     <string name="problem_song_not_loaded" translation_description="Shown on the review sheet before submitting a tab when the song's name and artist couldn't be loaded">The song\'s details haven\'t loaded. Check your connection.</string>
     <string name="problem_no_content" translation_description="Shown on the review sheet before submitting a tab while the tab is empty">Write the tab\'s chords and lyrics</string>
     <string name="problem_no_difficulty" translation_description="Shown on the review sheet before submitting a tab while no difficulty is chosen">Choose a difficulty</string>
