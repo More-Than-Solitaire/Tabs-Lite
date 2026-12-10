@@ -1,0 +1,190 @@
+import Foundation
+import Observation
+
+@Observable
+public final class FakeTabSearchBarViewModel: TabSearchBarViewModeling {
+    private let store: FakeStore
+    public private(set) var query: String
+    public init(store: FakeStore = .shared, initialQuery: String = "") {
+        self.store = store
+        self.query = initialQuery
+    }
+    public var suggestions: SearchSuggestionsUiState { store.suggestions(query: query) }
+    public func onQueryChange(newQuery: String) { query = newQuery }
+}
+
+@Observable
+public final class FakeHomeViewModel: HomeViewModeling {
+    private let store: FakeStore
+    private let storage: StorageStatus
+    private let feedback: FeedbackSender
+    public let tabSearchBarViewModel: any TabSearchBarViewModeling
+    private var userMessage: UserMessage?
+    private var importProgress: Double = 0
+    private var selectedEntryIds: Set<Int> = []
+    private var targetPlaylistId: Int?
+
+    public init(store: FakeStore = .shared, storage: StorageStatus = FakeStorageStatus(), feedback: FeedbackSender = FakeFeedbackSender()) {
+        self.store = store
+        self.storage = storage
+        self.feedback = feedback
+        self.tabSearchBarViewModel = FakeTabSearchBarViewModel(store: store)
+    }
+
+    public var state: HomeUiState {
+        var state = HomeUiState()
+        let settings = store.settings
+        state.favorites = SongListUiState(songs: FakeStore.sortSongs(store.playlistTabs(Playlist.favoritesPlaylistId), by: settings.favoritesSort), sortBy: settings.favoritesSort)
+        state.popular = SongListUiState(songs: FakeStore.sortSongs(store.playlistTabs(Playlist.topTabsPlaylistId), by: settings.popularSort), sortBy: settings.popularSort)
+        state.playlists = FakeStore.sortPlaylists(store.playlists, by: settings.playlistSort)
+        state.playlistsSortBy = settings.playlistSort
+        state.sharedPlaylistSyncIds = store.sharedSyncIds
+        state.appTheme = settings.appTheme
+        state.fontStyle = settings.fontStyle
+        state.autoscrollMode = settings.autoscrollMode
+        state.isPlus = store.isPlus
+        state.importProgress = importProgress
+        state.userMessage = userMessage
+        state.selection = SongSelectionUiState(selectedEntryIds: selectedEntryIds, playlists: store.playlists, targetPlaylist: store.playlists.first { $0.playlistId == targetPlaylistId } ?? store.playlists.first)
+        state.storageFull = storage.startedFull
+        return state
+    }
+
+    public func onStorageFullTryAgain() {
+        if storage.isFull() { userMessage = UserMessage(.messageStorageStillFull, isError: true) } else { storage.restartApp() }
+    }
+    public func setAppTheme(theme: ThemeSelection) { store.settings.appTheme = theme }
+    public func setTextStyle(style: FontStyle) { store.settings.fontStyle = style }
+    public func setAutoscrollMode(mode: AutoscrollMode) { store.settings.autoscrollMode = mode }
+    public func sortFavorites(sortBy: SortBy) { store.settings.favoritesSort = sortBy }
+    public func sortPopular(sortBy: SortBy) { store.settings.popularSort = sortBy }
+    public func sortPlaylists(sortBy: PlaylistsSortBy) { store.settings.playlistSort = sortBy }
+    public func createPlaylist(title: String, description: String) { store.createPlaylist(title: title, description: description) }
+
+    public func toggleSongSelected(entryId: Int) {
+        if selectedEntryIds.contains(entryId) { selectedEntryIds.remove(entryId) } else { selectedEntryIds.insert(entryId) }
+    }
+    public func clearSongSelection() { selectedEntryIds = [] }
+    public func chooseSelectionTargetPlaylist(playlist: Playlist) { targetPlaylistId = playlist.playlistId }
+    public func createSelectionTargetPlaylist(title: String, description: String) {
+        targetPlaylistId = store.createPlaylist(title: title, description: description).playlistId
+    }
+    public func addSelectedSongsToPlaylist() {
+        guard let target = state.selection.targetPlaylist else { return }
+        let songs = (state.favorites.songs + state.popular.songs).filter { selectedEntryIds.contains($0.entry.entryId) }
+        for song in songs { store.addEntry(playlistId: target.playlistId, tabId: song.tab.tabId, transpose: song.entry.transpose) }
+        selectedEntryIds = []
+        userMessage = UserMessage(.messageSongsAddedToPlaylist, formatArgs: [target.title])
+    }
+
+    public func exportPlaylists(destinationFile: URL) {
+        let backup: [[String: Any]] = store.playlists.map { playlist in
+            ["title": playlist.title, "description": playlist.description, "entries": store.playlistTabs(playlist.playlistId).map { ["tabId": $0.tab.tabId, "transpose": $0.entry.transpose] }]
+        }
+        let accessing = destinationFile.startAccessingSecurityScopedResource()
+        defer { if accessing { destinationFile.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try JSONSerialization.data(withJSONObject: ["playlists": backup], options: [.prettyPrinted])
+            try data.write(to: destinationFile)
+            userMessage = UserMessage(.messagePlaylistExportSuccess)
+        } catch {
+            userMessage = UserMessage(.messagePlaylistImportExportUnexpectedError, isError: true)
+        }
+    }
+
+    public func importPlaylists(sourceFile: URL) {
+        let accessing = sourceFile.startAccessingSecurityScopedResource()
+        defer { if accessing { sourceFile.stopAccessingSecurityScopedResource() } }
+        if (try? Data(contentsOf: sourceFile)) != nil {
+            userMessage = UserMessage(.messagePlaylistImportSuccess)
+        } else {
+            userMessage = UserMessage(.messagePlaylistImportExportUnexpectedError, isError: true)
+        }
+    }
+
+    public func sendFeedback(message: String, email: String?) {
+        guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        Task {
+            await feedback.send(message: message, email: email, tags: ["signed_in": store.isSignedIn ? "true" : "false"])
+            await MainActor.run { userMessage = UserMessage(.messageFeedbackSent) }
+        }
+    }
+
+    public func onUserMessageShown() { userMessage = nil }
+}
+
+/// Search results, an artist's songs, or picking the song for a new tab
+@Observable
+public final class FakeSearchViewModel: SearchViewModeling {
+    private let store: FakeStore
+    private let query: String
+    private let artistId: String?
+    private let letUserChooseTypes: Bool
+    private var loadingState: LoadingState = .success
+    public let tabSearchBarViewModel: any TabSearchBarViewModeling
+
+    public init(store: FakeStore = .shared, query: String, artistId: String? = nil, letUserChooseTypes: Bool = true) {
+        self.store = store
+        self.query = query
+        self.artistId = artistId
+        self.letUserChooseTypes = letUserChooseTypes
+        self.tabSearchBarViewModel = FakeTabSearchBarViewModel(store: store, initialQuery: query)
+        // a stand-in for a failed search, to show the error state
+        if query.lowercased() == "offline" { loadingState = .error(message: .messageSearchNoInternet) }
+    }
+
+    public var state: SearchUiState {
+        let types = letUserChooseTypes ? store.settings.searchTabTypes : Set(TabType.allCases)
+        let tabs: [Tab]
+        if let artistId {
+            tabs = store.tabs.values.filter { $0.artistId == artistId && $0.tabType.map(types.contains) == true }.sorted { $0.votes > $1.votes }
+        } else if case .error = loadingState {
+            tabs = []
+        } else {
+            tabs = store.search(query: query, types: types)
+        }
+        return SearchUiState(query: query, results: SongSearchResult.groupBySong(tabs), selectedTypes: letUserChooseTypes ? types : nil, loadingState: loadingState, allResultsLoaded: true)
+    }
+
+    public func onMoreSearchResultsNeeded() {
+        if case .error = loadingState, query.lowercased() != "offline" { loadingState = .success }
+    }
+
+    public func onTypeToggled(type: TabType) {
+        guard letUserChooseTypes else { return }
+        var types = store.settings.searchTabTypes
+        if types.contains(type) { types.remove(type) } else { types.insert(type) }
+        if !types.isEmpty { store.settings.searchTabTypes = types }
+    }
+}
+
+@Observable
+public final class FakeSongVersionViewModel: SongVersionViewModeling {
+    private let store: FakeStore
+    private let songId: String
+    private var chosenType: TabType?
+    public let tabSearchBarViewModel: any TabSearchBarViewModeling
+
+    public init(store: FakeStore = .shared, songId: String, initialType: TabType? = nil) {
+        self.store = store
+        self.songId = songId
+        self.chosenType = initialType
+        let name = store.tabs.values.first { $0.songId == songId }?.songName ?? ""
+        self.tabSearchBarViewModel = FakeTabSearchBarViewModel(store: store, initialQuery: name)
+    }
+
+    public var state: SongVersionUiState {
+        let versions = store.tabs.values.filter { $0.songId == songId && $0.tabType != nil }
+        var counts: [TabType: Int] = [:]
+        for v in versions { counts[v.tabType!, default: 0] += 1 }
+        let selected = chosenType.flatMap { counts[$0] != nil ? $0 : nil } ?? TabType.allCases.first { counts[$0] != nil }
+        return SongVersionUiState(
+            songName: versions.first?.songName ?? "",
+            typeCounts: counts,
+            selectedType: selected,
+            versions: versions.filter { $0.tabType == selected }.sorted { $0.votes > $1.votes }
+        )
+    }
+
+    public func onTypeSelected(type: TabType) { chosenType = type }
+}

@@ -1,0 +1,211 @@
+// The in-memory data behind the fakes, standing in for the Room database, Firestore and settings. Every fake
+// ViewModel reads it, so a change on one screen (a new favorite) shows on the others, as with the real app.
+import Foundation
+import Observation
+
+/// The settings the fakes use (`com.gbros.tabslite.data.Settings`)
+public struct FakeSettings: Hashable {
+    public var favoritesSort: SortBy = .dateAdded
+    public var popularSort: SortBy = .popularity
+    public var playlistSort: PlaylistsSortBy = .dateModified
+    public var appTheme: ThemeSelection = .system
+    public var fontStyle: FontStyle = .modern
+    public var autoscrollMode: AutoscrollMode = .timed
+    public var autoscrollButtonOpacity: Double = 1
+    public var autoscrollHideSystemBars = false
+    public var pageTurnerMode: PageTurnerMode = .autoscroll
+    public var chordNotation: ChordNotation = .english
+    public var instrument: Instrument = .guitar
+    public var chordTuning: ChordTuning? = ChordTuning.standard(.guitar)
+    public var useFlats = false
+    public var pinChords = false
+    public var chordSimplifyLevel = 4
+    public var chordSimplifyCustom = false
+    public var chordCustomization = ChordCustomization()
+    public var searchTabTypes: Set<TabType> = TabType.defaultSearchTypes
+    public var tunerMode: TunerMode = .auto
+    public var tunerHaptics = true
+    public var tunerA4Hz = Note.defaultA4Hz
+    public var tuningId = TuningPresets.guitarStandard.id
+    public var fontSizeSp: Double = 14
+    public init() {}
+}
+
+@Observable
+public final class FakeStore {
+    public var tabs: [String: Tab]
+    public var playlists: [Playlist]
+    /// Every playlist entry, in playlist order
+    public var entries: [PlaylistEntry]
+    public var settings = FakeSettings()
+    public var isPlus = false
+    public var signedInEmail: String? = "you@example.com"
+    public var sharedSyncIds: Set<String> = ["sync-campfire"]
+    public var ratings: [String: Int] = [:]
+    public var notes: [String: String] = ["sample-amazing-grace": "Slow down on the last line."]
+    public var customTunings: [Tuning] = [
+        Tuning(id: "custom-1", instrument: .guitar, strings: [38, 45, 50, 55, 59, 62], customName: "Double drop D"),
+    ]
+    /// Songs created on the create song screen, which have no tabs yet
+    public var newSongs: [String: (name: String, artist: String)] = [:]
+    private var nextEntryId = 1
+    private var nextPlaylistId = 100
+
+    public init() {
+        tabs = Dictionary(uniqueKeysWithValues: SampleData.tabs.map { ($0.tabId, $0) })
+        playlists = SampleData.playlists
+        entries = []
+        for (index, (playlistId, tabId, transpose)) in SampleData.entries.enumerated() {
+            entries.append(PlaylistEntry(entryId: nextEntryId, playlistId: playlistId, tabId: tabId, dateAdded: SampleData.now - Int64(index) * SampleData.day, transpose: transpose))
+            nextEntryId += 1
+        }
+    }
+
+    public static let shared = FakeStore()
+
+    public var isSignedIn: Bool { signedInEmail != nil }
+
+    // MARK: playlists
+
+    /// The playlist's entries with their tabs, in order, with their links filled in
+    public func playlistTabs(_ playlistId: Int) -> [PlaylistTab] {
+        let list = entries.filter { $0.playlistId == playlistId }
+        return list.enumerated().compactMap { index, entry in
+            guard let tab = tabs[entry.tabId] else { return nil }
+            var linked = entry
+            linked.prevEntryId = index > 0 ? list[index - 1].entryId : nil
+            linked.nextEntryId = index + 1 < list.count ? list[index + 1].entryId : nil
+            return PlaylistTab(tab: tab, entry: linked)
+        }
+    }
+
+    public func entry(_ entryId: Int) -> PlaylistTab? {
+        guard let entry = entries.first(where: { $0.entryId == entryId }) else { return nil }
+        return playlistTabs(entry.playlistId).first { $0.entry.entryId == entryId }
+    }
+
+    public func playlist(_ playlistId: Int) -> Playlist? {
+        switch playlistId {
+        case Playlist.favoritesPlaylistId: Playlist(playlistId: playlistId, userCreated: false, title: "Favorites", dateCreated: 0, dateModified: 0, description: "")
+        case Playlist.topTabsPlaylistId: Playlist(playlistId: playlistId, userCreated: false, title: "Popular", dateCreated: 0, dateModified: 0, description: "")
+        default: playlists.first { $0.playlistId == playlistId }
+        }
+    }
+
+    @discardableResult
+    public func createPlaylist(title: String, description: String) -> Playlist {
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        let playlist = Playlist(playlistId: nextPlaylistId, title: title, dateCreated: now, dateModified: now, description: description)
+        nextPlaylistId += 1
+        playlists.append(playlist)
+        return playlist
+    }
+
+    public func addEntry(playlistId: Int, tabId: String, transpose: Int = 0) {
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        entries.append(PlaylistEntry(entryId: nextEntryId, playlistId: playlistId, tabId: tabId, dateAdded: now, transpose: transpose))
+        nextEntryId += 1
+        touch(playlistId)
+    }
+
+    public func removeEntry(_ entryId: Int) {
+        let playlistId = entries.first { $0.entryId == entryId }?.playlistId
+        entries.removeAll { $0.entryId == entryId }
+        if let playlistId { touch(playlistId) }
+    }
+
+    /// Move the entry at `fromIndex` in the playlist to `toIndex` (indexes as `playlistTabs` lists them)
+    public func move(playlistId: Int, fromIndex: Int, toIndex: Int) {
+        var list = entries.filter { $0.playlistId == playlistId }
+        guard list.indices.contains(fromIndex), list.indices.contains(toIndex) else { return }
+        let moved = list.remove(at: fromIndex)
+        list.insert(moved, at: toIndex)
+        entries = entries.filter { $0.playlistId != playlistId } + list
+        touch(playlistId)
+    }
+
+    public func deletePlaylist(_ playlistId: Int) {
+        playlists.removeAll { $0.playlistId == playlistId }
+        entries.removeAll { $0.playlistId == playlistId }
+    }
+
+    public func updatePlaylist(_ playlistId: Int, title: String? = nil, description: String? = nil) {
+        guard let index = playlists.firstIndex(where: { $0.playlistId == playlistId }) else { return }
+        if let title { playlists[index].title = title }
+        if let description { playlists[index].description = description }
+        playlists[index].dateModified = Int64(Date().timeIntervalSince1970 * 1000)
+    }
+
+    private func touch(_ playlistId: Int) {
+        guard let index = playlists.firstIndex(where: { $0.playlistId == playlistId }) else { return }
+        playlists[index].dateModified = Int64(Date().timeIntervalSince1970 * 1000)
+    }
+
+    // MARK: favorites
+
+    public func isFavorite(_ tabId: String) -> Bool {
+        entries.contains { $0.playlistId == Playlist.favoritesPlaylistId && $0.tabId == tabId }
+    }
+
+    public func toggleFavorite(_ tabId: String, transpose: Int) {
+        if let entry = entries.first(where: { $0.playlistId == Playlist.favoritesPlaylistId && $0.tabId == tabId }) {
+            removeEntry(entry.entryId)
+        } else {
+            addEntry(playlistId: Playlist.favoritesPlaylistId, tabId: tabId, transpose: transpose)
+        }
+    }
+
+    // MARK: sorting (HomeViewModel.sortSongs / sortPlaylists)
+
+    public static func sortSongs(_ songs: [PlaylistTab], by sortBy: SortBy) -> [PlaylistTab] {
+        switch sortBy {
+        case .name: songs.sorted { $0.tab.songName.localizedCaseInsensitiveCompare($1.tab.songName) == .orderedAscending }
+        case .popularity: songs.sorted { $0.tab.votes > $1.tab.votes }
+        case .artistName: songs.sorted { $0.tab.artistName.localizedCaseInsensitiveCompare($1.tab.artistName) == .orderedAscending }
+        case .dateAdded: songs.sorted { $0.entry.dateAdded > $1.entry.dateAdded }
+        }
+    }
+
+    public static func sortPlaylists(_ playlists: [Playlist], by sortBy: PlaylistsSortBy) -> [Playlist] {
+        switch sortBy {
+        case .name: playlists.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .dateAdded: playlists.sorted { $0.dateCreated > $1.dateCreated }
+        case .dateModified: playlists.sorted { $0.dateModified > $1.dateModified }
+        }
+    }
+
+    // MARK: search
+
+    public func search(query: String, types: Set<TabType>) -> [Tab] {
+        let words = query.lowercased().split(separator: " ").map(String.init).filter { !["chords", "tab", "tabs"].contains($0) }
+        return tabs.values
+            .filter { tab in
+                guard let type = tab.tabType, types.contains(type) else { return false }
+                let haystack = (tab.songName + " " + tab.artistName).lowercased()
+                return words.allSatisfy { haystack.contains($0) }
+            }
+            .sorted { $0.votes > $1.votes }
+    }
+
+    public func suggestions(query: String) -> SearchSuggestionsUiState {
+        let q = query.lowercased().trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return SearchSuggestionsUiState() }
+        var seenSongs = Set<String>()
+        let tabSuggestions = tabs.values
+            .filter { $0.songName.lowercased().contains(q) || $0.artistName.lowercased().contains(q) }
+            .sorted { $0.votes > $1.votes }
+            .filter { seenSongs.insert($0.songId).inserted }
+            .prefix(7)
+            .map { tab in
+                let entry = entries.first { $0.tabId == tab.tabId }
+                return TabSuggestion(tab: tab, entryId: entry?.entryId, playlistId: entry?.playlistId)
+            }
+        return SearchSuggestionsUiState(tabs: Array(tabSuggestions), searches: SampleData.searches.filter { $0.contains(q) && $0 != q })
+    }
+
+    // MARK: tuner
+
+    public var allTunings: [Tuning] { TuningPresets.all + customTunings }
+
+    public var selectedTuning: Tuning { allTunings.first { $0.id == settings.tuningId } ?? TuningPresets.guitarStandard }
+}

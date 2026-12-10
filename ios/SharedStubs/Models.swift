@@ -1,0 +1,377 @@
+// Swift mirrors of the Kotlin data types the screens use. Field names are the Kotlin names; the types
+// are the Swift types the Kotlin ones export as (Int for Kotlin Int, Int64 for Long, Double for Float and
+// Double). Enum cases are lowerCamelCase, as SKIE exports Kotlin enum entries. See INTEGRATION.md.
+import Foundation
+
+// MARK: - Tabs
+
+/// `com.gbros.tabslite.data.tab.Tab`
+public struct Tab: Identifiable, Hashable, Sendable {
+    public var tabId: String
+    public var songId: String = ""
+    public var songName: String = ""
+    public var songGenre: String = ""
+    public var artistName: String = ""
+    public var artistId: String = ""
+    public var type: String = ""
+    public var part: String = ""
+    public var version: Int = 0
+    public var votes: Int = 0
+    public var rating: Double = 0
+    public var date: Int64 = 0
+    public var status: String = ""
+    public var tabAccessType: String = "public"
+    public var tonalityName: String = ""
+    public var versionDescription: String = ""
+    public var isVerified: Bool = false
+    public var isTabMl: Bool = false
+    public var versionsCount: Int = 1
+    public var recommended: [String] = []
+    public var difficulty: String = "novice"
+    public var tuning: String = "E A D G B E"
+    public var capo: Int = 0
+    public var contributorUserId: String = "0"
+    public var contributorUserName: String = "Unregistered"
+    public var content: String = ""
+
+    public var id: String { tabId }
+
+    /// `Tab.tabType`: the kind of this tab, or nil if the app can't show it
+    public var tabType: TabType? { TabType.fromServerName(type) }
+
+    public init(tabId: String, songId: String = "", songName: String = "", artistName: String = "", artistId: String = "", type: String = "Chords", version: Int = 1, votes: Int = 0, rating: Double = 0, date: Int64 = 0, status: String = "approved", tonalityName: String = "", versionDescription: String = "", versionsCount: Int = 1, difficulty: String = "novice", tuning: String = "E A D G B E", capo: Int = 0, contributorUserId: String = "0", contributorUserName: String = "Unregistered", content: String = "") {
+        self.tabId = tabId
+        self.songId = songId
+        self.songName = songName
+        self.artistName = artistName
+        self.artistId = artistId
+        self.type = type
+        self.version = version
+        self.votes = votes
+        self.rating = rating
+        self.date = date
+        self.status = status
+        self.tonalityName = tonalityName
+        self.versionDescription = versionDescription
+        self.versionsCount = versionsCount
+        self.difficulty = difficulty
+        self.tuning = tuning
+        self.capo = capo
+        self.contributorUserId = contributorUserId
+        self.contributorUserName = contributorUserName
+        self.content = content
+    }
+}
+
+/// `com.gbros.tabslite.data.tab.TabType`
+public enum TabType: String, CaseIterable, Hashable, Sendable {
+    case chords, tabs, ukulele, bass, drums
+
+    /// `TabType.serverName`
+    public var serverName: String {
+        switch self {
+        case .chords: "Chords"
+        case .tabs: "Tabs"
+        case .ukulele: "Ukulele Chords"
+        case .bass: "Bass Tabs"
+        case .drums: "Drum Tabs"
+        }
+    }
+
+    public static let defaultSearchTypes: Set<TabType> = [.chords]
+
+    public static func fromServerName(_ serverName: String) -> TabType? {
+        let trimmed = serverName.trimmingCharacters(in: .whitespaces)
+        return allCases.first { $0.serverName.caseInsensitiveCompare(trimmed) == .orderedSame }
+    }
+}
+
+/// `com.gbros.tabslite.data.tab.SongSearchResult`
+public struct SongSearchResult: Identifiable, Hashable, Sendable {
+    public var song: Tab
+    /// How many versions of each type, in `TabType` order
+    public var typeCounts: [TabType: Int]
+    public var id: String { song.songId }
+    public var firstType: TabType? { orderedTypeCounts.first?.0 }
+    public var orderedTypeCounts: [(TabType, Int)] {
+        TabType.allCases.compactMap { type in typeCounts[type].map { (type, $0) } }
+    }
+    public init(song: Tab, typeCounts: [TabType: Int]) {
+        self.song = song
+        self.typeCounts = typeCounts
+    }
+
+    /// `SongSearchResult.groupBySong`
+    public static func groupBySong(_ tabs: [Tab]) -> [SongSearchResult] {
+        var order: [String] = []
+        var bySong: [String: [Tab]] = [:]
+        var seen = Set<String>()
+        for tab in tabs where tab.tabType != nil && !seen.contains(tab.tabId) {
+            seen.insert(tab.tabId)
+            if bySong[tab.songId] == nil { order.append(tab.songId) }
+            bySong[tab.songId, default: []].append(tab)
+        }
+        return order.map { songId in
+            let versions = bySong[songId]!
+            var counts: [TabType: Int] = [:]
+            for v in versions { counts[v.tabType!, default: 0] += 1 }
+            return SongSearchResult(song: versions[0], typeCounts: counts)
+        }
+    }
+}
+
+/// `com.gbros.tabslite.data.tab.TabDifficulty`
+public enum TabDifficulty: String, CaseIterable, Hashable, Sendable {
+    case notSet, novice, intermediate, advanced
+}
+
+/// `com.gbros.tabslite.data.tab.TabTuning`
+public enum TabTuning: String, CaseIterable, Hashable, Sendable {
+    case standard, dropD, celtic, openG, openD, halfStepDown, doubleDropD, openC
+
+    /// `TabTuning.toString()`
+    public var notes: String {
+        switch self {
+        case .standard: "E A D G B E"
+        case .dropD: "D A D G B E"
+        case .celtic: "D A D G A D"
+        case .openG: "D G D G B D"
+        case .openD: "D A D F# A D"
+        case .halfStepDown: "D# G# C# F# A# D#"
+        case .doubleDropD: "D A D G B D"
+        case .openC: "C G C G C E"
+        }
+    }
+}
+
+/// `com.gbros.tabslite.data.tab.SongGenre`
+public enum SongGenre: String, CaseIterable, Hashable, Sendable {
+    case other, blues, classical, comedy, country, darkwave, disco, electronic, experimental, folk, hipHop, jazz, metal, newAge, pop, rAndBFunkAndSoul, reggaeAndSka, religiousMusic, rock, soundtrack, worldMusic
+}
+
+/// `com.gbros.tabslite.data.tab.editor.EditorMode`
+public enum EditorMode: String, CaseIterable, Hashable, Sendable {
+    case visual, markup
+}
+
+// MARK: - Tab content
+
+/// One block of tab content, as plain text with typed spans. The Kotlin `TabContentBlock` is moving from
+/// `AnnotatedString` to this shape (text plus spans), so the iOS screens never see Compose types.
+public struct TabContentBlock: Hashable, Sendable {
+    public var text: String
+    public var spans: [TabSpan]
+    /// Whether this block came from a `[tab]` section: its chords sit above the character they're attached to
+    public var tab: Bool
+    /// Whether the block has several lines that only line up in a monospaced font (tablature, chord charts)
+    public var monospace: Bool
+    /// Whether there was a blank line before this block
+    public var spaceBefore: Bool
+
+    public init(text: String, spans: [TabSpan], tab: Bool, monospace: Bool = false, spaceBefore: Bool = false) {
+        self.text = text
+        self.spans = spans
+        self.tab = tab
+        self.monospace = monospace
+        self.spaceBefore = spaceBefore
+    }
+}
+
+/// A range of a `TabContentBlock`'s text with a meaning. `start` and `end` are UTF-16 offsets, as Kotlin
+/// string indexes are, with `end` exclusive.
+public struct TabSpan: Hashable, Sendable {
+    public enum Kind: Hashable, Sendable {
+        /// A chord. Inline chords (outside `[tab]` sections) cover the chord name written into the text;
+        /// others cover the one character the chord is drawn above.
+        case chord(name: String, inline: Bool)
+        /// A link to open with `openURL`
+        case link(url: String)
+
+        public var isChord: Bool {
+            if case .chord = self { return true }
+            return false
+        }
+    }
+    public var start: Int
+    public var end: Int
+    public var kind: Kind
+    public init(start: Int, end: Int, kind: Kind) {
+        self.start = start
+        self.end = end
+        self.kind = kind
+    }
+}
+
+// MARK: - Playlists
+
+/// `com.gbros.tabslite.data.playlist.Playlist`
+public struct Playlist: Identifiable, Hashable, Sendable {
+    public var playlistId: Int
+    public var userCreated: Bool
+    public var title: String
+    public var dateCreated: Int64
+    public var dateModified: Int64
+    public var description: String
+    public var syncId: String
+    public var id: Int { playlistId }
+
+    public static let favoritesPlaylistId = -1
+    public static let topTabsPlaylistId = -2
+
+    public init(playlistId: Int, userCreated: Bool = true, title: String, dateCreated: Int64, dateModified: Int64, description: String, syncId: String = UUID().uuidString) {
+        self.playlistId = playlistId
+        self.userCreated = userCreated
+        self.title = title
+        self.dateCreated = dateCreated
+        self.dateModified = dateModified
+        self.description = description
+        self.syncId = syncId
+    }
+}
+
+/// `com.gbros.tabslite.data.playlist.PlaylistEntry`
+public struct PlaylistEntry: Identifiable, Hashable, Sendable {
+    public var entryId: Int
+    public var playlistId: Int
+    public var tabId: String
+    public var nextEntryId: Int?
+    public var prevEntryId: Int?
+    public var dateAdded: Int64
+    public var transpose: Int
+    public var id: Int { entryId }
+    public init(entryId: Int, playlistId: Int, tabId: String, nextEntryId: Int? = nil, prevEntryId: Int? = nil, dateAdded: Int64, transpose: Int = 0) {
+        self.entryId = entryId
+        self.playlistId = playlistId
+        self.tabId = tabId
+        self.nextEntryId = nextEntryId
+        self.prevEntryId = prevEntryId
+        self.dateAdded = dateAdded
+        self.transpose = transpose
+    }
+}
+
+/// `com.gbros.tabslite.data.playlist.PlaylistTab`: a playlist entry with its tab
+public struct PlaylistTab: Identifiable, Hashable, Sendable {
+    public var tab: Tab
+    public var entry: PlaylistEntry
+    public var id: Int { entry.entryId }
+    public init(tab: Tab, entry: PlaylistEntry) {
+        self.tab = tab
+        self.entry = entry
+    }
+}
+
+/// `com.gbros.tabslite.data.playlist.TabSuggestion`
+public struct TabSuggestion: Identifiable, Hashable, Sendable {
+    public var tab: Tab
+    public var entryId: Int?
+    public var playlistId: Int?
+    public var id: String { tab.tabId }
+    public init(tab: Tab, entryId: Int? = nil, playlistId: Int? = nil) {
+        self.tab = tab
+        self.entryId = entryId
+        self.playlistId = playlistId
+    }
+}
+
+/// `com.gbros.tabslite.data.sync.SharedPlaylist.Entry` and `.Snapshot`
+public enum SharedPlaylist {
+    public struct Entry: Hashable, Sendable {
+        public var tabId: String
+        public var transpose: Int
+        public var songName: String
+        public var artistName: String
+        public init(tabId: String, transpose: Int, songName: String, artistName: String) {
+            self.tabId = tabId
+            self.transpose = transpose
+            self.songName = songName
+            self.artistName = artistName
+        }
+    }
+    public struct Snapshot: Hashable, Sendable {
+        public var title: String
+        public var description: String
+        public var entries: [Entry]
+        public init(title: String, description: String, entries: [Entry]) {
+            self.title = title
+            self.description = description
+            self.entries = entries
+        }
+    }
+
+    /// `SharedPlaylist.link`
+    public static func link(shareId: String) -> String { "https://tabslite.com/playlist/" + shareId }
+}
+
+/// `com.gbros.tabslite.data.tab.TabLink`
+public enum TabLink {
+    public static func link(tabId: String) -> String { "https://tabslite.com/tab/" + tabId }
+    /// Bare numeric IDs from old links are Ultimate Guitar tabs, stored with a `7567-` prefix
+    public static func normalizeTabId(_ tabId: String) -> String {
+        !tabId.isEmpty && tabId.allSatisfy(\.isNumber) ? "7567-" + tabId : tabId
+    }
+}
+
+// MARK: - Settings
+
+/// `com.gbros.tabslite.ui.common.SortBy`
+public enum SortBy: String, CaseIterable, Hashable, Sendable { case dateAdded, name, artistName, popularity }
+
+/// `com.gbros.tabslite.ui.common.PlaylistsSortBy`
+public enum PlaylistsSortBy: String, CaseIterable, Hashable, Sendable { case name, dateAdded, dateModified }
+
+/// `com.gbros.tabslite.data.ThemeSelection`
+public enum ThemeSelection: String, CaseIterable, Hashable, Sendable { case system, forceDark, forceLight }
+
+/// `com.gbros.tabslite.data.FontStyle`
+public enum FontStyle: String, CaseIterable, Hashable, Sendable { case mono, modern }
+
+/// `com.gbros.tabslite.data.AutoscrollMode`
+public enum AutoscrollMode: String, CaseIterable, Hashable, Sendable { case timed, followChords }
+
+/// `com.gbros.tabslite.data.PageTurnerMode`
+public enum PageTurnerMode: String, CaseIterable, Hashable, Sendable { case off, autoscroll, pageDown, lineDown }
+
+/// `com.gbros.tabslite.data.chord.ChordNotation`
+public enum ChordNotation: String, CaseIterable, Hashable, Sendable {
+    case english, german, solfege
+
+    /// `ChordNotation.display`: a chord's English name in this notation
+    public func display(_ chord: String) -> String {
+        guard self != .english, let first = chord.first, ("A"..."G").contains(String(first)) else { return chord }
+        var rest = String(chord.dropFirst())
+        var root = String(first)
+        if self == .german {
+            if root == "B" {
+                if rest.hasPrefix("b") { rest.removeFirst(); root = "B" } else { root = "H" }
+            }
+            return root + rest
+        }
+        let solfege = ["C": "Do", "D": "Re", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si"]
+        return (solfege[root] ?? root) + rest
+    }
+}
+
+// MARK: - Loading and messages
+
+/// `com.gbros.tabslite.LoadingState`, with the message as a `MessageKey` instead of a string resource ID
+public enum LoadingState: Hashable, Sendable {
+    case notStarted
+    case loading
+    case success
+    case error(message: MessageKey, errorDetails: String = "")
+}
+
+/// `com.gbros.tabslite.ui.common.UserMessage`, with the message as a `MessageKey` instead of a string resource ID
+public struct UserMessage: Hashable, Sendable, Identifiable {
+    public var message: MessageKey
+    public var formatArgs: [String]
+    public var isError: Bool
+    public var id: UUID
+    public init(_ message: MessageKey, formatArgs: [String] = [], isError: Bool = false, id: UUID = UUID()) {
+        self.message = message
+        self.formatArgs = formatArgs
+        self.isError = isError
+        self.id = id
+    }
+}

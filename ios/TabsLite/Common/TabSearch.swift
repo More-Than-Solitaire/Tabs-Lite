@@ -1,0 +1,53 @@
+import SharedStubs
+import SwiftUI
+
+/// The search field with suggestions (`TabsSearchBar.kt`): downloaded songs open straight away, suggested
+/// searches fill the field, and submitting opens search results
+struct TabSearchModifier: ViewModifier {
+    let viewModel: any TabSearchBarViewModeling
+    let onSearch: (String) -> Void
+    @Environment(Router.self) private var router
+
+    func body(content: Content) -> some View {
+        content
+            .searchable(
+                text: Binding(get: { viewModel.query }, set: { viewModel.onQueryChange(newQuery: $0) }),
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: L.s("app_action_search")
+            )
+            .searchSuggestions {
+                ForEach(viewModel.suggestions.tabs) { suggestion in
+                    Button {
+                        if let entryId = suggestion.entryId {
+                            router.push(.playlistEntry(entryId: entryId))
+                        } else {
+                            router.push(.tab(tabId: suggestion.tab.tabId))
+                        }
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading) {
+                                Text(suggestion.tab.songName).foregroundStyle(.primary)
+                                Text(suggestion.tab.artistName).font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: suggestion.entryId == nil ? "music.note" : "heart")
+                        }
+                    }
+                }
+                ForEach(viewModel.suggestions.searches, id: \.self) { search in
+                    Label(search, systemImage: "magnifyingglass")
+                        .searchCompletion(search)
+                }
+            }
+            .onSubmit(of: .search) {
+                let query = viewModel.query.trimmingCharacters(in: .whitespaces)
+                if !query.isEmpty { onSearch(query) }
+            }
+    }
+}
+
+extension View {
+    func tabSearch(_ viewModel: any TabSearchBarViewModeling, onSearch: @escaping (String) -> Void) -> some View {
+        modifier(TabSearchModifier(viewModel: viewModel, onSearch: onSearch))
+    }
+}

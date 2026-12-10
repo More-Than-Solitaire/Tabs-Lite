@@ -1,0 +1,313 @@
+import SharedStubs
+import SwiftUI
+
+/// A song in a list: name, artist, kind of tab and rating (`SongListItem.kt`)
+struct SongRow: View {
+    let tab: Tab
+    var showVersion = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(tab.songName.isEmpty ? L.s("shared_playlist_unnamed_tab") : tab.songName)
+                    .font(.headline)
+                Text(tab.artistName)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    if let type = tab.tabType { TabTypeLabel(type: type) }
+                    if showVersion { Text(L.s("tab_version_number", tab.version)).font(.caption).foregroundStyle(.secondary) }
+                    if tab.capo > 0 { Text(L.s("song_version_capo", tab.capo)).font(.caption).foregroundStyle(.secondary) }
+                }
+            }
+            Spacer(minLength: 8)
+            RatingStars(rating: tab.rating, votes: tab.votes)
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The kind of tab, as a small tinted label (`TabTypeLabel.kt`)
+struct TabTypeLabel: View {
+    let type: TabType
+    var body: some View {
+        Text(type.label)
+            .font(.caption.weight(.medium))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.tint.opacity(0.15), in: Capsule())
+            .foregroundStyle(.tint)
+    }
+}
+
+/// A tab's average rating as five partly filled stars, with how many people rated it
+struct RatingStars: View {
+    let rating: Double
+    let votes: Int
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(0..<5) { i in
+                Image(systemName: symbol(for: i))
+                    .font(.caption2)
+                    .foregroundStyle(.yellow)
+            }
+            Text(votes.formatted(.number.notation(.compactName)))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L.s("tab_rating_summary", rating.formatted(.number.precision(.fractionLength(1))), votes.formatted()))
+    }
+
+    private func symbol(for index: Int) -> String {
+        let value = rating - Double(index)
+        if value >= 0.75 { return "star.fill" }
+        if value >= 0.25 { return "star.leadinghalf.filled" }
+        return "star"
+    }
+}
+
+/// Five stars to tap to rate a tab (`RatingPicker.kt`)
+struct RatingPicker: View {
+    let myRating: Int?
+    let onRate: (Int) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(1...5, id: \.self) { stars in
+                Button { onRate(stars) } label: {
+                    Image(systemName: stars <= (myRating ?? 0) ? "star.fill" : "star")
+                        .font(.title3)
+                        .foregroundStyle(.yellow)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L.s("tab_rate_stars", stars))
+                .accessibilityAddTraits(stars == myRating ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// The Tabs Lite Pro badge (`ProBadge.kt`)
+struct ProBadge: View {
+    var body: some View {
+        Text(L.s("plus_badge"))
+            .font(.caption2.weight(.bold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.tint, in: Capsule())
+            .foregroundStyle(.background)
+            .accessibilityLabel(L.s("plus_title"))
+    }
+}
+
+/// A sort order menu for a toolbar (`SortByDropdown.kt`)
+struct SortMenu<Option: Hashable>: View {
+    let options: [Option]
+    let selected: Option
+    let label: (Option) -> String
+    let onSelect: (Option) -> Void
+
+    var body: some View {
+        Menu {
+            Picker(L.s("sort_by", label(selected)), selection: Binding(get: { selected }, set: onSelect)) {
+                ForEach(options, id: \.self) { option in
+                    Text(label(option)).tag(option)
+                }
+            }
+        } label: {
+            Label(L.s("sort_by", label(selected)), systemImage: "arrow.up.arrow.down")
+        }
+    }
+}
+
+// MARK: - User messages
+
+/// Shows `UserMessage`s as a banner at the bottom for a few seconds, then reports them shown, as Android's
+/// snackbar host does
+struct UserMessageModifier: ViewModifier {
+    let message: UserMessage?
+    let onShown: () -> Void
+    @State private var shown: UserMessage?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                if let shown {
+                    Label(L.message(shown), systemImage: shown.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                        .font(.subheadline)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(.regularMaterial, in: Capsule())
+                        .foregroundStyle(shown.isError ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                        .padding(.bottom, 12)
+                        .padding(.horizontal)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .onTapGesture { withAnimation { self.shown = nil } }
+                        .accessibilityAddTraits(.isStaticText)
+                }
+            }
+            .task(id: message?.id) {
+                guard let message else { return }
+                withAnimation { shown = message }
+                UIAccessibility.post(notification: .announcement, argument: L.message(message))
+                onShown()
+                try? await Task.sleep(nanoseconds: 3_500_000_000)
+                if shown?.id == message.id { withAnimation { shown = nil } }
+            }
+    }
+}
+
+extension View {
+    func userMessage(_ message: UserMessage?, onShown: @escaping () -> Void) -> some View {
+        modifier(UserMessageModifier(message: message, onShown: onShown))
+    }
+}
+
+// MARK: - Playlist sheets
+
+/// Pick a playlist to add songs to, or make a new one (`AddToPlaylistDialog.kt`, `PlaylistDropdown.kt`)
+struct AddToPlaylistSheet: View {
+    let playlists: [Playlist]
+    let selected: Playlist?
+    let onSelect: (Playlist) -> Void
+    let onCreate: (_ title: String, _ description: String) -> Void
+    let onAdd: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var creating = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(playlists) { playlist in
+                        Button { onSelect(playlist) } label: {
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(playlist.title).foregroundStyle(.primary)
+                                    if !playlist.description.isEmpty {
+                                        Text(playlist.description).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                if playlist.playlistId == selected?.playlistId {
+                                    Image(systemName: "checkmark").foregroundStyle(.tint)
+                                }
+                            }
+                        }
+                        .accessibilityAddTraits(playlist.playlistId == selected?.playlistId ? .isSelected : [])
+                    }
+                    Button { creating = true } label: {
+                        Label(L.s("title_create_playlist_dialog"), systemImage: "plus")
+                    }
+                } footer: {
+                    if playlists.isEmpty { Text(L.s("select_playlist_dialog_no_selection")) }
+                }
+            }
+            .navigationTitle(L.s("title_add_to_playlist_dialog"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.s("generic_action_close")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L.s("generic_action_confirm")) {
+                        onAdd()
+                        dismiss()
+                    }
+                    .disabled(selected == nil)
+                }
+            }
+            .sheet(isPresented: $creating) {
+                CreatePlaylistSheet(onCreate: onCreate)
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// A new playlist's title and description (`CreatePlaylistDialog.kt`)
+struct CreatePlaylistSheet: View {
+    let onCreate: (_ title: String, _ description: String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var description = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField(L.s("placeholder_playlist_title"), text: $title)
+                TextField(L.s("placeholder_playlist_description"), text: $description, axis: .vertical)
+                    .lineLimit(2...5)
+            }
+            .navigationTitle(L.s("title_create_playlist_dialog"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.s("generic_action_close")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L.s("generic_action_save")) {
+                        onCreate(title.trimmingCharacters(in: .whitespaces), description)
+                        dismiss()
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+// MARK: - Layout
+
+/// Lays children out left to right, wrapping onto new lines, with the first baseline of each line aligned
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 0
+    var lineSpacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let width = rows.map(\.width).max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + CGFloat(max(rows.count - 1, 0)) * lineSpacing
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y + row.height - size.height), proposal: .unspecified)
+                x += size.width + spacing
+            }
+            y += row.height + lineSpacing
+        }
+    }
+
+    private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = []
+        var row = Row()
+        for (index, subview) in subviews.enumerated() {
+            let size = subview.sizeThatFits(.unspecified)
+            if !row.indices.isEmpty && row.width + spacing + size.width > width {
+                rows.append(row)
+                row = Row()
+            }
+            row.width += (row.indices.isEmpty ? 0 : spacing) + size.width
+            row.height = max(row.height, size.height)
+            row.indices.append(index)
+        }
+        if !row.indices.isEmpty { rows.append(row) }
+        return rows
+    }
+}
