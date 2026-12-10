@@ -252,6 +252,7 @@ class SharingTest {
 
         assertTrue(share.state.shown().hasLeft)
         assertEquals(listOf("alice"), backend.tab(tab.tabId)!!.readers)
+        assertEquals(LoadingState.Error(Message.TabAccessLost), newTabScreen(tab.tabId).state.shown().loadingState)
     }
 
     @Test

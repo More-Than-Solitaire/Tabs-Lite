@@ -67,10 +67,12 @@ class TabRepository(
         } catch (ex: TabsBackend.NoInternetException) {
             if (recheckAccess && !forceDownload) stored else throw ex
         } catch (ex: NotFoundException) {
-            if (stored?.isPrivate != true) throw ex
+            // a private tab whose content was already forgotten (e.g. the user left it) is still known
+            val known = stored ?: dataAccess.getTabs(listOf(tabId)).firstOrNull()
+            if (known?.isPrivate != true) throw ex
             // the author stopped sharing it, or the user signed out: keep only what search results would show
             AppLog.i(TAG, "Private tab $tabId isn't readable any more; forgetting its content")
-            dataAccess.upsert(stored.copy(content = "", readers = emptyList(), sharedVia = emptyList()))
+            dataAccess.upsert(known.copy(content = "", readers = emptyList(), sharedVia = emptyList()))
             throw AccessLostException("Private tab $tabId isn't readable any more", ex)
         }
     }

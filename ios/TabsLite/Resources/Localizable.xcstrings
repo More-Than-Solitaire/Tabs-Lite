@@ -666,7 +666,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop having access"
+            "value": "Leave"
           }
         }
       }
@@ -1704,13 +1704,13 @@
       }
     },
     "description_leave_shared_tab": {
-      "comment": "Explains the Stop having access button in the share dialog of a private tab someone shared with the user",
+      "comment": "Explains the Leave button in the share dialog of a private tab someone shared with the user",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can see this tab because someone shared it with you. If you stop having access, you'll need a new invite to see it again."
+            "value": "You can see this tab because someone shared it with you. If you leave, you'll need a new invite to see it again."
           }
         }
       }
@@ -3728,7 +3728,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This tab is private. Open it with the invite link you were sent to see it."
+            "value": "This tab is private. Join it to see it."
           }
         }
       }
@@ -4725,6 +4725,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "This playlist is empty."
+          }
+        }
+      }
+    },
+    "shared_playlist_join_to_open": {
+      "comment": "Shown instead of a playlist opened from an invite link, until the user joins it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This playlist is private. Join it to see it."
           }
         }
       }

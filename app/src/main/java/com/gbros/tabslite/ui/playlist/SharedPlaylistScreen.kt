@@ -85,6 +85,7 @@ fun NavGraphBuilder.sharedPlaylistScreen(
             onSaveCopy = { viewModel.saveCopy(onSavedCopy) },
             onRetry = viewModel::retry,
             onNavigateBack = onNavigateBack,
+            hasInvite = invite != null,
         )
 
         if (invite != null) {
@@ -107,6 +108,10 @@ fun SharedPlaylistScreen(
     onSaveCopy: () -> Unit,
     onRetry: () -> Unit,
     onNavigateBack: () -> Unit,
+    /**
+     * Whether it was opened from an invite link, which the user joins it with
+     */
+    hasInvite: Boolean = false,
 ) {
     val status = state.status
 
@@ -131,7 +136,10 @@ fun SharedPlaylistScreen(
             SharedPlaylistUiState.Status.Loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            SharedPlaylistUiState.Status.NotFound -> Message(text = stringResource(R.string.shared_playlist_not_found))
+            SharedPlaylistUiState.Status.NotFound -> Message(
+                // a private playlist opened from an invite can't be read until the user joins it
+                text = stringResource(if (hasInvite) R.string.shared_playlist_join_to_open else R.string.shared_playlist_not_found),
+            )
             SharedPlaylistUiState.Status.Error -> Message(
                 text = stringResource(R.string.shared_playlist_load_failed),
                 isError = true,
