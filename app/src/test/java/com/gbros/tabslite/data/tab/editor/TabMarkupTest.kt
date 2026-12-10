@@ -31,9 +31,9 @@ class TabMarkupTest {
         return TabContent(content.replace("\r\n", "\n")).contentBlocks.flatMap { block ->
             var lineStart = 0
             block.content.text.split('\n').map { line ->
-                val chords = block.content.getStringAnnotations("chord", lineStart, lineStart + line.length)
+                val chords = block.content.chordsOverlapping(lineStart, lineStart + line.length)
                     .filter { it.start >= lineStart }
-                    .map { it.item to it.start - lineStart }
+                    .map { (if (it.inline) "{il}" else "") + it.chord to it.start - lineStart }
                 val gapBefore = block.spaceBefore && lineStart == 0
                 lineStart += line.length + 1
                 RenderedLine(line, block.tab, chords, gapBefore)

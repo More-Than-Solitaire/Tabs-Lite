@@ -338,6 +338,21 @@ class TestAccountScreen internal constructor(
      * Dismiss the error card
      */
     fun dismissError() = viewModel.dismissError()
+
+    /**
+     * Tap Sign in with Google and pick the account the device offers
+     */
+    fun signInWithGoogle() = viewModel.signInWithGoogle(TestUiHost)
+
+    /**
+     * Tap Subscribe and finish the store's purchase sheet
+     */
+    fun subscribe() = viewModel.subscribe(TestUiHost)
+
+    /**
+     * Tap Sign out
+     */
+    fun signOut() = viewModel.signOut()
 }
 
 /**

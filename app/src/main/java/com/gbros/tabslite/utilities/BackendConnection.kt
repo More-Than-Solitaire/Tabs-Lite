@@ -46,18 +46,14 @@ import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
-import java.math.BigInteger
 import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
 import java.net.UnknownHostException
-import java.security.MessageDigest
 import java.security.NoSuchAlgorithmException
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
+import kotlin.time.Clock
 
 /**
  * The ultimate-guitar.com search URL for [title], optionally limited to the artist [artistId], on
@@ -238,7 +234,7 @@ object BackendConnection : TabsBackend {
         tab.song_name = songDetails["song_name"] as String
 
         // set the date to now as an int
-        tab.date = System.currentTimeMillis()
+        tab.date = Clock.System.now().toEpochMilliseconds()
 
         val newTabRef = db.collection("tabs").document()
         tab.id = newTabRef.id
@@ -802,14 +798,8 @@ object BackendConnection : TabsBackend {
      */
     private suspend fun updateApiKey() {
         apiKey = null
-        val simpleDateFormat = SimpleDateFormat("yyyy-MM-dd:H", Locale.US)
-        simpleDateFormat.timeZone = TimeZone.getTimeZone("UTC")
-        val stringBuilder = StringBuilder(deviceIdSource.get())
-
         val serverTime = fetchServerTime()
-        stringBuilder.append(serverTime)
-        stringBuilder.append("createLog()")
-        apiKey = getMd5(stringBuilder.toString())
+        apiKey = UgApiKey.apiKey(deviceIdSource.get(), serverTime)
 
         if (apiKey.isNullOrBlank()) {
             throw Exception("API key update completed without fetching API key.  Server time: $serverTime.  API key: $apiKey")
@@ -848,35 +838,12 @@ object BackendConnection : TabsBackend {
         }
 
         // read server time into our date type of choice
-        val simpleDateFormat = SimpleDateFormat("yyyy-MM-dd:H", Locale.US)
-        simpleDateFormat.timeZone = TimeZone.getTimeZone("UTC")
-        val formattedDateString = simpleDateFormat.format(serverTimestamp.getServerTime().time)
+        val formattedDateString = UgApiKey.formatServerTime(serverTimestamp.getServerTime())
 
         AppLog.i(TAG, "Fetched server time: $formattedDateString}")
         return@withContext formattedDateString
     }
 
-    /**
-     * Hash a string using the MD5 algorithm
-     *
-     * @param [stringToHash]: The string to hash using the MD5 algorithm
-     *
-     * @return The MD5-hashed version of [stringToHash]
-     *
-     * @throws NoSuchAlgorithmException if the MD5 algorithm doesn't exist on this device
-     */
-    private fun getMd5(stringToHash: String): String {
-        var ret = stringToHash
-
-        ret = BigInteger(1, MessageDigest.getInstance("MD5").digest(ret.toByteArray())).toString(16)
-        while (ret.length < 32) {
-            val stringBuilder = java.lang.StringBuilder()
-            stringBuilder.append("0")
-            stringBuilder.append(ret)
-            ret = stringBuilder.toString()
-        }
-        return ret
-    }
 
     //#endregion
 }

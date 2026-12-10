@@ -1,9 +1,7 @@
 package com.gbros.tabslite.data.chord
 
-import android.os.Parcelable
 import androidx.room.ColumnInfo
 import androidx.room.Entity
-import kotlinx.parcelize.Parcelize
 import kotlin.math.max
 import kotlin.math.min
 
@@ -15,8 +13,6 @@ import kotlin.math.min
     tableName = "chord_variation",
     primaryKeys = ["id", "instrument", "tuning"],
 )
-
-@Parcelize
 data class ChordVariation(
     @ColumnInfo(name = "id") val varId: String,
     @ColumnInfo(name = "chord_id") val chordId: String,
@@ -26,7 +22,7 @@ data class ChordVariation(
     @ColumnInfo(name = "bar_chord_markers") val barChordMarkers: ArrayList<ChordMarker.Bar>,
     @ColumnInfo(name = "instrument") val instrument: Instrument,
     @ColumnInfo(name = "tuning") val tuning: String,
-) : Parcelable {
+) {
 
     override fun toString() = varId
 

@@ -1,6 +1,5 @@
 package com.gbros.tabslite.ui.tuner
 
-import android.os.SystemClock
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,6 +32,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
 
 /**
  * What the tuner screen shows
@@ -147,6 +147,17 @@ class TunerViewModel(
     private var listenJob: Job? = null
     private var listeningWindowSize = 0
     private var shouldListen = false
+
+    /**
+     * When this ViewModel started, the origin of [nowMs]
+     */
+    private val started = TimeSource.Monotonic.markNow()
+
+    /**
+     * Milliseconds on a monotonic clock, for timing audio frames and the session
+     */
+    private fun nowMs(): Long = started.elapsedNow().inWholeMilliseconds
+
     private var ignoreAudioUntilMs = 0L
     private var advanceJob: Job? = null
 
@@ -185,7 +196,7 @@ class TunerViewModel(
         val detector = PitchDetector(audioInput.sampleRate, windowSize)
 
         if (sessionStartMs == null) {
-            sessionStartMs = SystemClock.elapsedRealtime()
+            sessionStartMs = nowMs()
             UsageMetrics.tunerSessionStarted(currentTuning.instrument.name, config.value.mode.name, currentTuning.isCustom)
         }
 
@@ -241,7 +252,7 @@ class TunerViewModel(
         }
         tonePlayer.play(Note.frequency(midi, current.a4Hz))
         // don't let the microphone pick up the reference tone
-        ignoreAudioUntilMs = SystemClock.elapsedRealtime() + TONE_IGNORE_MS
+        ignoreAudioUntilMs = nowMs() + TONE_IGNORE_MS
         tracker.reset()
         live.update { it.copy(reading = null) }
         UsageMetrics.tunerReferenceTonePlayed(current.tuning.instrument.name)
@@ -265,7 +276,7 @@ class TunerViewModel(
     //#region private methods
 
     private fun onFrame(result: PitchDetector.Result?) {
-        val now = SystemClock.elapsedRealtime()
+        val now = nowMs()
         val frameResult = if (now < ignoreAudioUntilMs) null else result
         val newReading = tracker.process(frameResult, now)
 
@@ -329,7 +340,7 @@ class TunerViewModel(
         tonePlayer.stop()
         sessionStartMs?.let { start ->
             UsageMetrics.tunerSessionEnded(
-                durationMs = SystemClock.elapsedRealtime() - start,
+                durationMs = nowMs() - start,
                 stringsTuned = sessionStringsTuned,
                 instrument = config.value.tuning.instrument.name,
                 mode = config.value.mode.name

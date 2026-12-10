@@ -26,6 +26,11 @@ import com.gbros.tabslite.platform.ContentResolverDocumentFiles
 import com.gbros.tabslite.platform.FirestoreRemotePlaylistStore
 import com.gbros.tabslite.platform.MicrophoneAudioInput
 import com.gbros.tabslite.ui.tab.TabPdfWriter
+import com.gbros.tabslite.platform.CredentialManagerGoogleSignIn
+import com.gbros.tabslite.platform.FirebaseAccountAuth
+import com.gbros.tabslite.platform.FirebaseAccountFunctions
+import com.gbros.tabslite.platform.FirestoreEntitlementSource
+import com.gbros.tabslite.platform.PlayBillingPurchases
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.ErrorReports
@@ -91,7 +96,17 @@ class AppContainer(private val context: Context) {
 
     val tabs: TabRepository by lazy { TabRepository(dataAccess, backend) }
 
-    val account: AccountRepository by lazy { AccountRepository(context, dataAccess, appScope) }
+    val account: AccountRepository by lazy {
+        AccountRepository(
+            dataAccess = dataAccess,
+            scope = appScope,
+            auth = FirebaseAccountAuth(context),
+            googleSignIn = CredentialManagerGoogleSignIn(context),
+            entitlements = FirestoreEntitlementSource(),
+            functions = FirebaseAccountFunctions(),
+            purchases = PlayBillingPurchases(context.applicationContext, appScope),
+        )
+    }
 
     val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, FirestoreRemotePlaylistStore(), appScope) }
 

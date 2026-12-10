@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlinParcelize)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.google.services)
 
@@ -126,6 +125,9 @@ dependencies {
     implementation(libs.org.jetbrains.kotlinx.coroutines.android)
     implementation(libs.org.jetbrains.kotlinx.coroutines.core)
     implementation(libs.org.jetbrains.kotlinx.serialization.json)
+    implementation(libs.org.jetbrains.kotlinx.datetime)
+    implementation(libs.org.kotlincrypto.hash.md)
+    implementation(libs.org.kotlincrypto.hash.sha2)
     implementation(libs.compose.reorderable)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.firestore)

@@ -114,7 +114,7 @@ class CreateTest {
         screen.addChordAtCursor("Em7")
         screen.writeInEditor("[Verse]\nToday is gonna be the day\nThat they're gonna", cursor = "[Verse]\nToday is ".length)
         screen.addChordAtCursor("G")
-        assertEquals(listOf("Em7", "G"), screen.state.shown().preview.flatMap { block -> block.content.getStringAnnotations("chord", 0, block.content.length).map { it.item } })
+        assertEquals(listOf("Em7", "G"), screen.state.shown().preview.flatMap { block -> block.content.chords.map { it.chord } })
 
         screen.difficultyUpdated(TabDifficulty.novice)
         screen.tuningUpdated(TabTuning.Standard)

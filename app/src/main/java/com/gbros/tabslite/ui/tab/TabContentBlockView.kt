@@ -21,7 +21,6 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -30,7 +29,6 @@ import androidx.compose.ui.text.font.toFontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.text.withAnnotation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
@@ -40,7 +38,9 @@ import androidx.compose.ui.unit.em
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.chord.ChordNotation
+import com.gbros.tabslite.data.tab.ChordSpan
 import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.data.tab.TabText
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
@@ -129,9 +129,7 @@ private fun MonospaceBlockView(
         block.content.text.lines().maxOfOrNull { it.trimEnd().length } ?: 0
     }
     // some tabs put chord names above notes in the staff, which need room between the lines
-    val hasChords = remember(block.content) {
-        block.content.getStringAnnotations("chord", 0, block.content.length).isNotEmpty()
-    }
+    val hasChords = block.content.chords.isNotEmpty()
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val availableWidthPx = constraints.maxWidth
@@ -187,7 +185,7 @@ private fun MonospaceBlockView(
 @Composable
 private fun ChordAnnotatedText(
     modifier: Modifier = Modifier,
-    content: AnnotatedString,
+    content: TabText,
     textStyle: TextStyle,
     chordFontFamily: FontFamily?,
     chordFontSizeSp: Float,
@@ -198,15 +196,14 @@ private fun ChordAnnotatedText(
     onChordClick: (chord: String) -> Unit
 ) {
     val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
-    val chordAnnotations = remember(content) {
-        content.getStringAnnotations("chord", 0, content.length)
-    }
+    val text = remember(content) { content.toAnnotatedString() }
+    val chordAnnotations = content.chords
 
     Layout(
         modifier = modifier,
         content = {
             Text(
-                text = content,
+                text = text,
                 onTextLayout = {
                     textLayoutResult.value = it
                 },
@@ -215,7 +212,7 @@ private fun ChordAnnotatedText(
             )
 
             for (annotation in chordAnnotations) {
-                val chord = if (annotation.item.startsWith("{il}")) annotation.item.substring(4) else annotation.item
+                val chord = annotation.chord
                 val highlighted = annotation.start == highlightedChordOffset
                 ChordButton(
                     // shown in the chosen notation, but clicks and lookups use the English name
@@ -236,7 +233,7 @@ private fun ChordAnnotatedText(
 }
 
 private fun MeasureScope.placeChordButtons(
-    chordAnnotations: List<AnnotatedString.Range<String>>,
+    chordAnnotations: List<ChordSpan>,
     textLayoutResult: MutableState<TextLayoutResult?>,
     measurables: List<Measurable>,
     constraints: Constraints,
@@ -265,7 +262,7 @@ private fun MeasureScope.placeChordButtons(
             for (i in chordAnnotations.indices) {
                 val chordButton = chordButtons[i]
                 val boundingBox = boundingBoxes[i]
-                val inline = chordAnnotations[i].item.startsWith("{il}")
+                val inline = chordAnnotations[i].inline
                 val y = if (inline) boundingBox.bottom.toInt() - chordButton.height
                         else boundingBox.top.toInt() + (chordButton.height.toDouble() * 0.25).toInt()
                 chordButton.placeRelative(xs[i], y)
@@ -278,19 +275,16 @@ private fun MeasureScope.placeChordButtons(
 @Composable
 private fun TabContentBlockViewTabPreview() {
     AppTheme {
-        val builder = AnnotatedString.Builder()
-        builder.append("I ")
-        builder.withAnnotation("chord", "C") {
-            append("h")
+        val text = TabText.build {
+            append("I ")
+            chord("C", inline = false) { append("h") }
+            append("eard there was a ")
+            chord("Am", inline = false) { append("s") }
+            append("ecret chord")
         }
-        builder.append("eard there was a ")
-        builder.withAnnotation("chord", "Am") {
-            append("s")
-        }
-        builder.append("ecret chord")
 
         TabContentBlockView(
-            block = TabContentBlock(builder.toAnnotatedString(), true),
+            block = TabContentBlock(text, true),
             fontSizeSp = 14f,
             fontStyle = FontStyle.Modern,
             onChordClick = {}
@@ -301,18 +295,19 @@ private fun TabContentBlockViewTabPreview() {
 @Composable
 private fun TabContentBlockViewNonTabPreview() {
     AppTheme {
-        val builder = AnnotatedString.Builder("[Intro]\n")
-        builder.withAnnotation("chord", "C", block = {append(" ")})
-        builder.append(" ")
-        builder.withAnnotation("chord", "Am", block = {append(" ")})
-        builder.withAnnotation("chord", "C", block = {append(" ")})
-        builder.withAnnotation("chord", "Am", block = {append(" ")})
-        builder.append("\n")
-
+        val text = TabText.build {
+            append("[Intro]\n")
+            chord("C", inline = false) { append(" ") }
+            append(" ")
+            chord("Am", inline = false) { append(" ") }
+            chord("C", inline = false) { append(" ") }
+            chord("Am", inline = false) { append(" ") }
+            append("\n")
+        }
 
         Box(modifier = Modifier.fillMaxWidth()) {
             TabContentBlockView(
-                block = TabContentBlock(builder.toAnnotatedString(), false),
+                block = TabContentBlock(text, false),
                 fontSizeSp = 14f,
                 fontStyle = FontStyle.Mono,
                 onChordClick = {}
@@ -335,7 +330,7 @@ private fun TabContentBlockViewMonospacePreview() {
         """.trimIndent()
 
         TabContentBlockView(
-            block = TabContentBlock(AnnotatedString(tablature), tab = true, monospace = true),
+            block = TabContentBlock(TabText(tablature), tab = true, monospace = true),
             fontSizeSp = 14f,
             fontStyle = FontStyle.Modern,
             onChordClick = {}
