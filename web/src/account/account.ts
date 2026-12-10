@@ -26,6 +26,8 @@ export interface AccountState {
   user: { uid: string; email: string | null; displayName: string | null } | null;
   entitlement: Entitlement | null;
   isPlus: boolean;
+  /** False while a signed-in account's Pro entitlement is first loading, so `isPlus` isn't final yet */
+  plusKnown: boolean;
 }
 
 /** Where emailed sign-in links continue to. Must be an authorized domain in Firebase Auth. */
@@ -34,7 +36,7 @@ const PENDING_EMAIL_KEY = 'tabslite:pendingSignInEmail';
 /** Set while signed in, so the next visit loads Auth right away to restore the session. */
 const SIGNED_IN_HINT_KEY = 'tabslite:signedIn';
 
-let state: AccountState = { ready: false, user: null, entitlement: null, isPlus: false };
+let state: AccountState = { ready: false, user: null, entitlement: null, isPlus: false, plusKnown: false };
 const listeners = new Set<(s: AccountState) => void>();
 let authPromise: Promise<Auth> | null = null;
 
@@ -87,7 +89,7 @@ export function initAccount() {
     // storage disabled
   }
   if (hint || isEmailSignInUrl(location.href)) loadAuth();
-  else setState({ ready: true });
+  else setState({ ready: true, plusKnown: true });
 }
 
 export function loadAuth(): Promise<Auth> {
@@ -110,10 +112,12 @@ async function onUser(user: User | null) {
     // storage disabled
   }
   if (!user) {
-    setState({ ready: true, user: null, entitlement: null, isPlus: false });
+    setState({ ready: true, user: null, entitlement: null, isPlus: false, plusKnown: true });
     return;
   }
-  setState({ ready: true, user: { uid: user.uid, email: user.email, displayName: user.displayName } });
+  // a token refresh for the same account keeps what's known; a new account waits for its entitlement
+  const plusKnown = state.user?.uid === user.uid && state.plusKnown;
+  setState({ ready: true, plusKnown, user: { uid: user.uid, email: user.email, displayName: user.displayName } });
   await refreshEntitlement();
 }
 
@@ -125,9 +129,10 @@ export async function refreshEntitlement(): Promise<void> {
     const snapshot = await getDoc(doc(db, 'entitlements', uid));
     if (state.user?.uid !== uid) return;
     const entitlement = snapshot.exists() ? parseEntitlement(snapshot.data()) : null;
-    setState({ entitlement, isPlus: isCurrent(entitlement) });
+    setState({ entitlement, isPlus: isCurrent(entitlement), plusKnown: true });
   } catch (e) {
     console.warn("Couldn't load the Pro entitlement", e);
+    if (state.user?.uid === uid) setState({ plusKnown: true });
   }
 }
 
