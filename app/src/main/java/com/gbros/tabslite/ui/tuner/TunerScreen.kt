@@ -82,7 +82,6 @@ import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.chord.ChordNotation
-import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.TunerReading
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tuner.Note
@@ -127,8 +126,7 @@ fun NavGraphBuilder.tunerScreen(
     composable<TunerRoute> {
         val context = LocalContext.current
         val app = context.appContainer
-        val audioInput = remember { AudioInput(context) }
-        val viewModel = viewModel { TunerViewModel(app.settings, app.account, audioInput) }
+        val viewModel = viewModel { TunerViewModel(app.settings, app.account, app.newAudioInput()) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         var permission by rememberSaveable { mutableStateOf(if (context.hasMicrophonePermission()) MicrophonePermission.Granted else MicrophonePermission.NotRequested) }

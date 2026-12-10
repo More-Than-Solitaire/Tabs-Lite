@@ -16,7 +16,6 @@ import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
@@ -91,6 +90,18 @@ class TestApp : TestRule {
      */
     val sentFeedback = mutableListOf<UserFeedback>()
     private val feedback = FeedbackSender { sent, _ -> sentFeedback.add(sent) }
+
+    /**
+     * The files on the device the user can import from and export to
+     */
+    val documents = FakeDocuments()
+
+    val pdfWriter = FakeTabPdfWriter()
+
+    /**
+     * The device microphone, for the tuner and chord following
+     */
+    val microphone = FakeMicrophone()
 
     /**
      * Runs all of the app's background work. Advanced by [settle].
@@ -269,8 +280,8 @@ class TestApp : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), nowPlaying = nowPlaying, ioDispatcher = dispatcher, storage = storage, feedback = feedback))
-        return TestHomeScreen(viewModel).also(::open)
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), nowPlaying = nowPlaying, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents))
+        return TestHomeScreen(viewModel, documents).also(::open)
     }
 
     /**
@@ -362,8 +373,7 @@ class TestApp : TestRule {
      * Open the tuner
      */
     fun newTuner(): TestTunerScreen {
-        val audioInput = AudioInput(ApplicationProvider.getApplicationContext())
-        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, audioInput))
+        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, microphone))
         return TestTunerScreen(viewModel).also(::open)
     }
 
@@ -398,9 +408,12 @@ class TestApp : TestRule {
                 settings = SettingsRepository(dataAccess),
                 ioDispatcher = dispatcher,
                 feedback = feedback,
+                audioInput = microphone,
+                documents = documents,
+                pdfWriter = pdfWriter,
             )
         )
-        return TestTabScreen(viewModel).also(::open)
+        return TestTabScreen(viewModel, documents).also(::open)
     }
 
     private fun open(screen: OpenScreen) {

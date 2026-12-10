@@ -1,14 +1,9 @@
 package com.gbros.tabslite.ui.tab
 
-import android.Manifest
-import android.content.ContentResolver
-import android.graphics.Bitmap
 import android.content.res.Resources.NotFoundException
-import android.net.Uri
 import android.os.SystemClock
-import android.provider.DocumentsContract
+import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.AppLog
-import androidx.annotation.RequiresPermission
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
@@ -47,8 +42,8 @@ import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.FeedbackSender
-import com.gbros.tabslite.utilities.SentryFeedback
 import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
@@ -358,7 +353,12 @@ class TabViewModel(
      * Where downloads, parsing, PDF writing and listening run
      */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val feedback: FeedbackSender = SentryFeedback,
+    private val feedback: FeedbackSender,
+    /**
+     * The files the user picks to export the tab to
+     */
+    private val documents: DocumentFiles,
+    private val pdfWriter: TabPdfWriter,
 ) : ViewModel() {
 
     //#region state
@@ -754,9 +754,10 @@ class TabViewModel(
     //#region event handling
 
     /**
-     * Write the tab to [exportFile] in [format], as it's shown (transposed, with chords simplified)
+     * Write the tab to [exportFile] (a document the platform's file picker returned, see
+     * [DocumentFiles]) in [format], as it's shown (transposed, with chords simplified)
      */
-    fun onExport(format: TabFileFormat, exportFile: Uri, contentResolver: ContentResolver) {
+    fun onExport(format: TabFileFormat, exportFile: String) {
         val tab = source.value?.tab
         val songName = tab?.songName.orEmpty()
         val artistName = tab?.artistName.orEmpty()
@@ -766,15 +767,12 @@ class TabViewModel(
         val isPdf = format == TabFileFormat.Pdf
         viewModelScope.launch(ioDispatcher) {
             val message = try {
-                val outputStream = contentResolver.openOutputStream(exportFile) ?: throw IllegalStateException("Couldn't open $exportFile for writing")
-                outputStream.use { out ->
-                    if (isPdf) {
-                        writeTabPdf("$songName - $artistName", content, out, notation)
-                    } else {
-                        out.write(TabFile.write(format, content, songName, artistName, capo).toByteArray(Charsets.UTF_8))
-                        out.flush()
-                    }
+                val bytes = if (isPdf) {
+                    pdfWriter.write("$songName - $artistName", content, notation)
+                } else {
+                    TabFile.write(format, content, songName, artistName, capo).encodeToByteArray()
                 }
+                documents.write(exportFile, bytes)
                 UsageMetrics.exportFinished("tab", format.name.lowercase(), UsageMetrics.Outcome.SUCCESS)
                 UserMessage(if (isPdf) R.string.message_pdf_export_success else R.string.message_export_success)
             } catch (ex: CancellationException) {
@@ -784,7 +782,7 @@ class TabViewModel(
                 UsageMetrics.exportFinished("tab", format.name.lowercase(), UsageMetrics.Outcome.ERROR)
                 // don't leave an empty or partial file behind
                 try {
-                    DocumentsContract.deleteDocument(contentResolver, exportFile)
+                    documents.delete(exportFile)
                 } catch (deleteEx: Exception) {
                     AppLog.w(TAG, "Couldn't delete incomplete $format export", deleteEx)
                 }
@@ -798,7 +796,7 @@ class TabViewModel(
      * Send the problem the user reported with this tab from its menu, with [screenshot] of the tab
      * if they kept it
      */
-    fun sendFeedback(message: String, email: String?, screenshot: Bitmap?) {
+    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
         if (message.isBlank()) return
         val tags = UserFeedback.tags(
             signedIn = account.signedInUid.value != null,
@@ -930,7 +928,6 @@ class TabViewModel(
      * Start following the chords through the microphone, from the last known position. Restarts
      * if it's already listening (e.g. after the tab was transposed, which changes its chords).
      */
-    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     fun startListening() {
         val input = audioInput ?: return
         val sequence = chordSequence.value

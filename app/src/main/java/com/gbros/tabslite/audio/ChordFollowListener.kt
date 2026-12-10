@@ -1,7 +1,5 @@
 package com.gbros.tabslite.audio
 
-import android.Manifest
-import androidx.annotation.RequiresPermission
 import com.gbros.tabslite.data.chord.ChordSequence
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -34,7 +32,6 @@ class ChordFollowListener(
      *
      * @throws IllegalStateException (from the flow) if the microphone can't be opened
      */
-    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     fun states(): Flow<ChordFollowState> = flow {
         val extractor = ChromaExtractor(audioInput.sampleRate)
         val follower = ChordFollower(sequence, capo, startIndex)

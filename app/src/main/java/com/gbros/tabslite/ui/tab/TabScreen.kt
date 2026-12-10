@@ -1,8 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
 import android.annotation.SuppressLint
-import android.content.ContentResolver
-import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -67,9 +65,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
+import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
-import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
@@ -212,7 +210,6 @@ private fun TabDestination(
         FALLBACK_FONT_SIZE_SP
     }
 
-    val appContext = LocalContext.current.applicationContext
     val viewModel = viewModel {
         TabViewModel(
             tabId = tabId,
@@ -222,7 +219,10 @@ private fun TabDestination(
             playlists = app.playlists,
             account = app.account,
             settings = app.settings,
-            audioInput = AudioInput(appContext),
+            audioInput = app.newAudioInput(),
+            feedback = app.feedback,
+            documents = app.documents,
+            pdfWriter = app.tabPdfWriter,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -335,7 +335,7 @@ fun TabScreen(
     onTuningSelected: (tuning: ChordTuning) -> Unit,
     onUseFlatsToggled: (useFlats: Boolean, from: UseFlatsToggleLocation) -> Unit,
     onChordsPinnedToggled: (pinChords: Boolean) -> Unit,
-    onExport: (format: TabFileFormat, exportFile: Uri, contentResolver: ContentResolver) -> Unit,
+    onExport: (format: TabFileFormat, exportFile: String) -> Unit,
     onUserMessageShown: () -> Unit,
     onRate: (stars: Int) -> Unit,
     /**
@@ -346,7 +346,7 @@ fun TabScreen(
     onNewVersionClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSuggestFixClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSaveNote: (text: String) -> Unit = {},
-    onSendFeedback: (message: String, email: String?, screenshot: Bitmap?) -> Unit = { _, _, _ -> },
+    onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
@@ -846,7 +846,7 @@ private fun TabViewPreview() {
             onTuningSelected = { },
             onUseFlatsToggled = { _, _ -> },
             onArtistClicked = { },
-            onExport = { _, _, _ -> },
+            onExport = { _, _ -> },
             onUserMessageShown = { },
             onRate = { },
             onSignInToRate = { },
