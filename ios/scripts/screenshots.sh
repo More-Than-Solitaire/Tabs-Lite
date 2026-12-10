@@ -41,12 +41,12 @@ for APPEARANCE in light dark; do
   shoot 14-advanced-settings -tab settings -route tabslite://settings/advanced
   shoot 15-account -route tabslite://account
   shoot 16-create-tab -route tabslite://create/song-amazing-grace
-  shoot 17-simplify -route tabslite://tab/sample-amazing-grace -openSheet simplify
-  shoot 18-tuner-settings -tab tuner -openSheet tunerSettings
+  shoot 18-simplify -route tabslite://tab/sample-amazing-grace -openSheet simplify
+  shoot 19-tuner-settings -tab tuner -openSheet tunerSettings
   # the Tabs Lite Pro gates with a Pro account (the shots above have a free one)
   shoot 12-tuning-picker-pro -pro -tab tuner -route tabslite://tunings/guitar
   shoot 14-advanced-settings-pro -pro -tab settings -route tabslite://settings/advanced
   shoot 15-account-pro -pro -route tabslite://account
-  shoot 17-simplify-pro -pro -route tabslite://tab/sample-amazing-grace -openSheet simplify
-  shoot 18-tuner-settings-pro -pro -tab tuner -openSheet tunerSettings
+  shoot 18-simplify-pro -pro -route tabslite://tab/sample-amazing-grace -openSheet simplify
+  shoot 19-tuner-settings-pro -pro -tab tuner -openSheet tunerSettings
 done
