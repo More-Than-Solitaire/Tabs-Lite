@@ -113,6 +113,8 @@ private fun JoinSheetContent(
             text = stringResource(if (state.target == SharingRules.Target.Tab) R.string.join_title_tab else R.string.join_title_playlist),
             style = MaterialTheme.typography.headlineSmall,
         )
+        // only Pro subscribers can make invite links
+        Text(stringResource(if (state.target == SharingRules.Target.Tab) R.string.join_shared_by_pro_tab else R.string.join_shared_by_pro_playlist))
         when {
             !state.isSignedIn -> {
                 Text(stringResource(R.string.join_sign_in_description))

@@ -186,6 +186,8 @@ private fun LoadedPlaylist(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // only Pro subscribers can share playlists
+                Text(text = stringResource(R.string.shared_playlist_shared_by_pro), style = MaterialTheme.typography.bodyLarge)
                 Text(
                     text = stringResource(if (playlist.isMember) R.string.shared_playlist_member_description else R.string.shared_playlist_read_only),
                     style = MaterialTheme.typography.bodyMedium,

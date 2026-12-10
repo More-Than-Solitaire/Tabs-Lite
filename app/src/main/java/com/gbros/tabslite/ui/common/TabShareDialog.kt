@@ -2,6 +2,7 @@ package com.gbros.tabslite.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -146,11 +148,15 @@ fun InviteSection(
             }
             TextButton(onClick = { onSendLink(inviteLink) }) { Text(stringResource(R.string.playlist_action_send_link)) }
         }
-        Button(onClick = onCreateInvite, enabled = enabled && !isCreatingInvite) {
-            if (isCreatingInvite) {
-                CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp).size(18.dp), strokeWidth = 2.dp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onCreateInvite, enabled = enabled && !isCreatingInvite) {
+                if (isCreatingInvite) {
+                    CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp).size(18.dp), strokeWidth = 2.dp)
+                }
+                Text(stringResource(if (inviteLink == null) R.string.action_create_invite_link else R.string.action_create_another_invite_link))
             }
-            Text(stringResource(if (inviteLink == null) R.string.action_create_invite_link else R.string.action_create_another_invite_link))
+            // inviting people is a Pro feature, which the user has
+            ProBadge(isPlus = true)
         }
     }
 }

@@ -2535,19 +2535,43 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Someone shared this with you. Choose the name they'll see in their list of people with access."
+            "value": "Choose the name they'll see in their list of people with access."
           }
         }
       }
     },
-    "join_sign_in_description": {
-      "comment": "In the sheet shown for an invite link, when the user isn't signed in. Accounts are free.",
+    "join_shared_by_pro_playlist": {
+      "comment": "First line of the sheet shown when the user opens an invite link to a playlist. Only Tabs Lite Pro subscribers can make invite links",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Someone shared this with you. Sign in to open it. Accounts are free."
+            "value": "A Tabs Lite Pro user shared this playlist with you."
+          }
+        }
+      }
+    },
+    "join_shared_by_pro_tab": {
+      "comment": "First line of the sheet shown when the user opens an invite link to a private tab. Only Tabs Lite Pro subscribers can make invite links",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Tabs Lite Pro user shared this tab with you."
+          }
+        }
+      }
+    },
+    "join_sign_in_description": {
+      "comment": "In the sheet shown for an invite link, when the user isn't signed in, after the line saying who shared it. Accounts are free.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to open it. Accounts are free."
           }
         }
       }
@@ -4797,6 +4821,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "This playlist is read-only. Save a copy to add it to your playlists."
+          }
+        }
+      }
+    },
+    "shared_playlist_shared_by_pro": {
+      "comment": "At the top of a playlist someone shared, opened from its link. Only Tabs Lite Pro subscribers can share playlists",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Tabs Lite Pro user shared this playlist with you."
           }
         }
       }

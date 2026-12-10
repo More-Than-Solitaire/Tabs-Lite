@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -24,6 +25,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.common.InviteSection
 import com.gbros.tabslite.ui.common.PeopleWithAccess
+import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
@@ -67,8 +69,12 @@ fun SharePlaylistDialog(
                     }
                 } else if (state.isPlus) {
                     // the rules don't allow a playlist shared with people to also have a link
-                    OutlinedButton(onClick = onShareWithLink, enabled = !isBusy && state.memberCount == 0) {
-                        Text(stringResource(R.string.playlist_action_share_link))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(onClick = onShareWithLink, enabled = !isBusy && state.memberCount == 0) {
+                            Text(stringResource(R.string.playlist_action_share_link))
+                        }
+                        // sharing with a link is a Pro feature, which the user has
+                        ProBadge(isPlus = true)
                     }
                 }
 

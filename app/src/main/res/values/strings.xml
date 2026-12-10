@@ -538,10 +538,13 @@
     <string name="shared_playlist_member_description" translation_description="On a playlist someone shared with the user by inviting them, explaining that it's read-only">This playlist was shared with you. It\'s read-only, and shows the owner\'s latest changes.</string>
     <string name="shared_playlist_locked_tab" translation_description="Shown on a tab in a playlist shared with the user that they can't open yet, because its owner hasn't shared it">Not shared with you</string>
     <string name="shared_playlist_join_to_open" translation_description="Shown instead of a playlist opened from an invite link, until the user joins it">This playlist is private. Join it to see it.</string>
+    <string name="shared_playlist_shared_by_pro" translation_description="At the top of a playlist someone shared, opened from its link. Only Tabs Lite Pro subscribers can share playlists">A Tabs Lite Pro user shared this playlist with you.</string>
     <string name="join_title_tab" translation_description="Title of the sheet shown when the user opens an invite link to a private tab">Open a shared tab</string>
     <string name="join_title_playlist" translation_description="Title of the sheet shown when the user opens an invite link to a playlist">Open a shared playlist</string>
-    <string name="join_sign_in_description" translation_description="In the sheet shown for an invite link, when the user isn't signed in. Accounts are free.">Someone shared this with you. Sign in to open it. Accounts are free.</string>
-    <string name="join_name_description" translation_description="In the sheet shown for an invite link, above the name field">Someone shared this with you. Choose the name they\'ll see in their list of people with access.</string>
+    <string name="join_shared_by_pro_tab" translation_description="First line of the sheet shown when the user opens an invite link to a private tab. Only Tabs Lite Pro subscribers can make invite links">A Tabs Lite Pro user shared this tab with you.</string>
+    <string name="join_shared_by_pro_playlist" translation_description="First line of the sheet shown when the user opens an invite link to a playlist. Only Tabs Lite Pro subscribers can make invite links">A Tabs Lite Pro user shared this playlist with you.</string>
+    <string name="join_sign_in_description" translation_description="In the sheet shown for an invite link, when the user isn't signed in, after the line saying who shared it. Accounts are free.">Sign in to open it. Accounts are free.</string>
+    <string name="join_name_description" translation_description="In the sheet shown for an invite link, above the name field">Choose the name they\'ll see in their list of people with access.</string>
     <string name="label_join_name" translation_description="Label of the field for the name the user shows whoever shared something with them">Your name</string>
     <string name="action_join" translation_description="Button in the sheet shown for an invite link that joins the shared tab or playlist and opens it">Open</string>
 
