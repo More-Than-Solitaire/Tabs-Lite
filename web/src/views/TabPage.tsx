@@ -11,6 +11,7 @@ import { pageTurnerAction } from '../model/pageTurner';
 import { ratingSummary } from '../model/rating';
 import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist } from '../model/playlists';
 import { useAccount } from '../account/account';
+import { artistUrl } from '../data/songs';
 import { updateLibrary, useLibrary } from '../store/library';
 import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
@@ -184,7 +185,19 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
           {tab.songName}
           {tab.version > 1 && <span class="version"> (ver {tab.version})</span>}
         </h1>
-        <p class="artist">{tab.artistName}</p>
+        {isPlus ? (
+          <p class="artist">
+            <a href={artistUrl(tab.artistId, tab.artistName)}>{tab.artistName}</a>
+            {tab.songId && (
+              <>
+                {' · '}
+                <a href={`/song/${encodeURIComponent(tab.songId)}`}>Other versions</a>
+              </>
+            )}
+          </p>
+        ) : (
+          <p class="artist">{tab.artistName}</p>
+        )}
         <p class="details">{details.join(' · ')}</p>
         <TabDescription key={tab.id} text={tab.versionDescription} />
       </header>

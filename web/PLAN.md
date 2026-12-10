@@ -19,6 +19,11 @@ keeps everything but the home, About and policy pages out of search engines. Wit
 or editing a playlist or adding a favorite first warns that it's saved only in this browser
 (`views/components/LocalOnly.tsx`), once per visit. The milestones below describe the site as first built.
 
+Signed-in Pro accounts still get discovery on the web (2026-12-10): the search home page, the Search
+nav item, browse, artist and song version pages, and the artist and Other versions links on tab pages.
+It isn't advertised anywhere; `ProOnly` in `main.tsx` shows everyone else the home page on those paths,
+so signed-out and free visitors see the site exactly as above.
+
 ## What a static page can and can't reach (checked 2026-12-05)
 
 | Data source | From a browser? | Notes |
