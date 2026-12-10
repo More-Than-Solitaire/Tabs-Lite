@@ -28,7 +28,7 @@ public final class FakeTunerViewModel: TunerViewModeling {
         state.mode = store.settings.tunerMode
         state.selectedString = min(selectedString, store.selectedTuning.strings.count - 1)
         state.tunedStrings = tunedStrings
-        state.a4Hz = store.settings.tunerA4Hz
+        state.a4Hz = a4Hz
         state.hapticsEnabled = store.settings.tunerHaptics
         state.useFlats = store.settings.useFlats
         state.notation = store.settings.chordNotation
@@ -54,7 +54,7 @@ public final class FakeTunerViewModel: TunerViewModeling {
         let midi = tuning.strings[index]
         let cents = max(-40, -14 + Double(tick % 60) * 0.3) + sin(Double(tick) / 3) * 1.5
         let inTune = abs(cents) < 3
-        reading = TunerReading(hz: Note.frequency(midi: midi, a4Hz: store.settings.tunerA4Hz) * pow(2, cents / 1200), targetMidi: midi, cents: cents, stringIndex: index, inTune: inTune)
+        reading = TunerReading(hz: Note.frequency(midi: midi, a4Hz: a4Hz) * pow(2, cents / 1200), targetMidi: midi, cents: cents, stringIndex: index, inTune: inTune)
         trail = Array((trail + [cents]).suffix(40))
         if inTune { tunedStrings.insert(index) }
     }
@@ -62,7 +62,12 @@ public final class FakeTunerViewModel: TunerViewModeling {
     public func setMode(newMode: TunerMode) { store.settings.tunerMode = newMode }
     public func selectString(index: Int) { selectedString = index }
     public func playReferenceTone(stringIndex: Int?) {}
-    public func setA4(hz: Double) { store.settings.tunerA4Hz = min(max(hz, 430), 450) }
+    /// The reference pitch, a Pro setting: 440 Hz without Pro
+    private var a4Hz: Double { store.isPlus ? store.settings.tunerA4Hz : Note.defaultA4Hz }
+    public func setA4(hz: Double) {
+        guard store.isPlus else { return }
+        store.settings.tunerA4Hz = min(max(hz, 430), 450)
+    }
     public func setHapticsEnabled(enabled: Bool) { store.settings.tunerHaptics = enabled }
     public func onPermissionResult(granted: Bool) {
         microphoneError = !granted
@@ -93,8 +98,12 @@ public final class FakeTuningPickerViewModel: TuningPickerViewModeling {
 
     public func showInstrument(instrument: TunerInstrument) { self.instrument = instrument }
     public func showInstrumentList() { instrument = nil }
-    public func selectTuning(tuning: Tuning) { store.settings.tuningId = tuning.id }
+    public func selectTuning(tuning: Tuning) {
+        guard tuning.isAvailable(isPlus: store.isPlus) else { return }
+        store.settings.tuningId = tuning.id
+    }
     public func saveCustomTuning(tuning: Tuning) {
+        guard store.isPlus else { return }
         if let index = store.customTunings.firstIndex(where: { $0.id == tuning.id }) {
             store.customTunings[index] = tuning
         } else {
@@ -117,7 +126,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         var state = AdvancedSettingsUiState()
         state.autoscrollButtonOpacity = store.settings.autoscrollButtonOpacity
         state.autoscrollHideSystemBars = store.settings.autoscrollHideSystemBars
-        state.pageTurnerMode = store.settings.pageTurnerMode
+        state.pageTurnerMode = store.isPlus ? store.settings.pageTurnerMode : .off
         state.isPlus = store.isPlus
         state.chordNotation = store.settings.chordNotation
         return state
@@ -125,7 +134,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
 
     public func setAutoscrollButtonOpacity(opacity: Double) { store.settings.autoscrollButtonOpacity = min(max(opacity, 0), 1) }
     public func setAutoscrollHideSystemBars(hide: Bool) { store.settings.autoscrollHideSystemBars = hide }
-    public func setPageTurnerMode(mode: PageTurnerMode) { store.settings.pageTurnerMode = mode }
+    public func setPageTurnerMode(mode: PageTurnerMode) { if store.isPlus { store.settings.pageTurnerMode = mode } }
     public func setChordNotation(notation: ChordNotation) { store.settings.chordNotation = notation }
 }
 
@@ -242,7 +251,8 @@ public final class FakeAppleSignIn: AppleSignInProvider {
 
 public final class FakeStoreBilling: StoreBilling {
     public init() {}
-    public var plusPrice: String? { "$1.99" }
+    /// Tabs Lite Pro is $8.99 a year on iOS; StoreKit gives the localized price (`Product.displayPrice`)
+    public var plusPrice: String? { "$8.99" }
     public var purchaseToken: String? { nil }
     public func purchase(appAccountToken: UUID) async throws -> Bool { true }
     public func refreshPurchases() async {}

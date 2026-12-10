@@ -1,7 +1,7 @@
 import SharedStubs
 import XCTest
 
-// Ports of app/src/test/.../data/tab/editor/{TabStaffTest,EditorContentTest,TabMarkupTest}.kt, so the Swift stand-ins
+// Ports of shared/src/{commonTest,androidHostTest}/.../data/tab/editor/{TabStaffTest,EditorContentTest,TabMarkupTest}.kt, so the Swift stand-ins
 // behave like the Kotlin editor the adapter will use
 
 final class TabStaffTests: XCTestCase {
@@ -283,12 +283,12 @@ final class VisualEditorViewModelTests: XCTestCase {
     func testTablatureAsksForATuningThenOpensTheFretPad() {
         var now: TimeInterval = 100
         let vm = FakeCreateTabViewModel(store: FakeStore(), songId: "song-new", clock: { now })
-        vm.sectionTextChanged(sectionIndex: 0, text: "lyrics", selectionStart: 6, selectionEnd: 6)
+        vm.sectionTextChanged(sectionIndex: 0, text: "lyrics", selection: TextSelection(6, 6), composition: nil)
         vm.insertTablature()
         XCTAssertTrue(vm.state.askForTuning)
         vm.tuningUpdated(tuning: .standard)
-        XCTAssertTrue(vm.state.fretPadOpen)
-        XCTAssertEqual(vm.state.editor.sections.map(\.kind), [.text, .staff, .text])
+        XCTAssertTrue(vm.state.editor.fretPadOpen)
+        XCTAssertEqual(vm.state.editor.content.sections.map(\.kind), [.text, .staff, .text])
 
         // two digits tapped quickly write one fret; a pause writes them separately
         vm.fretPadKey(key: .digit(1))
@@ -303,17 +303,28 @@ final class VisualEditorViewModelTests: XCTestCase {
         XCTAssertTrue(vm.state.content.contains("e|12-3"), vm.state.content)
 
         vm.closeFretPad()
-        XCTAssertFalse(vm.state.fretPadOpen)
+        XCTAssertFalse(vm.state.editor.fretPadOpen)
     }
 
     func testChordsAndHeadingsGoInAtTheCursor() {
         let vm = FakeCreateTabViewModel(store: FakeStore(), songId: "song-new")
-        vm.sectionTextChanged(sectionIndex: 0, text: "Hello world", selectionStart: 6, selectionEnd: 6)
+        vm.sectionTextChanged(sectionIndex: 0, text: "Hello world", selection: TextSelection(6, 6), composition: nil)
         vm.addChordAtCursor(name: "G")
         XCTAssertEqual(vm.state.content, "[tab]Hello {ch:G}world[/tab]")
         vm.insertSectionHeader(name: "Chorus")
-        XCTAssertEqual(vm.state.editor.lines.map(\.line.text), ["Hello world", "[Chorus]", ""])
-        XCTAssertEqual(vm.state.editorSelection?.start, DocPosition(line: 2, column: 0))
+        XCTAssertEqual(vm.state.editor.content.lines.map(\.line.text), ["Hello world", "[Chorus]", ""])
+        XCTAssertEqual(vm.state.editor.selection?.start, DocPosition(line: 2, column: 0))
+    }
+
+    func testTypingKeepsTheRevisionButEditorChangesRaiseIt() {
+        let vm = FakeCreateTabViewModel(store: FakeStore(), songId: "song-new")
+        let before = vm.state.editor.revision
+        vm.sectionTextChanged(sectionIndex: 0, text: "Hello", selection: TextSelection(5), composition: TextSelection(0, 5))
+        XCTAssertEqual(vm.state.editor.revision, before)
+        XCTAssertEqual(vm.state.editor.composition, TextSelection(0, 5))
+        vm.insertSectionHeader(name: "Verse")
+        XCTAssertGreaterThan(vm.state.editor.revision, before)
+        XCTAssertNil(vm.state.editor.composition)
     }
 
     func testSwitchingToMarkupAndBackKeepsTheContent() {
@@ -322,6 +333,6 @@ final class VisualEditorViewModelTests: XCTestCase {
         vm.editorModeUpdated(mode: .markup)
         vm.contentUpdated(content: "[tab]{ch:C}Changed[/tab]", selectionStart: 0, selectionEnd: 0)
         vm.editorModeUpdated(mode: .visual)
-        XCTAssertEqual(vm.state.editor.usedChords, ["C"])
+        XCTAssertEqual(vm.state.editor.content.usedChords, ["C"])
     }
 }

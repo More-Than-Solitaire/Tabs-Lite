@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -123,17 +124,6 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
 
         CreateTabContentScreen(
             state = state,
-            content = viewModel.content,
-            editor = DocumentEditorState(
-                content = viewModel.editor,
-                selection = viewModel.editorSelection,
-                composition = viewModel.editorComposition,
-                focusRequest = viewModel.editorFocusRequest,
-                fretPadOpen = viewModel.fretPadOpen,
-                staffAsText = viewModel.staffAsText,
-            ),
-            versionDescription = viewModel.versionDescription,
-            summary = viewModel.summary,
             actions = viewModel,
             navigateBack = onNavigateBack,
             navigateToTabByTabId = onNavigateToTabByTabId,
@@ -150,10 +140,6 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
 @Composable
 fun CreateTabContentScreen(
     state: CreateTabUiState,
-    content: TextFieldValue,
-    editor: DocumentEditorState,
-    versionDescription: String,
-    summary: String,
     actions: CreateTabActions,
     navigateBack: () -> Unit,
     navigateToTabByTabId: (String) -> Unit,
@@ -283,8 +269,8 @@ fun CreateTabContentScreen(
             difficulty = state.difficulty,
             tuning = state.tuning,
             capo = state.capo,
-            hasDescription = versionDescription.isNotBlank(),
-            hasSummary = summary.isNotBlank(),
+            hasDescription = state.versionDescription.isNotBlank(),
+            hasSummary = state.summary.isNotBlank(),
             editorMode = state.editorMode,
             onOpen = { keyboardController?.hide(); openDetail = it },
             onEditorModeChange = actions::editorModeUpdated,
@@ -310,13 +296,15 @@ fun CreateTabContentScreen(
                 }
             } else if (state.editorMode == EditorMode.Visual) {
                 DocumentEditor(
-                    state = editor,
+                    state = state.editor,
                     actions = actions,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
                 MarkupEditor(
-                    content = content,
+                    content = state.content,
+                    selection = TextSelection(state.selectionStart, state.selectionEnd),
+                    revision = state.contentRevision,
                     actions = actions,
                     modifier = Modifier
                         .fillMaxSize()
@@ -326,7 +314,7 @@ fun CreateTabContentScreen(
         }
 
         // the keyboard and the fret pad need the room while writing; the review button comes back once they close
-        if (!WindowInsets.isImeVisible && !editor.fretPadOpen) {
+        if (!WindowInsets.isImeVisible && !state.editor.fretPadOpen) {
             Button(
                 onClick = { showReview = true },
                 modifier = Modifier
@@ -345,8 +333,9 @@ fun CreateTabContentScreen(
             difficulty = state.difficulty,
             tuning = state.tuning,
             capo = state.capo,
-            versionDescription = versionDescription,
-            summary = summary,
+            versionDescription = state.versionDescription,
+            summary = state.summary,
+            detailsRevision = state.detailsRevision,
             actions = actions,
             onDismiss = {
                 if (detail == TabDetail.Tuning) actions.tuningSheetClosed()
@@ -358,7 +347,7 @@ fun CreateTabContentScreen(
     if (showReview) {
         ReviewTabSheet(
             state = state,
-            versionDescription = versionDescription,
+            versionDescription = state.versionDescription,
             onFixProblem = { problem ->
                 showReview = false
                 showPreview = false
@@ -375,12 +364,17 @@ fun CreateTabContentScreen(
  * Editing the tab's raw markup, with a field for inserting chords at the cursor
  */
 @Composable
-private fun MarkupEditor(content: TextFieldValue, actions: CreateTabActions, modifier: Modifier = Modifier) {
+private fun MarkupEditor(content: String, selection: TextSelection, revision: Int, actions: CreateTabActions, modifier: Modifier = Modifier) {
     var chordToInsert by remember { mutableStateOf("") }
+    // kept here so typing shows at once; taken from the state again when the ViewModel changes the content itself
+    var value by remember(revision) { mutableStateOf(TextFieldValue(content, TextRange(selection.start, selection.end))) }
     Column(modifier = modifier) {
         OutlinedTextField(
-            value = content,
-            onValueChange = actions::contentUpdated,
+            value = value,
+            onValueChange = {
+                value = it
+                actions.contentUpdated(it.text, it.selection.start, it.selection.end)
+            },
             label = { Text(stringResource(id = R.string.label_create_tab_content)) },
             modifier = Modifier
                 .fillMaxWidth()

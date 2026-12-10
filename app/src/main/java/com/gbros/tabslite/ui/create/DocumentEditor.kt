@@ -88,62 +88,6 @@ private const val EDITOR_FONT_SIZE_SP = 16f
 /** How tall each line of text is, as a multiple of the font size: the room above the letters holds the chords */
 private const val LINE_HEIGHT_EM = 2.4f
 
-/**
- * What the visual tab editor can do to the content
- */
-interface IDocumentEditorActions {
-    /**
-     * The text field showing the section at [sectionIndex] changed: its text, or just where the cursor is
-     */
-    fun sectionTextChanged(sectionIndex: Int, value: TextFieldValue)
-    fun addChord(line: Int, column: Int, name: String)
-
-    /**
-     * Put a chord above the character after the cursor
-     */
-    fun addChordAtCursor(name: String)
-    fun renameChord(line: Int, chordIndex: Int, name: String)
-    fun moveChord(line: Int, chordIndex: Int, delta: Int)
-    fun removeChord(line: Int, chordIndex: Int)
-
-    /**
-     * Start a new section such as `[Chorus]` at the cursor
-     */
-    fun insertSectionHeader(name: String)
-
-    /**
-     * Add an empty staff of tablature below the line with the cursor, once a tuning is chosen
-     */
-    fun insertTablature()
-
-    /**
-     * A cell of the staff at [sectionIndex] was tapped: [line] of the staff, [column] characters in
-     */
-    fun staffCellTapped(sectionIndex: Int, line: Int, column: Int)
-    fun fretPadKey(key: FretPadKey)
-    fun closeFretPad()
-
-    /**
-     * Type in the staff at [sectionIndex] as plain text instead of with the fret pad
-     */
-    fun editStaffAsText(sectionIndex: Int)
-    fun deleteStaff(sectionIndex: Int)
-}
-
-/**
- * What the visual editor shows: the content, where the cursor is, and the text the keyboard is composing.
- * [focusRequest] goes up whenever the cursor should take the focus. While [fretPadOpen], the fret pad writes in the
- * staff with the cursor; [staffAsText] shows that staff as text to type in instead.
- */
-data class DocumentEditorState(
-    val content: EditorContent,
-    val selection: DocSelection?,
-    val composition: TextRange?,
-    val focusRequest: Int,
-    val fretPadOpen: Boolean = false,
-    val staffAsText: Boolean = false,
-)
-
 private sealed interface ChordPickerRequest {
     data class Add(val position: DocPosition) : ChordPickerRequest
     data object AddAtCursor : ChordPickerRequest
@@ -199,14 +143,29 @@ fun DocumentEditor(
                 key(index) {
                     val text = content.textOf(section)
                     val holdsSelection = selectedSection == index
-                    val value = if (holdsSelection && selection != null) {
-                        val fieldSelection = TextRange(content.offsetIn(section, selection.start), content.offsetIn(section, selection.end))
-                        TextFieldValue(text, fieldSelection, state.composition?.takeIf { it.max <= text.length })
-                    } else {
-                        TextFieldValue(text, TextRange(text.length))
-                    }
                     val focusRequester = remember { FocusRequester() }
                     val showsField = section.kind == EditorSection.Kind.Text || (state.staffAsText && holdsSelection)
+                    // what the field shows is kept here, so typing shows at once; it's taken from the state again
+                    // only when the ViewModel changed the content itself (a new revision), not when it takes in typing
+                    var value by remember(index, state.revision, showsField) {
+                        mutableStateOf(
+                            if (holdsSelection && selection != null) {
+                                val fieldSelection = TextRange(content.offsetIn(section, selection.start), content.offsetIn(section, selection.end))
+                                TextFieldValue(text, fieldSelection, state.composition?.takeIf { it.max <= text.length }?.let { TextRange(it.start, it.end) })
+                            } else {
+                                TextFieldValue(text, TextRange(text.length))
+                            }
+                        )
+                    }
+                    val onValueChange = { newValue: TextFieldValue ->
+                        value = newValue
+                        actions.sectionTextChanged(
+                            index,
+                            newValue.text,
+                            TextSelection(newValue.selection.start, newValue.selection.end),
+                            newValue.composition?.let { TextSelection(it.start, it.end) },
+                        )
+                    }
                     LaunchedEffect(state.focusRequest, showsField) {
                         if (state.focusRequest > 0 && holdsSelection && showsField && !state.fretPadOpen) focusRequester.requestFocus()
                     }
@@ -219,7 +178,7 @@ fun DocumentEditor(
                             charWidthPx = charWidthPx,
                             showPlaceholder = content.sections.size == 1,
                             focusRequester = focusRequester,
-                            onValueChange = { actions.sectionTextChanged(index, it) },
+                            onValueChange = onValueChange,
                             onAddChord = { chordPicker = ChordPickerRequest.Add(it) },
                             onChangeChord = { line, chordIndex, name -> chordPicker = ChordPickerRequest.Rename(line, chordIndex, name) },
                             onMoveChord = actions::moveChord,
@@ -231,7 +190,7 @@ fun DocumentEditor(
                                 value = value,
                                 textStyle = textStyle,
                                 focusRequester = focusRequester,
-                                onValueChange = { actions.sectionTextChanged(index, it) },
+                                onValueChange = onValueChange,
                             )
                         } else {
                             TabStaffGrid(
@@ -595,7 +554,7 @@ private fun DocumentEditorPreview() {
         DocumentEditor(
             state = DocumentEditorState(EditorContent.fromMarkup("[Chorus]\n[tab]{ch:Bb}Even if the {ch:F}sun refused to shine\nEven if we {ch:Gm}lived[/tab]\n[tab]e|--0--|\nB|--1--|[/tab]"), selection = null, composition = null, focusRequest = 0),
             actions = object : IDocumentEditorActions {
-                override fun sectionTextChanged(sectionIndex: Int, value: TextFieldValue) {}
+                override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {}
                 override fun addChord(line: Int, column: Int, name: String) {}
                 override fun addChordAtCursor(name: String) {}
                 override fun renameChord(line: Int, chordIndex: Int, name: String) {}

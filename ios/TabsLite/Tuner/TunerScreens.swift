@@ -61,11 +61,17 @@ struct TunerScreen: View {
                 Button { showingSettings = true } label: { Label(L.s("tuner_action_settings"), systemImage: "slider.horizontal.3") }
             }
         }
-        .sheet(isPresented: $showingSettings) { TunerSettingsSheet(state: state, viewModel: viewModel) }
+        .sheet(isPresented: $showingSettings) {
+            TunerSettingsSheet(state: state, viewModel: viewModel) {
+                showingSettings = false
+                router.push(.account)
+            }
+        }
         .sensoryFeedback(.success, trigger: state.reading?.inTune == true && state.hapticsEnabled)
         .onAppear {
             permission = AVAudioApplication.shared.recordPermission
             if permission == .granted { viewModel.onPermissionResult(granted: true) }
+            if ScreenshotOptions.sheet == .tunerSettings { showingSettings = true }
         }
         .onDisappear { viewModel.stopListening() }
     }
@@ -229,10 +235,12 @@ private struct StringChips: View {
     }
 }
 
-/// The reference pitch and haptics (`TunerSettingsSheet.kt`)
+/// The reference pitch and haptics (`TunerSettingsSheet.kt`). The reference pitch is a Pro setting: without
+/// Pro it's locked at 440 Hz, with a button to get Pro.
 private struct TunerSettingsSheet: View {
     let state: TunerUiState
     let viewModel: any TunerViewModeling
+    let onGetPro: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -240,10 +248,22 @@ private struct TunerSettingsSheet: View {
             Form {
                 Section {
                     Stepper(value: Binding(get: { state.a4Hz }, set: { viewModel.setA4(hz: $0) }), in: 430...450, step: 1) {
-                        LabeledContent(L.s("tuner_settings_a4"), value: L.s("tuner_hz", state.a4Hz.formatted(.number.precision(.fractionLength(0)))))
+                        LabeledContent {
+                            Text(L.s("tuner_hz", state.a4Hz.formatted(.number.precision(.fractionLength(0)))))
+                        } label: {
+                            HStack {
+                                Text(L.s("tuner_settings_a4"))
+                                if !state.isPlus { ProLock() }
+                            }
+                        }
                     }
-                    Button(L.s("tuner_settings_a4_reset")) { viewModel.setA4(hz: Note.defaultA4Hz) }
-                        .disabled(state.a4Hz == Note.defaultA4Hz)
+                    .disabled(!state.isPlus)
+                    if state.isPlus {
+                        Button(L.s("tuner_settings_a4_reset")) { viewModel.setA4(hz: Note.defaultA4Hz) }
+                            .disabled(state.a4Hz == Note.defaultA4Hz)
+                    } else {
+                        Button(L.s("plus_action_get"), action: onGetPro)
+                    }
                 }
                 Section {
                     Toggle(L.s("tuner_settings_haptics"), isOn: Binding(get: { state.hapticsEnabled }, set: { viewModel.setHapticsEnabled(enabled: $0) }))
@@ -276,7 +296,14 @@ struct TuningPickerScreen: View {
                     ForEach(TunerInstrument.groups, id: \.key) { group in
                         Section(L.s(group.key)) {
                             ForEach(group.instruments, id: \.self) { instrument in
-                                Text(instrument.label + (instrument.isPlus && !state.isPlus ? " (" + L.s("plus_badge") + ")" : "")).tag(instrument)
+                                // an instrument that needs Pro gets a lock, as on Android; its tunings are locked
+                                if instrument.isPlus && !state.isPlus {
+                                    Label(instrument.label, systemImage: "lock.fill")
+                                        .accessibilityLabel(instrument.label + ", " + L.s("tuner_plus_locked"))
+                                        .tag(instrument)
+                                } else {
+                                    Text(instrument.label).tag(instrument)
+                                }
                             }
                         }
                     }
@@ -292,23 +319,26 @@ struct TuningPickerScreen: View {
 
             Section(L.s("tuner_custom_tunings")) {
                 ForEach(state.customTunings.filter { $0.instrument == instrument }) { tuning in
+                    // custom tunings need Pro to use or edit; deleting one doesn't
                     tuningRow(tuning)
                         .swipeActions {
                             Button(L.s("generic_action_delete"), role: .destructive) { viewModel.deleteCustomTuning(tuning: tuning) }
-                            Button(L.s("tuner_action_edit_custom")) { editing = tuning }
+                            if state.isPlus {
+                                Button(L.s("tuner_action_edit_custom")) { editing = tuning }
+                            }
                         }
                 }
                 Button {
                     if state.isPlus {
-                        editing = Tuning(id: UUID().uuidString, instrument: instrument, strings: TuningPresets.all.first { $0.instrument == instrument }?.strings ?? [40, 45, 50, 55, 59, 64], customName: L.s("tuner_custom_default_name"))
+                        editing = Tuning(id: UUID().uuidString, instrument: instrument, strings: TuningPresets.all.first { $0.instrument == instrument }?.strings ?? [40, 45, 50, 55, 59, 64], isPlus: true, customName: L.s("tuner_custom_default_name"))
                     } else {
                         router.push(.account)
                     }
                 } label: {
-                    HStack {
-                        Label(L.s("tuner_action_create_custom"), systemImage: "plus")
-                        if !state.isPlus { ProBadge() }
-                    }
+                    Label(L.s("tuner_action_create_custom"), systemImage: "plus")
+                }
+                if !state.isPlus {
+                    Button(L.s("plus_action_get")) { router.push(.account) }
                 }
             }
         }
@@ -320,7 +350,7 @@ struct TuningPickerScreen: View {
     }
 
     private func tuningRow(_ tuning: Tuning) -> some View {
-        let locked = (tuning.isPlus || tuning.instrument.isPlus) && !state.isPlus
+        let locked = !tuning.isAvailable(isPlus: state.isPlus)
         return Button {
             if locked {
                 router.push(.account)
@@ -335,7 +365,7 @@ struct TuningPickerScreen: View {
                     Text(tuning.notes(useFlats: state.useFlats)).font(.caption.monospaced()).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if locked { ProBadge() }
+                if locked { ProLock() }
                 if tuning.id == state.selected.id { Image(systemName: "checkmark").foregroundStyle(.tint) }
             }
         }

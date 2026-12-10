@@ -28,20 +28,19 @@ struct AdvancedSettingsScreen: View {
                 }
             }
 
+            // a Pro setting: without Pro the picker shows Off, disabled, with a button to get Pro
             Section {
-                Picker(selection: Binding(get: { state.pageTurnerMode }, set: { viewModel.setPageTurnerMode(mode: $0) })) {
+                Picker(selection: Binding(get: { state.isPlus ? state.pageTurnerMode : .off }, set: { viewModel.setPageTurnerMode(mode: $0) })) {
                     ForEach(PageTurnerMode.allCases, id: \.self) { Text($0.label).tag($0) }
                 } label: {
-                    HStack { Text(L.s("page_turner_selection_title")); if !state.isPlus { ProBadge() } }
+                    HStack { Text(L.s("page_turner_selection_title")); ProBadge(isPlus: state.isPlus) }
                 }
                 .disabled(!state.isPlus)
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(L.s("page_turner_setting_description"))
-                    if !state.isPlus {
-                        Button(L.s("plus_setting_locked")) { router.push(.account) }
-                    }
+                if !state.isPlus {
+                    Button(L.s("plus_action_get")) { router.push(.account) }
                 }
+            } footer: {
+                Text(L.s("page_turner_setting_description"))
             }
 
             Section {
@@ -105,7 +104,7 @@ struct AccountScreen: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text(L.s("plus_title")).font(.title2.bold())
-                    if state.isPlus { ProBadge() }
+                    if state.isPlus { ProBadge(isPlus: true) }
                 }
                 if state.isPlus {
                     if state.plusHasNoEndDate {
@@ -114,6 +113,9 @@ struct AccountScreen: View {
                         Text(L.s("account_plus_active", expires.formatted(date: .long, time: .omitted)))
                     }
                 } else {
+                    if state.isSignedIn {
+                        Text(L.s("account_plus_inactive")).font(.subheadline).foregroundStyle(.secondary)
+                    }
                     Text(L.s("plus_intro")).font(.subheadline)
                     ForEach(["plus_benefit_sync", "plus_benefit_share", "plus_benefit_pedal", "plus_benefit_tuner", "plus_benefit_chord_tunings", "plus_benefit_simplify", "plus_benefit_support"], id: \.self) { key in
                         Label(L.s(key), systemImage: "checkmark.circle.fill")
@@ -204,8 +206,11 @@ struct AccountScreen: View {
             if let email = state.signedInEmail {
                 Text(L.s("account_signed_in_as", email))
             }
-            Button(L.s("account_action_contact_support")) {
-                if let url = URL(string: "mailto:support@tabslite.com") { openURL(url) }
+            // priority support is a Pro benefit, so only Pro accounts get the button (as on Android)
+            if state.isPlus {
+                Button(L.s("account_action_contact_support")) {
+                    if let url = URL(string: "mailto:support@tabslite.com") { openURL(url) }
+                }
             }
             Button(L.s("account_action_sign_out")) { viewModel.signOut() }
             Button(L.s("account_action_delete"), role: .destructive) { confirmingDelete = true }

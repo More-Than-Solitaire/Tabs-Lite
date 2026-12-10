@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.Tuning
@@ -15,14 +16,13 @@ import com.gbros.tabslite.ui.tuner.TunerUiState
 import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerUiState
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.ui.create.CreateSongUiState
 import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabActions
 import com.gbros.tabslite.ui.create.CreateTabUiState
 import com.gbros.tabslite.ui.create.CreateTabViewModel
+import com.gbros.tabslite.ui.create.TextSelection
 import com.gbros.tabslite.ui.account.AccountUiState
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistUiState
@@ -43,11 +43,7 @@ import com.gbros.tabslite.ui.home.HomeUiState
 import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.ui.tab.UseFlatsToggleLocation
-import android.content.Context
-import android.net.Uri
 import androidx.lifecycle.ViewModelStore
-import androidx.test.core.app.ApplicationProvider
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
@@ -86,6 +82,7 @@ abstract class OpenScreen {
  */
 class TestHomeScreen internal constructor(
     private val viewModel: HomeViewModel,
+    private val documents: FakeDocuments,
 ) : OpenScreen() {
 
     /**
@@ -147,12 +144,19 @@ class TestHomeScreen internal constructor(
     /**
      * Import a playlist backup file containing [fileContent], as from the settings menu
      */
-    fun importPlaylists(fileContent: String) {
-        val file = File.createTempFile("playlist-backup", ".json").apply {
-            writeText(fileContent)
-            deleteOnExit()
-        }
-        viewModel.importPlaylists(Uri.fromFile(file), ApplicationProvider.getApplicationContext<Context>().contentResolver)
+    fun importPlaylists(fileContent: String) = importPlaylistsFrom(documents.add("playlist-backup.json", fileContent))
+
+    /**
+     * Import the playlist backup file the user picked, named [file] on the device (see [FakeDocuments])
+     */
+    fun importPlaylistsFrom(file: String) = viewModel.importPlaylists(file)
+
+    /**
+     * Export the playlists to a new file named [file], as from the settings menu, and return its name
+     */
+    fun exportPlaylists(file: String = "Tabs Lite backup.json"): String {
+        viewModel.exportPlaylists(documents.create(file))
+        return file
     }
 
     /**
@@ -426,27 +430,27 @@ class TestCreateTabScreen internal constructor(
     /**
      * The content in the text editor
      */
-    val content: String get() = viewModel.content.text
+    val content: String get() = viewModel.state.value.content
 
     /**
      * The text in the Description field
      */
-    val description: String get() = viewModel.versionDescription
+    val description: String get() = viewModel.state.value.versionDescription
 
     /**
      * The text in the What did you change? field, when suggesting a fix
      */
-    val summary: String get() = viewModel.summary
+    val summary: String get() = viewModel.state.value.summary
 
     /**
      * Type [text] into the text editor, replacing what's there
      */
-    fun typeContent(text: String) = viewModel.contentUpdated(TextFieldValue(text))
+    fun typeContent(text: String) = viewModel.contentUpdated(text, 0, 0)
 
     /**
      * Write [text] in the visual editor, replacing what's there, and leave the cursor at [cursor]
      */
-    fun writeInEditor(text: String, cursor: Int = text.length) = viewModel.sectionTextChanged(0, TextFieldValue(text, TextRange(cursor)))
+    fun writeInEditor(text: String, cursor: Int = text.length) = viewModel.sectionTextChanged(0, text, TextSelection(cursor), composition = null)
 }
 
 /**
@@ -498,6 +502,7 @@ class TestTuningPickerScreen internal constructor(
  */
 class TestTabScreen internal constructor(
     private val viewModel: TabViewModel,
+    private val documents: FakeDocuments,
 ) : OpenScreen() {
 
     val state: StateFlow<TabUiState> = viewModel.state
@@ -589,6 +594,19 @@ class TestTabScreen internal constructor(
      * Answer the request for the microphone
      */
     fun answerMicrophoneRequest(allow: Boolean) = viewModel.onMicrophonePermissionResult(allow)
+
+    /**
+     * Start listening to the microphone to follow chords, as the screen does once the permission is granted
+     */
+    fun startListening() = viewModel.startListening()
+
+    /**
+     * Export the tab in [format] to a new file named [file], as from the menu's Import / export, and return its name
+     */
+    fun export(format: TabFileFormat, file: String = "tab.${format.name.lowercase()}"): String {
+        viewModel.onExport(format, documents.create(file))
+        return file
+    }
 
     /**
      * Add this tab to [playlist] with the Add to playlist dialog

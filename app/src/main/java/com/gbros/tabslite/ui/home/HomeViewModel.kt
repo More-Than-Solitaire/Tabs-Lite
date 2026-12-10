@@ -1,8 +1,6 @@
 package com.gbros.tabslite.ui.home
 
-import android.content.ContentResolver
-import android.graphics.Bitmap
-import android.net.Uri
+import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -22,8 +20,8 @@ import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.FeedbackSender
-import com.gbros.tabslite.utilities.SentryFeedback
 import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
@@ -153,7 +151,11 @@ class HomeViewModel(
      */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val storage: StorageStatus = StorageStatus.Available,
-    private val feedback: FeedbackSender = SentryFeedback,
+    private val feedback: FeedbackSender,
+    /**
+     * The backup files the user picks to import from or export to
+     */
+    private val documents: DocumentFiles,
 ) : ViewModel() {
 
     private data class Progress(val importProgress: Float = 0f, val userMessage: UserMessage? = null)
@@ -280,22 +282,16 @@ class HomeViewModel(
     }
 
     /**
-     * Export all the user's playlists (including Favorites) to the specified file
+     * Export all the user's playlists (including Favorites) to the specified file (a document the
+     * platform's file picker returned, see [DocumentFiles])
      */
-    fun exportPlaylists(destinationFile: Uri, contentResolver: ContentResolver) {
+    fun exportPlaylists(destinationFile: String) {
         progress.update { it.copy(importProgress = 0.2f) }
         viewModelScope.launch {
             val message = try {
                 val backup = playlists.exportBackup()
                 progress.update { it.copy(importProgress = 0.8f) }
-                withContext(ioDispatcher) {
-                    val outputStream = contentResolver.openOutputStream(destinationFile)
-                        ?: throw IllegalStateException("Couldn't open $destinationFile for writing")
-                    outputStream.use {
-                        it.write(backup.toByteArray())
-                        it.flush()
-                    }
-                }
+                withContext(ioDispatcher) { documents.write(destinationFile, backup.toByteArray()) }
                 progress.update { it.copy(importProgress = 1f) }
                 delay(700)
                 UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.SUCCESS)
@@ -316,11 +312,11 @@ class HomeViewModel(
      * imported tab. The import itself runs in the app's scope (see [PlaylistRepository.startImport]),
      * so it carries on if this screen closes or the screen turns off.
      */
-    fun importPlaylists(sourceFile: Uri, contentResolver: ContentResolver) {
+    fun importPlaylists(sourceFile: String) {
         progress.update { it.copy(importProgress = JUST_VISIBLE_PROGRESS) }
         viewModelScope.launch {
             val message = try {
-                startImportFromFile(sourceFile, contentResolver)
+                startImportFromFile(sourceFile)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -337,9 +333,9 @@ class HomeViewModel(
      *
      * @return The message telling the user why nothing was imported, or null if the import started
      */
-    private suspend fun startImportFromFile(sourceFile: Uri, contentResolver: ContentResolver): UserMessage? {
+    private suspend fun startImportFromFile(sourceFile: String): UserMessage? {
         val fileContent = try {
-            withContext(ioDispatcher) { contentResolver.openInputStream(sourceFile)?.use { it.reader().readText() } }
+            withContext(ioDispatcher) { documents.readText(sourceFile) }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -361,7 +357,7 @@ class HomeViewModel(
      * Send the feedback the user wrote in the main menu's Send feedback form, with [screenshot] of
      * the home screen if they kept it
      */
-    fun sendFeedback(message: String, email: String?, screenshot: Bitmap?) {
+    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
         if (message.isBlank()) return
         val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value)
         viewModelScope.launch {

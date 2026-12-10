@@ -39,6 +39,8 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         original = form.content
         form.selectionStart = form.content.utf16.count
         form.selectionEnd = form.selectionStart
+        form.contentRevision = 1
+        form.detailsRevision = 1
         startEditing(form.content)
     }
 
@@ -72,6 +74,14 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         form.selectionEnd = selectionEnd
     }
 
+    /// `setContent`: replace the content, with the cursor at `cursor`, so the text editor shows it
+    private func setContent(_ text: String, cursor: Int = 0) {
+        form.content = text
+        form.selectionStart = cursor
+        form.selectionEnd = cursor
+        form.contentRevision += 1
+    }
+
     public func versionDescriptionUpdated(versionDescription: String) { form.versionDescription = versionDescription }
     public func summaryUpdated(summary: String) { form.summary = summary }
 
@@ -88,9 +98,9 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         guard !chord.isEmpty else { return }
         let text = "{ch:\(chord)}"
         let ns = form.content as NSString
-        let start = form.selectionStart.clamped(0, ns.length)
-        let end = form.selectionEnd.clamped(start, ns.length)
-        contentUpdated(content: ns.replacingCharacters(in: NSRange(location: start, length: end - start), with: text), selectionStart: start + text.utf16.count, selectionEnd: start + text.utf16.count)
+        let start = min(form.selectionStart, form.selectionEnd).clamped(0, ns.length)
+        let end = max(form.selectionStart, form.selectionEnd).clamped(start, ns.length)
+        setContent(ns.replacingCharacters(in: NSRange(location: start, length: end - start), with: text), cursor: start + text.utf16.count)
     }
 
     public func editorModeUpdated(mode: EditorMode) {
@@ -108,34 +118,87 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         form.submissionStatus = .success
     }
 
+    // MARK: Visual editor state
+
+    /// Set while taking in what a field reported, which it already shows, so it needs no new revision
+    @ObservationIgnored private var takingInTyping = false
+
+    /// `updateEditor`: every change the ViewModel makes itself goes up a revision
+    private func updateEditor(_ change: (inout DocumentEditorState) -> Void) {
+        var changed = form.editor
+        change(&changed)
+        if !takingInTyping && changed != form.editor { changed.revision = form.editor.revision + 1 }
+        form.editor = changed
+    }
+
+    private var editor: EditorContent {
+        get { form.editor.content }
+        set { updateEditor { $0.content = newValue } }
+    }
+
+    private var editorSelection: DocSelection? {
+        get { form.editor.selection }
+        set { updateEditor { $0.selection = newValue } }
+    }
+
+    private var editorComposition: TextSelection? {
+        get { form.editor.composition }
+        set { updateEditor { $0.composition = newValue } }
+    }
+
+    private var editorFocusRequest: Int {
+        get { form.editor.focusRequest }
+        set { updateEditor { $0.focusRequest = newValue } }
+    }
+
+    private var fretPadOpen: Bool {
+        get { form.editor.fretPadOpen }
+        set { updateEditor { $0.fretPadOpen = newValue } }
+    }
+
+    private var staffAsText: Bool {
+        get { form.editor.staffAsText }
+        set { updateEditor { $0.staffAsText = newValue } }
+    }
+
     // MARK: IDocumentEditorActions
 
-    public func sectionTextChanged(sectionIndex: Int, text: String, selectionStart: Int, selectionEnd: Int) {
-        let editor = form.editor
-        guard editor.sections.indices.contains(sectionIndex) else { return }
-        let section = editor.sections[sectionIndex]
-        let textChanged = text != editor.textOf(section)
+    public func sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {
+        guard let section = editor.sections[safe: sectionIndex] else { return }
+        let textsBefore = editor.sections.map { editor.textOf($0) }
+        let textChanged = text != textsBefore[sectionIndex]
         let stavesBefore = editor.sections.filter { $0.kind == .staff }.count
-        if textChanged { form.editor = editor.editSection(sectionIndex, text) }
+        // what the field reported is what it already shows, so it needs no new revision unless the edit changes more
+        takingInTyping = true
+        defer { takingInTyping = false }
+        if textChanged { editor = editor.editSection(sectionIndex, text) }
         // the edited section's lines start where they did, so the field's selection maps onto them directly
-        let start = EditorContent.positionIn(text, firstLine: section.start, offset: min(selectionStart, selectionEnd))
-        let end = EditorContent.positionIn(text, firstLine: section.start, offset: max(selectionStart, selectionEnd))
-        form.editorSelection = DocSelection(start: start, end: end)
-        form.fretPadOpen = false
-        if section.kind == .text { form.staffAsText = false }
-        guard textChanged else { return }
-        writeEditorContent()
-        // typing a line of tablature moves it into a staff of its own; the cursor goes with it, to keep typing
-        if form.editor.sectionIndexOf(start) != sectionIndex {
-            form.staffAsText = true
-            form.editorFocusRequest += 1
+        let start = EditorContent.positionIn(text, firstLine: section.start, offset: selection.min)
+        editorSelection = DocSelection(start: start, end: EditorContent.positionIn(text, firstLine: section.start, offset: selection.max))
+        editorComposition = composition
+        fretPadOpen = false
+        if section.kind == .text { staffAsText = false }
+        if textChanged {
+            writeEditorContent()
+            // typing a line of tablature moves it into a staff of its own; the cursor goes with it, to keep typing
+            if editor.sectionIndexOf(start) != sectionIndex {
+                editorComposition = nil
+                staffAsText = true
+                editorFocusRequest += 1
+            }
+            let stavesAfter = editor.sections.filter { $0.kind == .staff }.count
+            if stavesAfter > stavesBefore && form.tuning == nil && tuningRequest == nil { tuningRequest = .tablature }
         }
-        let stavesAfter = form.editor.sections.filter { $0.kind == .staff }.count
-        if stavesAfter > stavesBefore && form.tuning == nil && tuningRequest == nil { tuningRequest = .tablature }
+        // the edit reshaped the sections (tablature moved into a staff, say): every field shows the new content
+        var expected = textsBefore
+        expected[sectionIndex] = text
+        if editor.sections.map({ editor.textOf($0) }) != expected || editor.sectionIndexOf(start) != sectionIndex {
+            form.editor.revision += 1
+        }
     }
 
     public func staffCellTapped(sectionIndex: Int, line: Int, column: Int) {
-        guard let section = form.editor.sections[safe: sectionIndex], section.kind == .staff else { return }
+        guard let section = editor.sections[safe: sectionIndex], section.kind == .staff else { return }
         let lines = staffLines(section)
         lastDigit = nil
         guard lines.indices.contains(line), TabStaff.isStringLine(lines[line]) else {
@@ -144,16 +207,17 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             return
         }
         let cursor = TabStaff.clamp(lines, StaffCursor(line: line, column: column))
-        form.editorSelection = DocSelection(start: DocPosition(line: section.start + cursor.line, column: cursor.column))
-        form.staffAsText = false
-        form.fretPadOpen = true
+        editorSelection = DocSelection(start: DocPosition(line: section.start + cursor.line, column: cursor.column))
+        editorComposition = nil
+        staffAsText = false
+        fretPadOpen = true
     }
 
     public func fretPadKey(key: FretPadKey) {
-        guard let position = form.editorSelection?.start,
-              let index = form.editor.sectionIndexOf(position),
-              form.editor.sections[index].kind == .staff else { return }
-        let section = form.editor.sections[index]
+        guard let position = editorSelection?.start,
+              let index = editor.sectionIndexOf(position),
+              editor.sections[index].kind == .staff else { return }
+        let section = editor.sections[index]
         let lines = staffLines(section)
         let cursor = StaffCursor(line: position.line - section.start, column: position.column)
         let edit: StaffEdit
@@ -180,33 +244,35 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         }
         if case .digit = key {} else { lastDigit = nil }
         if edit.lines != lines {
-            form.editor = form.editor.replaceLines(start: section.start, texts: edit.lines)
+            editor = editor.replaceLines(start: section.start, texts: edit.lines)
             writeEditorContent()
         }
-        form.editorSelection = DocSelection(start: DocPosition(line: section.start + edit.cursor.line, column: edit.cursor.column))
+        editorSelection = DocSelection(start: DocPosition(line: section.start + edit.cursor.line, column: edit.cursor.column))
     }
 
     public func closeFretPad() {
-        form.fretPadOpen = false
+        fretPadOpen = false
         lastDigit = nil
     }
 
     public func editStaffAsText(sectionIndex: Int) {
-        guard let section = form.editor.sections[safe: sectionIndex] else { return }
-        if let position = form.editorSelection?.start, form.editor.sectionIndexOf(position) == sectionIndex {} else {
-            form.editorSelection = DocSelection(start: DocPosition(line: section.start, column: 0))
+        guard let section = editor.sections[safe: sectionIndex] else { return }
+        if let position = editorSelection?.start, editor.sectionIndexOf(position) == sectionIndex {} else {
+            editorSelection = DocSelection(start: DocPosition(line: section.start, column: 0))
         }
-        form.fretPadOpen = false
-        form.staffAsText = true
-        form.editorFocusRequest += 1
+        editorComposition = nil
+        fretPadOpen = false
+        staffAsText = true
+        editorFocusRequest += 1
     }
 
     public func deleteStaff(sectionIndex: Int) {
-        guard let section = form.editor.sections[safe: sectionIndex], section.kind == .staff else { return }
-        form.fretPadOpen = false
-        form.staffAsText = false
-        form.editor = form.editor.removeLines(start: section.start, end: section.end)
-        form.editorSelection = nil
+        guard let section = editor.sections[safe: sectionIndex], section.kind == .staff else { return }
+        fretPadOpen = false
+        staffAsText = false
+        editor = editor.removeLines(start: section.start, end: section.end)
+        editorSelection = nil
+        editorComposition = nil
         writeEditorContent()
     }
 
@@ -222,7 +288,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     public func removeChord(line: Int, chordIndex: Int) { editEditor { $0.removeChord(line: line, chordIndex: chordIndex) } }
 
     public func insertSectionHeader(name: String) {
-        let (content, cursor) = form.editor.insertSectionHeader(line: cursorOrEnd().line, name: name)
+        let (content, cursor) = editor.insertSectionHeader(line: cursorOrEnd().line, name: name)
         moveCursorAfterEdit(content, cursor)
     }
 
@@ -230,45 +296,45 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         // the staff's strings are named after the tuning, so choose that first
         guard let tuning = form.tuning else { tuningRequest = .insertTablature; return }
         let staff = TabStaff.emptyStaff(TabStaff.stringNames(tuning.strings))
-        let (content, cursor) = form.editor.insertStaff(line: cursorOrEnd().line, staff: staff)
+        let (content, cursor) = editor.insertStaff(line: cursorOrEnd().line, staff: staff)
         moveCursorAfterEdit(content, DocPosition(line: cursor.line, column: TabStaff.firstColumn(staff[0])))
-        form.staffAsText = false
-        form.fretPadOpen = true
+        staffAsText = false
+        fretPadOpen = true
         lastDigit = nil
     }
 
     // MARK: private
 
-    private func staffLines(_ section: EditorSection) -> [String] { (section.start..<section.end).map { form.editor.lines[$0].line.text } }
+    private func staffLines(_ section: EditorSection) -> [String] { (section.start..<section.end).map { editor.lines[$0].line.text } }
 
     /// The cursor in the visual editor, or the end of the content if it hasn't been placed
     private func cursorOrEnd() -> DocPosition {
-        if let start = form.editorSelection?.start { return start }
-        let line = max(form.editor.lines.count - 1, 0)
-        return DocPosition(line: line, column: form.editor.lines[safe: line]?.line.text.utf16.count ?? 0)
+        if let start = editorSelection?.start { return start }
+        let line = max(editor.lines.count - 1, 0)
+        return DocPosition(line: line, column: editor.lines[safe: line]?.line.text.utf16.count ?? 0)
     }
 
     private func moveCursorAfterEdit(_ content: EditorContent, _ cursor: DocPosition) {
-        form.editor = content
-        form.editorSelection = DocSelection(start: cursor)
-        form.editorFocusRequest += 1
+        editor = content
+        editorSelection = DocSelection(start: cursor)
+        editorComposition = nil
+        editorFocusRequest += 1
         writeEditorContent()
     }
 
     private func editEditor(_ edit: (EditorContent) -> EditorContent) {
-        form.editor = edit(form.editor)
+        editor = edit(editor)
         writeEditorContent()
     }
 
+    /// Show `markup` in the visual editor
     private func startEditing(_ markup: String) {
-        form.editor = EditorContent.fromMarkup(markup)
-        form.editorSelection = nil
+        editor = EditorContent.fromMarkup(markup)
+        editorSelection = nil
+        editorComposition = nil
     }
 
-    private func writeEditorContent() {
-        let markup = TabMarkup.serialize(form.editor.toDocument())
-        contentUpdated(content: markup, selectionStart: markup.utf16.count, selectionEnd: markup.utf16.count)
-    }
+    private func writeEditorContent() { setContent(TabMarkup.serialize(editor.toDocument())) }
 }
 
 extension Array {

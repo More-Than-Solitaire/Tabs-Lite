@@ -10,9 +10,9 @@ struct DocumentEditorView: View {
     let actions: any DocumentEditorActions
     @State private var chordPicker: ChordPickerRequest?
 
-    private var content: EditorContent { state.editor }
+    private var content: EditorContent { state.editor.content }
 
-    private var selectedSection: Int? { state.editorSelection.flatMap { content.sectionIndexOf($0.start) } }
+    private var selectedSection: Int? { state.editor.selection.flatMap { content.sectionIndexOf($0.start) } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,7 +32,7 @@ struct DocumentEditorView: View {
             .scrollDismissesKeyboard(.interactively)
 
             Divider()
-            if state.fretPadOpen {
+            if state.editor.fretPadOpen {
                 FretPadView(onKey: { actions.fretPadKey(key: $0) }, onDone: { actions.closeFretPad() })
                     .transition(.move(edge: .bottom))
             } else {
@@ -45,7 +45,7 @@ struct DocumentEditorView: View {
                 )
             }
         }
-        .animation(.snappy, value: state.fretPadOpen)
+        .animation(.snappy, value: state.editor.fretPadOpen)
         .sheet(item: $chordPicker) { request in
             ChordPickerSheet(
                 title: request.isRename ? L.s("action_change_chord") : L.s("title_add_chord"),
@@ -65,11 +65,16 @@ struct DocumentEditorView: View {
     private func sectionView(index: Int, section: EditorSection) -> some View {
         let text = content.textOf(section)
         let holdsSelection = selectedSection == index
-        let selection: Range<Int>? = holdsSelection ? state.editorSelection.map { content.offsetIn(section, $0.start)..<content.offsetIn(section, $0.end) } : nil
-        let showsField = section.kind == .text || (state.staffAsText && holdsSelection)
-        let focus = FocusRequest(request: state.editorFocusRequest, wanted: holdsSelection && showsField && !state.fretPadOpen, resign: state.fretPadOpen)
-        let onChange: (String, Range<Int>) -> Void = { newText, range in
-            actions.sectionTextChanged(sectionIndex: index, text: newText, selectionStart: range.lowerBound, selectionEnd: range.upperBound)
+        let selection: Range<Int>? = holdsSelection ? state.editor.selection.map { content.offsetIn(section, $0.start)..<content.offsetIn(section, $0.end) } : nil
+        let showsField = section.kind == .text || (state.editor.staffAsText && holdsSelection)
+        let focus = FocusRequest(request: state.editor.focusRequest, wanted: holdsSelection && showsField && !state.editor.fretPadOpen, resign: state.editor.fretPadOpen)
+        let onChange: (String, Range<Int>, Range<Int>?) -> Void = { newText, range, composition in
+            actions.sectionTextChanged(
+                sectionIndex: index,
+                text: newText,
+                selection: TextSelection(range.lowerBound, range.upperBound),
+                composition: composition.map { TextSelection($0.lowerBound, $0.upperBound) }
+            )
         }
 
         switch section.kind {
@@ -98,7 +103,7 @@ struct DocumentEditorView: View {
                 let lines = (section.start..<section.end).map { content.lines[$0].line.text }
                 TabStaffGrid(
                     lines: lines,
-                    cursor: holdsSelection && state.fretPadOpen ? state.editorSelection.map { StaffCursor(line: $0.start.line - section.start, column: $0.start.column) } : nil,
+                    cursor: holdsSelection && state.editor.fretPadOpen ? state.editor.selection.map { StaffCursor(line: $0.start.line - section.start, column: $0.start.column) } : nil,
                     onCellTapped: { line, column in actions.staffCellTapped(sectionIndex: index, line: line, column: column) },
                     onEditAsText: { actions.editStaffAsText(sectionIndex: index) },
                     onDelete: { actions.deleteStaff(sectionIndex: index) }
@@ -127,7 +132,7 @@ private enum ChordPickerRequest: Identifiable {
 }
 
 /// Whether a text field should take or give up the focus. `request` goes up each time the editor moves the cursor
-/// itself (`editorFocusRequest`).
+/// itself (`DocumentEditorState.focusRequest`).
 struct FocusRequest: Equatable {
     var request: Int
     var wanted: Bool
@@ -182,7 +187,7 @@ struct ChordTextEditor: UIViewRepresentable {
     let marks: [ChordMark]
     let showPlaceholder: Bool
     let focus: FocusRequest
-    let onChange: (String, Range<Int>) -> Void
+    let onChange: (String, Range<Int>, Range<Int>?) -> Void
     let onAddChord: (_ offset: Int, _ extraColumns: Int) -> Void
     let onChangeChord: (ChordMark) -> Void
     let onMoveChord: (ChordMark, Int) -> Void
@@ -444,10 +449,10 @@ private final class ChordTapDelegate: NSObject, UIGestureRecognizerDelegate {
 
 // MARK: - Shared text view plumbing
 
-/// Reports a text view's text and selection, and keeps it in step with the state without disturbing the text the
-/// keyboard is composing
+/// Reports a text view's text, selection and the text the keyboard is composing (its marked text), and keeps the
+/// view in step with the state without disturbing that composition
 final class EditorTextCoordinator: NSObject, UITextViewDelegate {
-    var onChange: (String, Range<Int>) -> Void = { _, _ in }
+    var onChange: (String, Range<Int>, Range<Int>?) -> Void = { _, _, _ in }
     var onFocus: () -> Void = {}
     var restyle: ((UITextView) -> Void)?
     private var isUpdating = false
@@ -493,7 +498,12 @@ final class EditorTextCoordinator: NSObject, UITextViewDelegate {
     private func report(_ textView: UITextView) {
         guard !isUpdating else { return }
         let range = textView.selectedRange
-        onChange(textView.text, range.location..<(range.location + range.length))
+        var composition: Range<Int>?
+        if let marked = textView.markedTextRange {
+            let start = textView.offset(from: textView.beginningOfDocument, to: marked.start)
+            composition = start..<textView.offset(from: textView.beginningOfDocument, to: marked.end)
+        }
+        onChange(textView.text, range.location..<(range.location + range.length), composition)
     }
 }
 
@@ -505,7 +515,7 @@ struct StaffTextEditor: View {
     let text: String
     let selection: Range<Int>?
     let focus: FocusRequest
-    let onChange: (String, Range<Int>) -> Void
+    let onChange: (String, Range<Int>, Range<Int>?) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -521,7 +531,7 @@ private struct StaffTextView: UIViewRepresentable {
     let text: String
     let selection: Range<Int>?
     let focus: FocusRequest
-    let onChange: (String, Range<Int>) -> Void
+    let onChange: (String, Range<Int>, Range<Int>?) -> Void
 
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()

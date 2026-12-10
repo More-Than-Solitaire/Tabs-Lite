@@ -1,0 +1,205 @@
+package com.gbros.tabslite.audio
+
+import com.gbros.tabslite.data.chord.ChordSequence
+import com.gbros.tabslite.data.chord.PianoChord
+import com.gbros.tabslite.data.tab.TabContent
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.Test
+import kotlin.math.sqrt
+import kotlin.random.Random
+
+class ChordFollowerTest {
+    private val frameMs = 43L
+    private val random = Random(7)
+    private var nowMs = 0L
+
+    private fun sequence(content: String): ChordSequence =
+        ChordSequence.from(TabContent(content).contentBlocks)
+
+    /**
+     * Roughly what the microphone hears for a chord: its notes, a bit of their harmonics, and noise
+     */
+    private fun heard(chord: String, offset: Int = 0): ChromaFrame {
+        val voicing = PianoChord.voicings(chord)!!.first { it.inversion == 0 }
+        val chroma = DoubleArray(12) { random.nextDouble(0.0, 0.25) }
+        for (key in voicing.allKeys) {
+            val pitchClass = (key + offset) % 12
+            chroma[pitchClass] += 1.0
+            chroma[(pitchClass + 7) % 12] += 0.15
+        }
+        val length = sqrt(chroma.sumOf { it * it })
+        return ChromaFrame(DoubleArray(12) { chroma[it] / length }, rms = 0.1, flux = 0.0, flatness = 0.05)
+    }
+
+    private val silence = ChromaFrame(DoubleArray(12), rms = 0.0, flux = 0.0, flatness = 1.0)
+
+    private fun noise(): ChromaFrame {
+        val chroma = DoubleArray(12) { random.nextDouble() }
+        val length = sqrt(chroma.sumOf { it * it })
+        return ChromaFrame(DoubleArray(12) { chroma[it] / length }, rms = 0.1, flux = 0.0, flatness = 0.6)
+    }
+
+    /**
+     * Feed frames for [seconds], recording the position halfway through
+     *
+     * @return The position at the middle of the time span
+     */
+    private fun ChordFollower.hear(seconds: Double, frame: () -> ChromaFrame): Int {
+        val end = nowMs + (seconds * 1000).toLong()
+        val middle = nowMs + (seconds * 500).toLong()
+        var atMiddle = state.eventIndex
+        while (nowMs < end) {
+            process(frame(), nowMs)
+            if (nowMs <= middle) atMiddle = state.eventIndex
+            nowMs += frameMs
+        }
+        return atMiddle
+    }
+
+    private fun ChordFollower.play(chord: String, seconds: Double, offset: Int = 0): Int = hear(seconds) { heard(chord, offset) }
+
+    private val song = "[Verse]\n{ch:C} {ch:G} {ch:Am} {ch:F} {ch:C} {ch:G} {ch:F} {ch:C}"
+    private val songChords = listOf("C", "G", "Am", "F", "C", "G", "F", "C")
+
+    @Test
+    fun followsChordsPlayedInOrder() {
+        val follower = ChordFollower(sequence(song))
+        val positions = songChords.map { follower.play(it, 2.0) }
+        // the first chords are spent working out the key; after that it's on the chord being played
+        assertEquals((2 until songChords.size).toList(), positions.drop(2))
+        assertEquals(songChords.size - 1, follower.state.eventIndex)
+        assertEquals(ChordFollowStatus.Following, follower.state.status)
+        assertEquals(0, follower.state.keyOffset)
+    }
+
+    @Test
+    fun followsWhenTheTempoChanges() {
+        val follower = ChordFollower(sequence(song))
+        val positions = songChords.mapIndexed { i, chord -> follower.play(chord, if (i < 4) 2.5 else 1.0) }
+        assertEquals((2 until songChords.size).toList(), positions.drop(2))
+    }
+
+    @Test
+    fun movesThroughRepeatedChordsAtTheLearnedTempo() {
+        val content = "{ch:C} {ch:G} {ch:Am} {ch:F} {ch:Dm} {ch:Dm} {ch:G} {ch:G} {ch:C} {ch:C}"
+        val chords = listOf("C", "G", "Am", "F", "Dm", "Dm", "G", "G", "C", "C")
+        val follower = ChordFollower(sequence(content))
+        val positions = chords.map { follower.play(it, 1.5) }
+        assertTrue(follower.secondsPerChord in 1.3..1.9, "learned ${follower.secondsPerChord}s per chord")
+        assertEquals((3 until chords.size).toList(), positions.drop(3))
+    }
+
+    @Test
+    fun followsASkippedChord() {
+        val follower = ChordFollower(sequence(song))
+        listOf("C", "G", "Am", "F").forEach { follower.play(it, 2.0) }
+        // skip the C at index 4
+        follower.play("G", 2.0)
+        assertEquals(5, follower.state.eventIndex)
+        assertEquals(6, follower.play("F", 2.0))
+    }
+
+    @Test
+    fun jumpsBackToRepeatASection() {
+        val content = "[Verse]\n{ch:C} {ch:G} {ch:Am} {ch:F}\n[Chorus]\n{ch:Dm} {ch:G} {ch:E7} {ch:Am}\n[Outro]\n{ch:C}"
+        val follower = ChordFollower(sequence(content))
+        listOf("C", "G", "Am", "F", "Dm", "G", "E7", "Am").forEach { follower.play(it, 2.0) }
+        assertEquals(7, follower.state.eventIndex)
+        // chorus again
+        follower.play("Dm", 2.0)
+        assertEquals(4, follower.state.eventIndex)
+        assertEquals(5, follower.play("G", 2.0))
+        assertEquals(6, follower.play("E7", 2.0))
+    }
+
+    @Test
+    fun holdsThroughSilenceAndNoise() {
+        val follower = ChordFollower(sequence(song))
+        listOf("C", "G", "Am").forEach { follower.play(it, 2.0) }
+        assertEquals(2, follower.state.eventIndex)
+        follower.hear(5.0) { silence }
+        assertEquals(2, follower.state.eventIndex)
+        follower.hear(5.0) { noise() }
+        assertEquals(2, follower.state.eventIndex)
+        assertEquals(3, follower.play("F", 2.0))
+    }
+
+    @Test
+    fun findsTheCapo() {
+        val follower = ChordFollower(sequence(song), capo = 2)
+        val positions = songChords.map { follower.play(it, 2.0, offset = 2) }
+        assertEquals(2, follower.state.keyOffset)
+        assertEquals((2 until songChords.size).toList(), positions.drop(2))
+    }
+
+    @Test
+    fun findsAKeyOffsetTheTabDoesNotMention() {
+        val follower = ChordFollower(sequence(song), capo = 0)
+        val positions = songChords.map { follower.play(it, 2.0, offset = 3) }
+        assertEquals(3, follower.state.keyOffset)
+        assertEquals(songChords.size - 1, positions.last())
+    }
+
+    @Test
+    fun seekMovesThePosition() {
+        val follower = ChordFollower(sequence(song))
+        listOf("C", "G", "Am").forEach { follower.play(it, 2.0) }
+        follower.seek(5)
+        assertEquals(5, follower.state.eventIndex)
+        assertEquals(6, follower.play("F", 2.0))
+        assertEquals(7, follower.play("C", 2.0))
+    }
+
+    @Test
+    fun startsWhereItIsTold() {
+        val follower = ChordFollower(sequence(song), startIndex = 4)
+        val positions = listOf("C", "G", "F", "C").map { follower.play(it, 2.0) }
+        assertEquals(7, positions.last())
+    }
+
+    @Test
+    fun followsStrummedAudio() {
+        // four strums per chord, half a second apart, run through the real chroma extractor
+        val sampleRate = 48000
+        val chords = listOf("G", "D", "Em", "C", "G", "D", "C", "C", "G")
+        val content = chords.joinToString(" ") { "{ch:$it}" }
+        val strumSamples = sampleRate / 2
+        val audio = FloatArray(chords.size * 4 * strumSamples + sampleRate)
+        val guitar = SyntheticGuitar(sampleRate)
+        chords.forEachIndexed { i, chord ->
+            for (strum in 0 until 4) guitar.strum(audio, (i * 4 + strum) * strumSamples, SyntheticGuitar.SHAPES.getValue(chord), length = strumSamples)
+        }
+
+        val extractor = ChromaExtractor(sampleRate)
+        val follower = ChordFollower(sequence(content))
+        val hop = 2048
+        val positionsAtMiddle = mutableListOf<Int>()
+        var start = 0
+        while (start + extractor.windowSize <= audio.size) {
+            val endMs = (start + extractor.windowSize) * 1000L / sampleRate
+            follower.process(extractor.process(audio, start), endMs)
+            // the position at the middle of each chord's two seconds
+            if (positionsAtMiddle.size < chords.size && endMs >= positionsAtMiddle.size * 2000L + 1000) {
+                positionsAtMiddle.add(follower.state.eventIndex)
+            }
+            start += hop
+        }
+        assertEquals((2 until chords.size).toList(), positionsAtMiddle.drop(2))
+        assertEquals(chords.size - 1, follower.state.eventIndex)
+        assertEquals(0, follower.state.keyOffset)
+        assertEquals(ChordFollowStatus.Following, follower.state.status)
+    }
+
+    @Test
+    fun goesBackOnScriptAfterWandering() {
+        val follower = ChordFollower(sequence(song))
+        listOf("C", "G", "Am", "F").forEach { follower.play(it, 2.0) }
+        // noodle on a chord that isn't next for a while
+        follower.play("Am", 0.5)
+        assertEquals(3, follower.state.eventIndex)
+        follower.play("C", 2.0)
+        assertEquals(4, follower.state.eventIndex)
+        assertEquals(5, follower.play("G", 2.0))
+    }
+}

@@ -2,11 +2,16 @@ import SharedStubs
 import SwiftUI
 
 /// A fretboard diagram of a `ChordVariation` (`ChordDiagram.kt`): open and muted markers above the strings,
-/// notes with their fingers, barres, the starting fret when it isn't the nut, and the tuning's notes below
+/// notes with their fingers, barres, the number of every fret it shows left of the grid (so a shape up the
+/// neck says where it is), and the tuning's notes below
 struct ChordDiagramView: View {
     let variation: ChordVariation
     var stringLabels: [String]? = nil
     var showStringLabels = true
+    /// The labels' text size before Dynamic Type (Android's `labelTextSize`: 16 in the chord sheet, 10 in the
+    /// pinned strip). It's capped by the diagram's height, so large text still leaves room for the grid.
+    var labelSize: CGFloat = 16
+    @ScaledMetric(relativeTo: .footnote) private var textScale: CGFloat = 1
 
     var body: some View {
         Canvas { context, size in
@@ -29,19 +34,25 @@ struct ChordDiagramView: View {
     private func draw(in context: inout GraphicsContext, size: CGSize) {
         let frets = variation.fretRange()
         let fretCount = frets.count
-        let labelBand = min(size.height * 0.1, 22)
-        let fretLabelWidth = frets.lowerBound > 1 ? size.width * 0.12 : 0
+        let fontSize = min(labelSize * textScale, size.height * 0.12)
+        let labelFont = Font.system(size: fontSize, weight: .medium).monospacedDigit()
+        // every fret's number, as `ChordDiagram.kt` shows them: the band beside the grid fits the widest, and
+        // there's one on each side so the grid stays centred
+        let fretLabels = frets.map { context.resolve(Text(verbatim: "\($0)").font(labelFont).foregroundColor(.secondary)) }
+        let sideBand = (fretLabels.map { $0.measure(in: size).width }.max() ?? 0) + fontSize * 0.5
+        let labelBand = fontSize * 1.5
         let gridTop = labelBand + 4
-        let gridBottom = size.height - (showStringLabels ? labelBand + 4 : 4)
+        let gridBottom = size.height - (showStringLabels ? labelBand + 4 : labelBand / 4)
         let fretSpacing = (gridBottom - gridTop) / CGFloat(fretCount)
         let gaps = CGFloat(stringCount - 1)
-        let availableWidth = size.width - fretLabelWidth - 8
+        // notes hang half a note past the outer strings, so the grid needs room for one note more than its gaps
+        let availableWidth = max(size.width - 2 * sideBand, 0)
         let stringSpacing = min(availableWidth / (gaps + 0.9), fretSpacing * 0.9)
         let gridWidth = gaps * stringSpacing
-        let gridLeft = fretLabelWidth + (size.width - fretLabelWidth - gridWidth) / 2
+        let gridLeft = (size.width - gridWidth) / 2
         let noteDiameter = min(stringSpacing * 0.85, fretSpacing * 0.7)
+        let fretLabelX = gridLeft - noteDiameter / 2 - sideBand / 2
         let color = GraphicsContext.Shading.color(.primary)
-        let labelFont = Font.system(size: max(labelBand * 0.75, 8), weight: .medium)
 
         func x(_ string: Int) -> CGFloat { gridLeft + CGFloat(stringCount - string) * stringSpacing }
         func y(fret: Int) -> CGFloat { gridTop + (CGFloat(fret - frets.lowerBound) + 0.5) * fretSpacing }
@@ -61,8 +72,9 @@ struct ChordDiagramView: View {
         if frets.lowerBound == 1 {
             // the nut
             context.fill(Path(CGRect(x: gridLeft - 0.5, y: gridTop - 3, width: gridWidth + 1, height: 4)), with: color)
-        } else {
-            context.draw(Text("\(frets.lowerBound)").font(labelFont), at: CGPoint(x: fretLabelWidth / 2 + 2, y: y(fret: frets.lowerBound)))
+        }
+        for (row, label) in fretLabels.enumerated() {
+            context.draw(label, at: CGPoint(x: fretLabelX, y: y(fret: frets.lowerBound + row)))
         }
 
         // open and muted strings
@@ -156,6 +168,8 @@ struct ChordSheet: View {
     let details: ChordDetailsUiState
     let chords: TabChordsUiState
     let viewModel: any TabViewModeling
+    /// Close the sheet and open the Tabs Lite Pro screen, for a Pro instrument or tuning picked without Pro
+    let onGetPro: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -169,7 +183,7 @@ struct ChordSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    ChordSettingsMenu(chords: chords, viewModel: viewModel, from: .chordSheet)
+                    ChordSettingsMenu(chords: chords, viewModel: viewModel, from: .chordSheet, onGetPro: onGetPro)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L.s("generic_action_done")) { dismiss() }
@@ -214,25 +228,31 @@ struct ChordSheet: View {
     }
 }
 
-/// The instrument, tuning, flats and notation for chords (`ChordSettingsMenu.kt`, `InstrumentSelector.kt`)
+/// The instrument, tuning, flats and notation for chords (`ChordSettingsMenu.kt`, `InstrumentSelector.kt`).
+/// Tabs Lite Pro instruments and tunings are marked Pro, and picking one without Pro calls `onGetPro` instead.
 struct ChordSettingsMenu: View {
     let chords: TabChordsUiState
     let viewModel: any TabViewModeling
     let from: UseFlatsToggleLocation
+    let onGetPro: () -> Void
 
     var body: some View {
         Menu {
-            Picker(L.s("chord_instrument_menu_description"), selection: Binding(get: { chords.instrument }, set: { viewModel.onInstrumentSelected(instrument: $0) })) {
+            Picker(L.s("chord_instrument_menu_description"), selection: Binding(get: { chords.instrument }, set: { instrument in
+                if instrument.isPlus && !chords.isPlus { onGetPro() } else { viewModel.onInstrumentSelected(instrument: instrument) }
+            })) {
                 ForEach(Instrument.allCases, id: \.self) { instrument in
-                    Text(instrument.label + (instrument.isPlus && !chords.isPlus ? " (" + L.s("plus_badge") + ")" : "")).tag(instrument)
+                    option(instrument.label, isPro: instrument.isPlus).tag(instrument)
                 }
             }
             .pickerStyle(.menu)
             let tunings = ChordTuning.all(chords.instrument)
             if tunings.count > 1 {
-                Picker(L.s("chord_tuning_menu_description"), selection: Binding(get: { chords.tuning ?? tunings[0] }, set: { viewModel.onTuningSelected(tuning: $0) })) {
+                Picker(L.s("chord_tuning_menu_description"), selection: Binding(get: { chords.tuning ?? tunings[0] }, set: { tuning in
+                    if tuning.isAvailable(isPlus: chords.isPlus) { viewModel.onTuningSelected(tuning: tuning) } else { onGetPro() }
+                })) {
                     ForEach(tunings, id: \.self) { tuning in
-                        Text(tuning.label).tag(tuning)
+                        option(tuning.label, isPro: tuning.isPlus).tag(tuning)
                     }
                 }
                 .pickerStyle(.menu)
@@ -245,6 +265,17 @@ struct ChordSettingsMenu: View {
             .pickerStyle(.menu)
         } label: {
             Label(L.s("chord_settings_action"), systemImage: "guitars")
+        }
+    }
+
+    /// A menu option, marked like `ProBadge` (the word Pro with a star or a lock) when it needs Pro. Menu items
+    /// only show text and an image, so the badge is the word and the symbol.
+    @ViewBuilder private func option(_ title: String, isPro: Bool) -> some View {
+        if isPro {
+            Label(title + " · " + L.s("plus_badge"), systemImage: chords.isPlus ? "star.fill" : "lock.fill")
+                .accessibilityLabel(title + ", " + L.s(chords.isPlus ? "plus_badge_unlocked_description" : "plus_setting_locked"))
+        } else {
+            Text(title)
         }
     }
 }
@@ -272,7 +303,7 @@ struct PinnedChordsStrip: View {
                         Button { onChordClick(variation.chordId) } label: {
                             VStack(spacing: 2) {
                                 Text(chords.chordNotation.display(variation.chordId)).font(.caption.bold())
-                                ChordDiagramView(variation: variation, showStringLabels: false).frame(width: 56)
+                                ChordDiagramView(variation: variation, showStringLabels: false, labelSize: 10).frame(width: 56)
                             }
                         }
                         .buttonStyle(.plain)

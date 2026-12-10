@@ -42,6 +42,7 @@ struct TabScreen: View {
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             if let chord = LaunchOptions.openChord { viewModel.onChordClick(chord: chord) }
+            if ScreenshotOptions.sheet == .simplify { showingSimplify = true }
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
@@ -57,7 +58,10 @@ struct TabScreen: View {
         }
         .sheet(isPresented: Binding(get: { state.chordDetails != nil }, set: { if !$0 { viewModel.onChordDetailsDismiss() } })) {
             if let details = state.chordDetails {
-                ChordSheet(details: details, chords: state.chords, viewModel: viewModel)
+                ChordSheet(details: details, chords: state.chords, viewModel: viewModel) {
+                    viewModel.onChordDetailsDismiss()
+                    router.push(.account)
+                }
             }
         }
         .sheet(isPresented: $showingSimplify) {
@@ -190,7 +194,7 @@ struct TabScreen: View {
                         Label(L.s("action_edit_tab"), systemImage: "square.and.pencil")
                     }
                     Divider()
-                    ChordSettingsMenu(chords: state.chords, viewModel: viewModel, from: .menu)
+                    ChordSettingsMenu(chords: state.chords, viewModel: viewModel, from: .menu) { router.push(.account) }
                     Picker(selection: Binding(get: { state.autoscroll.mode }, set: { viewModel.onAutoscrollModeChange(mode: $0) })) {
                         ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
                     } label: {

@@ -1,7 +1,7 @@
 import Foundation
 
 // Swift stand-ins for `com.gbros.tabslite.data.tab.editor` (TabDocument.kt, EditorContent.kt, TabMarkup.kt,
-// TabStaff.kt, TabDocumentOps.kt), which the visual tab editor edits. They move to `:shared` unchanged, so this file
+// TabStaff.kt, TabDocumentOps.kt), which the visual tab editor edits. They're in `:shared`'s commonMain, so this file
 // is a line-for-line port and goes away once the adapter reads the Kotlin types. Offsets are UTF-16 code units, as
 // Kotlin string indices are.
 

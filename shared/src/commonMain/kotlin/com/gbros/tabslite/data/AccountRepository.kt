@@ -1,0 +1,470 @@
+package com.gbros.tabslite.data
+
+import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.UsageMetrics
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import org.kotlincrypto.hash.sha2.SHA256
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+/**
+ * Tabs Lite Pro accounts: signing in, the account's Pro entitlement, and linking a store purchase
+ * to the account.
+ *
+ * Anyone can sign in for free; Pro only gates features. The backend writes `entitlements/{uid}`
+ * after verifying a purchase (`linkPlayPurchase` for Play; other stores later), and [isPlus] is the
+ * gate every Pro feature checks. When a subscription ends the account stays, it just loses Pro.
+ *
+ * The platform's services are reached only through [auth], [googleSignIn], [entitlements],
+ * [functions] and [purchases], and only once [start] is called (or an action needs them).
+ */
+class AccountRepository(
+    private val dataAccess: DataAccess,
+    private val scope: CoroutineScope,
+    private val auth: AccountAuth,
+    private val googleSignIn: GoogleSignIn,
+    private val entitlements: EntitlementSource,
+    private val functions: AccountFunctions,
+    private val purchases: ProPurchases,
+) {
+    private var initialized = false
+    private val attemptedPurchaseTokens = mutableSetOf<String>()
+
+    /**
+     * The Pro entitlement stored by the backend for the signed in account
+     */
+    data class Entitlement(
+        val active: Boolean,
+        val expiresAt: Instant?,
+        /**
+         * Whether Pro was granted manually with no end date (`sources.manual.unlimited` on the backend)
+         */
+        val hasNoEndDate: Boolean = false,
+        /**
+         * Whether the account has a Google Play subscription, current or lapsed, that Play can manage
+         */
+        val hasPlaySubscription: Boolean = false,
+    ) {
+        /**
+         * Whether this entitlement grants Pro right now
+         */
+        val isCurrent: Boolean get() = active && (expiresAt?.let { it > Clock.System.now() } ?: false)
+
+        companion object {
+            /**
+             * Read an `entitlements/{uid}` document, with `expiresAt` in epoch milliseconds
+             */
+            fun fromDocument(fields: Map<String, Any?>): Entitlement {
+                val sources = fields["sources"] as? Map<*, *>
+                val manual = sources?.get("manual") as? Map<*, *>
+                return Entitlement(
+                    active = fields["active"] as? Boolean ?: false,
+                    expiresAt = (fields["expiresAt"] as? Number)?.toLong()?.let(Instant::fromEpochMilliseconds),
+                    hasNoEndDate = manual?.get("active") == true && manual["unlimited"] == true,
+                    hasPlaySubscription = sources?.containsKey("google_play") == true,
+                )
+            }
+        }
+    }
+
+    /**
+     * Progress of linking this device's Play purchase to the signed in account
+     */
+    sealed class LinkState {
+        data object Idle : LinkState()
+        data object Linking : LinkState()
+        data object Linked : LinkState()
+
+        /**
+         * The purchase is already linked to a different account
+         */
+        data object BelongsToAnotherAccount : LinkState()
+
+        /**
+         * Linking failed for another reason (e.g. no internet). It's retried on the next app start
+         * or sign-in.
+         */
+        data class Failed(val message: String?) : LinkState()
+    }
+
+    private val _currentUser = MutableStateFlow<AccountUser?>(null)
+
+    /**
+     * The signed in user, or null if signed out
+     */
+    val currentUser: StateFlow<AccountUser?> = _currentUser.asStateFlow()
+
+    private val _signedInUid = MutableStateFlow<String?>(null)
+
+    /**
+     * The signed in user's ID, or null if signed out. Use this rather than [currentUser] for
+     * features that only need to know whether (and who) someone is signed in.
+     */
+    val signedInUid: StateFlow<String?> = _signedInUid.asStateFlow()
+
+    private val _entitlement = MutableStateFlow<Entitlement?>(null)
+
+    /**
+     * The signed in account's Pro entitlement, or null if there's none or nobody is signed in
+     */
+    val entitlement: StateFlow<Entitlement?> = _entitlement.asStateFlow()
+
+    private val _isPlus = MutableStateFlow(false)
+
+    /**
+     * Whether the signed in account has an active Tabs Lite Pro subscription. Gate Pro features on
+     * this.
+     */
+    val isPlus: StateFlow<Boolean> = _isPlus.asStateFlow()
+
+    /**
+     * Whether the signed in account's entitlement has loaded (from the server or the device's cache)
+     */
+    private val entitlementLoaded = MutableStateFlow(false)
+
+    /**
+     * Whose entitlement to watch: the signed in user's, set together with resetting the entitlement
+     */
+    private val entitlementUid = MutableStateFlow<String?>(null)
+
+    private val _linkState = MutableStateFlow<LinkState>(LinkState.Idle)
+
+    /**
+     * Progress of linking this device's Play purchase to the signed in account
+     */
+    val linkState: StateFlow<LinkState> = _linkState.asStateFlow()
+
+    /**
+     * The Pro subscription's store listing, including its localized price. Null until it loads, or
+     * if the store isn't available.
+     */
+    val plusProduct: StateFlow<ProPurchases.Product?> get() = purchases.product
+
+    /**
+     * The completed Pro purchase on this device's store account, if any. It's linked to the signed
+     * in account automatically.
+     */
+    val purchase: StateFlow<ProPurchases.Purchase?> get() = purchases.purchase
+
+    /**
+     * Whether the last store purchase of Pro failed (not cancelled), so the user can be pointed to
+     * buying it on the website instead
+     */
+    val purchaseFailed: StateFlow<Boolean> get() = purchases.purchaseFailed
+
+    /**
+     * Whether Google sign-in is set up in this build
+     */
+    val isGoogleSignInAvailable: Boolean get() = googleSignIn.isAvailable
+
+    /**
+     * Start watching the signed in user and their entitlement, and link any unlinked Play purchase
+     * once someone is signed in. Safe to call more than once.
+     */
+    fun start() {
+        if (initialized) return
+        initialized = true
+
+        purchases.start()
+
+        scope.launch {
+            auth.currentUser.collect { user ->
+                if (user?.uid != _currentUser.value?.uid) {
+                    // forget the previous account's Pro before anyone sees the new account
+                    _entitlement.value = null
+                    _isPlus.value = false
+                    entitlementLoaded.value = false
+                    entitlementUid.value = user?.uid
+                }
+                _currentUser.value = user
+                _signedInUid.value = user?.uid
+            }
+        }
+
+        scope.launch {
+            entitlementUid.collectLatest { uid ->
+                if (uid == null) return@collectLatest
+                entitlements.observe(uid).collect { update ->
+                    if (entitlementUid.value != uid) return@collect // signed out or switched account meanwhile
+                    if (update is EntitlementSource.Update.Loaded) {
+                        val entitlement = update.fields?.let(Entitlement::fromDocument)
+                        _entitlement.value = entitlement
+                        _isPlus.value = entitlement?.isCurrent ?: false
+                    }
+                    entitlementLoaded.value = true
+                }
+            }
+        }
+
+        // tag Sentry reports with whether someone is signed in and has Pro (never who they are)
+        scope.launch {
+            combine(signedInUid, isPlus) { uid, plus -> (uid != null) to plus }
+                .distinctUntilChanged()
+                .collect { (signedIn, plus) ->
+                    ErrorReports.setContextTag("signed_in", signedIn.toString())
+                    ErrorReports.setContextTag("pro", plus.toString())
+                }
+        }
+
+        // link this device's purchase to the account whenever both exist and the account doesn't
+        // have Pro yet. This covers buying before signing in, signing in later, and app restarts.
+        scope.launch {
+            combine(currentUser, purchases.purchase, isPlus, entitlementLoaded) { user, purchase, plus, loaded ->
+                if (user != null && purchase != null && !plus && loaded) purchase else null
+            }.collect { purchase ->
+                // wait for the entitlement to load so already-linked accounts aren't re-linked on every start
+                if (purchase != null && purchase.purchaseToken !in attemptedPurchaseTokens) {
+                    attemptedPurchaseTokens.add(purchase.purchaseToken)
+                    linkPlayPurchase(purchase.purchaseToken)
+                }
+            }
+        }
+    }
+
+    /**
+     * Sign in with a Google account picked from the system's account picker
+     *
+     * @param host The screen to show the account picker over
+     * @return null on success or if the user cancelled, otherwise an error message
+     */
+    suspend fun signInWithGoogle(host: UiHost): String? {
+        if (!googleSignIn.isAvailable) return "Google sign-in isn't set up in this build"
+
+        return try {
+            when (val result = googleSignIn.requestIdToken(host)) {
+                is GoogleSignIn.Result.Token -> {
+                    auth.signInWithGoogleIdToken(result.idToken)
+                    UsageMetrics.signInFinished("google", UsageMetrics.Outcome.SUCCESS)
+                    null
+                }
+                is GoogleSignIn.Result.UnexpectedCredential -> {
+                    ErrorReports.problem(TAG, "Unexpected credential type ${result.type}", "account.sign_in.google.credential_type")
+                    UsageMetrics.signInFinished("google", UsageMetrics.Outcome.ERROR)
+                    "Unexpected credential type"
+                }
+                GoogleSignIn.Result.Cancelled -> {
+                    UsageMetrics.signInFinished("google", UsageMetrics.Outcome.CANCELLED)
+                    null
+                }
+                GoogleSignIn.Result.NoAccount -> {
+                    UsageMetrics.signInFinished("google", UsageMetrics.Outcome.UNAVAILABLE)
+                    "No Google account found on this device. Add one in system settings, or sign in with an email link."
+                }
+            }
+        } catch (ex: Exception) {
+            ErrorReports.unexpected(TAG, "Google sign-in failed", ex, "account.sign_in.google")
+            UsageMetrics.signInFinished("google", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
+            ex.message ?: ex.toString()
+        }
+    }
+
+    /**
+     * Email a passwordless sign-in link
+     *
+     * @return null on success, otherwise an error message
+     */
+    suspend fun sendEmailSignInLink(email: String): String? {
+        return try {
+            auth.sendSignInLinkToEmail(email.trim(), EMAIL_LINK_CONTINUE_URL)
+            // remember the address so the link can complete sign-in when it opens the app
+            dataAccess.upsert(Preference(Preference.PENDING_SIGN_IN_EMAIL, email.trim()))
+            null
+        } catch (ex: Exception) {
+            AppLog.w(TAG, "Couldn't send the sign-in email", ex)
+            ex.message ?: ex.toString()
+        }
+    }
+
+    /**
+     * Whether a link that opened the app is an email sign-in link
+     */
+    fun isEmailSignInLink(link: String?): Boolean = link != null && auth.isSignInWithEmailLink(link)
+
+    /**
+     * The outcome of opening an email sign-in link
+     */
+    sealed class EmailLinkResult {
+        data object SignedIn : EmailLinkResult()
+
+        /**
+         * The link was requested on another device, so this one doesn't know which address it was
+         * sent to. The link is kept in [pendingEmailLink] until the user enters their address.
+         */
+        data object NeedsEmail : EmailLinkResult()
+        data class Failed(val message: String) : EmailLinkResult()
+    }
+
+    private val _pendingEmailLink = MutableStateFlow<String?>(null)
+
+    /**
+     * An email sign-in link that opened the app on a device that didn't request it, waiting for the
+     * user to confirm their email address ([completeEmailSignInWithAddress]). Null when there's none.
+     */
+    val pendingEmailLink: StateFlow<String?> = _pendingEmailLink.asStateFlow()
+
+    /**
+     * Finish signing in with an email link that opened the app. If the link was requested on this
+     * device, the address it was sent to is remembered and sign-in finishes right away; otherwise
+     * the link waits in [pendingEmailLink] for the user to enter their address.
+     */
+    suspend fun completeEmailSignIn(link: String): EmailLinkResult {
+        val email = dataAccess.getPreferenceValue(Preference.PENDING_SIGN_IN_EMAIL)
+        if (email.isNullOrBlank()) {
+            // the account screen only asks for an address while signed out
+            if (auth.currentUser.value != null) {
+                return EmailLinkResult.Failed("you're already signed in")
+            }
+            _pendingEmailLink.value = link
+            return EmailLinkResult.NeedsEmail
+        }
+        return when (val error = signInWithEmailLink(email, link)) {
+            null -> EmailLinkResult.SignedIn
+            else -> EmailLinkResult.Failed(error)
+        }
+    }
+
+    /**
+     * Finish signing in with [pendingEmailLink] using the address the user entered. The backend
+     * checks the address matches the one the link was sent to.
+     *
+     * @return null on success, otherwise an error message
+     */
+    suspend fun completeEmailSignInWithAddress(email: String): String? {
+        val link = _pendingEmailLink.value ?: return "This sign-in link has already been used"
+        return signInWithEmailLink(email.trim(), link)
+    }
+
+    private suspend fun signInWithEmailLink(email: String, link: String): String? {
+        return try {
+            auth.signInWithEmailLink(email, link)
+            dataAccess.upsert(Preference(Preference.PENDING_SIGN_IN_EMAIL, ""))
+            _pendingEmailLink.value = null
+            UsageMetrics.signInFinished("email_link", UsageMetrics.Outcome.SUCCESS)
+            null
+        } catch (ex: Exception) {
+            // usually an expired or already used link
+            AppLog.w(TAG, "Email link sign-in failed", ex)
+            UsageMetrics.signInFinished("email_link", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
+            ex.message ?: ex.toString()
+        }
+    }
+
+    /**
+     * Ask the backend to verify this device's Play purchase and grant Pro to the signed in account
+     */
+    private suspend fun linkPlayPurchase(purchaseToken: String) {
+        _linkState.value = LinkState.Linking
+        try {
+            functions.linkPlayPurchase(purchaseToken, PLUS_PRODUCT_ID)
+            _linkState.value = LinkState.Linked
+        } catch (ex: AccountFunctions.FunctionException) {
+            // report the platform's own exception, as before it was wrapped
+            val reported = ex.cause ?: ex
+            _linkState.value = if (ex.code == AccountFunctions.FunctionException.ALREADY_EXISTS) {
+                AppLog.w(TAG, "Couldn't link the Play purchase: ${ex.code}", reported)
+                LinkState.BelongsToAnotherAccount
+            } else {
+                ErrorReports.unexpected(TAG, "Couldn't link the Play purchase: ${ex.code}", reported, "pro.link_purchase", ErrorReports.tags("code" to ex.code))
+                attemptedPurchaseTokens.remove(purchaseToken)
+                LinkState.Failed(ex.message)
+            }
+        } catch (ex: Exception) {
+            ErrorReports.unexpected(TAG, "Couldn't link the Play purchase", ex, "pro.link_purchase")
+            attemptedPurchaseTokens.remove(purchaseToken)
+            _linkState.value = LinkState.Failed(ex.message)
+        }
+    }
+
+    /**
+     * Start the store's purchase flow for Pro, tied to the signed in account
+     *
+     * @param host The screen to show the purchase sheet over
+     * @return false if it couldn't start (nobody is signed in, or the store isn't available)
+     */
+    fun launchPurchase(host: UiHost): Boolean {
+        val accountId = obfuscatedAccountId() ?: return false
+        return purchases.launchPurchase(host, accountId)
+    }
+
+    /**
+     * A one-way hash of the signed in account's ID to attach to Play purchases, or null if nobody is
+     * signed in. Matches what the backend computes, so it can check who bought a subscription.
+     */
+    private fun obfuscatedAccountId(): String? {
+        val uid = currentUser.value?.uid ?: return null
+        return SHA256().digest(uid.encodeToByteArray()).toHexString()
+    }
+
+    /**
+     * Retry linking this device's purchase after a failure
+     */
+    fun retryLink() {
+        val purchase = purchases.purchase.value ?: return
+        if (currentUser.value == null) return
+        scope.launch {
+            attemptedPurchaseTokens.add(purchase.purchaseToken)
+            linkPlayPurchase(purchase.purchaseToken)
+        }
+    }
+
+    /**
+     * Sign out of the account on this device. Local favorites and playlists are kept.
+     */
+    suspend fun signOut() {
+        auth.signOut()
+        attemptedPurchaseTokens.clear()
+        _linkState.value = LinkState.Idle
+        try {
+            googleSignIn.clearCredentials()
+        } catch (ex: Exception) {
+            AppLog.i(TAG, "Couldn't clear saved credentials", ex)
+        }
+    }
+
+    /**
+     * Permanently delete the account and everything stored for it on the server, then sign out.
+     * Local favorites and playlists are kept. The Play subscription has to be cancelled separately.
+     *
+     * @return null on success, otherwise an error message
+     */
+    suspend fun deleteAccount(): String? {
+        return try {
+            functions.deleteAccount()
+            signOut()
+            null
+        } catch (ex: Exception) {
+            AppLog.w(TAG, "Couldn't delete the account", ex)
+            ex.message ?: ex.toString()
+        }
+    }
+
+    companion object {
+        /**
+         * The Play Console product ID of the yearly Tabs Lite Pro subscription
+         */
+        const val PLUS_PRODUCT_ID = "tabslite_plus_yearly"
+
+        /**
+         * Where an email sign-in link continues to when it's opened somewhere the app doesn't handle it,
+         * such as a computer. That page (docs/sign-in.md) shows a QR code to finish on a phone, or an
+         * Open in Tabs Lite button on Android; the app handles tabslite.com links, so either way the
+         * link ends up here. Must be an authorized domain in Firebase Auth (tabslite.com is).
+         *
+         * The link itself is on the project's default Firebase Hosting domain,
+         * tabslite.firebaseapp.com/__/auth/links, which the manifest's intent filter opens in the app.
+         * Dynamic Links was shut down, so that's where email links live now. ActionCodeSettings'
+         * linkDomain must not be set to that default domain; it's only for custom Hosting domains, and
+         * Firebase rejects the default one there.
+         */
+        private const val EMAIL_LINK_CONTINUE_URL = "https://tabslite.com/sign-in/"
+    }
+}

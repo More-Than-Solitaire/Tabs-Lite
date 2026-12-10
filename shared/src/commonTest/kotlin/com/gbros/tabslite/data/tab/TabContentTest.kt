@@ -1,0 +1,157 @@
+package com.gbros.tabslite.data.tab
+
+import com.gbros.tabslite.data.chord.ChordCustomization
+import com.gbros.tabslite.data.chord.ChordNotation
+import com.gbros.tabslite.data.chord.ChordProfile
+import kotlin.test.assertEquals
+import kotlin.test.Test
+
+class TabContentTest {
+    /**
+     * The text, `[tab]` flag and monospace flag of each rendered block
+     */
+    private fun blocks(content: String): List<Triple<String, Boolean, Boolean>> {
+        return TabContent(content).contentBlocks.map { Triple(it.content.text, it.tab, it.monospace) }
+    }
+
+    @Test
+    fun multiLineTabBlockIsMonospace() {
+        val content = "[Solo]\n[tab]e|--------3-0----|\nB|-1-0-1---------|[/tab]"
+        assertEquals(
+            listOf(
+                Triple("[Solo]", false, false),
+                Triple("e|--------3-0----|\nB|-1-0-1---------|", true, true),
+            ),
+            blocks(content)
+        )
+    }
+
+    @Test
+    fun windowsLineEndingsCountAsMultipleLines() {
+        val content = "[tab]G     3-5-5-4-3-3\r\nB     7-9-9-8-7-7[/tab]"
+        assertEquals(true, blocks(content).single().third)
+    }
+
+    @Test
+    fun singleLineTabBlockKeepsChosenFont() {
+        val content = "[tab]We're just {ch:Am/E}two lost souls[/tab]\n[tab]  {ch:G}year after year[/tab]"
+        assertEquals(listOf(false, false), blocks(content).map { it.third })
+    }
+
+    @Test
+    fun surroundingLineBreaksDoNotMakeABlockMonospace() {
+        val content = "[tab]\n\nThe same old {ch:Am}fears\n\n[/tab]"
+        assertEquals(false, blocks(content).single().third)
+    }
+
+    /** The text of each block, and whether it starts a new paragraph */
+    private fun paragraphs(content: String): List<Pair<String, Boolean>> {
+        return TabContent(content).contentBlocks.map { it.content.text to it.spaceBefore }
+    }
+
+    @Test
+    fun blankLineBetweenTabLinesStartsANewVerse() {
+        // from issue #181: a hymn whose verses are only separated by blank lines
+        val content = "[tab]{ch:A}Rock of Ages,[/tab]\r\n[tab]let me hide my{ch:E}self[/tab]\r\n\r\n[tab]{ch:A}Not the labors[/tab]\r\n[tab]can fulfill[/tab]"
+        assertEquals(
+            listOf(false, false, true, false),
+            paragraphs(content).map { it.second }
+        )
+    }
+
+    @Test
+    fun blankLineAroundTextIsKept() {
+        val content = "[tab]last line[/tab]\n\nOutro text\n\n[tab]next line[/tab]\n[tab]another[/tab]"
+        assertEquals(
+            listOf("last line" to false, "Outro text" to true, "next line" to true, "another" to false),
+            paragraphs(content)
+        )
+    }
+
+    @Test
+    fun leadingBlankLinesDoNotAddAGapAtTheTop() {
+        assertEquals(listOf("first" to false), paragraphs("\n\n  \n[tab]first[/tab]"))
+    }
+
+    @Test
+    fun emptyTabBlockKeepsTheBlankLineAroundIt() {
+        assertEquals(listOf("one" to false, "two" to true), paragraphs("[tab]one[/tab]\n\n[tab][/tab]\n[tab]two[/tab]"))
+    }
+
+    @Test
+    fun textOutsideTabBlocksIsNeverMonospace() {
+        val content = "e|-----0-----|\nB|-----1-----|"
+        assertEquals(listOf(Triple(content, false, false)), blocks(content))
+    }
+
+    @Test
+    fun inlineChordsKeepRoomForTheNameAsShownButStayEnglish() {
+        val block = TabContent("Intro: {ch:G} {ch:Bb}", ChordNotation.Solfege).contentBlocks.single().content
+        assertEquals("Intro: Sol  Sib ", block.text)
+        assertEquals(listOf("G" to true, "Bb" to true), block.chords.map { it.chord to it.inline })
+    }
+}
+
+class TabContentTransposeTest {
+    @Test
+    fun chordsMoveUpByHalfSteps() {
+        assertEquals("{ch:D} {ch:Bm} {ch:A/C#}", TabContent.transpose("{ch:C} {ch:Am} {ch:G/B}", 2, useFlats = false))
+    }
+
+    @Test
+    fun chordsMoveDown() {
+        assertEquals("{ch:B}", TabContent.transpose("{ch:C}", -1, useFlats = false))
+    }
+
+    @Test
+    fun accidentalsFollowTheSetting() {
+        assertEquals("{ch:Bb}", TabContent.transpose("{ch:A}", 1, useFlats = true))
+        assertEquals("{ch:A#}", TabContent.transpose("{ch:A}", 1, useFlats = false))
+    }
+
+    @Test
+    fun noTranspositionStillWritesChordsWithTheChosenAccidentals() {
+        assertEquals("{ch:Bb7}", TabContent.transpose("{ch:A#7}", 0, useFlats = true))
+    }
+
+    @Test
+    fun textAroundChordsIsUnchanged() {
+        assertEquals("[Verse]\n{ch:D}Today is {ch:E}gonna be", TabContent.transpose("[Verse]\n{ch:C}Today is {ch:D}gonna be", 2, useFlats = false))
+    }
+}
+
+class TabContentSimplifyTest {
+    private val majorsOnly = ChordProfile.forLevel(0)
+
+    @Test
+    fun chordsBecomeSimpler() {
+        assertEquals("{ch:D}Today is {ch:Am}gonna be", TabContent.simplify("{ch:D7/G}Today is {ch:Am7}gonna be", ChordProfile.forLevel(1)))
+    }
+
+    @Test
+    fun aChordThatRepeatsTheOneBeforeItIsRemoved() {
+        assertEquals("[tab]{ch:A}   Hello world[/tab]", TabContent.simplify("[tab]{ch:A}   {ch:Am}Hello world[/tab]", majorsOnly))
+    }
+
+    @Test
+    fun onlyRepeatsNextToEachOtherAreRemoved() {
+        assertEquals("{ch:A} {ch:D} {ch:A}", TabContent.simplify("{ch:A} {ch:D} {ch:Am}", majorsOnly))
+    }
+
+    @Test
+    fun repeatsOnDifferentLinesAreKept() {
+        assertEquals("{ch:A}one\n{ch:A}two", TabContent.simplify("{ch:A}one\n{ch:Am}two", majorsOnly))
+    }
+
+    @Test
+    fun repeatsCanBeKept() {
+        val profile = ChordCustomization(keepRepeats = true).applyTo(majorsOnly)
+        assertEquals("{ch:A} {ch:A}", TabContent.simplify("{ch:A} {ch:Am}", profile))
+    }
+
+    @Test
+    fun transposedChordsAreSimplified() {
+        val transposed = TabContent.transpose("{ch:C7/E} {ch:Am7}", 2, useFlats = false)
+        assertEquals("{ch:D} {ch:Bm}", TabContent.simplify(transposed, ChordProfile.forLevel(1)))
+    }
+}

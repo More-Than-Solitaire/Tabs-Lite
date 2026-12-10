@@ -171,12 +171,12 @@ struct CreateTabContentScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation { detailsExpanded = false }
         }
-        .onChange(of: state.fretPadOpen) {
-            if state.fretPadOpen { withAnimation { detailsExpanded = false } }
+        .onChange(of: state.editor.fretPadOpen) {
+            if state.editor.fretPadOpen { withAnimation { detailsExpanded = false } }
         }
         .task {
             // CI screenshots: open the fret pad on the first staff of tablature
-            if LaunchOptions.openFretPad, let staff = state.editor.sections.firstIndex(where: { $0.kind == .staff }) {
+            if LaunchOptions.openFretPad, let staff = state.editor.content.sections.firstIndex(where: { $0.kind == .staff }) {
                 viewModel.staffCellTapped(sectionIndex: staff, line: 0, column: 4)
             }
         }
@@ -202,7 +202,7 @@ struct CreateTabContentScreen: View {
             get: { showingPreview ? .preview : state.editorMode == .visual ? .visual : .markup },
             set: { pane in
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                if state.fretPadOpen { viewModel.closeFretPad() }
+                if state.editor.fretPadOpen { viewModel.closeFretPad() }
                 showingPreview = pane == .preview
                 if pane != .preview { viewModel.editorModeUpdated(mode: pane == .visual ? .visual : .markup) }
             }

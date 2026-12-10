@@ -1,8 +1,6 @@
 package com.gbros.tabslite.ui.tuner
 
-import android.Manifest
 import com.gbros.tabslite.utilities.AppLog
-import androidx.annotation.RequiresPermission
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.audio.AudioInput
@@ -188,7 +186,6 @@ class TunerViewModel(
     /**
      * Start listening to the microphone. Call when the screen is resumed and the permission is granted.
      */
-    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     fun startListening() {
         shouldListen = true
         if (listenJob?.isActive == true) return

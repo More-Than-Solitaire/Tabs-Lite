@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Date
+import kotlin.time.Instant
 
 /**
  * What the Tabs Lite Pro account screen shows
@@ -32,7 +32,7 @@ data class AccountUiState(
     /**
      * When the current Pro subscription period ends
      */
-    val plusExpiresAt: Date? = null,
+    val plusExpiresAt: Instant? = null,
 
     /**
      * Whether Pro was granted with no end date, so there's no expiry to show
