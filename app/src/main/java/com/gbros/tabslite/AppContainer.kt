@@ -20,6 +20,7 @@ import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.media.MediaSessionNowPlayingSource
+import com.gbros.tabslite.platform.FirestoreRemotePlaylistStore
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
@@ -84,7 +85,7 @@ class AppContainer(private val context: Context) {
 
     val account: AccountRepository by lazy { AccountRepository(context, dataAccess, appScope) }
 
-    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, appScope) }
+    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, FirestoreRemotePlaylistStore(), appScope) }
 
     val nowPlaying: NowPlayingRepository by lazy { NowPlayingRepository(settings, account, MediaSessionNowPlayingSource(context)) }
 

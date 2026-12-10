@@ -14,6 +14,7 @@ import com.gbros.tabslite.data.servertypes.ServerTimestampType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.servertypes.TabRequestTypeFields
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.BackendConnection.apiKey
@@ -237,7 +238,7 @@ object BackendConnection : TabsBackend {
 
         val newTabRef = db.collection("tabs").document()
         tab.id = newTabRef.id
-        newTabRef.set(tab).await()
+        newTabRef.set(TabRequestTypeFields.toFields(tab)).await()
         AppLog.v(TAG, "Created tab ${newTabRef.id}")
         return tab.toTab()
     }
@@ -379,7 +380,7 @@ object BackendConnection : TabsBackend {
 
         for (documentSnapshot in allChords) {
             try {
-                val chordDoc = documentSnapshot.toObject<TabRequestType.ChordInfo>()
+                val chordDoc = TabRequestTypeFields.chord(documentSnapshot.data.orEmpty())
                 resultMap[chordDoc.chord] = chordDoc.variations.map { variation -> variation.toChordVariation(chordDoc.chord, tuning) }
             } catch (ex: Exception) {
                 // Log the exception and continue to the next chord
@@ -468,7 +469,7 @@ object BackendConnection : TabsBackend {
             throw NotFoundException("Tabs (${tabIds.joinToString()}) not found in database")
         }
         try {
-            val requestResponse = tabDocs.mapNotNull { it.toObject<TabRequestType>() }
+            val requestResponse = tabDocs.mapNotNull { document -> document.data?.let(TabRequestTypeFields::tab) }
             AppLog.v(TAG, "Parsed response for tabs ${requestResponse.joinToString { tab -> "${tab.id} (${tab.song_name})" }}")
 
             return@withContext requestResponse.map { requestType -> requestType.toTab() }
@@ -502,7 +503,7 @@ object BackendConnection : TabsBackend {
 
             val tabs = querySnapshot.documents.mapNotNull { document ->
                 try {
-                    val tabRequest = document.toObject<TabRequestType>()
+                    val tabRequest = document.data?.let(TabRequestTypeFields::tab)
                     val tab = tabRequest?.toTab()
                     if (tab?.content?.isBlank() == false) {
                         tab
@@ -543,7 +544,7 @@ object BackendConnection : TabsBackend {
 
             val tabs = querySnapshot.documents.mapNotNull { document ->
                 try {
-                    val tabRequest = document.toObject<TabRequestType>()
+                    val tabRequest = document.data?.let(TabRequestTypeFields::tab)
                     val tab = tabRequest?.toTab()
                     if (tab?.content?.isBlank() == false) {
                         tab

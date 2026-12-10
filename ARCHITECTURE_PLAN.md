@@ -176,6 +176,35 @@ moves out into pure functions in the repository or model file, where it can be u
 
 `PlaylistSync` (pure planning logic) and its tests stay exactly as they are.
 
+### Platform services behind interfaces
+
+To prepare for an iOS port with Kotlin Multiplatform, the repositories in `data/` reach Firebase
+(Firestore, Auth, Functions), Credential Manager's Google sign-in and Play Billing only through
+plain-Kotlin interfaces, declared in `data/` next to the code that uses them. The Android
+implementations live together in `platform/`, so that one package is everything that moves to
+`androidMain` (and that iOS has to provide), while `data/` stays shareable:
+
+| Interface (`data/`) | Used by | Android implementation (`platform/`) |
+|---|---|---|
+| `sync/RemotePlaylistStore`: the account's `playlists` documents, `users/{uid}.favoritesPlaylistId`, shared playlists | `PlaylistSyncer`, `PlaylistSharing` | `FirestoreRemotePlaylistStore` |
+| `AccountAuth`: the signed in user, Google ID token and email link sign-in, sign-out | `AccountRepository` | `FirebaseAccountAuth` |
+| `GoogleSignIn`: the system's Google account picker, returning an ID token | `AccountRepository` | `CredentialManagerGoogleSignIn` |
+| `EntitlementSource`: `entitlements/{uid}` as plain values | `AccountRepository` | `FirestoreEntitlementSource` |
+| `AccountFunctions`: the `linkPlayPurchase` and `deleteAccount` callables | `AccountRepository` | `FirebaseAccountFunctions` |
+| `ProPurchases`: the Pro product and price, buying it, this device's purchase | `AccountRepository` | `PlayBillingPurchases` |
+
+Documents cross these interfaces as plain maps and data classes, with server times as epoch
+milliseconds. Flows that show system UI (the account picker, the purchase sheet) take a `UiHost`,
+an opaque handle the UI passes in and the Android side unwraps to its `Activity`
+(`ActivityUiHost`), so no interface mentions `Activity` or `Context`. `TabRequestType` is plain
+too: `TabRequestTypeFields` converts it to and from document fields where `BackendConnection`
+reads and writes Firestore. Tests implement every interface with fakes in `testing/`.
+
+On iOS these will be implemented either with GitLive's Kotlin Multiplatform Firebase SDK (in
+Kotlin) or in Swift against Firebase's iOS SDK and StoreKit, decided at the port; either way the
+shared code only sees these interfaces. `TabsBackend`/`BackendConnection` is already such a seam
+for tab content and is left as it is.
+
 ### Packages: by feature, VM next to its screen
 
 ```

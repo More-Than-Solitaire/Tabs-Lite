@@ -27,6 +27,8 @@ import com.gbros.tabslite.ui.account.AccountUiState
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistUiState
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
+import com.gbros.tabslite.ui.playlist.SharedPlaylistUiState
+import com.gbros.tabslite.ui.playlist.SharedPlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
 import com.gbros.tabslite.ui.search.SearchUiState
 import com.gbros.tabslite.ui.search.SearchViewModel
@@ -192,6 +194,16 @@ class TestPlaylistScreen internal constructor(
      * Delete the playlist with the trash button, confirming the dialog
      */
     fun delete() = viewModel.playlistDeleted()
+
+    /**
+     * Share the playlist with a link, from the share button
+     */
+    fun share() = viewModel.share { }
+
+    /**
+     * Stop sharing the playlist, so its link stops working
+     */
+    fun stopSharing() = viewModel.stopSharing()
 
     /**
      * Pick the song at [index] (a long press on the first, then taps), or unpick it if it's picked
@@ -570,4 +582,26 @@ class TestTabScreen internal constructor(
         viewModel.onAddPlaylistDialogPlaylistSelected(playlist)
         viewModel.onAddToPlaylist()
     }
+}
+
+/**
+ * A playlist someone shared, opened from its link
+ */
+class TestSharedPlaylistScreen internal constructor(
+    private val viewModel: SharedPlaylistViewModel,
+) : OpenScreen() {
+
+    /**
+     * What the screen shows
+     */
+    val state: StateFlow<SharedPlaylistUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    /**
+     * Tap Save a copy
+     *
+     * @param onSaved Called with the new playlist's ID, where the app navigates to it
+     */
+    fun saveCopy(onSaved: (playlistId: Int) -> Unit = { }) = viewModel.saveCopy(onSaved)
 }

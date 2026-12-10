@@ -27,6 +27,7 @@ import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.home.StorageStatus
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
+import com.gbros.tabslite.ui.playlist.SharedPlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
@@ -74,6 +75,11 @@ class TestApp : TestRule {
      * The internet, as far as the app can tell
      */
     val backend = FakeTabsBackend()
+
+    /**
+     * The synced and shared playlists on the server, as far as the app can tell
+     */
+    val remotePlaylists = FakeRemotePlaylistStore()
 
     /**
      * Another app playing music on the device
@@ -145,6 +151,7 @@ class TestApp : TestRule {
      */
     fun signIn(uid: String?) {
         backend.signedInUid = uid
+        remotePlaylists.signedInUid = uid
         account.signInForTesting(uid)
         settle()
     }
@@ -154,6 +161,7 @@ class TestApp : TestRule {
      */
     fun signInWithPro(uid: String) {
         backend.signedInUid = uid
+        remotePlaylists.signedInUid = uid
         account.signInForTesting(uid)
         account.setPlusForTesting(true)
         settle()
@@ -289,6 +297,14 @@ class TestApp : TestRule {
     fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
         val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account))
         return TestPlaylistScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Open the playlist shared as [shareId], as from its link
+     */
+    fun newSharedPlaylist(shareId: String): TestSharedPlaylistScreen {
+        val viewModel = keep(SharedPlaylistViewModel(shareId = shareId, playlists = playlists))
+        return TestSharedPlaylistScreen(viewModel).also(::open)
     }
 
     /**
@@ -446,7 +462,8 @@ class TestApp : TestRule {
         tabs = TabRepository(dataAccess, backend)
         // never started, so nobody is signed in and Firebase isn't touched
         account = AccountRepository(context, dataAccess, TestScope(dispatcher))
-        playlists = PlaylistRepository(database, backend, account, TestScope(dispatcher))
+        playlists = PlaylistRepository(database, backend, account, remotePlaylists, TestScope(dispatcher))
+        playlists.startAccountWork()
         nowPlaying = NowPlayingRepository(SettingsRepository(dataAccess), account, musicApp)
         tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })
 

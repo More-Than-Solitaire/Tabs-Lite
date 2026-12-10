@@ -10,6 +10,7 @@ import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
 import com.gbros.tabslite.data.sync.PlaylistSharing
 import com.gbros.tabslite.data.sync.PlaylistSyncer
+import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.data.tab.TabWithTranspose
 import com.gbros.tabslite.utilities.ErrorReports
@@ -56,13 +57,17 @@ class PlaylistRepository(
     private val backend: TabsBackend,
     account: AccountRepository,
     /**
+     * Where synced and shared playlists are kept on the server
+     */
+    remotePlaylists: RemotePlaylistStore,
+    /**
      * Where background work (sync, downloads, repairs) runs
      */
     private val scope: CoroutineScope,
 ) {
     private val dataAccess = database.dataAccess()
-    private val sharing = PlaylistSharing(dataAccess, account, scope)
-    private val syncer = PlaylistSyncer(dataAccess, account, scope)
+    private val sharing = PlaylistSharing(dataAccess, account, remotePlaylists, scope)
+    private val syncer = PlaylistSyncer(dataAccess, account, remotePlaylists, scope)
 
     //#region background work
 
@@ -75,10 +80,18 @@ class PlaylistRepository(
      * since the playlists are then an in-memory copy whose changes are lost.
      */
     fun start(sync: Boolean = true) {
-        if (sync) syncer.start()
-        sharing.start()
+        startAccountWork(sync)
         scope.launch { refreshTopTabs() }
         downloadMissingTabsInBackground()
+    }
+
+    /**
+     * The part of [start] that follows the signed in account: syncing with it (if [sync]) and
+     * watching which playlists it shares. Safe to call more than once.
+     */
+    fun startAccountWork(sync: Boolean = true) {
+        if (sync) syncer.start()
+        sharing.start()
     }
 
     /**
