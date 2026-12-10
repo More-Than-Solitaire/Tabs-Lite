@@ -35,8 +35,7 @@ struct TabHeader: View {
                     Text(tab.versionDescription)
                         .font(.callout)
                         .lineLimit(descriptionExpanded ? nil : 3)
-                    if tab.versionDescription.count > 160 || tab.versionDescription.contains("
-") {
+                    if tab.versionDescription.count > 160 || tab.versionDescription.contains("\n") {
                         Button(descriptionExpanded ? L.s("action_collapse_tab_description") : L.s("action_expand_tab_description")) {
                             withAnimation { descriptionExpanded.toggle() }
                         }

@@ -51,14 +51,14 @@ jobs:
 
       - name: Build
         run: |
-          set -o pipefail
+          # the full log is long; on failure, print the errors and the end of the log
           xcodebuild build-for-testing \
             -project TabsLite.xcodeproj -scheme TabsLite \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            | grep -E "error:|warning: .*TabsLite/|\*\* BUILD" || true
-          test -d build/Build/Products/Debug-iphonesimulator/TabsLite.app
+            > build.log 2>&1 || { grep -E "error:" build.log | sort -u; tail -n 30 build.log; exit 1; }
+          grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build.log | sort -u || true
 
       - name: Test
         run: |
