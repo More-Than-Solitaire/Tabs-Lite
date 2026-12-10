@@ -17,6 +17,12 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_EMIT_LOC_STRINGS: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+packages:
+  # Firestore and Functions for the shared Kotlin code's bridges (ios/TabsLite/Platform/FirebaseBridges.swift)
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: "12.0.0"
+
 targets:
   # The Swift stand-in for the Kotlin `:shared` module: UI state types, ViewModel protocols and fakes with
   # sample data. See INTEGRATION.md for how it's replaced.
@@ -39,6 +45,18 @@ targets:
       - path: TabsLite
     dependencies:
       - target: SharedStubs
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseFunctions
+    # The shared Kotlin code (:shared) as the static Shared.framework, built by Gradle for this build's
+    # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 21.
+    preBuildScripts:
+      - name: Build the shared Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode --console=plain
     info:
       path: TabsLite/Info.plist
       properties:
@@ -68,6 +86,12 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSMicrophoneUsageDescription: Tabs Lite listens to your instrument to tune it and to follow the chords you play.
         ITSAppUsesNonExemptEncryption: false
+        # Firebase without GoogleService-Info.plist (see FirebaseSetup and the TABSLITE_FIREBASE_* settings)
+        TabsLiteFirebaseProjectID: $(TABSLITE_FIREBASE_PROJECT_ID)
+        TabsLiteFirebaseAppID: $(TABSLITE_FIREBASE_APP_ID)
+        TabsLiteFirebaseAPIKey: $(TABSLITE_FIREBASE_API_KEY)
+        TabsLiteFirebaseSenderID: $(TABSLITE_FIREBASE_SENDER_ID)
+        TabsLiteFirebaseEmulatorHost: $(TABSLITE_FIREBASE_EMULATOR_HOST)
         CFBundleURLTypes:
           - CFBundleURLName: com.gbros.tabslite
             CFBundleURLSchemes:
@@ -86,6 +110,19 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
+        FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: $(inherited) -framework Shared
+        # the Gradle build writes outside the sandbox
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        # Firebase for builds without GoogleService-Info.plist: production Firestore (reads that its rules
+        # allow anyone), with the public web API key, which can't sign in from the app. Release builds add
+        # the plist instead (ios/RELEASING.md). Set TABSLITE_FIREBASE_EMULATOR_HOST (e.g. localhost) to use
+        # the local emulators with TABSLITE_FIREBASE_PROJECT_ID demo-tabslite.
+        TABSLITE_FIREBASE_PROJECT_ID: tabslite
+        TABSLITE_FIREBASE_APP_ID: "1:442430777802:ios:0000000000000000"
+        TABSLITE_FIREBASE_API_KEY: AIzaSyCw6H08KQQ-kYaydQlVNR9SzOgDOMXWHkA
+        TABSLITE_FIREBASE_SENDER_ID: "442430777802"
+        TABSLITE_FIREBASE_EMULATOR_HOST: ""
 
   TabsLiteTests:
     type: bundle.unit-test
@@ -100,13 +137,29 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite.tests
         GENERATE_INFOPLIST_FILE: YES
 
+  # The main flows, on the fakes (-fakes)
+  TabsLiteUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: TabsLiteUITests
+    dependencies:
+      - target: TabsLite
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: TabsLite
+
 schemes:
   TabsLite:
     build:
       targets:
         TabsLite: all
         TabsLiteTests: [test]
+        TabsLiteUITests: [test]
     test:
       targets:
         - TabsLiteTests
+        - TabsLiteUITests
       gatherCoverageData: false

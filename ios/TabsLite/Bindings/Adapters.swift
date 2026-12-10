@@ -1,0 +1,235 @@
+// One adapter per Kotlin ViewModel (INTEGRATION.md, section 3): each owns the Kotlin ViewModel, collects its
+// `StateFlow` on the main actor into the Swift UI state the screens use, and forwards the screens' events.
+// The Kotlin ViewModel is cleared (its `viewModelScope` ends) when the adapter goes away, as Android does when
+// a screen closes.
+import Foundation
+import Observation
+import Shared
+import SharedStubs
+
+/// Collects a Kotlin `StateFlow` on the main actor for as long as it's kept
+final class StateCollector {
+    private var task: Task<Void, Never>?
+
+    init<T>(_ flow: SkieSwiftStateFlow<T>, _ onValue: @escaping @MainActor (T) -> Void) {
+        task = Task { @MainActor in
+            for await value in flow {
+                onValue(value)
+            }
+        }
+    }
+
+    deinit { task?.cancel() }
+}
+
+// MARK: - Search bar
+
+@Observable
+final class TabSearchBarAdapter: TabSearchBarViewModeling {
+    private let kotlin: Shared.TabSearchBarViewModel
+    private(set) var query: String
+    private(set) var suggestions: SharedStubs.SearchSuggestionsUiState
+    @ObservationIgnored private var collector: StateCollector?
+
+    init(_ kotlin: Shared.TabSearchBarViewModel) {
+        self.kotlin = kotlin
+        query = kotlin.query
+        suggestions = SharedStubs.SearchSuggestionsUiState(kotlin.suggestions.value)
+        collector = StateCollector(kotlin.suggestions) { [weak self] value in
+            self?.suggestions = SharedStubs.SearchSuggestionsUiState(value)
+        }
+    }
+
+    func onQueryChange(newQuery: String) {
+        query = newQuery
+        kotlin.onQueryChange(newQuery: newQuery)
+    }
+}
+
+// MARK: - Home
+
+@Observable
+final class HomeAdapter: HomeViewModeling {
+    private let kotlin: Shared.HomeViewModel
+    private let lifetime: ViewModelLifetime
+    private(set) var state: SharedStubs.HomeUiState
+    let tabSearchBarViewModel: any TabSearchBarViewModeling
+    @ObservationIgnored private var collector: StateCollector?
+
+    init(_ kotlin: Shared.HomeViewModel) {
+        self.kotlin = kotlin
+        lifetime = ViewModelLifetime(viewModel: kotlin)
+        state = SharedStubs.HomeUiState(kotlin.state.value)
+        tabSearchBarViewModel = TabSearchBarAdapter(kotlin.tabSearchBarViewModel)
+        collector = StateCollector(kotlin.state) { [weak self] value in
+            self?.state = SharedStubs.HomeUiState(value)
+        }
+    }
+
+    deinit { lifetime.clear() }
+
+    func onStorageFullTryAgain() { kotlin.onStorageFullTryAgain() }
+    func setAppTheme(theme: SharedStubs.ThemeSelection) { kotlin.setAppTheme(theme: theme.sameCase(in: Shared.ThemeSelection.self)) }
+    func setTextStyle(style: SharedStubs.FontStyle) { kotlin.setTextStyle(style: style.sameCase(in: Shared.FontStyle.self)) }
+    func setAutoscrollMode(mode: SharedStubs.AutoscrollMode) { kotlin.setAutoscrollMode(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
+    func sortFavorites(sortBy: SharedStubs.SortBy) { kotlin.sortFavorites(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
+    func sortPopular(sortBy: SharedStubs.SortBy) { kotlin.sortPopular(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
+    func sortPlaylists(sortBy: SharedStubs.PlaylistsSortBy) { kotlin.sortPlaylists(sortBy: sortBy.sameCase(in: Shared.PlaylistsSortBy.self)) }
+    func createPlaylist(title: String, description: String) { kotlin.createPlaylist(title: title, description: description) }
+    func toggleSongSelected(entryId: Int) { kotlin.toggleSongSelected(entryId: Int32(entryId)) }
+    func clearSongSelection() { kotlin.clearSongSelection() }
+    func chooseSelectionTargetPlaylist(playlist: SharedStubs.Playlist) { kotlin.chooseSelectionTargetPlaylist(playlist: playlist.kotlin) }
+    func createSelectionTargetPlaylist(title: String, description: String) { kotlin.createSelectionTargetPlaylist(title: title, description: description) }
+    func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
+    func exportPlaylists(destinationFile: URL) { kotlin.exportPlaylists(destinationFile: destinationFile.absoluteString) }
+    func importPlaylists(sourceFile: URL) { kotlin.importPlaylists(sourceFile: sourceFile.absoluteString) }
+    func sendFeedback(message: String, email: String?) { kotlin.sendFeedback(message: message, email: email, screenshot: nil) }
+    func onUserMessageShown() { kotlin.onUserMessageShown() }
+}
+
+// MARK: - Search
+
+@Observable
+final class SearchAdapter: SearchViewModeling {
+    private let kotlin: Shared.SearchViewModel
+    private let lifetime: ViewModelLifetime
+    private(set) var state: SharedStubs.SearchUiState
+    let tabSearchBarViewModel: any TabSearchBarViewModeling
+    @ObservationIgnored private var collector: StateCollector?
+
+    init(_ kotlin: Shared.SearchViewModel) {
+        self.kotlin = kotlin
+        lifetime = ViewModelLifetime(viewModel: kotlin)
+        state = SharedStubs.SearchUiState(kotlin.state.value)
+        tabSearchBarViewModel = TabSearchBarAdapter(kotlin.tabSearchBarViewModel)
+        collector = StateCollector(kotlin.state) { [weak self] value in
+            self?.state = SharedStubs.SearchUiState(value)
+        }
+    }
+
+    deinit { lifetime.clear() }
+
+    func onMoreSearchResultsNeeded() { kotlin.onMoreSearchResultsNeeded() }
+    func onTypeToggled(type: SharedStubs.TabType) { kotlin.onTypeToggled(type: type.sameCase(in: Shared.TabType.self)) }
+}
+
+@Observable
+final class SongVersionAdapter: SongVersionViewModeling {
+    private let kotlin: Shared.SongVersionViewModel
+    private let lifetime: ViewModelLifetime
+    private(set) var state: SharedStubs.SongVersionUiState
+    let tabSearchBarViewModel: any TabSearchBarViewModeling
+    @ObservationIgnored private var collector: StateCollector?
+
+    init(_ kotlin: Shared.SongVersionViewModel) {
+        self.kotlin = kotlin
+        lifetime = ViewModelLifetime(viewModel: kotlin)
+        state = SharedStubs.SongVersionUiState(kotlin.state.value)
+        tabSearchBarViewModel = TabSearchBarAdapter(kotlin.tabSearchBarViewModel)
+        collector = StateCollector(kotlin.state) { [weak self] value in
+            self?.state = SharedStubs.SongVersionUiState(value)
+        }
+    }
+
+    deinit { lifetime.clear() }
+
+    func onTypeSelected(type: SharedStubs.TabType) { kotlin.onTypeSelected(type: type.sameCase(in: Shared.TabType.self)) }
+}
+
+// MARK: - Tab
+
+@Observable
+final class TabAdapter: TabViewModeling {
+    private let kotlin: Shared.TabViewModel
+    private let lifetime: ViewModelLifetime
+    private(set) var state: SharedStubs.TabUiState
+    @ObservationIgnored private var collector: StateCollector?
+
+    init(_ kotlin: Shared.TabViewModel) {
+        self.kotlin = kotlin
+        lifetime = ViewModelLifetime(viewModel: kotlin)
+        state = SharedStubs.TabUiState(kotlin.state.value)
+        collector = StateCollector(kotlin.state) { [weak self] value in
+            self?.state = SharedStubs.TabUiState(value)
+        }
+    }
+
+    deinit { lifetime.clear() }
+
+    func onExport(format: SharedStubs.TabFileFormat, exportFile: URL) {
+        kotlin.onExport(format: format.sameCase(in: Shared.TabFileFormat.self), exportFile: exportFile.absoluteString)
+    }
+    func sendFeedback(message: String, email: String?) { kotlin.sendFeedback(message: message, email: email, screenshot: nil) }
+    func onUserMessageShown() { kotlin.onUserMessageShown() }
+    func onTransposeResetClick() { kotlin.onTransposeResetClick() }
+    func onTransposeUpClick() { kotlin.onTransposeUpClick() }
+    func onTransposeDownClick() { kotlin.onTransposeDownClick() }
+    func onReload() { kotlin.onReload() }
+    func onChordClick(chord: String) { kotlin.onChordClick(chord: chord) }
+    func onChordDetailsDismiss() { kotlin.onChordDetailsDismiss() }
+    func onAutoscrollSliderValueChange(newValue: Double) { kotlin.onAutoscrollSliderValueChange(newValue: Float(newValue)) }
+    func onAutoscrollSliderValueChangeFinished() { kotlin.onAutoscrollSliderValueChangeFinished() }
+    func onAutoscrollButtonClick() { kotlin.onAutoscrollButtonClick() }
+    func onScreenHidden() { kotlin.onScreenHidden() }
+    func onAutoscrollModeChange(mode: SharedStubs.AutoscrollMode) { kotlin.onAutoscrollModeChange(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
+    func onMicrophonePermissionResult(granted: Bool) { kotlin.onMicrophonePermissionResult(granted: granted) }
+    func onFollowPositionSet(eventIndex: Int) { kotlin.onFollowPositionSet(eventIndex: Int32(eventIndex)) }
+    func onFavoriteButtonClick() { kotlin.onFavoriteButtonClick() }
+    func onRate(stars: Int) { kotlin.onRate(stars: Int32(stars)) }
+    func onSaveNote(text: String) { kotlin.onSaveNote(text: text) }
+    func onAddPlaylistDialogPlaylistSelected(selection: SharedStubs.Playlist) { kotlin.onAddPlaylistDialogPlaylistSelected(selection: selection.kotlin) }
+    func onAddToPlaylist() { kotlin.onAddToPlaylist() }
+    func onCreatePlaylist(title: String, description: String) { kotlin.onCreatePlaylist(title: title, description: description) }
+    func onZoom(zoomFactor: Double) { kotlin.onZoom(zoomFactor: Float(zoomFactor)) }
+    func onZoomFinished() { kotlin.onZoomFinished() }
+    func onInstrumentSelected(instrument: SharedStubs.Instrument) { kotlin.onInstrumentSelected(instrument: instrument.sameCase(in: Shared.Instrument.self)) }
+    func onTuningSelected(tuning: SharedStubs.ChordTuning) { kotlin.onTuningSelected(tuning: tuning.kotlin) }
+    func onUseFlatsToggled(useFlats: Bool, from: SharedStubs.UseFlatsToggleLocation) { kotlin.onUseFlatsToggled(useFlats: useFlats, from: from.kotlin) }
+    func onChordNotationChange(notation: SharedStubs.ChordNotation) { kotlin.onChordNotationChange(notation: notation.sameCase(in: Shared.ChordNotation.self)) }
+    func onChordsPinnedToggled(pinChords: Bool) { kotlin.onChordsPinnedToggled(pinChords: pinChords) }
+    func onSimplifyLevelChange(level: Int) { kotlin.onSimplifyLevelChange(level: Int32(level)) }
+    func onSimplifyCustomizeToggled(customize: Bool) { kotlin.onSimplifyCustomizeToggled(customize: customize) }
+    func onSimplifyQualityToggled(quality: SharedStubs.ChordQuality, keep: Bool) { kotlin.onSimplifyQualityToggled(quality: quality.sameCase(in: Shared.ChordQuality.self), keep: keep) }
+    func onSimplifyKeepBassToggled(keep: Bool) { kotlin.onSimplifyKeepBassToggled(keep: keep) }
+    func onSimplifyKeepRepeatsToggled(keep: Bool) { kotlin.onSimplifyKeepRepeatsToggled(keep: keep) }
+}
+
+// MARK: - Playlists
+
+@Observable
+final class PlaylistAdapter: PlaylistViewModeling {
+    private let kotlin: Shared.PlaylistViewModel
+    private let lifetime: ViewModelLifetime
+    private(set) var state: SharedStubs.PlaylistUiState
+    @ObservationIgnored private var collector: StateCollector?
+
+    init(_ kotlin: Shared.PlaylistViewModel) {
+        self.kotlin = kotlin
+        lifetime = ViewModelLifetime(viewModel: kotlin)
+        state = SharedStubs.PlaylistUiState(kotlin.state.value)
+        collector = StateCollector(kotlin.state) { [weak self] value in
+            self?.state = SharedStubs.PlaylistUiState(value)
+        }
+    }
+
+    deinit { lifetime.clear() }
+
+    func share(onShared: @escaping (String) -> Void) {
+        kotlin.share { link in
+            DispatchQueue.main.async { onShared(link) }
+        }
+    }
+    func stopSharing() { kotlin.stopSharing() }
+    func dismissShareError() { kotlin.dismissShareError() }
+    func reorderPlaylistEntry(fromIndex: Int, toIndex: Int) { kotlin.reorderPlaylistEntry(fromIndex: Int32(fromIndex), toIndex: Int32(toIndex)) }
+    func entryRemoved(entry: SharedStubs.PlaylistEntry) { kotlin.entryRemoved(entry: entry.kotlin) }
+    func playlistDeleted() { kotlin.playlistDeleted() }
+    func descriptionChanged(newDescription: String) { kotlin.descriptionChanged(newDescription: newDescription) }
+    func titleChanged(newTitle: String) { kotlin.titleChanged(newTitle: newTitle) }
+    func toggleSongSelected(entryId: Int) { kotlin.toggleSongSelected(entryId: Int32(entryId)) }
+    func clearSongSelection() { kotlin.clearSongSelection() }
+    func chooseSelectionTargetPlaylist(playlist: SharedStubs.Playlist) { kotlin.chooseSelectionTargetPlaylist(playlist: playlist.kotlin) }
+    func createSelectionTargetPlaylist(title: String, description: String) { kotlin.createSelectionTargetPlaylist(title: title, description: description) }
+    func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
+    func onUserMessageShown() { kotlin.onUserMessageShown() }
+}

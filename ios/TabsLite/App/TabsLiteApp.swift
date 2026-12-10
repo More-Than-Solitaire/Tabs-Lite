@@ -3,9 +3,11 @@ import SwiftUI
 
 @main
 struct TabsLiteApp: App {
-    /// The ViewModels' source: fakes over sample data until `:shared` exists (see INTEGRATION.md)
-    @State private var factory: any ViewModelFactory = FakeViewModelFactory(services: FakeViewModelFactory.fakeServices(pdf: UIKitTabPdfRenderer()))
+    /// The ViewModels' source: the shared Kotlin code, or fakes over sample data with `-fakes` (see
+    /// `ViewModelSource`)
+    @State private var factory: any ViewModelFactory = ViewModelSource.makeFactory()
     @State private var router = Router(launchArguments: ProcessInfo.processInfo.arguments)
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         // the fakes start with a free account; screenshots of the Pro states launch with `-pro`
@@ -20,6 +22,9 @@ struct TabsLiteApp: App {
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     if let url = activity.webpageURL { router.open(url) }
                 }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, !ViewModelSource.useFakes { SharedApp.shared.onForeground() }
         }
     }
 }

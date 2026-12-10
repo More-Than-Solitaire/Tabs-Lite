@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Install the app on a booted simulator and screenshot the main screens in light and dark mode.
+# Install the app on a booted simulator and screenshot the main screens in light and dark mode: first the
+# screens bound to the shared Kotlin code on the real backends (Ultimate Guitar and Firestore), then every
+# screen on the fake ViewModels and sample data (-fakes).
 #   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder>
 set -euo pipefail
 DEVICE="$1"
@@ -17,37 +19,44 @@ shoot() {
   local name="$1"; shift
   xcrun simctl terminate "$DEVICE" "$BUNDLE" >/dev/null 2>&1 || true
   xcrun simctl launch "$DEVICE" "$BUNDLE" "$@" >/dev/null
-  sleep 5
+  sleep "${WAIT:-5}"
   xcrun simctl io "$DEVICE" screenshot "$OUT/$APPEARANCE-$name.png" >/dev/null
   echo "$APPEARANCE-$name.png"
 }
 
 for APPEARANCE in light dark; do
   xcrun simctl ui "$DEVICE" appearance "$APPEARANCE"
-  shoot 01-favorites -tab favorites
-  shoot 02-popular -tab popular
-  shoot 03-playlists -tab playlists
-  shoot 04-tab -route tabslite://tab/sample-amazing-grace
-  shoot 05-chord-sheet -route tabslite://tab/sample-amazing-grace -openChord G
-  shoot 05b-chord-sheet-up-the-neck -route tabslite://tab/sample-amazing-grace -openChord Bm
-  shoot 06-tablature -route tabslite://tab/sample-greensleeves
-  shoot 07-playlist -tab playlists -route tabslite://myplaylist/1
-  shoot 08-shared-playlist -tab playlists -route tabslite://playlist/folk-night
-  shoot 09-search -route tabslite://search/amazing%20grace
-  shoot 10-song-versions -route tabslite://song/song-amazing-grace
-  shoot 11-tuner -tab tuner
-  shoot 12-tuning-picker -tab tuner -route tabslite://tunings/guitar
-  shoot 13-settings -tab settings
-  shoot 14-advanced-settings -tab settings -route tabslite://settings/advanced
-  shoot 15-account -route tabslite://account
-  shoot 16-visual-editor -route tabslite://create/song-amazing-grace/sample-amazing-grace
-  shoot 17-fret-pad -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
-  shoot 18-simplify -route tabslite://tab/sample-amazing-grace -openSheet simplify
-  shoot 19-tuner-settings -tab tuner -openSheet tunerSettings
+  # real data: give the network time to answer
+  WAIT=12 shoot live-01-popular -tab popular
+  WAIT=12 shoot live-02-search -route tabslite://search/wonderwall
+  WAIT=12 shoot live-03-song-versions -route tabslite://song/7567-19556
+  WAIT=12 shoot live-04-tab -route tabslite://tab/7567-1052518
+  WAIT=8 shoot live-05-playlists -tab playlists
+  # sample data
+  shoot 01-favorites -fakes -tab favorites
+  shoot 02-popular -fakes -tab popular
+  shoot 03-playlists -fakes -tab playlists
+  shoot 04-tab -fakes -route tabslite://tab/sample-amazing-grace
+  shoot 05-chord-sheet -fakes -route tabslite://tab/sample-amazing-grace -openChord G
+  shoot 05b-chord-sheet-up-the-neck -fakes -route tabslite://tab/sample-amazing-grace -openChord Bm
+  shoot 06-tablature -fakes -route tabslite://tab/sample-greensleeves
+  shoot 07-playlist -fakes -tab playlists -route tabslite://myplaylist/1
+  shoot 08-shared-playlist -fakes -tab playlists -route tabslite://playlist/folk-night
+  shoot 09-search -fakes -route tabslite://search/amazing%20grace
+  shoot 10-song-versions -fakes -route tabslite://song/song-amazing-grace
+  shoot 11-tuner -fakes -tab tuner
+  shoot 12-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
+  shoot 13-settings -fakes -tab settings
+  shoot 14-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
+  shoot 15-account -fakes -route tabslite://account
+  shoot 16-visual-editor -fakes -route tabslite://create/song-amazing-grace/sample-amazing-grace
+  shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
+  shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
+  shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
   # the Tabs Lite Pro gates with a Pro account (the shots above have a free one)
-  shoot 12-tuning-picker-pro -pro -tab tuner -route tabslite://tunings/guitar
-  shoot 14-advanced-settings-pro -pro -tab settings -route tabslite://settings/advanced
-  shoot 15-account-pro -pro -route tabslite://account
-  shoot 18-simplify-pro -pro -route tabslite://tab/sample-amazing-grace -openSheet simplify
-  shoot 19-tuner-settings-pro -pro -tab tuner -openSheet tunerSettings
+  shoot 12-tuning-picker-pro -fakes -pro -tab tuner -route tabslite://tunings/guitar
+  shoot 14-advanced-settings-pro -fakes -pro -tab settings -route tabslite://settings/advanced
+  shoot 15-account-pro -fakes -pro -route tabslite://account
+  shoot 18-simplify-pro -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet simplify
+  shoot 19-tuner-settings-pro -fakes -pro -tab tuner -openSheet tunerSettings
 done

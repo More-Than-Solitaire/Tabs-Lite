@@ -1,0 +1,386 @@
+// Converts the Kotlin types from `Shared` to the Swift mirrors the screens use (`SharedStubs`), and back for
+// the values screens pass to the ViewModels. Most names exist in both modules, so every type here is
+// qualified with its module. See INTEGRATION.md, section 3.
+import Foundation
+import Shared
+import SharedStubs
+
+// MARK: - Enums
+
+extension CaseIterable where Self: Equatable, AllCases == [Self] {
+    /// The case at the same position in `Other`, an enum with the same cases in the same order: a Kotlin enum
+    /// (as SKIE exports it) and its Swift mirror
+    func sameCase<Other: CaseIterable>(in _: Other.Type) -> Other where Other.AllCases == [Other] {
+        let index = Self.allCases.firstIndex(of: self)!
+        assert(Self.allCases.count == Other.allCases.count, "\(Self.self) and \(Other.self) have different cases")
+        return Other.allCases[index]
+    }
+}
+
+extension SharedStubs.MessageKey {
+    init(_ message: Shared.Message) {
+        self = SharedStubs.MessageKey(rawValue: message.key) ?? .messageTabLoadUnexpectedError
+    }
+}
+
+extension SharedStubs.UseFlatsToggleLocation {
+    var kotlin: Shared.UseFlatsToggleLocation {
+        switch self {
+        case .chordSheet: .chordSheet
+        case .menu: .menu
+        }
+    }
+}
+
+// MARK: - Loading and messages
+
+extension SharedStubs.LoadingState {
+    init(_ state: Shared.LoadingState) {
+        switch onEnum(of: state) {
+        case .notStarted: self = .notStarted
+        case .loading: self = .loading
+        case .success: self = .success
+        case .error(let error): self = .error(message: SharedStubs.MessageKey(error.message), errorDetails: error.errorDetails)
+        }
+    }
+}
+
+extension SharedStubs.UserMessage {
+    init(_ message: Shared.UserMessage) {
+        // the Kotlin ID is unique for the life of the process, so the same message keeps the same Swift ID
+        let id = withUnsafeBytes(of: message.id.bigEndian) { bytes in
+            UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]))
+        }
+        self.init(SharedStubs.MessageKey(message.message), formatArgs: message.formatArgs, isError: message.isError, id: id)
+    }
+}
+
+// MARK: - Tabs
+
+extension SharedStubs.Tab {
+    init(_ tab: Shared.Tab) {
+        self.init(
+            tabId: tab.tabId, songId: tab.songId, songName: tab.songName, artistName: tab.artistName, artistId: tab.artistId,
+            type: tab.type, version: Int(tab.version), votes: Int(tab.votes), rating: tab.rating, date: tab.date, status: tab.status,
+            tonalityName: tab.tonalityName, versionDescription: tab.versionDescription, versionsCount: Int(tab.versionsCount),
+            difficulty: tab.difficulty, tuning: tab.tuning, capo: Int(tab.capo), contributorUserId: tab.contributorUserId,
+            contributorUserName: tab.contributorUserName, content: tab.content
+        )
+        songGenre = tab.songGenre
+        part = tab.part
+        tabAccessType = tab.tabAccessType
+        isVerified = tab.isVerified
+        isTabMl = tab.isTabMl
+        recommended = tab.recommended.compactMap { $0 as? String }
+    }
+}
+
+extension SharedStubs.SongSearchResult {
+    init(_ result: Shared.SongSearchResult) {
+        self.init(song: SharedStubs.Tab(result.song), typeCounts: typeCountsFrom(result.typeCounts))
+    }
+}
+
+/// A Kotlin `Map<TabType, Int>`
+func typeCountsFrom(_ counts: [Shared.TabType: KotlinInt]) -> [SharedStubs.TabType: Int] {
+    Dictionary(uniqueKeysWithValues: counts.map { ($0.key.sameCase(in: SharedStubs.TabType.self), Int($0.value.intValue)) })
+}
+
+extension SharedStubs.TabContentBlock {
+    init(_ block: Shared.TabContentBlock) {
+        let chords = block.content.chords.map { span in
+            SharedStubs.TabSpan(start: Int(span.start), end: Int(span.end), kind: .chord(name: span.chord, inline: span.inline))
+        }
+        let links = block.content.links.map { span in
+            SharedStubs.TabSpan(start: Int(span.start), end: Int(span.end), kind: .link(url: span.url))
+        }
+        self.init(
+            text: block.content.text,
+            spans: (chords + links).sorted { $0.start < $1.start },
+            tab: block.tab,
+            monospace: block.monospace,
+            spaceBefore: block.spaceBefore
+        )
+    }
+}
+
+// MARK: - Playlists
+
+extension SharedStubs.Playlist {
+    init(_ playlist: Shared.Playlist) {
+        self.init(
+            playlistId: Int(playlist.playlistId), userCreated: playlist.userCreated, title: playlist.title,
+            dateCreated: playlist.dateCreated, dateModified: playlist.dateModified, description: playlist.description_,
+            syncId: playlist.syncId
+        )
+    }
+
+    var kotlin: Shared.Playlist {
+        Shared.Playlist(
+            playlistId: Int32(playlistId), userCreated: userCreated, title: title, dateCreated: dateCreated,
+            dateModified: dateModified, description: description, syncId: syncId
+        )
+    }
+}
+
+extension SharedStubs.PlaylistEntry {
+    init(_ entry: Shared.PlaylistEntry) {
+        self.init(
+            entryId: Int(entry.entryId), playlistId: Int(entry.playlistId), tabId: entry.tabId,
+            nextEntryId: entry.nextEntryId.map { Int($0.intValue) }, prevEntryId: entry.prevEntryId.map { Int($0.intValue) },
+            dateAdded: entry.dateAdded, transpose: Int(entry.transpose)
+        )
+    }
+
+    var kotlin: Shared.PlaylistEntry {
+        Shared.PlaylistEntry(
+            entryId: Int32(entryId), playlistId: Int32(playlistId), tabId: tabId,
+            nextEntryId: nextEntryId.map { KotlinInt(int: Int32($0)) }, prevEntryId: prevEntryId.map { KotlinInt(int: Int32($0)) },
+            dateAdded: dateAdded, transpose: Int32(transpose)
+        )
+    }
+}
+
+extension SharedStubs.PlaylistTab {
+    init(_ playlistTab: Shared.PlaylistTab) {
+        self.init(tab: SharedStubs.Tab(playlistTab.tab), entry: SharedStubs.PlaylistEntry(playlistTab.entry))
+    }
+}
+
+extension SharedStubs.TabSuggestion {
+    init(_ suggestion: Shared.TabSuggestion) {
+        self.init(
+            tab: SharedStubs.Tab(suggestion.tab),
+            entryId: suggestion.entryId.map { Int($0.intValue) },
+            playlistId: suggestion.playlistId.map { Int($0.intValue) }
+        )
+    }
+}
+
+// MARK: - Chords
+
+extension SharedStubs.ChordVariation {
+    init(_ variation: Shared.ChordVariation) {
+        self.init(
+            varId: variation.varId,
+            chordId: variation.chordId,
+            noteChordMarkers: variation.noteChordMarkers.compactMap { $0 as? Shared.ChordMarkerNote }.map {
+                SharedStubs.ChordMarker.Note(fret: Int($0.fret), string: Int($0.string), finger: $0.finger.sameCase(in: SharedStubs.Finger.self))
+            },
+            openChordMarkers: variation.openChordMarkers.compactMap { $0 as? Shared.ChordMarkerOpen }.map {
+                SharedStubs.ChordMarker.Open(string: Int($0.string))
+            },
+            mutedChordMarkers: variation.mutedChordMarkers.compactMap { $0 as? Shared.ChordMarkerMuted }.map {
+                SharedStubs.ChordMarker.Muted(string: Int($0.string))
+            },
+            barChordMarkers: variation.barChordMarkers.compactMap { $0 as? Shared.ChordMarkerBar }.map {
+                SharedStubs.ChordMarker.Bar(fret: Int($0.fret), startString: Int($0.startString), endString: Int($0.endString), finger: $0.finger.sameCase(in: SharedStubs.Finger.self))
+            },
+            instrument: variation.instrument.sameCase(in: SharedStubs.Instrument.self),
+            tuning: variation.tuning
+        )
+    }
+}
+
+extension SharedStubs.ChordTuning {
+    init(_ tuning: Shared.ChordTuning) {
+        self.init(
+            instrument: tuning.instrument.sameCase(in: SharedStubs.Instrument.self),
+            notes: tuning.notes,
+            isPlus: tuning.isPlus,
+            nameKey: tuning.name?.key
+        )
+    }
+
+    var kotlin: Shared.ChordTuning {
+        let instrument = instrument.sameCase(in: Shared.Instrument.self)
+        return Shared.ChordTuning.companion.find(instrument: instrument, notes: notes)
+            ?? Shared.ChordTuning(instrument: instrument, notes: notes, isPlus: isPlus, name: nil)
+    }
+}
+
+extension SharedStubs.PianoChordVoicing {
+    init(_ voicing: Shared.PianoChordVoicing) {
+        self.init(
+            chordId: voicing.chordId,
+            keys: voicing.keys.map { Int($0.intValue) },
+            bassKey: voicing.bassKey.map { Int($0.intValue) },
+            inversion: Int(voicing.inversion)
+        )
+    }
+}
+
+extension SharedStubs.ChordCustomization {
+    init(_ customization: Shared.ChordCustomization) {
+        self.init(
+            added: Set(customization.added.map { $0.sameCase(in: SharedStubs.ChordQuality.self) }),
+            removed: Set(customization.removed.map { $0.sameCase(in: SharedStubs.ChordQuality.self) }),
+            keepBass: customization.keepBass?.boolValue,
+            keepRepeats: customization.keepRepeats
+        )
+    }
+}
+
+extension SharedStubs.ChordEvent {
+    init(_ event: Shared.ChordEvent) {
+        self.init(index: Int(event.index), blockIndex: Int(event.blockIndex), charOffset: Int(event.charOffset), name: event.name)
+    }
+}
+
+extension SharedStubs.ChordSequence {
+    init(_ sequence: Shared.ChordSequence) {
+        self.init(events: sequence.events.map(SharedStubs.ChordEvent.init), sectionStarts: sequence.sectionStarts.map { Int($0.intValue) })
+    }
+}
+
+// MARK: - UI states
+
+extension SharedStubs.SongSelectionUiState {
+    init(_ state: Shared.SongSelectionUiState) {
+        self.init(
+            selectedEntryIds: Set(state.selectedEntryIds.map { Int($0.intValue) }),
+            playlists: state.playlists.map(SharedStubs.Playlist.init),
+            targetPlaylist: state.targetPlaylist.map(SharedStubs.Playlist.init)
+        )
+    }
+}
+
+extension SharedStubs.SongListUiState {
+    init(_ state: Shared.SongListUiState) {
+        self.init(songs: state.songs.map(SharedStubs.PlaylistTab.init), sortBy: state.sortBy.sameCase(in: SharedStubs.SortBy.self))
+    }
+}
+
+extension SharedStubs.HomeUiState {
+    init(_ state: Shared.HomeUiState) {
+        self.init()
+        favorites = SharedStubs.SongListUiState(state.favorites)
+        popular = SharedStubs.SongListUiState(state.popular)
+        playlists = state.playlists.map(SharedStubs.Playlist.init)
+        playlistsSortBy = state.playlistsSortBy.sameCase(in: SharedStubs.PlaylistsSortBy.self)
+        sharedPlaylistSyncIds = state.sharedPlaylistSyncIds
+        appTheme = state.appTheme.sameCase(in: SharedStubs.ThemeSelection.self)
+        fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
+        autoscrollMode = state.autoscrollMode.sameCase(in: SharedStubs.AutoscrollMode.self)
+        isPlus = state.isPlus
+        importProgress = Double(state.importProgress)
+        userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
+        selection = SharedStubs.SongSelectionUiState(state.selection)
+        storageFull = state.storageFull
+    }
+}
+
+extension SharedStubs.SearchSuggestionsUiState {
+    init(_ state: Shared.SearchSuggestionsUiState) {
+        self.init(tabs: state.tabs.map(SharedStubs.TabSuggestion.init), searches: state.searches)
+    }
+}
+
+extension SharedStubs.SearchUiState {
+    init(_ state: Shared.SearchUiState) {
+        self.init(
+            query: state.query,
+            results: state.results.map(SharedStubs.SongSearchResult.init),
+            selectedTypes: state.selectedTypes.map { Set($0.map { $0.sameCase(in: SharedStubs.TabType.self) }) },
+            loadingState: SharedStubs.LoadingState(state.loadingState),
+            allResultsLoaded: state.allResultsLoaded
+        )
+    }
+}
+
+extension SharedStubs.SongVersionUiState {
+    init(_ state: Shared.SongVersionUiState) {
+        self.init(
+            songName: state.songName,
+            typeCounts: typeCountsFrom(state.typeCounts),
+            selectedType: state.selectedType.map { $0.sameCase(in: SharedStubs.TabType.self) },
+            versions: state.versions.map(SharedStubs.Tab.init)
+        )
+    }
+}
+
+extension SharedStubs.TabUiState {
+    init(_ state: Shared.TabUiState) {
+        self.init()
+        loadingState = SharedStubs.LoadingState(state.loadingState)
+        tab = state.tab.map(SharedStubs.Tab.init)
+        content = state.content.map(SharedStubs.TabContentBlock.init)
+        hasChords = state.hasChords
+        transpose = Int(state.transpose)
+        isFavorite = state.isFavorite
+        songVersions = state.songVersions.map(SharedStubs.Tab.init)
+        playlist = state.playlist.map { playlist in
+            SharedStubs.TabPlaylistUiState(
+                title: playlist.title,
+                nextEntryId: playlist.nextEntryId.map { Int($0.intValue) },
+                previousEntryId: playlist.previousEntryId.map { Int($0.intValue) }
+            )
+        }
+        myRating = state.myRating.map { Int($0.intValue) }
+        canRate = state.canRate
+        myNote = state.myNote
+        canEditNote = state.canEditNote
+        fontSizeSp = Double(state.fontSizeSp)
+        fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
+        pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
+
+        var autoscroll = SharedStubs.AutoscrollUiState()
+        autoscroll.paused = state.autoscroll.paused
+        autoscroll.sliderPosition = Double(state.autoscroll.sliderPosition)
+        autoscroll.mode = state.autoscroll.mode.sameCase(in: SharedStubs.AutoscrollMode.self)
+        autoscroll.canFollowChords = state.autoscroll.canFollowChords
+        autoscroll.followStatus = state.autoscroll.followStatus.map { $0.sameCase(in: SharedStubs.ChordFollowStatus.self) }
+        autoscroll.buttonOpacity = Double(state.autoscroll.buttonOpacity)
+        autoscroll.hideSystemBars = state.autoscroll.hideSystemBars
+        self.autoscroll = autoscroll
+
+        var chords = SharedStubs.TabChordsUiState()
+        chords.instrument = state.chords.instrument.sameCase(in: SharedStubs.Instrument.self)
+        chords.tuning = state.chords.tuning.map(SharedStubs.ChordTuning.init)
+        chords.useFlats = state.chords.useFlats
+        chords.chordNotation = state.chords.chordNotation.sameCase(in: SharedStubs.ChordNotation.self)
+        chords.isPlus = state.chords.isPlus
+        chords.pinned = state.chords.pinned
+        chords.pinnedVariations = state.chords.pinnedVariations.map(SharedStubs.ChordVariation.init)
+        chords.pinnedPianoChords = state.chords.pinnedPianoChords.map(SharedStubs.PianoChordVoicing.init)
+        var simplify = SharedStubs.SimplifyChordsUiState()
+        simplify.level = Int(state.chords.simplify.level)
+        simplify.customize = state.chords.simplify.customize
+        simplify.customization = SharedStubs.ChordCustomization(state.chords.simplify.customization)
+        simplify.isPlus = state.chords.simplify.isPlus
+        simplify.notation = state.chords.simplify.notation.sameCase(in: SharedStubs.ChordNotation.self)
+        chords.simplify = simplify
+        self.chords = chords
+
+        chordDetails = state.chordDetails.map { details in
+            SharedStubs.ChordDetailsUiState(
+                chord: details.chord,
+                variations: details.variations.map(SharedStubs.ChordVariation.init),
+                pianoVoicings: details.pianoVoicings.map(SharedStubs.PianoChordVoicing.init),
+                loadingState: SharedStubs.LoadingState(details.loadingState)
+            )
+        }
+        addToPlaylist = SharedStubs.AddToPlaylistUiState(
+            playlists: state.addToPlaylist.playlists.map(SharedStubs.Playlist.init),
+            selected: state.addToPlaylist.selected.map(SharedStubs.Playlist.init)
+        )
+        chordSequence = SharedStubs.ChordSequence(state.chordSequence)
+        currentChord = state.currentChord.map(SharedStubs.ChordEvent.init)
+        userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
+    }
+}
+
+extension SharedStubs.PlaylistUiState {
+    init(_ state: Shared.PlaylistUiState) {
+        self.init()
+        title = state.title
+        description = state.description_
+        songs = state.songs.map(SharedStubs.PlaylistTab.init)
+        isPlus = state.isPlus
+        shareLink = state.shareLink
+        isUpdatingShare = state.isUpdatingShare
+        shareError = state.shareError
+        selection = SharedStubs.SongSelectionUiState(state.selection)
+        userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
+    }
+}
