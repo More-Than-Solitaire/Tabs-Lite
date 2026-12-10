@@ -1,7 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
@@ -47,14 +47,14 @@ class SearchTest {
     fun searchingOfflineShowsWhy() = app.scenario {
         backend.failure = FakeTabsBackend.Failure.Offline
 
-        assertEquals(LoadingState.Error(R.string.message_search_no_internet), newSearch("Wonderwall").state.shown().loadingState)
+        assertEquals(LoadingState.Error(Message.SearchNoInternet), newSearch("Wonderwall").state.shown().loadingState)
     }
 
     @Test
     fun aSearchThatNeverAnswersGivesUp() = app.scenario {
         backend.failure = FakeTabsBackend.Failure.Timeout
 
-        assertEquals(LoadingState.Error(R.string.message_search_timeout), newSearch("Wonderwall").state.shown().loadingState)
+        assertEquals(LoadingState.Error(Message.SearchTimeout), newSearch("Wonderwall").state.shown().loadingState)
     }
 
     @Test

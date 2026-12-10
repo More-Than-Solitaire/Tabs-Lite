@@ -1,12 +1,16 @@
 package com.gbros.tabslite.data.servertypes
 
 import com.gbros.tabslite.data.tab.Tab
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
-class SearchRequestType(private var tabs: List<SearchResultTab>, private var artists: List<String>){
-    class SearchResultTab(var id: Int, var song_id: Int, var song_name: String, val artist_id: Int, var artist_name: String,
+@Serializable
+class SearchRequestType(private var tabs: List<SearchResultTab> = emptyList(), private var artists: List<String> = emptyList()) {
+    @Serializable
+    class SearchResultTab(var id: Int = 0, var song_id: Int = 0, var song_name: String = "", val artist_id: Int = 0, var artist_name: String = "",
                           var type: String = "", var part: String = "", var version: Int = 0, var votes: Int = 0,
                           var difficulty: String = "",var rating: Double = 0.0, var date: String? = "", var status: String = "",
-                          var preset_id: Int, var tab_access_type: String = "", var tp_version: Int, var tonality_name: String = "",
+                          var preset_id: Int = 0, var tab_access_type: String = "", var tp_version: Int = 0, var tonality_name: String = "",
                           val version_description: String? = "", var verified: Int = 0
     ) {
         fun toTab(): Tab {
@@ -39,13 +43,15 @@ class SearchRequestType(private var tabs: List<SearchResultTab>, private var art
 
     // endregion
 
-    constructor(didYouMean: String = "") : this(ArrayList(), ArrayList()) {
+    constructor(didYouMean: String) : this(ArrayList(), ArrayList()) {
         this.didYouMean = didYouMean
     }
 
     // region private data
 
+    @Transient
     private lateinit var songs: LinkedHashMap<String, MutableList<String>>  // songId, List<tabId>
+    @Transient
     private lateinit var tabFulls: HashMap<String, Tab>          // tabId, TabBasic
 
     // endregion

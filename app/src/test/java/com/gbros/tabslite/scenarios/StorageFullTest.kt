@@ -1,6 +1,6 @@
 package com.gbros.tabslite.scenarios
 
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.home.StorageStatus
 import org.junit.Assert.assertEquals
@@ -41,7 +41,7 @@ class StorageFullTest {
 
         home.tapStorageFullTryAgain()
 
-        assertEquals(R.string.message_storage_still_full, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.StorageStillFull, home.state.shown().userMessage?.message)
         assertFalse(storage.restarted)
     }
 

@@ -7,7 +7,7 @@ import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.NowPlayingRepository
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
@@ -190,7 +190,7 @@ class HomeViewModel(
         when (status) {
             is ImportStatus.Running -> Progress(importProgress = status.progress.coerceAtLeast(JUST_VISIBLE_PROGRESS))
             is ImportStatus.Finished -> Progress(userMessage = status.result.toUserMessage())
-            ImportStatus.Failed -> Progress(userMessage = UserMessage(R.string.message_playlist_import_export_unexpected_error, isError = true))
+            ImportStatus.Failed -> Progress(userMessage = UserMessage(Message.PlaylistImportExportUnexpectedError, isError = true))
             ImportStatus.Idle -> Progress()
         }
     }
@@ -213,7 +213,7 @@ class HomeViewModel(
      */
     fun onStorageFullTryAgain() {
         if (storage.isFull()) {
-            progress.update { it.copy(userMessage = UserMessage(R.string.message_storage_still_full, isError = true)) }
+            progress.update { it.copy(userMessage = UserMessage(Message.StorageStillFull, isError = true)) }
         } else {
             storage.restartApp()
         }
@@ -276,7 +276,7 @@ class HomeViewModel(
         val state = state.value
         val target = state.selection.targetPlaylist ?: return
         selection.addTo(target, state.favorites.songs + state.popular.songs)
-        progress.update { it.copy(userMessage = UserMessage(R.string.message_songs_added_to_playlist, listOf(target.title))) }
+        progress.update { it.copy(userMessage = UserMessage(Message.SongsAddedToPlaylist, listOf(target.title))) }
     }
 
     /**
@@ -299,13 +299,13 @@ class HomeViewModel(
                 progress.update { it.copy(importProgress = 1f) }
                 delay(700)
                 UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.SUCCESS)
-                UserMessage(R.string.message_playlist_export_success)
+                UserMessage(Message.PlaylistExportSuccess)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Unexpected error during playlist export: ${ex.message}", ex, "playlist.export")
                 UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.ERROR)
-                UserMessage(R.string.message_playlist_import_export_unexpected_error, isError = true)
+                UserMessage(Message.PlaylistImportExportUnexpectedError, isError = true)
             }
             progress.value = Progress(userMessage = message)
         }
@@ -325,7 +325,7 @@ class HomeViewModel(
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Unexpected error during playlist import: ${ex.message}", ex, "playlist.import")
-                UserMessage(R.string.message_playlist_import_export_unexpected_error, isError = true)
+                UserMessage(Message.PlaylistImportExportUnexpectedError, isError = true)
             }
             // from here, the import's progress and outcome come from the repository
             progress.value = Progress(userMessage = message)
@@ -366,7 +366,7 @@ class HomeViewModel(
         val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value)
         viewModelScope.launch {
             withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
-            progress.update { it.copy(userMessage = UserMessage(R.string.message_feedback_sent)) }
+            progress.update { it.copy(userMessage = UserMessage(Message.FeedbackSent)) }
         }
     }
 

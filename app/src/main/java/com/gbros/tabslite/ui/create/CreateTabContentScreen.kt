@@ -58,6 +58,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tab.editor.EditorMode
+import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.tab.TabContentBlockView
 import com.gbros.tabslite.utilities.KeepScreenOn
@@ -202,7 +203,7 @@ fun CreateTabContentScreen(
         AlertDialog(
             onDismissRequest = { errorDialogSuppressed = true },
             title = { Text(stringResource(id = if (isFix) R.string.action_suggest_fix else R.string.message_tab_creation_failed_title)) },
-            text = { Text(stringResource(id = errorMessage.messageStringRef).format(errorMessage.errorDetails)) },
+            text = { Text(stringResource(id = errorMessage.message.stringRes()).format(errorMessage.errorDetails)) },
             confirmButton = {
                 TextButton(onClick = { errorDialogSuppressed = true }) {
                     Text(stringResource(id = R.string.generic_action_close))

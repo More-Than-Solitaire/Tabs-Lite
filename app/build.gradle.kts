@@ -117,7 +117,6 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.compose.extended.gestures)
     implementation(libs.google.android.material)
-    implementation(libs.google.code.gson)
     implementation(libs.room.ktx)
     implementation(libs.androidx.compose.ui.text)
     ksp(libs.room.compiler)

@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.SongSearchResult
@@ -125,7 +125,7 @@ class SearchViewModel(
                 val page = withTimeoutOrNull(PAGE_TIMEOUT) { currentSearch.nextPage() }
                     ?: withTimeoutOrNull(PAGE_TIMEOUT) { currentSearch.nextPage() }
                 when {
-                    page == null -> LoadingState.Error(R.string.message_search_timeout)
+                    page == null -> LoadingState.Error(Message.SearchTimeout)
                     page.isEmpty() -> {
                         pages.update { it.copy(allLoaded = true) }
                         LoadingState.Success
@@ -138,10 +138,10 @@ class SearchViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: TabsBackend.NoInternetException) {
-                LoadingState.Error(R.string.message_search_no_internet)
+                LoadingState.Error(Message.SearchNoInternet)
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Unexpected error loading search results: ${ex.message}", ex, "search.load")
-                LoadingState.Error(R.string.message_search_unexpected_error)
+                LoadingState.Error(Message.SearchUnexpectedError)
             }
             pages.update { it.copy(loadingState = loadingState) }
         }

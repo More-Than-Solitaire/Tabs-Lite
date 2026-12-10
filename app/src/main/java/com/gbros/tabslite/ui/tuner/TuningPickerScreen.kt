@@ -62,6 +62,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.nameRes
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.tuner.Note
@@ -120,7 +121,7 @@ fun NavGraphBuilder.tuningPickerScreen(
  * The display name of a tuning: its custom name, or its built-in name
  */
 @Composable
-fun tuningName(tuning: Tuning): String = tuning.customName ?: stringResource(tuning.nameRes)
+fun tuningName(tuning: Tuning): String = tuning.customName ?: tuning.name?.let { stringResource(it.nameRes) }.orEmpty()
 
 /**
  * The tuning's notes, e.g. "E A D G B E"

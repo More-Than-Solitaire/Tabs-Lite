@@ -1,7 +1,6 @@
 package com.gbros.tabslite.data.chord
 
-import androidx.annotation.StringRes
-import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tuner.TuningName
 
 /**
  * A tuning chord shapes are available in, for one [Instrument]
@@ -9,13 +8,13 @@ import com.gbros.tabslite.R
  * @param notes The open strings from the lowest-numbered course on the left (`E A D G B E`), which
  * is also the tuning's collection under `chordVariations/{instrument}` in Firestore
  * @param isPlus Whether showing chords in this tuning needs Tabs Lite Pro
- * @param nameRes The tuning's name, if it has one people know it by
+ * @param name The tuning's name, if it has one people know it by
  */
 data class ChordTuning(
     val instrument: Instrument,
     val notes: String,
     val isPlus: Boolean,
-    @param:StringRes val nameRes: Int? = null,
+    val name: TuningName? = null,
 ) {
     /**
      * The open strings' note names, string 1 (the highest course) first, matching the chord data
@@ -42,36 +41,36 @@ data class ChordTuning(
          */
         private val ALL: Map<Instrument, List<ChordTuning>> = mapOf(
             Instrument.Guitar to listOf(
-                ChordTuning(Instrument.Guitar, "E A D G B E", isPlus = false, R.string.tuner_tuning_standard),
-                ChordTuning(Instrument.Guitar, "D A D G B E", isPlus = true, R.string.tuner_tuning_drop_d),
-                ChordTuning(Instrument.Guitar, "Eb Ab Db Gb Bb Eb", isPlus = true, R.string.tuner_tuning_half_step_down),
-                ChordTuning(Instrument.Guitar, "D A D G A D", isPlus = true, R.string.tuner_tuning_dadgad),
-                ChordTuning(Instrument.Guitar, "D A D F# A D", isPlus = true, R.string.tuner_tuning_open_d),
-                ChordTuning(Instrument.Guitar, "D G D G B D", isPlus = true, R.string.tuner_tuning_open_g),
-                ChordTuning(Instrument.Guitar, "E B E G# B E", isPlus = true, R.string.tuner_tuning_open_e),
-                ChordTuning(Instrument.Guitar, "C G C F A D", isPlus = true, R.string.tuner_tuning_drop_c),
-                ChordTuning(Instrument.Guitar, "C# F# B E G# C#", isPlus = true, R.string.tuner_tuning_c_sharp_standard),
-                ChordTuning(Instrument.Guitar, "C F Bb Eb G C", isPlus = true, R.string.tuner_tuning_c_standard),
-                ChordTuning(Instrument.Guitar, "B E A D F# B", isPlus = true, R.string.tuner_tuning_b_standard),
-                ChordTuning(Instrument.Guitar, "B F# B E G# C#", isPlus = true, R.string.tuner_tuning_drop_b),
-                ChordTuning(Instrument.Guitar, "Bb F Bb Eb G C", isPlus = true, R.string.tuner_tuning_drop_b_flat),
+                ChordTuning(Instrument.Guitar, "E A D G B E", isPlus = false, TuningName.Standard),
+                ChordTuning(Instrument.Guitar, "D A D G B E", isPlus = true, TuningName.DropD),
+                ChordTuning(Instrument.Guitar, "Eb Ab Db Gb Bb Eb", isPlus = true, TuningName.HalfStepDown),
+                ChordTuning(Instrument.Guitar, "D A D G A D", isPlus = true, TuningName.Dadgad),
+                ChordTuning(Instrument.Guitar, "D A D F# A D", isPlus = true, TuningName.OpenD),
+                ChordTuning(Instrument.Guitar, "D G D G B D", isPlus = true, TuningName.OpenG),
+                ChordTuning(Instrument.Guitar, "E B E G# B E", isPlus = true, TuningName.OpenE),
+                ChordTuning(Instrument.Guitar, "C G C F A D", isPlus = true, TuningName.DropC),
+                ChordTuning(Instrument.Guitar, "C# F# B E G# C#", isPlus = true, TuningName.CSharpStandard),
+                ChordTuning(Instrument.Guitar, "C F Bb Eb G C", isPlus = true, TuningName.CStandard),
+                ChordTuning(Instrument.Guitar, "B E A D F# B", isPlus = true, TuningName.BStandard),
+                ChordTuning(Instrument.Guitar, "B F# B E G# C#", isPlus = true, TuningName.DropB),
+                ChordTuning(Instrument.Guitar, "Bb F Bb Eb G C", isPlus = true, TuningName.DropBFlat),
             ),
             Instrument.SevenStringGuitar to listOf(
-                ChordTuning(Instrument.SevenStringGuitar, "B E A D G B E", isPlus = false, R.string.tuner_tuning_standard),
-                ChordTuning(Instrument.SevenStringGuitar, "A E A D G B E", isPlus = true, R.string.tuner_tuning_drop_a),
-                ChordTuning(Instrument.SevenStringGuitar, "A D G C F A D", isPlus = true, R.string.tuner_tuning_full_step_down),
-                ChordTuning(Instrument.SevenStringGuitar, "C E A D G B E", isPlus = true, R.string.tuner_tuning_low_c),
-                ChordTuning(Instrument.SevenStringGuitar, "D G B D G B D", isPlus = true, R.string.tuner_tuning_russian_open_g),
+                ChordTuning(Instrument.SevenStringGuitar, "B E A D G B E", isPlus = false, TuningName.Standard),
+                ChordTuning(Instrument.SevenStringGuitar, "A E A D G B E", isPlus = true, TuningName.DropA),
+                ChordTuning(Instrument.SevenStringGuitar, "A D G C F A D", isPlus = true, TuningName.FullStepDown),
+                ChordTuning(Instrument.SevenStringGuitar, "C E A D G B E", isPlus = true, TuningName.LowC),
+                ChordTuning(Instrument.SevenStringGuitar, "D G B D G B D", isPlus = true, TuningName.RussianOpenG),
             ),
             Instrument.Ukulele to listOf(
-                ChordTuning(Instrument.Ukulele, "G C E A", isPlus = false, R.string.tuner_tuning_standard),
-                ChordTuning(Instrument.Ukulele, "D G B E", isPlus = true, R.string.tuner_tuning_baritone),
+                ChordTuning(Instrument.Ukulele, "G C E A", isPlus = false, TuningName.Standard),
+                ChordTuning(Instrument.Ukulele, "D G B E", isPlus = true, TuningName.Baritone),
             ),
             Instrument.Banjo to listOf(
-                ChordTuning(Instrument.Banjo, "G D G B D", isPlus = false, R.string.tuner_tuning_open_g),
+                ChordTuning(Instrument.Banjo, "G D G B D", isPlus = false, TuningName.OpenG),
             ),
             Instrument.TenorBanjo to listOf(
-                ChordTuning(Instrument.TenorBanjo, "C G D A", isPlus = false, R.string.tuner_tuning_standard),
+                ChordTuning(Instrument.TenorBanjo, "C G D A", isPlus = false, TuningName.Standard),
             ),
         )
 
