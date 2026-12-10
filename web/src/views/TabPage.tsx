@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
+import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
 import { fetchMyRating, rateTab } from '../data/ratings';
 import { fetchMyNote, saveMyNote } from '../data/notes';
 import { MAX_NOTE_LENGTH, normalizeNote } from '../model/note';
-import { cacheTab, fetchTab, OfflineError, type Tab } from '../data/tabs';
+import { cacheTab, fetchTab, normalizeTabId, OfflineError, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
+import { InviteError, joinTab } from '../account/sharing';
+import { setOwnTabStatus } from '../data/create';
+import { canEditDirectly, isAuthor, isPrivate, isSecret, PENDING, PRIVATE } from '../model/sharing';
+import { navigate } from '../router';
+import { JoinInvite } from './components/JoinInvite';
+import { MembersIcon, TabShareDialog } from './components/Sharing';
 import { normalizeTranspose, transposeContent } from '../model/chord';
 import { effectiveProfile, simplifyContent } from '../model/chordSimplify';
 import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
 import { pageTurnerAction } from '../model/pageTurner';
 import { ratingSummary } from '../model/rating';
 import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist } from '../model/playlists';
-import { useAccount } from '../account/account';
+import { useAccount, whenAccountReady } from '../account/account';
 import { artistUrl } from '../data/songs';
 import { updateLibrary, useLibrary } from '../store/library';
 import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
@@ -29,13 +35,15 @@ import { ChordDialog } from './components/ChordDialog';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
 import { TabDescription } from './components/TabDescription';
-import { createTabUrl, suggestFixUrl } from './CreateTabPage';
+import { createTabUrl, editTabUrl, suggestFixUrl } from './CreateTabPage';
 
 type State =
   | { kind: 'loading' }
   | { kind: 'notFound' }
   | { kind: 'offline' }
   | { kind: 'error'; message: string }
+  /** Opened with an invite to a private tab this account can't read yet */
+  | { kind: 'invite'; secret: string }
   | { kind: 'loaded'; tab: Tab };
 
 /** Where the tab was opened from, when it's part of a playlist (?playlist=<id>&i=<index>). */
@@ -44,18 +52,40 @@ export interface PlaylistContext {
   index: number;
 }
 
-export function TabPage({ tabId, context }: { tabId: string; context?: PlaylistContext }) {
+/** The tab page's URL without its invite, once the invite has been used (or isn't needed). */
+function dropInvite() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('invite')) return;
+  url.searchParams.delete('invite');
+  navigate(url.pathname + url.search + url.hash, true);
+}
+
+export function TabPage({ tabId, context, invite }: { tabId: string; context?: PlaylistContext; invite?: string }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const { user } = useAccount();
+  const uid = user?.uid ?? null;
+  const secret = invite && isSecret(invite) ? invite : null;
+  // Signing in may make a missing tab readable, and signing out hides private ones: load it again then.
+  const [reload, setReload] = useState(0);
+  const lastUid = useRef(uid);
+  useEffect(() => {
+    if (uid === lastUid.current) return;
+    lastUid.current = uid;
+    if (state.kind !== 'loaded' || RESTRICTED_STATUSES.includes(state.tab.status)) setReload((n) => n + 1);
+  }, [uid]);
 
   useEffect(() => {
     let cancelled = false;
     setState({ kind: 'loading' });
     const started = performance.now();
     const loaded = (outcome: Outcome) => recordMetric('tab.load.duration_ms', performance.now() - started, 'millisecond', { outcome });
-    fetchTab(tabId)
+    // an invite needs the account, so wait for it before deciding whether to ask to join
+    (secret ? whenAccountReady().then(() => fetchTab(tabId)) : fetchTab(tabId))
       .then((tab) => {
         loaded(tab ? 'success' : 'unavailable');
-        if (!cancelled) setState(tab ? { kind: 'loaded', tab } : { kind: 'notFound' });
+        if (cancelled) return;
+        if (secret && tab) dropInvite();
+        setState(tab ? { kind: 'loaded', tab } : secret ? { kind: 'invite', secret } : { kind: 'notFound' });
       })
       .catch((e: unknown) => {
         loaded(e instanceof OfflineError ? 'offline' : failureOutcome(e));
@@ -65,7 +95,7 @@ export function TabPage({ tabId, context }: { tabId: string; context?: PlaylistC
     return () => {
       cancelled = true;
     };
-  }, [tabId]);
+  }, [tabId, secret, reload]);
 
   useEffect(() => {
     if (state.kind === 'loaded') document.title = `${state.tab.songName} by ${state.tab.artistName} · Tabs Lite`;
@@ -75,7 +105,30 @@ export function TabPage({ tabId, context }: { tabId: string; context?: PlaylistC
     case 'loading':
       return <p class="status">Loading…</p>;
     case 'notFound':
-      return <p class="status">This tab couldn't be found.</p>;
+      return (
+        <p class="status">
+          This tab couldn't be found.{uid ? ' If it was a private tab someone shared with you, they may have removed your access.' : ''}
+        </p>
+      );
+    case 'invite':
+      return (
+        <JoinInvite
+          what="tab"
+          onJoin={async (name) => {
+            try {
+              const tab = await joinTab(tabId, state.secret, name);
+              if (!tab) throw new InviteError("You've joined, but the tab couldn't be loaded. Try again in a moment.");
+              countMetric('tab.join', { outcome: 'success' });
+              dropInvite();
+              setState({ kind: 'loaded', tab });
+            } catch (e) {
+              countMetric('tab.join', { outcome: e instanceof InviteError ? 'unavailable' : failureOutcome(e) });
+              if (!(e instanceof InviteError)) reportError(e, 'tab.join', { tab_id: normalizeTabId(tabId) });
+              throw e;
+            }
+          }}
+        />
+      );
     case 'offline':
       return (
         <p class="status">
@@ -86,7 +139,14 @@ export function TabPage({ tabId, context }: { tabId: string; context?: PlaylistC
     case 'error':
       return <p class="status error">Couldn't load this tab: {state.message}</p>;
     case 'loaded':
-      return <TabView tab={state.tab} context={context} />;
+      return (
+        <TabView
+          key={state.tab.id}
+          tab={state.tab}
+          context={context}
+          onTabChange={(tab) => setState(tab ? { kind: 'loaded', tab } : { kind: 'notFound' })}
+        />
+      );
   }
 }
 
@@ -98,7 +158,10 @@ const MAX_SPEED = 10;
 /** Autoscroll speed slider value → pixels per second (gentle at the low end). */
 const pixelsPerSecond = (speed: number) => 4 * 1.4 ** speed;
 
-function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
+function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistContext; onTabChange: (tab: Tab | null) => void }) {
+  const [sharingPrivately, setSharingPrivately] = useState(false);
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [statusError, setStatusError] = useState('');
   const [settings, setSettings] = useState<TabSettings>(() => loadTabSettings(tab.id));
   const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
   const [openChord, setOpenChord] = useState<string | null>(null);
@@ -152,7 +215,35 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
   // Page turner and foot pedal support is a Pro feature, like in the app.
   usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', settings.fontSize, () => setScrolling((s) => !s));
 
+  const { user } = useAccount();
+  const uid = user?.uid ?? null;
+  const privateTab = isPrivate(tab);
+  const mine = isAuthor(tab, uid);
+
+  /** Submit the author's private tab for review, or take a pending one back. */
+  const changeStatus = async (status: typeof PRIVATE | typeof PENDING) => {
+    const question =
+      status === PENDING
+        ? 'Submit this tab for review? Once moderators approve it, anyone can find it in search, and it stops being private.'
+        : 'Take this tab back from review? It becomes private again, so only you and the people you share it with can see it.';
+    if (!confirm(question)) return;
+    setStatusBusy(true);
+    setStatusError('');
+    try {
+      onTabChange(await setOwnTabStatus(tab, status));
+    } catch (e) {
+      reportError(e, 'tab.set_status', { tab_id: tab.id });
+      setStatusError("Couldn't change the tab. Check your connection and try again.");
+    } finally {
+      setStatusBusy(false);
+    }
+  };
+
   const share = async () => {
+    if (privateTab) {
+      setSharingPrivately(true);
+      return;
+    }
     const url = `${location.origin}/tab/${encodeURIComponent(tab.id)}`;
     const title = `${tab.songName} by ${tab.artistName}`;
     try {
@@ -198,6 +289,21 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         ) : (
           <p class="artist">{tab.artistName}</p>
         )}
+        {(privateTab || (mine && tab.status === PENDING)) && (
+          <p class="tab-status">
+            {privateTab ? (
+              <span class="private-badge">🔒 Private</span>
+            ) : (
+              <span class="pending-badge">Waiting for review</span>
+            )}
+            {privateTab && tab.readers.length > 1 && (
+              <>
+                {' '}
+                <MembersIcon count={tab.readers.length - 1} />
+              </>
+            )}
+          </p>
+        )}
         <p class="details">{details.join(' · ')}</p>
         <TabDescription key={tab.id} text={tab.versionDescription} />
       </header>
@@ -216,7 +322,23 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         <button type="button" onClick={share}>
           Share
         </button>
-        {tab.songId && (
+        {tab.songId && canEditDirectly(tab, uid) && (
+          <>
+            <a class="button" href={editTabUrl(tab.songId, tab.id)}>
+              Edit
+            </a>
+            {tab.status === PRIVATE ? (
+              <button type="button" disabled={statusBusy} onClick={() => void changeStatus(PENDING)}>
+                Submit for review
+              </button>
+            ) : (
+              <button type="button" disabled={statusBusy} onClick={() => void changeStatus(PRIVATE)} title="Make it private again">
+                Under review (cancel)
+              </button>
+            )}
+          </>
+        )}
+        {tab.songId && !canEditDirectly(tab, uid) && !privateTab && (
           <>
             <a
               class="button"
@@ -235,6 +357,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
           </>
         )}
         {shareMessage && <span class="status">{shareMessage}</span>}
+        {statusError && <span class="status error">{statusError}</span>}
       </div>
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
@@ -337,7 +460,8 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
       </div>
 
       {/* rate the tab once you've seen all of it */}
-      <TabRating tab={tab} />
+      {/* private tabs can't be rated */}
+      {!privateTab && <TabRating tab={tab} />}
 
       {playlist && context && entry && <PlaylistNavigation playlistId={context.playlistId} index={context.index} />}
 
@@ -345,7 +469,10 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         <SimplifyChordsDialog prefs={prefs} isPlus={isPlus} onChange={(change) => updatePrefs(() => change)} onClose={() => setSimplifying(false)} />
       )}
 
-      {addingToPlaylist && <AddToPlaylistDialog tabId={tab.id} transpose={transpose} onClose={() => setAddingToPlaylist(false)} />}
+      {addingToPlaylist && (
+        <AddToPlaylistDialog tabId={tab.id} transpose={transpose} isPrivate={privateTab} onClose={() => setAddingToPlaylist(false)} />
+      )}
+      {sharingPrivately && <TabShareDialog tab={tab} onClose={() => setSharingPrivately(false)} onChange={onTabChange} />}
       {localOnly.dialog}
 
       {openChord && (

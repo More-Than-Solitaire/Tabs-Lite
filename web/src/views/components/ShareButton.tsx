@@ -1,10 +1,23 @@
 import { useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
-import { sharePlaylist, ShareError, stopSharing, useShareLink } from '../../account/sharing';
+import {
+  invitePlaylist,
+  playlistAccessList,
+  removePlaylistMember,
+  sharePlaylist,
+  ShareError,
+  stopSharing,
+  usePlaylistShare,
+} from '../../account/sharing';
+import { shareLink } from '../../model/sharedPlaylist';
 import { navigate } from '../../router';
 import { Modal } from './Modal';
+import { InviteLink, MembersIcon, peopleCount, PeopleWithAccess } from './Sharing';
 
-/** Shares a playlist with a link, like the app: Pro only, and the link follows later edits. */
+/**
+ * Shares a playlist, like the app (Pro only): with a link anyone can open, which follows later
+ * edits, or with specific people through invite links, who can then also open the private tabs in it.
+ */
 export function ShareButton({
   playlistId,
   title,
@@ -16,7 +29,9 @@ export function ShareButton({
   compact?: boolean;
 }) {
   const account = useAccount();
-  const link = useShareLink(playlistId);
+  const share = usePlaylistShare(playlistId);
+  const link = share?.link ? shareLink(playlistId) : null;
+  const members = share?.members ?? 0;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +44,7 @@ export function ShareButton({
       await action();
       return true;
     } catch (e) {
-      setError(e instanceof ShareError ? e.message : "Something went wrong. Try again.");
+      setError(e instanceof ShareError ? e.message : 'Something went wrong. Try again.');
       return false;
     } finally {
       setBusy(false);
@@ -41,7 +56,6 @@ export function ShareButton({
     setError(null);
     if (!account.user || !account.isPlus) return navigate('/account');
     setOpen(true);
-    if (!link) void run(() => sharePlaylist(playlistId));
   };
 
   const copy = async () => {
@@ -54,33 +68,31 @@ export function ShareButton({
     }
   };
 
+  const label = link ? '🔗 Shared' : members ? <MembersIcon count={members} /> : 'Share';
+  const describe = link ? 'Shared with a link' : members ? `Shared with ${peopleCount(members)}` : 'Share';
+
   return (
     <>
       <button
         type="button"
-        class={compact ? (link ? 'shared-badge' : 'shared-badge share-action') : undefined}
+        class={compact ? (link || members ? 'shared-badge' : 'shared-badge share-action') : undefined}
         onClick={onClick}
-        aria-label={compact ? `${link ? 'Shared' : 'Share'}: ${title || 'Untitled playlist'}` : undefined}
-        title={link ? 'Shared with a link' : account.isPlus ? undefined : 'Sharing playlists is part of Tabs Lite Pro'}
+        aria-label={compact ? `${describe}: ${title || 'Untitled playlist'}` : undefined}
+        title={account.isPlus ? describe : 'Sharing playlists is part of Tabs Lite Pro'}
       >
-        {link ? '🔗 Shared' : 'Share'}
+        {label}
+        {!compact && members > 0 && ' Shared'}
       </button>
       {open && (
-        <Modal title="Shared playlist" onClose={() => setOpen(false)}>
+        <Modal title="Share playlist" onClose={() => setOpen(false)}>
           {link ? (
             <>
               <p>Anyone with this link can view this playlist and save a copy. The link shows your latest changes.</p>
               <p>
                 <input class="share-link" type="text" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Link" />
               </p>
-            </>
-          ) : (
-            <p class="status">{busy ? 'Sharing…' : ''}</p>
-          )}
-          {error && <p class="status error">{error}</p>}
-          <div class="actions">
-            {link && (
-              <>
+              {error && <p class="status error">{error}</p>}
+              <div class="actions">
                 <button type="button" class="primary" onClick={copy} disabled={busy}>
                   {copied ? 'Copied' : 'Copy link'}
                 </button>
@@ -97,14 +109,32 @@ export function ShareButton({
                 >
                   Stop sharing
                 </button>
-              </>
-            )}
-            {!link && !busy && error && (
-              <button type="button" class="primary" onClick={() => void run(() => sharePlaylist(playlistId))}>
-                Try again
-              </button>
-            )}
-          </div>
+              </div>
+            </>
+          ) : (
+            <div class="stack">
+              <h3>Invite people</h3>
+              <InviteLink title={title} what="playlist" create={() => invitePlaylist(playlistId)} />
+              <p class="hint">People you invite can also open your private tabs in this playlist, including ones you add later.</p>
+              <PeopleWithAccess
+                what="playlist"
+                load={() => playlistAccessList(playlistId)}
+                remove={(uid) => removePlaylistMember(playlistId, uid)}
+              />
+              {members === 0 && (
+                <>
+                  <h3>Anyone with the link</h3>
+                  <p>Or share a link that anyone can open without signing in. Playlists with private tabs can't be shared this way.</p>
+                  {error && <p class="status error">{error}</p>}
+                  <div class="actions">
+                    <button type="button" disabled={busy} onClick={() => void run(() => sharePlaylist(playlistId))}>
+                      {busy ? 'Sharing…' : 'Share with a link'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </Modal>
       )}
     </>

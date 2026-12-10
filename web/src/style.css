@@ -2235,3 +2235,71 @@ fieldset.card legend {
   flex-wrap: wrap;
   gap: 0.4rem;
 }
+
+/* ---- Private tabs and sharing with people ---- */
+
+/* The people icon with a count, on tabs and playlists shared with specific people */
+.members-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  vertical-align: middle;
+}
+
+.tab-status {
+  margin: 0.25rem 0;
+}
+
+.private-badge,
+.pending-badge {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.tab-status .members-badge {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.people-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.people-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.people-list .name {
+  font-weight: 600;
+}
+
+.modal h3 {
+  margin: 0.75rem 0 0;
+  font-size: 1rem;
+}
+
+.join-invite {
+  max-width: 32rem;
+}
+
+/* A tab in a playlist shared with you that you can't open */
+.locked-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+  align-items: baseline;
+  flex: 1;
+  color: var(--muted);
+}
