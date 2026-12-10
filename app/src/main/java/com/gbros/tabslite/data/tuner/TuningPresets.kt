@@ -18,10 +18,6 @@ object TuningPresets {
         Tuning("guitar_open_g", TunerInstrument.Guitar, listOf(38, 43, 50, 55, 59, 62), isPlus = true, name = TuningName.OpenG),
         Tuning("guitar_open_d", TunerInstrument.Guitar, listOf(38, 45, 50, 54, 57, 62), isPlus = true, name = TuningName.OpenD),
         Tuning("guitar_open_e", TunerInstrument.Guitar, listOf(40, 47, 52, 56, 59, 64), isPlus = true, name = TuningName.OpenE),
-        // Baritone guitar: a 6-string tuned a fourth (B), fifth (A) or major third (C) below standard
-        Tuning("guitar_baritone_b", TunerInstrument.Guitar, listOf(35, 40, 45, 50, 54, 59), isPlus = true, name = TuningName.BaritoneB),
-        Tuning("guitar_baritone_a", TunerInstrument.Guitar, listOf(33, 38, 43, 48, 52, 57), isPlus = true, name = TuningName.BaritoneA),
-        Tuning("guitar_baritone_c", TunerInstrument.Guitar, listOf(36, 41, 46, 51, 55, 60), isPlus = true, name = TuningName.BaritoneC),
 
         // 12-string guitar: the four lowest courses are octave pairs, the top two are unison pairs
         Tuning("guitar12_standard", TunerInstrument.Guitar12, listOf(40, 52, 45, 57, 50, 62, 55, 67, 59, 59, 64, 64), isPlus = false, name = TuningName.Standard),
@@ -30,6 +26,11 @@ object TuningPresets {
         // 7-string guitar
         Tuning("guitar7_standard", TunerInstrument.Guitar7, listOf(35, 40, 45, 50, 55, 59, 64), isPlus = true, name = TuningName.Standard),
         Tuning("guitar7_drop_a", TunerInstrument.Guitar7, listOf(33, 40, 45, 50, 55, 59, 64), isPlus = true, name = TuningName.DropA),
+
+        // Baritone guitar: a 6-string with a longer scale, tuned a fourth (B), fifth (A) or major third (C) below standard
+        Tuning("baritone_b_standard", TunerInstrument.BaritoneGuitar, listOf(35, 40, 45, 50, 54, 59), isPlus = true, name = TuningName.BStandard),
+        Tuning("baritone_a_standard", TunerInstrument.BaritoneGuitar, listOf(33, 38, 43, 48, 52, 57), isPlus = true, name = TuningName.AStandard),
+        Tuning("baritone_c_standard", TunerInstrument.BaritoneGuitar, listOf(36, 41, 46, 51, 55, 60), isPlus = true, name = TuningName.CStandard),
 
         // 4-string bass
         Tuning("bass_standard", TunerInstrument.Bass, listOf(28, 33, 38, 43), isPlus = false, name = TuningName.Standard),

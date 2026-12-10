@@ -397,6 +397,7 @@
     <string name="tuner_instrument_guitar" translation_description="Tuner instrument: a regular 6-string guitar">Guitar</string>
     <string name="tuner_instrument_guitar_12" translation_description="Tuner instrument">12-string guitar</string>
     <string name="tuner_instrument_guitar_7" translation_description="Tuner instrument">7-string guitar</string>
+    <string name="tuner_instrument_baritone_guitar" translation_description="Tuner instrument: a 6-string baritone guitar, which has a longer neck and is tuned lower than a regular guitar">Baritone guitar</string>
     <string name="tuner_instrument_bass" translation_description="Tuner instrument: a regular 4-string bass guitar">Bass</string>
     <string name="tuner_instrument_bass_5" translation_description="Tuner instrument">5-string bass</string>
     <string name="tuner_instrument_ukulele" translation_description="Tuner instrument">Ukulele</string>
@@ -414,6 +415,7 @@
     <string name="tuner_tuning_full_step_down" translation_description="Name of a tuning where every string is two semitones lower than standard">Full step down</string>
     <string name="tuner_tuning_c_sharp_standard" translation_description="Name of a guitar tuning: standard with every string three semitones lower (C# F# B E G# C#). Uses English note names, like the notes shown next to it; use your language's note name if it's written differently.">C# Standard</string>
     <string name="tuner_tuning_c_standard" translation_description="Name of a guitar tuning: standard with every string four semitones lower (C F Bb Eb G C). Uses English note names, like the notes shown next to it; use your language's note name if it's written differently.">C Standard</string>
+    <string name="tuner_tuning_a_standard" translation_description="Name of a baritone guitar tuning: standard with every string seven semitones lower (A D G C E A). Uses English note names, like the notes shown next to it; use your language's note name if it's written differently.">A Standard</string>
     <string name="tuner_tuning_b_standard" translation_description="Name of a guitar tuning: standard with every string five semitones lower (B E A D F# B). Uses English note names, like the notes shown next to it; use your language's note name if it's written differently (H in German).">B Standard</string>
     <string name="tuner_tuning_drop_b" translation_description="Name of a guitar tuning: C# Standard with the lowest string lowered to B (B F# B E G# C#). Uses English note names, like the notes shown next to it; use your language's note name if it's written differently (H in German).">Drop B</string>
     <string name="tuner_tuning_drop_b_flat" translation_description="Name of a guitar tuning: C Standard with the lowest string lowered to Bb (Bb F Bb Eb G C), also called Drop A#. Uses English note names, like the notes shown next to it; use your language's note name if it's written differently (B in German).">Drop Bb</string>
@@ -425,9 +427,6 @@
     <string name="tuner_tuning_low_c" translation_description="Name of a 7-string guitar tuning (the Brazilian 7-string) where the lowest string is C">Low C</string>
     <string name="tuner_tuning_russian_open_g" translation_description="Name of the Russian 7-string guitar tuning, D G B D G B D, an open tuning that plays a G chord. Separate from the 6-string Open G so it can be named differently if needed.">Open G</string>
     <string name="tuner_tuning_baritone" translation_description="Name of the baritone ukulele tuning">Baritone</string>
-    <string name="tuner_tuning_baritone_b" translation_description="Name of the baritone guitar tuning B E A D F# B, a fourth below standard guitar tuning. B is the note name.">Baritone (B)</string>
-    <string name="tuner_tuning_baritone_a" translation_description="Name of the baritone guitar tuning A D G C E A, a fifth below standard guitar tuning. A is the note name.">Baritone (A)</string>
-    <string name="tuner_tuning_baritone_c" translation_description="Name of the baritone guitar tuning C F Bb Eb G C, a major third below standard guitar tuning. C is the note name.">Baritone (C)</string>
     <string name="tuner_tuning_double_c" translation_description="Name of a banjo tuning. Usually left untranslated.">Double C</string>
     <string name="tuner_tuning_label" translation_description="Button showing the selected instrument and tuning. %1$s is the instrument, %2$s is the tuning name">%1$s · %2$s</string>
     <string name="tuner_mode_auto" translation_description="Tuner mode that detects which string is being played">Auto</string>
@@ -453,7 +452,7 @@
     <string name="tuner_permission_denied_body" translation_description="Shown after the user denied microphone permission">The tuner needs microphone access to hear your instrument. You can still play reference tones and tune by ear.</string>
     <string name="tuner_permission_open_settings" translation_description="Button that opens the app's Android settings page so the user can grant microphone permission">Open settings</string>
     <string name="tuner_microphone_error" translation_description="Shown when the tuner couldn't start listening">Couldn\'t open the microphone. Another app might be using it.</string>
-    <string name="tuner_group_guitars" translation_description="Heading above the guitars (6, 7 and 12-string) in the tuner's list of instruments">Guitars</string>
+    <string name="tuner_group_guitars" translation_description="Heading above the guitars (6, 7 and 12-string, and baritone) in the tuner's list of instruments">Guitars</string>
     <string name="tuner_group_basses" translation_description="Heading above the bass guitars in the tuner's list of instruments">Basses</string>
     <string name="tuner_group_folk" translation_description="Heading above the ukulele, banjos and mandolin in the tuner's list of instruments">Folk</string>
     <string name="tuner_group_orchestral" translation_description="Heading above the violin, viola and cello in the tuner's list of instruments">Orchestral</string>

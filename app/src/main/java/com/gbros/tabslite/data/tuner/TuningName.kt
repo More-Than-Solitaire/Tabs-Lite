@@ -7,11 +7,9 @@ package com.gbros.tabslite.data.tuner
  * @param key The name of the tuning's Android string resource, for platforms that look the text up by name
  */
 enum class TuningName(val key: String) {
+    AStandard("tuner_tuning_a_standard"),
     BStandard("tuner_tuning_b_standard"),
     Baritone("tuner_tuning_baritone"),
-    BaritoneA("tuner_tuning_baritone_a"),
-    BaritoneB("tuner_tuning_baritone_b"),
-    BaritoneC("tuner_tuning_baritone_c"),
     CSharpStandard("tuner_tuning_c_sharp_standard"),
     CStandard("tuner_tuning_c_standard"),
     Dadgad("tuner_tuning_dadgad"),

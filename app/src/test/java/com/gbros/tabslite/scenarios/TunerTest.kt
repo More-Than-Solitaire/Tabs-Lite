@@ -81,7 +81,7 @@ class TunerTest {
 
     @Test
     fun proUsersCanTuneABaritoneGuitar() = app.scenario {
-        val baritone = TuningPresets.forInstrument(TuningPresets.GUITAR_STANDARD.instrument).first { it.id == "guitar_baritone_b" }
+        val baritone = TuningPresets.forInstrument(TunerInstrument.BaritoneGuitar).first()
         newTuningPicker().chooseTuning(baritone)
         settle()
         assertNotEquals(baritone, newTuner().state.shown().tuning)
