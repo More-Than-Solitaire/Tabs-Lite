@@ -6,13 +6,14 @@ import Foundation
 
 /// `com.gbros.tabslite.data.tuner.TunerInstrument`
 public enum TunerInstrument: String, CaseIterable, Hashable, Sendable {
-    case guitar, guitar12, guitar7, bass, bass5, ukulele, banjo, tenorBanjo, mandolin, violin, viola, cello
+    case guitar, guitar12, guitar7, baritoneGuitar, bass, bass5, ukulele, banjo, tenorBanjo, mandolin, violin, viola, cello
 
     public var nameKey: String {
         switch self {
         case .guitar: "tuner_instrument_guitar"
         case .guitar12: "tuner_instrument_guitar_12"
         case .guitar7: "tuner_instrument_guitar_7"
+        case .baritoneGuitar: "tuner_instrument_baritone_guitar"
         case .bass: "tuner_instrument_bass"
         case .bass5: "tuner_instrument_bass_5"
         case .ukulele: "tuner_instrument_ukulele"
@@ -25,11 +26,11 @@ public enum TunerInstrument: String, CaseIterable, Hashable, Sendable {
         }
     }
 
-    public var isPlus: Bool { [.guitar7, .mandolin, .violin, .viola, .cello].contains(self) }
+    public var isPlus: Bool { [.guitar7, .baritoneGuitar, .mandolin, .violin, .viola, .cello].contains(self) }
 
     /// The tuner's instrument groups, as the tuning picker lists them (`tuner_group_*`)
     public static let groups: [(key: String, instruments: [TunerInstrument])] = [
-        ("tuner_group_guitars", [.guitar, .guitar12, .guitar7]),
+        ("tuner_group_guitars", [.guitar, .baritoneGuitar, .guitar12, .guitar7]),
         ("tuner_group_basses", [.bass, .bass5]),
         ("tuner_group_folk", [.ukulele, .banjo, .tenorBanjo, .mandolin]),
         ("tuner_group_orchestral", [.violin, .viola, .cello]),
@@ -109,6 +110,9 @@ public enum TuningPresets {
         Tuning(id: "guitar_open_g", instrument: .guitar, strings: [38, 43, 50, 55, 59, 62], isPlus: true, nameKey: "tuner_tuning_open_g"),
         Tuning(id: "guitar12_standard", instrument: .guitar12, strings: [40, 45, 50, 55, 59, 64], nameKey: "tuner_tuning_standard"),
         Tuning(id: "guitar7_standard", instrument: .guitar7, strings: [35, 40, 45, 50, 55, 59, 64], isPlus: true, nameKey: "tuner_tuning_standard"),
+        Tuning(id: "baritone_b_standard", instrument: .baritoneGuitar, strings: [35, 40, 45, 50, 54, 59], isPlus: true, nameKey: "tuner_tuning_b_standard"),
+        Tuning(id: "baritone_a_standard", instrument: .baritoneGuitar, strings: [33, 38, 43, 48, 52, 57], isPlus: true, nameKey: "tuner_tuning_a_standard"),
+        Tuning(id: "baritone_c_standard", instrument: .baritoneGuitar, strings: [36, 41, 46, 51, 55, 60], isPlus: true, nameKey: "tuner_tuning_c_standard"),
         Tuning(id: "bass_standard", instrument: .bass, strings: [28, 33, 38, 43], nameKey: "tuner_tuning_standard"),
         Tuning(id: "bass_drop_d", instrument: .bass, strings: [26, 33, 38, 43], nameKey: "tuner_tuning_drop_d"),
         Tuning(id: "bass5_standard", instrument: .bass5, strings: [23, 28, 33, 38, 43], nameKey: "tuner_tuning_standard"),
