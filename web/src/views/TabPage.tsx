@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
-import { artistUrl } from '../data/songs';
 import { fetchMyRating, rateTab } from '../data/ratings';
 import { fetchMyNote, saveMyNote } from '../data/notes';
 import { MAX_NOTE_LENGTH, normalizeNote } from '../model/note';
@@ -14,6 +13,7 @@ import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorit
 import { useAccount } from '../account/account';
 import { updateLibrary, useLibrary } from '../store/library';
 import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
+import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
 import {
   loadPreferences,
@@ -107,6 +107,8 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
   const [shareMessage, setShareMessage] = useState('');
   const library = useLibrary();
   const favorite = isFavorite(library, tab.id);
+  const localOnly = useLocalOnlyGuard();
+  const toggleFavoriteTab = () => updateLibrary((lib) => toggleFavorite(lib, tab.id, transpose));
 
   // Opened from a playlist: the entry's transpose applies, like the app's playlist entries.
   const playlist = context ? getPlaylist(library, context.playlistId) : undefined;
@@ -182,15 +184,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
           {tab.songName}
           {tab.version > 1 && <span class="version"> (ver {tab.version})</span>}
         </h1>
-        <p class="artist">
-          <a href={artistUrl(tab.artistId, tab.artistName)}>{tab.artistName}</a>
-          {tab.songId && (
-            <>
-              {' · '}
-              <a href={`/song/${encodeURIComponent(tab.songId)}`}>Other versions</a>
-            </>
-          )}
-        </p>
+        <p class="artist">{tab.artistName}</p>
         <p class="details">{details.join(' · ')}</p>
         <TabDescription key={tab.id} text={tab.versionDescription} />
       </header>
@@ -199,11 +193,11 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
         <button
           type="button"
           aria-pressed={favorite}
-          onClick={() => updateLibrary((lib) => toggleFavorite(lib, tab.id, transpose))}
+          onClick={() => (favorite ? toggleFavoriteTab() : localOnly.guard(toggleFavoriteTab))}
         >
           {favorite ? '★ Favorite' : '☆ Favorite'}
         </button>
-        <button type="button" onClick={() => setAddingToPlaylist(true)}>
+        <button type="button" onClick={() => localOnly.guard(() => setAddingToPlaylist(true))}>
           + Playlist
         </button>
         <button type="button" onClick={share}>
@@ -339,6 +333,7 @@ function TabView({ tab, context }: { tab: Tab; context?: PlaylistContext }) {
       )}
 
       {addingToPlaylist && <AddToPlaylistDialog tabId={tab.id} transpose={transpose} onClose={() => setAddingToPlaylist(false)} />}
+      {localOnly.dialog}
 
       {openChord && (
         <ChordDialog

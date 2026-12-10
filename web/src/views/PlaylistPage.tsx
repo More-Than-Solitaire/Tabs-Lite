@@ -7,6 +7,7 @@ import { updateLibrary, useLibrary } from '../store/library';
 import { loadPreferences, updatePreferences, type SortBy } from '../store/settings';
 import { CreatePlaylistDialog } from './PlaylistsPage';
 import { occurrenceKeys } from '../model/reorder';
+import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
 import { ShareButton } from './components/ShareButton';
 import { useDragReorder } from './components/useDragReorder';
 
@@ -19,6 +20,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [sortBy, setSortBy] = useState<SortBy>(() => loadPreferences().favoritesSort);
+  const localOnly = useLocalOnlyGuard();
 
   const ids = useMemo(() => playlist?.entries.map((e) => e.tabId) ?? [], [playlist]);
   const idKey = ids.join(',');
@@ -96,7 +98,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
           ) : (
             <>
               <ShareButton playlistId={playlistId} title={playlist.title} />
-              <button type="button" onClick={() => setEditing(true)}>
+              <button type="button" onClick={() => localOnly.guard(() => setEditing(true))}>
                 Edit
               </button>
               <button
@@ -114,6 +116,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
           )}
         </div>
       </div>
+      <LibraryBanner />
       {playlist.description && <p class="description">{playlist.description}</p>}
       {error && <p class="status error">Couldn't load some tab details. Check your connection.</p>}
       {rows.length === 0 && (
@@ -130,7 +133,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             tab={tab}
             loading={!tabs}
             href={`/tab/${encodeURIComponent(entry.tabId)}${query(index)}`}
-            onRemove={() => edit((p) => removeEntry(p, index))}
+            onRemove={() => localOnly.guard(() => edit((p) => removeEntry(p, index)))}
             dragging={reorder.drag?.from === index}
             style={reorder.itemStyle(index)}
             handle={isFavorites || rows.length < 2 ? undefined : reorder.handleProps(index)}
@@ -149,6 +152,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
           onCreate={(title, description) => edit((p) => ({ ...p, title: title.trim(), description: description.trim(), dateModified: Date.now() }))}
         />
       )}
+      {localOnly.dialog}
     </section>
   );
 }

@@ -210,7 +210,7 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
       <header class="tab-header">
         <h1>{fixTabId ? 'Suggest a fix' : fromTabId ? 'New version' : 'Create tab'}</h1>
         <p class="artist">
-          <a href={`/song/${encodeURIComponent(songId)}`}>{songState.song.songName}</a> by {songState.song.artistName}
+          {songState.song.songName} by {songState.song.artistName}
         </p>
       </header>
 

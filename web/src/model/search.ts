@@ -55,7 +55,7 @@ export interface SongHit {
   id: string;
   songName: string;
   artistName: string;
-  /** The artist's document ID, for the artist page; empty if unknown */
+  /** The artist's document ID, empty if unknown */
   artistId?: string;
   votes: number;
   versions: number;
@@ -84,52 +84,7 @@ export function rankSongs(songs: SongHit[], query: string): SongHit[] {
     .map(({ song }) => song);
 }
 
-/**
- * Filters cached UG suggestions for the full query. The UG endpoint only accepts the first five
- * characters, like the Android app does.
- */
-export function filterSuggestions(suggestions: string[], query: string, max = 8): string[] {
-  const q = cleanQuery(query).toLowerCase();
-  return unique(suggestions.filter((s) => s.toLowerCase().includes(q))).slice(0, max);
-}
-
 function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
 }
 
-/** A suggestion split into the part that matches the typed query and the rest, for bolding the rest. */
-export interface MatchPart {
-  text: string;
-  match: boolean;
-}
-
-/**
- * Splits `suggestion` around the first case-insensitive occurrence of `query`, so the typed part can be
- * shown muted and the completion bold. Returns one non-matching part when the query isn't found.
- */
-export function highlightMatch(suggestion: string, query: string): MatchPart[] {
-  const q = cleanQuery(query).toLowerCase();
-  const start = q ? suggestion.toLowerCase().indexOf(q) : -1;
-  if (start < 0) return [{ text: suggestion, match: false }];
-  const end = start + q.length;
-  return [
-    { text: suggestion.slice(0, start), match: false },
-    { text: suggestion.slice(start, end), match: true },
-    { text: suggestion.slice(end), match: false },
-  ].filter((part) => part.text);
-}
-
-export const MAX_RECENT_SEARCHES = 5;
-
-/** Puts `query` first in the recent searches, without duplicates (ignoring case), keeping at most `max`. */
-export function addRecentSearch(recent: string[], query: string, max = MAX_RECENT_SEARCHES): string[] {
-  const q = cleanQuery(query);
-  if (!q) return recent;
-  return [q, ...recent.filter((r) => r.toLowerCase() !== q.toLowerCase())].slice(0, max);
-}
-
-/** Reads a stored recent-searches list, dropping anything that isn't a non-empty string. */
-export function parseRecentSearches(value: unknown, max = MAX_RECENT_SEARCHES): string[] {
-  if (!Array.isArray(value)) return [];
-  return unique(value.filter((s): s is string => typeof s === 'string' && s.trim() !== '')).slice(0, max);
-}
