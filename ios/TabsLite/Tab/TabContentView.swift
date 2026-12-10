@@ -68,7 +68,7 @@ private struct MonospacedLine: View {
                     .fixedSize()
             }
             // a line of only chords (over spaces) needs no text line under it
-            if line.chords.isEmpty || !line.text.allSatisfy(.isWhitespace) {
+            if line.chords.isEmpty || !line.text.allSatisfy({ $0.isWhitespace }) {
                 Text(lineText)
                     .font(font)
                     .fixedSize()
