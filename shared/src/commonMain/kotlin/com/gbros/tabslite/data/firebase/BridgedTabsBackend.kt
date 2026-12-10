@@ -1,0 +1,535 @@
+package com.gbros.tabslite.data.firebase
+
+import com.gbros.tabslite.data.SearchSuggestions
+import com.gbros.tabslite.data.chord.ChordTuning
+import com.gbros.tabslite.data.chord.ChordVariation
+import com.gbros.tabslite.data.servertypes.SearchRequestType
+import com.gbros.tabslite.data.servertypes.SongRequestType
+import com.gbros.tabslite.data.servertypes.TabEditRequestType
+import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.servertypes.TabRequestTypeFields
+import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.utilities.ChordFetchReports
+import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.NotFoundException
+import com.gbros.tabslite.utilities.OwnTabStatus
+import com.gbros.tabslite.utilities.RatingResult
+import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.TabsBackend
+import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
+import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
+import com.gbros.tabslite.utilities.UltimateGuitarApi
+import kotlin.concurrent.Volatile
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+
+/**
+ * [TabsBackend] over [FirestoreBridge] and [FunctionsBridge]: the iOS app's backend. It sends the
+ * same Firestore queries and writes as the Android app's `BackendConnection` (keep the two in step,
+ * since the backend's rules compatibility test replays every client's calls), and gets search,
+ * suggestions and Popular from ultimate-guitar.com through [UltimateGuitarApi], as Android does.
+ *
+ * @param signedInUid the signed in account's uid, or null if nobody is signed in (Firebase Auth's
+ * current user)
+ */
+class BridgedTabsBackend(
+    private val firestore: FirestoreBridge,
+    private val functions: FunctionsBridge,
+    private val signedInUid: () -> String?,
+) : TabsBackend {
+
+    //#region ultimate-guitar.com
+
+    override suspend fun searchSuggest(query: String): SearchSuggestions? = UltimateGuitarApi.searchSuggest(query)
+
+    override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType =
+        UltimateGuitarApi.search(title, artistId, page, types)
+
+    override suspend fun fetchTopTabs(): List<Tab> = UltimateGuitarApi.fetchTopTabs()
+
+    //#endregion
+
+    //#region songs and artists
+
+    override suspend fun createSong(song: SongRequestType): String {
+        val uid = signedInUidForSubmitting()
+        require(song.song_name.isNotBlank()) { "Song name cannot be blank" }
+        require(song.artist_name.isNotBlank()) { "Artist name cannot be blank" }
+        require(song.artist_id.isNotBlank()) { "Artist ID cannot be blank - ensure the artist has been created first." }
+        require(song.song_genre.isNotBlank()) { "Song genre cannot be blank" }
+
+        // an existing song with the same name, artist and genre
+        val existing = firestore.get(
+            FirestoreQuery(
+                SONGS,
+                FirestoreFilter.And(
+                    listOf(
+                        FirestoreFilter.EqualTo("song_name", song.song_name),
+                        FirestoreFilter.EqualTo("artist_name", song.artist_name),
+                        FirestoreFilter.EqualTo("artist_id", song.artist_id),
+                        FirestoreFilter.EqualTo("song_genre", song.song_genre),
+                    ),
+                ),
+                limit = 1,
+            ),
+        )
+        existing.documents.firstOrNull()?.let { return it.id }
+
+        val id = firestore.autoId(SONGS)
+        song.song_id = id
+        song.created_by = uid
+        firestore.set("$SONGS/$id", songFields(song))
+        AppLog.v(TAG, "Created song $id")
+        return id
+    }
+
+    override suspend fun fetchArtistId(artistName: String): String {
+        if (artistName.isBlank()) return ""
+        val found = firestore.get(FirestoreQuery(ARTISTS, FirestoreFilter.EqualTo("artist_name", artistName), limit = 1))
+        return found.documents.firstOrNull()?.id ?: throw NotFoundException("Artist $artistName not found in database")
+    }
+
+    override suspend fun fetchSongDetails(songId: String): SongRequestType? {
+        if (songId.isBlank()) return null
+        val fields = firestore.get("$SONGS/$songId")?.fields ?: return null
+        return SongRequestType(
+            song_id = fields.string("song_id"),
+            song_name = fields.string("song_name"),
+            artist_name = fields.string("artist_name"),
+            artist_id = fields.string("artist_id"),
+            song_genre = fields.string("song_genre"),
+            total_votes = (fields["total_votes"] as? Number)?.toInt() ?: 0,
+            versions_count = (fields["versions_count"] as? Number)?.toInt() ?: 0,
+            status = fields["status"] as? String ?: "pending",
+            created_by = fields.string("created_by"),
+        )
+    }
+
+    override suspend fun createArtist(artistName: String): String {
+        val uid = signedInUidForSubmitting()
+        val id = firestore.autoId(ARTISTS)
+        // the fields Android's ArtistRequestType writes
+        firestore.set("$ARTISTS/$id", mapOf("artist_id" to id, "artist_name" to artistName, "status" to "pending", "created_by" to uid))
+        return id
+    }
+
+    //#endregion
+
+    //#region the user's own tabs
+
+    override suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab {
+        val uid = signedInUidForSubmitting()
+        // contributor names aren't shown, so only the uid is stored
+        tab.contributor = TabRequestType.ContributorInfo(user_id = uid, username = "")
+        // a private tab starts readable by its author only; a pending one has no readers
+        tab.status = if (isPrivate) Tab.STATUS_PRIVATE else Tab.STATUS_PENDING
+        tab.readers = if (isPrivate) listOf(uid) else emptyList()
+        tab.shared_via = emptyList()
+
+        val song = firestore.get("$SONGS/${tab.song_id}")?.fields ?: throw NotFoundException("Song ${tab.song_id} not found in database")
+        tab.artist_id = song["artist_id"] as String
+        tab.artist_name = song["artist_name"] as String
+        tab.song_genre = song["song_genre"] as String
+        tab.song_name = song["song_name"] as String
+        tab.date = Clock.System.now().toEpochMilliseconds()
+
+        val id = firestore.autoId(TABS)
+        tab.id = id
+        firestore.set("$TABS/$id", TabRequestTypeFields.toFields(tab))
+        AppLog.v(TAG, "Created ${tab.status} tab $id")
+        return tab.toTab()
+    }
+
+    override suspend fun updateOwnTab(update: TabEditRequestType) {
+        signedInUidForSubmitting()
+        firestore.update(
+            "$TABS/${update.tab_id}",
+            mapOf(
+                "content" to update.content,
+                "version_description" to update.version_description,
+                "difficulty" to update.difficulty,
+                "tuning" to update.tuning,
+                "capo" to update.capo,
+                // the rules need it, so reviewers can see when a tab changed during review
+                "updated_at" to FirestoreFieldValue.ServerTimestamp,
+            ),
+        )
+        AppLog.v(TAG, "Updated own tab ${update.tab_id}")
+    }
+
+    override suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus) {
+        val uid = signedInUidForSubmitting()
+        val fields = mutableMapOf<String, Any?>(
+            "status" to status.serverName,
+            "updated_at" to FirestoreFieldValue.ServerTimestamp,
+        )
+        // the author must be a reader of a private tab; one created pending has no readers yet
+        if (status == OwnTabStatus.Private) fields["readers"] = FirestoreFieldValue.ArrayUnion(listOf(uid))
+        firestore.update("$TABS/$tabId", fields)
+        AppLog.v(TAG, "Set own tab $tabId to ${status.serverName}")
+    }
+
+    //#endregion
+
+    //#region chords
+
+    override suspend fun fetchChordVariations(chordIds: List<CharSequence>, tuning: ChordTuning): Map<String, List<ChordVariation>> {
+        // piano chords are generated locally (PianoChord), so they have no Firestore id
+        val instrumentPath = tuning.instrument.firestoreId
+        if (chordIds.isEmpty() || instrumentPath == null) return emptyMap()
+        val collection = "chordVariations/$instrumentPath/${tuning.notes}"
+
+        // Firestore 'in' queries support at most 30 comparison values, so query in chunks
+        val fetched = mutableSetOf<String>() // chords whose query succeeded, found or not
+        val documents = chordIds.map { it.toString() }.distinct().chunked(FIRESTORE_MAX_IN_VALUES).flatMap { chunk ->
+            try {
+                firestore.get(FirestoreQuery(collection, FirestoreFilter.InArray("chord", chunk))).documents.also { fetched += chunk }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                AppLog.w(TAG, "Failed to fetch chord variations for $chunk.", ex)
+                ChordFetchReports.queryFailed(chunk, tuning, ex)
+                emptyList()
+            }
+        }
+
+        val result = mutableMapOf<String, List<ChordVariation>>()
+        for (document in documents) {
+            try {
+                val chord = TabRequestTypeFields.chord(document.fields)
+                result[chord.chord] = chord.variations.map { variation -> variation.toChordVariation(chord.chord, tuning) }
+            } catch (ex: Exception) {
+                AppLog.e(TAG, "Failed to fetch chord variation for '${document.id}'.", ex)
+                ChordFetchReports.unreadable(document.id, tuning, ex)
+            }
+        }
+
+        // the server has no shapes for these chords in this tuning; they're fetched again next time
+        val notFound = fetched.filter { it !in result }
+        if (notFound.isNotEmpty()) {
+            AppLog.w(TAG, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes}")
+            notFound.forEach { ChordFetchReports.notFound(it, tuning) }
+        }
+        return result
+    }
+
+    //#endregion
+
+    //#region tabs
+
+    /**
+     * Set once Firestore rejects the signed-in query for public and private tabs at once, so later
+     * fetches go straight to [fetchReadableTabsSeparately]
+     */
+    @Volatile
+    private var combinedQueryRejected = false
+
+    /**
+     * Run [query] on the server only: offline, the default falls back to Firestore's (usually empty)
+     * cache, which looks like the tabs don't exist rather than like there's no internet
+     *
+     * @throws NoInternetException if the server can't be reached
+     */
+    private suspend fun serverDocuments(query: FirestoreQuery, tabIds: List<String>): List<FirestoreDocument> = try {
+        firestore.get(query, serverOnly = true).documents
+    } catch (ex: FirebaseBridgeException) {
+        if (ex.isUnavailable) throw NoInternetException("Can't fetch tabs (${tabIds.joinToString()}). No internet access.", ex)
+        throw ex
+    }
+
+    private fun List<FirestoreDocument>.tabIds(): Set<String> = mapNotNull { it.fields["id"] as? String }.toSet()
+
+    /**
+     * The approved and pending tabs among [tabIds], which anyone can read
+     */
+    private suspend fun fetchPublicTabs(tabIds: List<String>): List<FirestoreDocument> = serverDocuments(
+        FirestoreQuery(
+            TABS,
+            FirestoreFilter.And(
+                listOf(
+                    // must filter so the rules know the query is allowed
+                    FirestoreFilter.InArray("status", PUBLIC_STATUSES),
+                    FirestoreFilter.InArray("id", tabIds),
+                ),
+            ),
+        ),
+        tabIds,
+    )
+
+    /**
+     * The tabs among [tabIds] that [uid] can read: public ones, and private ones that list them as
+     * a reader. One query, with three disjunctions per tab.
+     */
+    private suspend fun fetchReadableTabs(tabIds: List<String>, uid: String): List<FirestoreDocument> {
+        if (!combinedQueryRejected) {
+            try {
+                return serverDocuments(
+                    FirestoreQuery(
+                        TABS,
+                        FirestoreFilter.And(
+                            listOf(
+                                FirestoreFilter.InArray("id", tabIds),
+                                FirestoreFilter.Or(
+                                    listOf(
+                                        FirestoreFilter.InArray("status", PUBLIC_STATUSES),
+                                        FirestoreFilter.And(
+                                            listOf(
+                                                FirestoreFilter.EqualTo("status", Tab.STATUS_PRIVATE),
+                                                FirestoreFilter.ArrayContains("readers", uid),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                    tabIds,
+                )
+            } catch (ex: NoInternetException) {
+                throw ex
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                combinedQueryRejected = true
+                ErrorReports.unexpected(TAG, "The query for public and private tabs was rejected; querying them separately", ex, "tab.fetch_combined")
+            }
+        }
+        return fetchReadableTabsSeparately(tabIds, uid)
+    }
+
+    /**
+     * [fetchReadableTabs] as two queries: the public tabs, then the private ones still missing
+     */
+    private suspend fun fetchReadableTabsSeparately(tabIds: List<String>, uid: String): List<FirestoreDocument> {
+        val public = fetchPublicTabs(tabIds)
+        val missing = tabIds - public.tabIds()
+        if (missing.isEmpty()) return public
+        val private = try {
+            serverDocuments(
+                FirestoreQuery(
+                    TABS,
+                    FirestoreFilter.And(
+                        listOf(
+                            FirestoreFilter.EqualTo("status", Tab.STATUS_PRIVATE),
+                            FirestoreFilter.ArrayContains("readers", uid),
+                            FirestoreFilter.InArray("id", missing),
+                        ),
+                    ),
+                ),
+                missing,
+            )
+        } catch (ex: FirebaseBridgeException) {
+            // denied before the rules allowing private tabs are live
+            AppLog.w(TAG, "Couldn't fetch private tabs (${ex.code})", ex)
+            emptyList()
+        }
+        return public + private
+    }
+
+    /**
+     * The signed-in user's own tabs among [tabIds] that were taken down after a copyright notice
+     * (status `takedown`), which the rules keep readable by their author only
+     */
+    private suspend fun fetchOwnTakenDownTabs(tabIds: List<String>): List<FirestoreDocument> {
+        val uid = signedInUid()
+        if (tabIds.isEmpty() || uid == null) return emptyList()
+        return try {
+            firestore.get(
+                FirestoreQuery(
+                    TABS,
+                    FirestoreFilter.And(
+                        listOf(
+                            FirestoreFilter.EqualTo("status", "takedown"),
+                            FirestoreFilter.EqualTo("contributor.user_id", uid),
+                            FirestoreFilter.InArray("id", tabIds),
+                        ),
+                    ),
+                ),
+                serverOnly = true,
+            ).documents
+        } catch (ex: FirebaseBridgeException) {
+            // denied before the rules allowing this are live; offline is reported by the public query
+            AppLog.w(TAG, "Couldn't check for the user's taken-down tabs (${ex.code})", ex)
+            emptyList()
+        }
+    }
+
+    override suspend fun fetchTabs(tabIds: List<String>): List<Tab> {
+        AppLog.v(TAG, "Loading tabs ${tabIds.joinToString()}.")
+        val uid = signedInUid()
+        val documents = tabIds.distinct().chunked(if (uid == null) SIGNED_OUT_TABS_PER_QUERY else TabsBackend.MAX_TABS_PER_FETCH).flatMap { chunk ->
+            val readable = if (uid == null) fetchPublicTabs(chunk) else fetchReadableTabs(chunk, uid)
+            readable + fetchOwnTakenDownTabs(chunk - readable.tabIds())
+        }
+        if (documents.isEmpty()) throw NotFoundException("Tabs (${tabIds.joinToString()}) not found in database")
+        try {
+            return documents.map { document -> TabRequestTypeFields.tab(document.fields).toTab() }
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            throw TabFetchException("Error parsing tabs from firestore", ex)
+        }
+    }
+
+    override suspend fun fetchTabsBySongId(songId: String): List<Tab> = fetchTabsWithContent(
+        FirestoreQuery(
+            TABS,
+            FirestoreFilter.And(listOf(FirestoreFilter.EqualTo("status", "approved"), FirestoreFilter.EqualTo("song_id", songId))),
+            limit = 150,
+        ),
+        "for songId $songId",
+    )
+
+    override suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean): List<Tab> = fetchTabsWithContent(
+        FirestoreQuery(
+            TABS,
+            FirestoreFilter.And(
+                listOf(
+                    FirestoreFilter.InArray("status", if (allowPending) listOf("approved", "pending") else listOf("approved")),
+                    FirestoreFilter.EqualTo("song_name", songName),
+                ),
+            ),
+            limit = 20,
+        ),
+        "by song name",
+    )
+
+    /**
+     * The tabs [query] finds that can be read and have content
+     */
+    private suspend fun fetchTabsWithContent(query: FirestoreQuery, what: String): List<Tab> {
+        val documents = try {
+            firestore.get(query).documents
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            throw TabFetchException("Error fetching tabs $what from Firestore.", ex)
+        }
+        return documents.mapNotNull { document ->
+            try {
+                TabRequestTypeFields.tab(document.fields).toTab().takeIf { it.content.isNotBlank() }
+                    ?: null.also { AppLog.w(TAG, "Fetched tab ${document.id} has blank content. Skipping.") }
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Error processing a tab document (${document.id}) $what", ex, "tab.parse", mapOf("tab_id" to document.id))
+                null
+            }
+        }
+    }
+
+    //#endregion
+
+    //#region ratings, notes and suggested fixes
+
+    override suspend fun rateTab(tabId: String, stars: Int): RatingResult {
+        val data = functions.call("rateTab", mapOf("tabId" to tabId, "stars" to stars)) as? Map<*, *>
+            ?: throw IllegalStateException("rateTab returned no data")
+        return RatingResult(
+            rating = (data["rating"] as Number).toDouble(),
+            votes = (data["votes"] as Number).toInt(),
+            stars = (data["stars"] as Number).toInt(),
+        )
+    }
+
+    override suspend fun fetchMyRating(tabId: String): Int? {
+        val uid = signedInUid() ?: return null
+        return (firestore.get("ratings/$uid/tabs/$tabId")?.fields?.get("stars") as? Number)?.toInt()
+    }
+
+    private fun myNotePath(tabId: String): String {
+        val uid = signedInUid() ?: throw IllegalStateException("Sign in to write notes")
+        return "notes/$uid/tabs/$tabId"
+    }
+
+    override suspend fun fetchMyNote(tabId: String): String? {
+        if (signedInUid() == null) return null
+        // falls back to Firestore's local cache when offline, which includes notes saved offline
+        return firestore.get(myNotePath(tabId))?.fields?.get("text") as? String
+    }
+
+    override suspend fun saveMyNote(tabId: String, text: String) {
+        val path = myNotePath(tabId)
+        if (text.isBlank()) {
+            firestore.delete(path)
+        } else {
+            firestore.set(path, mapOf("text" to text, "updatedAt" to FirestoreFieldValue.ServerTimestamp))
+        }
+    }
+
+    private fun myEditPath(tabId: String): String = "$TABS/$tabId/edits/${signedInUidForSubmitting()}"
+
+    override suspend fun submitTabEdit(edit: TabEditRequestType) {
+        firestore.set(
+            myEditPath(edit.tab_id),
+            mapOf(
+                "tab_id" to edit.tab_id,
+                "content" to edit.content,
+                "version_description" to edit.version_description,
+                "difficulty" to edit.difficulty,
+                "tuning" to edit.tuning,
+                "capo" to edit.capo,
+                "summary" to edit.summary,
+                "status" to "pending",
+                "updated_at" to FirestoreFieldValue.ServerTimestamp,
+            ),
+        )
+        AppLog.v(TAG, "Suggested an edit to tab ${edit.tab_id}")
+    }
+
+    override suspend fun fetchMyTabEdit(tabId: String): TabEditRequestType? {
+        if (signedInUid() == null) return null
+        val fields = firestore.get(myEditPath(tabId))?.fields ?: return null
+        return TabEditRequestType(
+            tab_id = tabId,
+            content = fields.string("content"),
+            version_description = fields.string("version_description"),
+            difficulty = fields.string("difficulty"),
+            tuning = fields.string("tuning"),
+            capo = (fields["capo"] as? Number)?.toInt() ?: 0,
+            summary = fields.string("summary"),
+        )
+    }
+
+    //#endregion
+
+    /**
+     * The signed in user's uid, which new songs, artists, tabs and edits are submitted under
+     *
+     * @throws IllegalStateException if nobody is signed in
+     */
+    private fun signedInUidForSubmitting(): String =
+        signedInUid() ?: throw IllegalStateException("Sign in to submit songs, tabs and edits")
+
+    private fun Map<String, Any?>.string(name: String): String = this[name] as? String ?: ""
+
+    private companion object {
+        const val TABS = "tabs"
+        const val SONGS = "songs"
+        const val ARTISTS = "artists"
+
+        /** Firestore rejects 'in' queries with more than 30 comparison values */
+        const val FIRESTORE_MAX_IN_VALUES = 30
+
+        /** The statuses of tabs anyone can read */
+        val PUBLIC_STATUSES = listOf("approved", Tab.STATUS_PENDING)
+
+        /** Two disjunctions per tab (approved or pending) when nobody is signed in; Firestore allows 30 */
+        const val SIGNED_OUT_TABS_PER_QUERY = 15
+
+        /** The fields Android's Firestore object mapping writes for a [SongRequestType] */
+        fun songFields(song: SongRequestType): Map<String, Any?> = with(song) {
+            mapOf(
+                "song_id" to song_id,
+                "song_name" to song_name,
+                "artist_name" to artist_name,
+                "artist_id" to artist_id,
+                "song_genre" to song_genre,
+                "total_votes" to total_votes,
+                "versions_count" to versions_count,
+                "status" to status,
+                "created_by" to created_by,
+            )
+        }
+    }
+}
