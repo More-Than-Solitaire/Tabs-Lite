@@ -1,6 +1,6 @@
 package com.gbros.tabslite.ui.playlist
 
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.PlaylistRepository
@@ -89,7 +89,7 @@ class SharedPlaylistViewModel(
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: Exception) {
-        Log.w(TAG, "Couldn't load shared playlist $shareId", ex)
+        AppLog.w(TAG, "Couldn't load shared playlist $shareId", ex)
         SharedPlaylistUiState.Status.Error
     }
 }

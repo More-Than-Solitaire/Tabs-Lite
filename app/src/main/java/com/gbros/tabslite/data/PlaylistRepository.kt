@@ -1,7 +1,7 @@
 package com.gbros.tabslite.data
 
 import android.content.res.Resources.NotFoundException
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -93,9 +93,9 @@ class PlaylistRepository(
 
             // replace the top tabs playlist with these tabs in a single transaction
             database.replaceTopTabs(topTabs)
-            Log.i(TAG, "Initial top tabs fetched successfully.")
+            AppLog.i(TAG, "Initial top tabs fetched successfully.")
         } catch (ex: TabsBackend.NoInternetException) {
-            Log.i(TAG, "Initial top tabs fetch failed due to no internet connection.", ex)
+            AppLog.i(TAG, "Initial top tabs fetch failed due to no internet connection.", ex)
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Unexpected exception during initial top tabs fetch: ${ex.message}", ex, "playlist.top_tabs")
         }
@@ -146,7 +146,7 @@ class PlaylistRepository(
      */
     fun onNetworkStateChanged(state: NetworkState) {
         val previous = networkState.getAndUpdate { state }
-        Log.d(TAG, "Network state changed from $previous to $state")
+        AppLog.d(TAG, "Network state changed from $previous to $state")
         if (state == NetworkState.Available && previous != NetworkState.Available) {
             retryMissingTabDownloads()
         }
@@ -189,7 +189,7 @@ class PlaylistRepository(
             automaticRetries.incrementAndGet()
             automaticRetryScheduled.set(false)
             if (networkState.value == NetworkState.Available && downloads.value.waitingForInternet) {
-                Log.i(TAG, "Retrying the playlist tab downloads that failed for lack of internet (attempt ${attempt + 1})")
+                AppLog.i(TAG, "Retrying the playlist tab downloads that failed for lack of internet (attempt ${attempt + 1})")
                 retryFailedDownloads()
             }
         }
@@ -214,7 +214,7 @@ class PlaylistRepository(
                 }
                 if (idsToFetch.isEmpty()) return@onEach
 
-                Log.d(TAG, "New empty tabs to fetch: ${idsToFetch.size}")
+                AppLog.d(TAG, "New empty tabs to fetch: ${idsToFetch.size}")
                 // firestore allows at most 30 disjunctions, and each tab counts twice for status in [approved, pending]
                 idsToFetch.chunked(15).forEach { batch -> scope.launch { downloadTabs(batch) } }
             }
@@ -229,7 +229,7 @@ class PlaylistRepository(
         var unavailable = emptySet<String>()
         var waitingForInternet: Boolean? = null
         try {
-            Log.i(TAG, "Fetching batch of ${batch.size} empty tabs.")
+            AppLog.i(TAG, "Fetching batch of ${batch.size} empty tabs.")
             val tabs = backend.fetchTabs(batch)
             // one statement per batch, rather than Room's per-tab upsert
             database.upsertTabs(tabs)
@@ -238,11 +238,11 @@ class PlaylistRepository(
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: TabsBackend.NoInternetException) {
-            Log.i(TAG, "Empty tab fetch failed: no internet. Will retry once the internet is back.", ex)
+            AppLog.i(TAG, "Empty tab fetch failed: no internet. Will retry once the internet is back.", ex)
             failed = batch.toSet()
             waitingForInternet = true
         } catch (ex: NotFoundException) {  // includes UnavailableForLegalReasonsException
-            Log.w(TAG, "Empty tabs not found: ${ex.message}")
+            AppLog.w(TAG, "Empty tabs not found: ${ex.message}")
             unavailable = batch.toSet()
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Exception during empty tab fetch: ${ex.message}", ex, "playlist.download_tabs")
@@ -284,7 +284,7 @@ class PlaylistRepository(
         try {
             PlaylistEntry.sortLinkedList(unsorted) { it.entry }
         } catch (ex: BrokenLinkedListException) {
-            Log.w(TAG, "Caught broken linked list sorting playlist $playlistId. Relinking it")
+            AppLog.w(TAG, "Caught broken linked list sorting playlist $playlistId. Relinking it")
             // relinking changes the entries, so this emits again, sorted
             scope.launch { dataAccess.getOrderedEntriesInPlaylist(playlistId) }
             val byId = unsorted.associateBy { it.entry.entryId }
@@ -512,7 +512,7 @@ class PlaylistRepository(
         val waitingForInternet = awaitDownloads(importedTabIds) { progress ->
             onProgressChange(ADDING_ENTRIES_PROGRESS + progress * (1 - ADDING_ENTRIES_PROGRESS))
         }
-        if (waitingForInternet) Log.i(TAG, "Playlist import completed without internet access.")
+        if (waitingForInternet) AppLog.i(TAG, "Playlist import completed without internet access.")
         return ImportResult(failedPlaylists, waitingForInternet)
     }
 

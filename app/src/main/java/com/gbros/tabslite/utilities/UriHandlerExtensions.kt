@@ -1,6 +1,5 @@
 package com.gbros.tabslite.utilities
 
-import android.util.Log
 import androidx.compose.ui.platform.UriHandler
 
 /**
@@ -13,9 +12,9 @@ fun UriHandler.tryOpenUri(uri: String) {
     try {
         openUri(uri)
     } catch (ex: IllegalArgumentException) {
-        Log.w(TAG, "No app can open '$uri'", ex)
+        AppLog.w(TAG, "No app can open '$uri'", ex)
     } catch (ex: SecurityException) {
-        Log.w(TAG, "Not allowed to open '$uri'", ex)
+        AppLog.w(TAG, "Not allowed to open '$uri'", ex)
     }
 }
 
