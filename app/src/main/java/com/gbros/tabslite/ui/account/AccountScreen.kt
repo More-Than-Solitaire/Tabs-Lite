@@ -61,6 +61,7 @@ import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
 import java.text.DateFormat
 import java.util.Date
+import kotlin.time.Clock
 import kotlinx.serialization.Serializable
 
 /**
@@ -340,7 +341,7 @@ private fun SignedInContent(
         if (hasNoEndDate) {
             InfoCard(text = stringResource(id = R.string.account_plus_active_no_end_date))
         } else {
-            val formattedDate = expiresAt?.let { DateFormat.getDateInstance(DateFormat.LONG).format(it) } ?: ""
+            val formattedDate = expiresAt?.let { DateFormat.getDateInstance(DateFormat.LONG).format(Date(it.toEpochMilliseconds())) } ?: ""
             InfoCard(text = stringResource(id = R.string.account_plus_active, formattedDate))
         }
     } else if (hasUnlinkedPurchase) {
@@ -481,7 +482,7 @@ private fun accountStateForPreview(signedIn: Boolean) = AccountUiState(
     signedInEmail = if (signedIn) "player@example.com" else null,
     isSignedIn = signedIn,
     isPlus = signedIn,
-    plusExpiresAt = Date(),
+    plusExpiresAt = Clock.System.now(),
     hasPlaySubscription = signedIn,
     plusPrice = "$7.00",
 )

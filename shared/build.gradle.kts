@@ -7,6 +7,13 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.ksp)
+}
+
+ksp {
+    // Room writes each database version's schema here (committed), to review schema changes and
+    // to write migration tests against
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 kotlin {
@@ -36,6 +43,8 @@ kotlin {
     compilerOptions {
         // expect/actual classes (AppLog, the TAG helper) are still marked beta
         freeCompilerArgs.add("-Xexpect-actual-classes")
+        // kotlin.concurrent.atomics (the shared replacement for java.util.concurrent) is still experimental
+        optIn.add("kotlin.concurrent.atomics.ExperimentalAtomicApi")
     }
 
     sourceSets {
@@ -52,10 +61,18 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.org.jetbrains.kotlinx.coroutines.test)
         }
+        androidMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+        }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
         }
     }
+}
+
+dependencies {
+    // Room generates the database for each target
+    add("kspAndroid", libs.room.compiler)
 }
 
 // PR CI runs `testDebugUnitTest` across the build; the multiplatform Android library has a single

@@ -1,18 +1,15 @@
 package com.gbros.tabslite.utilities
 
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
-import java.util.concurrent.TimeUnit
 
 /**
- * HTTP GETs to ultimate-guitar.com. The OkHttp engine is the Android choice; the rest of the client
- * is multiplatform.
+ * HTTP GETs to ultimate-guitar.com. Each platform supplies the engine ([ugHttpClient]: OkHttp on
+ * Android); the rest of the client is multiplatform.
  *
  * Requests behave like the `HttpURLConnection` calls they replaced: no timeouts unless a request
  * sets them, redirects followed, and the platform's default User-Agent unless one is given.
@@ -23,23 +20,12 @@ internal object UgHttp {
      */
     class Response(val status: Int, val body: String)
 
-    private val client = HttpClient(OkHttp) {
-        engine {
-            config {
-                // HttpURLConnection's defaults: wait as long as it takes
-                connectTimeout(0, TimeUnit.MILLISECONDS)
-                readTimeout(0, TimeUnit.MILLISECONDS)
-                writeTimeout(0, TimeUnit.MILLISECONDS)
-            }
-        }
-        install(HttpTimeout)
-        expectSuccess = false
-    }
+    private val client = ugHttpClient()
 
     /**
      * The User-Agent HttpURLConnection sent by default, e.g. `Dalvik/2.1.0 (Linux; U; Android 16; ...)`
      */
-    private val defaultUserAgent: String? = System.getProperty("http.agent")
+    private val defaultUserAgent: String? = PlatformInfo.defaultUserAgent
 
     /**
      * GET [url] with [headers]
@@ -61,4 +47,21 @@ internal object UgHttp {
         }
         return Response(response.status.value, response.bodyAsText())
     }
+}
+
+/**
+ * The HTTP client [UgHttp] uses, on the platform's engine: no timeouts unless a request sets them
+ * (it has the [io.ktor.client.plugins.HttpTimeout] plugin for that), redirects followed, and no
+ * exception for error statuses
+ */
+internal expect fun ugHttpClient(): HttpClient
+
+/**
+ * What the shared code needs to know about the device it runs on
+ */
+internal expect object PlatformInfo {
+    /**
+     * The User-Agent the platform's own HTTP stack sends, e.g. `Dalvik/2.1.0 (Linux; U; Android 16; ...)`
+     */
+    val defaultUserAgent: String?
 }

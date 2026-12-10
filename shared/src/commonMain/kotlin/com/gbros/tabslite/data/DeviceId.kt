@@ -62,7 +62,7 @@ class DeviceId(
          * A new random device ID: 16 lowercase hex digits
          */
         fun generate(random: Random = Random): String =
-            String(CharArray(LENGTH) { HEX_DIGITS[random.nextInt(HEX_DIGITS.length)] })
+            CharArray(LENGTH) { HEX_DIGITS[random.nextInt(HEX_DIGITS.length)] }.concatToString()
 
         /**
          * Whether [id] looks like a device ID made by [generate]

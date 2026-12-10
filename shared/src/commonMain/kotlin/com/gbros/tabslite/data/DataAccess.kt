@@ -193,7 +193,7 @@ interface DataAccess {
     }
 
     @Update
-    fun update(entry: PlaylistEntry)
+    suspend fun update(entry: PlaylistEntry)
 
     @Query("INSERT INTO playlist_entry (playlist_id, tab_id, next_entry_id, prev_entry_id, date_added, transpose) VALUES (:playlistId, :tabId, :nextEntryId, :prevEntryId, :dateAdded, :transpose)")
     suspend fun insert(playlistId: Int, tabId: String, nextEntryId: Int?, prevEntryId: Int?, dateAdded: Long, transpose: Int)

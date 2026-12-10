@@ -4,7 +4,6 @@ import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
-import io.sentry.Sentry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,8 +12,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import java.security.MessageDigest
-import java.util.Date
+import org.kotlincrypto.hash.sha2.SHA256
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Tabs Lite Pro accounts: signing in, the account's Pro entitlement, and linking a store purchase
@@ -44,7 +44,7 @@ class AccountRepository(
      */
     data class Entitlement(
         val active: Boolean,
-        val expiresAt: Date?,
+        val expiresAt: Instant?,
         /**
          * Whether Pro was granted manually with no end date (`sources.manual.unlimited` on the backend)
          */
@@ -57,7 +57,7 @@ class AccountRepository(
         /**
          * Whether this entitlement grants Pro right now
          */
-        val isCurrent: Boolean get() = active && (expiresAt?.after(Date()) ?: false)
+        val isCurrent: Boolean get() = active && (expiresAt?.let { it > Clock.System.now() } ?: false)
 
         companion object {
             /**
@@ -68,7 +68,7 @@ class AccountRepository(
                 val manual = sources?.get("manual") as? Map<*, *>
                 return Entitlement(
                     active = fields["active"] as? Boolean ?: false,
-                    expiresAt = (fields["expiresAt"] as? Number)?.toLong()?.let(::Date),
+                    expiresAt = (fields["expiresAt"] as? Number)?.toLong()?.let(Instant::fromEpochMilliseconds),
                     hasNoEndDate = manual?.get("active") == true && manual["unlimited"] == true,
                     hasPlaySubscription = sources?.containsKey("google_play") == true,
                 )
@@ -210,12 +210,8 @@ class AccountRepository(
             combine(signedInUid, isPlus) { uid, plus -> (uid != null) to plus }
                 .distinctUntilChanged()
                 .collect { (signedIn, plus) ->
-                    ErrorReports.capture {
-                        Sentry.configureScope { scope ->
-                            scope.setTag("signed_in", signedIn.toString())
-                            scope.setTag("pro", plus.toString())
-                        }
-                    }
+                    ErrorReports.setContextTag("signed_in", signedIn.toString())
+                    ErrorReports.setContextTag("pro", plus.toString())
                 }
         }
 
@@ -267,7 +263,7 @@ class AccountRepository(
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Google sign-in failed", ex, "account.sign_in.google")
             UsageMetrics.signInFinished("google", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
-            ex.localizedMessage ?: ex.toString()
+            ex.message ?: ex.toString()
         }
     }
 
@@ -284,7 +280,7 @@ class AccountRepository(
             null
         } catch (ex: Exception) {
             AppLog.w(TAG, "Couldn't send the sign-in email", ex)
-            ex.localizedMessage ?: ex.toString()
+            ex.message ?: ex.toString()
         }
     }
 
@@ -358,7 +354,7 @@ class AccountRepository(
             // usually an expired or already used link
             AppLog.w(TAG, "Email link sign-in failed", ex)
             UsageMetrics.signInFinished("email_link", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
-            ex.localizedMessage ?: ex.toString()
+            ex.message ?: ex.toString()
         }
     }
 
@@ -379,12 +375,12 @@ class AccountRepository(
             } else {
                 ErrorReports.unexpected(TAG, "Couldn't link the Play purchase: ${ex.code}", reported, "pro.link_purchase", ErrorReports.tags("code" to ex.code))
                 attemptedPurchaseTokens.remove(purchaseToken)
-                LinkState.Failed(ex.localizedMessage)
+                LinkState.Failed(ex.message)
             }
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Couldn't link the Play purchase", ex, "pro.link_purchase")
             attemptedPurchaseTokens.remove(purchaseToken)
-            _linkState.value = LinkState.Failed(ex.localizedMessage)
+            _linkState.value = LinkState.Failed(ex.message)
         }
     }
 
@@ -405,8 +401,7 @@ class AccountRepository(
      */
     private fun obfuscatedAccountId(): String? {
         val uid = currentUser.value?.uid ?: return null
-        return MessageDigest.getInstance("SHA-256").digest(uid.toByteArray())
-            .joinToString("") { byte -> "%02x".format(byte) }
+        return SHA256().digest(uid.encodeToByteArray()).toHexString()
     }
 
     /**
@@ -448,7 +443,7 @@ class AccountRepository(
             null
         } catch (ex: Exception) {
             AppLog.w(TAG, "Couldn't delete the account", ex)
-            ex.localizedMessage ?: ex.toString()
+            ex.message ?: ex.toString()
         }
     }
 

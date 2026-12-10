@@ -10,10 +10,10 @@ import java.io.File
 /**
  * ultimate-guitar.com responses were read with Gson until they moved to kotlinx.serialization. The
  * expected values were captured from the Gson code with the same JSON files (in
- * `src/test/resources/ug`), so the tabs the app shows stay the same.
+ * `src/androidHostTest/resources/ug`), so the tabs the app shows stay the same.
  */
 class UgJsonTest {
-    private fun resource(name: String) = File("src/test/resources/ug/$name").readText()
+    private fun resource(name: String) = File("src/androidHostTest/resources/ug/$name").readText()
 
     private fun dump(t: Tab) = listOf(
         t.tabId, t.songId, t.songName, t.artistName, t.artistId, t.type, t.part, t.version, t.votes, t.rating, t.date,

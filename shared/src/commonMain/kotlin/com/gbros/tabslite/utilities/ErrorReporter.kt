@@ -19,6 +19,11 @@ interface ErrorReporter {
     fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>)
 
     /**
+     * Tag every later report with [key] = [value] (e.g. whether someone is signed in)
+     */
+    fun setTag(key: String, value: String) = Unit
+
+    /**
      * Whether [error] is an expected failure of a platform library (e.g. Firebase being
      * offline), which [ErrorReports.isExpected] can't know about
      */

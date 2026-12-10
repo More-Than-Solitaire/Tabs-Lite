@@ -9,6 +9,8 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.update
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -22,7 +24,6 @@ import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Keeps Favorites and user playlists in sync with the signed-in Tabs Lite Pro account (its
@@ -48,7 +49,7 @@ class PlaylistSyncer(
      * until the playlist changes (see [PlaylistSync.plan]). Cleared when the app restarts or another
      * account starts syncing, so a refused write is retried at most once per launch.
      */
-    private val rejectedHashes = ConcurrentHashMap<String, String>()
+    private val rejectedHashes = AtomicReference<Map<String, String>>(emptyMap())
 
     /**
      * Start syncing whenever a Pro account is signed in. Safe to call more than once.
@@ -69,7 +70,7 @@ class PlaylistSyncer(
 
     @OptIn(FlowPreview::class)
     private suspend fun syncAccount(uid: String) {
-        rejectedHashes.clear()
+        rejectedHashes.store(emptyMap())
         prepareLocal(uid)
         val ids = RemotePlaylists.Ids(favoritesId = resolveFavoritesId(uid))
 
@@ -140,7 +141,7 @@ class PlaylistSyncer(
         val local = loadLocal()
         val lastSyncedHashes = dataAccess.getSyncStates().associate { state -> state.syncId to state.lastSyncedHash }
 
-        for (action in PlaylistSync.plan(local, remote, lastSyncedHashes, rejectedHashes.toMap())) {
+        for (action in PlaylistSync.plan(local, remote, lastSyncedHashes, rejectedHashes.load())) {
             try {
                 perform(account, action)
             } catch (ex: CancellationException) {
@@ -214,13 +215,13 @@ class PlaylistSyncer(
     private suspend fun write(account: Account, syncId: String, dateCreated: Long, content: PlaylistSync.Content) {
         val names = dataAccess.loadTabNames(content.entries.map { it.tabId })
         val document = RemotePlaylists.document(account.uid, dateCreated, content, names)
-        rejectedHashes.remove(syncId)
+        rejectedHashes.update { it - syncId }
         store.merge(account.ids.toRemote(syncId), document) { ex ->
             // Rejected (for example Pro just ended). The store rolls the write back, which starts
             // another sync, so remember not to write this content again until the playlist changes.
             // Forget the sync state so the next sync merges this playlist rather than treating the
             // account's older copy as newer.
-            rejectedHashes[syncId] = content.hash
+            rejectedHashes.update { it + (syncId to content.hash) }
             AppLog.w(TAG, "Couldn't upload playlist $syncId", ex)
             scope.launch { mutex.withLock { dataAccess.deleteSyncState(syncId) } }
         }

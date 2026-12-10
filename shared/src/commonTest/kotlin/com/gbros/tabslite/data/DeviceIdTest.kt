@@ -1,11 +1,11 @@
 package com.gbros.tabslite.data
 
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import java.io.IOException
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+import kotlin.test.Test
+import kotlinx.io.IOException
 import kotlin.random.Random
 
 class DeviceIdTest {

@@ -90,7 +90,7 @@ class AccountTest {
 
         val state = newAccountScreen().state.shown()
         assertTrue(state.isPlus)
-        assertEquals(endsAt, state.plusExpiresAt?.time)
+        assertEquals(endsAt, state.plusExpiresAt?.toEpochMilliseconds())
         assertTrue(newHome().state.shown().isPlus)
     }
 

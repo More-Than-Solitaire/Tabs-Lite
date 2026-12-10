@@ -2,8 +2,8 @@ package com.gbros.tabslite.data.tab
 
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.Preference
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.Test
 
 class SongSearchResultTest {
     private fun tab(id: String, songId: String, type: String) = Tab(tabId = id, songId = songId, songName = "Song $songId", type = type)

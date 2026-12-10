@@ -56,6 +56,13 @@ object ErrorReports {
     }
 
     /**
+     * Tag every later report with [key] = [value]. Never use it for who someone is.
+     */
+    fun setContextTag(key: String, value: String) {
+        capture { reporter.setTag(key, value) }
+    }
+
+    /**
      * Tags for a report, leaving out those whose value is null
      */
     fun tags(vararg tags: Pair<String, Any?>): Map<String, String> =

@@ -1,8 +1,8 @@
 package com.gbros.tabslite.utilities
 
 import com.gbros.tabslite.data.tab.TabType
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.Test
 
 class UgUrlTest {
     private val base = "https://api.ultimate-guitar.com/api/v1/tab/search"

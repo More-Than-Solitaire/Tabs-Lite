@@ -15,6 +15,8 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.update
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -45,21 +47,23 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
     /**
      * How many open screens show each tab, so [clearUnusedContent] keeps their content
      */
-    private val openTabCounts = mutableMapOf<String, Int>()
+    private val openTabCounts = AtomicReference<Map<String, Int>>(emptyMap())
 
     /**
      * Keep the content of the tab with [tabId] while a screen shows it, until [releaseContent]
      */
-    fun holdContent(tabId: String) = synchronized(openTabCounts) {
-        openTabCounts[tabId] = (openTabCounts[tabId] ?: 0) + 1
+    fun holdContent(tabId: String) {
+        openTabCounts.update { counts -> counts + (tabId to (counts[tabId] ?: 0) + 1) }
     }
 
     /**
      * Undo one [holdContent]
      */
-    fun releaseContent(tabId: String) = synchronized(openTabCounts) {
-        val count = openTabCounts[tabId] ?: return@synchronized
-        if (count <= 1) openTabCounts.remove(tabId) else openTabCounts[tabId] = count - 1
+    fun releaseContent(tabId: String) {
+        openTabCounts.update { counts ->
+            val count = counts[tabId] ?: return@update counts
+            if (count <= 1) counts - tabId else counts + (tabId to count - 1)
+        }
     }
 
     /**
@@ -69,7 +73,7 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
      * @return how many tabs' content was forgotten
      */
     suspend fun clearUnusedContent(): Int {
-        val open = synchronized(openTabCounts) { openTabCounts.keys.toList() }
+        val open = openTabCounts.load().keys.toList()
         return dataAccess.clearContentOfTabsNotInPlaylists(open)
     }
 

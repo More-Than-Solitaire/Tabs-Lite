@@ -10,7 +10,7 @@ import java.io.File
 
 /**
  * Copies what's saved in the app's database into another (in-memory) one, for when the device
- * storage is too full to open the saved database normally (see [AppDatabase.inMemoryCopy]).
+ * storage is too full to open the saved database normally (see [AppDatabase.Companion.inMemory]).
  */
 internal object SavedDataCopy {
     /**
