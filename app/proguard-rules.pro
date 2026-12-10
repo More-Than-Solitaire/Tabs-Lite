@@ -40,8 +40,6 @@
 -keep class com.gbros.tabslite.data.playlist.SelfContainedPlaylist { *; }
 -keep class com.gbros.tabslite.data.playlist.IPlaylist { *; }
 -keep class com.gbros.tabslite.data.playlist.IPlaylistEntry { *; }
--keep public class com.chrynan.chords.** { *; }
--keep public class * extends com.chrynan.chords.model.ChordMarker { *; }
 
 # For UgApi.kt, to allow handshake response auto-typing, thanks https://stackoverflow.com/a/76224937/3437608
 # This is also needed for R8 in compat mode since multiple
