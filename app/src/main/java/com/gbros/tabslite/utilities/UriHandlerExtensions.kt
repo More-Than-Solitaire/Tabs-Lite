@@ -3,7 +3,6 @@ package com.gbros.tabslite.utilities
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import androidx.compose.ui.platform.UriHandler
 import androidx.core.net.toUri
 
@@ -17,9 +16,9 @@ fun UriHandler.tryOpenUri(uri: String) {
     try {
         openUri(uri)
     } catch (ex: IllegalArgumentException) {
-        Log.w(TAG, "No app can open '$uri'", ex)
+        AppLog.w(TAG, "No app can open '$uri'", ex)
     } catch (ex: SecurityException) {
-        Log.w(TAG, "Not allowed to open '$uri'", ex)
+        AppLog.w(TAG, "Not allowed to open '$uri'", ex)
     }
 }
 
@@ -40,9 +39,9 @@ fun Context.openWebPage(url: String) {
     try {
         startActivity(intent)
     } catch (ex: ActivityNotFoundException) {
-        Log.w(TAG, "No browser can open '$url'", ex)
+        AppLog.w(TAG, "No browser can open '$url'", ex)
     } catch (ex: SecurityException) {
-        Log.w(TAG, "Not allowed to open '$url'", ex)
+        AppLog.w(TAG, "Not allowed to open '$url'", ex)
     }
 }
 

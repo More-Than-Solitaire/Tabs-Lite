@@ -1,6 +1,6 @@
 package com.gbros.tabslite.ui.playlist
 
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.R
@@ -155,7 +155,7 @@ class PlaylistViewModel(
             ErrorReports.problem(TAG, "Can't move song $fromIndex to $toIndex in a playlist of ${songs.size}", "playlist.move")
             return
         }
-        Log.d(TAG, "Moving ${moving.tab.songName} to ${if (toIndex > fromIndex) "after" else "before"} ${target.tab.songName}")
+        AppLog.d(TAG, "Moving ${moving.tab.songName} to ${if (toIndex > fromIndex) "after" else "before"} ${target.tab.songName}")
         playlists.edit { moveEntry(moving.entry, target.entry, after = toIndex > fromIndex) }
     }
 

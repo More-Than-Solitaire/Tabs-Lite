@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.util.DisplayMetrics
-import android.util.Log
 import android.view.WindowManager
 import com.gbros.tabslite.data.AutoscrollMode
 import io.sentry.Sentry
@@ -59,7 +58,7 @@ object UsageMetrics {
             appContext = context.applicationContext
             deviceAttributes = computeDeviceAttributes(context.applicationContext)
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't initialize usage metrics: ${ex.message}", ex)
+            AppLog.w(TAG, "Couldn't initialize usage metrics: ${ex.message}", ex)
         }
     }
 
@@ -370,7 +369,7 @@ object UsageMetrics {
         try {
             Sentry.metrics().distribution(name, value, unit, buildParameters(state, extra))
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't record metric $name: ${ex.message}", ex)
+            AppLog.w(TAG, "Couldn't record metric $name: ${ex.message}", ex)
         }
     }
 
@@ -378,7 +377,7 @@ object UsageMetrics {
         try {
             Sentry.metrics().count(name, 1.0, null, buildParameters(state, extra))
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't record metric $name: ${ex.message}", ex)
+            AppLog.w(TAG, "Couldn't record metric $name: ${ex.message}", ex)
         }
     }
 
