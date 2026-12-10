@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data
 
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.kotlincrypto.hash.sha2.SHA256
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -88,13 +89,24 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
 
     companion object {
         /**
-         * The App Store's `appAccountToken` for an account: the first 16 bytes of its obfuscated ID
-         * (SHA-256 of the uid, as hex) as a UUID. The backend computes the same to check a
-         * transaction belongs to the account linking it.
+         * The App Store `appAccountToken` for the account whose obfuscated ID (SHA-256 of the uid, as hex,
+         * the same as Play's `obfuscatedAccountId`) is [obfuscatedAccountId]: its first 16 bytes as an
+         * RFC 9562 UUIDv8 (version and variant bits set), lowercase. The backend's
+         * `linkAppStorePurchase` computes the same from the caller's uid to check who bought the
+         * transaction.
          */
         fun appAccountToken(obfuscatedAccountId: String): String {
-            val hex = obfuscatedAccountId.lowercase().take(32).padEnd(32, '0')
+            val bytes = obfuscatedAccountId.take(32).chunked(2).map { it.toInt(16) }.toMutableList()
+            require(bytes.size == 16) { "Expected the hex of a SHA-256 hash" }
+            bytes[6] = (bytes[6] and 0x0F) or 0x80
+            bytes[8] = (bytes[8] and 0x3F) or 0x80
+            val hex = bytes.joinToString("") { it.toString(16).padStart(2, '0') }
             return "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20, 32)}"
         }
+
+        /**
+         * [appAccountToken] for the account [uid]
+         */
+        fun appAccountTokenForUid(uid: String): String = appAccountToken(SHA256().digest(uid.encodeToByteArray()).toHexString())
     }
 }

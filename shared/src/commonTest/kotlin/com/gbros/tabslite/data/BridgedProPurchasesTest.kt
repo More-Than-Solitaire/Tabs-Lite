@@ -45,6 +45,12 @@ class BridgedProPurchasesTest {
         purchases.launchPurchase(NoUiHost, "ab".repeat(32))
 
         assertFalse(purchases.purchaseFailed.value)
-        assertEquals("abababab-abab-abab-abab-abababababab", store.accountToken)
+        assertEquals("abababab-abab-8bab-abab-abababababab", store.accountToken)
+    }
+
+    @Test
+    fun appAccountTokenIsAUuidV8OfTheUidsHash() {
+        assertEquals("a856e8d8-d0ec-8e0a-b4c0-35b01f6f5595", BridgedProPurchases.appAccountTokenForUid("test-uid"))
+        assertEquals("bb82030d-bc2b-8aba-b2a9-0bf2e207a84a", BridgedProPurchases.appAccountTokenForUid("u1"))
     }
 }
