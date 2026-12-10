@@ -1,15 +1,13 @@
 package com.gbros.tabslite.data.tab
 
-import androidx.compose.ui.text.AnnotatedString
-
 /**
  * Represents one line of chord content in a tab (or a block of non-chord text)
  */
 data class TabContentBlock(
     /**
-     * The textual content of the tab, along with chord or URL annotations
+     * The textual content of the tab, along with its chords and links
      */
-    val content: AnnotatedString,
+    val content: TabText,
 
     /**
      * Whether the content was in a `[tab]` block. Informs content styling. If true, content will be double-spaced and chords will be raised above

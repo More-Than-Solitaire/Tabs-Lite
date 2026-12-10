@@ -1,26 +1,18 @@
 package com.gbros.tabslite.data.tab
 
-import com.gbros.tabslite.utilities.AppLog
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.ExperimentalTextApi
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withAnnotation
-import androidx.compose.ui.text.withStyle
 import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordSimplifier
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
 
 /**
- * Tab content (with `{ch:...}` chord tags) split into blocks to show, with each chord annotated
- * and links added. Links have no click handler of their own, so they open with the screen's
- * `LocalUriHandler`.
+ * Tab content (with `{ch:...}` chord tags) split into blocks to show, each a [TabText] with its
+ * chords and links marked. Links have no click handler of their own, so they open with the
+ * screen's `LocalUriHandler`.
  *
- * Chord annotations and [chords] always hold English names; [notation] only sets the width kept
+ * Chord spans and [chords] always hold English names; [notation] only sets the width kept
  * for inline chords, so it matches the name drawn over it.
  */
 class TabContent(content: String, private val notation: ChordNotation = ChordNotation.English) {
@@ -36,10 +28,8 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
     //region Process Tab Content
 
     /**
-     * Word wrap, style, and annotate a given tab.  Does not add click functionality, but adds an annotation around
-     * every chord with tag "chord"
+     * Split a tab into blocks, marking every chord and link. Does not add click functionality.
      */
-    @OptIn(ExperimentalTextApi::class)
     private fun processTabContent(tabContent: String): Pair<List<TabContentBlock>, Set<String>> {
         val tagPattern = Regex("\\[tab](.*?)\\[/tab]", RegexOption.DOT_MATCHES_ALL)
         val chordsSet = mutableSetOf<String>()
@@ -99,23 +89,18 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
     private fun hasBlankLine(whitespace: String): Boolean = BLANK_LINE_PATTERN.containsMatchIn(whitespace)
 
     /**
-     * Build an AnnotatedString block with chord annotations and hyperlinks
+     * Build a block's text with its chords and hyperlinks
      */
-    @OptIn(ExperimentalTextApi::class)
-    private fun buildContentBlock(content: String, chordsSet: MutableSet<String>, inline: Boolean): AnnotatedString {
-        return buildAnnotatedString {
+    private fun buildContentBlock(content: String, chordsSet: MutableSet<String>, inline: Boolean): TabText {
+        return TabText.build {
             appendChordContent(content, this, chordsSet, inline)
 
             // Add active hyperlinks
-            val hyperlinks = getHyperLinks(this.toAnnotatedString().text)
+            val hyperlinks = getHyperLinks(currentText)
             for (hyperlink in hyperlinks) {
                 // group 1 is the link itself, without the non-word character the pattern may match before it
                 val linkGroup = hyperlink.groups[1] ?: continue
-                this.addLink(
-                    LinkAnnotation.Url(normalizeUrl(linkGroup.value)),
-                    linkGroup.range.first,
-                    linkGroup.range.last + 1
-                )
+                link(normalizeUrl(linkGroup.value), linkGroup.range.first, linkGroup.range.last + 1)
             }
         }
     }
@@ -155,10 +140,9 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
     }
 
     /**
-     * Annotate, style, and append a line with chords to the given annotated string builder
+     * Append a line with chords to the given builder, marking each chord
      */
-    @OptIn(ExperimentalTextApi::class)
-    private fun appendChordContent(content: CharSequence, builder: AnnotatedString.Builder, chords: MutableSet<String>, inline: Boolean = false) {
+    private fun appendChordContent(content: CharSequence, builder: TabText.Builder, chords: MutableSet<String>, inline: Boolean = false) {
         var currentIndex = 0 // the index of the last already-consumed character in text
 
         while (true) {
@@ -178,12 +162,11 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
                 currentIndex++ // consume the next character
             }
 
-            // Append the next character, annotated with the chord
-            val annotationPrefix = if (inline) ("{il}") else ""
-            builder.withAnnotation("chord", annotationPrefix + chordMatch.chordName) {
+            // Append the next character, marked with the chord
+            builder.chord(chordMatch.chordName, inline) {
                 if (inline) {
                     // leave content for the button to cover so the spacing isn't weird
-                    withStyle(SpanStyle().copy(color = Color.Transparent)) {
+                    mark(TextMark.Hidden) {
                         append(notation.display(chordMatch.chordName))
                     }
                     append('\u00A0')  // non-breaking space to give room for button padding
