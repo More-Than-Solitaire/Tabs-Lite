@@ -11,6 +11,7 @@ import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.UiHost
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
+import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.tab.TabPdfWriter
 import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.FeedbackSender
@@ -85,8 +86,6 @@ object NoProPurchases : ProPurchases {
 object NoRemotePlaylists : RemotePlaylistStore {
     override fun observeOwned(uid: String): Flow<RemotePlaylistStore.Snapshot> = emptyFlow()
 
-    override fun observeShared(uid: String): Flow<Set<String>> = emptyFlow()
-
     override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String = unavailable()
 
     override fun merge(id: String, fields: Map<String, Any>, onRejected: (Exception) -> Unit) = Unit
@@ -98,6 +97,18 @@ object NoRemotePlaylists : RemotePlaylistStore {
     override suspend fun existsOnServer(id: String): Boolean = unavailable()
 
     override suspend fun read(id: String): Map<String, Any?>? = unavailable()
+
+    override suspend fun readInvite(id: String, secret: String): SharingRules.Invite? = unavailable()
+
+    override suspend fun createInvite(id: String, secret: String, invite: SharingRules.Invite) = unavailable()
+
+    override suspend fun join(id: String, uid: String, access: Map<String, Any>) = unavailable()
+
+    override suspend fun removeMember(id: String, uid: String) = unavailable()
+
+    override suspend fun readAccess(id: String): List<SharingRules.Access> = unavailable()
+
+    override suspend fun readAccess(id: String, uid: String): SharingRules.Access? = unavailable()
 
     private fun unavailable(): Nothing = throw UnsupportedOperationException("Playlist sync isn't available in this build")
 }

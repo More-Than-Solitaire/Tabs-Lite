@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data.firebase
 
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
+import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.TabsBackend
@@ -123,6 +124,23 @@ class BridgedTabsBackendTest {
     }
 
     @Test
+    fun joiningATabWritesTheAccessAndTheReaderTogether() = runTest {
+        backend.joinTab("t1", "u2", mapOf("name" to "Sam"))
+
+        val (access, readers) = firestore.batches.single()
+        assertEquals("tabs/t1/access/u2", (access as FirestoreWrite.Set).path)
+        assertEquals(FirestoreFieldValue.ServerTimestamp, access.fields["joinedAt"])
+        assertEquals(FirestoreWrite.Update("tabs/t1", mapOf("readers" to FirestoreFieldValue.ArrayUnion(listOf("u2")))), readers)
+    }
+
+    @Test
+    fun refusedInviteIsAccessDenied() = runTest {
+        firestore.documentError = FirebaseBridgeError(FirebaseBridgeException.PERMISSION_DENIED, "no")
+
+        assertFailsWith<AccessDeniedException> { backend.fetchTabInvite("t1", "secret") }
+    }
+
+    @Test
     fun ratingGoesThroughTheRateTabFunction() = runTest {
         val result = backend.rateTab("t1", 5)
 
@@ -147,8 +165,10 @@ private class FakeFirestoreBridge : FirestoreBridge {
 
     override fun autoId(collectionPath: String): String = "id${nextId++}"
 
+    var documentError: FirebaseBridgeError? = null
+
     override fun getDocument(path: String, serverOnly: Boolean, callback: FirestoreDocumentCallback) =
-        callback.onDocument(documents[path]?.let { FirestoreDocument(path.substringAfterLast('/'), it) })
+        documentError?.let { callback.onError(it) } ?: callback.onDocument(documents[path]?.let { FirestoreDocument(path.substringAfterLast('/'), it) })
 
     override fun getQuery(query: FirestoreQuery, serverOnly: Boolean, callback: FirestoreQueryCallback) {
         queries += query to serverOnly
@@ -168,6 +188,13 @@ private class FakeFirestoreBridge : FirestoreBridge {
 
     override fun deleteDocument(path: String, callback: FirestoreWriteCallback) {
         deletes += path
+        callback.onDone()
+    }
+
+    val batches = mutableListOf<List<FirestoreWrite>>()
+
+    override fun commitBatch(writes: List<FirestoreWrite>, callback: FirestoreWriteCallback) {
+        batches += writes
         callback.onDone()
     }
 

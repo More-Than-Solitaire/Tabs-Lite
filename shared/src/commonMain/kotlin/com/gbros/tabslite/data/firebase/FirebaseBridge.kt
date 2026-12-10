@@ -49,6 +49,23 @@ sealed class FirestoreFieldValue {
 
     /** Adds [values] to the list in the field, if they aren't in it yet */
     data class ArrayUnion(val values: List<Any>) : FirestoreFieldValue()
+
+    /** Removes [values] from the list in the field */
+    data class ArrayRemove(val values: List<Any>) : FirestoreFieldValue()
+
+    /** A Firestore timestamp at [epochMillis] (read back as epoch milliseconds) */
+    data class Timestamp(val epochMillis: Long) : FirestoreFieldValue()
+}
+
+/**
+ * One write of a batch ([FirestoreBridge.commitBatch]), applied together with the others or not at all
+ */
+sealed class FirestoreWrite {
+    data class Set(val path: String, val fields: Map<String, Any?>, val merge: Boolean) : FirestoreWrite()
+
+    data class Update(val path: String, val fields: Map<String, Any?>) : FirestoreWrite()
+
+    data class Delete(val path: String) : FirestoreWrite()
 }
 
 /**
@@ -167,6 +184,11 @@ interface FirestoreBridge {
     fun deleteDocument(path: String, callback: FirestoreWriteCallback)
 
     /**
+     * Apply [writes] in one batch: all of them or none
+     */
+    fun commitBatch(writes: List<FirestoreWrite>, callback: FirestoreWriteCallback)
+
+    /**
      * Call [callback] with the document now and whenever it changes, until the listener is removed
      */
     fun listenDocument(path: String, callback: FirestoreDocumentCallback): FirestoreListener
@@ -235,6 +257,11 @@ internal suspend fun FirestoreBridge.update(path: String, fields: Map<String, An
 internal suspend fun FirestoreBridge.delete(path: String) =
     suspendCancellableCoroutine { continuation ->
         deleteDocument(path, continuation.writeCallback())
+    }
+
+internal suspend fun FirestoreBridge.batch(vararg writes: FirestoreWrite) =
+    suspendCancellableCoroutine { continuation ->
+        commitBatch(writes.toList(), continuation.writeCallback())
     }
 
 internal suspend fun FirestoreBridge.transaction(path: String, update: (FirestoreDocument?) -> FirestoreTransactionWrite): String =
