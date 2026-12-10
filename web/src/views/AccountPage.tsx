@@ -6,10 +6,12 @@ import {
   sendEmailLink,
   signInWithGoogle,
   signOut,
+  takeReturnAfterSignIn,
   useAccount,
   type AccountState,
 } from '../account/account';
 import { getSyncStatus, requestSync, subscribeSyncStatus, type SyncStatus } from '../account/sync';
+import { navigate } from '../router';
 import { Modal } from './components/Modal';
 import { ManageWebSubscription, PlusPurchase } from './components/PlusPurchase';
 
@@ -24,6 +26,14 @@ export function AccountPage() {
     refreshEntitlement();
   }, []);
 
+  // back to the page that asked for an account, such as an invite
+  const signedIn = !!account.user;
+  useEffect(() => {
+    if (!signedIn) return;
+    const back = takeReturnAfterSignIn();
+    if (back) navigate(back, true);
+  }, [signedIn]);
+
   if (!account.ready) return <p class="status">Loading…</p>;
   return <section class="account">{account.user ? <SignedIn account={account} /> : <SignedOut />}</section>;
 }
@@ -34,7 +44,7 @@ export function PlusBenefits() {
       <h2>Tabs Lite Pro</h2>
       <ul class="benefits">
         <li>Favorites and playlists synced across your devices</li>
-        <li>Share playlists with a link</li>
+        <li>Share playlists with a link, and share private tabs and playlists with people you invite</li>
         <li>Bluetooth page turner and foot pedal support</li>
         <li>Alternate and custom tunings, more instruments, and pitch calibration in the tuner</li>
         <li>Chord diagrams for tenor banjo and in alternate tunings</li>

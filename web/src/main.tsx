@@ -5,6 +5,7 @@ import { initAccount, subscribeAccount, useAccount } from './account/account';
 import { startSharing } from './account/sharing';
 import { startSync } from './account/sync';
 import { startOfflineSync } from './data/offlineSync';
+import { startPrivateTabCleanup } from './data/tabs';
 import { FAVORITES_ID, getPlaylist } from './model/playlists';
 import { getLibrary } from './store/library';
 import { interceptLinks, useLocation } from './router';
@@ -42,7 +43,7 @@ function App({ url }: { url: URL }) {
     const playlistId = url.searchParams.get('playlist');
     const index = Number(url.searchParams.get('i'));
     const context = playlistId && Number.isInteger(index) && index >= 0 ? { playlistId, index } : undefined;
-    return <TabPage key={tab[1]} tabId={decodeURIComponent(tab[1])} context={context} />;
+    return <TabPage key={tab[1]} tabId={decodeURIComponent(tab[1])} context={context} invite={url.searchParams.get('invite') ?? undefined} />;
   }
 
   const song = path.match(/^\/song\/([^/]+)\/?$/);
@@ -66,7 +67,7 @@ function App({ url }: { url: URL }) {
     const id = decodeURIComponent(playlist[1]);
     // shared links use the same path as local playlists: one in this browser opens as its own
     if (id === FAVORITES_ID || getPlaylist(getLibrary(), id)) return <PlaylistPage key={id} playlistId={id} />;
-    return <SharedPlaylistPage key={id} shareId={id} />;
+    return <SharedPlaylistPage key={id} shareId={id} invite={url.searchParams.get('invite') ?? undefined} />;
   }
 
   const letter = url.searchParams.get('letter');
@@ -104,7 +105,10 @@ function App({ url }: { url: URL }) {
   if (createTabSong) {
     const from = url.searchParams.get('from') ?? undefined;
     const fix = url.searchParams.get('fix') ?? undefined;
-    return <CreateTabPage key={`${createTabSong}/${from}/${fix}`} songId={createTabSong} fromTabId={from} fixTabId={fix} />;
+    const edit = url.searchParams.get('edit') ?? undefined;
+    return (
+      <CreateTabPage key={`${createTabSong}/${from}/${fix}/${edit}`} songId={createTabSong} fromTabId={from} fixTabId={fix} editTabId={edit} />
+    );
   }
 
   const content = contentPageFor(path);
@@ -203,6 +207,7 @@ initAccount();
 startSharing();
 startSync();
 startOfflineSync();
+startPrivateTabCleanup();
 registerServiceWorker();
 interceptLinks();
 render(<Root />, document.getElementById('root')!);

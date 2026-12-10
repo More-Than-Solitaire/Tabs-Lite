@@ -5,6 +5,8 @@ import {
   newSongDocument,
   newTabDocument,
   newTabEditDocument,
+  ownTabUpdate,
+  validateOwnTabEdit,
   STANDARD_TUNING,
   TUNINGS,
   tuningFromString,
@@ -131,5 +133,28 @@ describe('tunings', () => {
     expect(tuningFromString('Eb Ab Db Gb Bb Eb')).toBe('Eb Ab Db Gb Bb Eb');
     expect(tuningFromString('C G C G C E')).toBeNull();
     expect(tuningFromString('nonsense')).toBeNull();
+  });
+});
+
+describe('private tabs', () => {
+  it('start private with only the author as a reader', () => {
+    const tab = newTabDocument('t1', song, fields, 1, 'alice', true);
+    expect(Object.keys(tab).sort()).toEqual([...TAB_KEYS, 'readers'].sort());
+    expect(tab).toMatchObject({ status: 'private', readers: ['alice'], contributor: { user_id: 'alice', username: '' } });
+    expect(tab).not.toHaveProperty('invites');
+    expect(tab).not.toHaveProperty('shared_via');
+  });
+
+  it('are edited in place, changing only the content fields', () => {
+    expect(ownTabUpdate({ ...fields, capo: 3 })).toEqual({
+      content: fields.content,
+      version_description: '',
+      difficulty: 'novice',
+      tuning: STANDARD_TUNING,
+      capo: 3,
+    });
+    expect(validateOwnTabEdit(fields, fields)).toBe('Nothing has changed.');
+    expect(validateOwnTabEdit({ ...fields, capo: 3 }, fields)).toBeNull();
+    expect(validateOwnTabEdit({ ...fields, content: '' }, fields)).toBe('The tab is empty.');
   });
 });

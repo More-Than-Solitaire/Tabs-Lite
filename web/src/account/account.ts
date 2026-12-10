@@ -219,6 +219,31 @@ export async function completeEmailSignIn(email: string, url = location.href): P
   }
 }
 
+const RETURN_KEY = 'tabslite:returnAfterSignIn';
+/** How long a page waits to be returned to after signing in. */
+const RETURN_FOR_MS = 60 * 60 * 1000;
+
+/** Come back to `url` (a same-origin path) once signed in, e.g. an invite link that needs an account. */
+export function returnAfterSignIn(url: string) {
+  try {
+    localStorage.setItem(RETURN_KEY, JSON.stringify({ url, at: Date.now() }));
+  } catch {
+    // storage disabled: the page stays on the account page
+  }
+}
+
+/** The page to go back to now that the account is signed in, if one asked to be, once. */
+export function takeReturnAfterSignIn(now = Date.now()): string | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RETURN_KEY) ?? 'null') as { url?: unknown; at?: unknown } | null;
+    localStorage.removeItem(RETURN_KEY);
+    const fresh = typeof saved?.at === 'number' && now - saved.at < RETURN_FOR_MS;
+    return fresh && typeof saved?.url === 'string' && saved.url.startsWith('/') && !saved.url.startsWith('//') ? saved.url : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function signOut(): Promise<void> {
   const auth = await loadAuth();
   await auth.signOut();

@@ -16,9 +16,10 @@ import {
   USERS,
   type Names,
 } from '../model/remotePlaylists';
+import { hasMembers } from '../model/sharing';
 import { getLibrary, subscribeLibrary, updateLibrary } from '../store/library';
 import { getAccount, subscribeAccount } from './account';
-import { refreshShares } from './sharing';
+import { updateShares } from './sharing';
 
 /**
  * Keeps this browser's Favorites and playlists in sync with a signed-in Pro account (its documents
@@ -104,11 +105,16 @@ async function syncOnce(uid: string) {
     const actions = plan(toLocal(getLibrary()), remote, state.hashes);
 
     const writes: Promise<unknown>[] = [];
+    const written = new Map<string, Record<string, unknown>>();
     let library = getLibrary();
     for (const action of actions) {
       library = applyLocally(library, action);
       const write = await remoteWrite(uid, action, remoteDocs.get(action.syncId));
-      if (write) writes.push(setDoc(doc(playlists, toRemoteId(favoritesId, action.syncId)), write, { merge: true }));
+      const remoteId = toRemoteId(favoritesId, action.syncId);
+      if (write) {
+        writes.push(setDoc(doc(playlists, remoteId), write, { merge: true }));
+        written.set(remoteId, { ...written.get(remoteId), ...write });
+      }
       updateHashes(state, action);
     }
     if (library !== getLibrary()) {
@@ -123,10 +129,10 @@ async function syncOnce(uid: string) {
     state.lastSynced = Date.now();
     saveState(state);
     setStatus({ kind: 'synced', at: state.lastSynced });
-    // deleted playlists stop being shared
-    if (actions.some((a) => a.kind === 'uploadDeletion' || a.kind === 'deleteLocal')) {
-      void refreshShares().catch((e) => console.warn("Couldn't load shared playlists", e));
-    }
+    // deleted playlists stop being shared, and tabs added to ones shared with people are shared too
+    const docs = new Map(snapshot.docs.map((d) => [d.id, { ...d.data(), ...written.get(d.id) }]));
+    written.forEach((data, id) => docs.has(id) || docs.set(id, data));
+    void updateShares(uid, docs).catch((e) => console.warn("Couldn't update shared playlists", e));
   } catch (e) {
     console.warn('Playlist sync failed', e);
     const code = (e as { code?: string })?.code;
@@ -221,7 +227,7 @@ async function remoteWrite(uid: string, action: Action, existing: Record<string,
 async function namesFor(content: Content, existing: Record<string, unknown> | undefined): Promise<Names> {
   const names = namesOf(existing);
   const missing = content.entries.map((e) => e.tabId).filter((id) => !names.has(id));
-  if (!missing.length || !isShared(existing)) return names;
+  if (!missing.length || !(isShared(existing) || hasMembers(existing))) return names;
   try {
     const tabs = await fetchTabs(missing);
     for (const id of missing) {

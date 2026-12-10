@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
-import { createTab, fetchMyTabFix, fetchSongInfo, submitTabFix } from '../data/create';
-import { fetchTab } from '../data/tabs';
+import { createTab, fetchMyTabFix, fetchSongInfo, submitTabFix, updateOwnTab } from '../data/create';
+import { fetchTab, type Tab } from '../data/tabs';
+import { canEditDirectly } from '../model/sharing';
 import {
   DIFFICULTIES,
   MAX_CAPO,
@@ -12,6 +13,7 @@ import {
   TUNINGS,
   tuningFromString,
   validateNewTab,
+  validateOwnTabEdit,
   validateTabFix,
   type Difficulty,
   type NewTabFields,
@@ -38,6 +40,11 @@ export function createTabUrl(songId: string, fromTabId?: string): string {
   return `/create/tab?${params}`;
 }
 
+/** `/create/tab?song=<songId>&edit=<tabId>`: the author edits their own private or pending tab in place. */
+export function editTabUrl(songId: string, tabId: string): string {
+  return `/create/tab?${new URLSearchParams({ song: songId, edit: tabId })}`;
+}
+
 /** `/create/tab?song=<songId>&fix=<tabId>`: suggest a fix to a tab, which replaces it once approved. */
 export function suggestFixUrl(songId: string, tabId: string): string {
   return `/create/tab?${new URLSearchParams({ song: songId, fix: tabId })}`;
@@ -59,10 +66,23 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 const toDifficulty = (value: string): Difficulty | '' => ((DIFFICULTIES as readonly string[]).includes(value) ? (value as Difficulty) : '');
 
 /**
- * Write a new version of a song, optionally starting from `fromTabId`, or suggest a fix to
- * `fixTabId` (the app's Create Tab Content screen).
+ * Write a new version of a song, optionally starting from `fromTabId`, suggest a fix to `fixTabId`,
+ * or edit your own private or pending tab `editTabId` (the app's Create Tab Content screen).
  */
-export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string; fromTabId?: string; fixTabId?: string }) {
+export function CreateTabPage({
+  songId,
+  fromTabId,
+  fixTabId: fixParam,
+  editTabId,
+}: {
+  songId: string;
+  fromTabId?: string;
+  fixTabId?: string;
+  editTabId?: string;
+}) {
+  // editing and fixing both start from the tab as it is
+  const fixTabId = fixParam ?? editTabId;
+  const editing = !!editTabId && !fixParam;
   const account = useAccount(true);
   const uid = account.user?.uid;
   const [songState, setSongState] = useState<SongState>({ kind: 'loading' });
@@ -78,9 +98,13 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
   const [original, setOriginal] = useState<NewTabFields | null>(null);
   /** When fixing a tab: the user's earlier fix is still waiting for review, and was filled in instead */
   const [hasPendingFix, setHasPendingFix] = useState(false);
+  /** When editing your own tab: the tab as it is */
+  const [ownTab, setOwnTab] = useState<Tab | null>(null);
+  /** New tabs start private; their author can submit them for review later */
+  const [keepPrivate, setKeepPrivate] = useState(true);
 
   useEffect(() => {
-    document.title = fixTabId ? 'Suggest a fix · Tabs Lite' : 'Create tab · Tabs Lite';
+    document.title = editing ? 'Edit tab · Tabs Lite' : fixTabId ? 'Suggest a fix · Tabs Lite' : 'Create tab · Tabs Lite';
     let cancelled = false;
     fetchSongInfo(songId).then(
       (song) => !cancelled && setSongState(song ? { kind: 'loaded', song } : { kind: 'notFound' }),
@@ -116,12 +140,19 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
   useEffect(() => {
     if (!fixTabId || !account.ready) return;
     let cancelled = false;
-    Promise.all([fetchTab(fixTabId), fetchMyTabFix(fixTabId).catch(() => null)]).then(
+    Promise.all([fetchTab(fixTabId), editing ? null : fetchMyTabFix(fixTabId).catch(() => null)]).then(
       ([tab, pending]) => {
         if (cancelled) return;
         if (!tab) {
           setPrefillError('That tab wasn’t found.');
           return;
+        }
+        if (editing) {
+          if (!canEditDirectly(tab, uid)) {
+            setPrefillError('Only its author can edit this tab, and only while it’s private or waiting for review.');
+            return;
+          }
+          setOwnTab(tab);
         }
         const tabFields: NewTabFields = {
           content: tab.content,
@@ -148,7 +179,7 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
     return () => {
       cancelled = true;
     };
-  }, [fixTabId, account.ready, uid]);
+  }, [fixTabId, editing, account.ready, uid]);
 
   // Warn before leaving the page (reload, close) with unsaved work.
   const dirty = editor.content !== '' && editor.content !== original?.content && submission.kind !== 'done';
@@ -163,11 +194,15 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
   const fields = { content: editor.content, versionDescription, difficulty, tuning, capo };
   const problem = !uid
     ? 'Sign in to submit.'
-    : fixTabId
-      ? original
-        ? validateTabFix({ ...fields, summary }, original)
+    : editing
+      ? original && ownTab
+        ? validateOwnTabEdit(fields, original)
         : 'Loading the tab…'
-      : validateNewTab(fields, song);
+      : fixTabId
+        ? original
+          ? validateTabFix({ ...fields, summary }, original)
+          : 'Loading the tab…'
+        : validateNewTab(fields, song);
 
   const editDocument = (edit: (d: TabDocument) => TabDocument) =>
     setEditor((e) => {
@@ -183,13 +218,19 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
     if (problem || submission.kind === 'submitting') return;
     setSubmission({ kind: 'submitting' });
     try {
+      if (editing && ownTab) {
+        await updateOwnTab(ownTab, fields);
+        setSubmission({ kind: 'done', tabId: ownTab.id });
+        navigate(`/tab/${encodeURIComponent(ownTab.id)}`, true);
+        return;
+      }
       if (fixTabId) {
         await submitTabFix(fixTabId, { ...fields, summary });
         setSubmission({ kind: 'done', tabId: fixTabId });
         return;
       }
-      const tab = await createTab(songId, fields);
-      // Like the app: pending tabs don't show up in search, so keep the new one in Favorites.
+      const tab = await createTab(songId, fields, keepPrivate);
+      // Private and pending tabs don't show up in search, so keep the new one in Favorites.
       updateLibrary((lib) => (isFavorite(lib, tab.id) ? lib : toggleFavorite(lib, tab.id, 0)));
       setSubmission({ kind: 'done', tabId: tab.id });
     } catch (e) {
@@ -208,7 +249,7 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
   return (
     <section class="create-tab">
       <header class="tab-header">
-        <h1>{fixTabId ? 'Suggest a fix' : fromTabId ? 'New version' : 'Create tab'}</h1>
+        <h1>{editing ? 'Edit tab' : fixTabId ? 'Suggest a fix' : fromTabId ? 'New version' : 'Create tab'}</h1>
         <p class="artist">
           {account.isPlus ? <a href={`/song/${encodeURIComponent(songId)}`}>{songState.song.songName}</a> : songState.song.songName} by{' '}
           {songState.song.artistName}
@@ -225,7 +266,7 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
       <div>
         <fieldset class="card stack">
           <legend>Details</legend>
-          {fixTabId && (
+          {fixTabId && !editing && (
             <label>
               What did you change?
               <textarea
@@ -307,15 +348,26 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
           <Preview content={editor.content} />
         </section>
 
+        {!fixTabId && (
+          <label class="inline">
+            <input type="checkbox" checked={keepPrivate} onChange={(e) => setKeepPrivate(e.currentTarget.checked)} /> Keep private
+          </label>
+        )}
         <p class="hint">
-          {fixTabId
-            ? 'Fixes are reviewed by moderators. Once yours is approved, it replaces this tab.'
-            : 'New tabs are reviewed before they appear in search. Yours will be added to your Favorites so you can find it in the meantime.'}{' '}
+          {editing
+            ? ownTab?.status === 'pending'
+              ? 'Your tab is waiting for review. Moderators will review it as it is when they get to it.'
+              : 'Only you and the people you share it with can see this tab.'
+            : fixTabId
+              ? 'Fixes are reviewed by moderators. Once yours is approved, it replaces this tab.'
+              : keepPrivate
+                ? 'Only you can see a private tab, until you share it or submit it for review. It will be added to your Favorites so you can find it.'
+                : 'New tabs are reviewed before they appear in search. Yours will be added to your Favorites so you can find it in the meantime.'}{' '}
           Only submit tabs you wrote or have the right to share. <a href="/dmca">Copyright policy</a>
         </p>
         {submission.kind === 'error' && (
           <p class="status error">
-            {fixTabId ? 'Couldn’t submit your fix.' : 'Couldn’t create tab.'} {submission.message}
+            {editing ? 'Couldn’t save your changes.' : fixTabId ? 'Couldn’t submit your fix.' : 'Couldn’t create tab.'} {submission.message}
           </p>
         )}
         <div class="actions">
@@ -325,13 +377,13 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
             disabled={!!problem || submission.kind === 'submitting' || submission.kind === 'done'}
             onClick={submit}
           >
-            {submission.kind === 'submitting' ? 'Saving…' : fixTabId ? 'Submit fix' : 'Save tab'}
+            {submission.kind === 'submitting' ? 'Saving…' : editing ? 'Save changes' : fixTabId ? 'Submit fix' : 'Save tab'}
           </button>
           {problem && <span class="status">{problem}</span>}
         </div>
       </div>
 
-      {submission.kind === 'done' && fixTabId && (
+      {submission.kind === 'done' && fixTabId && !editing && (
         <Modal title="Fix submitted" onClose={() => navigate(`/tab/${encodeURIComponent(fixTabId)}`, true)}>
           <p>Thanks! Moderators will review your fix. Once it’s approved, it replaces this tab.</p>
           <div class="actions">
@@ -343,10 +395,17 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
       )}
       {submission.kind === 'done' && !fixTabId && (
         <Modal title="Tab created!" onClose={() => navigate(`/tab/${encodeURIComponent(submission.tabId)}`, true)}>
-          <p>
-            Your tab has been created and added to your favorites. It won’t be visible in search until moderators approve it, so
-            don’t remove it from your favorites or you won’t be able to find it again.
-          </p>
+          {keepPrivate ? (
+            <p>
+              Your private tab has been created and added to your favorites. Only you can see it until you share it or submit it
+              for review, so don’t remove it from your favorites or you won’t be able to find it again.
+            </p>
+          ) : (
+            <p>
+              Your tab has been created and added to your favorites. It won’t be visible in search until moderators approve it,
+              so don’t remove it from your favorites or you won’t be able to find it again.
+            </p>
+          )}
           <div class="actions">
             <button type="button" class="primary" onClick={() => navigate(`/tab/${encodeURIComponent(submission.tabId)}`, true)}>
               Check it out
