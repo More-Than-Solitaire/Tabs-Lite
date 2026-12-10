@@ -27,6 +27,7 @@ import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.home.StorageStatus
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
+import com.gbros.tabslite.ui.playlist.SharedPlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
@@ -89,6 +90,11 @@ class TestApp : TestRule {
      * The device's app store, selling Tabs Lite Pro
      */
     val playStore = FakePlayStore()
+
+    /**
+     * The synced and shared playlists on the server, as far as the app can tell
+     */
+    val remotePlaylists = FakeRemotePlaylistStore()
 
     /**
      * Another app playing music on the device
@@ -306,6 +312,14 @@ class TestApp : TestRule {
     }
 
     /**
+     * Open the playlist shared as [shareId], as from its link
+     */
+    fun newSharedPlaylist(shareId: String): TestSharedPlaylistScreen {
+        val viewModel = keep(SharedPlaylistViewModel(shareId = shareId, playlists = playlists))
+        return TestSharedPlaylistScreen(viewModel).also(::open)
+    }
+
+    /**
      * Open the versions of the song with [songId], as from search results, showing the versions of
      * [type] first if it has any
      */
@@ -469,8 +483,9 @@ class TestApp : TestRule {
         )
         account.start()
         // the tab servers see whoever is signed in, as BackendConnection does
-        TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid } }
-        playlists = PlaylistRepository(database, backend, account, TestScope(dispatcher))
+        TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }
+        playlists = PlaylistRepository(database, backend, account, remotePlaylists, TestScope(dispatcher))
+        playlists.startAccountWork()
         nowPlaying = NowPlayingRepository(SettingsRepository(dataAccess), account, musicApp)
         tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })
 

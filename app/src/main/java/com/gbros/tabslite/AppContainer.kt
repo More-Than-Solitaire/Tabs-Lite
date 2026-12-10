@@ -24,6 +24,7 @@ import com.gbros.tabslite.platform.CredentialManagerGoogleSignIn
 import com.gbros.tabslite.platform.FirebaseAccountAuth
 import com.gbros.tabslite.platform.FirebaseAccountFunctions
 import com.gbros.tabslite.platform.FirestoreEntitlementSource
+import com.gbros.tabslite.platform.FirestoreRemotePlaylistStore
 import com.gbros.tabslite.platform.PlayBillingPurchases
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.ErrorReports
@@ -99,7 +100,7 @@ class AppContainer(private val context: Context) {
         )
     }
 
-    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, appScope) }
+    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, FirestoreRemotePlaylistStore(), appScope) }
 
     val nowPlaying: NowPlayingRepository by lazy { NowPlayingRepository(settings, account, MediaSessionNowPlayingSource(context)) }
 
