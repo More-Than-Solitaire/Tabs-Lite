@@ -1007,6 +1007,18 @@
         }
       }
     },
+    "app_name": {
+      "extractionState": "manual",
+      "shouldTranslate": false,
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs Lite"
+          }
+        }
+      }
+    },
     "autoscroll_button_opacity_description": {
       "comment": "Explanation under the autoscroll button visibility setting",
       "extractionState": "manual",
@@ -5923,6 +5935,19 @@
           "stringUnit": {
             "state": "translated",
             "value": "C Standard"
+          }
+        }
+      }
+    },
+    "tuner_tuning_dadgad": {
+      "comment": "Name of a guitar tuning, made of the string note names. Don't translate.",
+      "extractionState": "manual",
+      "shouldTranslate": false,
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DADGAD"
           }
         }
       }

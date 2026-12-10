@@ -38,13 +38,14 @@ public final class FakeStore {
     /// Every playlist entry, in playlist order
     public var entries: [PlaylistEntry]
     public var settings = FakeSettings()
+    /// Whether the signed in account has Tabs Lite Pro. Off by default; the app's `-pro` launch argument turns it on.
     public var isPlus = false
     public var signedInEmail: String? = "you@example.com"
     public var sharedSyncIds: Set<String> = ["sync-campfire"]
     public var ratings: [String: Int] = [:]
     public var notes: [String: String] = ["sample-amazing-grace": "Slow down on the last line."]
     public var customTunings: [Tuning] = [
-        Tuning(id: "custom-1", instrument: .guitar, strings: [38, 45, 50, 55, 59, 62], customName: "Double drop D"),
+        Tuning(id: "custom-1", instrument: .guitar, strings: [38, 45, 50, 55, 59, 62], isPlus: true, customName: "Double drop D"),
     ]
     /// Songs created on the create song screen, which have no tabs yet
     public var newSongs: [String: (name: String, artist: String)] = [:]
@@ -207,5 +208,6 @@ public final class FakeStore {
 
     public var allTunings: [Tuning] { TuningPresets.all + customTunings }
 
-    public var selectedTuning: Tuning { allTunings.first { $0.id == settings.tuningId } ?? TuningPresets.guitarStandard }
+    /// The tuner's tuning: a free one in place of the saved one when that needs Pro the account doesn't have
+    public var selectedTuning: Tuning { TuningPresets.current(savedId: settings.tuningId, customTunings: customTunings, isPlus: isPlus) }
 }
