@@ -355,30 +355,26 @@ so the Pro gates are the same as Android's. In the simulator and the unit tests 
 `ios/StoreKit/TabsLitePro.storekit` (the scheme's StoreKit configuration, and `SKTestSession` in
 `StoreKitServiceTests`).
 
-### Backend contract (not built yet)
+### Backend contract
 
-**`linkAppStorePurchase` callable**, signed in. Request `{ signedTransaction: string }`: the transaction's JWS from
-StoreKit (`VerificationResult.jwsRepresentation`).
+Agreed with tabslite-backend, which implements it; its functions must be deployed before Pro works on iOS.
 
-1. Verify the JWS against Apple's root certificates (App Store Server Library `SignedDataVerifier`, production,
-   then sandbox for TestFlight and review builds) and check `bundleId == "com.gbros.tabslite"` and
-   `productId == "tabslite_pro_yearly"`; otherwise `INVALID_ARGUMENT`.
-2. Check `appAccountToken` is the caller's: the first 16 bytes of SHA-256 of the uid, as a lowercase UUID
-   (`8-4-4-4-12` hex digits). That's the hash Play's `obfuscatedAccountId` already uses, cut to a UUID
-   (`BridgedProPurchases.appAccountToken`). Otherwise `PERMISSION_DENIED`.
-3. Link by `originalTransactionId` in a functions-only collection, e.g. `appStoreLinks/{originalTransactionId}`
-   (as `playLinks` does for Play): if it's linked to another uid, fail with `ALREADY_EXISTS` (the app shows that
-   the purchase belongs to another account).
-4. Get the subscription's current state from the App Store Server API (Get All Subscription Statuses for the
-   original transaction) and write it with `setSourceEntitlement(uid, "app_store", { active, expiresAt,
-   originalTransactionId, environment })`. Return `{}`.
+1. **`appAccountToken`.** Every purchase sets StoreKit's `appAccountToken` to a UUID derived from the Firebase uid:
+   the first 16 bytes of SHA-256 of the uid's UTF-8 bytes, with byte 6 = `(b6 & 0x0F) | 0x80` and byte 8 =
+   `(b8 & 0x3F) | 0x80` (an RFC 9562 UUIDv8), as a lowercase hyphenated UUID. It's computed in Kotlin
+   (`BridgedProPurchases.appAccountToken`, from the same hash as Play's `obfuscatedAccountId`;
+   `appAccountTokenForUid` for Swift and tests). Add the backend README's test vectors to `BridgedProPurchasesTest`
+   once they're published.
+2. **`linkAppStorePurchase` callable**, signed in, with `{ signedTransaction: transaction.jwsRepresentation }`. The
+   app calls it (through `AccountFunctions`) whenever StoreKit reports a verified Pro transaction this account
+   doesn't have Pro from yet: after a purchase, at launch from `Transaction.currentEntitlements` (restores), and
+   on `Transaction.updates`. It returns `{ active, expiresAt }`, which the app doesn't use: Pro status comes only
+   from `entitlements/{uid}` through `EntitlementSource`, as with Play, never from StoreKit alone.
+3. **Renewals, expiry and refunds** reach the backend through App Store Server Notifications V2
+   (`onAppStoreNotification`), so the app doesn't report them. Sandbox and Production transactions are both
+   accepted.
+4. **A transaction linked to another account** fails the callable the same way `linkPlayPurchase` does
+   (`ALREADY_EXISTS`), and the app shows the same message as Android (`LinkState.BelongsToAnotherAccount`).
 
-**App Store Server Notifications V2**, an HTTPS function set as the app's notification URL in App Store Connect
-(production and sandbox). Verify `signedPayload`, decode `signedTransactionInfo` and `signedRenewalInfo`, find the
-uid through `appStoreLinks/{originalTransactionId}`, and update `sources.app_store`: `SUBSCRIBED`, `DID_RENEW`,
-`DID_CHANGE_RENEWAL_STATUS` and `OFFER_REDEEMED` set the new `expiresAt`; `EXPIRED`, `GRACE_PERIOD_EXPIRED`,
-`REFUND` and `REVOKE` set `active: false`. Notifications for a transaction that isn't linked yet are kept until
-it is, as Play RTDN's are. Nothing is deleted when a subscription lapses.
-
-The app reads `sources.app_store`'s presence as `Entitlement.hasAppStoreSubscription` (to offer Manage
-subscription), so the field name matters; the rules need no change, since only functions write entitlements.
+The entitlement's store entry is `sources.app_store`, whose presence the app reads as
+`Entitlement.hasAppStoreSubscription` (to offer Manage subscription).
