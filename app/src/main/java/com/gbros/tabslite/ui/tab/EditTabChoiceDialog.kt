@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -22,7 +23,8 @@ import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
  * Asks whether the user wants to fix this tab (replacing it once approved) or write a new version
- * of the song starting from it. Importing a file asks the same, with its own [title].
+ * of the song starting from it. On the user's own private or pending tab, [onEditOwn] changes it in
+ * place instead of suggesting a fix. Importing a file asks the same, with its own [title].
  */
 @Composable
 fun EditTabChoiceDialog(
@@ -30,18 +32,31 @@ fun EditTabChoiceDialog(
     onSuggestFix: () -> Unit,
     onAddNewVersion: () -> Unit,
     onDismiss: () -> Unit,
+    /**
+     * Change the user's own private or pending tab in place, or null if this isn't one
+     */
+    onEditOwn: (() -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column {
-                EditTabChoice(
-                    icon = Icons.Default.Edit,
-                    title = stringResource(id = R.string.action_suggest_fix),
-                    description = stringResource(id = R.string.description_suggest_fix),
-                    onClick = onSuggestFix,
-                )
+                if (onEditOwn != null) {
+                    EditTabChoice(
+                        icon = Icons.Default.EditNote,
+                        title = stringResource(id = R.string.action_edit_own_tab),
+                        description = stringResource(id = R.string.description_edit_own_tab),
+                        onClick = onEditOwn,
+                    )
+                } else {
+                    EditTabChoice(
+                        icon = Icons.Default.Edit,
+                        title = stringResource(id = R.string.action_suggest_fix),
+                        description = stringResource(id = R.string.description_suggest_fix),
+                        onClick = onSuggestFix,
+                    )
+                }
                 EditTabChoice(
                     icon = Icons.Default.LibraryAdd,
                     title = stringResource(id = R.string.action_add_new_version),
@@ -73,5 +88,12 @@ internal fun EditTabChoice(icon: ImageVector, title: String, description: String
 private fun EditTabChoiceDialogPreview() {
     AppTheme {
         EditTabChoiceDialog(onSuggestFix = {}, onAddNewVersion = {}, onDismiss = {})
+    }
+}
+
+@Composable @Preview
+private fun EditOwnTabChoiceDialogPreview() {
+    AppTheme {
+        EditTabChoiceDialog(onSuggestFix = {}, onAddNewVersion = {}, onDismiss = {}, onEditOwn = {})
     }
 }

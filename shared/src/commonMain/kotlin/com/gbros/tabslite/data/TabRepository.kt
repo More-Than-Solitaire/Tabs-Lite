@@ -10,6 +10,8 @@ import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.utilities.NotFoundException
+import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.RatingResult
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
@@ -33,16 +35,37 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
      * Make sure the full tab (not just the part shown in search results) is stored, downloading it
      * if its content hasn't been downloaded yet, or if [forceDownload].
      *
+     * A stored private tab that [viewerUid] didn't write is downloaded again each time, since its
+     * author can stop sharing it: if the user can't read it any more, its stored content is
+     * forgotten. Offline, the stored copy is used.
+     *
+     * @param [viewerUid] the signed-in user, or null if nobody is signed in
      * @return the stored tab
+     * @throws AccessLostException if the stored tab is private and the user can't read it any more
      */
-    suspend fun load(tabId: String, forceDownload: Boolean = false): Tab {
-        return if (forceDownload || !dataAccess.existsWithContent(tabId)) {
-            AppLog.d(TAG, "Fetching tab $tabId from internet (force = $forceDownload)")
+    suspend fun load(tabId: String, forceDownload: Boolean = false, viewerUid: String? = null): Tab {
+        val stored = if (dataAccess.existsWithContent(tabId)) dataAccess.getTabInstance(tabId) else null
+        val recheckAccess = stored != null && stored.isPrivate && !stored.isWrittenBy(viewerUid)
+        if (stored != null && !forceDownload && !recheckAccess) return stored
+
+        AppLog.d(TAG, "Fetching tab $tabId from internet (force = $forceDownload, private = ${stored?.isPrivate})")
+        return try {
             backend.fetchTab(tabId).also { dataAccess.upsert(it) }
-        } else {
-            dataAccess.getTabInstance(tabId)
+        } catch (ex: TabsBackend.NoInternetException) {
+            if (recheckAccess && !forceDownload) stored else throw ex
+        } catch (ex: NotFoundException) {
+            if (stored?.isPrivate != true) throw ex
+            // the author stopped sharing it, or the user signed out: keep only what search results would show
+            AppLog.i(TAG, "Private tab $tabId isn't readable any more; forgetting its content")
+            dataAccess.upsert(stored.copy(content = "", readers = emptyList(), sharedVia = emptyList()))
+            throw AccessLostException("Private tab $tabId isn't readable any more", ex)
         }
     }
+
+    /**
+     * A private tab the user could read isn't shared with them any more
+     */
+    class AccessLostException(message: String, cause: Throwable? = null) : NotFoundException(message, cause)
 
     /**
      * How many open screens show each tab, so [clearUnusedContent] keeps their content
@@ -335,11 +358,39 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
     suspend fun createArtist(artistName: String): String = backend.createArtist(artistName)
 
     /**
-     * Submit a new tab for review, and store it
+     * Create a new tab as the signed-in user, private or submitted for review, and store it
      *
+     * @param [isPrivate] keep it to the user instead of submitting it for review
      * @return the stored tab
      */
-    suspend fun createTab(tab: TabRequestType): Tab = backend.createTab(tab).also { dataAccess.upsert(it) }
+    suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab = backend.createTab(tab, isPrivate).also { dataAccess.upsert(it) }
+
+    /**
+     * Change the signed-in user's own private or pending tab in place, and store the change
+     */
+    suspend fun updateOwnTab(update: TabEditRequestType) {
+        backend.updateOwnTab(update)
+        val stored = dataAccess.getTabInstance(update.tab_id)
+        dataAccess.upsert(
+            stored.copy(
+                content = update.content,
+                versionDescription = update.version_description,
+                difficulty = update.difficulty,
+                tuning = update.tuning,
+                capo = update.capo,
+            )
+        )
+    }
+
+    /**
+     * Submit the signed-in user's own private [tab] for review, or take it back to private while
+     * it's waiting for review, and store the change
+     */
+    suspend fun setOwnTabStatus(tab: Tab, status: OwnTabStatus) {
+        backend.setOwnTabStatus(tab.tabId, status)
+        val readers = if (status == OwnTabStatus.Private) (tab.readers + tab.contributorUserId).distinct() else tab.readers
+        dataAccess.upsert(dataAccess.getTabInstance(tab.tabId).copy(status = status.serverName, readers = readers))
+    }
 
     /**
      * Submit a suggested fix to a tab for review. Once a moderator approves it, it replaces the tab's content.

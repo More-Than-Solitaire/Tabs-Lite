@@ -10,10 +10,16 @@ package com.gbros.tabslite.data.servertypes
 object TabRequestTypeFields {
 
     /**
-     * The fields to write for a new tab: every property, under its own name
+     * The fields to write for a new tab: every property, under its own name. [TabRequestType.readers]
+     * and [TabRequestType.shared_via] are left out while they're empty, since the rules only allow
+     * them on private tabs.
      */
     fun toFields(tab: TabRequestType): Map<String, Any?> = with(tab) {
-        mapOf(
+        val sharing = buildMap {
+            if (readers.isNotEmpty()) put("readers", readers)
+            if (shared_via.isNotEmpty()) put("shared_via", shared_via)
+        }
+        sharing + mapOf(
             "id" to id,
             "song_id" to song_id,
             "song_name" to song_name,
@@ -82,6 +88,8 @@ object TabRequestTypeFields {
                 TabRequestType.ContributorInfo(info.string("user_id", defaultInfo.user_id), info.string("username", defaultInfo.username))
             } ?: default.contributor,
             content = read.string("content", default.content),
+            readers = read.stringList("readers"),
+            shared_via = read.stringList("shared_via"),
         )
     }
 
@@ -158,6 +166,9 @@ object TabRequestTypeFields {
             is List<*> -> value
             else -> throw wrongType(name, value, "List")
         }
+
+        fun stringList(name: String): List<String> =
+            list(name)?.map { item -> item as? String ?: throw wrongType(name, item, "String") } ?: emptyList()
 
         fun intList(name: String): List<Int> = list(name)?.map { item -> toInt(name, item ?: throw wrongType(name, null, "Int")) } ?: emptyList()
 

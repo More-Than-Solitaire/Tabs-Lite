@@ -615,6 +615,16 @@ class TestTabScreen internal constructor(
         viewModel.onAddPlaylistDialogPlaylistSelected(playlist)
         viewModel.onAddToPlaylist()
     }
+
+    /**
+     * Tap Submit for review on the user's own private tab, and confirm
+     */
+    fun submitForReview() = viewModel.onSubmitForReview()
+
+    /**
+     * Tap Cancel review on the user's own tab that's waiting for review
+     */
+    fun cancelReview() = viewModel.onCancelReview()
 }
 
 /**

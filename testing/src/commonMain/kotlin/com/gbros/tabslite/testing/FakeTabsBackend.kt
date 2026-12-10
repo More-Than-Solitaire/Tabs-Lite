@@ -16,6 +16,7 @@ import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.RatingResult
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.awaitCancellation
@@ -132,6 +133,42 @@ class FakeTabsBackend : TabsBackend {
     }
 
     /**
+     * Put a private tab online, written in the app by the user with [author] and readable only by
+     * [readers] (the author always among them)
+     *
+     * @return The tab as it exists online
+     */
+    @Synchronized
+    fun addPrivateTab(
+        songName: String,
+        author: String,
+        readers: List<String> = listOf(author),
+        artistName: String = "Test Artist",
+        content: String = "[Verse]\n[ch]G[/ch] Some private lyrics",
+    ): Tab {
+        val online = addTab(songName = songName, artistName = artistName, content = content, status = Tab.STATUS_PRIVATE)
+        tabs.remove(online.tabId)
+        val tab = online.copy(tabId = "fake-tab-${nextId++}", contributorUserId = author, contributorUserName = "", readers = (listOf(author) + readers).distinct())
+        tabs[tab.tabId] = tab
+        return tab
+    }
+
+    /**
+     * Stop sharing the private tab with [tabId] with the user with [uid], as its author can
+     */
+    @Synchronized
+    fun removeReader(tabId: String, uid: String) {
+        val tab = tabs.getValue(tabId)
+        tabs[tabId] = tab.copy(readers = tab.readers - uid)
+    }
+
+    /**
+     * The tab with [tabId] as it exists online, or null if there's none
+     */
+    @Synchronized
+    fun tab(tabId: String): Tab? = tabs[tabId]
+
+    /**
      * Take a tab down, as at a copyright holder's request: search still lists it, but its content
      * can't be downloaded any more.
      */
@@ -226,13 +263,16 @@ class FakeTabsBackend : TabsBackend {
     }
 
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> = respond {
-        val found = tabIds.filter { it !in takenDown }.mapNotNull { tabs[it] }
+        // like BackendConnection: the signed-in query has three disjunctions per tab, and Firestore allows 30
+        if (tabIds.size > TabsBackend.MAX_TABS_PER_FETCH) throw IllegalArgumentException("Fake server: too many disjunctions")
+        // like firestore.rules: public tabs, and private ones that list the signed-in user as a reader
+        val found = tabIds.filter { it !in takenDown }.mapNotNull { tabs[it] }.filter { it.isReadableBy(signedInUid) }
         if (found.isEmpty()) throw NotFoundException("Tabs (${tabIds.joinToString()}) not found")
         found
     }
 
     override suspend fun fetchTopTabs(): List<Tab> = respond {
-        val ids = topTabIds ?: tabs.values.sortedByDescending { it.votes }.map { it.tabId }
+        val ids = topTabIds ?: tabs.values.filter { !it.isPrivate }.sortedByDescending { it.votes }.map { it.tabId }
         // like the real server, Popular lists tabs without their content
         ids.mapNotNull { tabs[it]?.copy(content = "") }
     }
@@ -267,8 +307,12 @@ class FakeTabsBackend : TabsBackend {
         songs[songId]?.copy()
     }
 
-    override suspend fun createTab(tab: TabRequestType): Tab = respond {
-        tab.contributor = TabRequestType.ContributorInfo(user_id = submitter(), username = "")
+    override suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab = respond {
+        val uid = submitter()
+        tab.contributor = TabRequestType.ContributorInfo(user_id = uid, username = "")
+        // like firestore.rules: a private tab starts readable by its author only; a pending one has no readers
+        tab.status = if (isPrivate) Tab.STATUS_PRIVATE else Tab.STATUS_PENDING
+        tab.readers = if (isPrivate) listOf(uid) else emptyList()
         val song = songs[tab.song_id] ?: throw NotFoundException("Song ${tab.song_id} not found")
         tab.artist_id = song.artist_id
         tab.artist_name = song.artist_name
@@ -280,6 +324,45 @@ class FakeTabsBackend : TabsBackend {
         tabs[created.tabId] = created
         created
     }
+
+    override suspend fun updateOwnTab(update: TabEditRequestType): Unit = respond {
+        // like firestore.rules: only the author, while the tab is private or pending
+        val tab = ownEditableTab(update.tab_id)
+        if (update.content.isEmpty()) throw IllegalStateException("Fake server: permission-denied")
+        tabs[tab.tabId] = tab.copy(
+            content = update.content,
+            versionDescription = update.version_description,
+            difficulty = update.difficulty,
+            tuning = update.tuning,
+            capo = update.capo,
+        )
+        Unit
+    }
+
+    override suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus): Unit = respond {
+        // like firestore.rules: the author moves it between private and pending, staying a reader of a private tab
+        val tab = ownEditableTab(tabId)
+        val readers = if (status == OwnTabStatus.Private) (tab.readers + tab.contributorUserId).distinct() else tab.readers
+        tabs[tabId] = tab.copy(status = status.serverName, readers = readers)
+        Unit
+    }
+
+    /**
+     * The tab with [tabId], if the signed-in user wrote it and it's private or pending
+     *
+     * @throws IllegalStateException as the rules deny anything else
+     */
+    private fun ownEditableTab(tabId: String): Tab {
+        val tab = tabs[tabId] ?: throw IllegalStateException("Fake server: permission-denied")
+        if (!tab.isEditableBy(submitter())) throw IllegalStateException("Fake server: permission-denied")
+        return tab
+    }
+
+    /**
+     * Whether the rules let the user with [uid] (null when signed out) read this tab
+     */
+    private fun Tab.isReadableBy(uid: String?): Boolean =
+        status in setOf("approved", Tab.STATUS_PENDING) || (isPrivate && uid != null && uid in readers)
 
     override suspend fun fetchArtistId(artistName: String): String = respond {
         if (artistName.isBlank()) return@respond ""
@@ -299,7 +382,7 @@ class FakeTabsBackend : TabsBackend {
         // like the rateTab Cloud Function
         val uid = signedInUid ?: throw IllegalStateException("Fake server: unauthenticated")
         if (stars !in 1..5) throw IllegalArgumentException("Fake server: invalid-argument")
-        val tab = tabs[tabId] ?: throw NotFoundException("Fake server: tab $tabId not found")
+        val tab = tabs[tabId]?.takeIf { it.status in setOf("approved", Tab.STATUS_PENDING) } ?: throw NotFoundException("Fake server: tab $tabId not found")  // private tabs can't be rated
         val previous = ratings[uid to tabId]
         val (rating, votes) = if (previous == null) {
             Pair((tab.rating * tab.votes + stars) / (tab.votes + 1), tab.votes + 1)

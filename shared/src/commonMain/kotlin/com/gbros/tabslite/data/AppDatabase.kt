@@ -27,7 +27,7 @@ const val DATABASE_NAME = "local-tabs-db"
  * The Room database for this app. Each platform builds it (on Android, `AppDatabase.getInstance`
  * in androidMain) with [MIGRATIONS].
  */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class], version = 19)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class], version = 20)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -418,6 +418,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(connection: SQLiteConnection) {
+                // private tabs: who can read each one, and the shared playlists it can be read through
+                connection.execSQL("ALTER TABLE tabs ADD COLUMN readers TEXT NOT NULL DEFAULT '[]'")
+                connection.execSQL("ALTER TABLE tabs ADD COLUMN shared_via TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
         /**
          * Every migration from the first version to the current one. Each runs plain SQL on the
          * connection, so the same migrations work with Android's SQLite (Room's compatibility mode
@@ -428,6 +436,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
             MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
             MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
+            MIGRATION_19_20,
         )
     }
 }
