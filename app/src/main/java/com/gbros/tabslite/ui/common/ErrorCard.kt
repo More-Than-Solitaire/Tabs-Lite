@@ -11,12 +11,13 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 @Composable
-fun ErrorCard(text: String) {
+fun ErrorCard(text: String, action: (@Composable () -> Unit)? = null) {
     GenericInformationCard(
         text = text,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
         icon = Icons.Default.Warning,
-        iconContentDescription = stringResource(id = R.string.error)
+        iconContentDescription = stringResource(id = R.string.error),
+        action = action,
     )
 }
 

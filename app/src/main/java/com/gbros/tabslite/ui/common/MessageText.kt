@@ -51,4 +51,16 @@ fun Message.stringRes(): Int = when (this) {
     Message.TabSaveFailed -> R.string.message_tab_save_failed
     Message.TabStatusChangeFailed -> R.string.message_tab_status_change_failed
     Message.TabUnavailableForLegalReasons -> R.string.message_tab_unavailable_for_legal_reasons
+    Message.AccessRemoveFailed -> R.string.message_access_remove_failed
+    Message.InviteExpired -> R.string.message_invite_expired
+    Message.InviteFailed -> R.string.message_invite_failed
+    Message.InviteNotShareable -> R.string.message_invite_not_shareable
+    Message.InviteNotWorking -> R.string.message_invite_not_working
+    Message.InviteProNeeded -> R.string.message_invite_pro_needed
+    Message.JoinFailed -> R.string.message_join_failed
+    Message.PeopleLoadFailed -> R.string.message_people_load_failed
+    Message.PlaylistSharedWithLink -> R.string.message_playlist_shared_with_link
+    Message.PlaylistSharedWithPeople -> R.string.message_playlist_shared_with_people
+    Message.SharingNoInternet -> R.string.message_sharing_no_internet
+    Message.TabJoinToOpen -> R.string.message_tab_join_to_open
 }

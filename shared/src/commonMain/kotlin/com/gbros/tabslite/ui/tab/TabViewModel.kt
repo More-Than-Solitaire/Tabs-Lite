@@ -380,6 +380,11 @@ class TabViewModel(
      */
     private val documents: DocumentFiles,
     private val pdfWriter: TabPdfWriter,
+    /**
+     * Whether the tab was opened from an invite link to a private tab, which the user can't read
+     * until they join it
+     */
+    private val openedWithInvite: Boolean = false,
 ) : ViewModel() {
 
     //#region state
@@ -714,6 +719,11 @@ class TabViewModel(
                     AppLog.i(TAG, "Tab $resolvedTabId / playlist entry $entryId not found; probably taken down.")
                     outcome = UsageMetrics.Outcome.UNAVAILABLE
                     LoadingState.Error(Message.TabUnavailableForLegalReasons)
+                } else if (openedWithInvite) {
+                    // a private tab the user hasn't joined yet
+                    AppLog.i(TAG, "Tab $resolvedTabId, opened from an invite, isn't readable yet")
+                    outcome = UsageMetrics.Outcome.UNAVAILABLE
+                    LoadingState.Error(Message.TabJoinToOpen)
                 } else {
                     // this shouldn't happen. Tabs Lite's own tabs are only ever opened from IDs the app got from Firestore.
                     ErrorReports.unexpected(TAG, "Tab $resolvedTabId / playlist entry $entryId not found.", ex, "tab.load.not_found", ErrorReports.tags("tab_id" to resolvedTabId))

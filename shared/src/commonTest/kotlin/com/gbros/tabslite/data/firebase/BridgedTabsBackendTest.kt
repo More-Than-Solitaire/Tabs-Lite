@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data.firebase
 
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
+import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.TabsBackend
@@ -120,6 +121,23 @@ class BridgedTabsBackendTest {
         val edit = backend.fetchMyTabEdit("t1")
 
         assertEquals(TabEditRequestType(tab_id = "t1", content = "new", capo = 2, summary = "fixed"), edit)
+    }
+
+    @Test
+    fun joiningATabWritesTheAccessAndTheReaderTogether() = runTest {
+        backend.joinTab("t1", "u2", mapOf("name" to "Sam"))
+
+        val (access, readers) = firestore.batches.single()
+        assertEquals("tabs/t1/access/u2", (access as FirestoreWrite.Set).path)
+        assertEquals(FirestoreFieldValue.ServerTimestamp, access.fields["joinedAt"])
+        assertEquals(FirestoreWrite.Update("tabs/t1", mapOf("readers" to FirestoreFieldValue.ArrayUnion(listOf("u2")))), readers)
+    }
+
+    @Test
+    fun refusedInviteIsAccessDenied() = runTest {
+        firestore.documentError = FirebaseBridgeError(FirebaseBridgeException.PERMISSION_DENIED, "no")
+
+        assertFailsWith<AccessDeniedException> { backend.fetchTabInvite("t1", "secret") }
     }
 
     @Test

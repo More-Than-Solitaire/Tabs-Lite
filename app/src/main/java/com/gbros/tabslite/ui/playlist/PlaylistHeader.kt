@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +39,7 @@ fun PlaylistHeader(
     deletePlaylist: () -> Unit,
     sharePlaylist: (() -> Unit)? = null,
     isShared: Boolean = false,
+    isSharedWithPeople: Boolean = false,
 ) {
     var titleToDisplay: String by remember(title) { mutableStateOf(title) }
     var descriptionToDisplay: String by remember(description) { mutableStateOf(description) }
@@ -74,6 +76,8 @@ fun PlaylistHeader(
                     IconButton(onClick = sharePlaylist) {
                         if (isShared) {
                             Icon(Icons.Default.Link, stringResource(R.string.playlist_share_dialog_title), tint = MaterialTheme.colorScheme.primary)
+                        } else if (isSharedWithPeople) {
+                            Icon(Icons.Default.Group, stringResource(R.string.playlist_shared_with_people_status), tint = MaterialTheme.colorScheme.primary)
                         } else {
                             Icon(Icons.Default.Share, stringResource(R.string.playlist_action_share))
                         }

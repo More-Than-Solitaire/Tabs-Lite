@@ -45,6 +45,18 @@ interface DataAccess {
     suspend fun getTabInstance(tabId: String): Tab
 
     /**
+     * The stored tabs of a playlist, in no particular order (tabs not stored yet are left out)
+     */
+    @Query("SELECT DISTINCT tabs.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.playlist_id = :playlistId")
+    suspend fun getTabsInPlaylist(playlistId: Int): List<Tab>
+
+    /**
+     * The stored tabs among [tabIds] (at most SQLite's variable limit, 999)
+     */
+    @Query("SELECT * FROM tabs WHERE id IN (:tabIds)")
+    suspend fun getTabs(tabIds: List<String>): List<Tab>
+
+    /**
      * The playlist entry with this ID and its tab. Emits null until the tab is stored.
      */
     @Query("SELECT tabs.*, playlist_entry.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.entry_id = :playlistEntryId")

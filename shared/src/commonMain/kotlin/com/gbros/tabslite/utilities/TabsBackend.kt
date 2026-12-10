@@ -4,6 +4,7 @@ import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.servertypes.SearchRequestType
+import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
@@ -196,6 +197,64 @@ interface TabsBackend {
      */
     suspend fun fetchMyTabEdit(tabId: String): TabEditRequestType?
 
+    //#region sharing private tabs with people (see SharingRules)
+
+    /**
+     * Create the invite [secret] (`tabs/{tabId}/invites/{secret}`) to a private tab, made by the
+     * signed-in user, waiting for the server. Its author and its readers can, with Pro.
+     *
+     * @throws AccessDeniedException if the server refuses
+     */
+    suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite)
+
+    /**
+     * The invite [secret] to the tab with [tabId], or null if there's no such invite. Any signed-in
+     * user can read an invite whose secret they know.
+     */
+    suspend fun fetchTabInvite(tabId: String, secret: String): SharingRules.Invite?
+
+    /**
+     * Join a private tab as the signed-in user [uid], in one batch: its `access/{uid}` document set
+     * to [access] (see [SharingRules.accessDocument]) with `joinedAt` the server's time, and [uid]
+     * added to its `readers`. The server checks the invite, or the playlist, [access] names.
+     *
+     * @throws AccessDeniedException if the server refuses
+     */
+    suspend fun joinTab(tabId: String, uid: String, access: Map<String, Any>)
+
+    /**
+     * Take [uid] off a private tab's `readers` and delete their `access/{uid}` document, in one
+     * batch: the signed-in user leaving a tab someone shared with them, or its author removing
+     * someone.
+     *
+     * @throws AccessDeniedException if the server refuses
+     */
+    suspend fun removeTabReader(tabId: String, uid: String)
+
+    /**
+     * How each reader joined the tab with [tabId] (its `access` documents). Only its author can
+     * read them all.
+     *
+     * @throws AccessDeniedException if the server refuses
+     */
+    suspend fun fetchTabAccess(tabId: String): List<SharingRules.Access>
+
+    /**
+     * How [uid] joined the tab with [tabId], or null if there's no record of it. Readable by that
+     * user and the tab's author.
+     */
+    suspend fun fetchTabAccess(tabId: String, uid: String): SharingRules.Access?
+
+    /**
+     * Add [playlistId] to the `shared_via` of the signed-in user's own private tab, so the
+     * playlist's members can join it
+     *
+     * @throws AccessDeniedException if the server refuses
+     */
+    suspend fun shareTabVia(tabId: String, playlistId: String)
+
+    //#endregion
+
     companion object {
         /**
          * The most tabs [fetchTabs] takes at once. Firestore allows 30 disjunctions per query, and a
@@ -235,3 +294,9 @@ interface TabsBackend {
  * The backend has no such tab, song, artist or list
  */
 open class NotFoundException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * The server refused a request: the user isn't allowed to read or change this (for example, an
+ * invite that expired or was deleted, or a tab that isn't shared with them)
+ */
+class AccessDeniedException(message: String, cause: Throwable? = null) : Exception(message, cause)

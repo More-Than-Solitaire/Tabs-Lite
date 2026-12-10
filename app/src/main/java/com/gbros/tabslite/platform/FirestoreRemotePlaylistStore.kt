@@ -3,8 +3,10 @@ package com.gbros.tabslite.platform
 import android.util.Log
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.RemotePlaylists
+import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.utilities.TAG
 import com.google.firebase.Firebase
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.MetadataChanges
@@ -15,6 +17,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import java.util.Date
 
 /**
  * [RemotePlaylistStore] on Cloud Firestore. Firestore is only touched once a method is called.
@@ -37,21 +40,6 @@ class FirestoreRemotePlaylistStore : RemotePlaylistStore {
         }
         awaitClose { registration.remove() }
     }
-
-    override fun observeShared(uid: String): Flow<Set<String>> = callbackFlow {
-        val query = collection
-            .whereEqualTo(RemotePlaylists.OWNER_FIELD, uid)
-            .whereEqualTo(RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.LINK)
-        val registration = query.addSnapshotListener { snapshot, error ->
-            if (error != null) {
-                Log.w(TAG, "Couldn't load shared playlists", error)
-            } else if (snapshot != null) {
-                trySend(snapshot.documents.map { document -> document.id }.toSet())
-            }
-        }
-        awaitClose { registration.remove() }
-    }
-
     override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String {
         val user = firestore.collection(RemotePlaylists.USERS_COLLECTION).document(uid)
         return firestore.runTransaction { transaction ->
@@ -86,6 +74,47 @@ class FirestoreRemotePlaylistStore : RemotePlaylistStore {
         }
         return document.data?.toPlain()
     }
+
+    //#region sharing with people
+
+    private fun invites(id: String) = collection.document(id).collection(SharingRules.INVITES_COLLECTION)
+
+    private fun access(id: String) = collection.document(id).collection(SharingRules.ACCESS_COLLECTION)
+
+    override suspend fun readInvite(id: String, secret: String): SharingRules.Invite? = firestoreCall {
+        SharingRules.parseInvite(invites(id).document(secret).get(Source.SERVER).await().data?.toPlain())
+    }
+
+    override suspend fun createInvite(id: String, secret: String, invite: SharingRules.Invite) = firestoreCall {
+        invites(id).document(secret).set(mapOf("by" to invite.by, "expiresAt" to Timestamp(Date(invite.expiresAtMs)))).await()
+        Unit
+    }
+
+    override suspend fun join(id: String, uid: String, access: Map<String, Any>) = firestoreCall {
+        firestore.batch()
+            .set(access(id).document(uid), access + ("joinedAt" to FieldValue.serverTimestamp()))
+            .update(collection.document(id), SharingRules.MEMBERS_FIELD, FieldValue.arrayUnion(uid))
+            .commit().await()
+        Unit
+    }
+
+    override suspend fun removeMember(id: String, uid: String) = firestoreCall {
+        firestore.batch()
+            .update(collection.document(id), SharingRules.MEMBERS_FIELD, FieldValue.arrayRemove(uid))
+            .delete(access(id).document(uid))
+            .commit().await()
+        Unit
+    }
+
+    override suspend fun readAccess(id: String): List<SharingRules.Access> = firestoreCall {
+        access(id).get(Source.SERVER).await().documents.map { document -> SharingRules.parseAccess(document.id, document.data.orEmpty().toPlain()) }
+    }
+
+    override suspend fun readAccess(id: String, uid: String): SharingRules.Access? = firestoreCall {
+        access(id).document(uid).get(Source.SERVER).await().data?.let { SharingRules.parseAccess(uid, it.toPlain()) }
+    }
+
+    //#endregion
 
     private fun Map<String, Any>.withServerUpdateTime(): Map<String, Any> =
         this + (RemotePlaylists.UPDATED_AT_FIELD to FieldValue.serverTimestamp())
