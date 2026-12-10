@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +87,7 @@ import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.SafeUriHandler
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.JoinWithInvite
 import com.gbros.tabslite.ui.common.TabShareDialogHost
 import com.gbros.tabslite.data.sync.SharingRules
@@ -274,6 +276,8 @@ private fun TabDestination(
     // links in the tab open with this; some devices have no app for a link
     // the share dialog of a private tab
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
+    // the sheet to join a private tab opened from an invite link, which the user can close and reopen
+    var showJoinSheet by rememberSaveable { mutableStateOf(invite != null) }
 
     val uriHandler = LocalUriHandler.current
     val safeUriHandler = remember(uriHandler) { SafeUriHandler(uriHandler) }
@@ -327,6 +331,7 @@ private fun TabDestination(
             ),
             onChordNotationChange = viewModel::onChordNotationChange,
             onSharePrivateTab = { showShareDialog = true },
+            onJoinClick = if (invite != null) { { showJoinSheet = true } } else null,
         )
     }
     if (invite != null && tabId != null) {
@@ -336,6 +341,8 @@ private fun TabDestination(
             secret = invite,
             onJoined = viewModel::onReload,
             onNavigateToAccount = onNavigateToAccount,
+            visible = showJoinSheet,
+            onDismiss = { showJoinSheet = false },
         )
     }
 
@@ -403,6 +410,11 @@ fun TabScreen(
      * Opens the share dialog of a private tab, which shares it with people rather than with its link
      */
     onSharePrivateTab: () -> Unit = {},
+    /**
+     * Opens the sheet to join a private tab opened from an invite link, after the user closed it;
+     * null if it wasn't opened from one
+     */
+    onJoinClick: (() -> Unit)? = null,
 ) {
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
@@ -697,7 +709,12 @@ fun TabScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     if (loadingState is LoadingState.Error) {
-                        ErrorCard(text = String.format(stringResource(loadingState.message.stringRes()), loadingState.errorDetails))
+                        ErrorCard(
+                            text = String.format(stringResource(loadingState.message.stringRes()), loadingState.errorDetails),
+                            action = if (loadingState.message == Message.TabJoinToOpen && onJoinClick != null) {
+                                { TextButton(onClick = onJoinClick) { Text(stringResource(R.string.action_join_shared)) } }
+                            } else null,
+                        )
                     } else {
                         CircularProgressIndicator()  // still loading
                     }

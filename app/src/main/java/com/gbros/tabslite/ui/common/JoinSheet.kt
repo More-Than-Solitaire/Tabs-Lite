@@ -43,6 +43,9 @@ import com.gbros.tabslite.ui.theme.AppTheme
  *
  * @param onJoined Called once the user can open it: they joined, or already had access
  * @param onNavigateToAccount Opens the account screen to sign in
+ * @param visible Whether the sheet is open; the user can close it and open it again from the
+ * screen (its Join button)
+ * @param onDismiss Called when the user closes the sheet
  */
 @Composable
 fun JoinWithInvite(
@@ -51,11 +54,12 @@ fun JoinWithInvite(
     secret: String,
     onJoined: () -> Unit,
     onNavigateToAccount: () -> Unit,
+    visible: Boolean,
+    onDismiss: () -> Unit,
 ) {
     val app = LocalContext.current.appContainer
     val viewModel = viewModel(key = "join-${target.path}-$id") { JoinViewModel(target, id, secret, app.tabs, app.playlists, app.account) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var dismissed by rememberSaveable { mutableStateOf(false) }
     var reported by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.status) {
@@ -65,13 +69,13 @@ fun JoinWithInvite(
         }
     }
 
-    if (!dismissed && state.status != JoinStatus.Joined) {
+    if (visible && state.status != JoinStatus.Joined) {
         JoinSheet(
             state = state,
             onNameChange = viewModel::onNameChange,
             onJoin = viewModel::join,
             onSignIn = onNavigateToAccount,
-            onDismiss = { dismissed = true },
+            onDismiss = onDismiss,
         )
     }
 }

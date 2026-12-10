@@ -24,9 +24,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -78,6 +82,8 @@ fun NavGraphBuilder.sharedPlaylistScreen(
         val app = LocalContext.current.appContainer
         val viewModel = viewModel { SharedPlaylistViewModel(shareId, app.playlists) }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        // the sheet to join a playlist opened from an invite link, which the user can close and reopen
+        var showJoinSheet by rememberSaveable { mutableStateOf(invite != null) }
 
         SharedPlaylistScreen(
             state = state,
@@ -85,7 +91,7 @@ fun NavGraphBuilder.sharedPlaylistScreen(
             onSaveCopy = { viewModel.saveCopy(onSavedCopy) },
             onRetry = viewModel::retry,
             onNavigateBack = onNavigateBack,
-            hasInvite = invite != null,
+            onJoinClick = if (invite != null) { { showJoinSheet = true } } else null,
         )
 
         if (invite != null) {
@@ -95,6 +101,8 @@ fun NavGraphBuilder.sharedPlaylistScreen(
                 secret = invite,
                 onJoined = viewModel::retry,
                 onNavigateToAccount = onNavigateToAccount,
+                visible = showJoinSheet,
+                onDismiss = { showJoinSheet = false },
             )
         }
     }
@@ -109,9 +117,10 @@ fun SharedPlaylistScreen(
     onRetry: () -> Unit,
     onNavigateBack: () -> Unit,
     /**
-     * Whether it was opened from an invite link, which the user joins it with
+     * Opens the sheet to join a playlist opened from an invite link, after the user closed it;
+     * null if it wasn't opened from one
      */
-    hasInvite: Boolean = false,
+    onJoinClick: (() -> Unit)? = null,
 ) {
     val status = state.status
 
@@ -136,10 +145,15 @@ fun SharedPlaylistScreen(
             SharedPlaylistUiState.Status.Loading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            SharedPlaylistUiState.Status.NotFound -> Message(
+            SharedPlaylistUiState.Status.NotFound -> if (onJoinClick != null) {
                 // a private playlist opened from an invite can't be read until the user joins it
-                text = stringResource(if (hasInvite) R.string.shared_playlist_join_to_open else R.string.shared_playlist_not_found),
-            )
+                Message(
+                    text = stringResource(R.string.shared_playlist_join_to_open),
+                    cardAction = { TextButton(onClick = onJoinClick) { Text(stringResource(R.string.action_join_shared)) } },
+                )
+            } else {
+                Message(text = stringResource(R.string.shared_playlist_not_found))
+            }
             SharedPlaylistUiState.Status.Error -> Message(
                 text = stringResource(R.string.shared_playlist_load_failed),
                 isError = true,
@@ -156,13 +170,19 @@ fun SharedPlaylistScreen(
 }
 
 @Composable
-private fun Message(text: String, isError: Boolean = false, actionLabel: String? = null, onAction: () -> Unit = {}) {
+private fun Message(
+    text: String,
+    isError: Boolean = false,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
+    cardAction: (@Composable () -> Unit)? = null,
+) {
     Column(
         modifier = Modifier.padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (isError) ErrorCard(text) else InfoCard(text)
+        if (isError) ErrorCard(text, cardAction) else InfoCard(text, cardAction)
         if (actionLabel != null) {
             Button(onClick = onAction) { Text(actionLabel) }
         }

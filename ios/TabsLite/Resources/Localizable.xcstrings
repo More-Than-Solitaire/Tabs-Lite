@@ -659,6 +659,18 @@
         }
       }
     },
+    "action_join_shared": {
+      "comment": "Button in the message shown instead of a private tab or playlist opened from an invite link, which opens the sheet to join it again after the user closed it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join"
+          }
+        }
+      }
+    },
     "action_leave_shared_tab": {
       "comment": "Button in the share dialog of a private tab someone shared with the user, which removes their access to it",
       "extractionState": "manual",

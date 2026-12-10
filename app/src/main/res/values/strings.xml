@@ -547,6 +547,7 @@
     <string name="join_name_description" translation_description="In the sheet shown for an invite link, above the name field">Choose the name they\'ll see in their list of people with access.</string>
     <string name="label_join_name" translation_description="Label of the field for the name the user shows whoever shared something with them">Your name</string>
     <string name="action_join" translation_description="Button in the sheet shown for an invite link that joins the shared tab or playlist and opens it">Open</string>
+    <string name="action_join_shared" translation_description="Button in the message shown instead of a private tab or playlist opened from an invite link, which opens the sheet to join it again after the user closed it">Join</string>
 
     <string name="tab_type_chords" translation_description="A kind of tab: lyrics with guitar chords above them. Shown on search filter chips and badges">Chords</string>
     <string name="tab_type_tabs" translation_description="A kind of tab: guitar tablature (numbers on strings). Shown on search filter chips and badges">Tabs</string>
