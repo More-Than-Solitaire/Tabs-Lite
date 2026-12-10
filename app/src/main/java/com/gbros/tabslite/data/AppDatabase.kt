@@ -17,6 +17,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabSettings
 import java.io.File
 import java.util.concurrent.Callable
+import kotlin.time.Clock
 
 const val DATABASE_NAME = "local-tabs-db"
 
@@ -70,7 +71,7 @@ abstract class AppDatabase : RoomDatabase() {
             dataAccess().clearPlaylist(Playlist.TOP_TABS_PLAYLIST_ID)
             db.insertRows("tabs", Tab.COLUMNS, tabs.map { it.toBindArgs() }, "IGNORE")
 
-            val now = System.currentTimeMillis()
+            val now = Clock.System.now().toEpochMilliseconds()
             val entries = tabs.mapIndexed { index, tab ->
                 val entryId = firstEntryId + index
                 val nextEntryId = if (index < tabs.lastIndex) entryId + 1 else null

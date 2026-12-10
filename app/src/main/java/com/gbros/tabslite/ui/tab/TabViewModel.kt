@@ -5,7 +5,6 @@ import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.content.res.Resources.NotFoundException
 import android.net.Uri
-import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.util.Log
 import androidx.annotation.RequiresPermission
@@ -74,6 +73,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.DurationUnit
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 // font size constraints, measured in sp
 private const val MIN_FONT_SIZE_SP = 6f
@@ -592,7 +594,7 @@ class TabViewModel(
     private var listener: ChordFollowListener? = null
     private var listenJob: Job? = null
     @Volatile private var followIndex = 0
-    private var followStartedMs: Long? = null
+    private var followStarted: TimeMark? = null
     @Volatile private var chordsFollowed = 0
     @Volatile private var keyOffsetFound = false
 
@@ -652,7 +654,7 @@ class TabViewModel(
     private fun load(forceReload: Boolean = false) {
         screen.update { it.copy(loadingState = LoadingState.Loading) }
         viewModelScope.launch(ioDispatcher) {
-            val started = System.nanoTime()
+            val started = TimeSource.Monotonic.markNow()
             var outcome = UsageMetrics.Outcome.ERROR
             val loadingState = try {
                 val id = resolveTabId()
@@ -691,7 +693,7 @@ class TabViewModel(
                 ErrorReports.unexpected(TAG, "Unexpected error loading tab $tabId / playlist entry $entryId: ${ex.message}", ex, "tab.load", ErrorReports.tags("tab_id" to (resolvedTabId ?: tabId)))
                 LoadingState.Error(R.string.message_tab_load_unexpected_error, ex.message.toString())
             }
-            UsageMetrics.tabLoaded(outcome, (System.nanoTime() - started) / 1_000_000.0)
+            UsageMetrics.tabLoaded(outcome, started.elapsedNow().toDouble(DurationUnit.MILLISECONDS))
             screen.update { it.copy(loadingState = loadingState) }
         }
     }
@@ -940,7 +942,7 @@ class TabViewModel(
         val newListener = ChordFollowListener(input, sequence, source.value?.tab?.capo ?: 0, followIndex.coerceIn(0, sequence.events.size - 1))
         listener = newListener
         screen.update { it.copy(listening = true) }
-        followStartedMs = SystemClock.elapsedRealtime()
+        followStarted = TimeSource.Monotonic.markNow()
         listenJob = viewModelScope.launch(ioDispatcher) {
             try {
                 newListener.states().collect { followState ->
@@ -966,10 +968,10 @@ class TabViewModel(
         listenJob = null
         listener = null
         screen.update { it.copy(listening = false) }
-        followStartedMs?.let { started ->
-            UsageMetrics.tabChordFollowEnded((SystemClock.elapsedRealtime() - started) / 1000.0, chordsFollowed, keyOffsetFound)
+        followStarted?.let { started ->
+            UsageMetrics.tabChordFollowEnded(started.elapsedNow().toDouble(DurationUnit.SECONDS), chordsFollowed, keyOffsetFound)
         }
-        followStartedMs = null
+        followStarted = null
         chordsFollowed = 0
         keyOffsetFound = false
     }

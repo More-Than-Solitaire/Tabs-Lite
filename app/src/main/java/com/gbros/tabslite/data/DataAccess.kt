@@ -26,6 +26,7 @@ import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabWithTranspose
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Clock
 
 /**
  * The Data Access Object for the Tab Full class.
@@ -200,7 +201,7 @@ interface DataAccess {
     @Transaction
     suspend fun appendToPlaylist(playlistId: Int, tabId: String, transpose: Int) {
         val lastEntry = getLastEntryInPlaylist(playlistId = playlistId)
-        val newEntry = PlaylistEntry(entryId = 0, playlistId = playlistId, tabId = tabId, nextEntryId = null, prevEntryId = lastEntry?.entryId, dateAdded = System.currentTimeMillis(), transpose = transpose )
+        val newEntry = PlaylistEntry(entryId = 0, playlistId = playlistId, tabId = tabId, nextEntryId = null, prevEntryId = lastEntry?.entryId, dateAdded = Clock.System.now().toEpochMilliseconds(), transpose = transpose )
         val newEntryId = insert(newEntry).toInt()
 
         if (lastEntry != null) {
@@ -370,7 +371,7 @@ interface DataAccess {
                     userCreated = true,
                     title = content.title,
                     dateCreated = dateCreated,
-                    dateModified = System.currentTimeMillis(),
+                    dateModified = Clock.System.now().toEpochMilliseconds(),
                     description = content.description,
                     syncId = syncId,
                 )

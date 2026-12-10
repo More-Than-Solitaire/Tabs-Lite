@@ -1,8 +1,7 @@
 package com.gbros.tabslite.data.sync
 
-import java.security.MessageDigest
-import java.util.Locale
-import java.util.UUID
+import org.kotlincrypto.hash.sha2.SHA256
+import kotlin.uuid.Uuid
 
 /**
  * The Firestore shape of synced and shared playlists. Every playlist an account syncs is one
@@ -38,7 +37,7 @@ object RemotePlaylists {
     /**
      * A new random playlist ID: 32 lowercase hex characters, the only shape the rules accept
      */
-    fun newId(): String = UUID.randomUUID().toString().replace("-", "")
+    fun newId(): String = Uuid.random().toHexString()
 
     /**
      * Whether [id] has the shape of a playlist ID
@@ -53,10 +52,10 @@ object RemotePlaylists {
      */
     fun upgradeId(id: String): String {
         if (isId(id)) return id
-        val stripped = id.replace("-", "").lowercase(Locale.ROOT)
+        val stripped = id.replace("-", "").lowercase()
         if (isId(stripped)) return stripped
-        return MessageDigest.getInstance("SHA-256").digest(id.toByteArray())
-            .joinToString("") { byte -> "%02x".format(byte) }
+        return SHA256().digest(id.encodeToByteArray())
+            .toHexString()
             .take(32)
     }
 

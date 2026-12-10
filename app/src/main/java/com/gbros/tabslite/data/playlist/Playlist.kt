@@ -8,7 +8,7 @@ import com.gbros.tabslite.data.playlist.Playlist.Companion.FAVORITES_PLAYLIST_ID
 import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
 import com.gbros.tabslite.data.sync.PlaylistSync
 import kotlinx.serialization.Serializable
-import java.util.UUID
+import kotlin.uuid.Uuid
 
 /**
  * [Playlist] represents any playlists the user may have on the device.  Playlist ID -1
@@ -36,12 +36,12 @@ data class Playlist(
     @ColumnInfo(name = "title") val title: String,
 
     /**
-     * The date/time this playlist was created in milliseconds ([System.currentTimeMillis])
+     * The date/time this playlist was created in milliseconds ([kotlin.time.Clock.System])
      */
     @ColumnInfo(name = "date_created") val dateCreated: Long,
 
     /**
-     * The date/time this playlist was last modified in milliseconds ([System.currentTimeMillis]). Can be used for sorting
+     * The date/time this playlist was last modified in milliseconds ([kotlin.time.Clock.System]). Can be used for sorting
      */
     @ColumnInfo(name = "date_modified") val dateModified: Long,
 
@@ -65,7 +65,7 @@ data class Playlist(
         fun newSyncId(playlistId: Int): String = when (playlistId) {
             FAVORITES_PLAYLIST_ID -> PlaylistSync.FAVORITES_SYNC_ID
             TOP_TABS_PLAYLIST_ID -> TOP_TABS_SYNC_ID
-            else -> UUID.randomUUID().toString().replace("-", "")
+            else -> Uuid.random().toHexString()
         }
 
         /**

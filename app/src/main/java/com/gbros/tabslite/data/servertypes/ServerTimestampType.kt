@@ -1,13 +1,10 @@
 package com.gbros.tabslite.data.servertypes
 
-import java.util.*
+import kotlin.time.Instant
 
 class ServerTimestampType(var timestamp: Long) {
-    fun getServerTime(): Calendar {
-        val date = Date(timestamp * 1000L)
-        val gregorianCalendar = GregorianCalendar()
-        gregorianCalendar.time = date
-        gregorianCalendar.timeZone = TimeZone.getTimeZone("UTC")
-        return gregorianCalendar
-    }
+    /**
+     * The server's time; [timestamp] is in seconds since the epoch
+     */
+    fun getServerTime(): Instant = Instant.fromEpochSeconds(timestamp)
 }
