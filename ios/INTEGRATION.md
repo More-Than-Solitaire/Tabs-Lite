@@ -14,12 +14,17 @@ ViewModel, and the screens don't change.
 
 | Screens | ViewModels |
 | --- | --- |
-| Home (Favorites, Popular, Playlists, settings), Search, Song versions, Tab, Playlist | Kotlin |
-| Shared playlist, Account, Create song/tab, Tuner, Tuning picker, Advanced settings | fakes, until they're bound |
+| Home (Favorites, Popular, Playlists, settings), Search, Song versions, Tab, Playlist, Shared playlist, Account | Kotlin |
+| Create song/tab, Tuner, Tuning picker, Advanced settings | fakes, until they're bound |
 
 | Platform interface | iOS implementation |
 | --- | --- |
 | `TabsBackend` | `BridgedTabsBackend` (Kotlin, `commonMain/.../data/firebase`) over `FirestoreBridge` and `FunctionsBridge` (Swift, `Platform/FirebaseBridges.swift`); search, suggestions and Popular from `UltimateGuitarApi` |
+| `AccountAuth` | `BridgedAccountAuth` over `AuthBridge` (Swift `FirebaseAuthBridge`, Firebase Auth): Google, Apple and email-link sign-in |
+| `GoogleSignIn` | `BridgedGoogleSignIn` over `GoogleSignInBridge` (Swift `GoogleSignInService`, GoogleSignIn-iOS) |
+| `EntitlementSource` | `BridgedEntitlementSource`: a listener on `entitlements/{uid}` through `FirestoreBridge` |
+| `AccountFunctions` | `BridgedAccountFunctions` over `FunctionsBridge` (`deleteAccount`) |
+| `RemotePlaylistStore` | `BridgedRemotePlaylistStore` over `FirestoreBridge`: playlist sync and shared playlists |
 | the others | the stand-ins in `shared/src/iosMain/.../IosStandIns.kt`: signed out, no Pro, no microphone, files or PDF |
 
 Where this plan and the built module differ:
@@ -316,3 +321,20 @@ should already decide them the same way; add them there as iOS operations:
 - `ratings/{uid}/tabs/{tabId}`: get; the `rateTab` callable
 - `notes/{uid}/tabs/{tabId}`: get, set, delete
 - `tabs/{tabId}/edits/{uid}`: get, set
+- `entitlements/{uid}`: listen
+- `playlists`: listen where `ownerUid == uid` (with metadata changes), and where `ownerUid == uid` and
+  `visibility == link`; `playlists/{id}`: set with merge (plus `updatedAt`, server time), update one field, get from
+  the server
+- `users/{uid}`: in a transaction, get, and set `favoritesPlaylistId` with merge if it's missing
+- the `deleteAccount` callable
+
+### Sign in with Apple
+
+The App Store requires it of apps that offer Google sign-in. `AccountAuth.signInWithAppleIdToken(idToken, rawNonce)`
+has a default that throws, so Android ignores it; `AccountRepository.signInWithApple` and
+`AccountViewModel.signInWithApple` call it. On iOS the account screen's `SignInWithAppleButton` makes the nonce
+(`AppleNonce`), and `FirebaseAuthBridge` signs in with `OAuthProvider.appleCredential`. Firebase needs the Apple
+provider turned on (ios/RELEASING.md).
+
+Email sign-in links open the app through `applinks:tabslite.firebaseapp.com`; `SignInLinks` finishes them with
+`AccountRepository.completeEmailSignIn`, as `HomeActivity` does, and handles Google's sign-in redirect.
