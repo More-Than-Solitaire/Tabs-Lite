@@ -383,6 +383,15 @@ class TestApp : TestRule {
     }
 
     /**
+     * Start changing the user's own private or pending tab with [tabId] of the song with [songId] in place, as
+     * from the tab screen's Edit tab, Edit your tab
+     */
+    fun newEditOwnTab(songId: String, tabId: String): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, editOwn = true))
+        return TestCreateTabScreen(viewModel).also(::open)
+    }
+
+    /**
      * Open the tuner
      */
     fun newTuner(): TestTunerScreen {

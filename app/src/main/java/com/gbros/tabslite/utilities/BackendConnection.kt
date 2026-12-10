@@ -22,9 +22,11 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.Filter
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
@@ -48,6 +50,15 @@ object BackendConnection : TabsBackend {
 
     /** Firestore rejects 'in' queries with more than 30 comparison values */
     private const val FIRESTORE_MAX_IN_VALUES = 30
+
+    /** The statuses of tabs anyone can read */
+    private val PUBLIC_STATUSES = listOf("approved", Tab.STATUS_PENDING)
+
+    /**
+     * How many tabs one query fetches when nobody is signed in: two disjunctions per tab (approved
+     * or pending), and Firestore allows 30
+     */
+    private const val SIGNED_OUT_TABS_PER_QUERY = 15
 
     //#endregion
 
@@ -176,13 +187,19 @@ object BackendConnection : TabsBackend {
     /**
      * Create a new tab in the database, as the signed in user. Fetches song info to insert into tab.
      *
-     * @param [tab] the tab to create. `id`, `artist_id`, `artist_name`, `song_genre`, `song_name` and `contributor` fields not respected.
+     * @param [tab] the tab to create. `id`, `artist_id`, `artist_name`, `song_genre`, `song_name`, `status`, `readers`
+     * and `contributor` fields not respected.
      *
      * @return The ID of the created tab
      */
-    override suspend fun createTab(tab: TabRequestType): Tab {
+    override suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab {
+        val uid = signedInUidForSubmitting()
         // contributor names aren't shown, so only the uid is stored
-        tab.contributor = TabRequestType.ContributorInfo(user_id = signedInUidForSubmitting(), username = "")
+        tab.contributor = TabRequestType.ContributorInfo(user_id = uid, username = "")
+        // a private tab starts readable by its author only; a pending one has no readers
+        tab.status = if (isPrivate) Tab.STATUS_PRIVATE else Tab.STATUS_PENDING
+        tab.readers = if (isPrivate) listOf(uid) else emptyList()
+        tab.shared_via = emptyList()
 
         // fetch song info to insert into tab
         val songDetails = db.collection("songs").document(tab.song_id).get().await().data
@@ -199,8 +216,38 @@ object BackendConnection : TabsBackend {
         val newTabRef = db.collection("tabs").document()
         tab.id = newTabRef.id
         newTabRef.set(TabRequestTypeFields.toFields(tab)).await()
-        AppLog.v(TAG, "Created tab ${newTabRef.id}")
+        AppLog.v(TAG, "Created ${tab.status} tab ${newTabRef.id}")
         return tab.toTab()
+    }
+
+    override suspend fun updateOwnTab(update: TabEditRequestType) = withContext(Dispatchers.IO) {
+        signedInUidForSubmitting()
+        db.collection("tabs").document(update.tab_id).update(
+            mapOf(
+                "content" to update.content,
+                "version_description" to update.version_description,
+                "difficulty" to update.difficulty,
+                "tuning" to update.tuning,
+                "capo" to update.capo,
+                // the rules need it, so reviewers can see when a tab changed during review
+                "updated_at" to FieldValue.serverTimestamp(),
+            )
+        ).await()
+        AppLog.v(TAG, "Updated own tab ${update.tab_id}")
+        Unit
+    }
+
+    override suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus) = withContext(Dispatchers.IO) {
+        val uid = signedInUidForSubmitting()
+        val fields = mutableMapOf<String, Any>(
+            "status" to status.serverName,
+            "updated_at" to FieldValue.serverTimestamp(),
+        )
+        // the author must be a reader of a private tab; one created pending has no readers yet
+        if (status == OwnTabStatus.Private) fields["readers"] = FieldValue.arrayUnion(uid)
+        db.collection("tabs").document(tabId).update(fields).await()
+        AppLog.v(TAG, "Set own tab $tabId to ${status.serverName}")
+        Unit
     }
 
     /**
@@ -265,11 +312,6 @@ object BackendConnection : TabsBackend {
     }
 
     /**
-     * Download the passed tabs (at most 15, see the Firestore disjunction limit) without storing
-     * them. Callers are responsible for saving the result, e.g. with
-     * [com.gbros.tabslite.data.AppDatabase.upsertTabs].
-     */
-    /**
      * The signed-in user's own tabs among [tabIds] that were taken down after a copyright notice
      * (status `takedown`): the Firestore rules keep them readable by their author only, as private
      * tabs, so the public status filter never returns them
@@ -290,27 +332,105 @@ object BackendConnection : TabsBackend {
         }
     }
 
+    /**
+     * Set once Firestore rejects the signed-in query for public and private tabs at once (a missing
+     * index, or rules that don't allow it), so later fetches go straight to [fetchReadableTabsSeparately]
+     */
+    @Volatile
+    private var combinedQueryRejected = false
+
+    /**
+     * Run [query] on the server only: offline, the default falls back to Firestore's (usually
+     * empty) cache, which looks like the tabs don't exist rather than like there's no internet
+     *
+     * @throws NoInternetException if the server can't be reached
+     */
+    private suspend fun serverDocuments(query: Query, tabIds: List<String>): List<DocumentSnapshot> = try {
+        query.get(Source.SERVER).await().documents
+    } catch (ex: FirebaseFirestoreException) {
+        if (ex.code == FirebaseFirestoreException.Code.UNAVAILABLE) {
+            throw NoInternetException("Can't fetch tabs (${tabIds.joinToString()}). No internet access.", ex)
+        }
+        throw ex
+    }
+
+    private fun List<DocumentSnapshot>.tabIds(): Set<String> = mapNotNull { it.getString("id") }.toSet()
+
+    /**
+     * The approved and pending tabs among [tabIds], which anyone can read
+     */
+    private suspend fun fetchPublicTabs(tabIds: List<String>): List<DocumentSnapshot> = serverDocuments(
+        db.collection("tabs")
+            .whereIn("status", PUBLIC_STATUSES) // must filter so firestore rules know that this is a valid query
+            .whereIn("id", tabIds),
+        tabIds,
+    )
+
+    /**
+     * The tabs among [tabIds] that the user with [uid] can read: public ones, and private ones that
+     * list them as a reader. One query, with three disjunctions per tab.
+     */
+    private suspend fun fetchReadableTabs(tabIds: List<String>, uid: String): List<DocumentSnapshot> {
+        if (!combinedQueryRejected) {
+            try {
+                return serverDocuments(
+                    db.collection("tabs").where(
+                        Filter.and(
+                            Filter.inArray("id", tabIds),
+                            Filter.or(
+                                Filter.inArray("status", PUBLIC_STATUSES),
+                                Filter.and(Filter.equalTo("status", Tab.STATUS_PRIVATE), Filter.arrayContains("readers", uid)),
+                            ),
+                        )
+                    ),
+                    tabIds,
+                )
+            } catch (ex: NoInternetException) {
+                throw ex
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                // FirebaseFirestoreException from the server, or IllegalArgumentException if the SDK refuses the shape
+                combinedQueryRejected = true
+                ErrorReports.unexpected(TAG, "The query for public and private tabs was rejected; querying them separately", ex, "tab.fetch_combined")
+            }
+        }
+        return fetchReadableTabsSeparately(tabIds, uid)
+    }
+
+    /**
+     * [fetchReadableTabs] as two queries: the public tabs, then the private ones still missing
+     */
+    private suspend fun fetchReadableTabsSeparately(tabIds: List<String>, uid: String): List<DocumentSnapshot> {
+        val public = fetchPublicTabs(tabIds)
+        val missing = tabIds - public.tabIds()
+        if (missing.isEmpty()) return public
+        val private = try {
+            serverDocuments(
+                db.collection("tabs")
+                    .whereEqualTo("status", Tab.STATUS_PRIVATE)
+                    .whereArrayContains("readers", uid)
+                    .whereIn("id", missing),
+                missing,
+            )
+        } catch (ex: FirebaseFirestoreException) {
+            // denied before the rules allowing private tabs are live
+            AppLog.w(TAG, "Couldn't fetch private tabs (${ex.code})", ex)
+            emptyList()
+        }
+        return public + private
+    }
+
     override suspend fun fetchTabs(
         tabIds: List<String>,
     ): List<Tab> = withContext(Dispatchers.IO) {
         AppLog.v(TAG, "Loading tabs ${tabIds.joinToString()}.")
 
-        val tabCollection = db.collection("tabs")
-        val tabQuery = tabCollection
-            .whereIn("status", listOf("approved", "pending")) // must filter so firestore rules know that this is a valid query
-            .whereIn("id", tabIds)
-        // from the server only: offline, the default falls back to Firestore's (usually empty) cache,
-        // which looks like the tabs don't exist rather than like there's no internet
-        val publicDocs = try {
-            tabQuery.get(Source.SERVER).await()
-        } catch (ex: FirebaseFirestoreException) {
-            if (ex.code == FirebaseFirestoreException.Code.UNAVAILABLE) {
-                throw NoInternetException("Can't fetch tabs (${tabIds.joinToString()}). No internet access.", ex)
-            }
-            throw ex
+        val uid = Firebase.auth.currentUser?.uid
+        val tabDocs = tabIds.distinct().chunked(if (uid == null) SIGNED_OUT_TABS_PER_QUERY else TabsBackend.MAX_TABS_PER_FETCH).flatMap { chunk ->
+            val readable = if (uid == null) fetchPublicTabs(chunk) else fetchReadableTabs(chunk, uid)
+            readable + fetchOwnTakenDownTabs(chunk - readable.tabIds())
         }
-        val missing = tabIds - publicDocs.documents.mapNotNull { it.getString("id") }.toSet()
-        val tabDocs = publicDocs.documents + fetchOwnTakenDownTabs(missing)
         if (tabDocs.isEmpty()) {
             throw NotFoundException("Tabs (${tabIds.joinToString()}) not found in database")
         }

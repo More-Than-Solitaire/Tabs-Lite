@@ -4,6 +4,7 @@ package com.gbros.tabslite.data
 
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -233,8 +234,8 @@ class PlaylistRepository(
                 if (idsToFetch.isEmpty()) return@onEach
 
                 AppLog.d(TAG, "New empty tabs to fetch: ${idsToFetch.size}")
-                // firestore allows at most 30 disjunctions, and each tab counts twice for status in [approved, pending]
-                idsToFetch.chunked(15).forEach { batch -> scope.launch { downloadTabs(batch) } }
+                // firestore allows at most 30 disjunctions, and each tab counts three times (approved, pending, or private)
+                idsToFetch.chunked(TabsBackend.MAX_TABS_PER_FETCH).forEach { batch -> scope.launch { downloadTabs(batch) } }
             }
             .launchIn(scope)
     }
@@ -365,13 +366,37 @@ class PlaylistRepository(
     //#region entries
 
     /**
-     * Add a tab to the end of a playlist
+     * Add a tab to the end of a playlist. A private tab isn't added to a playlist shared with a
+     * link, where anyone with the link could see it; check with [canAdd] first to tell the user.
      */
-    suspend fun addToPlaylist(playlistId: Int, tabId: String, transpose: Int) = dataAccess.appendToPlaylist(playlistId, tabId, transpose)
+    suspend fun addToPlaylist(playlistId: Int, tabId: String, transpose: Int) {
+        if (isLinkShared(playlistId) && dataAccess.existsWithContent(tabId) && dataAccess.getTabInstance(tabId).isPrivate) {
+            AppLog.w(TAG, "Not adding private tab $tabId to playlist $playlistId, which is shared with a link")
+            return
+        }
+        dataAccess.appendToPlaylist(playlistId, tabId, transpose)
+    }
+
+    /**
+     * Whether [tab] can go in the playlist with [playlistId]: private tabs can't go in a playlist
+     * shared with a link
+     */
+    suspend fun canAdd(playlistId: Int, tab: Tab): Boolean = !tab.isPrivate || !isLinkShared(playlistId)
+
+    /**
+     * Whether the playlist with [playlistId] is shared with a link
+     */
+    private suspend fun isLinkShared(playlistId: Int): Boolean = dataAccess.getPlaylist(playlistId).syncId in sharing.shared.value
+
+    /**
+     * Whether the tab with [tabId] is in one of the user's playlists that's shared with a link, so
+     * it can't be made private
+     */
+    suspend fun isInLinkSharedPlaylist(tabId: String): Boolean = dataAccess.getSyncIdsOfPlaylistsWithTab(tabId).any { it in sharing.shared.value }
 
     /**
      * Add [songs] to the end of a playlist in the order given, each with the transposition it has
-     * where it was picked from
+     * where it was picked from. Private tabs are left out of a playlist shared with a link.
      */
     suspend fun addAllToPlaylist(playlistId: Int, songs: List<PlaylistTab>) {
         for (song in songs) {

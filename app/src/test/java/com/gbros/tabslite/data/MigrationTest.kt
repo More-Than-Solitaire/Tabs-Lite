@@ -143,6 +143,9 @@ class MigrationTest {
         assertEquals(listOf("7567-1" to 2), dataAccess.getOrderedEntriesInPlaylist(3).map { it.tabId to it.transpose })
         // the tab keeps its downloaded content and settings
         assertEquals("[tab]Am[/tab]", dataAccess.getTabInstance("7567-1").content)
+        // tabs stored before private tabs are public: nobody is listed as a reader
+        assertEquals(emptyList<String>(), dataAccess.getTabInstance("7567-1").readers)
+        assertEquals(emptyList<String>(), dataAccess.getTabInstance("7567-1").sharedVia)
         assertEquals(22.5f, dataAccess.getTabSettings("7567-1")!!.fontSizeSp)
         // only guitar and ukulele shapes were stored before shapes were kept per tuning, and they were
         // all in standard tuning

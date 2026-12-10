@@ -1,12 +1,14 @@
 package com.gbros.tabslite.ui.create
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -15,6 +17,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -25,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -75,6 +79,7 @@ fun ReviewTabSheet(
     onSubmit: () -> Unit,
     onSignIn: () -> Unit,
     onDismiss: () -> Unit,
+    onKeepPrivateChange: (Boolean) -> Unit = {},
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         ReviewTabContent(
@@ -83,6 +88,7 @@ fun ReviewTabSheet(
             onFixProblem = onFixProblem,
             onSubmit = onSubmit,
             onSignIn = onSignIn,
+            onKeepPrivateChange = onKeepPrivateChange,
         )
     }
 }
@@ -94,6 +100,7 @@ private fun ReviewTabContent(
     onFixProblem: (SubmitProblem) -> Unit,
     onSubmit: () -> Unit,
     onSignIn: () -> Unit,
+    onKeepPrivateChange: (Boolean) -> Unit,
 ) {
     val isFix = state.mode == CreateTabMode.SuggestFix
     Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
@@ -141,6 +148,10 @@ private fun ReviewTabContent(
             }
         }
 
+        if (state.mode == CreateTabMode.NewTab || state.mode == CreateTabMode.NewVersion) {
+            KeepPrivateSwitch(keepPrivate = state.keepPrivate, onChange = onKeepPrivateChange)
+        }
+
         RightsNotice()
 
         if (!state.isSignedIn) {
@@ -155,7 +166,16 @@ private fun ReviewTabContent(
                 if (submitting) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 } else {
-                    Text(stringResource(id = if (isFix) R.string.action_submit_fix else R.string.action_create_tab))
+                    Text(
+                        stringResource(
+                            id = when {
+                                isFix -> R.string.action_submit_fix
+                                state.mode == CreateTabMode.EditOwn -> R.string.action_save_changes
+                                state.keepPrivate -> R.string.action_save_private_tab
+                                else -> R.string.action_create_tab
+                            }
+                        )
+                    )
                 }
             }
         }
@@ -211,6 +231,33 @@ private fun ReviewTabContentPreview() {
             onFixProblem = {},
             onSubmit = {},
             onSignIn = {},
+            onKeepPrivateChange = {},
         )
+    }
+}
+
+/**
+ * Whether a new tab is kept to the user, or submitted for review so everyone can find it
+ */
+@Composable
+private fun KeepPrivateSwitch(keepPrivate: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = keepPrivate, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = 8.dp)
+    ) {
+        Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(20.dp))
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(stringResource(id = R.string.label_keep_private), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(id = if (keepPrivate) R.string.description_keep_private_on else R.string.description_keep_private_off),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        // the row handles the toggle, so the switch itself is just shown
+        Switch(checked = keepPrivate, onCheckedChange = null)
     }
 }
