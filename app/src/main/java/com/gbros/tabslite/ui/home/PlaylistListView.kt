@@ -25,13 +25,14 @@ import com.gbros.tabslite.ui.common.PlaylistList
 fun PlaylistListView(
     playlists: List<Playlist>,
     sharedSyncIds: Set<String>,
+    sharedWithPeopleSyncIds: Set<String> = emptySet(),
     onCreatePlaylist: (title: String, description: String) -> Unit,
     navigateToPlaylistById: (id: Int) -> Unit
 ) {
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        PlaylistList(playlists = playlists, sharedSyncIds = sharedSyncIds, navigateToPlaylistById = navigateToPlaylistById)
+        PlaylistList(playlists = playlists, sharedSyncIds = sharedSyncIds, sharedWithPeopleSyncIds = sharedWithPeopleSyncIds, navigateToPlaylistById = navigateToPlaylistById)
 
         FloatingActionButton(
             onClick = {

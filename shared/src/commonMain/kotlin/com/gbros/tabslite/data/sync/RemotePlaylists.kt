@@ -130,12 +130,21 @@ object RemotePlaylists {
     }
 
     /**
-     * Read a playlist someone shared
-     *
-     * @return The playlist, or null if it's deleted or no longer shared
+     * The people a playlist is shared with ([SharingRules.MEMBERS_FIELD]). Only members join or
+     * leave, and only the owner removes them, so [document] and [tombstone] never write it, and
+     * merging them keeps it.
      */
-    fun parseShared(fields: Map<String, Any?>): SharedPlaylist.Snapshot? {
-        if (fields[VISIBILITY_FIELD] != LINK || fields["deleted"] == true) return null
+    fun membersOf(fields: Map<String, Any?>): List<String> = SharingRules.uidsOf(fields[SharingRules.MEMBERS_FIELD])
+
+    /**
+     * Read a playlist someone shared, with a link or with [viewerUid] as one of its members
+     *
+     * @return The playlist, or null if it's deleted or no longer shared (with them)
+     */
+    fun parseShared(fields: Map<String, Any?>, viewerUid: String? = null): SharedPlaylist.Snapshot? {
+        if (fields["deleted"] == true) return null
+        val isMember = fields[OWNER_FIELD] != viewerUid && SharingRules.isMember(fields, viewerUid)
+        if (fields[VISIBILITY_FIELD] != LINK && !isMember) return null
         val entries = entriesOf(fields).map { (tabId, item) ->
             SharedPlaylist.Entry(
                 tabId = tabId,
@@ -144,7 +153,7 @@ object RemotePlaylists {
                 artistName = item["artistName"] as? String ?: "",
             )
         }
-        return SharedPlaylist.Snapshot(fields["title"] as? String ?: "", fields["description"] as? String ?: "", entries)
+        return SharedPlaylist.Snapshot(fields["title"] as? String ?: "", fields["description"] as? String ?: "", entries, isMember = isMember && fields[VISIBILITY_FIELD] != LINK)
     }
 
     private fun entriesOf(fields: Map<String, Any?>): List<Pair<String, Map<*, *>>> =

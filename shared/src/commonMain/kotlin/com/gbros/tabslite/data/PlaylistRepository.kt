@@ -15,6 +15,9 @@ import com.gbros.tabslite.data.sync.PlaylistSharing
 import com.gbros.tabslite.data.sync.PlaylistSyncer
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.SharedPlaylist
+import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.data.sync.withWriteTimeout
+import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.data.tab.TabWithTranspose
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
@@ -60,7 +63,7 @@ import kotlin.time.Clock
 class PlaylistRepository(
     private val database: AppDatabase,
     private val backend: TabsBackend,
-    account: AccountRepository,
+    private val account: AccountRepository,
     /**
      * Where synced and shared playlists are kept on the server
      */
@@ -69,9 +72,13 @@ class PlaylistRepository(
      * Where background work (sync, downloads, repairs) runs
      */
     private val scope: CoroutineScope,
+    /**
+     * The time invites are made and checked by
+     */
+    clock: Clock = Clock.System,
 ) {
     private val dataAccess = database.dataAccess()
-    private val sharing = PlaylistSharing(dataAccess, account, remotePlaylists, scope)
+    private val sharing = PlaylistSharing(dataAccess, account, remotePlaylists, backend, scope, clock)
     private val syncer = PlaylistSyncer(dataAccess, account, remotePlaylists, scope)
 
     //#region background work
@@ -651,11 +658,143 @@ class PlaylistRepository(
     suspend fun stopSharing(playlistId: Int) = sharing.stopSharing(dataAccess.getPlaylist(playlistId).syncId)
 
     /**
-     * A playlist someone shared, or null if there's no such shared playlist (or it was unshared)
+     * A playlist someone shared, with a link or with the signed-in user, or null if there's no such
+     * shared playlist (or it was unshared)
      *
      * @throws Exception if it couldn't be loaded
      */
     suspend fun loadShared(shareId: String): SharedPlaylist.Snapshot? = sharing.load(shareId)
+
+    //#endregion
+
+    //#region sharing with people
+
+    /**
+     * The sync IDs of the signed in account's playlists that are shared with people
+     */
+    val sharedWithPeopleSyncIds: Flow<Set<String>> = sharing.members.map { it.keys }.distinctUntilChanged()
+
+    /**
+     * The people a playlist is shared with (their uids)
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeMembers(playlistId: Int): Flow<List<String>> = dataAccess.observePlaylist(playlistId)
+        .map { playlist -> playlist?.syncId }
+        .distinctUntilChanged()
+        .flatMapLatest { syncId -> if (syncId == null) flowOf(emptyList()) else sharing.membersOf(syncId) }
+
+    /**
+     * A new invite link to a playlist. Needs a signed in Pro account, and a playlist that isn't
+     * shared with a link.
+     *
+     * @throws com.gbros.tabslite.data.sync.SharingException if the playlist can't be shared with people
+     */
+    suspend fun invite(playlistId: Int): String = sharing.invite(playlistId)
+
+    /**
+     * Who a playlist is shared with, with the name each person chose
+     */
+    suspend fun peopleWithAccess(playlistId: Int): List<SharingRules.Access> = sharing.peopleWithAccess(playlistId)
+
+    /**
+     * Stop sharing a playlist with the person with [memberUid]. They're also taken off the
+     * account's private tabs in it that they joined through it.
+     */
+    suspend fun removeMember(playlistId: Int, memberUid: String) {
+        val syncId = dataAccess.getPlaylist(playlistId).syncId
+        sharing.removeMember(syncId, memberUid)
+
+        val uid = account.signedInUid.value ?: return
+        val ownPrivateTabIds = dataAccess.getTabsInPlaylist(playlistId).filter { it.isPrivate && it.isWrittenBy(uid) }.map { it.tabId }
+        // what the server has now, since people join the tabs from their own devices
+        val readByMember = ownPrivateTabIds.chunked(TabsBackend.MAX_TABS_PER_FETCH).flatMap { chunk ->
+            try {
+                backend.fetchTabs(chunk)
+            } catch (ex: NotFoundException) {
+                emptyList()
+            }
+        }.filter { memberUid in it.readers }
+        for (tab in readByMember) {
+            if (SharingRules.cameThroughPlaylist(backend.fetchTabAccess(tab.tabId, memberUid), syncId)) {
+                withWriteTimeout { backend.removeTabReader(tab.tabId, memberUid) }
+                dataAccess.upsert(tab.copy(readers = tab.readers - memberUid))
+            }
+        }
+    }
+
+    /**
+     * Join a playlist with the invite [secret] from its link, showing [name] to its owner
+     *
+     * @throws com.gbros.tabslite.data.sync.SharingException if the invite can't be used
+     */
+    suspend fun joinShared(shareId: String, secret: String, name: String) = sharing.join(shareId, secret, name)
+
+    /**
+     * Whether the signed in user can open the playlist [shareId] already, so needn't join it
+     */
+    suspend fun hasAccess(shareId: String): Boolean = sharing.hasAccess(shareId)
+
+    /**
+     * Join the private tabs in a playlist shared with the signed in user ([SharedPlaylist.Snapshot.isMember])
+     * that they can't read yet, one at a time, and store the tabs they can read. Tabs its owner
+     * hasn't shared through it can't be joined.
+     *
+     * @param shareId The playlist's ID
+     * @return The IDs of the playlist's tabs the user still can't read
+     * @throws TabsBackend.NoInternetException if the server can't be reached
+     */
+    suspend fun joinTabsOf(shareId: String, playlist: SharedPlaylist.Snapshot): Set<String> {
+        val uid = account.signedInUid.value
+        val tabIds = playlist.entries.map { it.tabId }.distinct()
+        if (uid == null || !playlist.isMember) return emptySet()
+
+        // stored tabs the user can read don't need downloading again
+        val readable = tabIds.chunked(500)
+            .flatMap { chunk -> dataAccess.getTabs(chunk) }
+            .filter { it.content.isNotBlank() && (!it.isPrivate || uid in it.readers) }
+            .mapTo(mutableSetOf()) { it.tabId }
+        (tabIds - readable).chunked(TabsBackend.MAX_TABS_PER_FETCH).forEach { chunk ->
+            val fetched = try {
+                backend.fetchTabs(chunk)
+            } catch (ex: NotFoundException) {
+                emptyList()
+            }
+            database.upsertTabs(fetched)
+            fetched.filter { it.content.isNotBlank() }.mapTo(readable) { it.tabId }
+        }
+
+        // private tabs have Firestore IDs; tabs from ultimate-guitar.com that didn't load were taken down
+        val toJoin = SharingRules.tabsToJoin(tabIds, readable).filter { !it.startsWith(UG_TAB_ID_PREFIX) }
+        if (toJoin.isEmpty()) return (tabIds - readable).toSet()
+
+        val name = sharing.nameIn(shareId)
+            ?: SharingRules.suggestedName(account.currentUser.value?.displayName).ifEmpty { DEFAULT_MEMBER_NAME }
+        val joined = mutableSetOf<String>()
+        for (tabId in toJoin) {
+            try {
+                withWriteTimeout { backend.joinTab(tabId, uid, SharingRules.accessDocument(uid, name, SharingRules.Via.Playlist(shareId))) }
+                dataAccess.upsert(backend.fetchTab(tabId))
+                joined += tabId
+            } catch (ex: AccessDeniedException) {
+                // not the owner's, or not shared through this playlist (yet)
+                AppLog.i(TAG, "Couldn't join tab $tabId through playlist $shareId")
+            } catch (ex: NotFoundException) {
+                AppLog.i(TAG, "Tab $tabId in playlist $shareId isn't readable after joining")
+            }
+        }
+        onTabsJoined(joined)
+        return (tabIds - readable - joined).toSet()
+    }
+
+    /**
+     * Download the joined tabs that are in the user's playlists, which may have been marked
+     * unavailable when they couldn't be read
+     */
+    private fun onTabsJoined(tabIds: Set<String>) {
+        if (tabIds.isEmpty()) return
+        downloads.update { it.copy(unavailable = it.unavailable - tabIds) }
+        downloadRetries.update { it + 1 }
+    }
 
     /**
      * Save a shared playlist as a new playlist of the user's own
@@ -676,6 +815,17 @@ class PlaylistRepository(
     //#endregion
 
     companion object {
+        /**
+         * The start of the IDs of tabs from ultimate-guitar.com
+         */
+        private const val UG_TAB_ID_PREFIX = "7567-"
+
+        /**
+         * The name shown to the author of a private tab joined through a playlist, when the member
+         * has no name on record
+         */
+        private const val DEFAULT_MEMBER_NAME = "Playlist member"
+
         /**
          * The share of an import's progress taken by adding the entries; downloading their tabs is
          * the rest

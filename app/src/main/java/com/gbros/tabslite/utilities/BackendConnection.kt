@@ -13,6 +13,11 @@ import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestTypeFields
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.platform.firestoreCall
+import com.gbros.tabslite.platform.toPlain
+import com.google.firebase.Timestamp
+import java.util.Date
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import com.gbros.tabslite.utilities.TabsBackend.SearchException
 import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
@@ -249,6 +254,79 @@ object BackendConnection : TabsBackend {
         AppLog.v(TAG, "Set own tab $tabId to ${status.serverName}")
         Unit
     }
+
+    //#region sharing private tabs with people
+
+    private fun tabInvites(tabId: String) = db.collection("tabs").document(tabId).collection(SharingRules.INVITES_COLLECTION)
+
+    private fun tabAccess(tabId: String) = db.collection("tabs").document(tabId).collection(SharingRules.ACCESS_COLLECTION)
+
+    override suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite) = withContext(Dispatchers.IO) {
+        firestoreCall {
+            tabInvites(tabId).document(secret).set(mapOf("by" to invite.by, "expiresAt" to Timestamp(Date(invite.expiresAtMs)))).await()
+        }
+        AppLog.v(TAG, "Created an invite to tab $tabId")
+        Unit
+    }
+
+    override suspend fun fetchTabInvite(tabId: String, secret: String): SharingRules.Invite? = withContext(Dispatchers.IO) {
+        firestoreCall { SharingRules.parseInvite(tabInvites(tabId).document(secret).get(Source.SERVER).await().data?.toPlain()) }
+    }
+
+    override suspend fun joinTab(tabId: String, uid: String, access: Map<String, Any>) = withContext(Dispatchers.IO) {
+        firestoreCall {
+            db.batch()
+                .set(tabAccess(tabId).document(uid), access + ("joinedAt" to FieldValue.serverTimestamp()))
+                .update(db.collection("tabs").document(tabId), SharingRules.READERS_FIELD, FieldValue.arrayUnion(uid))
+                .commit().await()
+        }
+        AppLog.v(TAG, "Joined tab $tabId")
+        Unit
+    }
+
+    override suspend fun removeTabReader(tabId: String, uid: String) = withContext(Dispatchers.IO) {
+        val me = signedInUidForSubmitting()
+        // a reader leaving changes only the readers; the author's changes also say when they made them
+        val change = if (uid == me) {
+            mapOf<String, Any>(SharingRules.READERS_FIELD to FieldValue.arrayRemove(uid))
+        } else {
+            mapOf(SharingRules.READERS_FIELD to FieldValue.arrayRemove(uid), "updated_at" to FieldValue.serverTimestamp())
+        }
+        firestoreCall {
+            db.batch()
+                .update(db.collection("tabs").document(tabId), change)
+                .delete(tabAccess(tabId).document(uid))
+                .commit().await()
+        }
+        AppLog.v(TAG, "Removed a reader from tab $tabId")
+        Unit
+    }
+
+    override suspend fun fetchTabAccess(tabId: String): List<SharingRules.Access> = withContext(Dispatchers.IO) {
+        firestoreCall {
+            tabAccess(tabId).get(Source.SERVER).await().documents.map { document -> SharingRules.parseAccess(document.id, document.data.orEmpty().toPlain()) }
+        }
+    }
+
+    override suspend fun fetchTabAccess(tabId: String, uid: String): SharingRules.Access? = withContext(Dispatchers.IO) {
+        firestoreCall { tabAccess(tabId).document(uid).get(Source.SERVER).await().data?.let { SharingRules.parseAccess(uid, it.toPlain()) } }
+    }
+
+    override suspend fun shareTabVia(tabId: String, playlistId: String) = withContext(Dispatchers.IO) {
+        signedInUidForSubmitting()
+        firestoreCall {
+            db.collection("tabs").document(tabId).update(
+                mapOf(
+                    SharingRules.SHARED_VIA_FIELD to FieldValue.arrayUnion(playlistId),
+                    "updated_at" to FieldValue.serverTimestamp(),
+                )
+            ).await()
+        }
+        AppLog.v(TAG, "Shared tab $tabId through playlist $playlistId")
+        Unit
+    }
+
+    //#endregion
 
     /**
      * Retrieves chord charts for the passed list of chords from the internet API, and returns a map

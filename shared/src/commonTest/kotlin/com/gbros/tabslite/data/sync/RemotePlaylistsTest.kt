@@ -137,4 +137,21 @@ class RemotePlaylistsTest {
         assertNull(RemotePlaylists.parseShared(document + ("visibility" to "private")))
         assertNull(RemotePlaylists.parseShared(RemotePlaylists.tombstone("alice") + ("visibility" to "link")))
     }
+
+    @Test
+    fun membersOpenAPrivatePlaylistSharedWithThem() {
+        val document = RemotePlaylists.document("alice", 0L, content(PlaylistSync.Entry("1", 0, 0L)), emptyMap()) + ("members" to listOf("bob"))
+        assertEquals(true, RemotePlaylists.parseShared(document, viewerUid = "bob")?.isMember)
+        assertNull(RemotePlaylists.parseShared(document, viewerUid = "mallory"))
+        assertNull(RemotePlaylists.parseShared(document))
+        assertNull(RemotePlaylists.parseShared(document + ("deleted" to true), viewerUid = "bob"))
+        assertEquals(listOf("bob"), RemotePlaylists.membersOf(document))
+    }
+
+    @Test
+    fun writingAPlaylistLeavesItsMembersAlone() {
+        val document = RemotePlaylists.document("alice", 0L, content(), emptyMap())
+        assertFalse("members" in document)
+        assertFalse("members" in RemotePlaylists.tombstone("alice"))
+    }
 }

@@ -107,6 +107,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
                 navController.popBackStack()
                 navController.navigateToPlaylistDetail(playlistId)
             },
+            onNavigateToAccount = navController::navigateToAccount,
             onNavigateBack = navController::popBackStack
         )
 

@@ -1,0 +1,178 @@
+package com.gbros.tabslite.ui.common
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.utilities.TAG
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * What the share dialog of a private tab shows
+ *
+ * @property isAuthor Whether the signed-in user wrote the tab, so sees who has access and can
+ * remove them
+ * @property isPro Whether the signed-in user has Tabs Lite Pro, which inviting people needs
+ * @property inviteLink The invite link made in this dialog, once it's made
+ * @property people Who the tab is shared with (besides its author), for its author; null until loaded
+ * @property removing The uids of the people being removed
+ * @property hasLeft Whether the user stopped having access to the tab (someone else's) from here
+ * @property message An error to show, cleared once shown
+ */
+data class TabSharingUiState(
+    val isAuthor: Boolean = false,
+    val isPro: Boolean = false,
+    val readerCount: Int = 0,
+    val inviteLink: String? = null,
+    val isCreatingInvite: Boolean = false,
+    val people: List<SharingRules.Access>? = null,
+    val isLoadingPeople: Boolean = false,
+    val removing: Set<String> = emptySet(),
+    val isLeaving: Boolean = false,
+    val hasLeft: Boolean = false,
+    val message: UserMessage? = null,
+)
+
+/**
+ * Sharing a private tab with people: an invite link (Pro; its author and anyone it's shared with
+ * can make one), and for its author, who has access, removing them one at a time. Someone it's
+ * shared with can leave it.
+ */
+class TabSharingViewModel(
+    private val tabId: String,
+    private val tabs: TabRepository,
+    playlists: PlaylistRepository,
+    private val account: AccountRepository,
+) : ViewModel() {
+
+    private data class Progress(
+        val inviteLink: String? = null,
+        val isCreatingInvite: Boolean = false,
+        val people: List<SharingRules.Access>? = null,
+        val isLoadingPeople: Boolean = false,
+        val removing: Set<String> = emptySet(),
+        val isLeaving: Boolean = false,
+        val hasLeft: Boolean = false,
+        val message: UserMessage? = null,
+    )
+
+    private val progress = MutableStateFlow(Progress())
+
+    private val tab: StateFlow<Tab?> = playlists.observeTabWithFavoriteTranspose(tabId).map { it?.tab }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val state: StateFlow<TabSharingUiState> = combine(tab, account.signedInUid, account.isPlus, progress) { tab, uid, isPro, progress ->
+        TabSharingUiState(
+            isAuthor = tab?.isWrittenBy(uid) == true,
+            isPro = isPro,
+            readerCount = tab?.readers?.size ?: 0,
+            inviteLink = progress.inviteLink,
+            isCreatingInvite = progress.isCreatingInvite,
+            people = progress.people,
+            isLoadingPeople = progress.isLoadingPeople,
+            removing = progress.removing,
+            isLeaving = progress.isLeaving,
+            hasLeft = progress.hasLeft,
+            message = progress.message,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabSharingUiState())
+
+    /**
+     * Make a new invite link. Each tap makes another, so a link can be sent to one person at a time.
+     *
+     * @param onCreated Called with the link, to send it
+     */
+    fun createInvite(onCreated: (link: String) -> Unit = {}) {
+        val tab = tab.value ?: return
+        if (progress.value.isCreatingInvite) return
+        progress.update { it.copy(isCreatingInvite = true) }
+        viewModelScope.launch {
+            try {
+                val link = tabs.invite(tab, account.signedInUid.value, account.isPlus.value)
+                progress.update { it.copy(inviteLink = link, isCreatingInvite = false) }
+                onCreated(link)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                val message = sharingFailureMessage(ex, TAG, "Couldn't create an invite to tab $tabId", "tab.invite", Message.InviteFailed)
+                progress.update { it.copy(isCreatingInvite = false, message = UserMessage(message, isError = true)) }
+            }
+        }
+    }
+
+    /**
+     * Load who has access, for the tab's author
+     */
+    fun loadPeople() {
+        val tab = tab.value ?: return
+        if (!tab.isWrittenBy(account.signedInUid.value) || progress.value.isLoadingPeople) return
+        progress.update { it.copy(isLoadingPeople = true) }
+        viewModelScope.launch {
+            try {
+                val people = tabs.peopleWithAccess(tab)
+                progress.update { it.copy(people = people, isLoadingPeople = false) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                val message = sharingFailureMessage(ex, TAG, "Couldn't load who has access to tab $tabId", "access.list", Message.PeopleLoadFailed)
+                progress.update { it.copy(isLoadingPeople = false, message = UserMessage(message, isError = true)) }
+            }
+        }
+    }
+
+    /**
+     * Stop sharing the tab with the person with [uid] (its author only)
+     */
+    fun removePerson(uid: String) {
+        val tab = tab.value ?: return
+        if (uid in progress.value.removing) return
+        progress.update { it.copy(removing = it.removing + uid) }
+        viewModelScope.launch {
+            try {
+                tabs.removeReader(tab, uid)
+                progress.update { it.copy(removing = it.removing - uid, people = it.people?.filter { person -> person.uid != uid }) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                val message = sharingFailureMessage(ex, TAG, "Couldn't remove someone from tab $tabId", "access.remove", Message.AccessRemoveFailed)
+                progress.update { it.copy(removing = it.removing - uid, message = UserMessage(message, isError = true)) }
+            }
+        }
+    }
+
+    /**
+     * Stop having access to a tab someone else shared with the user
+     */
+    fun leave() {
+        val tab = tab.value ?: return
+        val uid = account.signedInUid.value ?: return
+        if (tab.isWrittenBy(uid) || progress.value.isLeaving) return
+        progress.update { it.copy(isLeaving = true) }
+        viewModelScope.launch {
+            try {
+                tabs.leave(tab, uid)
+                progress.update { it.copy(isLeaving = false, hasLeft = true) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                val message = sharingFailureMessage(ex, TAG, "Couldn't leave tab $tabId", "access.remove", Message.AccessRemoveFailed)
+                progress.update { it.copy(isLeaving = false, message = UserMessage(message, isError = true)) }
+            }
+        }
+    }
+
+    fun onMessageShown() {
+        progress.update { it.copy(message = null) }
+    }
+}

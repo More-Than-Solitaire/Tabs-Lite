@@ -26,6 +26,7 @@ fun PlaylistList(
     modifier: Modifier = Modifier,
     playlists: List<Playlist>,
     sharedSyncIds: Set<String>,
+    sharedWithPeopleSyncIds: Set<String> = emptySet(),
     navigateToPlaylistById: (Int) -> Unit,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(4.dp),
 ) {
@@ -54,7 +55,7 @@ fun PlaylistList(
                 )))
             }
             items(playlists) { playlist ->
-                PlaylistListItem(playlist = playlist, isShared = playlist.syncId in shared) {
+                PlaylistListItem(playlist = playlist, isShared = playlist.syncId in shared, isSharedWithPeople = playlist.syncId in sharedWithPeopleSyncIds) {
                     navigateToPlaylistById(playlist.playlistId)
                 }
             }
