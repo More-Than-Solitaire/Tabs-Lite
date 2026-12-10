@@ -67,10 +67,13 @@ private struct MonospacedLine: View {
                     .font(font.bold())
                     .fixedSize()
             }
-            Text(lineText)
-                .font(font)
-                .fixedSize()
-                .lineLimit(1)
+            // a line of only chords (over spaces) needs no text line under it
+            if line.chords.isEmpty || !line.text.allSatisfy(.isWhitespace) {
+                Text(lineText)
+                    .font(font)
+                    .fixedSize()
+                    .lineLimit(1)
+            }
         }
     }
 

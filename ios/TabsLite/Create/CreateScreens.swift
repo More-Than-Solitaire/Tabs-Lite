@@ -130,11 +130,21 @@ struct CreateTabContentScreen: View {
                     onChange: { text, range in viewModel.contentUpdated(content: text, selectionStart: range.lowerBound, selectionEnd: range.upperBound) }
                 )
                 .accessibilityLabel(L.s("label_create_tab_content"))
+                .overlay(alignment: .topLeading) {
+                    if state.content.isEmpty {
+                        Text(L.s("label_create_tab_content"))
+                            .font(.body.monospaced())
+                            .foregroundStyle(.tertiary)
+                            .padding(17)
+                            .allowsHitTesting(false)
+                    }
+                }
                 insertBar
             }
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { withAnimation { detailsExpanded.toggle() } } label: {

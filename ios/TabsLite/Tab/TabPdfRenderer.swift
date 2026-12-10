@@ -36,7 +36,7 @@ final class UIKitTabPdfRenderer: TabPdfRenderer {
                     if !line.chords.isEmpty && block.tab {
                         draw(TabLineLayout.chordRowText(line.chords), font: chordFont, color: .darkGray)
                     }
-                    draw(line.text, font: textFont)
+                    if line.chords.isEmpty || !line.text.allSatisfy(.isWhitespace) { draw(line.text, font: textFont) }
                 }
             }
         }

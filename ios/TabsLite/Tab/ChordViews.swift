@@ -29,7 +29,7 @@ struct ChordDiagramView: View {
     private func draw(in context: inout GraphicsContext, size: CGSize) {
         let frets = variation.fretRange()
         let fretCount = frets.count
-        let labelBand = min(size.height * 0.1, 18)
+        let labelBand = min(size.height * 0.1, 22)
         let fretLabelWidth = frets.lowerBound > 1 ? size.width * 0.12 : 0
         let gridTop = labelBand + 4
         let gridBottom = size.height - (showStringLabels ? labelBand + 4 : 4)
@@ -67,7 +67,7 @@ struct ChordDiagramView: View {
 
         // open and muted strings
         for open in variation.openChordMarkers where (1...stringCount).contains(open.string) {
-            let r = noteDiameter * 0.3
+            let r = min(noteDiameter * 0.3, labelBand * 0.38)
             context.stroke(Path(ellipseIn: CGRect(x: x(open.string) - r, y: labelBand / 2 - r, width: r * 2, height: r * 2)), with: color, lineWidth: 1.2)
         }
         for muted in variation.mutedChordMarkers where (1...stringCount).contains(muted.string) {

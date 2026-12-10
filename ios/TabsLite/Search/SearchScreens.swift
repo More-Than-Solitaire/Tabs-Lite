@@ -131,7 +131,10 @@ private struct TypeChip: View {
     let onToggle: () -> Void
     var body: some View {
         Button(action: onToggle) {
-            Label(type.label, systemImage: isOn ? "checkmark" : "plus")
+            HStack(spacing: 4) {
+                Image(systemName: isOn ? "checkmark" : "plus").imageScale(.small)
+                Text(type.label)
+            }
                 .font(.subheadline)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
