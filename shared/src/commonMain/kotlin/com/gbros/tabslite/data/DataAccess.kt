@@ -1,0 +1,487 @@
+package com.gbros.tabslite.data
+
+import com.gbros.tabslite.utilities.AppLog
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import androidx.room.Upsert
+import com.gbros.tabslite.data.chord.ChordVariation
+import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.playlist.BrokenLinkedListException
+import com.gbros.tabslite.data.playlist.PlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistTab
+import com.gbros.tabslite.data.playlist.TabSuggestion
+import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.playlist.Playlist.Companion.FAVORITES_PLAYLIST_ID
+import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
+import com.gbros.tabslite.data.sync.PlaylistSync
+import com.gbros.tabslite.data.sync.RemotePlaylists
+import com.gbros.tabslite.data.sync.SyncState
+import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabName
+import com.gbros.tabslite.data.tab.TabSettings
+import com.gbros.tabslite.data.tab.TabWithTranspose
+import com.gbros.tabslite.utilities.TAG
+import kotlinx.coroutines.flow.Flow
+import kotlin.time.Clock
+
+/**
+ * The Data Access Object for the Tab Full class.
+ */
+@Dao
+interface DataAccess {
+    //#region tab table
+
+    /**
+     * The tab with this ID, with the transposition saved with it in Favorites (null if it isn't a favorite)
+     */
+    @Query("SELECT tabs.*, favorites.transpose FROM tabs LEFT JOIN (SELECT tab_id, transpose FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID) AS favorites ON favorites.tab_id = tabs.id WHERE tabs.id = :tabId LIMIT 1")
+    fun observeTabWithFavoriteTranspose(tabId: String): Flow<TabWithTranspose?>
+
+    @Query("SELECT * FROM tabs WHERE id = :tabId")
+    suspend fun getTabInstance(tabId: String): Tab
+
+    /**
+     * The playlist entry with this ID and its tab. Emits null until the tab is stored.
+     */
+    @Query("SELECT tabs.*, playlist_entry.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.entry_id = :playlistEntryId")
+    fun observePlaylistTab(playlistEntryId: Int): Flow<PlaylistTab?>
+
+    @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE tabs.content is NULL OR tabs.content is '' ORDER BY playlist_entry.playlist_id DESC, playlist_entry.entry_id ASC")
+    fun observeEmptyPlaylistTabIds(): Flow<List<String>>
+
+    @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.playlist_id = :playlistId AND (tabs.id is NULL OR tabs.content is NULL OR tabs.content is '')")
+    suspend fun getEmptyPlaylistTabIds(playlistId: Int): List<String>
+
+    @Query("SELECT tabs.*, playlist_entry.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id INNER JOIN playlist ON playlist_entry.playlist_id = playlist.id WHERE playlist_entry.playlist_id = :playlistId")
+    fun getPlaylistTabs(playlistId: Int): Flow<List<PlaylistTab>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM tabs WHERE id = :tabId AND content != '' LIMIT 1)")
+    suspend fun existsWithContent(tabId: String): Boolean
+
+    @Query("SELECT * FROM tabs WHERE song_id = :songId")
+    fun getTabsBySongId(songId: String): Flow<List<Tab>>
+
+    @Query("SELECT * FROM tabs WHERE song_name = :songName AND (:allowPending OR status == 'approved')")
+    fun getTabsBySongName(songName: String, allowPending: Boolean = false): Flow<List<Tab>>
+
+    @Upsert
+    suspend fun upsert(tab: Tab)
+
+    @Upsert
+    suspend fun upsertAll(tabs: List<Tab>)
+
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(tab: Tab)
+
+    /**
+     * Insert any of the passed tabs that aren't already in the database, in a single transaction.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTabsIfMissing(tabs: List<Tab>)
+
+    /**
+     * Forget the downloaded content of every tab that isn't in a playlist (Favorites and Popular
+     * included), except [keepTabIds]. The rest of each tab stays, as search results store it.
+     *
+     * @return how many tabs' content was forgotten
+     */
+    @Query("UPDATE tabs SET content = '' WHERE content != '' AND id NOT IN (SELECT tab_id FROM playlist_entry) AND id NOT IN (:keepTabIds)")
+    suspend fun clearContentOfTabsNotInPlaylists(keepTabIds: List<String>): Int
+
+    /**
+     * Get top 7 downloaded tabs whose id, title, or artist matches the provided query, with the
+     * playlist entry each is in, if any
+     */
+    @Query("SELECT * FROM (" +
+            "SELECT tabs.*, playlist_entry.entry_id, playlist_entry.playlist_id FROM tabs " +
+            "LEFT JOIN playlist_entry ON tabs.id = playlist_entry.tab_id " +
+            "LEFT JOIN playlist ON playlist_entry.playlist_id = playlist.id " +
+            "WHERE content != '' AND (tabs.id = :query OR song_name LIKE '%' || :query || '%' OR artist_name LIKE '%' || :query || '%')" +
+            "ORDER BY playlist.id DESC, tabs.votes DESC" + // start with the most recently created user playlists, then sort by popularity so for recent songs the one that shows up is the most popular
+            ") as q GROUP BY song_id LIMIT 7") // only show one version of each song; user can navigate to a different version if they want
+    fun findMatchingSongs(query: String): Flow<List<TabSuggestion>>
+
+    //#endregion
+
+    //#region playlist table
+
+    @Query("SELECT * FROM playlist WHERE id != $FAVORITES_PLAYLIST_ID AND id != $TOP_TABS_PLAYLIST_ID")
+    fun observePlaylists(): Flow<List<Playlist>>
+
+    @Query("SELECT * FROM playlist WHERE id != $FAVORITES_PLAYLIST_ID AND id != $TOP_TABS_PLAYLIST_ID")
+    suspend fun getPlaylists(): List<Playlist>
+
+    @Query("UPDATE playlist SET title = :newTitle WHERE id = :playlistId")
+    suspend fun updateTitle(playlistId: Int, newTitle: String)
+
+    @Query("UPDATE playlist SET description = :newDescription WHERE id = :playlistId")
+    suspend fun updateDescription(playlistId: Int, newDescription: String)
+
+    /**
+     * Observe a playlist. Emits null if the playlist doesn't exist (e.g. after it's deleted).
+     */
+    @Query("SELECT * FROM playlist WHERE id = :playlistId")
+    fun observePlaylist(playlistId: Int): Flow<Playlist?>
+
+    @Query("SELECT * FROM playlist WHERE id = :playlistId")
+    suspend fun getPlaylist(playlistId: Int): Playlist
+
+    @Upsert
+    suspend fun upsert(playlist: Playlist): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(playlist: Playlist): Long
+
+    @Query("DELETE FROM playlist WHERE id = :playlistId")
+    suspend fun deletePlaylist(playlistId: Int)
+
+    //#endregion
+
+    //#region playlist entry table
+
+    @Query("SELECT * FROM playlist_entry WHERE playlist_id = :playlistId AND next_entry_id IS NULL")
+    suspend fun getLastEntryInPlaylist(playlistId: Int): PlaylistEntry?
+
+    @Query("SELECT * FROM playlist_entry WHERE entry_id = :entryId")
+    suspend fun getEntryById(entryId: Int): PlaylistEntry?
+
+    @Query("UPDATE playlist_entry SET next_entry_id = :nextEntryId WHERE entry_id = :thisEntryId")
+    suspend fun setNextEntryId(thisEntryId: Int?, nextEntryId: Int?)
+
+    @Query("UPDATE playlist_entry SET prev_entry_id = :prevEntryId WHERE entry_id = :thisEntryId")
+    suspend fun setPrevEntryId(thisEntryId: Int?, prevEntryId: Int?)
+
+    /**
+     * Move entry [src] to between [destPrv] and [destNxt], relinking its old and new neighbours in
+     * one statement. [srcPrv] and [srcNxt] are its current links.
+     */
+    @Query("""
+            UPDATE playlist_entry SET next_entry_id = (CASE entry_id
+                    when :srcPrv then :srcNxt
+                    when :src then :destNxt
+                    when :destPrv then :src
+                    else next_entry_id
+                    END),
+                prev_entry_id = (CASE entry_id
+                    when :srcNxt then :srcPrv
+                    when :src then :destPrv
+                    when :destNxt then :src
+                    else prev_entry_id
+                    END)
+            """)
+    suspend fun moveEntry(srcPrv: Int?, srcNxt: Int?, src: Int, destPrv: Int?, destNxt: Int?)
+
+    @Transaction
+    suspend fun removeEntryFromPlaylist(entry: PlaylistEntry) {
+        if (entry.prevEntryId != null) {
+            // Update the next entry ID of the previous entry to skip the removed entry
+            setNextEntryId(entry.prevEntryId, entry.nextEntryId)
+        }
+
+        if (entry.nextEntryId != null) {
+            // Update the previous entry ID of the next entry to skip the removed entry
+            setPrevEntryId(entry.nextEntryId, entry.prevEntryId)
+        }
+
+        // Remove the entry itself
+        deleteEntry(entry.entryId)
+    }
+
+    @Update
+    suspend fun update(entry: PlaylistEntry)
+
+    @Query("INSERT INTO playlist_entry (playlist_id, tab_id, next_entry_id, prev_entry_id, date_added, transpose) VALUES (:playlistId, :tabId, :nextEntryId, :prevEntryId, :dateAdded, :transpose)")
+    suspend fun insert(playlistId: Int, tabId: String, nextEntryId: Int?, prevEntryId: Int?, dateAdded: Long, transpose: Int)
+
+    @Transaction
+    suspend fun appendToPlaylist(playlistId: Int, tabId: String, transpose: Int) {
+        val lastEntry = getLastEntryInPlaylist(playlistId = playlistId)
+        val newEntry = PlaylistEntry(entryId = 0, playlistId = playlistId, tabId = tabId, nextEntryId = null, prevEntryId = lastEntry?.entryId, dateAdded = Clock.System.now().toEpochMilliseconds(), transpose = transpose )
+        val newEntryId = insert(newEntry).toInt()
+
+        if (lastEntry != null) {
+            val updatedLastEntry = PlaylistEntry(entryId = lastEntry.entryId, playlistId = lastEntry.playlistId, tabId = lastEntry.tabId, nextEntryId = newEntryId, prevEntryId = lastEntry.prevEntryId, dateAdded = lastEntry.dateAdded, transpose = lastEntry.transpose)
+            update(updatedLastEntry)
+        }
+    }
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(entry: PlaylistEntry): Long
+
+    @Query("DELETE FROM playlist_entry WHERE entry_id = :entryId")
+    suspend fun deleteEntry(entryId: Int)
+
+    @Query("DELETE FROM playlist_entry WHERE playlist_id = :playlistId AND tab_id = :tabId")
+    suspend fun deleteTabFromPlaylist(tabId: String, playlistId: Int)
+
+    @Query("DELETE FROM playlist_entry WHERE playlist_id = :playlistId")
+    suspend fun clearPlaylist(playlistId: Int)
+
+    @Query("SELECT * FROM playlist_entry WHERE playlist_id = :playlistId")
+    suspend fun getAllEntriesInPlaylist(playlistId: Int): List<PlaylistEntry>
+
+    @Query("SELECT EXISTS(SELECT * FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId)")
+    fun observeTabIsFavorite(tabId: String): Flow<Boolean>
+
+    @Query("SELECT EXISTS(SELECT * FROM playlist_entry as favorites INNER JOIN (SELECT * FROM playlist_entry WHERE entry_id = :entryId) AS source ON source.tab_id = favorites.tab_id WHERE favorites.playlist_id = $FAVORITES_PLAYLIST_ID)")
+    fun observeEntryIsFavorite(entryId: Int): Flow<Boolean>
+
+    @Query("SELECT EXISTS(SELECT * FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId)")
+    suspend fun tabExistsInFavorites(tabId: String): Boolean
+
+    @Query("UPDATE playlist_entry SET transpose = :transpose WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId")
+    suspend fun updateFavoriteTabTransposition(tabId: String, transpose: Int)
+
+    @Query("UPDATE playlist_entry SET transpose = :transpose WHERE entry_id = :entryId")
+    suspend fun updateEntryTransposition(entryId: Int, transpose: Int)
+
+    //#endregion
+
+    //#region tab settings table
+
+    @Query("SELECT * FROM tab_settings WHERE tab_id = :tabId")
+    suspend fun getTabSettings(tabId: String): TabSettings?
+
+    @Query("INSERT OR IGNORE INTO tab_settings (tab_id) VALUES (:tabId)")
+    suspend fun ensureTabSettingsRow(tabId: String)
+
+    @Query("UPDATE tab_settings SET font_size_sp = :fontSizeSp WHERE tab_id = :tabId")
+    suspend fun updateTabFontSize(tabId: String, fontSizeSp: Float)
+
+    @Query("UPDATE tab_settings SET autoscroll_slider_position = :position WHERE tab_id = :tabId")
+    suspend fun updateTabAutoscrollPosition(tabId: String, position: Float)
+
+    /**
+     * Save the zoom level for a tab. Insert-then-update rather than an UPSERT clause, because
+     * SQLite only supports ON CONFLICT DO UPDATE from 3.24 (API 30+) and minSdk is 24.
+     */
+    @Transaction
+    suspend fun setTabFontSize(tabId: String, fontSizeSp: Float) {
+        ensureTabSettingsRow(tabId)
+        updateTabFontSize(tabId, fontSizeSp)
+    }
+
+    /**
+     * Save the autoscroll slider position for a tab. See [setTabFontSize].
+     */
+    @Transaction
+    suspend fun setTabAutoscrollPosition(tabId: String, position: Float) {
+        ensureTabSettingsRow(tabId)
+        updateTabAutoscrollPosition(tabId, position)
+    }
+
+    //#endregion
+
+    //#region chord variation table
+
+    @Query("SELECT * FROM chord_variation WHERE chord_id = :chordId AND instrument = :instrument AND tuning = :tuning")
+    suspend fun getChordVariations(chordId: String, instrument: Instrument, tuning: String): List<ChordVariation>
+
+    /**
+     * Get one variation for each chordId
+     */
+    @Query("SELECT * FROM chord_variation WHERE chord_id IN (:chordIds) AND instrument = :instrument AND tuning = :tuning GROUP BY chord_id")
+    fun observeFirstChordVariations(chordIds: List<String>, instrument: Instrument, tuning: String): Flow<List<ChordVariation>>
+
+    @Query("SELECT * FROM chord_variation WHERE chord_id = :chordId AND instrument = :instrument AND tuning = :tuning")
+    fun observeChordVariations(chordId: String, instrument: Instrument, tuning: String): Flow<List<ChordVariation>>
+
+    @Query("SELECT DISTINCT chord_id FROM chord_variation WHERE chord_id IN (:chordIds) AND instrument = :instrument AND tuning = :tuning")
+    suspend fun findAll(chordIds: List<String>, instrument: Instrument, tuning: String): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(chords: List<ChordVariation>)
+
+    //#endregion
+
+    //#region shared playlists
+
+    /**
+     * The song and artist names of the given tabs that are downloaded. Keep the list under SQLite's
+     * 999 variable limit.
+     */
+    @Query("SELECT id, song_name, artist_name FROM tabs WHERE id IN (:tabIds)")
+    suspend fun getTabNames(tabIds: List<String>): List<TabName>
+
+    //#endregion
+
+    //#region playlist sync
+
+    /**
+     * Every playlist that syncs to a Tabs Lite Pro account: Favorites and user playlists, never Popular
+     */
+    @Query("SELECT * FROM playlist WHERE id != $TOP_TABS_PLAYLIST_ID")
+    suspend fun getSyncablePlaylists(): List<Playlist>
+
+    @Query("SELECT * FROM playlist WHERE sync_id = :syncId")
+    suspend fun getPlaylistBySyncId(syncId: String): Playlist?
+
+    /**
+     * Emits whenever the playlist or playlist_entry table changes (the value itself means nothing)
+     */
+    @Query("SELECT (SELECT COUNT(*) FROM playlist) + (SELECT COUNT(*) FROM playlist_entry)")
+    fun observePlaylistChanges(): Flow<Int>
+
+    @Query("UPDATE playlist_entry SET prev_entry_id = :prevEntryId, next_entry_id = :nextEntryId WHERE entry_id = :entryId")
+    suspend fun setLinks(entryId: Int, prevEntryId: Int?, nextEntryId: Int?)
+
+    /**
+     * Link the given entries into a list in this order
+     */
+    suspend fun relink(orderedEntryIds: List<Int>) {
+        orderedEntryIds.forEachIndexed { index, entryId ->
+            setLinks(entryId, orderedEntryIds.getOrNull(index - 1), orderedEntryIds.getOrNull(index + 1))
+        }
+    }
+
+    /**
+     * A playlist's entries in order. If the linked list is broken, it's relinked in place, keeping
+     * entry IDs and dates.
+     */
+    @Transaction
+    suspend fun getOrderedEntriesInPlaylist(playlistId: Int): List<PlaylistEntry> {
+        val allEntries = getAllEntriesInPlaylist(playlistId)
+        return try {
+            PlaylistEntry.sortLinkedList(allEntries)
+        } catch (ex: BrokenLinkedListException) {
+            AppLog.w(TAG, "Relinking broken linked list for playlist $playlistId")
+            val byId = allEntries.associateBy { it.entryId }
+            val ordered = ex.orderedEntryIds.mapNotNull { byId[it] }.distinctBy { it.entryId }
+            relink(ordered.map { it.entryId })
+            ordered
+        }
+    }
+
+    /**
+     * Make a local playlist match synced content, creating it if it doesn't exist. Entries that are
+     * still in the playlist keep their IDs. Favorites' title and description are never changed.
+     */
+    @Transaction
+    suspend fun applySyncedPlaylist(syncId: String, dateCreated: Long, content: PlaylistSync.Content) {
+        val existing = getPlaylistBySyncId(syncId)
+        val playlistId = when {
+            syncId == PlaylistSync.FAVORITES_SYNC_ID -> FAVORITES_PLAYLIST_ID
+            existing == null -> insert(
+                Playlist(
+                    userCreated = true,
+                    title = content.title,
+                    dateCreated = dateCreated,
+                    dateModified = Clock.System.now().toEpochMilliseconds(),
+                    description = content.description,
+                    syncId = syncId,
+                )
+            ).toInt()
+            else -> {
+                if (existing.title != content.title) updateTitle(existing.playlistId, content.title)
+                if (existing.description != content.description) updateDescription(existing.playlistId, content.description)
+                existing.playlistId
+            }
+        }
+
+        val existingEntries = getOrderedEntriesInPlaylist(playlistId)
+            .map { PlaylistSync.ExistingEntry(it.entryId, it.tabId, it.transpose) }
+        val changes = PlaylistSync.planEntryChanges(existingEntries, content.entries)
+        for (entryId in changes.deleteEntryIds) deleteEntry(entryId)
+        for ((entryId, transpose) in changes.transposeUpdates) updateEntryTransposition(entryId, transpose)
+        val orderedEntryIds = changes.order.map { slot ->
+            when (slot) {
+                is PlaylistSync.EntryChanges.Slot.Keep -> slot.entryId
+                is PlaylistSync.EntryChanges.Slot.Insert -> insert(
+                    PlaylistEntry(playlistId = playlistId, tabId = slot.entry.tabId, nextEntryId = null, prevEntryId = null, dateAdded = slot.entry.dateAdded, transpose = slot.entry.transpose)
+                ).toInt()
+            }
+        }
+        relink(orderedEntryIds)
+    }
+
+    /**
+     * Delete a playlist and its entries because it was deleted on another device. Favorites is never deleted.
+     */
+    @Transaction
+    suspend fun deleteSyncedPlaylist(syncId: String) {
+        val playlist = getPlaylistBySyncId(syncId) ?: return
+        if (playlist.playlistId == FAVORITES_PLAYLIST_ID || playlist.playlistId == TOP_TABS_PLAYLIST_ID) return
+        clearPlaylist(playlist.playlistId)
+        deletePlaylist(playlist.playlistId)
+    }
+
+    @Query("SELECT * FROM sync_state")
+    suspend fun getSyncStates(): List<SyncState>
+
+    @Upsert
+    suspend fun upsert(syncState: SyncState)
+
+    @Query("DELETE FROM sync_state WHERE sync_id = :syncId")
+    suspend fun deleteSyncState(syncId: String)
+
+    @Query("DELETE FROM sync_state")
+    suspend fun clearSyncStates()
+
+    /**
+     * Give every user playlist a new random sync ID (the shape of [Playlist.newSyncId]), so a newly
+     * signed in account uploads them as its own documents. Favorites and Popular keep their fixed
+     * IDs.
+     */
+    @Query("UPDATE playlist SET sync_id = lower(hex(randomblob(16))) WHERE id NOT IN (-1, -2)")
+    suspend fun regenerateSyncIds()
+
+    @Query("UPDATE playlist SET sync_id = :newSyncId WHERE sync_id = :oldSyncId")
+    suspend fun changePlaylistSyncId(oldSyncId: String, newSyncId: String)
+
+    @Query("UPDATE sync_state SET sync_id = :newSyncId WHERE sync_id = :oldSyncId")
+    suspend fun changeSyncStateId(oldSyncId: String, newSyncId: String)
+
+    /**
+     * Give user playlists whose sync ID isn't a playlist ID the account accepts (older versions used
+     * UUIDs with dashes) the ID [RemotePlaylists.upgradeId] gives them, keeping their sync state.
+     */
+    @Transaction
+    suspend fun upgradeSyncIds() {
+        val playlists = getSyncablePlaylists().filter { playlist -> playlist.playlistId != FAVORITES_PLAYLIST_ID && playlist.syncId.isNotBlank() }
+        val taken = playlists.mapTo(mutableSetOf()) { playlist -> playlist.syncId }
+        for (playlist in playlists) {
+            if (RemotePlaylists.isId(playlist.syncId)) continue
+            val upgraded = RemotePlaylists.upgradeId(playlist.syncId).takeUnless { it in taken } ?: RemotePlaylists.newId()
+            changePlaylistSyncId(playlist.syncId, upgraded)
+            changeSyncStateId(playlist.syncId, upgraded)
+            taken += upgraded
+        }
+    }
+
+    //#endregion
+
+    //#region preference table
+
+    /**
+     * Every stored preference. Read them as [Settings] through [SettingsRepository].
+     */
+    @Query("SELECT * FROM preferences")
+    fun observePreferences(): Flow<List<Preference>>
+
+    @Query("SELECT value FROM preferences WHERE name = :name")
+    suspend fun getPreferenceValue(name: String): String?
+
+    @Upsert
+    suspend fun upsert(preference: Preference)
+
+    //#endregion
+
+    //#region search suggestions table
+
+    @Upsert
+    suspend fun upsert(searchSuggestions: SearchSuggestions)
+
+    /**
+     * The suggestions stored for a query's first 5 characters. Read them through
+     * [TabRepository.searchSuggestions], which filters them to the whole query.
+     */
+    @Query("SELECT * FROM search_suggestions WHERE `query` = :query")
+    fun getRawSearchSuggestions(query: String): Flow<SearchSuggestions?>
+
+    //#endregion
+}

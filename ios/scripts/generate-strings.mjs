@@ -52,9 +52,11 @@ function parseStrings(file) {
   while ((m = re.exec(xml))) {
     const attrs = m[1];
     const name = /name="([^"]+)"/.exec(attrs)?.[1];
-    if (!name || /translatable="false"/.test(attrs)) continue;
+    if (!name) continue;
+    // names and the like (`translatable="false"`, e.g. DADGAD) are kept, marked not to translate
+    const translatable = !/translatable="false"/.test(attrs);
     const comment = /translation_description="([^"]*)"/.exec(attrs)?.[1];
-    out.set(name, { value: decode(m[2]), comment: comment ? decode(comment).replace(/%@/g, '%s') : undefined });
+    out.set(name, { value: decode(m[2]), translatable, comment: comment ? decode(comment).replace(/%@/g, '%s') : undefined });
   }
   return out;
 }
@@ -71,13 +73,13 @@ const translations = existsSync(res)
   : [];
 
 const strings = {};
-for (const [key, { value, comment }] of english) {
+for (const [key, { value, comment, translatable }] of english) {
   const localizations = { en: { stringUnit: { state: 'translated', value } } };
-  for (const [lang, table] of translations) {
+  for (const [lang, table] of translatable ? translations : []) {
     const t = table.get(key);
     if (t && t.value) localizations[lang] = { stringUnit: { state: 'translated', value: t.value } };
   }
-  strings[key] = { ...(comment ? { comment } : {}), extractionState: 'manual', localizations };
+  strings[key] = { ...(comment ? { comment } : {}), extractionState: 'manual', ...(translatable ? {} : { shouldTranslate: false }), localizations };
 }
 for (const [key, { value, comment }] of Object.entries(iosOnly)) {
   if (strings[key]) throw new Error(`${key} is already an Android string`);

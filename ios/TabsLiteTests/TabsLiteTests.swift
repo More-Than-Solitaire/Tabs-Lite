@@ -212,3 +212,89 @@ final class RouterTests: XCTestCase {
         XCTAssertEqual(router.paths[.favorites], [.tab(tabId: "b")])
     }
 }
+
+/// The fakes gate the same Tabs Lite Pro features as the Kotlin ViewModels: a free account gets the free value of
+/// each Pro setting and its changes are ignored, and a Pro account gets what it chose
+final class ProGatingTests: XCTestCase {
+    private func store(pro: Bool) -> FakeStore {
+        let store = FakeStore()
+        store.isPlus = pro
+        return store
+    }
+
+    func testProInstrumentsAndTuningsFallBackWithoutPro() {
+        for pro in [false, true] {
+            let store = store(pro: pro)
+            store.settings.instrument = .sevenStringGuitar
+            store.settings.chordTuning = ChordTuning.standard(.sevenStringGuitar)
+            let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+            XCTAssertEqual(tab.state.chords.instrument, pro ? .sevenStringGuitar : .guitar)
+            XCTAssertEqual(tab.state.chords.tuning, pro ? ChordTuning.standard(.sevenStringGuitar) : ChordTuning.standard(.guitar))
+
+            store.settings.instrument = .guitar
+            let dropD = ChordTuning.all(.guitar).first { $0.nameKey == "tuner_tuning_drop_d" }!
+            tab.onTuningSelected(tuning: dropD)
+            XCTAssertEqual(tab.state.chords.tuning, pro ? dropD : ChordTuning.standard(.guitar))
+        }
+    }
+
+    func testSimplifyCustomizingNeedsPro() {
+        for pro in [false, true] {
+            let tab = FakeTabViewModel(store: store(pro: pro), tabId: "sample-amazing-grace")
+            // anyone can open the options
+            tab.onSimplifyCustomizeToggled(customize: true)
+            XCTAssertTrue(tab.state.chords.simplify.customize)
+            tab.onSimplifyQualityToggled(quality: .dom7, keep: false)
+            tab.onSimplifyKeepRepeatsToggled(keep: true)
+            XCTAssertEqual(tab.state.chords.simplify.customization.removed.contains(.dom7), pro)
+            XCTAssertEqual(tab.state.chords.simplify.customization.keepRepeats, pro)
+        }
+    }
+
+    func testPageTurnerIsOffWithoutPro() {
+        for pro in [false, true] {
+            let store = store(pro: pro)
+            let settings = FakeAdvancedSettingsViewModel(store: store)
+            settings.setPageTurnerMode(mode: .pageDown)
+            XCTAssertEqual(settings.state.pageTurnerMode, pro ? .pageDown : .off)
+            XCTAssertEqual(FakeTabViewModel(store: store, tabId: "sample-amazing-grace").state.pageTurnerMode, pro ? .pageDown : .off)
+        }
+    }
+
+    func testTunerReferencePitchAndProTuningsNeedPro() {
+        for pro in [false, true] {
+            let store = store(pro: pro)
+            let tuner = FakeTunerViewModel(store: store)
+            tuner.setA4(hz: 432)
+            XCTAssertEqual(tuner.state.a4Hz, pro ? 432 : Note.defaultA4Hz)
+
+            let picker = FakeTuningPickerViewModel(store: store)
+            let dadgad = TuningPresets.all.first { $0.id == "guitar_dadgad" }!
+            picker.selectTuning(tuning: dadgad)
+            XCTAssertEqual(picker.state.selected.id, pro ? "guitar_dadgad" : "guitar_standard")
+            XCTAssertEqual(picker.state.customTunings.allSatisfy { !$0.isAvailable(isPlus: false) }, true)
+        }
+    }
+
+    func testASavedProTuningFallsBackToAFreeOne() {
+        XCTAssertEqual(TuningPresets.current(savedId: "guitar_open_g", customTunings: [], isPlus: false).id, "guitar_standard")
+        XCTAssertEqual(TuningPresets.current(savedId: "ukulele_low_g", customTunings: [], isPlus: false).id, "ukulele_standard")
+        XCTAssertEqual(TuningPresets.current(savedId: "cello_standard", customTunings: [], isPlus: false).id, "guitar_standard")
+        XCTAssertEqual(TuningPresets.current(savedId: "cello_standard", customTunings: [], isPlus: true).id, "cello_standard")
+    }
+
+    func testSharingAPlaylistNeedsPro() {
+        for pro in [false, true] {
+            let store = store(pro: pro)
+            store.sharedSyncIds = []
+            let playlist = FakePlaylistViewModel(store: store, playlistId: 1)
+            playlist.share { _ in }
+            XCTAssertEqual(playlist.state.shareLink != nil, pro)
+        }
+    }
+
+    func testProCostsEightNinetyNineAYear() {
+        let account = FakeAccountViewModel(store: store(pro: false), billing: FakeStoreBilling())
+        XCTAssertEqual(account.state.plusPrice, "$8.99")
+    }
+}

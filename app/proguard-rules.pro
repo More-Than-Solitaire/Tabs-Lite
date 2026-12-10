@@ -35,8 +35,4 @@
 
 -keep class androidx.navigation.fragment.NavHostFragment { *; }
 
-# classes that are serialized or deserialized by reflection (Firestore) must be kept
--keep class com.gbros.tabslite.data.servertypes.** { *; }
--keep class com.gbros.tabslite.data.playlist.SelfContainedPlaylist { *; }
--keep class com.gbros.tabslite.data.playlist.IPlaylist { *; }
--keep class com.gbros.tabslite.data.playlist.IPlaylistEntry { *; }
+# Classes Firestore serializes by reflection live in :shared, whose consumer-rules.pro keeps them

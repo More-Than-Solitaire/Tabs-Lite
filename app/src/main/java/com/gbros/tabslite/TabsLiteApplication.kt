@@ -2,6 +2,8 @@ package com.gbros.tabslite
 
 import android.app.Application
 import android.content.pm.ApplicationInfo
+import com.gbros.tabslite.platform.SentryErrorReporter
+import com.gbros.tabslite.platform.SentryMetricsSink
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.SentryScreens
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -17,7 +19,8 @@ class TabsLiteApplication: Application() {
     override fun onCreate() {
         super.onCreate()
         initSentry()
-        UsageMetrics.init(this)
+        ErrorReports.reporter = SentryErrorReporter
+        UsageMetrics.sink = SentryMetricsSink(this)
     }
 
     /**
