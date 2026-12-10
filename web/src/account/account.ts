@@ -47,6 +47,18 @@ export function getAccount(): AccountState {
   return state;
 }
 
+/** The account once any saved session is restored. Doesn't load Auth if nobody signed in here. */
+export function whenAccountReady(): Promise<AccountState> {
+  if (state.ready) return Promise.resolve(state);
+  return new Promise((resolve) => {
+    const unsubscribe = subscribeAccount((s) => {
+      if (!s.ready) return;
+      unsubscribe();
+      resolve(s);
+    });
+  });
+}
+
 export function subscribeAccount(listener: (s: AccountState) => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

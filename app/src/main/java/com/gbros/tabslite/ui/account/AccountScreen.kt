@@ -54,6 +54,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
@@ -218,9 +219,9 @@ private fun SubscribeButton(price: String?, purchaseFailed: Boolean, onSubscribe
  */
 @Composable
 private fun BuyOnWebsite(message: String) {
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     InfoCard(text = message)
-    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { uriHandler.tryOpenUri(WEB_ACCOUNT_URL) }) {
+    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { context.openWebPage(WEB_ACCOUNT_URL) }) {
         Text(text = stringResource(id = R.string.plus_action_buy_on_web))
     }
 }

@@ -309,7 +309,8 @@ export function CreateTabPage({ songId, fromTabId, fixTabId }: { songId: string;
         <p class="hint">
           {fixTabId
             ? 'Fixes are reviewed by moderators. Once yours is approved, it replaces this tab.'
-            : 'New tabs are reviewed before they appear in search. Yours will be added to your Favorites so you can find it in the meantime.'}
+            : 'New tabs are reviewed before they appear in search. Yours will be added to your Favorites so you can find it in the meantime.'}{' '}
+          Only submit tabs you wrote or have the right to share. <a href="/dmca">Copyright policy</a>
         </p>
         {submission.kind === 'error' && (
           <p class="status error">

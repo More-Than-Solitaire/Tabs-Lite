@@ -24,6 +24,7 @@ import com.gbros.tabslite.utilities.TabsBackend.UnavailableForLegalReasonsExcept
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FirebaseFirestoreSettings
@@ -31,7 +32,6 @@ import com.google.firebase.firestore.MemoryCacheSettings
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
-import com.google.firebase.firestore.toObjects
 import com.google.firebase.functions.functions
 import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
@@ -426,6 +426,27 @@ object BackendConnection : TabsBackend {
      * them. Callers are responsible for saving the result, e.g. with
      * [com.gbros.tabslite.data.AppDatabase.upsertTabs].
      */
+    /**
+     * The signed-in user's own tabs among [tabIds] that were taken down after a copyright notice
+     * (status `takedown`): the Firestore rules keep them readable by their author only, as private
+     * tabs, so the public status filter never returns them
+     */
+    private suspend fun fetchOwnTakenDownTabs(tabIds: List<String>): List<DocumentSnapshot> {
+        val uid = Firebase.auth.currentUser?.uid
+        if (tabIds.isEmpty() || uid == null) return emptyList()
+        return try {
+            db.collection("tabs")
+                .whereEqualTo("status", "takedown")
+                .whereEqualTo("contributor.user_id", uid)
+                .whereIn("id", tabIds)
+                .get(Source.SERVER).await().documents
+        } catch (ex: FirebaseFirestoreException) {
+            // denied before the rules allowing this are live; offline is reported by the public query
+            AppLog.w(TAG, "Couldn't check for the user's taken-down tabs (${ex.code})", ex)
+            emptyList()
+        }
+    }
+
     override suspend fun fetchTabs(
         tabIds: List<String>,
     ): List<Tab> = withContext(Dispatchers.IO) {
@@ -437,7 +458,7 @@ object BackendConnection : TabsBackend {
             .whereIn("id", tabIds)
         // from the server only: offline, the default falls back to Firestore's (usually empty) cache,
         // which looks like the tabs don't exist rather than like there's no internet
-        val tabDocs = try {
+        val publicDocs = try {
             tabQuery.get(Source.SERVER).await()
         } catch (ex: FirebaseFirestoreException) {
             if (ex.code == FirebaseFirestoreException.Code.UNAVAILABLE) {
@@ -445,11 +466,13 @@ object BackendConnection : TabsBackend {
             }
             throw ex
         }
-        if (tabDocs.isEmpty) {
+        val missing = tabIds - publicDocs.documents.mapNotNull { it.getString("id") }.toSet()
+        val tabDocs = publicDocs.documents + fetchOwnTakenDownTabs(missing)
+        if (tabDocs.isEmpty()) {
             throw NotFoundException("Tabs (${tabIds.joinToString()}) not found in database")
         }
         try {
-            val requestResponse = tabDocs.toObjects<TabRequestType>()
+            val requestResponse = tabDocs.mapNotNull { it.toObject<TabRequestType>() }
             AppLog.v(TAG, "Parsed response for tabs ${requestResponse.joinToString { tab -> "${tab.id} (${tab.song_name})" }}")
 
             return@withContext requestResponse.map { requestType -> requestType.toTab() }
