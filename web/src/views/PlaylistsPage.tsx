@@ -3,6 +3,7 @@ import { ShareButton } from './components/ShareButton';
 import { createPlaylist, importPlaylistFile, parsePlaylistFile, toPlaylistFile, type Playlist } from '../model/playlists';
 import { navigate } from '../router';
 import { getLibrary, updateLibrary, useLibrary } from '../store/library';
+import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
 import { Modal } from './components/Modal';
 
 export function PlaylistsPage() {
@@ -10,6 +11,7 @@ export function PlaylistsPage() {
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const localOnly = useLocalOnlyGuard();
 
   useEffect(() => {
     document.title = 'Playlists · Tabs Lite';
@@ -39,10 +41,10 @@ export function PlaylistsPage() {
       <div class="page-title">
         <h1>Playlists</h1>
         <div class="actions">
-          <button type="button" class="primary" onClick={() => setCreating(true)}>
+          <button type="button" class="primary" onClick={() => localOnly.guard(() => setCreating(true))}>
             New playlist
           </button>
-          <button type="button" onClick={() => fileInput.current?.click()}>
+          <button type="button" onClick={() => localOnly.guard(() => fileInput.current?.click())}>
             Import
           </button>
           <button type="button" onClick={() => exportLibrary()}>
@@ -61,10 +63,8 @@ export function PlaylistsPage() {
           />
         </div>
       </div>
-      <p class="hint">
-        Playlists are saved in this browser. Export and import use the same file as the Android app's Import/Export, so you
-        can move them between your phone and the web.
-      </p>
+      <LibraryBanner />
+      <p class="hint">Export and import use the same file as the Android app's Import/Export, so you can move playlists between your phone and the web.</p>
       {message && <p class={message.error ? 'status error' : 'status'}>{message.text}</p>}
 
       <ul class="song-list">
@@ -90,6 +90,7 @@ export function PlaylistsPage() {
           }}
         />
       )}
+      {localOnly.dialog}
     </section>
   );
 }

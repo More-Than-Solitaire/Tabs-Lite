@@ -10,6 +10,15 @@ project directly from the browser. No Cloud Functions, no server of our own.
   without the Android app gets a dead link. A web tab viewer fixes this.
 - It gives desktop, iOS and tablet users a way to view tabs and playlists.
 
+## Discovery is app-only for now (2026-12-09)
+
+Search, browse (`/songs`, `/artists`, `/artist/:id`) and the song version list (`/song/:id`) were
+removed; those paths now show the home page, which points people to the Android app. The site still
+shows individual tabs, shared playlist links, contributing, the tuner and accounts. `public/robots.txt`
+keeps everything but the home, About and policy pages out of search engines. Without Pro, creating
+or editing a playlist or adding a favorite first warns that it's saved only in this browser
+(`views/components/LocalOnly.tsx`), once per visit. The milestones below describe the site as first built.
+
 ## What a static page can and can't reach (checked 2026-12-05)
 
 | Data source | From a browser? | Notes |

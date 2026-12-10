@@ -1,0 +1,9 @@
+# Tab, song and playlist pages aren't indexed: finding tabs happens in the Android app.
+User-agent: *
+Allow: /$
+Allow: /about
+Allow: /privacy
+Allow: /Privacy
+Allow: /delete-account
+Allow: /acknowledgements
+Disallow: /

@@ -6,6 +6,7 @@ import { isPlaylistId, parseShared, PLAYLISTS } from '../model/remotePlaylists';
 import { copySharedPlaylist, type SharedPlaylist } from '../model/sharedPlaylist';
 import { navigate } from '../router';
 import { updateLibrary } from '../store/library';
+import { useLocalOnlyGuard } from './components/LocalOnly';
 
 type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'error' } | { kind: 'loaded'; playlist: SharedPlaylist };
 
@@ -15,6 +16,7 @@ type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'error' } | { k
  */
 export function SharedPlaylistPage({ shareId }: { shareId: string }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const localOnly = useLocalOnlyGuard();
 
   useEffect(() => {
     document.title = 'Shared playlist · Tabs Lite';
@@ -73,7 +75,7 @@ export function SharedPlaylistPage({ shareId }: { shareId: string }) {
       {playlist.description && <p>{playlist.description}</p>}
       <p class="hint">Shared playlist · {playlist.entries.length === 1 ? '1 song' : `${playlist.entries.length} songs`}</p>
       <div class="actions">
-        <button type="button" class="primary" onClick={saveCopy}>
+        <button type="button" class="primary" onClick={() => localOnly.guard(saveCopy)}>
           Save a copy
         </button>
       </div>
@@ -88,6 +90,7 @@ export function SharedPlaylistPage({ shareId }: { shareId: string }) {
           </li>
         ))}
       </ol>
+      {localOnly.dialog}
     </section>
   );
 }

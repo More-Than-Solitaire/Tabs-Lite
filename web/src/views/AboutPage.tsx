@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks';
+import { PLAY_STORE_URL } from './components/AppBanner';
 
-export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.gbros.tabslite';
+export { PLAY_STORE_URL };
 
 /** `icon` is a Material icon path on a 24×24 grid. */
 export const FEATURES: { icon: string; title: string; text: string; href?: string; link?: string }[] = [
