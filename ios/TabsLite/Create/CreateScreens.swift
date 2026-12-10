@@ -92,8 +92,8 @@ struct CreateSongScreen: View {
     }
 }
 
-/// Writing a tab, a new version of one, or a fix to one (`CreateTabContentScreen.kt`), in the markup editor
-/// with a preview. The visual editor and fret pad (`DocumentEditor.kt`, `FretPad.kt`) aren't ported yet.
+/// Writing a tab, a new version of one, or a fix to one (`CreateTabContentScreen.kt`): the visual editor
+/// (`DocumentEditorView`, with the fret pad for tablature) or the markup editor, and a preview
 struct CreateTabContentScreen: View {
     let viewModel: any CreateTabViewModeling
     @Environment(Router.self) private var router
@@ -109,10 +109,17 @@ struct CreateTabContentScreen: View {
             if !state.isSignedIn {
                 SignInToSubmitCard { router.push(.account) }.padding(.horizontal)
             }
+            if state.hasPendingFix {
+                Label(L.s("message_pending_fix"), systemImage: "info.circle")
+                    .font(.footnote)
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+            }
             if detailsExpanded { details }
-            Picker(L.s("label_create_tab_content"), selection: $showingPreview) {
-                Text(L.s("label_editor_mode_markup")).tag(false)
-                Text(L.s("generic_action_preview")).tag(true)
+            Picker(L.s("label_create_tab_content"), selection: paneBinding) {
+                Text(L.s("label_editor_mode_visual")).tag(Pane.visual)
+                Text(L.s("label_editor_mode_markup")).tag(Pane.markup)
+                Text(L.s("generic_action_preview")).tag(Pane.preview)
             }
             .pickerStyle(.segmented)
             .padding(.horizontal)
@@ -123,6 +130,8 @@ struct CreateTabContentScreen: View {
                     TabContentView(blocks: state.preview, fontSize: 14, fontStyle: state.fontStyle, notation: .english, onChordClick: { _ in })
                         .padding()
                 }
+            } else if state.editorMode == .visual {
+                DocumentEditorView(state: state, actions: viewModel)
             } else {
                 MarkupTextView(
                     text: state.content,
@@ -156,7 +165,20 @@ struct CreateTabContentScreen: View {
             }
         }
         .sheet(isPresented: $pickingChord) {
-            ChordPickerSheet { viewModel.insertChord(chord: $0) }
+            ChordPickerSheet(title: L.s("title_add_chord"), usedChords: EditorContent.fromMarkup(state.content).usedChords) { viewModel.insertChord(chord: $0) }
+        }
+        // the keyboard and the fret pad need the room while writing
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            withAnimation { detailsExpanded = false }
+        }
+        .onChange(of: state.fretPadOpen) {
+            if state.fretPadOpen { withAnimation { detailsExpanded = false } }
+        }
+        .task {
+            // CI screenshots: open the fret pad on the first staff of tablature
+            if LaunchOptions.openFretPad, let staff = state.editor.sections.firstIndex(where: { $0.kind == .staff }) {
+                viewModel.staffCellTapped(sectionIndex: staff, line: 0, column: 4)
+            }
         }
         .sheet(isPresented: Binding(get: { state.askForTuning }, set: { if !$0 { viewModel.tuningSheetClosed() } })) {
             TuningChoiceSheet(selected: state.tuning) { viewModel.tuningUpdated(tuning: $0) }
@@ -170,6 +192,21 @@ struct CreateTabContentScreen: View {
                 router.push(.account)
             })
         }
+    }
+
+    /// The segmented control: the editor mode (kept by the ViewModel) or the preview (kept here, as on Android)
+    private enum Pane: Hashable { case visual, markup, preview }
+
+    private var paneBinding: Binding<Pane> {
+        Binding(
+            get: { showingPreview ? .preview : state.editorMode == .visual ? .visual : .markup },
+            set: { pane in
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                if state.fretPadOpen { viewModel.closeFretPad() }
+                showingPreview = pane == .preview
+                if pane != .preview { viewModel.editorModeUpdated(mode: pane == .visual ? .visual : .markup) }
+            }
+        )
     }
 
     private var title: String {
@@ -205,30 +242,25 @@ struct CreateTabContentScreen: View {
         .frame(maxHeight: 330)
     }
 
-    /// Chords, sections and tablature to insert at the cursor
+    /// The markup editor inserts a chord's markup at the cursor (`MarkupEditor`); sections and tablature are the
+    /// visual editor's
     private var insertBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack {
-                Button { pickingChord = true } label: { Label(L.s("action_insert_chord"), systemImage: "plus.circle") }
-                Menu {
-                    ForEach(["section_intro", "section_verse", "section_pre_chorus", "section_chorus", "section_bridge", "section_solo", "section_outro"], id: \.self) { key in
-                        Button(L.s(key)) { viewModel.insertSectionHeader(name: L.s(key)) }
-                    }
-                } label: {
-                    Label(L.s("action_add_section"), systemImage: "text.insert")
-                }
-                Button { viewModel.insertTablature() } label: { Label(L.s("action_add_tablature"), systemImage: "line.3.horizontal") }
-            }
-            .buttonStyle(.bordered)
-            .padding(.horizontal)
-            .padding(.vertical, 8)
+        HStack {
+            Button { pickingChord = true } label: { Label(L.s("action_insert_chord"), systemImage: "plus.circle") }
+                .buttonStyle(.bordered)
+            Spacer()
         }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
         .background(.bar)
     }
 }
 
-/// Pick a chord to insert (`ChordPickerDialog.kt`): common chords, or any name typed in
-private struct ChordPickerSheet: View {
+/// Pick a chord (`ChordPickerDialog.kt`): the chords already in the tab, common chords, or any name typed in
+struct ChordPickerSheet: View {
+    let title: String
+    var initialChord = ""
+    var usedChords: [String] = []
     let onPick: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -243,6 +275,20 @@ private struct ChordPickerSheet: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .onSubmit(pick)
+                }
+                if !usedChords.isEmpty {
+                    Section {
+                        FlowLayout(spacing: 8, lineSpacing: 8) {
+                            ForEach(usedChords, id: \.self) { chord in
+                                Button(chord) {
+                                    name = chord
+                                    pick()
+                                }
+                                .buttonStyle(.bordered)
+                                .font(.callout.monospaced().bold())
+                            }
+                        }
+                    }
                 }
                 Section {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
@@ -259,14 +305,15 @@ private struct ChordPickerSheet: View {
                     }
                 }
             }
-            .navigationTitle(L.s("title_add_chord"))
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(L.s("action_insert_chord"), action: pick).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty) }
+                ToolbarItem(placement: .confirmationAction) { Button(L.s("generic_action_done"), action: pick).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty) }
             }
         }
         .presentationDetents([.medium, .large])
+        .onAppear { name = initialChord }
     }
 
     private func pick() {

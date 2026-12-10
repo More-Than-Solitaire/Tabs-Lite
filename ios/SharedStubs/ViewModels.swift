@@ -138,9 +138,40 @@ public protocol CreateTabStartViewModeling: AnyObject, Observable {
     var isSignedIn: Bool { get }
 }
 
-/// `ui.create.CreateTabViewModel` (its `CreateTabActions`), for the markup editor. The visual editor's
-/// `IDocumentEditorActions` aren't ported yet; see PORTING.md.
-public protocol CreateTabViewModeling: AnyObject, Observable {
+/// `ui.create.FretPadKey`: a key on the fret pad
+public enum FretPadKey: Hashable, Sendable {
+    case digit(Int)
+    case symbol(Character)
+    case clear, left, right, up, down, insertColumn, deleteColumn, bar
+}
+
+/// `ui.create.IDocumentEditorActions`: what the visual tab editor can do to the content. Text and selections are
+/// plain values (UTF-16 offsets) where Android passes a Compose `TextFieldValue`.
+public protocol DocumentEditorActions: AnyObject {
+    /// The text field showing the section at `sectionIndex` changed: its text, or just where the cursor is
+    func sectionTextChanged(sectionIndex: Int, text: String, selectionStart: Int, selectionEnd: Int)
+    func addChord(line: Int, column: Int, name: String)
+    /// Put a chord above the character after the cursor
+    func addChordAtCursor(name: String)
+    func renameChord(line: Int, chordIndex: Int, name: String)
+    func moveChord(line: Int, chordIndex: Int, delta: Int)
+    func removeChord(line: Int, chordIndex: Int)
+    /// Start a new section such as `[Chorus]` at the cursor
+    func insertSectionHeader(name: String)
+    /// Add an empty staff of tablature below the line with the cursor, once a tuning is chosen
+    func insertTablature()
+    /// A cell of the staff at `sectionIndex` was tapped: `line` of the staff, `column` characters in
+    func staffCellTapped(sectionIndex: Int, line: Int, column: Int)
+    func fretPadKey(key: FretPadKey)
+    func closeFretPad()
+    /// Type in the staff at `sectionIndex` as plain text instead of with the fret pad
+    func editStaffAsText(sectionIndex: Int)
+    func deleteStaff(sectionIndex: Int)
+}
+
+/// `ui.create.CreateTabViewModel`: its `CreateTabActions` (the details, the markup editor and submitting) and
+/// `IDocumentEditorActions` (the visual editor)
+public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     var state: CreateTabUiState { get }
     func difficultyUpdated(difficulty: TabDifficulty)
     func capoUpdated(capo: Int)
@@ -150,9 +181,8 @@ public protocol CreateTabViewModeling: AnyObject, Observable {
     func summaryUpdated(summary: String)
     func tuningUpdated(tuning: TabTuning)
     func tuningSheetClosed()
+    /// Insert `{ch:chord}` at the markup editor's cursor
     func insertChord(chord: String)
-    func insertSectionHeader(name: String)
-    func insertTablature()
     func editorModeUpdated(mode: EditorMode)
     func submitTab()
 }

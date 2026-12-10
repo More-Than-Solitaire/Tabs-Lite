@@ -1,0 +1,773 @@
+import SharedStubs
+import SwiftUI
+import UIKit
+
+/// The visual tab editor (`DocumentEditor.kt`): the content as one document to write in, with chords drawn above
+/// the text and tablature in staves of its own, and a bar of chords and sections to insert at the cursor. While a
+/// staff has the cursor, the fret pad takes the keyboard's place.
+struct DocumentEditorView: View {
+    let state: CreateTabUiState
+    let actions: any DocumentEditorActions
+    @State private var chordPicker: ChordPickerRequest?
+
+    private var content: EditorContent { state.editor }
+
+    private var selectedSection: Int? { state.editorSelection.flatMap { content.sectionIndexOf($0.start) } }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(L.s("message_visual_editor_hint"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.bottom, 8)
+                    ForEach(Array(content.sections.enumerated()), id: \.offset) { index, section in
+                        sectionView(index: index, section: section)
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+            }
+            .scrollDismissesKeyboard(.interactively)
+
+            Divider()
+            if state.fretPadOpen {
+                FretPadView(onKey: { actions.fretPadKey(key: $0) }, onDone: { actions.closeFretPad() })
+                    .transition(.move(edge: .bottom))
+            } else {
+                EditorChordBar(
+                    usedChords: content.usedChords,
+                    onInsertChord: { actions.addChordAtCursor(name: $0) },
+                    onNewChord: { chordPicker = .addAtCursor },
+                    onInsertSection: { actions.insertSectionHeader(name: $0) },
+                    onInsertTablature: { actions.insertTablature() }
+                )
+            }
+        }
+        .animation(.snappy, value: state.fretPadOpen)
+        .sheet(item: $chordPicker) { request in
+            ChordPickerSheet(
+                title: request.isRename ? L.s("action_change_chord") : L.s("title_add_chord"),
+                initialChord: request.currentName,
+                usedChords: content.usedChords
+            ) { name in
+                switch request {
+                case .add(let position): actions.addChord(line: position.line, column: position.column, name: name)
+                case .addAtCursor: actions.addChordAtCursor(name: name)
+                case .rename(let line, let chordIndex, _): actions.renameChord(line: line, chordIndex: chordIndex, name: name)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sectionView(index: Int, section: EditorSection) -> some View {
+        let text = content.textOf(section)
+        let holdsSelection = selectedSection == index
+        let selection: Range<Int>? = holdsSelection ? state.editorSelection.map { content.offsetIn(section, $0.start)..<content.offsetIn(section, $0.end) } : nil
+        let showsField = section.kind == .text || (state.staffAsText && holdsSelection)
+        let focus = FocusRequest(request: state.editorFocusRequest, wanted: holdsSelection && showsField && !state.fretPadOpen, resign: state.fretPadOpen)
+        let onChange: (String, Range<Int>) -> Void = { newText, range in
+            actions.sectionTextChanged(sectionIndex: index, text: newText, selectionStart: range.lowerBound, selectionEnd: range.upperBound)
+        }
+
+        switch section.kind {
+        case .text:
+            ChordTextEditor(
+                text: text,
+                selection: selection,
+                marks: ChordMark.marks(content, section),
+                showPlaceholder: content.sections.count == 1,
+                focus: focus,
+                onChange: onChange,
+                onAddChord: { offset, extraColumns in
+                    var position = EditorContent.positionIn(text, firstLine: section.start, offset: offset)
+                    position.column += extraColumns
+                    chordPicker = .add(position)
+                },
+                onChangeChord: { mark in chordPicker = .rename(line: mark.line, chordIndex: mark.chordIndex, current: mark.name) },
+                onMoveChord: { mark, delta in actions.moveChord(line: mark.line, chordIndex: mark.chordIndex, delta: delta) },
+                onDeleteChord: { mark in actions.removeChord(line: mark.line, chordIndex: mark.chordIndex) },
+                onFocused: { actions.closeFretPad() }
+            )
+        case .staff:
+            if showsField {
+                StaffTextEditor(text: text, selection: selection, focus: focus, onChange: onChange)
+            } else {
+                let lines = (section.start..<section.end).map { content.lines[$0].line.text }
+                TabStaffGrid(
+                    lines: lines,
+                    cursor: holdsSelection && state.fretPadOpen ? state.editorSelection.map { StaffCursor(line: $0.start.line - section.start, column: $0.start.column) } : nil,
+                    onCellTapped: { line, column in actions.staffCellTapped(sectionIndex: index, line: line, column: column) },
+                    onEditAsText: { actions.editStaffAsText(sectionIndex: index) },
+                    onDelete: { actions.deleteStaff(sectionIndex: index) }
+                )
+            }
+        }
+    }
+}
+
+/// Why the chord picker is open
+private enum ChordPickerRequest: Identifiable {
+    case add(DocPosition)
+    case addAtCursor
+    case rename(line: Int, chordIndex: Int, current: String)
+
+    var id: String {
+        switch self {
+        case .add(let p): "add-\(p.line)-\(p.column)"
+        case .addAtCursor: "cursor"
+        case .rename(let line, let index, _): "rename-\(line)-\(index)"
+        }
+    }
+
+    var isRename: Bool { if case .rename = self { true } else { false } }
+    var currentName: String { if case .rename(_, _, let current) = self { current } else { "" } }
+}
+
+/// Whether a text field should take or give up the focus. `request` goes up each time the editor moves the cursor
+/// itself (`editorFocusRequest`).
+struct FocusRequest: Equatable {
+    var request: Int
+    var wanted: Bool
+    var resign: Bool
+}
+
+/// Font metrics shared by the editor's text, staves and chords
+enum EditorFont {
+    static let size: CGFloat = 16
+    /// How tall each line of text is, as a multiple of the font size: the room above the letters holds the chords
+    static let lineHeightMultiple: CGFloat = 2.4
+
+    static func mono(bold: Bool = false) -> UIFont {
+        UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: size, weight: bold ? .bold : .regular))
+    }
+
+    static func charWidth(_ font: UIFont) -> CGFloat { ("0" as NSString).size(withAttributes: [.font: font]).width }
+}
+
+// MARK: - Chords above text
+
+/// A chord drawn above the text: the `chordIndex`th chord of document line `line`, above character `anchor` of the
+/// section's text (UTF-16), or `extraColumns` characters past it when it's past the end of its line
+struct ChordMark: Hashable {
+    let line: Int
+    let chordIndex: Int
+    let name: String
+    let anchor: Int
+    let extraColumns: Int
+
+    static func marks(_ content: EditorContent, _ section: EditorSection) -> [ChordMark] {
+        var marks: [ChordMark] = []
+        var lineStart = 0
+        for line in section.start..<section.end {
+            let editorLine = content.lines[line].line
+            let length = editorLine.text.utf16.count
+            for (index, chord) in (editorLine.chordLine?.chords ?? []).enumerated() {
+                let column = min(chord.offset, length)
+                marks.append(ChordMark(line: line, chordIndex: index, name: chord.name, anchor: lineStart + column, extraColumns: chord.offset - column))
+            }
+            lineStart += length + 1
+        }
+        return marks
+    }
+}
+
+/// A section of text with its chords drawn in the room above each line. Tapping in that room above a letter adds a
+/// chord there; tapping a chord opens its menu.
+struct ChordTextEditor: UIViewRepresentable {
+    let text: String
+    let selection: Range<Int>?
+    let marks: [ChordMark]
+    let showPlaceholder: Bool
+    let focus: FocusRequest
+    let onChange: (String, Range<Int>) -> Void
+    let onAddChord: (_ offset: Int, _ extraColumns: Int) -> Void
+    let onChangeChord: (ChordMark) -> Void
+    let onMoveChord: (ChordMark, Int) -> Void
+    let onDeleteChord: (ChordMark) -> Void
+    let onFocused: () -> Void
+
+    func makeUIView(context: Context) -> ChordTextUIView {
+        let view = ChordTextUIView()
+        view.delegate = context.coordinator
+        view.accessibilityHint = L.s("message_visual_editor_hint")
+        context.coordinator.restyle = { ($0 as? ChordTextUIView)?.restyle() }
+        return view
+    }
+
+    func updateUIView(_ view: ChordTextUIView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.onChange = onChange
+        coordinator.onFocus = onFocused
+        view.onAddChord = onAddChord
+        view.placeholder = showPlaceholder ? L.s("hint_visual_editor_line") : nil
+        coordinator.sync(view, text: text, selection: selection) { view.setStyledText($0) }
+        view.setMarks(marks) { mark in
+            UIMenu(title: mark.name, children: [
+                UIAction(title: L.s("action_change_chord"), image: UIImage(systemName: "pencil")) { _ in onChangeChord(mark) },
+                UIAction(title: L.s("action_move_chord_left"), image: UIImage(systemName: "arrow.left"), attributes: .keepsMenuPresented) { _ in onMoveChord(mark, -1) },
+                UIAction(title: L.s("action_move_chord_right"), image: UIImage(systemName: "arrow.right"), attributes: .keepsMenuPresented) { _ in onMoveChord(mark, 1) },
+                UIAction(title: L.s("generic_action_delete"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in onDeleteChord(mark) },
+            ])
+        }
+        coordinator.syncFocus(view, focus)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: ChordTextUIView, context: Context) -> CGSize? {
+        let width = proposal.width ?? 320
+        return CGSize(width: width, height: uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+    }
+
+    func makeCoordinator() -> EditorTextCoordinator { EditorTextCoordinator() }
+}
+
+/// The text view behind `ChordTextEditor`, on TextKit 1 so chords can be placed from the glyph layout
+final class ChordTextUIView: UITextView {
+    var onAddChord: ((Int, Int) -> Void)?
+    var placeholder: String? {
+        didSet {
+            placeholderLabel.text = placeholder
+            updatePlaceholder()
+        }
+    }
+    private let placeholderLabel = UILabel()
+    private let tapDelegate = ChordTapDelegate()
+    private var marks: [ChordMark] = []
+    private var buttons: [UIButton] = []
+    private(set) var monoFont = EditorFont.mono()
+    private var charWidth: CGFloat { EditorFont.charWidth(monoFont) }
+    private var lineHeight: CGFloat { (monoFont.pointSize * EditorFont.lineHeightMultiple).rounded() }
+
+    init() {
+        let storage = NSTextStorage()
+        let layout = NSLayoutManager()
+        storage.addLayoutManager(layout)
+        let container = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+        container.widthTracksTextView = true
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        super.init(frame: .zero, textContainer: container)
+        isScrollEnabled = false
+        backgroundColor = .clear
+        textContainerInset = .zero
+        autocapitalizationType = .sentences
+        smartQuotesType = .no
+        smartDashesType = .no
+        typingAttributes = baseAttributes(bold: false)
+        placeholderLabel.textColor = .placeholderText
+        placeholderLabel.isUserInteractionEnabled = false
+        placeholderLabel.isAccessibilityElement = false
+        addSubview(placeholderLabel)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+        tapDelegate.owner = self
+        tap.delegate = tapDelegate
+        addGestureRecognizer(tap)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    // MARK: text and style
+
+    private func baseAttributes(bold: Bool) -> [NSAttributedString.Key: Any] {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.minimumLineHeight = lineHeight
+        paragraph.maximumLineHeight = lineHeight
+        return [.font: bold ? EditorFont.mono(bold: true) : monoFont, .foregroundColor: UIColor.label, .paragraphStyle: paragraph]
+    }
+
+    func setStyledText(_ text: String) {
+        monoFont = EditorFont.mono()
+        attributedText = NSAttributedString(string: text, attributes: baseAttributes(bold: false))
+        restyle()
+    }
+
+    private static let heading = try! NSRegularExpression(pattern: #"^\s*\[[^\[\]]+\]\s*$"#, options: [.anchorsMatchLines])
+
+    /// Bold lines that are section headings such as `[Chorus]`, without moving any characters
+    func restyle() {
+        let full = NSRange(location: 0, length: textStorage.length)
+        textStorage.beginEditing()
+        textStorage.setAttributes(baseAttributes(bold: false), range: full)
+        for match in Self.heading.matches(in: textStorage.string, range: full) {
+            textStorage.addAttribute(.font, value: EditorFont.mono(bold: true), range: match.range)
+        }
+        textStorage.endEditing()
+        typingAttributes = baseAttributes(bold: false)
+        updatePlaceholder()
+        setNeedsLayout()
+    }
+
+    private func updatePlaceholder() {
+        placeholderLabel.isHidden = placeholder == nil || textStorage.length > 0
+    }
+
+    // MARK: chords
+
+    func setMarks(_ marks: [ChordMark], menu: (ChordMark) -> UIMenu) {
+        self.marks = marks
+        while buttons.count < marks.count {
+            var configuration = UIButton.Configuration.plain()
+            configuration.contentInsets = NSDirectionalEdgeInsets(top: 1, leading: 3, bottom: 1, trailing: 3)
+            let button = UIButton(configuration: configuration)
+            button.showsMenuAsPrimaryAction = true
+            addSubview(button)
+            buttons.append(button)
+        }
+        while buttons.count > marks.count { buttons.removeLast().removeFromSuperview() }
+        for (button, mark) in zip(buttons, marks) {
+            var title = AttributedString(mark.name)
+            title.uiKit.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: EditorFont.size - 1, weight: .bold))
+            button.configuration?.attributedTitle = title
+            button.tintColor = .tintColor
+            button.menu = menu(mark)
+            button.accessibilityLabel = mark.name
+        }
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        placeholderLabel.font = monoFont
+        placeholderLabel.sizeToFit()
+        placeholderLabel.frame.origin = CGPoint(x: textContainerInset.left, y: textContainerInset.top + lineHeight - placeholderLabel.frame.height)
+        layoutChords()
+    }
+
+    private struct Place { var lineTop: CGFloat; var baseline: CGFloat; var x: CGFloat }
+
+    private func layoutChords() {
+        guard !marks.isEmpty, marks.count == buttons.count else { return }
+        layoutManager.ensureLayout(for: textContainer)
+        let places = marks.indices.map { ($0, place(marks[$0])) }.sorted { ($0.1.lineTop, $0.1.x) < ($1.1.lineTop, $1.1.x) }
+        var lastRight: [CGFloat: CGFloat] = [:]
+        for (i, place) in places {
+            let button = buttons[i]
+            let size = button.intrinsicContentSize
+            var left = max(place.x, lastRight[place.lineTop] ?? 0)
+            left = min(left, max(bounds.width - textContainerInset.left - size.width, 0))
+            lastRight[place.lineTop] = left + size.width + 4
+            let top = max(place.baseline - monoFont.ascender - size.height, place.lineTop)
+            button.frame = CGRect(x: left + textContainerInset.left, y: top + textContainerInset.top, width: size.width, height: size.height)
+        }
+    }
+
+    private func place(_ mark: ChordMark) -> Place {
+        let length = textStorage.length
+        let anchor = min(max(mark.anchor, 0), length)
+        let extra = CGFloat(mark.extraColumns) * charWidth
+        if anchor < length {
+            let glyph = layoutManager.glyphIndexForCharacter(at: anchor)
+            let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            let location = layoutManager.location(forGlyphAt: glyph)
+            return Place(lineTop: line.minY, baseline: line.minY + location.y, x: line.minX + location.x + extra)
+        }
+        let extraLine = layoutManager.extraLineFragmentRect
+        if length == 0 || !extraLine.isEmpty {
+            // an empty last line
+            let line = extraLine.isEmpty ? CGRect(x: 0, y: 0, width: 0, height: lineHeight) : extraLine
+            return Place(lineTop: line.minY, baseline: line.maxY + monoFont.descender, x: line.minX + extra)
+        }
+        let glyph = layoutManager.glyphIndexForCharacter(at: length - 1)
+        let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        let glyphRect = layoutManager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: textContainer)
+        return Place(lineTop: line.minY, baseline: line.minY + layoutManager.location(forGlyphAt: glyph).y, x: glyphRect.maxX + extra)
+    }
+
+    /// Where a tap would put a chord: the offset of the character under it, and how many characters past the end of
+    /// its line it is. Nil if the tap isn't in the room above a line of text.
+    fileprivate func chordTarget(at point: CGPoint) -> (Int, Int)? {
+        let p = CGPoint(x: point.x - textContainerInset.left, y: point.y - textContainerInset.top)
+        let length = textStorage.length
+        let fontSize = monoFont.pointSize
+        layoutManager.ensureLayout(for: textContainer)
+        let extraLine = layoutManager.extraLineFragmentRect
+        if length == 0 || (!extraLine.isEmpty && p.y >= extraLine.minY) {
+            let line = extraLine.isEmpty ? CGRect(x: 0, y: 0, width: bounds.width, height: lineHeight) : extraLine
+            guard p.y >= line.minY, p.y <= line.maxY + monoFont.descender - fontSize * 0.9 else { return nil }
+            return (length, max(Int((p.x - line.minX) / charWidth), 0))
+        }
+        var fraction: CGFloat = 0
+        let glyph = layoutManager.glyphIndex(for: p, in: textContainer, fractionOfDistanceThroughGlyph: &fraction)
+        var lineGlyphs = NSRange()
+        let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: &lineGlyphs)
+        let baseline = line.minY + layoutManager.location(forGlyphAt: glyph).y
+        guard p.y >= line.minY, p.y <= baseline - fontSize * 0.9 else { return nil }
+
+        let characters = layoutManager.characterRange(forGlyphRange: lineGlyphs, actualGlyphRange: nil)
+        let string = textStorage.string as NSString
+        var lineEnd = characters.location + characters.length
+        if lineEnd > characters.location && string.character(at: lineEnd - 1) == 10 { lineEnd -= 1 }
+        let textRight: CGFloat
+        if lineEnd > characters.location {
+            let glyphs = layoutManager.glyphRange(forCharacterRange: NSRange(location: characters.location, length: lineEnd - characters.location), actualCharacterRange: nil)
+            textRight = layoutManager.boundingRect(forGlyphRange: glyphs, in: textContainer).maxX
+        } else {
+            textRight = line.minX
+        }
+        if p.x > textRight {
+            // past the end of the text: keep the column the tap was in
+            let extra = Int((p.x - textRight) / charWidth)
+            let endsLogicalLine = lineEnd >= string.length || string.character(at: lineEnd) == 10
+            return (lineEnd, endsLogicalLine ? extra : 0)
+        }
+        return (layoutManager.characterIndexForGlyph(at: glyph), 0)
+    }
+
+    @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
+        guard let target = chordTarget(at: recognizer.location(in: self)) else { return }
+        onAddChord?(target.0, target.1)
+    }
+
+    /// Whether a tap at `point` is above the letters (and not on a chord, which opens its menu instead)
+    fileprivate func isChordRoom(_ point: CGPoint) -> Bool {
+        if buttons.contains(where: { $0.frame.insetBy(dx: -8, dy: -8).contains(point) }) { return false }
+        return chordTarget(at: point) != nil
+    }
+}
+
+/// Lets a tap above the letters add a chord, and makes the text view's own taps (which move the cursor) wait for it
+private final class ChordTapDelegate: NSObject, UIGestureRecognizerDelegate {
+    weak var owner: ChordTextUIView?
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let owner else { return false }
+        return owner.isChordRoom(gestureRecognizer.location(in: owner))
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        other is UITapGestureRecognizer && other.view === owner
+    }
+}
+
+// MARK: - Shared text view plumbing
+
+/// Reports a text view's text and selection, and keeps it in step with the state without disturbing the text the
+/// keyboard is composing
+final class EditorTextCoordinator: NSObject, UITextViewDelegate {
+    var onChange: (String, Range<Int>) -> Void = { _, _ in }
+    var onFocus: () -> Void = {}
+    var restyle: ((UITextView) -> Void)?
+    private var isUpdating = false
+    private var handledFocusRequest = 0
+
+    func sync(_ view: UITextView, text: String, selection: Range<Int>?, setText: (String) -> Void) {
+        // the keyboard is composing: the view has the newest text
+        guard view.markedTextRange == nil else { return }
+        isUpdating = true
+        defer { isUpdating = false }
+        if view.text != text { setText(text) }
+        if let selection {
+            let length = (text as NSString).length
+            let start = min(selection.lowerBound, length)
+            let range = NSRange(location: start, length: min(selection.upperBound, length) - start)
+            if view.selectedRange != range { view.selectedRange = range }
+        }
+    }
+
+    func syncFocus(_ view: UITextView, _ focus: FocusRequest) {
+        if focus.resign {
+            if view.isFirstResponder { DispatchQueue.main.async { view.resignFirstResponder() } }
+            return
+        }
+        guard focus.request != handledFocusRequest else { return }
+        handledFocusRequest = focus.request
+        if focus.wanted && focus.request > 0 && !view.isFirstResponder {
+            DispatchQueue.main.async { view.becomeFirstResponder() }
+        }
+    }
+
+    func textViewDidChange(_ textView: UITextView) {
+        if textView.markedTextRange == nil { restyle?(textView) }
+        report(textView)
+    }
+
+    func textViewDidChangeSelection(_ textView: UITextView) { report(textView) }
+
+    func textViewDidBeginEditing(_ textView: UITextView) {
+        if !isUpdating { onFocus() }
+    }
+
+    private func report(_ textView: UITextView) {
+        guard !isUpdating else { return }
+        let range = textView.selectedRange
+        onChange(textView.text, range.location..<(range.location + range.length))
+    }
+}
+
+// MARK: - Tablature
+
+/// A staff of tablature as text to type in (`StaffField`): monospace lines that keep their alignment, scrolled
+/// sideways rather than wrapped
+struct StaffTextEditor: View {
+    let text: String
+    let selection: Range<Int>?
+    let focus: FocusRequest
+    let onChange: (String, Range<Int>) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            StaffTextView(text: text, selection: selection, focus: focus, onChange: onChange)
+                .padding(8)
+        }
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 6))
+        .padding(.vertical, 4)
+    }
+}
+
+private struct StaffTextView: UIViewRepresentable {
+    let text: String
+    let selection: Range<Int>?
+    let focus: FocusRequest
+    let onChange: (String, Range<Int>) -> Void
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.isScrollEnabled = false
+        view.backgroundColor = .clear
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.textContainer.lineBreakMode = .byClipping
+        view.autocapitalizationType = .none
+        view.autocorrectionType = .no
+        view.spellCheckingType = .no
+        view.smartQuotesType = .no
+        view.smartDashesType = .no
+        view.keyboardType = .asciiCapable
+        view.delegate = context.coordinator
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.onChange = onChange
+        view.font = EditorFont.mono()
+        context.coordinator.sync(view, text: text, selection: selection) { view.text = $0 }
+        context.coordinator.syncFocus(view, focus)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+        let font = EditorFont.mono()
+        let lines = text.components(separatedBy: "\n")
+        let widest = CGFloat(lines.map(\.utf16.count).max() ?? 0) * EditorFont.charWidth(font)
+        return CGSize(width: max(widest + EditorFont.charWidth(font) * 2, proposal.width.map { $0 - 16 } ?? 200, 200), height: CGFloat(lines.count) * font.lineHeight + 4)
+    }
+
+    func makeCoordinator() -> EditorTextCoordinator { EditorTextCoordinator() }
+}
+
+/// A staff of tablature shown as a grid (`TabStaffGrid`): tapping a cell puts the cursor there for the fret pad.
+/// Lines keep their alignment and scroll sideways rather than wrapping.
+struct TabStaffGrid: View {
+    let lines: [String]
+    let cursor: StaffCursor?
+    let onCellTapped: (_ line: Int, _ column: Int) -> Void
+    let onEditAsText: () -> Void
+    let onDelete: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let font = EditorFont.mono()
+        let charWidth = EditorFont.charWidth(font)
+        let lineHeight = ceil(font.lineHeight)
+        HStack(alignment: .top, spacing: 0) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(lines.indices, id: \.self) { i in
+                            Text(verbatim: lines[i].isEmpty ? " " : lines[i])
+                                .font(.system(size: font.pointSize, design: .monospaced))
+                                .fixedSize()
+                                .frame(height: lineHeight, alignment: .leading)
+                        }
+                    }
+                    .background(alignment: .topLeading) {
+                        if let cursor, lines.indices.contains(cursor.line) {
+                            let text = lines[cursor.line]
+                            // a two-digit fret is one note: highlight both digits
+                            let wide = text.isDigit(at: cursor.column) && text.isDigit(at: cursor.column + 1)
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(Color.accentColor.opacity(0.3))
+                                .frame(width: charWidth * (wide ? 2 : 1), height: lineHeight)
+                                .padding(.leading, CGFloat(cursor.column) * charWidth)
+                                .padding(.top, CGFloat(cursor.line) * lineHeight)
+                                .id("staff-cursor")
+                        }
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { location in
+                        onCellTapped(Int(location.y / lineHeight), Int(location.x / charWidth))
+                    }
+                    .padding(8)
+                }
+                .onChange(of: cursor) {
+                    guard cursor != nil else { return }
+                    withAnimation { proxy.scrollTo("staff-cursor", anchor: .center) }
+                }
+            }
+            Menu {
+                Button(L.s("action_edit_as_text"), systemImage: "character.cursor.ibeam", action: onEditAsText)
+                Button(L.s("action_delete_tablature"), systemImage: "trash", role: .destructive, action: onDelete)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .imageScale(.large)
+                    .padding(10)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(L.s("generic_action_more"))
+        }
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 6))
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(lines.joined(separator: "\n"))
+        .accessibilityAction(named: L.s("action_edit_as_text"), onEditAsText)
+        .accessibilityAction(named: L.s("action_delete_tablature"), onDelete)
+        .accessibilityAction { onCellTapped(0, 0) }
+    }
+}
+
+private extension String {
+    func isDigit(at index: Int) -> Bool {
+        let units = Array(utf16)
+        guard units.indices.contains(index) else { return false }
+        return (48...57).contains(units[index])
+    }
+}
+
+// MARK: - Bars under the editor
+
+/// Keys for writing tablature, shown instead of the keyboard while a staff has the cursor (`FretPad.kt`): frets,
+/// techniques, moving the cursor, and adding or removing columns
+struct FretPadView: View {
+    let onKey: (FretPadKey) -> Void
+    let onDone: () -> Void
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text(L.s("message_fret_pad_hint"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                Spacer()
+                Button(L.s("generic_action_done"), action: onDone).bold()
+            }
+            .padding(.horizontal, 8)
+            keyRow {
+                ForEach(Array(1...9) + [0], id: \.self) { digit in
+                    PadKey(label: "\(digit)") { onKey(.digit(digit)) }
+                }
+            }
+            keyRow {
+                ForEach(Array(TabStaff.symbols), id: \.self) { symbol in
+                    PadKey(label: String(symbol)) { onKey(.symbol(symbol)) }
+                }
+                PadKey(label: "|", description: L.s("action_add_bar_line")) { onKey(.bar) }
+            }
+            keyRow {
+                PadKey(systemImage: "arrow.left", description: L.s("action_previous_column")) { onKey(.left) }
+                PadKey(systemImage: "arrow.up", description: L.s("action_string_above")) { onKey(.up) }
+                PadKey(systemImage: "arrow.down", description: L.s("action_string_below")) { onKey(.down) }
+                PadKey(systemImage: "arrow.right", description: L.s("action_next_column")) { onKey(.right) }
+                PadKey(systemImage: "plus", description: L.s("action_insert_column")) { onKey(.insertColumn) }
+                PadKey(systemImage: "minus", description: L.s("action_delete_column")) { onKey(.deleteColumn) }
+                PadKey(systemImage: "delete.left", description: L.s("action_clear_note")) { onKey(.clear) }
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 8)
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func keyRow<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 5) { content() }
+    }
+}
+
+private struct PadKey: View {
+    var label: String? = nil
+    var systemImage: String? = nil
+    var description: String? = nil
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Group {
+                if let systemImage {
+                    Image(systemName: systemImage).font(.body.weight(.medium))
+                } else {
+                    Text(verbatim: label ?? "").font(.title3.monospaced())
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(PadKeyStyle())
+        .sensoryFeedback(.selection, trigger: taps)
+        .accessibilityLabel(description ?? label ?? "")
+    }
+}
+
+private struct PadKeyStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.primary)
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(configuration.isPressed ? Color(.systemGray3) : Color(.secondarySystemGroupedBackground))
+                    .shadow(color: .black.opacity(0.15), radius: 0, x: 0, y: 1)
+            )
+    }
+}
+
+/// The bar under the editor (`EditorChordBar`): a section heading, the chords already in the tab, a new chord, or a
+/// staff of tablature, each added at the cursor
+struct EditorChordBar: View {
+    let usedChords: [String]
+    let onInsertChord: (String) -> Void
+    let onNewChord: () -> Void
+    let onInsertSection: (String) -> Void
+    let onInsertTablature: () -> Void
+
+    static let sectionKeys = ["section_intro", "section_verse", "section_pre_chorus", "section_chorus", "section_bridge", "section_solo", "section_outro"]
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach(Self.sectionKeys, id: \.self) { key in
+                        Button(L.s(key)) { onInsertSection(L.s(key)) }
+                    }
+                } label: {
+                    Label(L.s("action_add_section"), systemImage: "plus")
+                }
+                ForEach(usedChords, id: \.self) { chord in
+                    Button { onInsertChord(chord) } label: {
+                        Text(verbatim: chord).bold().foregroundStyle(.tint)
+                    }
+                    .accessibilityLabel(L.s("action_insert_chord") + " " + chord)
+                }
+                Button(action: onNewChord) { Label(L.s("label_create_tab_chord"), systemImage: "plus") }
+                Button(action: onInsertTablature) { Label(L.s("action_add_tablature"), systemImage: "plus") }
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+        }
+        .background(.bar)
+    }
+}
+
+#Preview("Visual editor") {
+    let viewModel = FakeCreateTabViewModel(songId: "song-amazing-grace", tabId: "sample-amazing-grace")
+    return DocumentEditorView(state: viewModel.state, actions: viewModel)
+}
+
+#Preview("Fret pad") {
+    FretPadView(onKey: { _ in }, onDone: {})
+}

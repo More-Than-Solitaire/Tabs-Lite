@@ -274,7 +274,10 @@ public struct CreateSongUiState: Hashable, Sendable {
 }
 
 /// `ui.create.CreateTabUiState`. The editor text and selection are plain values here (the Android screen
-/// keeps them in Compose `TextFieldValue` state, which session (c) is replacing with these).
+/// keeps them in Compose `TextFieldValue` state, which session (c) is replacing with these), and so is the
+/// visual editor state the Android ViewModel keeps in Compose state (`editor`, `editorSelection`,
+/// `editorFocusRequest`, `fretPadOpen`, `staffAsText`). `editorComposition` has no counterpart: UIKit keeps
+/// the text the keyboard is composing in the text view itself.
 public struct CreateTabUiState: Hashable, Sendable {
     public var mode: CreateTabMode = .newTab
     public var songName = ""
@@ -283,7 +286,7 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var tuning: TabTuning? = nil
     public var capo = 0
     public var askForTuning = false
-    public var editorMode: EditorMode = .markup
+    public var editorMode: EditorMode = .visual
     public var preview: [TabContentBlock] = []
     public var fontStyle: FontStyle = .modern
     public var submissionStatus: LoadingState = .notStarted
@@ -297,6 +300,15 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var selectionEnd = 0
     public var versionDescription = ""
     public var summary = ""
+    // the visual editor (DocumentEditorState on Android)
+    public var editor = EditorContent.fromMarkup("")
+    public var editorSelection: DocSelection? = nil
+    /// Goes up each time the editor moves the cursor itself, so the screen moves the focus there
+    public var editorFocusRequest = 0
+    /// The fret pad is open in place of the keyboard, writing in the staff with the cursor
+    public var fretPadOpen = false
+    /// The staff with the cursor is shown as text to type in, rather than as a grid for the fret pad
+    public var staffAsText = false
     public init() {}
     public var canSubmit: Bool { problems.isEmpty }
 }
