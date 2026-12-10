@@ -1,13 +1,16 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 // The code the Android app and the iOS app share: data models, the data layer and ViewModels.
 // :app is the Android shell around it (Compose UI, activities, Android implementations of the
-// platform interfaces, resources).
+// platform interfaces, resources). The iOS app (ios/) uses it as the Shared XCFramework, built on
+// macOS (iOS targets can't be compiled on other hosts; Gradle skips them there).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.skie)
 }
 
 ksp {
@@ -40,6 +43,19 @@ kotlin {
         }
     }
 
+    // Apple Silicon devices and simulators. There's no iosX64 (Intel simulators): androidx.lifecycle
+    // 2.11, which the ViewModels use, no longer publishes it.
+    val xcFramework = XCFramework("Shared")
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+            // so the StateFlow and coroutine types the ViewModels expose are visible to Swift
+            export(libs.org.jetbrains.kotlinx.coroutines.core)
+            xcFramework.add(this)
+        }
+    }
+
     compilerOptions {
         // expect/actual classes (AppLog, the TAG helper) are still marked beta
         freeCompilerArgs.add("-Xexpect-actual-classes")
@@ -66,6 +82,10 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
         }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
+            implementation(libs.androidx.sqlite.bundled)
+        }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
         }
@@ -75,6 +95,8 @@ kotlin {
 dependencies {
     // Room generates the database for each target
     add("kspAndroid", libs.room.compiler)
+    add("kspIosArm64", libs.room.compiler)
+    add("kspIosSimulatorArm64", libs.room.compiler)
 }
 
 // PR CI runs `testDebugUnitTest` across the build; the multiplatform Android library has a single

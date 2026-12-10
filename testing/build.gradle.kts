@@ -19,6 +19,9 @@ kotlin {
         }
     }
 
+    iosArm64()
+    iosSimulatorArm64()
+
     compilerOptions {
         optIn.add("kotlin.concurrent.atomics.ExperimentalAtomicApi")
     }
