@@ -106,13 +106,17 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
 
     //#region AccountFunctions
 
-    override suspend fun linkPlayPurchase(purchaseToken: String, productId: String) {
+    override suspend fun linkPlayPurchase(purchaseToken: String, productId: String) = link(purchaseToken, "google_play")
+
+    override suspend fun linkAppStorePurchase(signedTransaction: String) = link(signedTransaction, "app_store")
+
+    private fun link(purchaseToken: String, source: String) {
         val uid = signedIn.value?.uid ?: throw AccountFunctions.FunctionException("UNAUTHENTICATED", "Sign in first")
         val owner = purchaseOwners.getOrPut(purchaseToken) { uid }
         if (owner != uid) {
             throw AccountFunctions.FunctionException(AccountFunctions.FunctionException.ALREADY_EXISTS, "This purchase belongs to another account")
         }
-        grantPro(uid, source = "google_play")
+        grantPro(uid, source = source)
     }
 
     override suspend fun deleteAccount() {

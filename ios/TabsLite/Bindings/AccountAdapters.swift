@@ -41,7 +41,7 @@ extension SharedStubs.AccountUiState {
         isPlus = state.isPlus
         plusExpiresAt = state.plusExpiresAt.map { Date(timeIntervalSince1970: Double($0.toEpochMilliseconds()) / 1000) }
         plusHasNoEndDate = state.plusHasNoEndDate
-        hasStoreSubscription = state.hasPlaySubscription
+        hasStoreSubscription = state.hasAppStoreSubscription
         plusPrice = state.plusPrice
         purchaseFailed = state.purchaseFailed
         hasUnlinkedPurchase = state.hasUnlinkedPurchase

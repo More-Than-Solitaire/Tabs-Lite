@@ -46,10 +46,10 @@ class FakePlayStore : ProPurchases {
     }
 
     /**
-     * This device's store account already bought Pro, as [purchaseToken]
+     * This device's store account already bought Pro, as [purchaseToken], from [store]
      */
-    fun alreadyBought(purchaseToken: String) {
-        _purchase.value = ProPurchases.Purchase(purchaseToken)
+    fun alreadyBought(purchaseToken: String, store: ProPurchases.Store = ProPurchases.Store.GooglePlay) {
+        _purchase.value = ProPurchases.Purchase(purchaseToken, store)
     }
 
     override fun start() {}
