@@ -1,9 +1,6 @@
 package com.gbros.tabslite.audio
 
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
 import kotlin.math.PI
 import kotlin.math.exp
@@ -14,9 +11,7 @@ import kotlin.math.sin
  * Plays a short plucked-string tone at an exact frequency, so the user can tune by ear. The tone
  * is built from decaying harmonics (rather than a Karplus-Strong delay line) so its pitch is exact.
  */
-class ReferenceTonePlayer(private val sampleRate: Int = 44100) {
-    private var track: AudioTrack? = null
-
+class ReferenceTonePlayer(private val output: AudioOutput, private val sampleRate: Int = 44100) {
     /**
      * Play a tone, stopping any tone that's already playing
      */
@@ -24,41 +19,13 @@ class ReferenceTonePlayer(private val sampleRate: Int = 44100) {
         stop()
         try {
             val samples = synthesize(hz, durationMs)
-            val newTrack = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                        .setSampleRate(sampleRate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build()
-                )
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .setBufferSizeInBytes(samples.size * Float.SIZE_BYTES)
-                .build()
-            newTrack.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
-            newTrack.play()
-            track = newTrack
+            output.play(samples, sampleRate)
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't play reference tone: ${ex.message}", ex)
+            AppLog.w(TAG, "Couldn't play reference tone: ${ex.message}", ex)
         }
     }
 
-    fun stop() {
-        track?.let {
-            try {
-                it.stop()
-            } catch (_: IllegalStateException) {
-            }
-            it.release()
-        }
-        track = null
-    }
+    fun stop() = output.stop()
 
     private fun synthesize(hz: Double, durationMs: Int): FloatArray {
         val count = sampleRate * durationMs / 1000
@@ -87,5 +54,29 @@ class ReferenceTonePlayer(private val sampleRate: Int = 44100) {
         const val DURATION_MS = 2500
         const val GAIN = 0.45
         val HARMONIC_AMPLITUDES = doubleArrayOf(1.0, 0.6, 0.4, 0.25, 0.18, 0.12, 0.08, 0.05)
+    }
+}
+
+/**
+ * The device's speaker, for [ReferenceTonePlayer]
+ */
+interface AudioOutput {
+    /**
+     * Play mono [samples] (-1 to 1) at [sampleRate] once, stopping anything this output is playing
+     */
+    fun play(samples: FloatArray, sampleRate: Int)
+
+    /**
+     * Stop playing, if anything is
+     */
+    fun stop()
+
+    /**
+     * Plays nothing, for tests
+     */
+    object None : AudioOutput {
+        override fun play(samples: FloatArray, sampleRate: Int) = Unit
+
+        override fun stop() = Unit
     }
 }

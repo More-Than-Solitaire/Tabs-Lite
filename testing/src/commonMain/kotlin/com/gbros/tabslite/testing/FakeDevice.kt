@@ -7,7 +7,7 @@ import com.gbros.tabslite.utilities.DocumentFiles
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import java.io.IOException
+import kotlinx.io.IOException
 
 /**
  * The files on the device that the user can pick to import from or export to, by name

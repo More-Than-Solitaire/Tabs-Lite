@@ -10,7 +10,7 @@ internal const val CHORD_GAP_PX = 16
  * @param letterLeft the x position of the letter the chord belongs to
  * @param width the measured width of the chord name
  */
-internal data class ChordSlot(val line: Int, val letterLeft: Int, val width: Int)
+data class ChordSlot(val line: Int, val letterLeft: Int, val width: Int)
 
 /**
  * Picks the x position of each chord (in text order) so that chords on the same line don't overlap
@@ -25,7 +25,7 @@ internal data class ChordSlot(val line: Int, val letterLeft: Int, val width: Int
  * @param maxWidth the width chords must stay within, or null for no limit (for blocks that scroll
  * horizontally)
  */
-internal fun placeChords(slots: List<ChordSlot>, maxWidth: Int?, gap: Int = CHORD_GAP_PX): IntArray {
+fun placeChords(slots: List<ChordSlot>, maxWidth: Int?, gap: Int = CHORD_GAP_PX): IntArray {
     val xs = IntArray(slots.size)
     var lineStart = 0
     while (lineStart < slots.size) {

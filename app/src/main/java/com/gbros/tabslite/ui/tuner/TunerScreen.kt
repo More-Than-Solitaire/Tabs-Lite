@@ -127,7 +127,7 @@ fun NavGraphBuilder.tunerScreen(
     composable<TunerRoute> {
         val context = LocalContext.current
         val app = context.appContainer
-        val viewModel = viewModel { TunerViewModel(app.settings, app.account, app.newAudioInput()) }
+        val viewModel = viewModel { TunerViewModel(app.settings, app.account, app.newAudioInput(), app.newAudioOutput()) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         var permission by rememberSaveable { mutableStateOf(if (context.hasMicrophonePermission()) MicrophonePermission.Granted else MicrophonePermission.NotRequested) }

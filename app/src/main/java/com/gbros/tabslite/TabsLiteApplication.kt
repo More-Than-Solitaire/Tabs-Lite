@@ -14,7 +14,7 @@ class TabsLiteApplication: Application() {
     /**
      * The app's long-lived objects and background work
      */
-    val container by lazy { AppContainer(this) }
+    val container by lazy { AndroidAppContainer(this) }
 
     override fun onCreate() {
         super.onCreate()
