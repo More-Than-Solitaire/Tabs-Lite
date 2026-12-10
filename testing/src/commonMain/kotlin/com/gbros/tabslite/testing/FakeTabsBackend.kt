@@ -1,5 +1,10 @@
 package com.gbros.tabslite.testing
 
+import kotlin.time.Clock
+import kotlin.concurrent.Volatile
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
@@ -269,7 +274,7 @@ class FakeTabsBackend : TabsBackend {
         tab.artist_name = song.artist_name
         tab.song_genre = song.song_genre
         tab.song_name = song.song_name
-        tab.date = System.currentTimeMillis()
+        tab.date = Clock.System.now().toEpochMilliseconds()
         tab.id = "fake-tab-${nextId++}"
         val created = tab.toTab()
         tabs[created.tabId] = created
@@ -348,6 +353,8 @@ class FakeTabsBackend : TabsBackend {
     /**
      * Answer a request, unless the network is set to fail
      */
+    private val lock = Mutex()
+
     private suspend fun <T> respond(answer: () -> T): T {
         when (failure) {
             null -> {}
@@ -357,7 +364,7 @@ class FakeTabsBackend : TabsBackend {
             Failure.UnavailableForLegalReasons -> throw TabsBackend.UnavailableForLegalReasonsException("Fake server: 451")
             Failure.Unexpected -> throw IllegalStateException("Fake server: unexpected error")
         }
-        return synchronized(this) { answer() }
+        return lock.withLock { answer() }
     }
 
     private fun Tab.toSearchResult() = SearchRequestType.SearchResultTab(

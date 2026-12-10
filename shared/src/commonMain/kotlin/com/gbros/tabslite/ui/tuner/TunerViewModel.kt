@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.PitchDetector
 import com.gbros.tabslite.audio.PitchTracker
+import com.gbros.tabslite.audio.AudioOutput
 import com.gbros.tabslite.audio.ReferenceTonePlayer
 import com.gbros.tabslite.audio.TunerReading
 import com.gbros.tabslite.data.AccountRepository
@@ -81,6 +82,7 @@ class TunerViewModel(
     private val settings: SettingsRepository,
     account: AccountRepository,
     private val audioInput: AudioInput,
+    audioOutput: AudioOutput,
 ) : ViewModel() {
 
     /**
@@ -142,7 +144,7 @@ class TunerViewModel(
     //#region private state
 
     private val tracker = PitchTracker()
-    private val tonePlayer = ReferenceTonePlayer()
+    private val tonePlayer = ReferenceTonePlayer(audioOutput)
     private val trailBuffer = ArrayDeque<Float?>()
     private var listenJob: Job? = null
     private var listeningWindowSize = 0
