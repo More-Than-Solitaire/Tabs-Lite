@@ -1,6 +1,5 @@
 package com.gbros.tabslite.scenarios
 
-import com.chrynan.chords.model.StringNumber
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.testing.FakeTabsBackend
@@ -64,7 +63,7 @@ class ChordInstrumentTest {
         assertEquals(Instrument.SevenStringGuitar, chords.instrument)
         assertEquals(sevenString, chords.tuning)
         assertEquals(listOf("B E A D G B E"), chords.pinnedVariations.map { it.tuning })
-        assertEquals(listOf(StringNumber(7)), chords.pinnedVariations.single().mutedChordMarkers.map { it.string })
+        assertEquals(listOf(7), chords.pinnedVariations.single().mutedChordMarkers.map { it.string })
     }
 
     @Test

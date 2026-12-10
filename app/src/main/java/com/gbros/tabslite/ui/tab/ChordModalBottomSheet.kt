@@ -26,15 +26,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.chrynan.chords.model.ChordMarker
-import com.chrynan.chords.model.Finger
-import com.chrynan.chords.model.FretNumber
-import com.chrynan.chords.model.StringNumber
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.chord.ChordMarker
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
+import com.gbros.tabslite.data.chord.Finger
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.tab.TabContentBlock
@@ -155,33 +153,16 @@ private fun ChordModalBottomSheetPreview (showModal: Boolean) {
         val chords = listOf(
         ChordVariation("varid1234", "Am",
             arrayListOf(
-                ChordMarker.Note(FretNumber(1), Finger.INDEX, StringNumber(4)),
-                ChordMarker.Note(FretNumber(2), Finger.MIDDLE, StringNumber(3)),
-                ChordMarker.Note(FretNumber(2), Finger.RING, StringNumber(2))
+                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
+                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
+                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
             ),
             arrayListOf(
-                ChordMarker.Open(StringNumber(1)),
-                ChordMarker.Open(StringNumber(5))
+                ChordMarker.Open(1),
+                ChordMarker.Open(5)
             ),
             arrayListOf(
-                ChordMarker.Muted(StringNumber(6))
-            ),
-            arrayListOf(),
-            Instrument.Guitar,
-            "E A D G B E"
-        ),
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(FretNumber(1), Finger.INDEX, StringNumber(4)),
-                ChordMarker.Note(FretNumber(2), Finger.MIDDLE, StringNumber(3)),
-                ChordMarker.Note(FretNumber(2), Finger.RING, StringNumber(2))
-            ),
-            arrayListOf(
-                ChordMarker.Open(StringNumber(1)),
-                ChordMarker.Open(StringNumber(5))
-            ),
-            arrayListOf(
-                ChordMarker.Muted(StringNumber(6))
+                ChordMarker.Muted(6)
             ),
             arrayListOf(),
             Instrument.Guitar,
@@ -189,16 +170,33 @@ private fun ChordModalBottomSheetPreview (showModal: Boolean) {
         ),
         ChordVariation("varid1234", "Am",
             arrayListOf(
-                ChordMarker.Note(FretNumber(1), Finger.INDEX, StringNumber(4)),
-                ChordMarker.Note(FretNumber(2), Finger.MIDDLE, StringNumber(3)),
-                ChordMarker.Note(FretNumber(2), Finger.RING, StringNumber(2))
+                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
+                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
+                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
             ),
             arrayListOf(
-                ChordMarker.Open(StringNumber(1)),
-                ChordMarker.Open(StringNumber(5))
+                ChordMarker.Open(1),
+                ChordMarker.Open(5)
             ),
             arrayListOf(
-                ChordMarker.Muted(StringNumber(6))
+                ChordMarker.Muted(6)
+            ),
+            arrayListOf(),
+            Instrument.Guitar,
+            "E A D G B E"
+        ),
+        ChordVariation("varid1234", "Am",
+            arrayListOf(
+                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
+                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
+                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
+            ),
+            arrayListOf(
+                ChordMarker.Open(1),
+                ChordMarker.Open(5)
+            ),
+            arrayListOf(
+                ChordMarker.Muted(6)
             ),
             arrayListOf(),
             Instrument.Guitar,
