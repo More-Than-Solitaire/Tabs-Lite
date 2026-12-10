@@ -22,6 +22,10 @@ packages:
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     from: "12.0.0"
+  # Google's sign-in sheet (ios/TabsLite/Platform/AuthBridges.swift)
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    from: "8.0.0"
 
 targets:
   # The Swift stand-in for the Kotlin `:shared` module: UI state types, ViewModel protocols and fakes with
@@ -49,6 +53,10 @@ targets:
         product: FirebaseFirestore
       - package: Firebase
         product: FirebaseFunctions
+      - package: Firebase
+        product: FirebaseAuth
+      - package: GoogleSignIn
+        product: GoogleSignIn
     # The shared Kotlin code (:shared) as the static Shared.framework, built by Gradle for this build's
     # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 21.
     preBuildScripts:
@@ -96,11 +104,17 @@ targets:
           - CFBundleURLName: com.gbros.tabslite
             CFBundleURLSchemes:
               - tabslite
+          # Google sign-in's redirect back to the app: REVERSED_CLIENT_ID from GoogleService-Info.plist
+          - CFBundleURLName: com.gbros.tabslite.google-sign-in
+            CFBundleURLSchemes:
+              - $(TABSLITE_GOOGLE_REVERSED_CLIENT_ID)
     entitlements:
       path: TabsLite/TabsLite.entitlements
       properties:
         com.apple.developer.associated-domains:
           - applinks:tabslite.com
+          # Firebase email sign-in links (AccountRepository.EMAIL_LINK_CONTINUE_URL)
+          - applinks:tabslite.firebaseapp.com
         com.apple.developer.applesignin:
           - Default
     settings:
@@ -123,6 +137,8 @@ targets:
         TABSLITE_FIREBASE_API_KEY: AIzaSyCw6H08KQQ-kYaydQlVNR9SzOgDOMXWHkA
         TABSLITE_FIREBASE_SENDER_ID: "442430777802"
         TABSLITE_FIREBASE_EMULATOR_HOST: ""
+        # set with the iOS OAuth client's REVERSED_CLIENT_ID (ios/RELEASING.md); a placeholder scheme until then
+        TABSLITE_GOOGLE_REVERSED_CLIENT_ID: com.gbros.tabslite.google-sign-in-not-configured
 
   TabsLiteTests:
     type: bundle.unit-test

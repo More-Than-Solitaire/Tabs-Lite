@@ -149,6 +149,13 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         account.signInWithGoogle(host)
     }
 
+    /**
+     * Sign in with the ID token and raw nonce from Sign in with Apple (iOS)
+     */
+    fun signInWithApple(idToken: String, rawNonce: String) = runBusy {
+        account.signInWithApple(idToken, rawNonce)
+    }
+
     fun sendEmailLink(email: String) = runBusy {
         val error = account.sendEmailSignInLink(email)
         if (error == null) progress.update { it.copy(emailLinkSentTo = email.trim()) }

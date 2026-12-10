@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.kotlincrypto.hash.sha2.SHA256
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -263,6 +264,25 @@ class AccountRepository(
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Google sign-in failed", ex, "account.sign_in.google")
             UsageMetrics.signInFinished("google", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
+            ex.message ?: ex.toString()
+        }
+    }
+
+    /**
+     * Sign in with Apple (iOS): the ID token and the raw nonce from `SignInWithAppleButton`
+     *
+     * @return null on success, otherwise an error message
+     */
+    suspend fun signInWithApple(idToken: String, rawNonce: String): String? {
+        return try {
+            auth.signInWithAppleIdToken(idToken, rawNonce)
+            UsageMetrics.signInFinished("apple", UsageMetrics.Outcome.SUCCESS)
+            null
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            ErrorReports.unexpected(TAG, "Apple sign-in failed", ex, "account.sign_in.apple")
+            UsageMetrics.signInFinished("apple", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
             ex.message ?: ex.toString()
         }
     }

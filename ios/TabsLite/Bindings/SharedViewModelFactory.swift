@@ -15,20 +15,18 @@ final class SharedApp {
 
     private init() {
         _ = FirebaseSetup.isConfigured
-        let auth: any Shared.AccountAuth = SignedOutAccountAuth.shared
-        let backend = BridgedTabsBackend(
-            firestore: FirebaseFirestoreBridge(),
-            functions: FirebaseFunctionsBridge(),
-            signedInUid: { auth.currentUser.value?.uid }
-        )
+        let firestore = FirebaseFirestoreBridge()
+        let functions = FirebaseFunctionsBridge()
+        let auth = BridgedAccountAuth(bridge: FirebaseAuthBridge())
+        let backend = BridgedTabsBackend(firestore: firestore, functions: functions, signedInUid: { auth.currentUser.value?.uid })
         container = IosAppContainerKt.createIosAppContainer(
             backend: backend,
             auth: auth,
-            googleSignIn: NoGoogleSignIn.shared,
-            entitlements: NoEntitlements.shared,
-            accountFunctions: NoAccountFunctions.shared,
+            googleSignIn: BridgedGoogleSignIn(bridge: GoogleSignInService.shared),
+            entitlements: BridgedEntitlementSource(firestore: firestore),
+            accountFunctions: BridgedAccountFunctions(functions: functions),
             purchases: { _ in NoProPurchases.shared },
-            remotePlaylists: NoRemotePlaylists.shared,
+            remotePlaylists: BridgedRemotePlaylistStore(firestore: firestore),
             documents: NoDocumentFiles.shared,
             tabPdfWriter: NoTabPdfWriter.shared,
             feedback: NoFeedback.shared,
@@ -84,9 +82,10 @@ final class SharedViewModelFactory: ViewModelFactory {
     func tab(tabId: String) -> any TabViewModeling { TabAdapter(kotlin.tab(tabId: tabId)) }
     func playlistEntry(entryId: Int) -> any TabViewModeling { TabAdapter(kotlin.playlistEntry(entryId: Int32(entryId))) }
     func playlist(playlistId: Int) -> any PlaylistViewModeling { PlaylistAdapter(kotlin.playlist(playlistId: Int32(playlistId))) }
+    func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { SharedPlaylistAdapter(kotlin.sharedPlaylist(shareId: shareId)) }
+    func account() -> any AccountViewModeling { AccountAdapter(kotlin.account()) }
 
     // Fake until bound (INTEGRATION.md, "Status")
-    func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { fallback.sharedPlaylist(shareId: shareId) }
     func createTabStart() -> any CreateTabStartViewModeling { fallback.createTabStart() }
     func createSong(songName: String) -> any CreateSongViewModeling { fallback.createSong(songName: songName) }
     func createTab(songId: String, tabId: String?, editTabId: String?, importFile: URL?) -> any CreateTabViewModeling {
@@ -95,5 +94,4 @@ final class SharedViewModelFactory: ViewModelFactory {
     func tuner() -> any TunerViewModeling { fallback.tuner() }
     func tuningPicker(instrument: SharedStubs.TunerInstrument?) -> any TuningPickerViewModeling { fallback.tuningPicker(instrument: instrument) }
     func advancedSettings() -> any AdvancedSettingsViewModeling { fallback.advancedSettings() }
-    func account() -> any AccountViewModeling { fallback.account() }
 }
