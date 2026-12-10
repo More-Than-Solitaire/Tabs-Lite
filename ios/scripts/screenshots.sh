@@ -32,6 +32,7 @@ for APPEARANCE in light dark; do
   WAIT=12 shoot live-03-song-versions -route tabslite://song/7567-19556
   WAIT=12 shoot live-04-tab -route tabslite://tab/7567-1052518
   WAIT=8 shoot live-05-playlists -tab playlists
+  WAIT=8 shoot live-06-account -route tabslite://account
   # sample data
   shoot 01-favorites -fakes -tab favorites
   shoot 02-popular -fakes -tab popular
