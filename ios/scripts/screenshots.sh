@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install the app on a booted simulator and screenshot the main screens in light and dark mode: first the
-# screens bound to the shared Kotlin code on the real backends (Ultimate Guitar and Firestore), then every
+# screens bound to the shared Kotlin code on the real backends (Ultimate Guitar, and Firestore on the local
+# emulator with ios/scripts/seed-emulator.mjs), then every
 # screen on the fake ViewModels and sample data (-fakes).
 #   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder>
 set -euo pipefail
@@ -29,8 +30,8 @@ for APPEARANCE in light dark; do
   # real data: give the network time to answer
   WAIT=12 shoot live-01-popular -tab popular
   WAIT=12 shoot live-02-search -route tabslite://search/wonderwall
-  WAIT=12 shoot live-03-song-versions -route tabslite://song/7567-19556
-  WAIT=12 shoot live-04-tab -route tabslite://tab/7567-1052518
+  WAIT=12 shoot live-03-song-versions -route tabslite://song/emulator-song-amazing-grace
+  WAIT=12 shoot live-04-tab -route tabslite://tab/emulator-amazing-grace
   WAIT=8 shoot live-05-playlists -tab playlists
   WAIT=8 shoot live-06-account -route tabslite://account
   # sample data
