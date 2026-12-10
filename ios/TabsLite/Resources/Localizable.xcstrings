@@ -5484,7 +5484,7 @@
       }
     },
     "tuner_group_guitars": {
-      "comment": "Heading above the guitars (6, 7 and 12-string) in the tuner's list of instruments",
+      "comment": "Heading above the guitars (6, 7 and 12-string, and baritone) in the tuner's list of instruments",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5527,6 +5527,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Banjo"
+          }
+        }
+      }
+    },
+    "tuner_instrument_baritone_guitar": {
+      "comment": "Tuner instrument: a 6-string baritone guitar, which has a longer neck and is tuned lower than a regular guitar",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baritone guitar"
           }
         }
       }
@@ -5887,6 +5899,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tuner"
+          }
+        }
+      }
+    },
+    "tuner_tuning_a_standard": {
+      "comment": "Name of a baritone guitar tuning: standard with every string seven semitones lower (A D G C E A). Uses English note names, like the notes shown next to it; use your language's note name if it's written differently.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Standard"
           }
         }
       }

@@ -9,6 +9,7 @@ enum class TunerInstrument(val isPlus: Boolean) {
     Guitar(isPlus = false),
     Guitar12(isPlus = false),
     Guitar7(isPlus = true),
+    BaritoneGuitar(isPlus = true),
     Bass(isPlus = false),
     Bass5(isPlus = false),
     Ukulele(isPlus = false),

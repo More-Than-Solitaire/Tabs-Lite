@@ -25,6 +25,7 @@ val TunerInstrument.nameRes: Int
         TunerInstrument.Guitar -> R.string.tuner_instrument_guitar
         TunerInstrument.Guitar12 -> R.string.tuner_instrument_guitar_12
         TunerInstrument.Guitar7 -> R.string.tuner_instrument_guitar_7
+        TunerInstrument.BaritoneGuitar -> R.string.tuner_instrument_baritone_guitar
         TunerInstrument.Bass -> R.string.tuner_instrument_bass
         TunerInstrument.Bass5 -> R.string.tuner_instrument_bass_5
         TunerInstrument.Ukulele -> R.string.tuner_instrument_ukulele
@@ -40,6 +41,7 @@ val TunerInstrument.nameRes: Int
 @get:StringRes
 val TuningName.nameRes: Int
     get() = when (this) {
+        TuningName.AStandard -> R.string.tuner_tuning_a_standard
         TuningName.BStandard -> R.string.tuner_tuning_b_standard
         TuningName.Baritone -> R.string.tuner_tuning_baritone
         TuningName.CSharpStandard -> R.string.tuner_tuning_c_sharp_standard

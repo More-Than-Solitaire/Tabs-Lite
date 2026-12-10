@@ -140,16 +140,16 @@ private enum class InstrumentGroup(@param:StringRes val nameRes: Int) {
 
 private val TunerInstrument.group: InstrumentGroup
     get() = when (this) {
-        TunerInstrument.Guitar, TunerInstrument.Guitar7, TunerInstrument.Guitar12 -> InstrumentGroup.Guitars
+        TunerInstrument.Guitar, TunerInstrument.BaritoneGuitar, TunerInstrument.Guitar7, TunerInstrument.Guitar12 -> InstrumentGroup.Guitars
         TunerInstrument.Bass, TunerInstrument.Bass5 -> InstrumentGroup.Basses
         TunerInstrument.Ukulele, TunerInstrument.Banjo, TunerInstrument.TenorBanjo, TunerInstrument.Mandolin -> InstrumentGroup.Folk
         TunerInstrument.Violin, TunerInstrument.Viola, TunerInstrument.Cello -> InstrumentGroup.Orchestral
     }
 
 /**
- * Guitars in order of string count, then the rest in the order they're declared
+ * Guitars (6-string, baritone, then by string count), then the rest in the order they're declared
  */
-private val instrumentOrder: List<TunerInstrument> = listOf(TunerInstrument.Guitar, TunerInstrument.Guitar7, TunerInstrument.Guitar12) +
+private val instrumentOrder: List<TunerInstrument> = listOf(TunerInstrument.Guitar, TunerInstrument.BaritoneGuitar, TunerInstrument.Guitar7, TunerInstrument.Guitar12) +
     TunerInstrument.entries.filter { it.group != InstrumentGroup.Guitars }
 
 /**
