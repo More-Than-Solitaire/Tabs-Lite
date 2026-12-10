@@ -7,16 +7,23 @@ import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,7 +55,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
@@ -90,6 +101,12 @@ private const val SUPPORT_EMAIL = "support@tabslite.com"
  */
 private const val WEB_ACCOUNT_URL = "https://tabslite.com/account"
 
+/**
+ * Screens shorter than this (Material's compact height, a phone in landscape) hide the top bar while
+ * the keyboard is open
+ */
+private const val SHORT_SCREEN_HEIGHT_DP = 480
+
 fun NavController.navigateToAccount() {
     navigate(AccountRoute)
 }
@@ -119,7 +136,7 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
 /**
  * Tabs Lite Pro: buying it, signing in, and managing the account
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AccountScreen(
     state: AccountUiState,
@@ -136,17 +153,26 @@ fun AccountScreen(
 ) {
     val isBusy = state.isBusy
 
+    // on a short screen (a phone in landscape) the keyboard leaves room for the email field or the
+    // top bar, not both with the button: hide the bar while typing. Back closes the keyboard first.
+    val isShortScreen = LocalConfiguration.current.screenHeightDp < SHORT_SCREEN_HEIGHT_DP
+    val showTopBar = !(isShortScreen && WindowInsets.isImeVisible)
+
     // the app is edge to edge: shrink the screen above the keyboard, so the email field and its button
     // stay visible, and keep the content clear of the navigation bar
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
-        TopAppBar(
-            title = { Text(text = stringResource(id = R.string.plus_title)) },
-            navigationIcon = {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.generic_action_back))
+        if (showTopBar) {
+            TopAppBar(
+                title = { Text(text = stringResource(id = R.string.plus_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.generic_action_back))
+                    }
                 }
-            }
-        )
+            )
+        } else {
+            Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.safeDrawing))
+        }
         if (isBusy) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
@@ -256,13 +282,14 @@ private fun FinishEmailSignIn(isBusy: Boolean, onFinishEmailSignIn: (email: Stri
     val submit = rememberSubmitAndHideKeyboard { onFinishEmailSignIn(email) }
 
     InfoCard(text = stringResource(id = R.string.account_email_link_confirm_prompt))
-    EmailField(email = email, onEmailChange = { email = it }, canSubmit = canSubmit, onSubmit = submit)
-    Button(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = submit,
-        enabled = canSubmit
-    ) {
-        Text(text = stringResource(id = R.string.account_action_finish_sign_in))
+    EmailForm(email = email, onEmailChange = { email = it }, canSubmit = canSubmit, onSubmit = submit) {
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = submit,
+            enabled = canSubmit
+        ) {
+            Text(text = stringResource(id = R.string.account_action_finish_sign_in))
+        }
     }
 }
 
@@ -309,13 +336,14 @@ private fun SignInOptions(
     val canSubmit = !isBusy && isPlausibleEmail(email)
     val submit = rememberSubmitAndHideKeyboard { onSendEmailLink(email) }
 
-    EmailField(email = email, onEmailChange = { email = it }, canSubmit = canSubmit, onSubmit = submit)
-    OutlinedButton(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = submit,
-        enabled = canSubmit
-    ) {
-        Text(text = stringResource(id = R.string.account_action_send_email_link))
+    EmailForm(email = email, onEmailChange = { email = it }, canSubmit = canSubmit, onSubmit = submit) {
+        OutlinedButton(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = submit,
+            enabled = canSubmit
+        ) {
+            Text(text = stringResource(id = R.string.account_action_send_email_link))
+        }
     }
     state.emailLinkSentTo?.let { sentTo ->
         InfoCard(text = stringResource(id = R.string.account_email_link_sent, sentTo))
@@ -325,12 +353,53 @@ private fun SignInOptions(
 private fun isPlausibleEmail(email: String) = email.contains('@')
 
 /**
- * The email address field. The keyboard's Send key submits it, like the button below it.
+ * The email address field with its [submitButton] below it. The keyboard's Send key submits it too.
+ *
+ * While the field is focused, the field and the button are kept in view together, above the
+ * keyboard: on its own, the text field only scrolls itself into view, leaving the button behind
+ * the keyboard.
  */
 @Composable
-private fun EmailField(email: String, onEmailChange: (String) -> Unit, canSubmit: Boolean, onSubmit: () -> Unit) {
+private fun EmailForm(
+    email: String,
+    onEmailChange: (String) -> Unit,
+    canSubmit: Boolean,
+    onSubmit: () -> Unit,
+    submitButton: @Composable () -> Unit
+) {
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    var isFocused by remember { mutableStateOf(false) }
+    // the keyboard's height changes as it animates in, shrinking the screen, so ask again each time
+    val keyboardHeight = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(isFocused, keyboardHeight) {
+        if (isFocused) bringIntoViewRequester.bringIntoView()
+    }
+
+    Column(
+        modifier = Modifier.bringIntoViewRequester(bringIntoViewRequester),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        EmailField(
+            email = email,
+            onEmailChange = onEmailChange,
+            canSubmit = canSubmit,
+            onSubmit = onSubmit,
+            modifier = Modifier.onFocusChanged { isFocused = it.isFocused }
+        )
+        submitButton()
+    }
+}
+
+@Composable
+private fun EmailField(
+    email: String,
+    onEmailChange: (String) -> Unit,
+    canSubmit: Boolean,
+    onSubmit: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     OutlinedTextField(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .semantics { contentType = ContentType.EmailAddress },
         value = email,
