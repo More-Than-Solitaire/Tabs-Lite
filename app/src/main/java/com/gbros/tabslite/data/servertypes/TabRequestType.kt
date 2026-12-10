@@ -6,10 +6,7 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Finger
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabTuning
-import com.google.firebase.firestore.IgnoreExtraProperties
-import com.google.firebase.firestore.PropertyName
 
-@IgnoreExtraProperties
 class TabRequestType(
     var id: String = "",
     var song_id: String = "",
@@ -32,10 +29,8 @@ class TabRequestType(
     var tuning: String = TabTuning.Standard.toString(),
     var capo: Int = 0,
 
-    // firestore uses Java Bean convention for converting between class and data types; this prevents firestore from removing the *is* prefix
-    // @set sets this property when read from firestore, @get reads this property when writing to firestore
-    // https://stackoverflow.com/a/63980376/3437608, https://firebase.google.com/docs/reference/kotlin/com/google/firebase/firestore/PropertyName
-    @get:PropertyName("is_tab_ml") @set:PropertyName("is_tab_ml") var is_tab_ml: Boolean = false,
+    // stored as "is_tab_ml" (see TabRequestTypeFields), not "_tab_ml" as Java Bean naming would have it
+    var is_tab_ml: Boolean = false,
 
     var song_genre: String = "",
     var ug_difficulty: String = "",
@@ -79,7 +74,6 @@ class TabRequestType(
 
     class ContributorInfo(var user_id: String = "0", var username: String = "Unregistered")
     class ChordInfo(var chord: String = "", var variations: List<VarInfo> = emptyList()) {
-        @IgnoreExtraProperties
         class VarInfo(
             var id: String = "", var listCapos: List<CapoInfo> = emptyList(), var noteIndex: Int = 0, var notes: List<Int> = emptyList(), var frets: List<Int> = emptyList(), var fingers: List<Int> = emptyList(), var fret: Int = 0) {
             class CapoInfo(var fret: Int = 0, var startString: Int = 0, var lastString: Int = 0, var finger: Int = 0)
