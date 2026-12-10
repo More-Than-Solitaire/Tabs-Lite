@@ -1,0 +1,34 @@
+{
+  "ios_settings_version": {
+    "value": "Version %@",
+    "comment": "Footer of the settings screen. %@ is the app version, e.g. 4.3.0"
+  },
+  "ios_songs_selected": {
+    "value": "%lld selected",
+    "comment": "How many songs are picked to add to a playlist"
+  },
+  "ios_tab_type": {
+    "value": "Kind of tab",
+    "comment": "Accessibility label of the picker choosing which kind of tab (chords, tabs, ukulele) to list"
+  },
+  "ios_pin_chords": {
+    "value": "Pin chords",
+    "comment": "Menu toggle that shows the tab's chord diagrams in a strip above it"
+  },
+  "ios_create_tab_search_hint": {
+    "value": "Search for the song your tab is for",
+    "comment": "Hint on the first screen of creating a tab"
+  },
+  "ios_tab_details": {
+    "value": "Tab details",
+    "comment": "Button that shows or hides the difficulty, tuning and capo fields while writing a tab"
+  },
+  "ios_tuner_instrument": {
+    "value": "Instrument",
+    "comment": "Label of the tuner's instrument picker"
+  },
+  "ios_tuner_string_number": {
+    "value": "String %lld",
+    "comment": "A string in the custom tuning editor. %lld is the string number"
+  }
+}

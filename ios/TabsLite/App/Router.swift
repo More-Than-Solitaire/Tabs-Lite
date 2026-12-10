@@ -1,0 +1,138 @@
+import SharedStubs
+import SwiftUI
+
+/// The app's destinations, one per Kotlin `@Serializable` route (`RootNavHost.kt`). The home screen's three
+/// pages, the tuner and the settings menu are tabs (`AppTab`) instead.
+enum Route: Hashable {
+    /// `TabRoute(tabId)`, also opened by `https://tabslite.com/tab/{tabId}`
+    case tab(tabId: String)
+    /// `PlaylistEntryRoute(entryId)`
+    case playlistEntry(entryId: Int)
+    /// `PlaylistRoute(playlistId)`
+    case playlist(playlistId: Int)
+    /// `SharedPlaylistRoute(shareId)`, opened by `https://tabslite.com/playlist/{shareId}`
+    case sharedPlaylist(shareId: String)
+    /// `SearchRoute(query)`
+    case search(query: String)
+    /// `ArtistSongsRoute(artistId)`
+    case artistSongs(artistId: String)
+    /// `SongSelectionRoute(query, importUri)`: picking the song a new tab is a version of
+    case songSelection(query: String, importUri: URL?)
+    /// `SongVersionRoute(songId, type)`
+    case songVersion(songId: String, type: TabType?)
+    /// `CreateSongRoute(songName, importUri)`
+    case createSong(songName: String, importUri: URL?)
+    /// `CreateTabRoute(importUri)`
+    case createTab(importUri: URL?)
+    /// `CreateTabContentRoute(songId, tabId, editTabId, importUri)`
+    case createTabContent(songId: String, tabId: String?, editTabId: String?, importUri: URL?)
+    /// `AccountRoute`
+    case account
+    /// `AdvancedSettingsRoute`
+    case advancedSettings
+    /// `TuningPickerRoute(instrument)`
+    case tuningPicker(instrument: TunerInstrument?)
+}
+
+/// Launch arguments for CI screenshots
+enum LaunchOptions {
+    /// `-openChord <name>`: open the chord sheet for this chord when a tab opens
+    static var openChord: String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-openChord"), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+}
+
+/// The tab bar's sections
+enum AppTab: String, CaseIterable, Hashable {
+    case favorites, popular, playlists, tuner, settings
+}
+
+/// Where the user is: the selected tab and each tab's navigation stack. Screens navigate through it, as
+/// Android screens call the navigation lambdas `RootNavHost.kt` passes them.
+@Observable
+final class Router {
+    var selectedTab: AppTab = .favorites
+    var paths: [AppTab: [Route]] = [:]
+
+    init(launchArguments: [String] = []) {
+        // `-tab <name>` and `-route <url>` open a screen at launch, for CI screenshots
+        if let i = launchArguments.firstIndex(of: "-tab"), i + 1 < launchArguments.count, let tab = AppTab(rawValue: launchArguments[i + 1]) {
+            selectedTab = tab
+        }
+        if let i = launchArguments.firstIndex(of: "-route"), i + 1 < launchArguments.count, let url = URL(string: launchArguments[i + 1]) {
+            open(url)
+        }
+    }
+
+    func path(_ tab: AppTab) -> Binding<[Route]> {
+        Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
+    }
+
+    private var current: [Route] {
+        get { paths[selectedTab] ?? [] }
+        set { paths[selectedTab] = newValue }
+    }
+
+    func push(_ route: Route) { current.append(route) }
+
+    func pop() {
+        if !current.isEmpty { current.removeLast() }
+    }
+
+    func popToRoot() { current = [] }
+
+    /// `swapToTab`: open another version of the tab in place of this one, so Back skips it
+    func swapToTab(tabId: String) {
+        if case .tab = current.last { current.removeLast() }
+        push(.tab(tabId: tabId))
+    }
+
+    /// `navigateToPlaylistEntry`: the next or previous song in a playlist replaces the current one
+    func openPlaylistEntry(entryId: Int) {
+        if case .playlistEntry = current.last { current.removeLast() }
+        push(.playlistEntry(entryId: entryId))
+    }
+
+    /// A shared playlist's saved copy replaces the shared playlist
+    func replaceTop(with route: Route) {
+        if !current.isEmpty { current.removeLast() }
+        push(route)
+    }
+
+    func showTab(_ tab: AppTab) { selectedTab = tab }
+
+    /// Open a Universal Link (`https://tabslite.com/...`) or `tabslite://` link on the current tab
+    func open(_ url: URL) {
+        guard let route = Router.route(for: url) else { return }
+        if case .account = route { selectedTab = .settings }
+        push(route)
+    }
+
+    /// The route a link opens: the deep links Android registers, plus the launch routes CI uses
+    static func route(for url: URL) -> Route? {
+        let parts = url.pathComponents.filter { $0 != "/" }
+        let host = url.host?.lowercased() ?? ""
+        // https://tabslite.com/tab/{id} -> ["tab", id]; tabslite://tab/{id} -> host "tab", [id]
+        let segments = url.scheme == "tabslite" ? [host] + parts : parts
+        guard url.scheme == "tabslite" || host == "tabslite.com" || host == "www.tabslite.com", let first = segments.first else { return nil }
+        let arg = segments.count > 1 ? segments[1] : nil
+        switch (first, arg) {
+        case ("tab", let id?): return .tab(tabId: TabLink.normalizeTabId(id))
+        case ("playlist", let id?): return .sharedPlaylist(shareId: id)
+        case ("entry", let id?): return Int(id).map { .playlistEntry(entryId: $0) }
+        case ("myplaylist", let id?): return Int(id).map { .playlist(playlistId: $0) }
+        case ("search", let q?): return .search(query: q)
+        case ("song", let id?): return .songVersion(songId: id, type: nil)
+        case ("artist", let id?): return .artistSongs(artistId: id)
+        case ("create", nil): return .createTab(importUri: nil)
+        case ("create", let songId?): return .createTabContent(songId: songId, tabId: nil, editTabId: nil, importUri: nil)
+        case ("createsong", _): return .createSong(songName: arg ?? "", importUri: nil)
+        case ("account", _): return .account
+        case ("settings", "advanced"): return .advancedSettings
+        case ("tunings", _): return .tuningPicker(instrument: arg.flatMap(TunerInstrument.init(rawValue:)))
+        default: return nil
+        }
+    }
+}

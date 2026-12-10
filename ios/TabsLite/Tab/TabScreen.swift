@@ -1,0 +1,302 @@
+import AVFAudio
+import SharedStubs
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// A tab (`TabScreen.kt`), shared by `Route.tab` and `Route.playlistEntry`: its details, transposing and
+/// simplifying, the content with tappable chords, pinch to zoom, autoscroll, and the playlist's previous and
+/// next songs. The screen stays on while it's open.
+struct TabScreen: View {
+    let viewModel: any TabViewModeling
+    @Environment(Router.self) private var router
+    @State private var autoscroll = AutoscrollDriver()
+    @State private var showingSimplify = false
+    @State private var showingAddToPlaylist = false
+    @State private var showingNote = false
+    @State private var showingFeedback = false
+    @State private var exportFormat: TabFileFormat?
+    @FocusState private var focused: Bool
+
+    private var state: TabUiState { viewModel.state }
+
+    var body: some View {
+        Group {
+            if let tab = state.tab {
+                content(tab)
+            } else if let error = L.error(state.loadingState) {
+                ContentUnavailableView {
+                    Label(L.s("error"), systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button(L.s("generic_action_reload")) { viewModel.onReload() }
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { toolbarItems }
+        .toolbar(state.autoscroll.systemBarsHidden ? .hidden : .automatic, for: .navigationBar, .tabBar)
+        .statusBarHidden(state.autoscroll.systemBarsHidden)
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            if let chord = LaunchOptions.openChord { viewModel.onChordClick(chord: chord) }
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            autoscroll.stop()
+            viewModel.onScreenHidden()
+        }
+        .onChange(of: state.autoscroll.paused, initial: true) { _, paused in updateAutoscroll(paused: paused) }
+        .onChange(of: state.autoscroll.sliderPosition) { _, position in
+            autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(sliderPosition: position)
+        }
+        .onChange(of: state.wantsMicrophone) { _, wants in
+            if wants { requestMicrophone() }
+        }
+        .sheet(isPresented: Binding(get: { state.chordDetails != nil }, set: { if !$0 { viewModel.onChordDetailsDismiss() } })) {
+            if let details = state.chordDetails {
+                ChordSheet(details: details, chords: state.chords, viewModel: viewModel)
+            }
+        }
+        .sheet(isPresented: $showingSimplify) {
+            SimplifyChordsSheet(simplify: state.chords.simplify, viewModel: viewModel) {
+                showingSimplify = false
+                router.push(.account)
+            }
+        }
+        .sheet(isPresented: $showingAddToPlaylist) {
+            AddToPlaylistSheet(
+                playlists: state.addToPlaylist.playlists,
+                selected: state.addToPlaylist.selected,
+                onSelect: { viewModel.onAddPlaylistDialogPlaylistSelected(selection: $0) },
+                onCreate: { viewModel.onCreatePlaylist(title: $0, description: $1) },
+                onAdd: { viewModel.onAddToPlaylist() }
+            )
+        }
+        .sheet(isPresented: $showingNote) {
+            NoteSheet(initial: state.myNote ?? "") { viewModel.onSaveNote(text: $0) }
+        }
+        .sheet(isPresented: $showingFeedback) {
+            FeedbackSheet(title: L.s("feedback_title_tab")) { viewModel.sendFeedback(message: $0, email: $1) }
+        }
+        .fileExporter(
+            isPresented: Binding(get: { exportFormat != nil }, set: { if !$0 { exportFormat = nil } }),
+            document: ExportPlaceholderDocument(),
+            contentType: exportFormat == .pdf ? .pdf : .plainText,
+            defaultFilename: exportFilename
+        ) { result in
+            if case .success(let url) = result, let format = exportFormat { viewModel.onExport(format: format, exportFile: url) }
+            exportFormat = nil
+        }
+        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
+        .focusable(state.pageTurnerMode != .off)
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.downArrow, .rightArrow, .pageDown, .space]) { _ in pageTurner(forward: true) }
+        .onKeyPress(keys: [.upArrow, .leftArrow, .pageUp]) { _ in pageTurner(forward: false) }
+        .onAppear { focused = state.pageTurnerMode != .off }
+    }
+
+    private func content(_ tab: Tab) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                TabHeader(
+                    state: state,
+                    tab: tab,
+                    viewModel: viewModel,
+                    onArtist: { router.push(.artistSongs(artistId: tab.artistId)) },
+                    onVersion: { router.swapToTab(tabId: $0.tabId) },
+                    onSignIn: { router.push(.account) },
+                    onEditNote: { showingNote = true }
+                )
+                if state.hasChords {
+                    TransposeBar(state: state, viewModel: viewModel) { showingSimplify = true }
+                }
+                Divider()
+                TabContentView(
+                    blocks: state.content,
+                    fontSize: state.fontSizeSp,
+                    fontStyle: state.fontStyle,
+                    notation: state.chords.chordNotation,
+                    onChordClick: { viewModel.onChordClick(chord: $0) }
+                )
+                Spacer(minLength: 96)
+            }
+            .padding()
+            .background(ScrollViewFinder { autoscroll.scrollView = $0 })
+        }
+        .simultaneousGesture(
+            MagnifyGesture()
+                .onChanged { viewModel.onZoom(zoomFactor: $0.magnification) }
+                .onEnded { _ in viewModel.onZoomFinished() }
+        )
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if state.chords.pinned && state.hasChords {
+                PinnedChordsStrip(chords: state.chords) { viewModel.onChordClick(chord: $0) }
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            AutoscrollControls(
+                autoscroll: state.autoscroll,
+                onToggle: { viewModel.onAutoscrollButtonClick() },
+                onSpeedChange: { viewModel.onAutoscrollSliderValueChange(newValue: $0) },
+                onSpeedChangeFinished: { viewModel.onAutoscrollSliderValueChangeFinished() }
+            )
+            .padding()
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let playlist = state.playlist {
+                PlaylistNavigationBar(playlist: playlist) { router.openPlaylistEntry(entryId: $0) }
+            }
+        }
+    }
+
+    @ToolbarContentBuilder private var toolbarItems: some ToolbarContent {
+        if let tab = state.tab {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { viewModel.onFavoriteButtonClick() } label: {
+                    Image(systemName: state.isFavorite ? "heart.fill" : "heart")
+                }
+                .accessibilityLabel(L.s("tab_favorite_button_accessibility_text"))
+                .accessibilityAddTraits(state.isFavorite ? .isSelected : [])
+
+                Button { showingAddToPlaylist = true } label: {
+                    Image(systemName: "text.badge.plus")
+                }
+                .accessibilityLabel(L.s("title_add_to_playlist_dialog"))
+
+                Menu {
+                    ShareLink(item: URL(string: TabLink.link(tabId: tab.tabId))!, subject: Text(tab.title)) {
+                        Label(L.s("generic_action_share"), systemImage: "square.and.arrow.up")
+                    }
+                    Menu {
+                        Button { exportFormat = .pdf } label: { Label(L.s("generic_action_export_to_pdf"), systemImage: "doc.richtext") }
+                        Button { exportFormat = .chordPro } label: { Label(L.s("action_export_chordpro"), systemImage: "doc.plaintext") }
+                        Button { exportFormat = .ultimateGuitar } label: { Label(L.s("action_export_ultimate_guitar"), systemImage: "doc.plaintext") }
+                        Button { exportFormat = .plainText } label: { Label(L.s("action_export_plain_text"), systemImage: "doc.text") }
+                    } label: {
+                        Label(L.s("label_export"), systemImage: "square.and.arrow.up.on.square")
+                    }
+                    Menu {
+                        Button { router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil)) } label: {
+                            Label(L.s("action_suggest_fix"), systemImage: "pencil")
+                        }
+                        Button { router.push(.createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil)) } label: {
+                            Label(L.s("action_add_new_version"), systemImage: "plus.square.on.square")
+                        }
+                    } label: {
+                        Label(L.s("action_edit_tab"), systemImage: "square.and.pencil")
+                    }
+                    Divider()
+                    ChordSettingsMenu(chords: state.chords, viewModel: viewModel, from: .menu)
+                    Picker(selection: Binding(get: { state.autoscroll.mode }, set: { viewModel.onAutoscrollModeChange(mode: $0) })) {
+                        ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                    } label: {
+                        Label(L.s("autoscroll_mode_selection_title"), systemImage: "arrow.down.to.line")
+                    }
+                    .pickerStyle(.menu)
+                    Divider()
+                    Button { viewModel.onReload() } label: { Label(L.s("generic_action_reload"), systemImage: "arrow.clockwise") }
+                    Button { showingFeedback = true } label: { Label(L.s("tab_action_report_problem"), systemImage: "exclamationmark.bubble") }
+                } label: {
+                    Label(L.s("generic_action_more"), systemImage: "ellipsis.circle")
+                }
+            }
+        }
+    }
+
+    private var exportFilename: String {
+        let name = state.tab.map { "\($0.songName) - \($0.artistName)" } ?? "tab"
+        return name + "." + (exportFormat?.fileExtension ?? "txt")
+    }
+
+    private func updateAutoscroll(paused: Bool) {
+        autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(sliderPosition: state.autoscroll.sliderPosition)
+        autoscroll.onReachedEnd = { [viewModel] in
+            if !viewModel.state.autoscroll.paused { viewModel.onAutoscrollButtonClick() }
+        }
+        // following chords moves the tab to the chord being played instead of at a set speed
+        if !paused && state.autoscroll.mode == .timed {
+            autoscroll.start()
+        } else {
+            autoscroll.stop()
+        }
+    }
+
+    private func requestMicrophone() {
+        AVAudioApplication.requestRecordPermission { granted in
+            DispatchQueue.main.async { viewModel.onMicrophonePermissionResult(granted: granted) }
+        }
+    }
+
+    /// A Bluetooth page turner, foot pedal or keyboard press (`PageTurnerKeys.kt`)
+    private func pageTurner(forward: Bool) -> KeyPress.Result {
+        switch state.pageTurnerMode {
+        case .off:
+            return .ignored
+        case .autoscroll:
+            if forward { viewModel.onAutoscrollButtonClick() } else { autoscroll.scroll(by: -autoscroll.pageHeight / 4) }
+        case .pageDown:
+            autoscroll.scroll(by: forward ? autoscroll.pageHeight : -autoscroll.pageHeight)
+        case .lineDown:
+            autoscroll.scroll(by: forward ? state.fontSizeSp * 2.4 : -state.fontSizeSp * 2.4)
+        }
+        return .handled
+    }
+}
+
+/// The previous and next songs of the playlist a tab was opened from (`TabPlaylistNavigation.kt`)
+private struct PlaylistNavigationBar: View {
+    let playlist: TabPlaylistUiState
+    let onOpen: (Int) -> Void
+
+    var body: some View {
+        HStack {
+            Button { if let id = playlist.previousEntryId { onOpen(id) } } label: {
+                Image(systemName: "chevron.backward")
+            }
+            .disabled(playlist.previousEntryId == nil)
+            .accessibilityLabel(L.s("generic_action_back"))
+            Spacer()
+            Label(playlist.title, systemImage: "music.note.list")
+                .font(.footnote)
+                .lineLimit(1)
+            Spacer()
+            Button { if let id = playlist.nextEntryId { onOpen(id) } } label: {
+                Image(systemName: "chevron.forward")
+            }
+            .disabled(playlist.nextEntryId == nil)
+            .accessibilityLabel(L.s("generic_action_next"))
+        }
+        .font(.title3)
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+}
+
+/// An empty file for `fileExporter` to create where the user chooses; the ViewModel writes the export there
+struct ExportPlaceholderDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.pdf, .plainText] }
+    static var writableContentTypes: [UTType] { [.pdf, .plainText] }
+    init() {}
+    init(configuration: ReadConfiguration) throws {}
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: Data()) }
+}
+
+#Preview("Tab") {
+    NavigationStack {
+        TabScreen(viewModel: FakeTabViewModel(tabId: "sample-amazing-grace"))
+    }
+    .environment(Router())
+}
+
+#Preview("Tablature, dark") {
+    NavigationStack {
+        TabScreen(viewModel: FakeTabViewModel(tabId: "sample-greensleeves"))
+    }
+    .environment(Router())
+    .preferredColorScheme(.dark)
+}
