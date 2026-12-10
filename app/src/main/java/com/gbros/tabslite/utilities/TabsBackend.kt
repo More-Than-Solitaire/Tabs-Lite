@@ -1,6 +1,5 @@
 package com.gbros.tabslite.utilities
 
-import android.content.res.Resources.NotFoundException
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.ChordTuning
@@ -190,3 +189,8 @@ interface TabsBackend {
 
     //#endregion
 }
+
+/**
+ * The backend has no such tab, song, artist or list
+ */
+open class NotFoundException(message: String, cause: Throwable? = null) : Exception(message, cause)

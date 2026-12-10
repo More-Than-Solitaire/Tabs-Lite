@@ -1,60 +1,58 @@
 package com.gbros.tabslite.data.tuner
 
-import com.gbros.tabslite.R
-
 /**
  * The built-in tunings for each [TunerInstrument]. Strings are MIDI note numbers, lowest string
  * first (E2 = 40, A4 = 69).
  */
 object TuningPresets {
-    val GUITAR_STANDARD = Tuning("guitar_standard", TunerInstrument.Guitar, listOf(40, 45, 50, 55, 59, 64), isPlus = false, nameRes = R.string.tuner_tuning_standard)
+    val GUITAR_STANDARD = Tuning("guitar_standard", TunerInstrument.Guitar, listOf(40, 45, 50, 55, 59, 64), isPlus = false, name = TuningName.Standard)
 
     val all: List<Tuning> = listOf(
         // 6-string guitar
         GUITAR_STANDARD,
-        Tuning("guitar_drop_d", TunerInstrument.Guitar, listOf(38, 45, 50, 55, 59, 64), isPlus = false, nameRes = R.string.tuner_tuning_drop_d),
-        Tuning("guitar_half_step_down", TunerInstrument.Guitar, listOf(39, 44, 49, 54, 58, 63), isPlus = true, nameRes = R.string.tuner_tuning_half_step_down),
-        Tuning("guitar_full_step_down", TunerInstrument.Guitar, listOf(38, 43, 48, 53, 57, 62), isPlus = true, nameRes = R.string.tuner_tuning_full_step_down),
-        Tuning("guitar_drop_c", TunerInstrument.Guitar, listOf(36, 43, 48, 53, 57, 62), isPlus = true, nameRes = R.string.tuner_tuning_drop_c),
-        Tuning("guitar_dadgad", TunerInstrument.Guitar, listOf(38, 45, 50, 55, 57, 62), isPlus = true, nameRes = R.string.tuner_tuning_dadgad),
-        Tuning("guitar_open_g", TunerInstrument.Guitar, listOf(38, 43, 50, 55, 59, 62), isPlus = true, nameRes = R.string.tuner_tuning_open_g),
-        Tuning("guitar_open_d", TunerInstrument.Guitar, listOf(38, 45, 50, 54, 57, 62), isPlus = true, nameRes = R.string.tuner_tuning_open_d),
-        Tuning("guitar_open_e", TunerInstrument.Guitar, listOf(40, 47, 52, 56, 59, 64), isPlus = true, nameRes = R.string.tuner_tuning_open_e),
+        Tuning("guitar_drop_d", TunerInstrument.Guitar, listOf(38, 45, 50, 55, 59, 64), isPlus = false, name = TuningName.DropD),
+        Tuning("guitar_half_step_down", TunerInstrument.Guitar, listOf(39, 44, 49, 54, 58, 63), isPlus = true, name = TuningName.HalfStepDown),
+        Tuning("guitar_full_step_down", TunerInstrument.Guitar, listOf(38, 43, 48, 53, 57, 62), isPlus = true, name = TuningName.FullStepDown),
+        Tuning("guitar_drop_c", TunerInstrument.Guitar, listOf(36, 43, 48, 53, 57, 62), isPlus = true, name = TuningName.DropC),
+        Tuning("guitar_dadgad", TunerInstrument.Guitar, listOf(38, 45, 50, 55, 57, 62), isPlus = true, name = TuningName.Dadgad),
+        Tuning("guitar_open_g", TunerInstrument.Guitar, listOf(38, 43, 50, 55, 59, 62), isPlus = true, name = TuningName.OpenG),
+        Tuning("guitar_open_d", TunerInstrument.Guitar, listOf(38, 45, 50, 54, 57, 62), isPlus = true, name = TuningName.OpenD),
+        Tuning("guitar_open_e", TunerInstrument.Guitar, listOf(40, 47, 52, 56, 59, 64), isPlus = true, name = TuningName.OpenE),
 
         // 12-string guitar: the four lowest courses are octave pairs, the top two are unison pairs
-        Tuning("guitar12_standard", TunerInstrument.Guitar12, listOf(40, 52, 45, 57, 50, 62, 55, 67, 59, 59, 64, 64), isPlus = false, nameRes = R.string.tuner_tuning_standard),
-        Tuning("guitar12_drop_d", TunerInstrument.Guitar12, listOf(38, 50, 45, 57, 50, 62, 55, 67, 59, 59, 64, 64), isPlus = false, nameRes = R.string.tuner_tuning_drop_d),
+        Tuning("guitar12_standard", TunerInstrument.Guitar12, listOf(40, 52, 45, 57, 50, 62, 55, 67, 59, 59, 64, 64), isPlus = false, name = TuningName.Standard),
+        Tuning("guitar12_drop_d", TunerInstrument.Guitar12, listOf(38, 50, 45, 57, 50, 62, 55, 67, 59, 59, 64, 64), isPlus = false, name = TuningName.DropD),
 
         // 7-string guitar
-        Tuning("guitar7_standard", TunerInstrument.Guitar7, listOf(35, 40, 45, 50, 55, 59, 64), isPlus = true, nameRes = R.string.tuner_tuning_standard),
-        Tuning("guitar7_drop_a", TunerInstrument.Guitar7, listOf(33, 40, 45, 50, 55, 59, 64), isPlus = true, nameRes = R.string.tuner_tuning_drop_a),
+        Tuning("guitar7_standard", TunerInstrument.Guitar7, listOf(35, 40, 45, 50, 55, 59, 64), isPlus = true, name = TuningName.Standard),
+        Tuning("guitar7_drop_a", TunerInstrument.Guitar7, listOf(33, 40, 45, 50, 55, 59, 64), isPlus = true, name = TuningName.DropA),
 
         // 4-string bass
-        Tuning("bass_standard", TunerInstrument.Bass, listOf(28, 33, 38, 43), isPlus = false, nameRes = R.string.tuner_tuning_standard),
-        Tuning("bass_drop_d", TunerInstrument.Bass, listOf(26, 33, 38, 43), isPlus = false, nameRes = R.string.tuner_tuning_drop_d),
-        Tuning("bass_half_step_down", TunerInstrument.Bass, listOf(27, 32, 37, 42), isPlus = true, nameRes = R.string.tuner_tuning_half_step_down),
-        Tuning("bass_drop_c", TunerInstrument.Bass, listOf(24, 31, 36, 41), isPlus = true, nameRes = R.string.tuner_tuning_drop_c),
+        Tuning("bass_standard", TunerInstrument.Bass, listOf(28, 33, 38, 43), isPlus = false, name = TuningName.Standard),
+        Tuning("bass_drop_d", TunerInstrument.Bass, listOf(26, 33, 38, 43), isPlus = false, name = TuningName.DropD),
+        Tuning("bass_half_step_down", TunerInstrument.Bass, listOf(27, 32, 37, 42), isPlus = true, name = TuningName.HalfStepDown),
+        Tuning("bass_drop_c", TunerInstrument.Bass, listOf(24, 31, 36, 41), isPlus = true, name = TuningName.DropC),
 
         // 5-string bass
-        Tuning("bass5_standard", TunerInstrument.Bass5, listOf(23, 28, 33, 38, 43), isPlus = false, nameRes = R.string.tuner_tuning_standard),
+        Tuning("bass5_standard", TunerInstrument.Bass5, listOf(23, 28, 33, 38, 43), isPlus = false, name = TuningName.Standard),
 
         // Ukulele (standard is re-entrant: the G string is above middle C)
-        Tuning("ukulele_standard", TunerInstrument.Ukulele, listOf(67, 60, 64, 69), isPlus = false, nameRes = R.string.tuner_tuning_standard),
-        Tuning("ukulele_low_g", TunerInstrument.Ukulele, listOf(55, 60, 64, 69), isPlus = true, nameRes = R.string.tuner_tuning_low_g),
-        Tuning("ukulele_baritone", TunerInstrument.Ukulele, listOf(50, 55, 59, 64), isPlus = true, nameRes = R.string.tuner_tuning_baritone),
+        Tuning("ukulele_standard", TunerInstrument.Ukulele, listOf(67, 60, 64, 69), isPlus = false, name = TuningName.Standard),
+        Tuning("ukulele_low_g", TunerInstrument.Ukulele, listOf(55, 60, 64, 69), isPlus = true, name = TuningName.LowG),
+        Tuning("ukulele_baritone", TunerInstrument.Ukulele, listOf(50, 55, 59, 64), isPlus = true, name = TuningName.Baritone),
 
         // 5-string banjo (the short fifth string is first)
-        Tuning("banjo_open_g", TunerInstrument.Banjo, listOf(67, 50, 55, 59, 62), isPlus = false, nameRes = R.string.tuner_tuning_open_g),
-        Tuning("banjo_double_c", TunerInstrument.Banjo, listOf(67, 48, 55, 60, 62), isPlus = true, nameRes = R.string.tuner_tuning_double_c),
+        Tuning("banjo_open_g", TunerInstrument.Banjo, listOf(67, 50, 55, 59, 62), isPlus = false, name = TuningName.OpenG),
+        Tuning("banjo_double_c", TunerInstrument.Banjo, listOf(67, 48, 55, 60, 62), isPlus = true, name = TuningName.DoubleC),
 
         // Tenor banjo
-        Tuning("tenor_banjo_standard", TunerInstrument.TenorBanjo, listOf(48, 55, 62, 69), isPlus = false, nameRes = R.string.tuner_tuning_standard),
+        Tuning("tenor_banjo_standard", TunerInstrument.TenorBanjo, listOf(48, 55, 62, 69), isPlus = false, name = TuningName.Standard),
 
         // Pro instruments
-        Tuning("mandolin_standard", TunerInstrument.Mandolin, listOf(55, 62, 69, 76), isPlus = true, nameRes = R.string.tuner_tuning_standard),
-        Tuning("violin_standard", TunerInstrument.Violin, listOf(55, 62, 69, 76), isPlus = true, nameRes = R.string.tuner_tuning_standard),
-        Tuning("viola_standard", TunerInstrument.Viola, listOf(48, 55, 62, 69), isPlus = true, nameRes = R.string.tuner_tuning_standard),
-        Tuning("cello_standard", TunerInstrument.Cello, listOf(36, 43, 50, 57), isPlus = true, nameRes = R.string.tuner_tuning_standard),
+        Tuning("mandolin_standard", TunerInstrument.Mandolin, listOf(55, 62, 69, 76), isPlus = true, name = TuningName.Standard),
+        Tuning("violin_standard", TunerInstrument.Violin, listOf(55, 62, 69, 76), isPlus = true, name = TuningName.Standard),
+        Tuning("viola_standard", TunerInstrument.Viola, listOf(48, 55, 62, 69), isPlus = true, name = TuningName.Standard),
+        Tuning("cello_standard", TunerInstrument.Cello, listOf(36, 43, 50, 57), isPlus = true, name = TuningName.Standard),
     )
 
     /**

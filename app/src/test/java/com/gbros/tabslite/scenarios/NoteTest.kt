@@ -2,8 +2,8 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.ui.common.Message
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -103,6 +103,6 @@ class NoteTest {
         tabScreen.saveNote("Capo 3")
 
         assertEquals("Capo 2", tabScreen.state.shown().myNote)
-        assertNotNull(tabScreen.state.shown().userMessage)
+        assertEquals(Message.NoteFailed, tabScreen.state.shown().userMessage?.message)
     }
 }

@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.tooling.preview.Preview
-import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
@@ -36,7 +35,7 @@ fun UserMessageSnackbarHost(
 
     LaunchedEffect(message) {
         if (message != null) {
-            val text = resources.getString(message.messageStringRef, *message.formatArgs.toTypedArray())
+            val text = resources.getString(message.message.stringRes(), *message.formatArgs.toTypedArray())
             snackbarHostState.showSnackbar(text)  // suspends until the snackbar is dismissed
             onMessageShown()
         }
@@ -66,7 +65,7 @@ fun UserMessageSnackbarHost(
 private fun UserMessageSnackbarHostErrorPreview() {
     AppTheme {
         UserMessageSnackbarHost(
-            message = UserMessage(R.string.message_pdf_export_failed, isError = true),
+            message = UserMessage(Message.PdfExportFailed, isError = true),
             onMessageShown = { },
         )
     }
