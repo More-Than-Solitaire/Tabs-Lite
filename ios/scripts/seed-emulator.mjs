@@ -41,6 +41,6 @@ await put('tabs/emulator-amazing-grace', {
   capo: 0,
   tonality_name: 'G',
   contributor: { user_id: '0', username: '' },
-  content: '[Verse 1]\n[tab]A[ch]G[/ch]mazing grace, how [ch]C[/ch]sweet the [ch]G[/ch]sound\nThat saved a wretch like [ch]D[/ch]me[/tab]\n[tab]I [ch]G[/ch]once was lost, but [ch]C[/ch]now am [ch]G[/ch]found\nWas [ch]Em[/ch]blind, but [ch]D[/ch]now I [ch]G[/ch]see[/tab]',
+  content: '[Verse 1]\n[tab]A{ch:G}mazing grace, how {ch:C}sweet the {ch:G}sound\nThat saved a wretch like {ch:D}me[/tab]\n[tab]I {ch:G}once was lost, but {ch:C}now am {ch:G}found\nWas {ch:Em}blind, but {ch:D}now I {ch:G}see[/tab]',
 });
 console.log('Seeded the Firestore emulator');
