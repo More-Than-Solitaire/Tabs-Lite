@@ -77,6 +77,21 @@ class TestApp : TestRule {
     val backend = FakeTabsBackend()
 
     /**
+     * The account server: who's signed in, Pro entitlements, and the account functions
+     */
+    val accountServer = FakeAccountServer()
+
+    /**
+     * The Google accounts on the device, as the account picker offers them
+     */
+    val googleAccounts = FakeGoogleSignIn()
+
+    /**
+     * The device's app store, selling Tabs Lite Pro
+     */
+    val playStore = FakePlayStore()
+
+    /**
      * The synced and shared playlists on the server, as far as the app can tell
      */
     val remotePlaylists = FakeRemotePlaylistStore()
@@ -147,12 +162,11 @@ class TestApp : TestRule {
     }
 
     /**
-     * Sign in as the user with [uid] (a free account), or sign out for null
+     * Sign in as the user with [uid] (a free account, unless [accountServer] gave it Pro), or sign
+     * out for null
      */
     fun signIn(uid: String?) {
-        backend.signedInUid = uid
-        remotePlaylists.signedInUid = uid
-        account.signInForTesting(uid)
+        accountServer.signInAs(uid)
         settle()
     }
 
@@ -160,10 +174,8 @@ class TestApp : TestRule {
      * Sign in as the user with [uid], with a Tabs Lite Pro subscription
      */
     fun signInWithPro(uid: String) {
-        backend.signedInUid = uid
-        remotePlaylists.signedInUid = uid
-        account.signInForTesting(uid)
-        account.setPlusForTesting(true)
+        accountServer.grantPro(uid)
+        accountServer.signInAs(uid)
         settle()
     }
 
@@ -171,7 +183,7 @@ class TestApp : TestRule {
      * End the signed in user's Tabs Lite Pro subscription, keeping them signed in
      */
     fun losePro() {
-        account.setPlusForTesting(false)
+        account.signedInUid.value?.let(accountServer::endPro)
         settle()
     }
 
@@ -317,7 +329,7 @@ class TestApp : TestRule {
     }
 
     /**
-     * Open the Tabs Lite Pro account screen. Nobody is signed in: tests never start the account.
+     * Open the Tabs Lite Pro account screen
      */
     fun newAccountScreen(): TestAccountScreen {
         val viewModel = keep(AccountViewModel(account))
@@ -460,8 +472,18 @@ class TestApp : TestRule {
             .setTransactionExecutor(inline)
             .build()
         tabs = TabRepository(dataAccess, backend)
-        // never started, so nobody is signed in and Firebase isn't touched
-        account = AccountRepository(context, dataAccess, TestScope(dispatcher))
+        account = AccountRepository(
+            dataAccess = dataAccess,
+            scope = TestScope(dispatcher),
+            auth = accountServer,
+            googleSignIn = googleAccounts,
+            entitlements = accountServer,
+            functions = accountServer,
+            purchases = playStore,
+        )
+        account.start()
+        // the tab servers see whoever is signed in, as BackendConnection does
+        TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }
         playlists = PlaylistRepository(database, backend, account, remotePlaylists, TestScope(dispatcher))
         playlists.startAccountWork()
         nowPlaying = NowPlayingRepository(SettingsRepository(dataAccess), account, musicApp)
