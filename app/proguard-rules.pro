@@ -35,16 +35,8 @@
 
 -keep class androidx.navigation.fragment.NavHostFragment { *; }
 
-# classes that will be serialized or deserialized must be kept for TypeToken use
+# classes that are serialized or deserialized by reflection (Firestore) must be kept
 -keep class com.gbros.tabslite.data.servertypes.** { *; }
 -keep class com.gbros.tabslite.data.playlist.SelfContainedPlaylist { *; }
 -keep class com.gbros.tabslite.data.playlist.IPlaylist { *; }
 -keep class com.gbros.tabslite.data.playlist.IPlaylistEntry { *; }
-
-# For UgApi.kt, to allow handshake response auto-typing, thanks https://stackoverflow.com/a/76224937/3437608
-# This is also needed for R8 in compat mode since multiple
-# optimizations will remove the generic signature such as class
-# merging and argument removal. See:
-# https://r8.googlesource.com/r8/+/refs/heads/main/compatibility-faq.md#troubleshooting-gson-gson
--keep class com.google.gson.reflect.TypeToken { *; }
--keep class * extends com.google.gson.reflect.TypeToken
