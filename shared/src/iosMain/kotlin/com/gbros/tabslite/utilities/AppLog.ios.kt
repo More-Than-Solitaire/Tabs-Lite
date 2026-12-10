@@ -18,7 +18,8 @@ actual object AppLog {
 
     private fun log(level: String, tag: String, message: String, throwable: Throwable?) {
         val text = if (throwable == null) message else "$message\n${throwable.stackTraceToString()}"
-        // the message is an argument, not the format, so a % in it is printed as it is
-        NSLog("%@/%@: %@", level, tag, text)
+        // one format string with no arguments (passing Kotlin strings through NSLog's varargs crashes),
+        // so any % in the text is escaped
+        NSLog("$level/$tag: $text".replace("%", "%%"))
     }
 }
