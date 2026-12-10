@@ -194,6 +194,9 @@ public final class FakeTabViewModel: TabViewModeling {
     }
     public func onScreenHidden() { autoscroll.paused = true }
     public func onAutoscrollModeChange(mode: AutoscrollMode) { store.settings.autoscrollMode = mode; autoscroll.paused = true }
+    public func startListening() {}
+    public func stopListening() {}
+
     public func onMicrophonePermissionResult(granted: Bool) {
         if !granted {
             autoscroll.paused = true

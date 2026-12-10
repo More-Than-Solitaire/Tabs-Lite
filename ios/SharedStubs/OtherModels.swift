@@ -81,7 +81,7 @@ public enum Note {
 }
 
 /// `com.gbros.tabslite.data.tuner.TunerMode`
-public enum TunerMode: String, CaseIterable, Hashable, Sendable { case auto, manual }
+public enum TunerMode: String, CaseIterable, Hashable, Sendable { case auto, manual, chromatic }
 
 /// `com.gbros.tabslite.audio.TunerReading`: one pitch the tuner heard
 public struct TunerReading: Hashable, Sendable {

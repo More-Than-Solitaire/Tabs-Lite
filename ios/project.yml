@@ -26,6 +26,10 @@ packages:
   GoogleSignIn:
     url: https://github.com/google/GoogleSignIn-iOS
     from: "8.0.0"
+  # error reports, metrics and feedback (ios/TabsLite/Platform/SentryServices.swift)
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa
+    from: "9.0.0"
 
 targets:
   # The Swift stand-in for the Kotlin `:shared` module: UI state types, ViewModel protocols and fakes with
@@ -57,6 +61,8 @@ targets:
         product: FirebaseAuth
       - package: GoogleSignIn
         product: GoogleSignIn
+      - package: Sentry
+        product: Sentry
     # The shared Kotlin code (:shared) as the static Shared.framework, built by Gradle for this build's
     # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 21.
     preBuildScripts:
@@ -100,6 +106,8 @@ targets:
         TabsLiteFirebaseAPIKey: $(TABSLITE_FIREBASE_API_KEY)
         TabsLiteFirebaseSenderID: $(TABSLITE_FIREBASE_SENDER_ID)
         TabsLiteFirebaseEmulatorHost: $(TABSLITE_FIREBASE_EMULATOR_HOST)
+        # Sentry is off when this is empty (ios/RELEASING.md)
+        SentryDSN: $(SENTRY_DSN)
         CFBundleURLTypes:
           - CFBundleURLName: com.gbros.tabslite
             CFBundleURLSchemes:
@@ -138,6 +146,7 @@ targets:
         TABSLITE_FIREBASE_SENDER_ID: "442430777802"
         TABSLITE_FIREBASE_EMULATOR_HOST: ""
         # set with the iOS OAuth client's REVERSED_CLIENT_ID (ios/RELEASING.md); a placeholder scheme until then
+        SENTRY_DSN: ""
         TABSLITE_GOOGLE_REVERSED_CLIENT_ID: com.gbros.tabslite.google-sign-in-not-configured
 
   TabsLiteTests:
