@@ -142,6 +142,9 @@ public enum TabTuning: String, CaseIterable, Hashable, Sendable {
         case .openC: "C G C G C E"
         }
     }
+
+    /// `TabTuning.strings`: the string names, lowest first
+    public var strings: [String] { notes.split(separator: " ").map(String.init) }
 }
 
 /// `com.gbros.tabslite.data.tab.SongGenre`

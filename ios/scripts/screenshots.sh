@@ -40,7 +40,8 @@ for APPEARANCE in light dark; do
   shoot 13-settings -tab settings
   shoot 14-advanced-settings -tab settings -route tabslite://settings/advanced
   shoot 15-account -route tabslite://account
-  shoot 16-create-tab -route tabslite://create/song-amazing-grace
+  shoot 16-visual-editor -route tabslite://create/song-amazing-grace/sample-amazing-grace
+  shoot 17-fret-pad -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
   shoot 18-simplify -route tabslite://tab/sample-amazing-grace -openSheet simplify
   shoot 19-tuner-settings -tab tuner -openSheet tunerSettings
   # the Tabs Lite Pro gates with a Pro account (the shots above have a free one)

@@ -42,6 +42,9 @@ enum LaunchOptions {
         guard let i = args.firstIndex(of: "-openChord"), i + 1 < args.count else { return nil }
         return args[i + 1]
     }
+
+    /// `-fretPad`: put the cursor in the first staff of tablature when the tab editor opens, which opens the fret pad
+    static var openFretPad: Bool { ProcessInfo.processInfo.arguments.contains("-fretPad") }
 }
 
 /// The tab bar's sections
@@ -127,7 +130,7 @@ final class Router {
         case ("song", let id?): return .songVersion(songId: id, type: nil)
         case ("artist", let id?): return .artistSongs(artistId: id)
         case ("create", nil): return .createTab(importUri: nil)
-        case ("create", let songId?): return .createTabContent(songId: songId, tabId: nil, editTabId: nil, importUri: nil)
+        case ("create", let songId?): return .createTabContent(songId: songId, tabId: segments.count > 2 ? segments[2] : nil, editTabId: nil, importUri: nil)
         case ("createsong", _): return .createSong(songName: arg ?? "", importUri: nil)
         case ("account", _): return .account
         case ("settings", "advanced"): return .advancedSettings
