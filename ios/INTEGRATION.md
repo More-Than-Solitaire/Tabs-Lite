@@ -24,6 +24,7 @@ ViewModel, and the screens don't change.
 | `GoogleSignIn` | `BridgedGoogleSignIn` over `GoogleSignInBridge` (Swift `GoogleSignInService`, GoogleSignIn-iOS) |
 | `EntitlementSource` | `BridgedEntitlementSource`: a listener on `entitlements/{uid}` through `FirestoreBridge` |
 | `AccountFunctions` | `BridgedAccountFunctions` over `FunctionsBridge` (`deleteAccount`) |
+| `ProPurchases` | `BridgedProPurchases` over `StoreBridge` (Swift `StoreKitService`, StoreKit 2), section 8 |
 | `RemotePlaylistStore` | `BridgedRemotePlaylistStore` over `FirestoreBridge`: playlist sync and shared playlists |
 | the others | the stand-ins in `shared/src/iosMain/.../IosStandIns.kt`: signed out, no Pro, no microphone, files or PDF |
 
@@ -326,7 +327,7 @@ should already decide them the same way; add them there as iOS operations:
   `visibility == link`; `playlists/{id}`: set with merge (plus `updatedAt`, server time), update one field, get from
   the server
 - `users/{uid}`: in a transaction, get, and set `favoritesPlaylistId` with merge if it's missing
-- the `deleteAccount` callable
+- the `deleteAccount` and `linkAppStorePurchase` callables
 
 ### Sign in with Apple
 
@@ -338,3 +339,43 @@ provider turned on (ios/RELEASING.md).
 
 Email sign-in links open the app through `applinks:tabslite.firebaseapp.com`; `SignInLinks` finishes them with
 `AccountRepository.completeEmailSignIn`, as `HomeActivity` does, and handles Google's sign-in redirect.
+
+## 8. App Store purchases
+
+`ProPurchases` on iOS is `BridgedProPurchases` (`commonMain/.../data/BridgedProPurchases.kt`) over `StoreBridge`,
+which Swift implements with StoreKit 2 (`Platform/StoreKitService.swift`): it loads the `tabslite_pro_yearly`
+product, buys it with `appAccountToken` set, finishes transactions, listens to `Transaction.updates` from launch,
+and reports the current subscription from `Transaction.currentEntitlements` as its signed transaction (JWS). As on
+Android, the store never grants Pro: `AccountRepository` links the purchase (now `ProPurchases.Purchase` says which
+store it came from) by calling `AccountFunctions.linkAppStorePurchase`, and Pro follows the account's entitlement,
+so the Pro gates are the same as Android's. In the simulator and the unit tests the products come from
+`ios/StoreKit/TabsLitePro.storekit` (the scheme's StoreKit configuration, and `SKTestSession` in
+`StoreKitServiceTests`).
+
+### Backend contract (not built yet)
+
+**`linkAppStorePurchase` callable**, signed in. Request `{ signedTransaction: string }`: the transaction's JWS from
+StoreKit (`VerificationResult.jwsRepresentation`).
+
+1. Verify the JWS against Apple's root certificates (App Store Server Library `SignedDataVerifier`, production,
+   then sandbox for TestFlight and review builds) and check `bundleId == "com.gbros.tabslite"` and
+   `productId == "tabslite_pro_yearly"`; otherwise `INVALID_ARGUMENT`.
+2. Check `appAccountToken` is the caller's: the first 16 bytes of SHA-256 of the uid, as a lowercase UUID
+   (`8-4-4-4-12` hex digits). That's the hash Play's `obfuscatedAccountId` already uses, cut to a UUID
+   (`BridgedProPurchases.appAccountToken`). Otherwise `PERMISSION_DENIED`.
+3. Link by `originalTransactionId` in a functions-only collection, e.g. `appStoreLinks/{originalTransactionId}`
+   (as `playLinks` does for Play): if it's linked to another uid, fail with `ALREADY_EXISTS` (the app shows that
+   the purchase belongs to another account).
+4. Get the subscription's current state from the App Store Server API (Get All Subscription Statuses for the
+   original transaction) and write it with `setSourceEntitlement(uid, "app_store", { active, expiresAt,
+   originalTransactionId, environment })`. Return `{}`.
+
+**App Store Server Notifications V2**, an HTTPS function set as the app's notification URL in App Store Connect
+(production and sandbox). Verify `signedPayload`, decode `signedTransactionInfo` and `signedRenewalInfo`, find the
+uid through `appStoreLinks/{originalTransactionId}`, and update `sources.app_store`: `SUBSCRIBED`, `DID_RENEW`,
+`DID_CHANGE_RENEWAL_STATUS` and `OFFER_REDEEMED` set the new `expiresAt`; `EXPIRED`, `GRACE_PERIOD_EXPIRED`,
+`REFUND` and `REVOKE` set `active: false`. Notifications for a transaction that isn't linked yet are kept until
+it is, as Play RTDN's are. Nothing is deleted when a subscription lapses.
+
+The app reads `sources.app_store`'s presence as `Entitlement.hasAppStoreSubscription` (to offer Manage
+subscription), so the field name matters; the rules need no change, since only functions write entitlements.
