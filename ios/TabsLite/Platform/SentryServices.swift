@@ -76,7 +76,7 @@ final class SentryMetricsSink: NSObject, Shared.MetricsSink {
             case let bool as KotlinBoolean: return bool.boolValue
             case let double as KotlinDouble: return double.doubleValue
             case let float as KotlinFloat: return Double(float.floatValue)
-            case let number as KotlinNumber: return Int(number.int64Value)
+            case let number as NSNumber: return Int(number.int64Value)
             default: return "\(value)"
             }
         }
