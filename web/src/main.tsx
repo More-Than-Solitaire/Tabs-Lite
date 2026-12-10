@@ -128,6 +128,7 @@ function Footer() {
         <a href="/artists">Artists</a>
         <a href="/create">Contribute</a>
         <a href="/Privacy">Privacy policy</a>
+        <a href="/dmca">Copyright</a>
         <a href={PLAY_STORE_URL}>Android app</a>
       </nav>
     </footer>

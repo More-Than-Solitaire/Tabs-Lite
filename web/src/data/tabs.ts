@@ -1,4 +1,5 @@
 import { collection, getDocs, limit, query, where, type DocumentData } from 'firebase/firestore/lite';
+import { whenAccountReady } from '../account/account';
 import { db } from '../firebase';
 import { needsRefresh } from '../model/offline';
 import { getSavedTabs, saveTabs } from '../store/offline';
@@ -112,6 +113,7 @@ async function download(ids: string[]): Promise<Map<string, Tab>> {
         snapshot.docs.forEach((d) => result.set(String(d.data().id), toTab(d.data())));
       }),
     );
+    (await downloadOwnTakenDown(ids.filter((id) => !result.has(id)))).forEach((tab) => result.set(tab.id, tab));
   } catch (e) {
     // the connection dropped part way through
     if (!navigator.onLine) throw new OfflineError();
@@ -120,6 +122,35 @@ async function download(ids: string[]): Promise<Map<string, Tab>> {
   result.forEach((tab) => tabCache.set(tab.id, tab));
   await saveTabs([...result.values()]);
   return result;
+}
+
+/** One status, so a query can hold 30 IDs. */
+const MAX_OWN_IDS_PER_QUERY = 30;
+
+/**
+ * The signed-in user's own tabs among `ids` that were taken down after a copyright notice (status
+ * `takedown`). The Firestore rules keep those readable by their author only, as private tabs, so
+ * the public status filter never returns them.
+ */
+async function downloadOwnTakenDown(ids: string[]): Promise<Tab[]> {
+  if (ids.length === 0) return [];
+  const uid = (await whenAccountReady()).user?.uid;
+  if (!uid) return [];
+  const tabs: Tab[] = [];
+  try {
+    for (let i = 0; i < ids.length; i += MAX_OWN_IDS_PER_QUERY) {
+      const chunk = ids.slice(i, i + MAX_OWN_IDS_PER_QUERY);
+      const snapshot = await getDocs(
+        query(collection(db, 'tabs'), where('status', '==', 'takedown'), where('contributor.user_id', '==', uid), where('id', 'in', chunk)),
+      );
+      snapshot.docs.forEach((d) => tabs.push(toTab(d.data())));
+    }
+  } catch (e) {
+    // denied until the rules that allow this are live; missing tabs are shown as not found
+    if (!navigator.onLine) throw e;
+    console.warn("Couldn't check for your taken-down tabs", e);
+  }
+  return tabs;
 }
 
 export function toTab(d: DocumentData): Tab {

@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,6 +33,8 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.ui.tab.capoText
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.COPYRIGHT_POLICY_URL
+import com.gbros.tabslite.utilities.openWebPage
 
 /**
  * Where to go to fix a [SubmitProblem]: a detail sheet, or null for the editor itself
@@ -138,6 +141,8 @@ private fun ReviewTabContent(
             }
         }
 
+        RightsNotice()
+
         if (!state.isSignedIn) {
             SignInToSubmitCard(onSignIn = onSignIn)
         } else {
@@ -163,6 +168,25 @@ private fun ReviewRow(icon: ImageVector, tint: Color, text: String, action: @Com
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         Text(text = text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
         action()
+    }
+}
+
+/**
+ * Asks for only tabs the user may share, with a link to the website's copyright policy
+ */
+@Composable
+private fun RightsNotice() {
+    val context = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        Text(
+            text = stringResource(id = R.string.create_tab_rights_notice),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = { context.openWebPage(COPYRIGHT_POLICY_URL) }) {
+            Text(text = stringResource(id = R.string.create_tab_copyright_policy), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
