@@ -103,7 +103,8 @@ struct ProBadge: View {
         .font(.caption.weight(.semibold))
         .padding(.horizontal, 7)
         .padding(.vertical, 2)
-        .foregroundStyle(isPlus ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+        // on the tint, the background colour: white on the dark light-mode tint, black on the bright dark-mode one
+        .foregroundStyle(isPlus ? AnyShapeStyle(.background) : AnyShapeStyle(.secondary))
         .background {
             if isPlus {
                 Capsule().fill(.tint)
