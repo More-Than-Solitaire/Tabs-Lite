@@ -1,6 +1,6 @@
 package com.gbros.tabslite.data.sync
 
-import java.security.MessageDigest
+import org.kotlincrypto.hash.sha2.SHA256
 
 /**
  * The pure decision logic for syncing playlists with the account's Firestore copy
@@ -35,8 +35,8 @@ object PlaylistSync {
                 append(title).append('\u0000').append(description)
                 for (entry in entries) append('\u0000').append(entry.tabId).append('|').append(entry.transpose)
             }
-            MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray())
-                .joinToString("") { byte -> "%02x".format(byte) }
+            SHA256().digest(canonical.encodeToByteArray())
+                .toHexString()
         }
     }
 

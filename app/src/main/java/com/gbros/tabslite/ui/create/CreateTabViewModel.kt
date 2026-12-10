@@ -1,6 +1,5 @@
 package com.gbros.tabslite.ui.create
 
-import android.os.SystemClock
 import com.gbros.tabslite.utilities.AppLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,6 +43,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
 
 /**
  * What the create tab screen is for
@@ -181,7 +181,7 @@ class CreateTabViewModel(
     settings: SettingsRepository,
     account: AccountRepository,
     /** The time in milliseconds, for telling a two-digit fret from two notes */
-    private val clock: () -> Long = { SystemClock.elapsedRealtime() },
+    private val clock: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } },
     /**
      * Reads a file the user picked to import (ChordPro or Ultimate Guitar), whose content and capo
      * replace the tab's; null if nothing is being imported

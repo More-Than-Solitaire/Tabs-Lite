@@ -17,6 +17,8 @@ androidxTestCore = "1.7.0"
 robolectric = "4.18.1"
 kotlin = "2.4.21"
 kotlinCoroutines = "1.11.0"
+kotlinxDatetime = "0.8.0"
+kotlincryptoHash = "0.8.0"
 kotlinSerializationJson = "1.13.0"
 kotlinStdlibJdk8 = "2.4.21"
 ksp = "2.3.15"
@@ -69,6 +71,9 @@ org-jetbrains-kotlin-stdlib-jdk8 = { group = "org.jetbrains.kotlin", name = "kot
 org-jetbrains-kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinCoroutines" }
 org-jetbrains-kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinCoroutines" }
 org-jetbrains-kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinSerializationJson" }
+org-jetbrains-kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "kotlinxDatetime" }
+org-kotlincrypto-hash-md = { group = "org.kotlincrypto.hash", name = "md", version.ref = "kotlincryptoHash" }
+org-kotlincrypto-hash-sha2 = { group = "org.kotlincrypto.hash", name = "sha2", version.ref = "kotlincryptoHash" }
 androidx-compose-ui-text = { group = "androidx.compose.ui", name = "ui-text", version.ref = "uiText" }
 
 [plugins]

@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Clock
 
 /**
  * Favorites, Popular and the user's playlists: their entries and order, backups, sharing, and
@@ -344,7 +345,7 @@ class PlaylistRepository(
      * @return the new playlist
      */
     suspend fun createPlaylist(title: String, description: String): Playlist {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         val playlistId = dataAccess.upsert(Playlist(userCreated = true, title = title, description = description, dateCreated = now, dateModified = now)).toInt()
         return dataAccess.getPlaylist(playlistId)
     }
@@ -544,7 +545,7 @@ class PlaylistRepository(
             val currentFavorites = dataAccess.getAllEntriesInPlaylist(Playlist.FAVORITES_PLAYLIST_ID).map { it.tabId }.toSet()
             Playlist.FAVORITES_PLAYLIST_ID to entries.filter { it.tabId !in currentFavorites }
         } else {
-            val now = System.currentTimeMillis()
+            val now = Clock.System.now().toEpochMilliseconds()
             val newPlaylistId = dataAccess.upsert(
                 Playlist(userCreated = playlist.userCreated, title = playlist.title, dateCreated = now, dateModified = now, description = playlist.description)
             ).toInt()
@@ -633,7 +634,7 @@ class PlaylistRepository(
      * @return the new playlist's ID
      */
     suspend fun saveCopy(shared: SharedPlaylist.Snapshot): Int {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         val playlistId = dataAccess.upsert(
             Playlist(userCreated = true, title = shared.title, dateCreated = now, dateModified = now, description = shared.description)
         ).toInt()
