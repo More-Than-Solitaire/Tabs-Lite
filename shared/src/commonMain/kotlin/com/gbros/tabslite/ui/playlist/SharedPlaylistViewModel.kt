@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.sync.SharedPlaylist
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,18 +31,29 @@ data class SharedPlaylistUiState(
     sealed interface Status {
         data object Loading : Status
 
-        /** The link is wrong, or the owner stopped sharing the playlist */
+        /** The link is wrong, the owner stopped sharing the playlist, or it isn't shared with the user (yet) */
         data object NotFound : Status
 
         /** The playlist couldn't be loaded, for example while offline */
         data object Error : Status
 
-        data class Loaded(val playlist: SharedPlaylist.Snapshot) : Status
+        /**
+         * @property lockedTabIds The playlist's tabs the user can't open: private tabs its owner
+         * hasn't shared through it (yet). Only for playlists shared with the user as a member.
+         * @property isJoiningTabs Whether the owner's private tabs in it are being joined
+         */
+        data class Loaded(
+            val playlist: SharedPlaylist.Snapshot,
+            val lockedTabIds: Set<String> = emptySet(),
+            val isJoiningTabs: Boolean = false,
+        ) : Status
     }
 }
 
 /**
- * A playlist someone shared. Anyone with the link can open it, signed in or not.
+ * A playlist someone shared: with a link, which anyone can open, signed in or not, or with the
+ * signed-in user, who joined it with an invite. Opening a playlist shared with the user joins its
+ * owner's private tabs in it that they can't read yet.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SharedPlaylistViewModel(
@@ -55,12 +67,20 @@ class SharedPlaylistViewModel(
 
     private val status = reloads.transformLatest {
         emit(SharedPlaylistUiState.Status.Loading)
-        emit(load())
+        val loaded = load()
+        emit(loaded)
+        if (loaded is SharedPlaylistUiState.Status.Loaded && loaded.playlist.isMember) {
+            emit(loaded.copy(isJoiningTabs = true))
+            emit(loaded.copy(lockedTabIds = joinTabs(loaded.playlist)))
+        }
     }
 
     val state: StateFlow<SharedPlaylistUiState> = combine(status, isSaving) { status, isSaving -> SharedPlaylistUiState(status, isSaving) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SharedPlaylistUiState())
 
+    /**
+     * Load the playlist again, e.g. after the user joined it
+     */
     fun retry() {
         reloads.value++
     }
@@ -91,5 +111,20 @@ class SharedPlaylistViewModel(
     } catch (ex: Exception) {
         AppLog.w(TAG, "Couldn't load shared playlist $shareId", ex)
         SharedPlaylistUiState.Status.Error
+    }
+
+    /**
+     * Join the owner's private tabs in a playlist shared with the user
+     *
+     * @return the tabs the user still can't open
+     */
+    private suspend fun joinTabs(playlist: SharedPlaylist.Snapshot): Set<String> = try {
+        playlists.joinTabsOf(shareId, playlist)
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        // offline: the tabs open from their stored copies, or say they couldn't load
+        ErrorReports.unexpected(TAG, "Couldn't join the tabs in shared playlist $shareId", ex, "playlist.join")
+        emptySet()
     }
 }

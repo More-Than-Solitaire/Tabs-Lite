@@ -36,7 +36,7 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
      * Sign this device in as [uid] (or out, for null), as a session restored at startup would
      */
     fun signInAs(uid: String?) {
-        signedIn.value = uid?.let { AccountUser(it, email = "$it@example.com") }
+        signedIn.value = uid?.let { AccountUser(it, email = "$it@example.com", displayName = it.replaceFirstChar(Char::uppercase)) }
     }
 
     /**
@@ -59,6 +59,14 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
      */
     fun linkedPurchase(purchaseToken: String, uid: String) {
         purchaseOwners[purchaseToken] = uid
+    }
+
+    /**
+     * Whether [uid] has Pro now, as the Firestore rules' `isEntitled` checks
+     */
+    fun hasPro(uid: String): Boolean {
+        val entitlement = entitlements.value[uid] ?: return false
+        return entitlement["active"] == true && ((entitlement["expiresAt"] as? Long) ?: 0L) > Clock.System.now().toEpochMilliseconds()
     }
 
     private fun setEntitlement(uid: String, active: Boolean, expiresAtMs: Long, source: String) {

@@ -2,9 +2,18 @@ package com.gbros.tabslite.data.sync
 
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.TabsBackend
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.update
+import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,32 +21,57 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 /**
- * Shares Tabs Lite Pro subscribers' playlists with a link, and loads playlists shared by others.
- * Sharing a playlist sets the visibility of its synced document (`playlists/{id}`, see
- * [RemotePlaylists]) to [RemotePlaylists.LINK], so the link always shows the current playlist.
+ * Shares Tabs Lite Pro subscribers' playlists, and loads playlists shared by others. A playlist is
+ * shared through its synced document (`playlists/{id}`, see [RemotePlaylists]), in one of two ways:
+ * - with a link anyone can open: its visibility is [RemotePlaylists.LINK], so the link always shows
+ *   the current playlist
+ * - with specific people ([SharingRules]): an invite link adds whoever opens it to its `members`,
+ *   and they can then join the owner's private tabs in it, which list the playlist in their
+ *   `shared_via`. That's kept in step here after each sync, so tabs added later are shared too.
  *
- * The account's shared playlists are found by querying for its `ownerUid`, so every signed-in
+ * The account's shared playlists are found from its own playlist documents, so every signed-in
  * device knows which playlists are shared without storing anything locally. Favorites can't be
  * shared. Owned by [com.gbros.tabslite.data.PlaylistRepository].
  */
+@OptIn(ExperimentalAtomicApi::class)
 class PlaylistSharing(
     private val dataAccess: DataAccess,
     private val account: AccountRepository,
     private val store: RemotePlaylistStore,
+    private val backend: TabsBackend,
     private val scope: CoroutineScope,
+    private val clock: Clock = Clock.System,
 ) {
     private var started = false
 
     private val _shared = MutableStateFlow<Set<String>>(emptySet())
 
     /**
-     * The sync IDs of the playlists the signed-in account shares. Empty when signed out.
+     * The sync IDs of the playlists the signed-in account shares with a link. Empty when signed out.
      */
     val shared: StateFlow<Set<String>> = _shared.asStateFlow()
+
+    private val _members = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+
+    /**
+     * The people each of the signed-in account's playlists is shared with, by sync ID, for the
+     * playlists shared with anyone. Empty when signed out.
+     */
+    val members: StateFlow<Map<String, List<String>>> = _members.asStateFlow()
+
+    /**
+     * Playlists this device made invites to, with when the last one expires (epoch milliseconds),
+     * so tabs added to them are shared through them before anyone has joined. Forgotten when the
+     * app restarts; by then someone has usually joined.
+     */
+    private val invitedUntil = AtomicReference<Map<String, Long>>(emptyMap())
+
+    private var shareTabsJob: Job? = null
 
     /**
      * Watch the signed-in account's shared playlists. Safe to call more than once.
@@ -49,17 +83,39 @@ class PlaylistSharing(
         scope.launch {
             account.signedInUid.collectLatest { uid ->
                 _shared.value = emptySet()
+                _members.value = emptyMap()
                 if (uid != null) {
-                    store.observeShared(uid).collect { _shared.value = it }
+                    store.observeOwned(uid).collect { snapshot -> onOwnedPlaylists(uid, snapshot) }
                 }
             }
         }
     }
 
+    private fun onOwnedPlaylists(uid: String, snapshot: RemotePlaylistStore.Snapshot) {
+        val live = snapshot.documents.filter { it.fields["deleted"] != true }
+        _shared.value = live.filter { it.fields[RemotePlaylists.VISIBILITY_FIELD] == RemotePlaylists.LINK }.map { it.id }.toSet()
+        _members.value = live.associate { it.id to RemotePlaylists.membersOf(it.fields) }.filterValues { it.isNotEmpty() }
+        if (snapshot.isFromCache) return
+
+        // keep the private tabs in playlists shared with people joinable through them
+        val now = clock.now().toEpochMilliseconds()
+        val sharedWithPeople = live.filter { SharingRules.isSharedWithPeople(it.fields, invitedUntil.load()[it.id], now) }.map { it.id }
+        if (sharedWithPeople.isEmpty()) return
+        shareTabsJob?.cancel()
+        shareTabsJob = scope.launch {
+            for (syncId in sharedWithPeople) shareTabsThrough(syncId, uid)
+        }
+    }
+
     /**
-     * Whether a playlist is shared
+     * Whether a playlist is shared with a link
      */
     fun isShared(syncId: String): Flow<Boolean> = shared.map { syncId in it }.distinctUntilChanged()
+
+    /**
+     * The people a playlist is shared with
+     */
+    fun membersOf(syncId: String): Flow<List<String>> = members.map { it[syncId].orEmpty() }.distinctUntilChanged()
 
     /**
      * Share a playlist, or return its link if it's already shared. Waits for the server to accept
@@ -79,6 +135,8 @@ class PlaylistSharing(
         if (playlist.syncId in shared.value) return link
         // anyone with the link could see them
         if (dataAccess.hasPrivateTab(playlistId)) throw PrivateTabsException()
+        // the rules don't allow both
+        if (members.value[playlist.syncId].orEmpty().isNotEmpty()) throw SharedWithPeopleException()
 
         try {
             withTimeout(WRITE_TIMEOUT_MS) {
@@ -86,12 +144,7 @@ class PlaylistSharing(
                     store.update(playlist.syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.LINK)
                 } else {
                     // not synced to the account yet: upload it now, shared
-                    val entries = dataAccess.getOrderedEntriesInPlaylist(playlistId)
-                        .map { entry -> PlaylistSync.Entry(entry.tabId, entry.transpose, entry.dateAdded) }
-                    val content = PlaylistSync.contentOf(playlist.syncId, playlist.title, playlist.description, entries)
-                    val data = RemotePlaylists.document(uid, playlist.dateCreated, content, dataAccess.loadTabNames(entries.map { it.tabId })) +
-                        (RemotePlaylists.VISIBILITY_FIELD to RemotePlaylists.LINK)
-                    store.mergeAndWait(playlist.syncId, data)
+                    store.mergeAndWait(playlist.syncId, documentOf(uid, playlistId) + (RemotePlaylists.VISIBILITY_FIELD to RemotePlaylists.LINK))
                 }
             }
         } catch (ex: Exception) {
@@ -99,6 +152,17 @@ class PlaylistSharing(
             throw ShareException("Couldn't share the playlist. Check your internet connection and try again.", ex)
         }
         return link
+    }
+
+    /**
+     * The synced document of a local playlist, for uploading it before it's shared
+     */
+    private suspend fun documentOf(uid: String, playlistId: Int): Map<String, Any> {
+        val playlist = dataAccess.getPlaylist(playlistId)
+        val entries = dataAccess.getOrderedEntriesInPlaylist(playlistId)
+            .map { entry -> PlaylistSync.Entry(entry.tabId, entry.transpose, entry.dateAdded) }
+        val content = PlaylistSync.contentOf(playlist.syncId, playlist.title, playlist.description, entries)
+        return RemotePlaylists.document(uid, playlist.dateCreated, content, dataAccess.loadTabNames(entries.map { it.tabId }))
     }
 
     /**
@@ -118,8 +182,136 @@ class PlaylistSharing(
         }
     }
 
+    //#region sharing with people
+
     /**
-     * Load a playlist someone shared
+     * A new invite link to one of the account's playlists (Pro). Whoever opens it within
+     * [SharingRules.INVITE_LIFETIME] and signs in can view the playlist, and the account's private
+     * tabs in it.
+     *
+     * @throws SharingException if the playlist can't be shared with people
+     * @throws TabsBackend.NoInternetException if the server can't be reached
+     */
+    suspend fun invite(playlistId: Int): String {
+        val uid = account.signedInUid.value ?: throw SharingException(SharingProblem.SignInNeeded, "Sign in to share playlists")
+        if (!account.isPlus.value) throw SharingException(SharingProblem.ProNeeded, "Inviting people needs Pro")
+        val playlist = dataAccess.getPlaylist(playlistId)
+        if (playlist.syncId == PlaylistSync.FAVORITES_SYNC_ID || !RemotePlaylists.isId(playlist.syncId)) {
+            throw SharingException(SharingProblem.NotShareable, "Playlist $playlistId can't be shared")
+        }
+        if (playlist.syncId in shared.value) throw SharingException(SharingProblem.SharedWithLink, "Playlist ${playlist.syncId} is shared with a link")
+
+        val secret = SharingRules.newSecret()
+        val invite = SharingRules.newInvite(uid, clock.now().toEpochMilliseconds())
+        try {
+            withWriteTimeout {
+                // not synced to the account yet: upload it now, private
+                if (!store.existsOnServer(playlist.syncId)) store.mergeAndWait(playlist.syncId, documentOf(uid, playlistId))
+                store.createInvite(playlist.syncId, secret, invite)
+            }
+        } catch (ex: AccessDeniedException) {
+            throw SharingException(SharingProblem.NotShareable, "The server refused an invite to playlist ${playlist.syncId}", ex)
+        }
+        invitedUntil.update { it + (playlist.syncId to maxOf(it[playlist.syncId] ?: 0L, invite.expiresAtMs)) }
+        shareTabsThrough(playlist.syncId, uid)
+        return SharingRules.inviteLink(SharingRules.Target.Playlist, playlist.syncId, secret)
+    }
+
+    /**
+     * Add a playlist to `shared_via` on the account's own private tabs in it, so its members can
+     * join them. Failures are logged; it's tried again after the next sync.
+     */
+    private suspend fun shareTabsThrough(syncId: String, uid: String) {
+        val playlist = dataAccess.getPlaylistBySyncId(syncId) ?: return
+        val tabs = dataAccess.getTabsInPlaylist(playlist.playlistId)
+        for (tabId in SharingRules.tabsToShareVia(tabs, syncId, uid)) {
+            try {
+                withWriteTimeout { backend.shareTabVia(tabId, syncId) }
+                val stored = dataAccess.getTabInstance(tabId)
+                dataAccess.upsert(stored.copy(sharedVia = (stored.sharedVia + syncId).distinct()))
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: AccessDeniedException) {
+                // taken down, or submitted and approved meanwhile
+                AppLog.w(TAG, "Couldn't share tab $tabId through playlist $syncId", ex)
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't share tab $tabId through playlist $syncId", ex, "playlist.invite")
+                return
+            }
+        }
+    }
+
+    /**
+     * Who one of the account's playlists is shared with: its members, with the name each chose
+     */
+    suspend fun peopleWithAccess(playlistId: Int): List<SharingRules.Access> {
+        val uid = account.signedInUid.value ?: return emptyList()
+        val syncId = dataAccess.getPlaylist(playlistId).syncId
+        val members = store.read(syncId)?.let(RemotePlaylists::membersOf).orEmpty()
+        if (members.isEmpty()) return emptyList()
+        return SharingRules.peopleWithAccess(members, store.readAccess(syncId), uid)
+    }
+
+    /**
+     * Take the person with [memberUid] off one of the account's playlists, and delete how they joined
+     */
+    suspend fun removeMember(syncId: String, memberUid: String) {
+        withWriteTimeout { store.removeMember(syncId, memberUid) }
+        _members.update { all -> (all + (syncId to all[syncId].orEmpty() - memberUid)).filterValues { it.isNotEmpty() } }
+    }
+
+    /**
+     * Join a playlist with the invite [secret] from its link, showing [name] to its owner. Does
+     * nothing if the user is already a member, or owns it.
+     *
+     * @throws SharingException if the invite can't be used
+     */
+    suspend fun join(shareId: String, secret: String, name: String) {
+        val uid = account.signedInUid.value ?: throw SharingException(SharingProblem.SignInNeeded, "Sign in to join a playlist")
+        if (!RemotePlaylists.isId(shareId)) throw SharingException(SharingProblem.InviteNotWorking, "Not a playlist ID")
+        val fields = store.read(shareId)
+        if (fields != null && (fields[RemotePlaylists.OWNER_FIELD] == uid || SharingRules.isMember(fields, uid))) return
+
+        val invite = store.readInvite(shareId, secret)
+        when (val check = SharingRules.checkInvite(invite, clock.now().toEpochMilliseconds())) {
+            SharingRules.InviteCheck.Missing -> throw SharingException(SharingProblem.InviteNotWorking, "No such invite to playlist $shareId")
+            SharingRules.InviteCheck.Expired -> throw SharingException(SharingProblem.InviteExpired, "The invite to playlist $shareId expired")
+            is SharingRules.InviteCheck.Live -> try {
+                withWriteTimeout { store.join(shareId, uid, SharingRules.accessDocument(uid, name, SharingRules.Via.Invite(secret, check.by))) }
+            } catch (ex: AccessDeniedException) {
+                throw SharingException(SharingProblem.InviteNotWorking, "The server refused joining playlist $shareId", ex)
+            }
+        }
+    }
+
+    /**
+     * Whether the signed-in user can open the playlist [shareId] already: they own it, they're one
+     * of its members, or it's shared with a link
+     */
+    suspend fun hasAccess(shareId: String): Boolean {
+        val uid = account.signedInUid.value ?: return false
+        if (!RemotePlaylists.isId(shareId)) return false
+        val fields = store.read(shareId) ?: return false
+        return fields[RemotePlaylists.OWNER_FIELD] == uid || RemotePlaylists.parseShared(fields, uid) != null
+    }
+
+    /**
+     * The name the signed-in user showed the owner when they joined the playlist [shareId], to show
+     * the authors of its tabs too, or null if there's no record of it
+     */
+    suspend fun nameIn(shareId: String): String? {
+        val uid = account.signedInUid.value ?: return null
+        return try {
+            store.readAccess(shareId, uid)?.name?.takeIf { it.isNotBlank() }
+        } catch (ex: AccessDeniedException) {
+            null
+        }
+    }
+
+    //#endregion
+
+    /**
+     * Load a playlist someone shared, with a link or with the signed-in user
      *
      * @return The playlist, or null if there's no such shared playlist (or it was unshared)
      * @throws Exception if it couldn't be loaded
@@ -127,7 +319,7 @@ class PlaylistSharing(
     suspend fun load(shareId: String): SharedPlaylist.Snapshot? {
         if (!RemotePlaylists.isId(shareId)) return null
         // the rules only let others read a playlist while it's shared
-        return store.read(shareId)?.let(RemotePlaylists::parseShared)
+        return store.read(shareId)?.let { fields -> RemotePlaylists.parseShared(fields, account.signedInUid.value) }
     }
 
     companion object {
@@ -153,3 +345,8 @@ open class ShareException(message: String, cause: Throwable? = null) : Exception
  * could see them
  */
 class PrivateTabsException : ShareException("The playlist has private tabs in it")
+
+/**
+ * The playlist is shared with people, so it can't also be shared with a link
+ */
+class SharedWithPeopleException : ShareException("The playlist is shared with people")

@@ -8,8 +8,10 @@ import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestTypeFields
+import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ChordFetchReports
 import com.gbros.tabslite.utilities.ErrorReports
@@ -489,6 +491,85 @@ class BridgedTabsBackend(
             capo = (fields["capo"] as? Number)?.toInt() ?: 0,
             summary = fields.string("summary"),
         )
+    }
+
+    //#endregion
+
+    //#region sharing private tabs with people (the same calls as BackendConnection)
+
+    private fun tabInvite(tabId: String, secret: String) = "$TABS/$tabId/${SharingRules.INVITES_COLLECTION}/$secret"
+
+    private fun tabAccess(tabId: String) = "$TABS/$tabId/${SharingRules.ACCESS_COLLECTION}"
+
+    /**
+     * Run a request, turning its failures into the app's: [AccessDeniedException] when the rules
+     * refuse it, and [NoInternetException] when the server can't be reached (`firestoreCall` on Android)
+     */
+    private suspend fun <T> firestoreCall(request: suspend () -> T): T = try {
+        request()
+    } catch (ex: FirebaseBridgeException) {
+        throw when (ex.code) {
+            FirebaseBridgeException.PERMISSION_DENIED, "NOT_FOUND" -> AccessDeniedException("Firestore refused the request (${ex.code})", ex)
+            FirebaseBridgeException.UNAVAILABLE -> NoInternetException("Firestore couldn't be reached", ex)
+            else -> ex
+        }
+    }
+
+    override suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite) {
+        firestoreCall {
+            firestore.set(tabInvite(tabId, secret), mapOf("by" to invite.by, "expiresAt" to FirestoreFieldValue.Timestamp(invite.expiresAtMs)))
+        }
+        AppLog.v(TAG, "Created an invite to tab $tabId")
+    }
+
+    override suspend fun fetchTabInvite(tabId: String, secret: String): SharingRules.Invite? = firestoreCall {
+        SharingRules.parseInvite(firestore.get(tabInvite(tabId, secret), serverOnly = true)?.fields)
+    }
+
+    override suspend fun joinTab(tabId: String, uid: String, access: Map<String, Any>) {
+        firestoreCall {
+            firestore.batch(
+                FirestoreWrite.Set("${tabAccess(tabId)}/$uid", access + ("joinedAt" to FirestoreFieldValue.ServerTimestamp), merge = false),
+                FirestoreWrite.Update("$TABS/$tabId", mapOf(SharingRules.READERS_FIELD to FirestoreFieldValue.ArrayUnion(listOf(uid)))),
+            )
+        }
+        AppLog.v(TAG, "Joined tab $tabId")
+    }
+
+    override suspend fun removeTabReader(tabId: String, uid: String) {
+        val me = signedInUidForSubmitting()
+        // a reader leaving changes only the readers; the author's changes also say when they made them
+        val change = if (uid == me) {
+            mapOf<String, Any?>(SharingRules.READERS_FIELD to FirestoreFieldValue.ArrayRemove(listOf(uid)))
+        } else {
+            mapOf(SharingRules.READERS_FIELD to FirestoreFieldValue.ArrayRemove(listOf(uid)), "updated_at" to FirestoreFieldValue.ServerTimestamp)
+        }
+        firestoreCall {
+            firestore.batch(FirestoreWrite.Update("$TABS/$tabId", change), FirestoreWrite.Delete("${tabAccess(tabId)}/$uid"))
+        }
+        AppLog.v(TAG, "Removed a reader from tab $tabId")
+    }
+
+    override suspend fun fetchTabAccess(tabId: String): List<SharingRules.Access> = firestoreCall {
+        firestore.get(FirestoreQuery(tabAccess(tabId), null), serverOnly = true).documents.map { SharingRules.parseAccess(it.id, it.fields) }
+    }
+
+    override suspend fun fetchTabAccess(tabId: String, uid: String): SharingRules.Access? = firestoreCall {
+        firestore.get("${tabAccess(tabId)}/$uid", serverOnly = true)?.let { SharingRules.parseAccess(uid, it.fields) }
+    }
+
+    override suspend fun shareTabVia(tabId: String, playlistId: String) {
+        signedInUidForSubmitting()
+        firestoreCall {
+            firestore.update(
+                "$TABS/$tabId",
+                mapOf(
+                    SharingRules.SHARED_VIA_FIELD to FirestoreFieldValue.ArrayUnion(listOf(playlistId)),
+                    "updated_at" to FirestoreFieldValue.ServerTimestamp,
+                ),
+            )
+        }
+        AppLog.v(TAG, "Shared tab $tabId through playlist $playlistId")
     }
 
     //#endregion

@@ -12,6 +12,13 @@ object TabLink {
     const val LINK_PATTERN = "$LINK_PREFIX{tabId}"
 
     /**
+     * The deep link pattern for a tab with an optional invite to a private tab
+     * ([com.gbros.tabslite.data.sync.SharingRules.inviteLink]), with `{tabId}` and `{invite}` as
+     * the placeholders
+     */
+    const val INVITE_LINK_PATTERN = "$LINK_PATTERN?invite={invite}"
+
+    /**
      * The link that opens a tab
      */
     fun link(tabId: String): String = LINK_PREFIX + tabId

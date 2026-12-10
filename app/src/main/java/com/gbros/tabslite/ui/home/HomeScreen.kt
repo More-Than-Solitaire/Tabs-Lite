@@ -456,6 +456,7 @@ fun HomeScreen(
                 2 -> PlaylistListView(
                     playlists = state.playlists,
                     sharedSyncIds = state.sharedPlaylistSyncIds,
+                    sharedWithPeopleSyncIds = state.playlistsSharedWithPeople,
                     onCreatePlaylist = onCreatePlaylist,
                     navigateToPlaylistById = navigateToPlaylistById
                 )

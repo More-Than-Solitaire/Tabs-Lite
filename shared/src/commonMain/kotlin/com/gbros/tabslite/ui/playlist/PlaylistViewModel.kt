@@ -11,6 +11,10 @@ import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.sync.PrivateTabsException
 import com.gbros.tabslite.data.sync.ShareException
+import com.gbros.tabslite.data.sync.SharedWithPeopleException
+import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.ui.common.sharingFailureMessage
+import kotlinx.coroutines.CancellationException
 import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.common.SongSelectionUiState
 import com.gbros.tabslite.ui.common.UserMessage
@@ -57,6 +61,32 @@ data class PlaylistUiState(
     val shareError: String? = null,
 
     /**
+     * How many people the playlist is shared with
+     */
+    val memberCount: Int = 0,
+
+    /**
+     * The invite link made on this screen, once it's made
+     */
+    val inviteLink: String? = null,
+
+    /**
+     * Whether an invite link is being made
+     */
+    val isCreatingInvite: Boolean = false,
+
+    /**
+     * Who the playlist is shared with, with the name each chose; null until loaded
+     */
+    val people: List<SharingRules.Access>? = null,
+    val isLoadingPeople: Boolean = false,
+
+    /**
+     * The uids of the people being removed
+     */
+    val removingMembers: Set<String> = emptySet(),
+
+    /**
      * The songs picked to add to another playlist
      */
     val selection: SongSelectionUiState = SongSelectionUiState(),
@@ -76,7 +106,15 @@ class PlaylistViewModel(
     account: AccountRepository,
 ) : ViewModel() {
 
-    private data class ShareProgress(val isUpdating: Boolean = false, val error: String? = null)
+    private data class ShareProgress(
+        val isUpdating: Boolean = false,
+        val error: String? = null,
+        val inviteLink: String? = null,
+        val isCreatingInvite: Boolean = false,
+        val people: List<SharingRules.Access>? = null,
+        val isLoadingPeople: Boolean = false,
+        val removingMembers: Set<String> = emptySet(),
+    )
 
     private val shareProgress = MutableStateFlow(ShareProgress())
 
@@ -88,9 +126,9 @@ class PlaylistViewModel(
         playlists.observePlaylist(playlistId),
         playlists.observePlaylistTabs(playlistId),
         account.isPlus,
-        playlists.observeShareLink(playlistId),
+        combine(playlists.observeShareLink(playlistId), playlists.observeMembers(playlistId)) { link, members -> link to members },
         shareProgress,
-    ) { playlist, songs, isPlus, shareLink, share ->
+    ) { playlist, songs, isPlus, (shareLink, members), share ->
         PlaylistUiState(
             title = playlist?.title.orEmpty(),
             description = playlist?.description.orEmpty(),
@@ -99,6 +137,12 @@ class PlaylistViewModel(
             shareLink = shareLink,
             isUpdatingShare = share.isUpdating,
             shareError = share.error,
+            memberCount = members.size,
+            inviteLink = share.inviteLink,
+            isCreatingInvite = share.isCreatingInvite,
+            people = share.people,
+            isLoadingPeople = share.isLoadingPeople,
+            removingMembers = share.removingMembers,
         )
     }
 
@@ -130,16 +174,88 @@ class PlaylistViewModel(
 
     private fun updateShare(action: suspend () -> Unit) {
         if (shareProgress.value.isUpdating) return
-        shareProgress.value = ShareProgress(isUpdating = true)
+        shareProgress.update { it.copy(isUpdating = true, error = null) }
         viewModelScope.launch {
             try {
                 action()
-                shareProgress.value = ShareProgress()
+                shareProgress.update { it.copy(isUpdating = false) }
             } catch (ex: PrivateTabsException) {
-                shareProgress.value = ShareProgress()
+                shareProgress.update { it.copy(isUpdating = false) }
                 userMessage.value = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)
+            } catch (ex: SharedWithPeopleException) {
+                shareProgress.update { it.copy(isUpdating = false) }
+                userMessage.value = UserMessage(Message.PlaylistSharedWithPeople, isError = true)
             } catch (ex: ShareException) {
-                shareProgress.value = ShareProgress(error = ex.message)
+                shareProgress.update { it.copy(isUpdating = false, error = ex.message) }
+            }
+        }
+    }
+
+    //#endregion
+
+    //#region sharing with people
+
+    /**
+     * Make a new invite link to the playlist (Pro). Each tap makes another, so a link can be sent to
+     * one person at a time.
+     *
+     * @param onInvited Called with the link, to send it
+     */
+    fun invite(onInvited: (link: String) -> Unit = {}) {
+        if (shareProgress.value.isCreatingInvite) return
+        shareProgress.update { it.copy(isCreatingInvite = true) }
+        viewModelScope.launch {
+            try {
+                val link = playlists.invite(playlistId)
+                shareProgress.update { it.copy(isCreatingInvite = false, inviteLink = link) }
+                onInvited(link)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                val message = sharingFailureMessage(ex, TAG, "Couldn't create an invite to playlist $playlistId", "playlist.invite", Message.InviteFailed)
+                shareProgress.update { it.copy(isCreatingInvite = false) }
+                userMessage.value = UserMessage(message, isError = true)
+            }
+        }
+    }
+
+    /**
+     * Load who the playlist is shared with
+     */
+    fun loadPeople() {
+        if (shareProgress.value.isLoadingPeople) return
+        shareProgress.update { it.copy(isLoadingPeople = true) }
+        viewModelScope.launch {
+            try {
+                val people = playlists.peopleWithAccess(playlistId)
+                shareProgress.update { it.copy(isLoadingPeople = false, people = people) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                val message = sharingFailureMessage(ex, TAG, "Couldn't load who has access to playlist $playlistId", "access.list", Message.PeopleLoadFailed)
+                shareProgress.update { it.copy(isLoadingPeople = false) }
+                userMessage.value = UserMessage(message, isError = true)
+            }
+        }
+    }
+
+    /**
+     * Stop sharing the playlist with the person with [uid], and the private tabs in it they joined
+     * through it
+     */
+    fun removeMember(uid: String) {
+        if (uid in shareProgress.value.removingMembers) return
+        shareProgress.update { it.copy(removingMembers = it.removingMembers + uid) }
+        viewModelScope.launch {
+            try {
+                playlists.removeMember(playlistId, uid)
+                shareProgress.update { it.copy(removingMembers = it.removingMembers - uid, people = it.people?.filter { person -> person.uid != uid }) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                val message = sharingFailureMessage(ex, TAG, "Couldn't remove someone from playlist $playlistId", "access.remove", Message.AccessRemoveFailed)
+                shareProgress.update { it.copy(removingMembers = it.removingMembers - uid) }
+                userMessage.value = UserMessage(message, isError = true)
             }
         }
     }

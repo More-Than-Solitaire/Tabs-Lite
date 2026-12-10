@@ -25,7 +25,11 @@ fun GenericInformationCard(
     colors: CardColors,
     icon: ImageVector,
     iconContentDescription: String? = null,
-    textColor: Color = Color.Unspecified
+    textColor: Color = Color.Unspecified,
+    /**
+     * A button at the end of the card, e.g. to act on what it says
+     */
+    action: (@Composable () -> Unit)? = null,
 ) {
     Card(
         colors = colors
@@ -41,8 +45,10 @@ fun GenericInformationCard(
                 text = text,
                 color = textColor,
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .padding(all = 4.dp)
             )
+            action?.invoke()
         }
     }
 }
