@@ -20,6 +20,12 @@ import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.media.MediaSessionNowPlayingSource
+import com.gbros.tabslite.platform.CredentialManagerGoogleSignIn
+import com.gbros.tabslite.platform.FirebaseAccountAuth
+import com.gbros.tabslite.platform.FirebaseAccountFunctions
+import com.gbros.tabslite.platform.FirestoreEntitlementSource
+import com.gbros.tabslite.platform.FirestoreRemotePlaylistStore
+import com.gbros.tabslite.platform.PlayBillingPurchases
 import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
@@ -82,9 +88,19 @@ class AppContainer(private val context: Context) {
 
     val tabs: TabRepository by lazy { TabRepository(dataAccess, backend) }
 
-    val account: AccountRepository by lazy { AccountRepository(context, dataAccess, appScope) }
+    val account: AccountRepository by lazy {
+        AccountRepository(
+            dataAccess = dataAccess,
+            scope = appScope,
+            auth = FirebaseAccountAuth(context),
+            googleSignIn = CredentialManagerGoogleSignIn(context),
+            entitlements = FirestoreEntitlementSource(),
+            functions = FirebaseAccountFunctions(),
+            purchases = PlayBillingPurchases(context.applicationContext, appScope),
+        )
+    }
 
-    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, appScope) }
+    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, FirestoreRemotePlaylistStore(), appScope) }
 
     val nowPlaying: NowPlayingRepository by lazy { NowPlayingRepository(settings, account, MediaSessionNowPlayingSource(context)) }
 

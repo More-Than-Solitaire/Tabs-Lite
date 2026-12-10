@@ -2,24 +2,17 @@ package com.gbros.tabslite.data
 
 import androidx.room.TypeConverter
 import com.gbros.tabslite.data.chord.ChordMarker
-import com.google.gson.Gson
 import kotlinx.serialization.json.Json
-import java.util.*
 
 /**
  * Type converters to allow Room to reference complex data types.
  */
 class Converters {
-    @TypeConverter fun calendarToDatestamp(calendar: Calendar): Long = calendar.timeInMillis
-
-    @TypeConverter fun datestampToCalendar(value: Long): Calendar =
-            Calendar.getInstance().apply { timeInMillis = value }
+    @TypeConverter
+    fun arrayListToJson(value: ArrayList<String>?): String = GsonCompatibleJson.encodeStrings(value)
 
     @TypeConverter
-    fun arrayListToJson(value: ArrayList<String>?): String = gson.toJson(value)
-
-    @TypeConverter
-    fun jsonToArrayList(value: String) = ArrayList(gson.fromJson(value, Array<String>::class.java).toList())
+    fun jsonToArrayList(value: String): ArrayList<String> = ArrayList(GsonCompatibleJson.decodeStrings(value))
     
     // Chord markers are stored as JSON arrays. Rows written by older app versions (with the chrynan
     // chords library and Gson) use the same property names plus a few extra ones, such as "type",
@@ -55,7 +48,6 @@ class Converters {
     fun toList(value: String) = Json.decodeFromString<List<String>>(value)
 
     companion object {
-        private val gson = Gson()
         private val markerJson = Json { ignoreUnknownKeys = true }
     }
 }

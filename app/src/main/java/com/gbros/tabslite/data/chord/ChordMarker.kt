@@ -1,7 +1,5 @@
 package com.gbros.tabslite.data.chord
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
 
 /**
@@ -30,24 +28,20 @@ enum class Finger(val position: Int) {
  * The property names match the JSON that older app versions stored in `chord_variation` (written
  * by the chrynan chords library), so those rows still read; see [com.gbros.tabslite.data.Converters].
  */
-sealed interface ChordMarker : Parcelable {
+sealed interface ChordMarker {
     /** A fretted note on [string] */
     @Serializable
-    @Parcelize
     data class Note(val fret: Int, val string: Int, val finger: Finger = Finger.UNKNOWN) : ChordMarker
 
     /** [string] is played open */
     @Serializable
-    @Parcelize
     data class Open(val string: Int) : ChordMarker
 
     /** [string] isn't played */
     @Serializable
-    @Parcelize
     data class Muted(val string: Int) : ChordMarker
 
     /** One finger holding [fret] down across the strings from [startString] to [endString] */
     @Serializable
-    @Parcelize
     data class Bar(val fret: Int, val startString: Int, val endString: Int, val finger: Finger = Finger.UNKNOWN) : ChordMarker
 }

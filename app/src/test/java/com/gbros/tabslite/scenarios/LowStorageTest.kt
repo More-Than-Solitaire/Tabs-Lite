@@ -1,7 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -26,7 +26,7 @@ class LowStorageTest {
         disconnect()
 
         val offline = newTabScreen(tab.tabId)
-        assertEquals(LoadingState.Error(R.string.message_tab_load_no_internet), offline.state.shown().loadingState)
+        assertEquals(LoadingState.Error(Message.TabLoadNoInternet), offline.state.shown().loadingState)
         assertEquals("", offline.state.shown().tab?.content)
         assertEquals("Wonderwall", offline.state.shown().tab?.songName)  // what search shows is kept
 

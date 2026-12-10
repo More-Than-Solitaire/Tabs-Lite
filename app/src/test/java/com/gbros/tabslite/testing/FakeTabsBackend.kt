@@ -1,6 +1,6 @@
 package com.gbros.tabslite.testing
 
-import android.content.res.Resources.NotFoundException
+import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation

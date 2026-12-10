@@ -4,24 +4,15 @@ import android.util.Log
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.utilities.TAG
-import com.google.firebase.Firebase
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestoreException
-import com.google.firebase.firestore.SetOptions
-import com.google.firebase.firestore.Source
-import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 
 /**
@@ -33,8 +24,12 @@ import kotlinx.coroutines.withTimeout
  * device knows which playlists are shared without storing anything locally. Favorites can't be
  * shared. Owned by [com.gbros.tabslite.data.PlaylistRepository].
  */
-class PlaylistSharing(private val dataAccess: DataAccess, private val account: AccountRepository, private val scope: CoroutineScope) {
-    private val collection get() = Firebase.firestore.collection(RemotePlaylists.COLLECTION)
+class PlaylistSharing(
+    private val dataAccess: DataAccess,
+    private val account: AccountRepository,
+    private val store: RemotePlaylistStore,
+    private val scope: CoroutineScope,
+) {
     private var started = false
 
     private val _shared = MutableStateFlow<Set<String>>(emptySet())
@@ -52,27 +47,13 @@ class PlaylistSharing(private val dataAccess: DataAccess, private val account: A
         started = true
 
         scope.launch {
-            account.currentUser.map { user -> user?.uid }.distinctUntilChanged().collectLatest { uid ->
+            account.signedInUid.collectLatest { uid ->
                 _shared.value = emptySet()
                 if (uid != null) {
-                    sharedBy(uid).collect { _shared.value = it }
+                    store.observeShared(uid).collect { _shared.value = it }
                 }
             }
         }
-    }
-
-    private fun sharedBy(uid: String): Flow<Set<String>> = callbackFlow {
-        val query = collection
-            .whereEqualTo(RemotePlaylists.OWNER_FIELD, uid)
-            .whereEqualTo(RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.LINK)
-        val registration = query.addSnapshotListener { snapshot, error ->
-            if (error != null) {
-                Log.w(TAG, "Couldn't load shared playlists", error)
-            } else if (snapshot != null) {
-                trySend(snapshot.documents.map { document -> document.id }.toSet())
-            }
-        }
-        awaitClose { registration.remove() }
     }
 
     /**
@@ -88,7 +69,7 @@ class PlaylistSharing(private val dataAccess: DataAccess, private val account: A
      * @throws ShareException if it couldn't be shared
      */
     suspend fun share(playlistId: Int): String {
-        val uid = account.currentUser.value?.uid ?: throw ShareException("Sign in to share playlists")
+        val uid = account.signedInUid.value ?: throw ShareException("Sign in to share playlists")
         if (!account.isPlus.value) throw ShareException("Sharing playlists needs Tabs Lite Pro")
         val playlist = dataAccess.getPlaylist(playlistId)
         if (playlist.syncId == PlaylistSync.FAVORITES_SYNC_ID || !RemotePlaylists.isId(playlist.syncId)) {
@@ -97,19 +78,18 @@ class PlaylistSharing(private val dataAccess: DataAccess, private val account: A
         val link = SharedPlaylist.link(playlist.syncId)
         if (playlist.syncId in shared.value) return link
 
-        val document = collection.document(playlist.syncId)
         try {
             withTimeout(WRITE_TIMEOUT_MS) {
-                if (document.get(Source.SERVER).await().exists()) {
-                    document.update(RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.LINK).await()
+                if (store.existsOnServer(playlist.syncId)) {
+                    store.update(playlist.syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.LINK)
                 } else {
                     // not synced to the account yet: upload it now, shared
                     val entries = dataAccess.getOrderedEntriesInPlaylist(playlistId)
                         .map { entry -> PlaylistSync.Entry(entry.tabId, entry.transpose, entry.dateAdded) }
                     val content = PlaylistSync.contentOf(playlist.syncId, playlist.title, playlist.description, entries)
                     val data = RemotePlaylists.document(uid, playlist.dateCreated, content, dataAccess.loadTabNames(entries.map { it.tabId })) +
-                        mapOf(RemotePlaylists.VISIBILITY_FIELD to RemotePlaylists.LINK, RemotePlaylists.UPDATED_AT_FIELD to FieldValue.serverTimestamp())
-                    document.set(data, SetOptions.merge()).await()
+                        (RemotePlaylists.VISIBILITY_FIELD to RemotePlaylists.LINK)
+                    store.mergeAndWait(playlist.syncId, data)
                 }
             }
         } catch (ex: Exception) {
@@ -128,7 +108,7 @@ class PlaylistSharing(private val dataAccess: DataAccess, private val account: A
         if (syncId !in shared.value) return
         try {
             withTimeout(WRITE_TIMEOUT_MS) {
-                collection.document(syncId).update(RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.PRIVATE).await()
+                store.update(syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.PRIVATE)
             }
         } catch (ex: Exception) {
             Log.w(TAG, "Couldn't stop sharing playlist $syncId", ex)
@@ -144,14 +124,8 @@ class PlaylistSharing(private val dataAccess: DataAccess, private val account: A
      */
     suspend fun load(shareId: String): SharedPlaylist.Snapshot? {
         if (!RemotePlaylists.isId(shareId)) return null
-        val document = try {
-            collection.document(shareId).get(Source.SERVER).await()
-        } catch (ex: FirebaseFirestoreException) {
-            // the rules only let others read a playlist while it's shared
-            if (ex.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) return null
-            throw ex
-        }
-        return document.data?.let(RemotePlaylists::parseShared)
+        // the rules only let others read a playlist while it's shared
+        return store.read(shareId)?.let(RemotePlaylists::parseShared)
     }
 
     companion object {

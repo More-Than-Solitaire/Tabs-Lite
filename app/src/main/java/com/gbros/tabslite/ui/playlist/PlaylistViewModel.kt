@@ -3,7 +3,7 @@ package com.gbros.tabslite.ui.playlist
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.playlist.Playlist
@@ -197,7 +197,7 @@ class PlaylistViewModel(
         val state = state.value
         val target = state.selection.targetPlaylist ?: return
         selection.addTo(target, state.songs)
-        userMessage.value = UserMessage(R.string.message_songs_added_to_playlist, listOf(target.title))
+        userMessage.value = UserMessage(Message.SongsAddedToPlaylist, listOf(target.title))
     }
 
     fun onUserMessageShown() {

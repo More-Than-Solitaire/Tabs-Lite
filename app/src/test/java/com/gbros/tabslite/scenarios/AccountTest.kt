@@ -4,7 +4,9 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,5 +28,185 @@ class AccountTest {
         assertFalse(state.hasUnlinkedPurchase)
         assertNull(state.errorMessage)
         assertEquals(AccountRepository.LinkState.Idle, state.linkState)
+    }
+
+    @Test
+    fun signingInWithGoogleShowsTheAccount() = app.scenario {
+        googleAccounts.account = "player@example.com"
+        val screen = newAccountScreen()
+
+        screen.signInWithGoogle()
+
+        val state = screen.state.shown()
+        assertTrue(state.isSignedIn)
+        assertEquals("player@example.com", state.signedInEmail)
+        assertFalse(state.isPlus)
+        assertNull(state.errorMessage)
+    }
+
+    @Test
+    fun closingTheAccountPickerStaysSignedOut() = app.scenario {
+        googleAccounts.userCancels = true
+        val screen = newAccountScreen()
+
+        screen.signInWithGoogle()
+
+        val state = screen.state.shown()
+        assertFalse(state.isSignedIn)
+        assertNull(state.errorMessage)
+    }
+
+    @Test
+    fun withoutAGoogleAccountSigningInExplainsWhy() = app.scenario {
+        googleAccounts.account = null
+        val screen = newAccountScreen()
+
+        screen.signInWithGoogle()
+
+        val state = screen.state.shown()
+        assertFalse(state.isSignedIn)
+        assertTrue(state.errorMessage!!.startsWith("No Google account found"))
+    }
+
+    @Test
+    fun signingOutShowsSigningInAgain() = app.scenario {
+        val screen = newAccountScreen()
+        screen.signInWithGoogle()
+        screen.state.shown()
+
+        screen.signOut()
+
+        val state = screen.state.shown()
+        assertFalse(state.isSignedIn)
+        assertNull(state.signedInEmail)
+    }
+
+    @Test
+    fun anAccountWithCurrentProShowsProUntilItsEndDate() = app.scenario {
+        val endsAt = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000
+        accountServer.grantPro("pro-user", expiresAtMs = endsAt)
+
+        signIn("pro-user")
+
+        val state = newAccountScreen().state.shown()
+        assertTrue(state.isPlus)
+        assertEquals(endsAt, state.plusExpiresAt?.time)
+        assertTrue(newHome().state.shown().isPlus)
+    }
+
+    @Test
+    fun anExpiredSubscriptionIsNotPro() = app.scenario {
+        accountServer.grantPro("lapsed-user", expiresAtMs = System.currentTimeMillis() - 1000)
+
+        signIn("lapsed-user")
+
+        val state = newAccountScreen().state.shown()
+        assertTrue(state.isSignedIn)
+        assertFalse(state.isPlus)
+        assertFalse(newHome().state.shown().isPlus)
+    }
+
+    @Test
+    fun proEndsWhileTheAppIsOpen() = app.scenario {
+        signInWithPro("pro-user")
+        val screen = newAccountScreen()
+        assertTrue(screen.state.shown().isPlus)
+
+        losePro()
+
+        assertFalse(screen.state.shown().isPlus)
+        assertTrue(screen.state.shown().isSignedIn)
+    }
+
+    @Test
+    fun signingOutEndsPro() = app.scenario {
+        signInWithPro("pro-user")
+        val screen = newAccountScreen()
+        assertTrue(screen.state.shown().isPlus)
+
+        screen.signOut()
+
+        assertFalse(screen.state.shown().isPlus)
+        assertFalse(newHome().state.shown().isPlus)
+    }
+
+    @Test
+    fun theStoresPriceIsShown() = app.scenario {
+        assertEquals("$9.99", newAccountScreen().state.shown().plusPrice)
+    }
+
+    @Test
+    fun withoutTheStoreThereIsNoPrice() = app.scenario {
+        playStore.makeUnavailable()
+
+        assertNull(newAccountScreen().state.shown().plusPrice)
+    }
+
+    @Test
+    fun buyingProGivesTheAccountPro() = app.scenario {
+        signIn("buyer")
+        val screen = newAccountScreen()
+        assertFalse(screen.state.shown().isPlus)
+
+        screen.subscribe()
+
+        val state = screen.state.shown()
+        assertTrue(state.isPlus)
+        assertTrue(state.hasPlaySubscription)
+        assertEquals(AccountRepository.LinkState.Linked, state.linkState)
+        assertFalse(state.hasUnlinkedPurchase)
+        assertNotNull(state.plusExpiresAt)
+    }
+
+    @Test
+    fun closingThePurchaseSheetDoesntGivePro() = app.scenario {
+        playStore.userCancels = true
+        signIn("buyer")
+        val screen = newAccountScreen()
+
+        screen.subscribe()
+
+        val state = screen.state.shown()
+        assertFalse(state.isPlus)
+        assertFalse(state.purchaseFailed)
+        assertEquals(AccountRepository.LinkState.Idle, state.linkState)
+    }
+
+    @Test
+    fun aFailedPurchasePointsToTheWebsite() = app.scenario {
+        playStore.purchasesFail = true
+        signIn("buyer")
+        val screen = newAccountScreen()
+
+        screen.subscribe()
+
+        val state = screen.state.shown()
+        assertFalse(state.isPlus)
+        assertTrue(state.purchaseFailed)
+    }
+
+    @Test
+    fun aPurchaseMadeBeforeSigningInIsLinkedOnSignIn() = app.scenario {
+        playStore.alreadyBought("earlier-purchase")
+        val screen = newAccountScreen()
+        assertTrue(screen.state.shown().hasUnlinkedPurchase)
+
+        signIn("buyer")
+
+        val state = screen.state.shown()
+        assertTrue(state.isPlus)
+        assertEquals(AccountRepository.LinkState.Linked, state.linkState)
+    }
+
+    @Test
+    fun aPurchaseLinkedToAnotherAccountIsntMoved() = app.scenario {
+        accountServer.linkedPurchase("earlier-purchase", uid = "someone-else")
+        playStore.alreadyBought("earlier-purchase")
+
+        signIn("buyer")
+
+        val state = newAccountScreen().state.shown()
+        assertFalse(state.isPlus)
+        assertEquals(AccountRepository.LinkState.BelongsToAnotherAccount, state.linkState)
     }
 }

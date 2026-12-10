@@ -54,6 +54,8 @@ import com.gbros.tabslite.data.tab.SongSearchResult
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.playlist.TabSuggestion
+import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.ErrorCard
@@ -268,7 +270,7 @@ fun SearchScreen(
                     .fillMaxSize()
                     .padding(all = 24.dp), contentAlignment = Alignment.Center
             ) {
-                ErrorCard(text = stringResource((state.loadingState as LoadingState.Error).messageStringRef))
+                ErrorCard(text = stringResource((state.loadingState as LoadingState.Error).message.stringRes()))
             }
         } else if (state.loadingState is LoadingState.Success && state.results.isEmpty()) {
             Box(
@@ -381,7 +383,7 @@ private fun SearchScreenPreview() {
 private fun SearchScreenPreviewError() {
     AppTheme {
         SearchScreen(
-            state = SearchUiState(query = "my song", results = resultsForPreview.take(1), loadingState = LoadingState.Error(R.string.error)),
+            state = SearchUiState(query = "my song", results = resultsForPreview.take(1), loadingState = LoadingState.Error(Message.SearchUnexpectedError)),
             searchBarQuery = "my song",
             searchBarSuggestions = SearchSuggestionsUiState(),
             onMoreSearchResultsNeeded = {},

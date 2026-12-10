@@ -1,0 +1,34 @@
+package com.gbros.tabslite.data
+
+/**
+ * The backend functions the signed in account calls. On Android they're Firebase callable
+ * functions ([com.gbros.tabslite.platform.FirebaseAccountFunctions]).
+ */
+interface AccountFunctions {
+    /**
+     * Thrown when the backend refuses a call
+     *
+     * @property code The backend's error code, such as [ALREADY_EXISTS]
+     */
+    class FunctionException(val code: String, message: String?, cause: Throwable? = null) : Exception(message, cause) {
+        companion object {
+            /** `linkPlayPurchase`: the purchase is already linked to another account */
+            const val ALREADY_EXISTS = "ALREADY_EXISTS"
+        }
+    }
+
+    /**
+     * Ask the backend to verify a Play purchase and grant Pro to the signed in account
+     * (`linkPlayPurchase`)
+     *
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun linkPlayPurchase(purchaseToken: String, productId: String)
+
+    /**
+     * Permanently delete the signed in account and everything stored for it (`deleteAccount`)
+     *
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun deleteAccount()
+}

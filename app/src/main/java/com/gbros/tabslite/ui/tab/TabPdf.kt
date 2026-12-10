@@ -3,10 +3,9 @@ package com.gbros.tabslite.ui.tab
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.buildAnnotatedString
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.tab.TabContent
+import com.gbros.tabslite.data.tab.TabText
 import java.io.OutputStream
 
 /**
@@ -71,7 +70,7 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
 
     // Each block is a separate line (or group of lines) with its surrounding line breaks trimmed, so join them with newlines,
     // keeping the blank line before a block that starts a new paragraph
-    val annotatedContent: AnnotatedString = buildAnnotatedString {
+    val annotatedContent: TabText = TabText.build {
         TabContent(transposedContent, notation).contentBlocks.forEachIndexed { index, block ->
             if (index > 0) append(if (block.spaceBefore) "\n\n" else "\n")
             append(block.content)
@@ -79,7 +78,7 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
     }
     val lineRegex = Regex("(.*)\\R?") // Regex to match a full line including its newline characters; group 1 is the line without them
 
-    lineRegex.findAll(annotatedContent).forEach { lineMatchResult ->
+    lineRegex.findAll(annotatedContent.text).forEach { lineMatchResult ->
         // The line content without its line break. Trailing spaces are kept because chord annotations can sit on them.
         val line = lineMatchResult.groupValues[1]
         val lineStartOffset = lineMatchResult.range.first
@@ -98,12 +97,12 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
         val lineEndOffset = lineStartOffset + line.length
 
         // Get all chord annotations for the current line
-        val lineAnnotations = annotatedContent.getStringAnnotations("chord", lineStartOffset, lineEndOffset)
+        val lineAnnotations = annotatedContent.chordsOverlapping(lineStartOffset, lineEndOffset)
 
         var lastCharIndexInLine = 0
         var lastChordRightEdge = 0f // right edge of the last chord drawn above this line, so chords don't overlap
         for (annotation in lineAnnotations) {
-            // getStringAnnotations returns annotations that overlap the line, so clamp them to the line's bounds
+            // chordsOverlapping returns chords that overlap the line, so clamp them to the line's bounds
             val annotationStartInLine = (annotation.start - lineStartOffset).coerceIn(0, line.length)
             val annotationEndInLine = (annotation.end - lineStartOffset).coerceIn(annotationStartInLine, line.length)
 
@@ -119,12 +118,8 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
             val annotatedCharWidth = contentPaint.measureText(annotatedChar)
 
             // Extract chord name and check if it's an inline chord
-            var chordText = annotation.item
-            val isInline = chordText.startsWith("{il}")
-            if (isInline) {
-                chordText = chordText.substring(4)
-            }
-            chordText = notation.display(chordText)
+            val isInline = annotation.inline
+            val chordText = notation.display(annotation.chord)
 
             // Draw the chord text above the current position
             if (!isInline) {

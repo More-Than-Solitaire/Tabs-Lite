@@ -1,7 +1,6 @@
 package com.gbros.tabslite.utilities
 
 import android.accounts.AuthenticatorException
-import android.content.res.Resources.NotFoundException
 import android.os.Build
 import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.SearchSuggestions
@@ -9,11 +8,11 @@ import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.servertypes.ArtistRequestType
 import com.gbros.tabslite.data.servertypes.SearchRequestType
-import com.gbros.tabslite.data.servertypes.SearchSuggestionType
 import com.gbros.tabslite.data.servertypes.ServerTimestampType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.servertypes.TabRequestTypeFields
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.BackendConnection.apiKey
@@ -33,10 +32,6 @@ import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
 import com.google.firebase.functions.functions
-import com.google.gson.Gson
-import com.google.gson.JsonSyntaxException
-import com.google.gson.reflect.TypeToken
-import com.google.gson.stream.JsonReader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -45,18 +40,15 @@ import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
-import java.math.BigInteger
 import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
 import java.net.UnknownHostException
-import java.security.MessageDigest
 import java.security.NoSuchAlgorithmException
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
+import kotlin.time.Clock
+import kotlinx.serialization.SerializationException
 
 /**
  * The ultimate-guitar.com search URL for [title], optionally limited to the artist [artistId], on
@@ -95,7 +87,6 @@ object BackendConnection : TabsBackend {
     /** Firestore rejects 'in' queries with more than 30 comparison values */
     private const val FIRESTORE_MAX_IN_VALUES = 30
 
-    private val gson = Gson()
 
     private var apiKey: String? = null
 
@@ -237,11 +228,11 @@ object BackendConnection : TabsBackend {
         tab.song_name = songDetails["song_name"] as String
 
         // set the date to now as an int
-        tab.date = System.currentTimeMillis()
+        tab.date = Clock.System.now().toEpochMilliseconds()
 
         val newTabRef = db.collection("tabs").document()
         tab.id = newTabRef.id
-        newTabRef.set(tab).await()
+        newTabRef.set(TabRequestTypeFields.toFields(tab)).await()
         AppLog.v(TAG, "Created tab ${newTabRef.id}")
         return tab.toTab()
     }
@@ -265,9 +256,7 @@ object BackendConnection : TabsBackend {
 
             val connection = URL(ugSuggestionUrl(apiQuery)).openConnection() as HttpURLConnection
             val suggestions = connection.inputStream.use {inputStream ->
-                val jsonReader = JsonReader(inputStream.reader())
-                val searchSuggestionTypeToken = object : TypeToken<SearchSuggestionType>() {}.type
-                gson.fromJson<SearchSuggestionType>(jsonReader, searchSuggestionTypeToken).suggestions
+                UgJson.searchSuggestions(inputStream.reader().readText())
             }
             UsageMetrics.searchSuggestionsRequested(
                 q.length,
@@ -315,26 +304,15 @@ object BackendConnection : TabsBackend {
             throw SearchException("Couldn't fetch search results for page $page", ex)
         }
 
-        var result: SearchRequestType
-        val jsonReader = JsonReader(inputStream.reader())
-
+        val result: SearchRequestType
         try {
-            val searchResultTypeToken = object : TypeToken<SearchRequestType>() {}.type
-            result = gson.fromJson(jsonReader, searchResultTypeToken)
+            // when the exact query has no more results, UG may answer with a "did you mean" suggestion instead
+            result = UgJson.searchPage(inputStream.reader().readText())
             AppLog.v(TAG, "Search page $page success.")
-        } catch (syntaxException: JsonSyntaxException) {
-            // usually this block happens when the end of the exact query is reached and a 'did you mean' suggestion is available
-            try {
-                val stringTypeToken = object : TypeToken<String>() {}.type
-                val suggestedSearch: String = gson.fromJson(jsonReader, stringTypeToken)
-
-                result = SearchRequestType(suggestedSearch)
-            } catch (_: IllegalStateException) {
-                inputStream.close()
-                val message = "Search illegal state exception!  Check SearchRequestType for consistency with data.  Page $page"
-                AppLog.w(TAG, message, syntaxException)
-                throw SearchException(message, syntaxException)
-            }
+        } catch (ex: SerializationException) {
+            val message = "Search results didn't parse!  Check SearchRequestType for consistency with data.  Page $page"
+            AppLog.w(TAG, message, ex)
+            throw SearchException(message, ex)
         } finally {
             inputStream.close()
         }
@@ -383,7 +361,7 @@ object BackendConnection : TabsBackend {
 
         for (documentSnapshot in allChords) {
             try {
-                val chordDoc = documentSnapshot.toObject<TabRequestType.ChordInfo>()
+                val chordDoc = TabRequestTypeFields.chord(documentSnapshot.data.orEmpty())
                 resultMap[chordDoc.chord] = chordDoc.variations.map { variation -> variation.toChordVariation(chordDoc.chord, tuning) }
             } catch (ex: Exception) {
                 // Log the exception and continue to the next chord
@@ -410,13 +388,7 @@ object BackendConnection : TabsBackend {
         // 'type[]=300' means just chords (all instruments? use 300, 400, 700, and 800)
         // 'order=hits_daily' means get top tabs today not overall.  For overall use 'hits'
         val topTabSearchResults = authenticatedStream("https://api.ultimate-guitar.com/api/v1/tab/explore?date=0&genre=0&level=0&order=hits_daily&page=1&type=0&official=0").use { inputStream ->
-            val jsonReader = JsonReader(inputStream.reader())
-            val typeToken = object : TypeToken<List<SearchRequestType.SearchResultTab>>() {}.type
-
-             return@use (gson.fromJson(
-                jsonReader,
-                typeToken
-            ) as List<SearchRequestType.SearchResultTab>)
+            UgJson.topTabs(inputStream.reader().readText())
         }
         return@withContext topTabSearchResults.map { t -> t.toTab() }
     }
@@ -472,7 +444,7 @@ object BackendConnection : TabsBackend {
             throw NotFoundException("Tabs (${tabIds.joinToString()}) not found in database")
         }
         try {
-            val requestResponse = tabDocs.mapNotNull { it.toObject<TabRequestType>() }
+            val requestResponse = tabDocs.mapNotNull { document -> document.data?.let(TabRequestTypeFields::tab) }
             AppLog.v(TAG, "Parsed response for tabs ${requestResponse.joinToString { tab -> "${tab.id} (${tab.song_name})" }}")
 
             return@withContext requestResponse.map { requestType -> requestType.toTab() }
@@ -506,7 +478,7 @@ object BackendConnection : TabsBackend {
 
             val tabs = querySnapshot.documents.mapNotNull { document ->
                 try {
-                    val tabRequest = document.toObject<TabRequestType>()
+                    val tabRequest = document.data?.let(TabRequestTypeFields::tab)
                     val tab = tabRequest?.toTab()
                     if (tab?.content?.isBlank() == false) {
                         tab
@@ -547,7 +519,7 @@ object BackendConnection : TabsBackend {
 
             val tabs = querySnapshot.documents.mapNotNull { document ->
                 try {
-                    val tabRequest = document.toObject<TabRequestType>()
+                    val tabRequest = document.data?.let(TabRequestTypeFields::tab)
                     val tab = tabRequest?.toTab()
                     if (tab?.content?.isBlank() == false) {
                         tab
@@ -801,14 +773,8 @@ object BackendConnection : TabsBackend {
      */
     private suspend fun updateApiKey() {
         apiKey = null
-        val simpleDateFormat = SimpleDateFormat("yyyy-MM-dd:H", Locale.US)
-        simpleDateFormat.timeZone = TimeZone.getTimeZone("UTC")
-        val stringBuilder = StringBuilder(deviceIdSource.get())
-
         val serverTime = fetchServerTime()
-        stringBuilder.append(serverTime)
-        stringBuilder.append("createLog()")
-        apiKey = getMd5(stringBuilder.toString())
+        apiKey = UgApiKey.apiKey(deviceIdSource.get(), serverTime)
 
         if (apiKey.isNullOrBlank()) {
             throw Exception("API key update completed without fetching API key.  Server time: $serverTime.  API key: $apiKey")
@@ -833,13 +799,13 @@ object BackendConnection : TabsBackend {
 
         val serverTimestamp = try {
             conn.inputStream.use {inputStream ->
-                val jsonReader = JsonReader(inputStream.reader())
-                val serverTimestampTypeToken = object : TypeToken<ServerTimestampType>() {}.type
-                lastResult = Gson().fromJson(jsonReader, serverTimestampTypeToken)
+                lastResult = UgJson.serverTimestamp(inputStream.reader().readText())
                 lastResult
             }
         } catch (ex: IllegalStateException) {
             throw IllegalStateException("Error converting types while performing hello handshake. Check proguard rules.", ex)
+        } catch (ex: SerializationException) {
+            throw IllegalStateException("Error converting types while performing hello handshake.", ex)
         } catch (ex: UnknownHostException) {
             throw NoInternetException("Unknown host while performing hello handshake. Probably not connected to the internet.", ex)
         } catch (ex: Exception) {
@@ -847,35 +813,12 @@ object BackendConnection : TabsBackend {
         }
 
         // read server time into our date type of choice
-        val simpleDateFormat = SimpleDateFormat("yyyy-MM-dd:H", Locale.US)
-        simpleDateFormat.timeZone = TimeZone.getTimeZone("UTC")
-        val formattedDateString = simpleDateFormat.format(serverTimestamp.getServerTime().time)
+        val formattedDateString = UgApiKey.formatServerTime(serverTimestamp.getServerTime())
 
         AppLog.i(TAG, "Fetched server time: $formattedDateString}")
         return@withContext formattedDateString
     }
 
-    /**
-     * Hash a string using the MD5 algorithm
-     *
-     * @param [stringToHash]: The string to hash using the MD5 algorithm
-     *
-     * @return The MD5-hashed version of [stringToHash]
-     *
-     * @throws NoSuchAlgorithmException if the MD5 algorithm doesn't exist on this device
-     */
-    private fun getMd5(stringToHash: String): String {
-        var ret = stringToHash
-
-        ret = BigInteger(1, MessageDigest.getInstance("MD5").digest(ret.toByteArray())).toString(16)
-        while (ret.length < 32) {
-            val stringBuilder = java.lang.StringBuilder()
-            stringBuilder.append("0")
-            stringBuilder.append(ret)
-            ret = stringBuilder.toString()
-        }
-        return ret
-    }
 
     //#endregion
 }

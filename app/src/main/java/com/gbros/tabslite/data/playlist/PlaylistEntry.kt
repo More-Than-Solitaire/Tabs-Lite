@@ -35,7 +35,7 @@ data class PlaylistEntry(
     @ColumnInfo(name = "prev_entry_id") val prevEntryId: Int?,
 
     /**
-     * When this entry was added to the playlist, in milliseconds ([System.currentTimeMillis])
+     * When this entry was added to the playlist, in milliseconds ([kotlin.time.Clock.System])
      */
     @ColumnInfo(name = "date_added") val dateAdded: Long,
 
