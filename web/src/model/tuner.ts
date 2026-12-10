@@ -42,6 +42,7 @@ export type TunerInstrument =
   | 'Guitar'
   | 'Guitar12'
   | 'Guitar7'
+  | 'BaritoneGuitar'
   | 'Bass'
   | 'Bass5'
   | 'Ukulele'
@@ -55,6 +56,7 @@ export type TunerInstrument =
 /** Display name and whether the instrument needs Pro, in the app's order. */
 export const INSTRUMENTS: Record<TunerInstrument, { name: string; isPlus: boolean }> = {
   Guitar: { name: 'Guitar', isPlus: false },
+  BaritoneGuitar: { name: 'Baritone guitar', isPlus: true },
   Guitar12: { name: '12-string guitar', isPlus: false },
   Guitar7: { name: '7-string guitar', isPlus: true },
   Bass: { name: 'Bass', isPlus: false },
@@ -138,6 +140,10 @@ export const PRESETS: Tuning[] = [
   // 7-string guitar
   t('guitar7_standard', 'Guitar7', [35, 40, 45, 50, 55, 59, 64], true, 'Standard'),
   t('guitar7_drop_a', 'Guitar7', [33, 40, 45, 50, 55, 59, 64], true, 'Drop A'),
+  // Baritone guitar: a 6-string with a longer scale, tuned a fourth (B), fifth (A) or major third (C) below standard
+  t('baritone_b_standard', 'BaritoneGuitar', [35, 40, 45, 50, 54, 59], true, 'B Standard'),
+  t('baritone_a_standard', 'BaritoneGuitar', [33, 38, 43, 48, 52, 57], true, 'A Standard'),
+  t('baritone_c_standard', 'BaritoneGuitar', [36, 41, 46, 51, 55, 60], true, 'C Standard'),
   // 4-string bass
   t('bass_standard', 'Bass', [28, 33, 38, 43], false, 'Standard'),
   t('bass_drop_d', 'Bass', [26, 33, 38, 43], false, 'Drop D'),

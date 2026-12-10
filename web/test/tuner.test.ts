@@ -1,6 +1,6 @@
 // Ported from the app's PitchDetectorTest, PitchTrackerTest and NoteTest; keep them in step.
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MIN_CLARITY, Fft, PitchDetector, PitchTracker, type PitchResult, type TunerReading } from '../src/model/pitch';
+import { DEFAULT_MIN_CLARITY, Fft, PitchDetector, PitchTracker, type PitchResult, type TunerReading, windowSizeFor } from '../src/model/pitch';
 import {
   cents,
   freeFallback,
@@ -68,6 +68,14 @@ describe('PitchDetector', () => {
     expectDetects(b0, sine(b0, 8192), 8192);
     const e1 = frequency(28);
     expectDetects(e1, pluck(e1, 8192), 8192);
+  });
+
+  it("detects a baritone guitar's low A with the normal window", () => {
+    const aStandard = PRESETS.find((p) => p.id === 'baritone_a_standard')!;
+    const window = windowSizeFor(aStandard.strings);
+    expect(window).toBe(4096);
+    const a1 = frequency(33);
+    expectDetects(a1, pluck(a1, window), window);
   });
 
   it('makes no octave errors on harmonic-rich tones', () => {

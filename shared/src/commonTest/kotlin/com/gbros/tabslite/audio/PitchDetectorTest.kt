@@ -61,6 +61,13 @@ class PitchDetectorTest {
     }
 
     @Test
+    fun detectsABaritoneGuitarsLowAWithTheNormalWindow() {
+        // A1, the lowest string of baritone guitar A Standard: above the tuner's 50 Hz large-window threshold
+        val a1 = Note.frequency(33)
+        assertDetects(a1, pluck(a1, 4096), 4096)
+    }
+
+    @Test
     fun noOctaveErrorsOnHarmonicRichTones() {
         for (midi in listOf(40, 45, 50, 55, 59, 64, 69, 76)) {
             val hz = Note.frequency(midi)
