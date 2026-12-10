@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.UUID
+import kotlin.uuid.Uuid
 
 /**
  * What the tuning picker shows
@@ -89,7 +89,7 @@ class TuningPickerViewModel(
     fun saveCustomTuning(tuning: Tuning) {
         if (!state.value.isPlus) return
         val isNew = tuning.id.isBlank()
-        val toSave = if (isNew) tuning.copy(id = CUSTOM_ID_PREFIX + UUID.randomUUID().toString()) else tuning
+        val toSave = if (isNew) tuning.copy(id = CUSTOM_ID_PREFIX + Uuid.random().toString()) else tuning
         val updated = state.value.customTunings.filter { it.id != toSave.id } + toSave
         save {
             setCustomTunings(updated)

@@ -1,0 +1,51 @@
+package com.gbros.tabslite.platform
+
+import android.content.Context
+import com.gbros.tabslite.data.AccountAuth
+import com.gbros.tabslite.data.AccountUser
+import com.google.firebase.Firebase
+import com.google.firebase.auth.ActionCodeSettings
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.tasks.await
+
+/**
+ * [AccountAuth] on Firebase Auth. Firebase is only touched once a member is used.
+ */
+class FirebaseAccountAuth(context: Context) : AccountAuth {
+    private val packageName = context.packageName
+    private val auth by lazy { Firebase.auth }
+
+    override val currentUser: StateFlow<AccountUser?> by lazy {
+        val user = MutableStateFlow(auth.currentUser?.toAccountUser())
+        auth.addAuthStateListener { firebaseAuth -> user.value = firebaseAuth.currentUser?.toAccountUser() }
+        user.asStateFlow()
+    }
+
+    override suspend fun signInWithGoogleIdToken(idToken: String) {
+        auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+    }
+
+    override suspend fun sendSignInLinkToEmail(email: String, continueUrl: String) {
+        val settings = ActionCodeSettings.newBuilder()
+            .setUrl(continueUrl)
+            .setHandleCodeInApp(true)
+            .setAndroidPackageName(packageName, true, null)
+            .build()
+        auth.sendSignInLinkToEmail(email, settings).await()
+    }
+
+    override fun isSignInWithEmailLink(link: String): Boolean = auth.isSignInWithEmailLink(link)
+
+    override suspend fun signInWithEmailLink(email: String, link: String) {
+        auth.signInWithEmailLink(email, link).await()
+    }
+
+    override fun signOut() = auth.signOut()
+
+    private fun FirebaseUser.toAccountUser() = AccountUser(uid = uid, email = email)
+}

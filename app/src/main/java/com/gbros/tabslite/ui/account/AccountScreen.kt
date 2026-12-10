@@ -53,6 +53,7 @@ import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.platform.ActivityUiHost
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
@@ -87,10 +88,10 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
         val context = LocalContext.current
         AccountScreen(
             state = state,
-            isGoogleSignInAvailable = AccountRepository.isGoogleSignInAvailable(context),
+            isGoogleSignInAvailable = account.isGoogleSignInAvailable,
             onNavigateBack = onNavigateBack,
-            onSubscribe = { context.findActivity()?.let(viewModel::subscribe) },
-            onSignInWithGoogle = { viewModel.signInWithGoogle(context) },
+            onSubscribe = { context.findActivity()?.let { viewModel.subscribe(ActivityUiHost(it)) } },
+            onSignInWithGoogle = { context.findActivity()?.let { viewModel.signInWithGoogle(ActivityUiHost(it)) } },
             onSendEmailLink = { email -> viewModel.sendEmailLink(email) },
             onFinishEmailSignIn = viewModel::finishEmailSignIn,
             onRetryLink = viewModel::retryLink,

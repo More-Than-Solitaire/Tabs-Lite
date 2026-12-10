@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.buildAnnotatedString
@@ -81,6 +80,7 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.ui.common.stringRes
+import com.gbros.tabslite.data.tab.TabText
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HideSystemBars
 import com.gbros.tabslite.utilities.KeepScreenOn
@@ -816,7 +816,7 @@ private fun TabViewPreview() {
             state = TabUiState(
                 loadingState = LoadingState.Success,
                 tab = tabForTest,
-                content = listOf(TabContentBlock(AnnotatedString(tabForTest.content), tab = true)),
+                content = listOf(TabContentBlock(TabText(tabForTest.content), tab = true)),
                 isFavorite = true,
                 myRating = 4,
                 canRate = true,

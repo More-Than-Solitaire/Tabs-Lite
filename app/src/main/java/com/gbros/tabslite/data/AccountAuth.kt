@@ -1,0 +1,47 @@
+package com.gbros.tabslite.data
+
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * A signed in Tabs Lite account
+ *
+ * @property email The account's email address, if it has one
+ */
+data class AccountUser(val uid: String, val email: String?)
+
+/**
+ * Signing in to a Tabs Lite account, as [AccountRepository] needs it. On Android it's Firebase Auth
+ * ([com.gbros.tabslite.platform.FirebaseAccountAuth]). Failures are thrown as exceptions whose
+ * messages can be shown to the user.
+ */
+interface AccountAuth {
+    /**
+     * The signed in user, or null if nobody is signed in. Updated on every sign-in and sign-out,
+     * including a session restored at startup.
+     */
+    val currentUser: StateFlow<AccountUser?>
+
+    /**
+     * Sign in with an ID token from Google sign-in ([GoogleSignIn])
+     */
+    suspend fun signInWithGoogleIdToken(idToken: String)
+
+    /**
+     * Email [email] a link that signs in to its account when opened in the app
+     *
+     * @param continueUrl Where the link goes when it's opened somewhere the app doesn't handle it
+     */
+    suspend fun sendSignInLinkToEmail(email: String, continueUrl: String)
+
+    /**
+     * Whether [link] is a sign-in link from [sendSignInLinkToEmail]
+     */
+    fun isSignInWithEmailLink(link: String): Boolean
+
+    /**
+     * Sign in with a link from [sendSignInLinkToEmail]; [email] must be the address it was sent to
+     */
+    suspend fun signInWithEmailLink(email: String, link: String)
+
+    fun signOut()
+}
