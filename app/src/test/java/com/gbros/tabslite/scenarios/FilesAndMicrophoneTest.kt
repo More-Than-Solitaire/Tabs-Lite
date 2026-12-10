@@ -1,6 +1,6 @@
 package com.gbros.tabslite.scenarios
 
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.testing.TestApp
@@ -33,13 +33,13 @@ class FilesAndMicrophoneTest {
 
         val file = home.exportPlaylists()
 
-        assertEquals(R.string.message_playlist_export_success, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.PlaylistExportSuccess, home.state.shown().userMessage?.message)
         assertTrue(documents.text(file).orEmpty().contains(wonderwall.tabId))
 
         // a fresh import of the same file finds a backup with something in it
         home.dismissMessage()
         home.importPlaylistsFrom(file)
-        assertEquals(R.string.message_playlist_import_success, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
     }
 
     @Test
@@ -50,7 +50,7 @@ class FilesAndMicrophoneTest {
         home.exportPlaylists()
 
         val message = home.state.shown().userMessage
-        assertEquals(R.string.message_playlist_import_export_unexpected_error, message?.messageStringRef)
+        assertEquals(Message.PlaylistImportExportUnexpectedError, message?.message)
         assertEquals(true, message?.isError)
     }
 
@@ -60,7 +60,7 @@ class FilesAndMicrophoneTest {
 
         home.importPlaylistsFrom("missing.json")
 
-        assertEquals(R.string.message_playlist_import_empty_file, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.PlaylistImportEmptyFile, home.state.shown().userMessage?.message)
     }
 
     @Test
@@ -69,7 +69,7 @@ class FilesAndMicrophoneTest {
 
         home.importPlaylists("Shopping list: milk, eggs")
 
-        assertEquals(R.string.message_playlist_import_not_a_backup, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.PlaylistImportNotABackup, home.state.shown().userMessage?.message)
     }
 
     //#endregion
@@ -84,7 +84,7 @@ class FilesAndMicrophoneTest {
 
         val file = tab.export(TabFileFormat.Pdf)
 
-        assertEquals(R.string.message_pdf_export_success, tab.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.PdfExportSuccess, tab.state.shown().userMessage?.message)
         val pdf = documents.text(file).orEmpty()
         assertTrue(pdf, pdf.startsWith("PDF Hey There Delilah - Plain White T's"))
         assertTrue("the PDF has the transposed chords: $pdf", pdf.contains("{ch:C#}Hey there {ch:G#}Delilah"))
@@ -96,7 +96,7 @@ class FilesAndMicrophoneTest {
 
         val file = tab.export(TabFileFormat.ChordPro)
 
-        assertEquals(R.string.message_export_success, tab.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.ExportSuccess, tab.state.shown().userMessage?.message)
         val chordPro = documents.text(file).orEmpty()
         assertTrue(chordPro, chordPro.contains("{title: Hey There Delilah}"))
         assertTrue(chordPro, chordPro.contains("[C]Hey there [G]Delilah"))
@@ -110,7 +110,7 @@ class FilesAndMicrophoneTest {
         val file = tab.export(TabFileFormat.Pdf)
 
         val message = tab.state.shown().userMessage
-        assertEquals(R.string.message_pdf_export_failed, message?.messageStringRef)
+        assertEquals(Message.PdfExportFailed, message?.message)
         assertEquals(true, message?.isError)
         assertFalse(documents.exists(file))
     }
@@ -146,7 +146,7 @@ class FilesAndMicrophoneTest {
         settle()
 
         val message = tab.state.shown().userMessage
-        assertEquals(R.string.message_chord_follow_microphone_error, message?.messageStringRef)
+        assertEquals(Message.ChordFollowMicrophoneError, message?.message)
         assertEquals(true, message?.isError)
         assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
     }

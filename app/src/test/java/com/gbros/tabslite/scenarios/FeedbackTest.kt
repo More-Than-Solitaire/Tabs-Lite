@@ -1,6 +1,6 @@
 package com.gbros.tabslite.scenarios
 
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.utilities.UserFeedback
 import org.junit.Assert.assertEquals
@@ -21,7 +21,7 @@ class FeedbackTest {
 
         home.sendFeedback("Please add a metronome", email = "reply@example.com")
 
-        assertEquals(R.string.message_feedback_sent, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.FeedbackSent, home.state.shown().userMessage?.message)
         assertEquals(
             listOf(UserFeedback("Please add a metronome", "reply@example.com", mapOf("signed_in" to "false", "pro" to "false"))),
             sentFeedback,
@@ -47,7 +47,7 @@ class FeedbackTest {
 
         tabScreen.reportProblem("The chords are a line too low")
 
-        assertEquals(R.string.message_feedback_sent, tabScreen.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.FeedbackSent, tabScreen.state.shown().userMessage?.message)
         assertEquals(mapOf("signed_in" to "true", "pro" to "true", "tab_id" to wonderwall.tabId), sentFeedback.single().tags)
         assertNull(sentFeedback.single().email)
     }

@@ -30,6 +30,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.nameRes
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.ui.common.ProBadge
@@ -107,14 +108,14 @@ fun InstrumentSelector(
  * The tuning's name, or its notes if it has no name
  */
 @Composable
-private fun ChordTuning.name(): String = nameRes?.let { stringResource(it) } ?: notes
+private fun ChordTuning.name(): String = name?.let { stringResource(it.nameRes) } ?: notes
 
 /**
  * The tuning's name with its notes, or just the notes if it has no name
  */
 @Composable
 private fun ChordTuning.fullName(): String =
-    nameRes?.let { stringResource(R.string.chord_tuning_name_with_notes, stringResource(it), notes) } ?: notes
+    name?.let { stringResource(R.string.chord_tuning_name_with_notes, stringResource(it.nameRes), notes) } ?: notes
 
 @Composable
 private fun Instrument.icon(): ImageVector = when (this) {
