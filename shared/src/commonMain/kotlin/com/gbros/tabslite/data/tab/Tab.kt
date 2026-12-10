@@ -50,8 +50,41 @@ data class Tab(
      */
     @ColumnInfo(name = "contributor_user_name") val contributorUserName: String = "Unregistered",
     @ColumnInfo(name = "content") val content: String = "",
+
+    /**
+     * Who can read this tab while it's private ([STATUS_PRIVATE]): the uids of its author and the
+     * people it's shared with. Empty for public tabs.
+     */
+    @ColumnInfo(name = "readers", defaultValue = "'[]'") val readers: List<String> = emptyList(),
+
+    /**
+     * The shared playlists whose members may add themselves to [readers]. Only the author sets it.
+     */
+    @ColumnInfo(name = "shared_via", defaultValue = "'[]'") val sharedVia: List<String> = emptyList(),
 ) {
     override fun toString() = "$songName by $artistName"
+
+    /**
+     * Whether only its [readers] can see this tab: it's never in search, and can't go in a playlist
+     * shared with a link
+     */
+    val isPrivate: Boolean get() = status == STATUS_PRIVATE
+
+    /**
+     * Whether this private tab is shared with someone other than its author
+     */
+    val isSharedWithOthers: Boolean get() = readers.size > 1
+
+    /**
+     * Whether the user with [uid] wrote this tab
+     */
+    fun isWrittenBy(uid: String?): Boolean = uid != null && contributorUserId == uid
+
+    /**
+     * Whether the user with [uid] can change this tab directly: its author, while it's private or
+     * waiting for review. Approved tabs only change through a suggested fix.
+     */
+    fun isEditableBy(uid: String?): Boolean = isWrittenBy(uid) && (status == STATUS_PRIVATE || status == STATUS_PENDING)
 
     /**
      * The names of the chords used in this tab, each once
@@ -67,7 +100,8 @@ data class Tab(
         tabId, songId, songName, songGenre, artistName, artistId, type, part, version, votes, rating,
         date, status, tabAccessType, tonalityName, versionDescription, if (isVerified) 1 else 0,
         if (isTabMl) 1 else 0, versionsCount, converters.arrayListToJson(recommended), difficulty,
-        tuning, capo, contributorUserId, contributorUserName, content,
+        tuning, capo, contributorUserId, contributorUserName, content, converters.fromList(readers),
+        converters.fromList(sharedVia),
     )
 
     companion object {
@@ -81,7 +115,14 @@ data class Tab(
             "version", "votes", "rating", "date", "status", "tab_access_type", "tonality_name",
             "version_description", "verified", "is_tab_ml", "versions_count", "recommended",
             "difficulty", "tuning", "capo", "contributor_user_id", "contributor_user_name", "content",
+            "readers", "shared_via",
         )
+
+        /** The status of a tab only its [readers] can see */
+        const val STATUS_PRIVATE = "private"
+
+        /** The status of a tab waiting for a moderator's review, which anyone with its link can see */
+        const val STATUS_PENDING = "pending"
 
         private val converters = Converters()
     }

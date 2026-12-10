@@ -71,7 +71,9 @@ export function SignInPage() {
   }
 
   const android = /Android/i.test(navigator.userAgent);
-  // The app handles tabslite.com links, whichever host served this page.
+  // The app handles tabslite.com links, whichever host served this page (a preview channel, the
+  // firebaseapp.com domain), so the button and the QR code both hand it the link on tabslite.com.
+  const appLink = `https://tabslite.com/sign-in/${location.search}`;
   const intentUrl = `intent://tabslite.com/sign-in/${location.search}#Intent;scheme=https;package=com.gbros.tabslite;S.browser_fallback_url=${encodeURIComponent(PLAY_URL)};end`;
 
   return (
@@ -110,7 +112,7 @@ export function SignInPage() {
       ) : (
         <>
           <p>Scan this code with your Android phone or tablet to finish signing in in the app:</p>
-          <LazyQrCode text={location.href} label="QR code of this sign-in link" />
+          <LazyQrCode text={appLink}label="QR code of this sign-in link" />
         </>
       )}
       <p class="hint">This link works once and expires after a few hours. If it doesn't work, ask for a new one.</p>

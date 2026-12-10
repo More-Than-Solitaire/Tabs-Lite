@@ -1,15 +1,31 @@
 import { useState } from 'preact/hooks';
+import { useShareLinks } from '../../account/sharing';
 import { appendEntry, createPlaylist, updatePlaylist } from '../../model/playlists';
 import { updateLibrary, useLibrary } from '../../store/library';
 import { Modal } from './Modal';
 
-/** Adds a tab to an existing or new playlist, like the app's Add to playlist dialog. */
-export function AddToPlaylistDialog({ tabId, transpose, onClose }: { tabId: string; transpose: number; onClose: () => void }) {
+/**
+ * Adds a tab to an existing or new playlist, like the app's Add to playlist dialog. A private tab
+ * can't go in a playlist shared with a link, which anyone can open.
+ */
+export function AddToPlaylistDialog({
+  tabId,
+  transpose,
+  isPrivate = false,
+  onClose,
+}: {
+  tabId: string;
+  transpose: number;
+  isPrivate?: boolean;
+  onClose: () => void;
+}) {
   const library = useLibrary();
+  const linkShared = useShareLinks();
   const [selected, setSelected] = useState(library.playlists[0]?.id ?? '');
   const [newTitle, setNewTitle] = useState('');
   const [added, setAdded] = useState<string | null>(null);
   const creating = library.playlists.length === 0 || selected === '__new';
+  const blockedHere = isPrivate && !creating && linkShared.has(selected);
 
   const add = () => {
     let playlistId = selected;
@@ -63,6 +79,11 @@ export function AddToPlaylistDialog({ tabId, transpose, onClose }: { tabId: stri
               </select>
             </label>
           )}
+          {blockedHere && (
+            <p class="status error">
+              This playlist is shared with a link that anyone can open, so private tabs can't be added to it. Invite people to it instead.
+            </p>
+          )}
           {creating && (
             <label>
               New playlist name
@@ -73,7 +94,7 @@ export function AddToPlaylistDialog({ tabId, transpose, onClose }: { tabId: stri
             <button type="button" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" class="primary">
+            <button type="submit" class="primary" disabled={blockedHere}>
               Add
             </button>
           </div>

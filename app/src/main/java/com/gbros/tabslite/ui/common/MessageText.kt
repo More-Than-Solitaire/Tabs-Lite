@@ -33,12 +33,14 @@ fun Message.stringRes(): Int = when (this) {
     Message.PlaylistImportSuccess -> R.string.message_playlist_import_success
     Message.PlaylistImportUnreadable -> R.string.message_playlist_import_unreadable
     Message.PrefillingTabFailed -> R.string.message_prefilling_tab_failed
+    Message.PrivateTabInSharedPlaylist -> R.string.message_private_tab_in_shared_playlist
     Message.RatingFailed -> R.string.message_rating_failed
     Message.SearchNoInternet -> R.string.message_search_no_internet
     Message.SearchTimeout -> R.string.message_search_timeout
     Message.SearchUnexpectedError -> R.string.message_search_unexpected_error
     Message.SongsAddedToPlaylist -> R.string.message_songs_added_to_playlist
     Message.StorageStillFull -> R.string.message_storage_still_full
+    Message.TabAccessLost -> R.string.message_tab_access_lost
     Message.TabCreationFailed -> R.string.message_tab_creation_failed
     Message.TabCreationFailedMissingArguments -> R.string.message_tab_creation_failed_missing_arguments
     Message.TabLoadFromPlaylistUnexpectedError -> R.string.message_tab_load_from_playlist_unexpected_error
@@ -46,5 +48,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.TabLoadUnexpectedError -> R.string.message_tab_load_unexpected_error
     Message.TabNotFound -> R.string.message_tab_not_found
     Message.TabPlaylistEntryNotFound -> R.string.message_tab_playlist_entry_not_found
+    Message.TabSaveFailed -> R.string.message_tab_save_failed
+    Message.TabStatusChangeFailed -> R.string.message_tab_status_change_failed
     Message.TabUnavailableForLegalReasons -> R.string.message_tab_unavailable_for_legal_reasons
 }

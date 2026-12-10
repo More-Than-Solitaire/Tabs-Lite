@@ -36,7 +36,11 @@ class TabRequestType(
     var ug_difficulty: String = "",
     var versions_count: Int = 0,
     var contributor: ContributorInfo = ContributorInfo(),
-    val content: String = ""
+    val content: String = "",
+
+    // who can read a private tab, and the shared playlists it can be read through (see Tab)
+    var readers: List<String> = emptyList(),
+    var shared_via: List<String> = emptyList(),
 ) {
     class RecordingInfo(var is_acoustic: Int = 0, var tonality_name: String = "", var performance: PerformanceInfo? = null, var recording_artists: List<RecordingArtistsInfo> = emptyList()) {
         class RecordingArtistsInfo(var join_field: String = "", var artist: ContributorInfo = ContributorInfo()) {
@@ -164,7 +168,9 @@ class TabRequestType(
             contributorUserName = contributor.username,
             versionsCount = versions_count,
             versionDescription = version_description ?: "",
-            content = content
+            content = content,
+            readers = readers,
+            sharedVia = shared_via,
         )
 
         return tab

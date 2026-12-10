@@ -77,6 +77,8 @@ class PlaylistSharing(
         }
         val link = SharedPlaylist.link(playlist.syncId)
         if (playlist.syncId in shared.value) return link
+        // anyone with the link could see them
+        if (dataAccess.hasPrivateTab(playlistId)) throw PrivateTabsException()
 
         try {
             withTimeout(WRITE_TIMEOUT_MS) {
@@ -144,4 +146,10 @@ internal suspend fun DataAccess.loadTabNames(tabIds: Collection<String>): Map<St
 /**
  * Thrown when a playlist couldn't be shared or unshared; the message is shown to the user
  */
-class ShareException(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class ShareException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * The playlist has private tabs in it, so it can't be shared with a link, where anyone with the link
+ * could see them
+ */
+class PrivateTabsException : ShareException("The playlist has private tabs in it")

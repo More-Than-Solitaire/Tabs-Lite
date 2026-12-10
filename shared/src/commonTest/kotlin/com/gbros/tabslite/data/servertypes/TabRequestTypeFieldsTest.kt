@@ -76,4 +76,34 @@ class TabRequestTypeFieldsTest {
         assertEquals(5, variation.listCapos.single().lastString)
         assertTrue(variation.notes.isEmpty())
     }
+
+    @Test
+    fun aPrivateTabIsWrittenWithItsReaders() {
+        val tab = TabRequestType(id = "tab-1", status = "private", readers = listOf("uid-1"))
+
+        val fields = TabRequestTypeFields.toFields(tab)
+
+        // the rules only allow readers on a private tab, and shared_via is only ever set later by its author
+        assertEquals(listOf("uid-1"), fields["readers"])
+        assertTrue("shared_via" !in fields)
+        assertEquals(listOf("uid-1"), TabRequestTypeFields.tab(fields).toTab().readers)
+    }
+
+    @Test
+    fun aPendingTabIsWrittenWithoutReaders() {
+        val fields = TabRequestTypeFields.toFields(TabRequestType(id = "tab-1", status = "pending"))
+
+        assertTrue("readers" !in fields)
+    }
+
+    @Test
+    fun whoCanReadAPrivateTabIsRead() {
+        val read = TabRequestTypeFields.tab(mapOf("id" to "tab-1", "status" to "private", "readers" to listOf("uid-1", "uid-2"), "shared_via" to listOf("p-1")))
+
+        val tab = read.toTab()
+
+        assertTrue(tab.isPrivate)
+        assertTrue(tab.isSharedWithOthers)
+        assertEquals(listOf("p-1"), tab.sharedVia)
+    }
 }

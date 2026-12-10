@@ -147,6 +147,7 @@ fun NavGraphBuilder.tabScreen(
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
 ) {
     composable<TabRoute>(
@@ -162,6 +163,7 @@ fun NavGraphBuilder.tabScreen(
             onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
             onNavigateToNewVersion = onNavigateToNewVersion,
             onNavigateToSuggestFix = onNavigateToSuggestFix,
+            onNavigateToEditOwnTab = onNavigateToEditOwnTab,
             onNavigateToAccount = onNavigateToAccount,
         )
     }
@@ -177,6 +179,7 @@ fun NavGraphBuilder.tabScreen(
             onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
             onNavigateToNewVersion = onNavigateToNewVersion,
             onNavigateToSuggestFix = onNavigateToSuggestFix,
+            onNavigateToEditOwnTab = onNavigateToEditOwnTab,
             onNavigateToAccount = onNavigateToAccount,
         )
     }
@@ -197,6 +200,7 @@ private fun TabDestination(
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
 ) {
     val app = LocalContext.current.appContainer
@@ -292,6 +296,9 @@ private fun TabDestination(
             onSendFeedback = viewModel::sendFeedback,
             onNewVersionClick = onNavigateToNewVersion,
             onSuggestFixClick = onNavigateToSuggestFix,
+            onEditOwnClick = onNavigateToEditOwnTab,
+            onSubmitForReview = viewModel::onSubmitForReview,
+            onCancelReview = viewModel::onCancelReview,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
             simplifyActions = SimplifyChordsActions(
@@ -352,6 +359,9 @@ fun TabScreen(
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
     onChordNotationChange: (ChordNotation) -> Unit = {},
+    onEditOwnClick: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
+    onSubmitForReview: () -> Unit = {},
+    onCancelReview: () -> Unit = {},
 ) {
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
@@ -520,6 +530,17 @@ fun TabScreen(
                 )
             }
 
+            if (tab != null) {
+                TabStatusRow(
+                    status = tab.status,
+                    isOwnTab = state.isOwnTab,
+                    isChangingStatus = state.isChangingStatus,
+                    onSubmitForReview = onSubmitForReview,
+                    onCancelReview = onCancelReview,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+
             TabDescription(
                 text = tab?.versionDescription.orEmpty(),
                 key = tab?.tabId.orEmpty(),
@@ -586,16 +607,18 @@ fun TabScreen(
                 )
             }
             item {
-                // rate the tab once you've seen all of it
-                TabRating(
-                    rating = tab?.rating ?: 0.0,
-                    votes = tab?.votes ?: 0,
-                    myRating = state.myRating,
-                    canRate = state.canRate,
-                    onRate = onRate,
-                    onSignInToRate = onSignInToRate,
-                    modifier = Modifier.padding(top = 32.dp)
-                )
+                // rate the tab once you've seen all of it. Private tabs aren't rated.
+                if (tab?.isPrivate != true) {
+                    TabRating(
+                        rating = tab?.rating ?: 0.0,
+                        votes = tab?.votes ?: 0,
+                        myRating = state.myRating,
+                        canRate = state.canRate,
+                        onRate = onRate,
+                        onSignInToRate = onSignInToRate,
+                        modifier = Modifier.padding(top = 32.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.padding(vertical = 24.dp))
                 if (playlist != null) {
                     TabPlaylistNavigation(
@@ -656,6 +679,12 @@ fun TabScreen(
                 onNewVersionClick(tab.songId, tab.tabId, importUri)
             },
             onDismiss = { showEditChoice = false },
+            onEditOwn = if (state.canEditOwn) {
+                {
+                    showEditChoice = false
+                    onEditOwnClick(tab.songId, tab.tabId, importUri)
+                }
+            } else null,
         )
     }
 

@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
+import com.gbros.tabslite.data.sync.PrivateTabsException
 import com.gbros.tabslite.data.sync.ShareException
 import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.common.SongSelectionUiState
@@ -134,6 +135,9 @@ class PlaylistViewModel(
             try {
                 action()
                 shareProgress.value = ShareProgress()
+            } catch (ex: PrivateTabsException) {
+                shareProgress.value = ShareProgress()
+                userMessage.value = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)
             } catch (ex: ShareException) {
                 shareProgress.value = ShareProgress(error = ex.message)
             }

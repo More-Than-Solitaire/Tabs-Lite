@@ -70,11 +70,12 @@ import kotlinx.serialization.Serializable
 
 /**
  * Writing a new version of the song with [songId], starting from the content of [tabId] if given, or
- * suggesting a fix to the tab with [editTabId]. If [importUri] is given, the content (and capo) is
+ * suggesting a fix to the tab with [editTabId] (or changing it in place, if [editOwn]: the user's own private or
+ * pending tab). If [importUri] is given, the content (and capo) is
  * read from that file (ChordPro or Ultimate Guitar) instead.
  */
 @Serializable
-data class CreateTabContentRoute(val songId: String, val tabId: String? = null, val editTabId: String? = null, val importUri: String? = null)
+data class CreateTabContentRoute(val songId: String, val tabId: String? = null, val editTabId: String? = null, val importUri: String? = null, val editOwn: Boolean = false)
 
 fun NavController.navigateToCreateTabContent(songId: String, importUri: String? = null) {
     navigate(CreateTabContentRoute(songId, importUri = importUri))
@@ -86,6 +87,13 @@ fun NavController.navigateToPrefilledCreateTabContent(songId: String, tabId: Str
 
 fun NavController.navigateToSuggestTabFix(songId: String, tabId: String, importUri: String? = null) {
     navigate(CreateTabContentRoute(songId, editTabId = tabId, importUri = importUri))
+}
+
+/**
+ * Change the user's own private or pending tab in place
+ */
+fun NavController.navigateToEditOwnTab(songId: String, tabId: String, importUri: String? = null) {
+    navigate(CreateTabContentRoute(songId, editTabId = tabId, importUri = importUri, editOwn = true))
 }
 
 /**
@@ -119,7 +127,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
         // the application's, so the ViewModel doesn't keep the activity. Read permission for a picked file is the app's.
         val contentResolver = context.applicationContext.contentResolver
         val importFile: (suspend () -> String)? = route.importUri?.let { uri -> { readImportedFile(contentResolver, uri) } }
-        val viewModel = viewModel { CreateTabViewModel(route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, importFile = importFile) }
+        val viewModel = viewModel { CreateTabViewModel(route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, importFile = importFile, editOwn = route.editOwn) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         CreateTabContentScreen(
@@ -163,10 +171,15 @@ fun CreateTabContentScreen(
             openDetail = TabDetail.Tuning
         }
     }
+    val isEditOwn = state.mode == CreateTabMode.EditOwn
     LaunchedEffect(state.submissionStatus) {
-        if (state.submissionStatus is LoadingState.Success) showReview = false
+        if (state.submissionStatus is LoadingState.Success) {
+            showReview = false
+            // the changes show on the tab as soon as it's saved
+            if (isEditOwn) navigateBack()
+        }
     }
-    if (state.submissionStatus is LoadingState.Success && !successDialogSuppressed) {
+    if (state.submissionStatus is LoadingState.Success && !successDialogSuppressed && !isEditOwn) {
         if (isFix) {
             AlertDialog(
                 onDismissRequest = navigateBack,
@@ -186,7 +199,7 @@ fun CreateTabContentScreen(
             AlertDialog(
                 onDismissRequest = openNewTab,
                 title = { Text(stringResource(id = R.string.message_tab_creation_success_title)) },
-                text = { Text(stringResource(id = R.string.message_tab_creation_success_description)) },
+                text = { Text(stringResource(id = if (state.keepPrivate) R.string.message_private_tab_creation_success_description else R.string.message_tab_creation_success_description)) },
                 confirmButton = {
                     TextButton(onClick = openNewTab) {
                         Text(stringResource(id = R.string.action_navigate_to_new_tab))
@@ -202,7 +215,7 @@ fun CreateTabContentScreen(
         val errorMessage = (state.submissionStatus as LoadingState.Error)
         AlertDialog(
             onDismissRequest = { errorDialogSuppressed = true },
-            title = { Text(stringResource(id = if (isFix) R.string.action_suggest_fix else R.string.message_tab_creation_failed_title)) },
+            title = { Text(stringResource(id = when (state.mode) { CreateTabMode.SuggestFix -> R.string.action_suggest_fix; CreateTabMode.EditOwn -> R.string.action_edit_own_tab; else -> R.string.message_tab_creation_failed_title })) },
             text = { Text(stringResource(id = errorMessage.message.stringRes()).format(errorMessage.errorDetails)) },
             confirmButton = {
                 TextButton(onClick = { errorDialogSuppressed = true }) {
@@ -222,6 +235,7 @@ fun CreateTabContentScreen(
                 CreateTabMode.NewTab -> R.string.title_create_tab
                 CreateTabMode.NewVersion -> R.string.title_new_version
                 CreateTabMode.SuggestFix -> R.string.action_suggest_fix
+                CreateTabMode.EditOwn -> R.string.action_edit_own_tab
             }
         )
         TopAppBar(
@@ -322,7 +336,7 @@ fun CreateTabContentScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text(stringResource(id = R.string.action_review_and_submit))
+                Text(stringResource(id = if (isEditOwn) R.string.action_review_and_save else R.string.action_review_and_submit))
             }
         }
     }
@@ -356,6 +370,7 @@ fun CreateTabContentScreen(
             onSubmit = actions::submitTab,
             onSignIn = { showReview = false; onSignIn() },
             onDismiss = { showReview = false },
+            onKeepPrivateChange = actions::keepPrivateUpdated,
         )
     }
 }

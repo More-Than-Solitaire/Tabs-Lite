@@ -19,6 +19,7 @@ import com.gbros.tabslite.ui.create.createTabScreen
 import com.gbros.tabslite.ui.create.navigateToCreateSong
 import com.gbros.tabslite.ui.create.navigateToCreateTabContent
 import com.gbros.tabslite.ui.create.navigateToCreateTab
+import com.gbros.tabslite.ui.create.navigateToEditOwnTab
 import com.gbros.tabslite.ui.create.navigateToPrefilledCreateTabContent
 import com.gbros.tabslite.ui.create.navigateToSuggestTabFix
 import com.gbros.tabslite.ui.home.HomeRoute
@@ -127,6 +128,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
             onNavigateToNewVersion = navController::navigateToPrefilledCreateTabContent,
             onNavigateToSuggestFix = navController::navigateToSuggestTabFix,
+            onNavigateToEditOwnTab = navController::navigateToEditOwnTab,
             onNavigateToAccount = navController::navigateToAccount
         )
 

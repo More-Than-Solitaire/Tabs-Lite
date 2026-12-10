@@ -52,6 +52,9 @@ enum class CreateTabMode {
 
     /** A fix to an existing tab (typos, chord placement), which replaces it once a moderator approves it */
     SuggestFix,
+
+    /** The user's own private or pending tab, changed in place */
+    EditOwn,
 }
 
 /**
@@ -69,7 +72,7 @@ enum class SubmitProblem {
     DescriptionTooLong,
     SummaryTooLong,
 
-    /** Suggesting a fix, but nothing differs from the tab */
+    /** Suggesting a fix or editing the user's own tab, but nothing differs from the tab */
     NothingChanged,
 }
 
@@ -130,6 +133,11 @@ data class CreateTabUiState(
     val hasPendingFix: Boolean = false,
 
     /**
+     * For a new tab: keep it to the user (private) rather than submitting it for review. On by default.
+     */
+    val keepPrivate: Boolean = true,
+
+    /**
      * The tab content markup (with `{ch:...}` chord tags and `[tab]` blocks), as the text editor shows it, and the
      * selection in it. This is the source of truth: the visual editor writes back to it on every edit, and the
      * preview and submission read from it.
@@ -184,6 +192,11 @@ interface CreateTabActions : IDocumentEditorActions {
      * What the user changed, when suggesting a fix
      */
     fun summaryUpdated(summary: String)
+
+    /**
+     * The Keep private switch, for a new tab
+     */
+    fun keepPrivateUpdated(keepPrivate: Boolean)
     fun tuningUpdated(tuning: TabTuning)
 
     /**
@@ -201,7 +214,8 @@ interface CreateTabActions : IDocumentEditorActions {
 
 /**
  * Writing a new version of a song, optionally starting from the content of [startingContentTabId],
- * or suggesting a fix to the tab with [editTabId]
+ * suggesting a fix to the tab with [editTabId], or (if [editOwn]) changing that tab in place, when
+ * it's the user's own private or pending tab
  */
 class CreateTabViewModel(
     private val selectedSongId: String,
@@ -218,9 +232,14 @@ class CreateTabViewModel(
      * replace the tab's; null if nothing is being imported
      */
     importFile: (suspend () -> String)? = null,
+    /**
+     * Change the tab with [editTabId] in place rather than suggesting a fix to it
+     */
+    editOwn: Boolean = false,
 ) : ViewModel(), CreateTabActions {
 
     private val mode = when {
+        editTabId != null && editOwn -> CreateTabMode.EditOwn
         editTabId != null -> CreateTabMode.SuggestFix
         startingContentTabId != null -> CreateTabMode.NewVersion
         else -> CreateTabMode.NewTab
@@ -260,6 +279,7 @@ class CreateTabViewModel(
         val createdTabId: String? = null,
         val original: Original? = null,
         val hasPendingFix: Boolean = false,
+        val keepPrivate: Boolean = true,
     )
 
     private val form = MutableStateFlow(Form())
@@ -349,7 +369,7 @@ class CreateTabViewModel(
             if (form.capo !in CAPO_RANGE) add(SubmitProblem.CapoOutOfRange)
             if (details.versionDescription.length > MAX_DESCRIPTION_LENGTH) add(SubmitProblem.DescriptionTooLong)
             if (details.summary.length > MAX_SUMMARY_LENGTH) add(SubmitProblem.SummaryTooLong)
-            if (mode == CreateTabMode.SuggestFix && !changed) add(SubmitProblem.NothingChanged)
+            if ((mode == CreateTabMode.SuggestFix || mode == CreateTabMode.EditOwn) && !changed) add(SubmitProblem.NothingChanged)
         }
         CreateTabUiState(
             mode = mode,
@@ -367,6 +387,7 @@ class CreateTabViewModel(
             problems = problems,
             isSignedIn = uid != null,
             hasPendingFix = form.hasPendingFix,
+            keepPrivate = form.keepPrivate,
             content = markup.text,
             selectionStart = markup.selection.start,
             selectionEnd = markup.selection.end,
@@ -402,6 +423,8 @@ class CreateTabViewModel(
     override fun summaryUpdated(summary: String) {
         details.update { it.copy(summary = summary) }
     }
+
+    override fun keepPrivateUpdated(keepPrivate: Boolean) = form.update { it.copy(keepPrivate = keepPrivate) }
 
     /**
      * Fill in the version description, so its field shows it
@@ -623,7 +646,7 @@ class CreateTabViewModel(
         }
 
         if (editTabId != null) {
-            submitFix(editTabId, current)
+            if (mode == CreateTabMode.EditOwn) saveOwnTab(editTabId, current) else submitFix(editTabId, current)
             return
         }
 
@@ -639,13 +662,14 @@ class CreateTabViewModel(
         form.update { it.copy(submissionStatus = LoadingState.Loading) }
         viewModelScope.launch {
             try {
-                val completedTab = tabs.createTab(newTab)
+                val completedTab = tabs.createTab(newTab, isPrivate = current.keepPrivate)
+                // search shows neither private nor pending tabs, so Favorites is where the user finds it again
                 playlists.edit { addToFavorites(completedTab.tabId, 0) }
                 form.update { it.copy(createdTabId = completedTab.tabId, submissionStatus = LoadingState.Success) }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Error submitting tab", ex, "create_tab.submit")
+                ErrorReports.unexpected(TAG, "Error submitting tab (private ${current.keepPrivate})", ex, if (current.keepPrivate) "tab.save_private" else "create_tab.submit")
                 form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.TabCreationFailed, errorDetails = ex.message ?: "")) }
             }
         }
@@ -676,14 +700,38 @@ class CreateTabViewModel(
         }
     }
 
+    private fun saveOwnTab(tabId: String, current: Form) {
+        val update = TabEditRequestType(
+            tab_id = tabId,
+            content = content,
+            version_description = versionDescription,
+            difficulty = current.difficulty.name,
+            tuning = requireNotNull(current.tuning).toString(),
+            capo = current.capo,
+        )
+
+        form.update { it.copy(submissionStatus = LoadingState.Loading) }
+        viewModelScope.launch {
+            try {
+                tabs.updateOwnTab(update)
+                form.update { it.copy(submissionStatus = LoadingState.Success) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Error saving changes to own tab $tabId", ex, "tab.save_private", ErrorReports.tags("tab_id" to tabId))
+                form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.TabSaveFailed, errorDetails = ex.message ?: "")) }
+            }
+        }
+    }
+
     //#endregion
 
     /**
      * Fill in the fix the user already suggested to [tab] if it's still waiting for review, or
-     * otherwise the tab itself
+     * otherwise the tab itself. The user's own tab, changed in place, is filled in as it is.
      */
     private suspend fun prefillFix(tab: Tab) {
-        val pendingFix = try {
+        val pendingFix = if (mode == CreateTabMode.EditOwn) null else try {
             tabs.fetchMyEdit(tab.tabId)
         } catch (ex: CancellationException) {
             throw ex

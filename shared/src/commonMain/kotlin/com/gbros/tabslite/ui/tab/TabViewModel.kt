@@ -45,6 +45,7 @@ import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.common.UserMessage
@@ -295,6 +296,22 @@ data class TabUiState(
      */
     val canEditNote: Boolean = false,
 
+    /**
+     * Whether the signed-in user wrote this tab
+     */
+    val isOwnTab: Boolean = false,
+
+    /**
+     * Whether the user can change this tab in place (their own private or pending tab), rather than
+     * suggesting a fix
+     */
+    val canEditOwn: Boolean = false,
+
+    /**
+     * The tab is being submitted for review, or its review cancelled
+     */
+    val isChangingStatus: Boolean = false,
+
     val fontSizeSp: Float = 14f,
     val fontStyle: FontStyle = Settings().fontStyle,
 
@@ -407,6 +424,7 @@ class TabViewModel(
          */
         val listening: Boolean = false,
         val followState: ChordFollowState? = null,
+        val changingStatus: Boolean = false,
     )
 
     private val screen = MutableStateFlow(ScreenState(fontSizeSp = defaultFontSize))
@@ -611,21 +629,27 @@ class TabViewModel(
             }.distinctUntilChanged(),
             pageTurnerMode,
             account.signedInUid
-        ) { display, mode, uid -> Triple(display, mode, uid != null) },
+        ) { display, mode, uid -> Triple(display, mode, uid) },
         combine(playlists.observePlaylists(), followPart) { allPlaylists, follow -> allPlaylists to follow },
         screen,
-    ) { (tabPart, savedTranspose), (chords, chordDetails), (display, pageTurnerMode, signedIn), (allPlaylists, follow), screen ->
+    ) { (tabPart, savedTranspose), (chords, chordDetails), (display, pageTurnerMode, uid), (allPlaylists, follow), screen ->
         val (fontStyle, buttonOpacity, hideSystemBars) = display
         val (sequence, autoscrollMode, canFollowChords) = follow
         val followState = screen.followState.takeIf { screen.listening }
+        val signedIn = uid != null
+        val tab = tabPart.tab
         tabPart.copy(
             // content means the tab loaded, even if a reload is in progress or failed
             loadingState = if (tabPart.content.isNotEmpty()) LoadingState.Success else screen.loadingState,
             transpose = savedTranspose ?: screen.unsavedTranspose,
             myRating = screen.myRating,
-            canRate = signedIn,
+            // private tabs aren't rated
+            canRate = signedIn && tab?.isPrivate != true,
             myNote = screen.myNote,
             canEditNote = signedIn,
+            isOwnTab = tab?.isWrittenBy(uid) == true,
+            canEditOwn = tab?.isEditableBy(uid) == true,
+            isChangingStatus = screen.changingStatus,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = fontStyle,
             pageTurnerMode = pageTurnerMode,
@@ -664,13 +688,17 @@ class TabViewModel(
                     ErrorReports.problem(TAG, "Couldn't get the tab for tab $tabId / playlist entry $entryId", "tab.load.no_id")
                     if (entryId != null) LoadingState.Error(Message.TabLoadFromPlaylistUnexpectedError) else LoadingState.Error(Message.TabLoadUnexpectedError, "tabId and entryId both null")
                 } else {
-                    val tab = tabs.load(id, forceDownload = forceReload)
+                    val tab = tabs.load(id, forceDownload = forceReload, viewerUid = account.signedInUid.value)
                     refreshVersions(tab, force = forceReload)
                     outcome = UsageMetrics.Outcome.SUCCESS
                     LoadingState.Success
                 }
             } catch (ex: CancellationException) {
                 throw ex
+            } catch (ex: TabRepository.AccessLostException) {
+                AppLog.i(TAG, "Private tab $resolvedTabId isn't shared with the user any more")
+                outcome = UsageMetrics.Outcome.UNAVAILABLE
+                LoadingState.Error(Message.TabAccessLost)
             } catch (ex: TabsBackend.NoInternetException) {
                 AppLog.i(TAG, "No internet while fetching tab $tabId / playlist entry $entryId", ex)
                 outcome = UsageMetrics.Outcome.OFFLINE
@@ -1071,8 +1099,54 @@ class TabViewModel(
         val playlist = screen.value.selectedPlaylist ?: state.value.addToPlaylist.selected ?: return
         val tab = source.value?.tab ?: return
         val transpose = currentTranspose()
-        playlists.edit { addToPlaylist(playlist.playlistId, tab.tabId, transpose) }
+        viewModelScope.launch(ioDispatcher) {
+            if (playlists.canAdd(playlist.playlistId, tab)) {
+                playlists.edit { addToPlaylist(playlist.playlistId, tab.tabId, transpose) }
+            } else {
+                screen.update { it.copy(userMessage = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)) }
+            }
+        }
     }
+
+    //#region the user's own tab
+
+    /**
+     * Submit the user's own private tab for review, so everyone can find it once it's approved
+     */
+    fun onSubmitForReview() = changeOwnTabStatus(OwnTabStatus.Pending)
+
+    /**
+     * Take the user's own tab back to private while it's waiting for review
+     */
+    fun onCancelReview() = changeOwnTabStatus(OwnTabStatus.Private)
+
+    private fun changeOwnTabStatus(status: OwnTabStatus) {
+        val tab = source.value?.tab ?: return
+        if (!tab.isEditableBy(account.signedInUid.value) || screen.value.changingStatus) {
+            AppLog.w(TAG, "Status change of tab ${tab.tabId} ignored: not the user's own private or pending tab, or already changing")
+            return
+        }
+        screen.update { it.copy(changingStatus = true) }
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                // a private tab can't be in a playlist shared with a link, where anyone could see it
+                if (status == OwnTabStatus.Private && playlists.isInLinkSharedPlaylist(tab.tabId)) {
+                    screen.update { it.copy(userMessage = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)) }
+                } else {
+                    tabs.setOwnTabStatus(tab, status)
+                }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't set tab ${tab.tabId} to ${status.serverName}", ex, "tab.set_status", ErrorReports.tags("tab_id" to tab.tabId))
+                screen.update { it.copy(userMessage = UserMessage(Message.TabStatusChangeFailed, isError = true)) }
+            } finally {
+                screen.update { it.copy(changingStatus = false) }
+            }
+        }
+    }
+
+    //#endregion
 
     fun onCreatePlaylist(title: String, description: String) {
         viewModelScope.launch(ioDispatcher) {

@@ -131,6 +131,18 @@ interface DataAccess {
     @Query("SELECT * FROM playlist WHERE id = :playlistId")
     suspend fun getPlaylist(playlistId: Int): Playlist
 
+    /**
+     * The sync IDs of the playlists the tab with [tabId] is in
+     */
+    @Query("SELECT DISTINCT playlist.sync_id FROM playlist INNER JOIN playlist_entry ON playlist_entry.playlist_id = playlist.id WHERE playlist_entry.tab_id = :tabId")
+    suspend fun getSyncIdsOfPlaylistsWithTab(tabId: String): List<String>
+
+    /**
+     * Whether the playlist with [playlistId] has a private tab in it
+     */
+    @Query("SELECT EXISTS (SELECT 1 FROM playlist_entry INNER JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.playlist_id = :playlistId AND tabs.status = '${Tab.STATUS_PRIVATE}')")
+    suspend fun hasPrivateTab(playlistId: Int): Boolean
+
     @Upsert
     suspend fun upsert(playlist: Playlist): Long
 

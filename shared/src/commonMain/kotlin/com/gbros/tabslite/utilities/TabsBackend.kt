@@ -20,6 +20,17 @@ import com.gbros.tabslite.data.tab.TabType
 data class RatingResult(val rating: Double, val votes: Int, val stars: Int)
 
 /**
+ * The statuses the author of a tab can move it between
+ */
+enum class OwnTabStatus(val serverName: String) {
+    /** Only the tab's readers can see it */
+    Private(Tab.STATUS_PRIVATE),
+
+    /** Submitted for review; anyone with its link can see it */
+    Pending(Tab.STATUS_PENDING),
+}
+
+/**
  * Everything the app fetches from or sends to the network. [BackendConnection] is the real
  * implementation; tests use an in-memory fake.
  *
@@ -50,7 +61,9 @@ interface TabsBackend {
     suspend fun searchSuggest(query: String): SearchSuggestions?
 
     /**
-     * Download the passed tabs (at most 15, see the Firestore disjunction limit).
+     * Download the passed tabs (at most [MAX_TABS_PER_FETCH], see the Firestore disjunction limit):
+     * public ones, and private ones the signed-in user can read. Tabs the user can't read are left
+     * out.
      *
      * @throws NotFoundException if none of the tabs exist
      */
@@ -103,11 +116,31 @@ interface TabsBackend {
     suspend fun fetchSongDetails(songId: String): SongRequestType?
 
     /**
-     * Create a new tab. The song details (name, artist, genre) are filled in from the tab's song.
+     * Create a new tab as the signed-in user. The song details (name, artist, genre) are filled in
+     * from the tab's song.
      *
+     * @param [isPrivate] keep it to the user (status `private`, readable only by them) rather than
+     * submitting it for review (status `pending`)
+     * @throws IllegalStateException if nobody is signed in
      * @return The created tab
      */
-    suspend fun createTab(tab: TabRequestType): Tab
+    suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab
+
+    /**
+     * Change the content and details of the signed-in user's own tab while it's private or waiting
+     * for review, in place. [TabEditRequestType.summary] isn't used.
+     *
+     * @throws IllegalStateException if nobody is signed in
+     */
+    suspend fun updateOwnTab(update: TabEditRequestType)
+
+    /**
+     * Make the signed-in user's own private tab pending (submit it for review), or take a pending
+     * one back to private (cancel the review)
+     *
+     * @throws IllegalStateException if nobody is signed in
+     */
+    suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus)
 
     /**
      * @return The ID of the artist named [artistName]
@@ -162,6 +195,14 @@ interface TabsBackend {
      * or null if there isn't one or nobody is signed in
      */
     suspend fun fetchMyTabEdit(tabId: String): TabEditRequestType?
+
+    companion object {
+        /**
+         * The most tabs [fetchTabs] takes at once. Firestore allows 30 disjunctions per query, and a
+         * signed-in fetch has three per tab: approved, pending, or private and readable by the user.
+         */
+        const val MAX_TABS_PER_FETCH = 10
+    }
 
     //#region errors
 
