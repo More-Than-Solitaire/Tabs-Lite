@@ -1,0 +1,244 @@
+import AuthenticationServices
+import CryptoKit
+import SharedStubs
+import SwiftUI
+
+/// Advanced settings (`AdvancedSettingsScreen.kt`). Android's Now Playing suggestion is left out: iOS doesn't
+/// let apps see what other apps are playing.
+struct AdvancedSettingsScreen: View {
+    let viewModel: any AdvancedSettingsViewModeling
+    @Environment(Router.self) private var router
+
+    private var state: AdvancedSettingsUiState { viewModel.state }
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    LabeledContent(L.s("autoscroll_button_opacity_title"), value: L.s("autoscroll_button_opacity_percent", Int((state.autoscrollButtonOpacity * 100).rounded())))
+                    Slider(value: Binding(get: { state.autoscrollButtonOpacity }, set: { viewModel.setAutoscrollButtonOpacity(opacity: $0) }), in: 0...1, step: 0.05)
+                        .accessibilityLabel(L.s("autoscroll_button_opacity_title"))
+                    Text(L.s("autoscroll_button_opacity_description")).font(.caption).foregroundStyle(.secondary)
+                }
+                Toggle(isOn: Binding(get: { state.autoscrollHideSystemBars }, set: { viewModel.setAutoscrollHideSystemBars(hide: $0) })) {
+                    VStack(alignment: .leading) {
+                        Text(L.s("autoscroll_hide_system_bars_title"))
+                        Text(L.s("autoscroll_hide_system_bars_description")).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            Section {
+                Picker(selection: Binding(get: { state.pageTurnerMode }, set: { viewModel.setPageTurnerMode(mode: $0) })) {
+                    ForEach(PageTurnerMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                } label: {
+                    HStack { Text(L.s("page_turner_selection_title")); if !state.isPlus { ProBadge() } }
+                }
+                .disabled(!state.isPlus)
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L.s("page_turner_setting_description"))
+                    if !state.isPlus {
+                        Button(L.s("plus_setting_locked")) { router.push(.account) }
+                    }
+                }
+            }
+
+            Section {
+                Picker(selection: Binding(get: { state.chordNotation }, set: { viewModel.setChordNotation(notation: $0) })) {
+                    ForEach(ChordNotation.allCases, id: \.self) { Text($0.label).tag($0) }
+                } label: {
+                    Text(L.s("chord_notation_title"))
+                }
+            } footer: {
+                Text(L.s("chord_notation_description"))
+            }
+
+            Section {
+                Link(destination: URL(string: "https://tabslite.com/dmca")!) {
+                    VStack(alignment: .leading) {
+                        Text(L.s("advanced_settings_copyright"))
+                        Text(L.s("advanced_settings_copyright_description")).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .navigationTitle(L.s("advanced_settings_title"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The account and Tabs Lite Pro (`AccountScreen.kt`): signing in with Apple, Google or an email link, and
+/// buying Pro with StoreKit instead of Google Play
+struct AccountScreen: View {
+    let viewModel: any AccountViewModeling
+    @Environment(\.openURL) private var openURL
+    @State private var email = ""
+    @State private var confirmingDelete = false
+    @State private var appleNonce = ""
+
+    private var state: AccountUiState { viewModel.state }
+
+    var body: some View {
+        Form {
+            proSection
+            if state.isSignedIn { signedInSection } else { signInSection }
+        }
+        .navigationTitle(L.s("plus_title"))
+        .navigationBarTitleDisplayMode(.inline)
+        .disabled(state.isBusy)
+        .overlay { if state.isBusy { ProgressView() } }
+        .alert(L.s("error"), isPresented: Binding(get: { state.errorMessage != nil || state.purchaseFailed }, set: { if !$0 { viewModel.dismissError() } })) {
+            Button(L.s("generic_action_dismiss"), role: .cancel) { viewModel.dismissError() }
+        } message: {
+            Text(state.errorMessage.map { L.s("account_error", $0) } ?? L.s("plus_purchase_unavailable"))
+        }
+        .confirmationDialog(L.s("account_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button(L.s("account_action_delete"), role: .destructive) { viewModel.deleteAccount() }
+        } message: {
+            Text(L.s("account_delete_confirm_message"))
+        }
+    }
+
+    private var proSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(L.s("plus_title")).font(.title2.bold())
+                    if state.isPlus { ProBadge() }
+                }
+                if state.isPlus {
+                    if state.plusHasNoEndDate {
+                        Text(L.s("account_plus_active_no_end_date"))
+                    } else if let expires = state.plusExpiresAt {
+                        Text(L.s("account_plus_active", expires.formatted(date: .long, time: .omitted)))
+                    }
+                } else {
+                    Text(L.s("plus_intro")).font(.subheadline)
+                    ForEach(["plus_benefit_sync", "plus_benefit_share", "plus_benefit_pedal", "plus_benefit_tuner", "plus_benefit_chord_tunings", "plus_benefit_simplify", "plus_benefit_support"], id: \.self) { key in
+                        Label(L.s(key), systemImage: "checkmark.circle.fill")
+                            .font(.subheadline)
+                            .labelStyle(BenefitLabelStyle())
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+
+            if !state.isPlus {
+                if state.isSignedIn {
+                    Button {
+                        viewModel.subscribe()
+                    } label: {
+                        Text(state.plusPrice.map { L.s("plus_action_subscribe", $0) } ?? L.s("plus_action_get"))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(state.plusPrice == nil)
+                } else {
+                    Text(L.s("account_sign_in_prompt")).font(.footnote).foregroundStyle(.secondary)
+                }
+            } else if state.hasStoreSubscription {
+                Button(L.s("account_action_manage_subscription")) {
+                    if let url = URL(string: "https://apps.apple.com/account/subscriptions") { openURL(url) }
+                }
+            }
+            switch state.linkState {
+            case .linking: Label(L.s("account_linking"), systemImage: "arrow.triangle.2.circlepath")
+            case .failed:
+                VStack(alignment: .leading) {
+                    Text(L.s("account_link_failed")).foregroundStyle(.red)
+                    Button(L.s("account_action_retry")) { viewModel.retryLink() }
+                }
+            case .belongsToAnotherAccount: Text(L.s("account_link_other_account")).foregroundStyle(.red)
+            default: EmptyView()
+            }
+        }
+    }
+
+    private var signInSection: some View {
+        Section {
+            SignInWithAppleButton(.signIn) { request in
+                request.requestedScopes = [.email]
+                let nonce = AppleNonce.make()
+                appleNonce = nonce.raw
+                request.nonce = nonce.hashed
+            } onCompletion: { result in
+                if case .success(let authorization) = result,
+                   let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                   let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) }) {
+                    viewModel.signInWithApple(idToken: token, rawNonce: appleNonce)
+                }
+            }
+            .signInWithAppleButtonStyle(.black)
+            .frame(height: 48)
+            .listRowInsets(EdgeInsets())
+
+            Button { viewModel.signInWithGoogle() } label: {
+                Label(L.s("account_action_sign_in_google"), systemImage: "globe")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+
+            if let sentTo = state.emailLinkSentTo {
+                Text(L.s("account_email_link_sent", sentTo)).font(.footnote)
+            }
+            if state.needsEmailToFinishSignIn {
+                Text(L.s("account_email_link_confirm_prompt")).font(.footnote)
+            }
+            TextField(L.s("account_email_label"), text: $email)
+                .keyboardType(.emailAddress)
+                .textContentType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button(state.needsEmailToFinishSignIn ? L.s("account_action_finish_sign_in") : L.s("account_action_send_email_link")) {
+                state.needsEmailToFinishSignIn ? viewModel.finishEmailSignIn(email: email) : viewModel.sendEmailLink(email: email)
+            }
+            .disabled(!email.contains("@"))
+        } header: {
+            Text(L.s("action_sign_in"))
+        }
+    }
+
+    private var signedInSection: some View {
+        Section {
+            if let email = state.signedInEmail {
+                Text(L.s("account_signed_in_as", email))
+            }
+            Button(L.s("account_action_contact_support")) {
+                if let url = URL(string: "mailto:support@tabslite.com") { openURL(url) }
+            }
+            Button(L.s("account_action_sign_out")) { viewModel.signOut() }
+            Button(L.s("account_action_delete"), role: .destructive) { confirmingDelete = true }
+        }
+    }
+}
+
+private struct BenefitLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            configuration.icon.foregroundStyle(.tint)
+            configuration.title
+        }
+    }
+}
+
+/// A random nonce for Sign in with Apple: the request carries its SHA-256, Firebase checks the raw value
+enum AppleNonce {
+    static func make() -> (raw: String, hashed: String) {
+        let characters = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._")
+        let raw = String((0..<32).map { _ in characters[Int.random(in: 0..<characters.count)] })
+        return (raw, sha256(raw))
+    }
+
+    static func sha256(_ input: String) -> String {
+        SHA256.hash(data: Data(input.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+#Preview("Account") {
+    NavigationStack { AccountScreen(viewModel: FakeAccountViewModel()) }
+}
+
+#Preview("Advanced settings") {
+    NavigationStack { AdvancedSettingsScreen(viewModel: FakeAdvancedSettingsViewModel()) }.environment(Router())
+}

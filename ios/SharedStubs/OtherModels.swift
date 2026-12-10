@@ -1,0 +1,196 @@
+// Swift mirrors of the Kotlin tuner, account and tab-creation types, and the message keys that replace
+// string resource IDs in UI state.
+import Foundation
+
+// MARK: - Tuner
+
+/// `com.gbros.tabslite.data.tuner.TunerInstrument`
+public enum TunerInstrument: String, CaseIterable, Hashable, Sendable {
+    case guitar, guitar12, guitar7, bass, bass5, ukulele, banjo, tenorBanjo, mandolin, violin, viola, cello
+
+    public var nameKey: String {
+        switch self {
+        case .guitar: "tuner_instrument_guitar"
+        case .guitar12: "tuner_instrument_guitar_12"
+        case .guitar7: "tuner_instrument_guitar_7"
+        case .bass: "tuner_instrument_bass"
+        case .bass5: "tuner_instrument_bass_5"
+        case .ukulele: "tuner_instrument_ukulele"
+        case .banjo: "tuner_instrument_banjo"
+        case .tenorBanjo: "tuner_instrument_tenor_banjo"
+        case .mandolin: "tuner_instrument_mandolin"
+        case .violin: "tuner_instrument_violin"
+        case .viola: "tuner_instrument_viola"
+        case .cello: "tuner_instrument_cello"
+        }
+    }
+
+    public var isPlus: Bool { [.guitar7, .mandolin, .violin, .viola, .cello].contains(self) }
+
+    /// The tuner's instrument groups, as the tuning picker lists them (`tuner_group_*`)
+    public static let groups: [(key: String, instruments: [TunerInstrument])] = [
+        ("tuner_group_guitars", [.guitar, .guitar12, .guitar7]),
+        ("tuner_group_basses", [.bass, .bass5]),
+        ("tuner_group_folk", [.ukulele, .banjo, .tenorBanjo, .mandolin]),
+        ("tuner_group_orchestral", [.violin, .viola, .cello]),
+    ]
+}
+
+/// `com.gbros.tabslite.data.tuner.Tuning`: strings are MIDI note numbers, lowest string first
+public struct Tuning: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var instrument: TunerInstrument
+    public var strings: [Int]
+    public var isPlus: Bool
+    /// The Android string resource name of the tuning's name (Kotlin's `nameRes`), or nil for custom tunings
+    public var nameKey: String?
+    public var customName: String?
+    public var isCustom: Bool { customName != nil }
+
+    public init(id: String, instrument: TunerInstrument, strings: [Int], isPlus: Bool = false, nameKey: String? = nil, customName: String? = nil) {
+        self.id = id
+        self.instrument = instrument
+        self.strings = strings
+        self.isPlus = isPlus
+        self.nameKey = nameKey
+        self.customName = customName
+    }
+}
+
+/// `com.gbros.tabslite.data.tuner.Note`: naming MIDI notes
+public enum Note {
+    public static let defaultA4Hz = 440.0
+    static let sharps = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+    static let flats = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
+
+    /// The note's name without its octave, e.g. `E`
+    public static func name(midi: Int, useFlats: Bool = false) -> String {
+        let pitchClass = ((midi % 12) + 12) % 12
+        return (useFlats ? flats : sharps)[pitchClass]
+    }
+
+    /// The note's octave in scientific pitch notation (MIDI 60 is C4)
+    public static func octave(midi: Int) -> Int { midi / 12 - 1 }
+
+    public static func frequency(midi: Int, a4Hz: Double = defaultA4Hz) -> Double {
+        a4Hz * pow(2, Double(midi - 69) / 12)
+    }
+}
+
+/// `com.gbros.tabslite.data.tuner.TunerMode`
+public enum TunerMode: String, CaseIterable, Hashable, Sendable { case auto, manual }
+
+/// `com.gbros.tabslite.audio.TunerReading`: one pitch the tuner heard
+public struct TunerReading: Hashable, Sendable {
+    public var hz: Double
+    public var targetMidi: Int
+    public var cents: Double
+    public var stringIndex: Int?
+    public var inTune: Bool
+    public init(hz: Double, targetMidi: Int, cents: Double, stringIndex: Int?, inTune: Bool) {
+        self.hz = hz
+        self.targetMidi = targetMidi
+        self.cents = cents
+        self.stringIndex = stringIndex
+        self.inTune = inTune
+    }
+}
+
+/// `TuningPresets`, the presets the stand-in data uses
+public enum TuningPresets {
+    public static let guitarStandard = Tuning(id: "guitar_standard", instrument: .guitar, strings: [40, 45, 50, 55, 59, 64], nameKey: "tuner_tuning_standard")
+    public static let all: [Tuning] = [
+        guitarStandard,
+        Tuning(id: "guitar_drop_d", instrument: .guitar, strings: [38, 45, 50, 55, 59, 64], nameKey: "tuner_tuning_drop_d"),
+        Tuning(id: "guitar_half_step_down", instrument: .guitar, strings: [39, 44, 49, 54, 58, 63], nameKey: "tuner_tuning_half_step_down"),
+        Tuning(id: "guitar_dadgad", instrument: .guitar, strings: [38, 45, 50, 55, 57, 62], isPlus: true, nameKey: "tuner_tuning_dadgad"),
+        Tuning(id: "guitar_open_g", instrument: .guitar, strings: [38, 43, 50, 55, 59, 62], isPlus: true, nameKey: "tuner_tuning_open_g"),
+        Tuning(id: "guitar12_standard", instrument: .guitar12, strings: [40, 45, 50, 55, 59, 64], nameKey: "tuner_tuning_standard"),
+        Tuning(id: "guitar7_standard", instrument: .guitar7, strings: [35, 40, 45, 50, 55, 59, 64], isPlus: true, nameKey: "tuner_tuning_standard"),
+        Tuning(id: "bass_standard", instrument: .bass, strings: [28, 33, 38, 43], nameKey: "tuner_tuning_standard"),
+        Tuning(id: "bass_drop_d", instrument: .bass, strings: [26, 33, 38, 43], nameKey: "tuner_tuning_drop_d"),
+        Tuning(id: "bass5_standard", instrument: .bass5, strings: [23, 28, 33, 38, 43], nameKey: "tuner_tuning_standard"),
+        Tuning(id: "ukulele_standard", instrument: .ukulele, strings: [67, 60, 64, 69], nameKey: "tuner_tuning_standard"),
+        Tuning(id: "ukulele_low_g", instrument: .ukulele, strings: [55, 60, 64, 69], nameKey: "tuner_tuning_low_g"),
+        Tuning(id: "banjo_open_g", instrument: .banjo, strings: [67, 50, 55, 59, 62], nameKey: "tuner_tuning_open_g"),
+        Tuning(id: "tenor_banjo_standard", instrument: .tenorBanjo, strings: [48, 55, 62, 69], nameKey: "tuner_tuning_standard"),
+        Tuning(id: "mandolin_standard", instrument: .mandolin, strings: [55, 62, 69, 76], isPlus: true, nameKey: "tuner_tuning_standard"),
+        Tuning(id: "violin_standard", instrument: .violin, strings: [55, 62, 69, 76], isPlus: true, nameKey: "tuner_tuning_standard"),
+        Tuning(id: "viola_standard", instrument: .viola, strings: [48, 55, 62, 69], isPlus: true, nameKey: "tuner_tuning_standard"),
+        Tuning(id: "cello_standard", instrument: .cello, strings: [36, 43, 50, 57], isPlus: true, nameKey: "tuner_tuning_standard"),
+    ]
+}
+
+// MARK: - Account
+
+/// `AccountRepository.LinkState`: linking a store purchase to the signed in account
+public enum LinkState: Hashable, Sendable { case idle, linking, linked, failed, belongsToAnotherAccount }
+
+// MARK: - Creating tabs
+
+/// `com.gbros.tabslite.ui.create.CreateTabMode`
+public enum CreateTabMode: String, Hashable, Sendable { case newTab, newVersion, suggestFix }
+
+/// `com.gbros.tabslite.ui.create.SubmitProblem`
+public enum SubmitProblem: String, CaseIterable, Hashable, Sendable {
+    case songNotLoaded, noContent, noDifficulty, noTuning, capoOutOfRange, descriptionTooLong, summaryTooLong, nothingChanged
+
+    /// The Android string resource name describing the problem
+    public var messageKey: String {
+        switch self {
+        case .songNotLoaded: "problem_song_not_loaded"
+        case .noContent: "problem_no_content"
+        case .noDifficulty: "problem_no_difficulty"
+        case .noTuning: "problem_no_tuning"
+        case .capoOutOfRange: "problem_capo_out_of_range"
+        case .descriptionTooLong: "problem_description_too_long"
+        case .summaryTooLong: "problem_summary_too_long"
+        case .nothingChanged: "problem_nothing_changed"
+        }
+    }
+}
+
+/// `com.gbros.tabslite.data.tab.TabFileFormat`: the formats a tab can be exported as
+public enum TabFileFormat: String, CaseIterable, Hashable, Sendable {
+    case pdf, chordPro, ultimateGuitar, plainText
+    public var fileExtension: String {
+        switch self {
+        case .pdf: "pdf"
+        case .chordPro: "cho"
+        case .ultimateGuitar, .plainText: "txt"
+        }
+    }
+}
+
+// MARK: - Messages
+
+/// The messages ViewModels show, replacing Android string resource IDs (`R.string.*`) in UI state. Each raw
+/// value is the Android string's name, which is also its key in `Localizable.xcstrings`.
+public enum MessageKey: String, CaseIterable, Hashable, Sendable {
+    case messageSongsAddedToPlaylist = "message_songs_added_to_playlist"
+    case messagePlaylistImportExportUnexpectedError = "message_playlist_import_export_unexpected_error"
+    case messagePlaylistExportSuccess = "message_playlist_export_success"
+    case messagePlaylistImportSuccess = "message_playlist_import_success"
+    case messageStorageStillFull = "message_storage_still_full"
+    case messageFeedbackSent = "message_feedback_sent"
+    case messageSearchNoInternet = "message_search_no_internet"
+    case messageSearchTimeout = "message_search_timeout"
+    case messageSearchUnexpectedError = "message_search_unexpected_error"
+    case messageTabLoadUnexpectedError = "message_tab_load_unexpected_error"
+    case messageTabLoadNoInternet = "message_tab_load_no_internet"
+    case messageTabNotFound = "message_tab_not_found"
+    case messageTabPlaylistEntryNotFound = "message_tab_playlist_entry_not_found"
+    case messageTabUnavailableForLegalReasons = "message_tab_unavailable_for_legal_reasons"
+    case messageChordLoadFailed = "message_chord_load_failed"
+    case messagePdfExportSuccess = "message_pdf_export_success"
+    case messagePdfExportFailed = "message_pdf_export_failed"
+    case messageExportSuccess = "message_export_success"
+    case messageExportFailed = "message_export_failed"
+    case messageRatingFailed = "message_rating_failed"
+    case messageNoteFailed = "message_note_failed"
+    case messageChordFollowNeedsMicrophone = "message_chord_follow_needs_microphone"
+    case messageArtistNameNotFound = "message_artist_name_not_found"
+    case messageErrorCreatingSong = "message_error_creating_song"
+    case messageTabCreationFailed = "message_tab_creation_failed"
+    case messageFixFailed = "message_fix_failed"
+}
