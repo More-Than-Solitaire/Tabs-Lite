@@ -1,5 +1,9 @@
 package com.gbros.tabslite.testing
 
+import kotlin.concurrent.Volatile
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.RemotePlaylists
@@ -28,6 +32,7 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
      */
     private val documents = MutableStateFlow<Map<String, Map<String, Any?>>>(emptyMap())
     private val favoritesIds = mutableMapOf<String, String>()  // uid to the ID of its Favorites
+    private val favoritesLock = Mutex()
     private var serverTime = 1_800_000_000_000L
 
     //#region what other devices see, and do
@@ -83,7 +88,7 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
         }
         .distinctUntilChanged()
 
-    override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String = synchronized(favoritesIds) { favoritesIds.getOrPut(uid, newId) }
+    override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String = favoritesLock.withLock { favoritesIds.getOrPut(uid, newId) }
 
     override fun merge(id: String, fields: Map<String, Any>, onRejected: (Exception) -> Unit) = write(id, fields)
 

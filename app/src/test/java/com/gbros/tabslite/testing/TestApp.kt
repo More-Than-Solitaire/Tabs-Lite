@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gbros.tabslite.audio.AudioOutput
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
@@ -385,7 +386,7 @@ class TestApp : TestRule {
      * Open the tuner
      */
     fun newTuner(): TestTunerScreen {
-        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, microphone))
+        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, microphone, AudioOutput.None))
         return TestTunerScreen(viewModel).also(::open)
     }
 

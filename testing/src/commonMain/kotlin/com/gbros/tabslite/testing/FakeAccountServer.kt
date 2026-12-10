@@ -1,5 +1,7 @@
 package com.gbros.tabslite.testing
 
+import kotlin.time.Clock
+
 import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.AccountUser
@@ -40,7 +42,7 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
     /**
      * Give [uid] Pro until [expiresAtMs], as buying it on the website or a manual grant does
      */
-    fun grantPro(uid: String, expiresAtMs: Long = System.currentTimeMillis() + YEAR_MS, source: String = "manual") {
+    fun grantPro(uid: String, expiresAtMs: Long = Clock.System.now().toEpochMilliseconds() + YEAR_MS, source: String = "manual") {
         setEntitlement(uid, active = true, expiresAtMs = expiresAtMs, source = source)
     }
 

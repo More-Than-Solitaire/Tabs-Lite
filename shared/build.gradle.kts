@@ -53,11 +53,13 @@ kotlin {
             api(libs.org.jetbrains.kotlinx.serialization.json)
             api(libs.org.jetbrains.kotlinx.datetime)
             api(libs.room.runtime)
+            api(libs.androidx.lifecycle.viewmodel)
             implementation(libs.ktor.client.core)
             implementation(libs.org.kotlincrypto.hash.md)
             implementation(libs.org.kotlincrypto.hash.sha2)
         }
         commonTest.dependencies {
+            implementation(project(":testing"))
             implementation(libs.kotlin.test)
             implementation(libs.org.jetbrains.kotlinx.coroutines.test)
         }

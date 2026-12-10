@@ -131,6 +131,7 @@ dependencies {
     implementation(libs.google.identity.googleid)
     implementation(libs.android.billing.ktx)
 
+    testImplementation(project(":testing"))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.room.testing)

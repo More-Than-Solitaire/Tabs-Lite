@@ -33,6 +33,7 @@ import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -291,7 +292,7 @@ class HomeViewModel(
             val message = try {
                 val backup = playlists.exportBackup()
                 progress.update { it.copy(importProgress = 0.8f) }
-                withContext(ioDispatcher) { documents.write(destinationFile, backup.toByteArray()) }
+                withContext(ioDispatcher) { documents.write(destinationFile, backup.encodeToByteArray()) }
                 progress.update { it.copy(importProgress = 1f) }
                 delay(700)
                 UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.SUCCESS)

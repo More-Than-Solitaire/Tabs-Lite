@@ -1,8 +1,8 @@
 package com.gbros.tabslite.ui.tab
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 class AutoscrollDelayTest {
     @Test
@@ -19,7 +19,7 @@ class AutoscrollDelayTest {
     @Test
     fun movingTheSliderUpAlwaysScrollsFaster() {
         val delays = (0..100).map { autoscrollDelayMs(it / 100f) }
-        delays.zipWithNext().forEach { (before, after) -> assertTrue("$after should be less than $before", after < before) }
+        delays.zipWithNext().forEach { (before, after) -> assertTrue(after < before, "$after should be less than $before") }
     }
 
     @Test

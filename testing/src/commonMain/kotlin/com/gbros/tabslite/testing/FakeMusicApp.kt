@@ -28,7 +28,7 @@ class FakeMusicApp : NowPlayingSource {
         playing.value = null
     }
 
-    internal fun setAccess(granted: Boolean) {
+    fun setAccess(granted: Boolean) {
         access.value = granted
     }
 
