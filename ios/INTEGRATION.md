@@ -298,11 +298,11 @@ the bridge code is only used by iOS.
 Swift can't implement Kotlin `suspend` functions or return `Flow`s, which is why the bridges are callbacks and the
 Kotlin classes over them (`BridgedTabsBackend`, ...) turn them into the suspend and Flow interfaces.
 
-**Firebase configuration.** `FirebaseSetup` uses `GoogleService-Info.plist` when the app has one (release builds,
-ios/RELEASING.md). Without it (CI, and builds before the iOS app is registered) it uses the `TABSLITE_FIREBASE_*`
-build settings in `project.yml`: the production project with the public web API key and a placeholder iOS app ID,
-which is enough to read what Firestore's rules let anyone read (tabs, songs, chords), so the CI screenshots show
-real data. `TABSLITE_FIREBASE_EMULATOR_HOST` points the app at the local emulators instead.
+**Firebase configuration.** The iOS app is registered in the `tabslite` project, and its
+`GoogleService-Info.plist` is committed in `ios/TabsLite` (public client config, like `app/google-services.json`).
+CI builds with `TABSLITE_FIREBASE_USE_PLIST=NO`, which makes `FirebaseSetup` use the `TABSLITE_FIREBASE_*` build
+settings instead: the `demo-tabslite` project on the local Firestore and Auth emulators, which `ios.yml` starts and
+seeds (`ios/scripts/seed-emulator.mjs`), so CI never touches production.
 
 ### Firestore calls the iOS app makes
 

@@ -2,22 +2,24 @@
 // `FunctionsBridge` (shared/src/commonMain/.../data/firebase/FirebaseBridge.kt). The queries themselves are
 // built in Kotlin, the same as the Android app's; this only runs them with the Firebase iOS SDK and converts
 // values between Kotlin and Firestore.
+import FirebaseAuth
 import FirebaseCore
 import FirebaseFirestore
 import FirebaseFunctions
 import Foundation
 import Shared
 
-/// Configures Firebase once at launch: from `GoogleService-Info.plist` when the app has one (release builds,
-/// see ios/RELEASING.md), or else from the `TabsLiteFirebase*` Info.plist values the build settings fill in
-/// (`TABSLITE_FIREBASE_*` in project.yml), which CI and builds without the plist use.
+/// Configures Firebase once at launch: from `GoogleService-Info.plist` (production), or, when the build sets
+/// `TABSLITE_FIREBASE_USE_PLIST` to NO (CI), from the `TabsLiteFirebase*` Info.plist values the
+/// `TABSLITE_FIREBASE_*` build settings fill in: the demo project on the local emulators.
 enum FirebaseSetup {
     /// Whether Firebase is configured, so Firestore, Auth and Functions can be used
     static let isConfigured: Bool = configure()
 
     private static func configure() -> Bool {
         if FirebaseApp.app() != nil { return true }
-        if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
+        let usePlist = (Bundle.main.object(forInfoDictionaryKey: "TabsLiteFirebaseUsePlist") as? String) != "NO"
+        if usePlist, Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
             FirebaseApp.configure()
             return true
         }
@@ -41,6 +43,7 @@ enum FirebaseSetup {
             settings.isSSLEnabled = false
             Firestore.firestore().settings = settings
             Functions.functions().useEmulator(withHost: host, port: 5001)
+            Auth.auth().useEmulator(withHost: host, port: 9099)
         }
         return true
     }
