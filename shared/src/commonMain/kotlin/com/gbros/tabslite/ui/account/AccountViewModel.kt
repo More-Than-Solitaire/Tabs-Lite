@@ -45,6 +45,11 @@ data class AccountUiState(
     val hasPlaySubscription: Boolean = false,
 
     /**
+     * Whether the account has an App Store subscription the App Store can manage (iOS)
+     */
+    val hasAppStoreSubscription: Boolean = false,
+
+    /**
      * The localized yearly price of Pro, or null if Pro can't be bought on this device
      */
     val plusPrice: String? = null,
@@ -112,6 +117,7 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
             plusExpiresAt = entitlement?.expiresAt,
             plusHasNoEndDate = entitlement?.hasNoEndDate ?: false,
             hasPlaySubscription = entitlement?.hasPlaySubscription ?: false,
+            hasAppStoreSubscription = entitlement?.hasAppStoreSubscription ?: false,
         )
     }
 
