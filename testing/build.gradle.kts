@@ -24,6 +24,7 @@ kotlin {
 
     compilerOptions {
         optIn.add("kotlin.concurrent.atomics.ExperimentalAtomicApi")
+        freeCompilerArgs.add("-Xexpect-actual-classes")
     }
 
     sourceSets {
