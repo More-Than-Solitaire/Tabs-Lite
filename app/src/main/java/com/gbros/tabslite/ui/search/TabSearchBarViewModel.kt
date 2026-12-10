@@ -1,6 +1,6 @@
 package com.gbros.tabslite.ui.search
 
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -116,11 +116,11 @@ class TabSearchBarViewModel(
             try {
                 tabs.refreshSearchSuggestions(newQuery)
             } catch (ex: TabsBackend.NoInternetException) {
-                Log.i(TAG, "No internet connection for search suggestions: ${ex.message}")
+                AppLog.i(TAG, "No internet connection for search suggestions: ${ex.message}")
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't fetch search suggestions", ex)
+                AppLog.w(TAG, "Couldn't fetch search suggestions", ex)
             }
         }
     }

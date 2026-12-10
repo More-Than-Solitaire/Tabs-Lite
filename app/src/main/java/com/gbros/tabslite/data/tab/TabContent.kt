@@ -1,6 +1,6 @@
 package com.gbros.tabslite.data.tab
 
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -147,7 +147,7 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
         val firstIndex = nextNewStart
         val endIndex = text.indexOf(newEndTag, firstIndex + newStartTag.length)
         if (endIndex == -1) {
-            Log.w(TAG, "Couldn't find closing $newEndTag tag for chord starting at position $firstIndex")
+            AppLog.w(TAG, "Couldn't find closing $newEndTag tag for chord starting at position $firstIndex")
             return null // Malformed tag, skip this one
         }
         val chordName = text.subSequence(firstIndex + newStartTag.length, endIndex).toString()

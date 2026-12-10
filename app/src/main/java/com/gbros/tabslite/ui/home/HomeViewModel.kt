@@ -3,7 +3,7 @@ package com.gbros.tabslite.ui.home
 import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.net.Uri
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.NowPlayingRepository
@@ -343,13 +343,13 @@ class HomeViewModel(
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't read the playlist import file: ${ex.message}", ex)
+            AppLog.w(TAG, "Couldn't read the playlist import file: ${ex.message}", ex)
             null
         }
 
         val backup = PlaylistBackup.read(fileContent)
         if (backup !is PlaylistBackup.ReadResult.Success || !backup.hasContent) {
-            Log.w(TAG, "Nothing to import from the playlist import file: $backup")
+            AppLog.w(TAG, "Nothing to import from the playlist import file: $backup")
             return nothingImportedMessage(backup)
         }
 

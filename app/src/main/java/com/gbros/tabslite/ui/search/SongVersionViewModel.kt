@@ -1,6 +1,6 @@
 package com.gbros.tabslite.ui.search
 
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.NowPlayingRepository

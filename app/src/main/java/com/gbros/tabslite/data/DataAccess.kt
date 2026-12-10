@@ -1,6 +1,6 @@
 package com.gbros.tabslite.data
 
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -348,7 +348,7 @@ interface DataAccess {
         return try {
             PlaylistEntry.sortLinkedList(allEntries)
         } catch (ex: BrokenLinkedListException) {
-            Log.w(TAG, "Relinking broken linked list for playlist $playlistId")
+            AppLog.w(TAG, "Relinking broken linked list for playlist $playlistId")
             val byId = allEntries.associateBy { it.entryId }
             val ordered = ex.orderedEntryIds.mapNotNull { byId[it] }.distinctBy { it.entryId }
             relink(ordered.map { it.entryId })

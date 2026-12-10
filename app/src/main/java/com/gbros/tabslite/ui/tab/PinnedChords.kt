@@ -26,9 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.chrynan.chords.model.ChordMarker
-import com.chrynan.chords.model.FretNumber
-import com.chrynan.chords.model.StringNumber
+import com.gbros.tabslite.data.chord.ChordMarker
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
@@ -124,7 +122,6 @@ private fun PianoChordChip(
 /**
  * Individual chord diagram chip
  */
-@OptIn(ExperimentalUnsignedTypes::class)
 @Composable
 private fun ChordDiagramChip(
     chord: ChordVariation,
@@ -148,14 +145,9 @@ private fun ChordDiagramChip(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(bottom = 2.dp)
         )
-        
-        val variation = chord
-        val chord = variation.toChrynanChord()
-        val chartLayout = chordChart(variation, chord)
 
         ChordDiagram(
-            chord = chord,
-            chart = chartLayout,
+            variation = chord,
             modifier = Modifier
                 .width(80.dp)
                 .height(100.dp),
@@ -174,44 +166,44 @@ private fun ChordDiagramChip(
 private fun PinnedChordsPreview() {
     val chords = listOf(
         ChordVariation("Am_1", "Am", arrayListOf(
-            ChordMarker.Note(fret = FretNumber(1), string = StringNumber(2)),
-            ChordMarker.Note(fret = FretNumber(2), string = StringNumber(3)),
-            ChordMarker.Note(fret = FretNumber(2), string = StringNumber(4))
+            ChordMarker.Note(fret = 1, string = 2),
+            ChordMarker.Note(fret = 2, string = 3),
+            ChordMarker.Note(fret = 2, string = 4)
         ), arrayListOf(
-            ChordMarker.Open(string = StringNumber(1))
+            ChordMarker.Open(string = 1)
         ), arrayListOf(
-            ChordMarker.Muted(string = StringNumber(6))
+            ChordMarker.Muted(string = 6)
         ), arrayListOf(), Instrument.Guitar, "E A D G B E"),
         ChordVariation("G_1", "G", arrayListOf(
-            ChordMarker.Note(fret = FretNumber(3), string = StringNumber(1)),
-            ChordMarker.Note(fret = FretNumber(2), string = StringNumber(5)),
-            ChordMarker.Note(fret = FretNumber(3), string = StringNumber(6))
+            ChordMarker.Note(fret = 3, string = 1),
+            ChordMarker.Note(fret = 2, string = 5),
+            ChordMarker.Note(fret = 3, string = 6)
         ), arrayListOf(
-            ChordMarker.Open(string = StringNumber(2)),
-            ChordMarker.Open(string = StringNumber(3)),
-            ChordMarker.Open(string = StringNumber(4))
+            ChordMarker.Open(string = 2),
+            ChordMarker.Open(string = 3),
+            ChordMarker.Open(string = 4)
         ), arrayListOf(), arrayListOf(), Instrument.Guitar, "E A D G B E"),
         ChordVariation("C_1", "C", arrayListOf(
-            ChordMarker.Note(fret = FretNumber(1), string = StringNumber(2)),
-            ChordMarker.Note(fret = FretNumber(2), string = StringNumber(4)),
-            ChordMarker.Note(fret = FretNumber(3), string = StringNumber(5))
+            ChordMarker.Note(fret = 1, string = 2),
+            ChordMarker.Note(fret = 2, string = 4),
+            ChordMarker.Note(fret = 3, string = 5)
         ), arrayListOf(
-            ChordMarker.Open(string = StringNumber(1)),
-            ChordMarker.Open(string = StringNumber(3))
+            ChordMarker.Open(string = 1),
+            ChordMarker.Open(string = 3)
         ), arrayListOf(
-            ChordMarker.Muted(string = StringNumber(6))
+            ChordMarker.Muted(string = 6)
         ), arrayListOf(), Instrument.Guitar, "E A D G B E"),
         ChordVariation(
             "F_1",
             "F",
             arrayListOf(
-                ChordMarker.Note(fret = FretNumber(2), string = StringNumber(3)),
-                ChordMarker.Note(fret = FretNumber(3), string = StringNumber(4)),
-                ChordMarker.Note(fret = FretNumber(3), string = StringNumber(5))
+                ChordMarker.Note(fret = 2, string = 3),
+                ChordMarker.Note(fret = 3, string = 4),
+                ChordMarker.Note(fret = 3, string = 5)
             ),
             arrayListOf(),
             arrayListOf(),
-            arrayListOf(ChordMarker.Bar(fret = FretNumber(1), startString = StringNumber(1), endString = StringNumber(6)),),
+            arrayListOf(ChordMarker.Bar(fret = 1, startString = 1, endString = 6),),
             Instrument.Guitar,
             "E A D G B E"
         )
@@ -236,9 +228,9 @@ private fun PinnedSevenStringChordsPreview() {
         ChordVariation(
             "${name}_1",
             name,
-            frets.withIndex().filter { it.value > 0 }.mapTo(ArrayList()) { ChordMarker.Note(fret = FretNumber(it.value), string = StringNumber(it.index + 1)) },
-            frets.withIndex().filter { it.value == 0 }.mapTo(ArrayList()) { ChordMarker.Open(string = StringNumber(it.index + 1)) },
-            frets.withIndex().filter { it.value < 0 }.mapTo(ArrayList()) { ChordMarker.Muted(string = StringNumber(it.index + 1)) },
+            frets.withIndex().filter { it.value > 0 }.mapTo(ArrayList()) { ChordMarker.Note(fret = it.value, string = it.index + 1) },
+            frets.withIndex().filter { it.value == 0 }.mapTo(ArrayList()) { ChordMarker.Open(string = it.index + 1) },
+            frets.withIndex().filter { it.value < 0 }.mapTo(ArrayList()) { ChordMarker.Muted(string = it.index + 1) },
             arrayListOf(),
             Instrument.SevenStringGuitar,
             "B E A D G B E",

@@ -26,7 +26,6 @@ navigation = "2.10.2"
 room = "2.8.5"
 spotless = "8.12.0"
 workRuntime = "2.12.0"
-chrynanChords = "2.4.1"
 composeExtendedGestures = "3.1"
 googleServices = "4.6.0"
 uiText = "1.13.1"
@@ -54,7 +53,6 @@ androidx-navigation-compose = { group = "androidx.navigation", name = "navigatio
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workRuntime" }
-chrynan-chords-core = { group = "com.chrynan.chords", name = "chords-core", version.ref = "chrynanChords" }
 compose-extended-gestures = { group = "com.github.SmartToolFactory", name = "Compose-Extended-Gestures", version.ref = "composeExtendedGestures" }
 compose-reorderable = { group = "sh.calvin.reorderable", name = "reorderable", version.ref = "composeReorderable" }
 firebase-firestore = { module = "com.google.firebase:firebase-firestore" } # no version needed because of firebase-bom below

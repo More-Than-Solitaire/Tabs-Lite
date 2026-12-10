@@ -1,6 +1,6 @@
 package com.gbros.tabslite.data.playlist
 
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
