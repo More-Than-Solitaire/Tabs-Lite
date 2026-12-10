@@ -33,6 +33,9 @@ for APPEARANCE in light dark; do
   WAIT=12 shoot live-04-tab -route tabslite://tab/7567-1052518
   WAIT=8 shoot live-05-playlists -tab playlists
   WAIT=8 shoot live-06-account -route tabslite://account
+  WAIT=8 shoot live-07-tuner -tab tuner
+  WAIT=8 shoot live-08-tuning-picker -tab tuner -route tabslite://tunings/guitar
+  WAIT=8 shoot live-09-advanced-settings -tab settings -route tabslite://settings/advanced
   # sample data
   shoot 01-favorites -fakes -tab favorites
   shoot 02-popular -fakes -tab popular
