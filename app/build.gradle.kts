@@ -88,6 +88,9 @@ android {
         abortOnError = true
         // Translations arrive asynchronously from Crowdin, so new English strings would always fail this.
         disable += "MissingTranslation"
+        // Also check :shared, which has no lint task of its own (a multiplatform library's Android
+        // code is linted by the app that uses it)
+        checkDependencies = true
     }
 
     dependenciesInfo {
@@ -103,6 +106,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.material3)

@@ -1,8 +1,8 @@
 package com.gbros.tabslite.data.sync
 
-import android.util.Log
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -93,7 +93,7 @@ class PlaylistSharing(
                 }
             }
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't share playlist ${playlist.syncId}", ex)
+            AppLog.w(TAG, "Couldn't share playlist ${playlist.syncId}", ex)
             throw ShareException("Couldn't share the playlist. Check your internet connection and try again.", ex)
         }
         return link
@@ -111,7 +111,7 @@ class PlaylistSharing(
                 store.update(syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.PRIVATE)
             }
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't stop sharing playlist $syncId", ex)
+            AppLog.w(TAG, "Couldn't stop sharing playlist $syncId", ex)
             throw ShareException("Couldn't stop sharing the playlist. Check your internet connection and try again.", ex)
         }
     }

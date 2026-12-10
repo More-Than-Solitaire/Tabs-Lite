@@ -1,12 +1,12 @@
 package com.gbros.tabslite.data.sync
 
-import android.util.Log
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.sync.PlaylistSync.Action
 import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CancellationException
@@ -126,7 +126,7 @@ class PlaylistSyncer(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't load the account's Favorites ID", ex)
+                AppLog.w(TAG, "Couldn't load the account's Favorites ID", ex)
                 delay(retryDelay)
                 retryDelay = (retryDelay * 2).coerceAtMost(FAVORITES_RETRY_MAX_MS)
             }
@@ -146,7 +146,7 @@ class PlaylistSyncer(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't sync playlist ${action.syncId}", ex)
+                AppLog.w(TAG, "Couldn't sync playlist ${action.syncId}", ex)
             }
         }
     }
@@ -197,7 +197,7 @@ class PlaylistSyncer(
             is Action.UploadDeletion -> {
                 if (action.syncId == PlaylistSync.FAVORITES_SYNC_ID) return // Favorites can't be deleted
                 store.merge(account.ids.toRemote(action.syncId), RemotePlaylists.tombstone(account.uid)) { ex ->
-                    Log.w(TAG, "Couldn't delete synced playlist ${action.syncId}", ex)
+                    AppLog.w(TAG, "Couldn't delete synced playlist ${action.syncId}", ex)
                 }
                 dataAccess.deleteSyncState(action.syncId)
             }
@@ -221,7 +221,7 @@ class PlaylistSyncer(
             // Forget the sync state so the next sync merges this playlist rather than treating the
             // account's older copy as newer.
             rejectedHashes[syncId] = content.hash
-            Log.w(TAG, "Couldn't upload playlist $syncId", ex)
+            AppLog.w(TAG, "Couldn't upload playlist $syncId", ex)
             scope.launch { mutex.withLock { dataAccess.deleteSyncState(syncId) } }
         }
     }

@@ -1,0 +1,224 @@
+package com.gbros.tabslite.data.tab.editor
+
+import com.gbros.tabslite.data.tab.TabContent
+import com.gbros.tabslite.data.tab.editor.EditorSection.Kind
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.Test
+
+class EditorContentTest {
+
+    private val sample = """
+        Intro: {ch:Bb}-{ch:F}-{ch:Gm}-{ch:F}
+
+        [Chorus]
+        [tab]      {ch:Bb}Even if the {ch:F}sun refused to shine
+        Even if we {ch:Gm}lived in different {ch:F}times[/tab]
+        [tab]{ch:C}{ch:G}Two chords at once and one at the end{ch:Am}[/tab]
+        [tab]e|-----0-----|
+        B|---1---1---|[/tab]
+        Outro: {ch:C}
+    """.trimIndent()
+
+    private fun markupOf(content: EditorContent) = TabMarkup.serialize(content.toDocument())
+
+    /** Content in one `[tab]` block, from lines written with chords as markup */
+    private fun content(vararg lines: String) = EditorContent.fromMarkup("[tab]" + lines.joinToString("\n") + "[/tab]")
+
+    private fun EditorContent.chordLine(index: Int) = lines[index].line as ChordLine
+
+    //#region converting
+
+    @Test
+    fun convertingToTheEditorAndBackGivesTheSameMarkup() {
+        listOf(sample, "", "no chords at all", "[tab]unclosed {ch:C chord[/tab]", "[tab]a[/tab]\n\n[tab]b[/tab]").forEach { markup ->
+            assertEquals(TabMarkup.serialize(TabMarkup.parse(markup)), markupOf(EditorContent.fromMarkup(markup)), markup)
+        }
+    }
+
+    @Test
+    fun tablatureIsItsOwnSection() {
+        val sections = EditorContent.fromMarkup(sample).sections
+        assertEquals(listOf(Kind.Text, Kind.Staff, Kind.Text), sections.map { it.kind })
+    }
+
+    @Test
+    fun emptyLinesBetweenStavesBelongToTheStaff() {
+        val content = content("e|--0--|", "B|--1--|", "", "e|--3--|", "B|--3--|")
+        assertEquals(listOf(Kind.Staff, Kind.Text), content.sections.map { it.kind })
+        assertEquals(EditorSection(Kind.Staff, 0, 5), content.sections.first())
+    }
+
+    @Test
+    fun aStaffAtTheEndLeavesAnEmptySectionToTypeIn() {
+        val content = content("lyrics", "e|--0--|", "B|--1--|")
+        assertEquals(EditorSection(Kind.Text, 3, 3), content.sections.last())
+
+        val typed = content.editSection(2, "and more")
+        assertEquals("and more", typed.lines.last().line.text)
+        assertEquals(listOf(Kind.Text, Kind.Staff, Kind.Text), typed.sections.map { it.kind })
+    }
+
+    @Test
+    fun positionsAndOffsetsConvert() {
+        val content = content("one", "two", "three")
+        val section = content.sections.single()
+        assertEquals(DocPosition(1, 2), content.positionIn(section, 6))
+        assertEquals(6, content.offsetIn(section, DocPosition(1, 2)))
+        assertEquals(content.textOf(section).length, content.offsetIn(section, content.positionIn(section, 100)))
+    }
+
+    //#endregion
+
+    //#region editing text
+
+    @Test
+    fun typingBeforeAChordMovesIt() {
+        val edited = content("hello {ch:G}world").editSection(0, "hello big world")
+        assertEquals(listOf(PlacedChord(10, "G")), edited.chordLine(0).chords)
+    }
+
+    @Test
+    fun typingAfterAChordKeepsIt() {
+        val edited = content("{ch:C}hello world").editSection(0, "hello world!")
+        assertEquals(listOf(PlacedChord(0, "C")), edited.chordLine(0).chords)
+    }
+
+    @Test
+    fun typingAtTheEndPutsTheTextUnderATrailingChord() {
+        val edited = content("Even if the {ch:F}").editSection(0, "Even if the s")
+        assertEquals(listOf(PlacedChord(12, "F")), edited.chordLine(0).chords)
+    }
+
+    @Test
+    fun deletingTheLetterUnderAChordMovesItToTheEditStart() {
+        val edited = content("abc{ch:G}de{ch:D}f").editSection(0, "abf")
+        assertEquals(listOf(PlacedChord(2, "G"), PlacedChord(2, "D")), edited.chordLine(0).chords)
+    }
+
+    @Test
+    fun returnInTheMiddleOfALineTakesTheChordsAfterIt() {
+        val edited = content("{ch:C}Today is {ch:G}gonna be").editSection(0, "Today is \ngonna be")
+        assertEquals(listOf(PlacedChord(0, "C")), edited.chordLine(0).chords)
+        assertEquals(listOf(PlacedChord(0, "G")), edited.chordLine(1).chords)
+        assertEquals("[tab]{ch:C}Today is [/tab]\n[tab]{ch:G}gonna be[/tab]", markupOf(edited))
+    }
+
+    @Test
+    fun returnAtTheEndOfALineKeepsItsChords() {
+        val edited = content("{ch:C}Today{ch:G}").editSection(0, "Today\n")
+        assertEquals(listOf(PlacedChord(0, "C"), PlacedChord(5, "G")), edited.chordLine(0).chords)
+        assertEquals(ChordLine(""), edited.lines[1].line)
+    }
+
+    @Test
+    fun returnAtTheStartOfALinePushesItsChordsDown() {
+        val edited = content("{ch:C}Today").editSection(0, "\nToday")
+        assertEquals(ChordLine(""), edited.lines[0].line)
+        assertEquals(listOf(PlacedChord(0, "C")), edited.chordLine(1).chords)
+    }
+
+    @Test
+    fun pastingSeveralLinesKeepsTheChordsAroundThem() {
+        val edited = content("{ch:C}one {ch:G}two").editSection(0, "one pasted\nlines\nhere two")
+        assertEquals(listOf("one pasted", "lines", "here two"), edited.lines.map { it.line.text })
+        assertEquals(listOf(PlacedChord(0, "C")), edited.chordLine(0).chords)
+        assertEquals(listOf(PlacedChord(5, "G")), edited.chordLine(2).chords)
+    }
+
+    @Test
+    fun deletingAcrossLinesDropsTheChordsInBetween() {
+        val edited = content("{ch:C}one {ch:D}x", "{ch:E}middle", "y {ch:G}two").editSection(0, "one two")
+        assertEquals(listOf("one two"), edited.lines.map { it.line.text })
+        assertEquals(listOf(PlacedChord(0, "C"), PlacedChord(4, "G")), edited.chordLine(0).chords)
+    }
+
+    @Test
+    fun backspaceAtTheStartOfALineJoinsItToTheLineAbove() {
+        val edited = content("{ch:C}one ", "{ch:G}two").editSection(0, "one two")
+        assertEquals(listOf(PlacedChord(0, "C"), PlacedChord(4, "G")), edited.chordLine(0).chords)
+    }
+
+    @Test
+    fun joiningAChordOnlyLineKeepsItsChords() {
+        val edited = content("{ch:C}  {ch:G}", "lyrics").editSection(0, "  lyrics")
+        assertEquals(listOf(PlacedChord(0, "C"), PlacedChord(2, "G")), edited.chordLine(0).chords)
+    }
+
+    @Test
+    fun newLinesJoinTheBlockOfTheLineTheyWereTypedOn() {
+        val content = EditorContent.fromMarkup("Intro: {ch:C}\n[tab]{ch:G}lyrics[/tab]")
+        val edited = content.editSection(0, "Intro: \nnotes\nlyrics")
+        assertEquals("Intro: {ch:C}\n[tab]notes[/tab]\n[tab]{ch:G}lyrics[/tab]", markupOf(edited))
+    }
+
+    //#endregion
+
+    //#region tablature
+
+    @Test
+    fun pastingTablatureStartsAStaff() {
+        val edited = content("lyrics").editSection(0, "lyrics\ne|--0--3--|\nB|--1--0--|\nmore lyrics")
+        assertEquals(listOf(Kind.Text, Kind.Staff, Kind.Text), edited.sections.map { it.kind })
+        assertTrue(edited.lines[1].line is RawLine)
+        // the tab screen shows the staff in one monospace block
+        val blocks = TabContent(markupOf(edited)).contentBlocks
+        assertEquals(listOf(false, true, false), blocks.map { it.monospace })
+    }
+
+    @Test
+    fun tablatureTypedOutsideATabBlockMovesIntoOne() {
+        val edited = EditorContent.fromMarkup("Intro notes").editSection(0, "Intro notes\ne|--0--|")
+        assertEquals("Intro notes\n[tab]e|--0--|[/tab]", markupOf(edited))
+    }
+
+    @Test
+    fun aStaffLineEditedIntoTextGoesBackToText() {
+        val content = content("e|--0--|", "lyrics")
+        val edited = content.editSection(0, "e is a letter")
+        assertEquals(listOf(Kind.Text), edited.sections.map { it.kind })
+        assertEquals(ChordLine("e is a letter"), edited.lines[0].line)
+    }
+
+    @Test
+    fun insertingAStaffPutsItBelowTheLine() {
+        val (inserted, cursor) = content("one", "two").insertStaff(0, TabStaff.emptyStaff(TabStaff.stringNames(listOf("E", "A", "D", "G", "B", "E"))))
+        assertEquals(listOf(Kind.Text, Kind.Staff, Kind.Text), inserted.sections.map { it.kind })
+        assertEquals(DocPosition(1, 0), cursor)
+        assertEquals("two", inserted.lines.last().line.text)
+    }
+
+    //#endregion
+
+    //#region chords and headings
+
+    @Test
+    fun addMoveRenameAndRemoveAChord() {
+        var content = content("abc")
+        content = content.addChord(0, 1, " {G} ")
+        assertEquals(listOf(PlacedChord(1, "G")), content.chordLine(0).chords)
+        content = content.moveChord(0, 0, -5)
+        assertEquals(listOf(PlacedChord(0, "G")), content.chordLine(0).chords)
+        content = content.renameChord(0, 0, "Am")
+        assertEquals(listOf(PlacedChord(0, "Am")), content.chordLine(0).chords)
+        assertEquals(listOf("Am"), content.usedChords)
+        content = content.removeChord(0, 0)
+        assertEquals(emptyList<PlacedChord>(), content.chordLine(0).chords)
+    }
+
+    @Test
+    fun aHeadingOnAnEmptyLineReplacesIt() {
+        val (edited, cursor) = content("one", "", "two").insertSectionHeader(1, "Chorus")
+        assertEquals(listOf("one", "[Chorus]", "", "two"), edited.lines.map { it.line.text })
+        assertEquals(DocPosition(2, 0), cursor)
+    }
+
+    @Test
+    fun aHeadingOnALineWithTextGoesBelowIt() {
+        val (edited, cursor) = content("one").insertSectionHeader(0, "Verse")
+        assertEquals(listOf("one", "[Verse]", ""), edited.lines.map { it.line.text })
+        assertEquals(DocPosition(2, 0), cursor)
+    }
+
+    //#endregion
+}

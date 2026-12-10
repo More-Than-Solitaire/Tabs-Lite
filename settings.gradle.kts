@@ -28,3 +28,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "TabsLite"
 include(":app")
+include(":shared")
