@@ -94,6 +94,10 @@ struct PlaylistScreen: View {
             title = state.title
             description = state.description
         }
+        .onDisappear {
+            if !title.isEmpty && title != state.title { viewModel.titleChanged(newTitle: title) }
+            if description != state.description { viewModel.descriptionChanged(newDescription: description) }
+        }
         .onChange(of: editMode.isEditing) { _, editing in
             if !editing {
                 viewModel.clearSongSelection()

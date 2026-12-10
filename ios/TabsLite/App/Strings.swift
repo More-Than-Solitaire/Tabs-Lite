@@ -2,6 +2,9 @@ import Foundation
 import SharedStubs
 import SwiftUI
 
+/// The shared `Tab` model, not SwiftUI's `Tab` (a tab bar item, iOS 18)
+typealias Tab = SharedStubs.Tab
+
 /// Strings from `Localizable.xcstrings`, whose keys are the Android string names (`res/values/strings.xml`),
 /// so both apps share translations. iOS-only strings start with `ios_`.
 enum L {
@@ -142,7 +145,7 @@ extension SongGenre {
         case .reggaeAndSka: "Reggae & Ska"
         case .religiousMusic: "Religious Music"
         case .worldMusic: "World Music"
-        default: rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+        default: rawValue.prefix(1).uppercased() + String(rawValue.dropFirst())
         }
     }
 }

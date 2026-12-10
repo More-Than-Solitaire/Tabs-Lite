@@ -5,7 +5,7 @@ import UIKit
 /// Scrolls the tab smoothly, a fraction of a point each frame, as Android's autoscroll does a pixel at a time.
 /// SwiftUI's `ScrollView` on iOS 17 has no way to set a fractional offset, so this drives the `UIScrollView`
 /// behind it, found by `ScrollViewFinder`.
-final class AutoscrollDriver {
+final class AutoscrollDriver: NSObject {
     weak var scrollView: UIScrollView?
     var pointsPerSecond: Double = 30
     /// Called when autoscroll reaches the end of the tab

@@ -1,0 +1,224 @@
+# Binding the iOS screens to `:shared`
+
+The SwiftUI screens depend only on the protocols and UI state structs in `ios/SharedStubs`. Today the
+`SharedStubs` framework also holds fakes over sample data. Once the Kotlin ViewModels, repositories and Room
+database live in a `:shared` Kotlin Multiplatform module, the fakes are replaced by one small adapter per
+ViewModel, and the screens don't change.
+
+## 1. Export `:shared` as an XCFramework
+
+In `shared/build.gradle.kts`:
+
+```kotlin
+plugins {
+    kotlin("multiplatform")
+    id("co.touchlab.skie") version "<latest>"   // see step 2
+}
+
+kotlin {
+    listOf(iosArm64(), iosSimulatorArm64(), iosX64()).forEach {
+        it.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+            export(libs.kotlinx.coroutines.core)   // so StateFlow types are visible to Swift
+        }
+    }
+}
+```
+
+Build with `./gradlew :shared:assembleSharedXCFramework` (or `embedAndSignAppleFrameworkForXcode` from an
+Xcode build phase). In `ios/project.yml`, replace the `SharedStubs` target with the framework:
+
+```yaml
+targets:
+  TabsLite:
+    dependencies:
+      - framework: ../shared/build/XCFrameworks/release/Shared.xcframework
+    preBuildScripts:
+      - script: cd "$SRCROOT/.." && ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+        name: Build shared Kotlin
+```
+
+Keep `ios/SharedStubs/Models.swift`, `ChordModels.swift`, `OtherModels.swift`, `UiStates.swift`,
+`ViewModels.swift` and `Services.swift` as the screens' contract (move them into the app target or a small
+`UIModels` framework), keep the fakes for SwiftUI previews and UI tests, and add the adapters below.
+
+## 2. SKIE (preferred) or KMP-NativeCoroutines
+
+**SKIE** (`co.touchlab.skie`) is preferred. It changes the generated Swift API so that:
+
+- `StateFlow<T>` is a Swift `AsyncSequence` (`SkieSwiftStateFlow<T>`) with a synchronous `.value`;
+- sealed classes and interfaces (`LoadingState`, `SharedPlaylistUiState.Status`, `ChordMarker`,
+  `AccountRepository.LinkState`) can be switched over exhaustively with `onEnum(of:)`;
+- Kotlin enums are Swift enums with lowerCamelCase cases (which the Swift mirrors already use);
+- `suspend` functions are Swift `async throws` functions, cancelled with the Swift task;
+- default arguments are available (with `SkieConfiguration` `DefaultArgumentInterop`).
+
+**KMP-NativeCoroutines** is the alternative: annotate each `StateFlow` with `@NativeCoroutinesState` and each
+`suspend fun` with `@NativeCoroutines`, then use `asyncSequence(for:)` and `asyncFunction(for:)` from its
+Swift package. It needs those annotations in the Kotlin code, and sealed classes stay classes to cast, so SKIE
+needs less code on both sides.
+
+## 3. One adapter per ViewModel
+
+Each adapter is an `@Observable` class that owns the Kotlin ViewModel, collects its `StateFlow` on the main
+actor, converts the Kotlin UI state to the Swift struct, and forwards events. It clears the Kotlin ViewModel
+(`viewModel.onCleared()`, through a small `clear()` the shared module exposes, since `ViewModel.clear` is
+internal) when it's deinitialized, which ends the `viewModelScope`.
+
+```swift
+import Shared
+import SharedStubs   // the contract: UI state structs and protocols
+
+@Observable @MainActor
+final class SongVersionViewModelAdapter: SongVersionViewModeling {
+    private let kotlin: Shared.SongVersionViewModel
+    private(set) var state = SongVersionUiState()
+    let tabSearchBarViewModel: any TabSearchBarViewModeling
+    private var collecting: Task<Void, Never>?
+
+    init(_ kotlin: Shared.SongVersionViewModel) {
+        self.kotlin = kotlin
+        tabSearchBarViewModel = TabSearchBarAdapter(kotlin.tabSearchBarViewModel)
+        collecting = Task { [weak self] in
+            for await value in kotlin.state {            // SKIE: StateFlow is an AsyncSequence
+                self?.state = SongVersionUiState(value)  // a convert-init per UI state type
+            }
+        }
+    }
+
+    deinit { collecting?.cancel(); kotlin.clear() }
+
+    func onTypeSelected(type: TabType) { kotlin.onTypeSelected(type: Shared.TabType(type)) }
+}
+
+extension SongVersionUiState {
+    init(_ k: Shared.SongVersionUiState) {
+        self.init(
+            songName: k.songName,
+            typeCounts: Dictionary(uniqueKeysWithValues: k.typeCounts.map { (TabType($0.key), Int($0.value)) }),
+            selectedType: k.selectedType.map(TabType.init),
+            versions: k.versions.map(Tab.init)
+        )
+    }
+}
+```
+
+The convert-inits are mechanical (Kotlin `Int` arrives as `Int32`, `Long` as `Int64`, `Float` as `Float`,
+`List` as `[T]`, `Set` as `Set<T>`, `Map` as `[K: V]`, nullable values as optionals). They could be dropped by
+using the Kotlin types directly in the screens, but keeping Swift structs means previews and tests don't need
+the Kotlin framework, and Swift gets value types with `Hashable`.
+
+`ViewModelFactory` gets a KMP implementation, `SharedViewModelFactory`, built from the iOS `AppContainer`
+(`Shared.AppContainer(platform: IosPlatform(...))`), whose methods construct each Kotlin ViewModel with the
+container's repositories, as each Android destination does, and wrap it in its adapter. `TabsLiteApp` swaps
+`FakeViewModelFactory` for it.
+
+### Kotlin API each adapter needs
+
+All ViewModels: the class, its constructor (repositories from the shared `AppContainer`, route arguments), its
+`state: StateFlow<XxxUiState>`, a `clear()` to end `viewModelScope`, and every event below as a public function.
+"Session (c)" refers to the Android prep work that replaces Android types in ViewModels (see below).
+
+| Adapter | Kotlin ViewModel and state | Kotlin functions called | Types converted |
+| --- | --- | --- | --- |
+| `TabSearchBarAdapter` | `TabSearchBarViewModel`: `query` (session (c) turns this Compose state into a `StateFlow<String>`), `suggestions: StateFlow<SearchSuggestionsUiState>` | `onQueryChange(newQuery)` | `SearchSuggestionsUiState` (`tabs`, `searches`; Now Playing fields ignored), `TabSuggestion`, `Tab` |
+| `HomeViewModelAdapter` | `HomeViewModel(tabs, playlists, account, settings, nowPlaying = no-op, ioDispatcher, storage, feedback)`, `state: StateFlow<HomeUiState>`, `tabSearchBarViewModel` | `onStorageFullTryAgain`, `setAppTheme`, `setTextStyle`, `setAutoscrollMode`, `sortFavorites`, `sortPopular`, `sortPlaylists`, `createPlaylist`, `toggleSongSelected`, `clearSongSelection`, `chooseSelectionTargetPlaylist`, `createSelectionTargetPlaylist`, `addSelectedSongsToPlaylist`, `exportPlaylists(destination)` and `importPlaylists(source)` with session (c)'s platform file type instead of `Uri`/`ContentResolver`, `sendFeedback(message, email, screenshot = null)`, `onUserMessageShown` | `HomeUiState`, `SongListUiState`, `PlaylistTab`, `PlaylistEntry`, `Playlist`, `SongSelectionUiState`, `SortBy`, `PlaylistsSortBy`, `ThemeSelection`, `FontStyle`, `AutoscrollMode`, `UserMessage` (with session (c)'s message enum) |
+| `SearchViewModelAdapter` | `SearchViewModel(query, artistId, allowPending, letUserChooseTypes, tabs, settings, nowPlaying)`, `state`, `tabSearchBarViewModel` | `onMoreSearchResultsNeeded`, `onTypeToggled(type)` | `SearchUiState`, `SongSearchResult`, `TabType`, `LoadingState` |
+| `SongVersionViewModelAdapter` | `SongVersionViewModel(songId, tabs, nowPlaying, initialType)`, `state`, `tabSearchBarViewModel` | `onTypeSelected(type)` | `SongVersionUiState` |
+| `TabViewModelAdapter` | `TabViewModel(tabId, entryId, defaultFontSize, tabs, playlists, account, settings, audioInput, ioDispatcher, feedback)`, `state: StateFlow<TabUiState>` | `onExport(format, exportFile)` (platform file), `sendFeedback`, `onUserMessageShown`, `onTransposeResetClick`, `onTransposeUpClick`, `onTransposeDownClick`, `onReload`, `onChordClick`, `onChordDetailsDismiss`, `onAutoscrollSliderValueChange`, `onAutoscrollSliderValueChangeFinished`, `onAutoscrollButtonClick`, `onScreenHidden`, `onAutoscrollModeChange`, `onMicrophonePermissionResult`, `onFollowPositionSet`, `onFavoriteButtonClick`, `onRate`, `onSaveNote`, `onAddPlaylistDialogPlaylistSelected`, `onAddToPlaylist`, `onCreatePlaylist`, `onZoom`, `onZoomFinished`, `onInstrumentSelected`, `onTuningSelected`, `onUseFlatsToggled`, `onChordNotationChange`, `onChordsPinnedToggled`, `onSimplifyLevelChange`, `onSimplifyCustomizeToggled`, `onSimplifyQualityToggled`, `onSimplifyKeepBassToggled`, `onSimplifyKeepRepeatsToggled` | `TabUiState`, `TabPlaylistUiState`, `AutoscrollUiState` (+ `delayMs`, `systemBarsHidden`), `TabChordsUiState`, `SimplifyChordsUiState` (+ `active`), `ChordDetailsUiState`, `AddToPlaylistUiState`, `TabContentBlock` and its spans (session (c)), `ChordVariation`, `ChordMarker.*`, `Finger`, `Instrument`, `ChordTuning` (with a name key instead of `nameRes`), `ChordNotation`, `PianoChordVoicing`, `ChordCustomization`, `ChordQuality`, `ChordSequence`, `ChordEvent`, `ChordFollowStatus`, `PageTurnerMode`, `UseFlatsToggleLocation`, `TabFileFormat` |
+| `PlaylistViewModelAdapter` | `PlaylistViewModel(playlistId, playlists, account)`, `state` | `share(onShared)`, `stopSharing`, `dismissShareError`, `reorderPlaylistEntry`, `entryRemoved`, `playlistDeleted`, `descriptionChanged`, `titleChanged`, `toggleSongSelected`, `clearSongSelection`, `chooseSelectionTargetPlaylist`, `createSelectionTargetPlaylist`, `addSelectedSongsToPlaylist`, `onUserMessageShown` | `PlaylistUiState` |
+| `SharedPlaylistViewModelAdapter` | `SharedPlaylistViewModel(shareId, playlists)`, `state` | `retry`, `saveCopy(onSaved)` | `SharedPlaylistUiState` and its sealed `Status`, `SharedPlaylist.Snapshot`, `SharedPlaylist.Entry` |
+| `CreateTabStartAdapter` | a `TabSearchBarViewModel` and `AccountRepository.signedInUid` | `onQueryChange` | – |
+| `CreateSongViewModelAdapter` | `CreateSongViewModel(initialSongName, tabs, account)`, `songName` (session (c): typed text in the state), `state` | `songNameUpdated`, `songGenreUpdated`, `artistNameUpdated`, `createNewArtist`, `createSong` | `CreateSongUiState`, `SongGenre` |
+| `CreateTabViewModelAdapter` | `CreateTabViewModel(selectedSongId, startingContentTabId, editTabId, tabs, playlists, settings, account, clock, importFile)`, `state` with session (c)'s typed `content` and selection ints, `versionDescription`, `summary` | `difficultyUpdated`, `capoUpdated`, `contentUpdated(text, selectionStart, selectionEnd)` (session (c)'s replacement for `TextFieldValue`), `versionDescriptionUpdated`, `summaryUpdated`, `tuningUpdated`, `tuningSheetClosed`, `insertChord`, `insertSectionHeader`, `insertTablature`, `editorModeUpdated`, `submitTab` | `CreateTabUiState`, `CreateTabMode`, `SubmitProblem`, `TabDifficulty`, `TabTuning`, `EditorMode` |
+| `TunerViewModelAdapter` | `TunerViewModel(settings, account, audioInput)`, `state` | `startListening`, `stopListening`, `setMode`, `selectString`, `playReferenceTone`, `setA4`, `setHapticsEnabled`, `onPermissionResult` | `TunerUiState`, `TunerReading`, `Tuning` (name key instead of `nameRes`), `TunerInstrument`, `TunerMode` |
+| `TuningPickerViewModelAdapter` | `TuningPickerViewModel(settings, account, initialInstrument)`, `state` | `showInstrument`, `showInstrumentList`, `selectTuning`, `saveCustomTuning`, `deleteCustomTuning` | `TuningPickerUiState` |
+| `AdvancedSettingsViewModelAdapter` | `AdvancedSettingsViewModel(settings, account, nowPlaying = no-op)`, `state` | `setAutoscrollButtonOpacity`, `setAutoscrollHideSystemBars`, `setPageTurnerMode`, `setChordNotation` | `AdvancedSettingsUiState` |
+| `AccountViewModelAdapter` | `AccountViewModel(account)`, `state` | `subscribe()` (with the platform billing interface instead of an `Activity`), `signInWithApple(idToken, rawNonce)` (new), `signInWithGoogle()` (with the platform sign-in interface instead of a `Context`), `sendEmailLink`, `finishEmailSignIn`, `retryLink`, `signOut`, `deleteAccount`, `dismissError`; plus `AccountRepository.pendingEmailLink` for navigation | `AccountUiState`, `LinkState`; `Date` from the Kotlin instant |
+
+### What the Kotlin side still has to provide
+
+These are the points where the Android ViewModels use Android types today; the prep sessions are replacing
+them, and the Swift contract assumes their results:
+
+- **Messages** (session (c)): `UserMessage.messageStringRef` and `LoadingState.Error.messageStringRef` become
+  a message enum. The Swift `MessageKey` uses the Android string names as raw values, so if the Kotlin enum's
+  entries are named after the strings (or carry the name), the adapter maps by name.
+- **Tab content** (session (c)): `TabContentBlock.content: AnnotatedString` becomes plain text with spans; the
+  Swift `TabContentBlock`/`TabSpan` expect `chord(name, inline)` and `link(url)` spans with UTF-16 offsets.
+- **Typed text** (session (c)): `TabSearchBarViewModel.query`, `CreateSongViewModel.songName` and
+  `CreateTabViewModel.content`/`versionDescription`/`summary` move into the UI state, and `TextFieldValue`
+  becomes text plus selection ints.
+- **Files, PDF, microphone** (session (c)): `Uri`/`ContentResolver` parameters become a platform file
+  interface; `AudioInput` becomes an interface.
+- **Firebase, sign-in, billing** (session (b)): `AccountRepository` takes platform interfaces for Google sign-in
+  and store billing instead of an `Activity`/`Context`; it also needs a Sign in with Apple credential path
+  (`OAuthProvider.credential("apple.com", idToken, rawNonce)` with the Firebase iOS SDK).
+- **Resource IDs**: `ChordTuning.nameRes`, `Tuning.nameRes`, `Instrument.nameRes`, `TunerInstrument.nameRes`
+  are Android `R.string` IDs. The Swift types use the string's name (`nameKey`); the Kotlin side should expose
+  the name too (or an enum the adapter maps).
+- **Now Playing**: `NowPlayingRepository` gets a no-op iOS implementation, and the Now Playing UI state fields
+  are ignored.
+
+Once those sessions' PRs merge, compare the renamed UI state fields with `ios/SharedStubs/UiStates.swift` and
+rename the Swift fields to match (they're named after the Kotlin fields on `master` as of this PR).
+
+## 4. Platform services
+
+`ios/SharedStubs/Services.swift` defines the platform services as Swift protocols with fakes. In the KMP build
+each Kotlin interface (from sessions (b) and (c)) is implemented in Swift and passed to the shared
+`AppContainer`:
+
+| Protocol | Kotlin counterpart | iOS implementation plan |
+| --- | --- | --- |
+| `AudioInput` | `com.gbros.tabslite.audio.AudioInput` (a class on master; session (c) makes it an interface with `sampleRate` and `windows(windowSize, hopSize): Flow<FloatArray>`) | `AVAudioSession` category `.playAndRecord` (mode `.measurement`, which turns off voice processing, so the tuner hears the instrument as it is), then `AVAudioEngine`: install a tap on `inputNode` with its own format, convert buffers to mono `Float32` at the hardware sample rate (`AVAudioConverter` if the format isn't already float mono), push the samples into a ring buffer, and emit `windowSize` windows every `hopSize` samples. The Kotlin `Flow<FloatArray>` is built from a Swift callback (`callbackFlow` in Kotlin calling a Swift `AudioSampleSink`). Stop the engine and deactivate the session when the flow is cancelled. Permission: `AVAudioApplication.requestRecordPermission` (the screens already ask and report the result to the ViewModels). `playReferenceTone` uses an `AVAudioSourceNode` sine on the same engine. |
+| `FeedbackSender` | `com.gbros.tabslite.utilities.FeedbackSender` | Sentry Cocoa SDK `SentrySDK.capture(feedback:)` |
+| `StorageStatus` | `com.gbros.tabslite.ui.home.StorageStatus` | `URLResourceValues.volumeAvailableCapacityForImportantUsage` against the database size; `restartApp()` reopens the database |
+| `GoogleSignInProvider` | session (b)'s sign-in interface (Credential Manager on Android) | GoogleSignIn-iOS SDK: `GIDSignIn.sharedInstance.signIn(withPresenting:)` with the Firebase iOS client ID, returning the ID token and access token for `GoogleAuthProvider.credential` |
+| `AppleSignInProvider` | new: session (b)'s auth interface needs an Apple credential | SwiftUI `SignInWithAppleButton` (already in `AccountScreen`) with a SHA-256 nonce (`AppleNonce`), then `OAuthProvider.appleCredential(withIDToken:rawNonce:fullName:)` in Firebase Auth. Needs the Sign in with Apple capability and the Apple provider turned on in Firebase. |
+| `StoreBilling` | `PlayBilling` (session (b) puts it behind a billing interface) | StoreKit 2: `Product.products(for: ["tabslite_pro_yearly"])` for `plusPrice` (`displayPrice`), `product.purchase(options: [.appAccountToken(uid UUID)])`, a `Transaction.updates` listener started at launch, `Transaction.currentEntitlements` for the current subscription, and `AppStore.showManageSubscriptions(in:)`. The backend needs an App Store counterpart of `linkPlayPurchase` (App Store Server API to verify the signed transaction, and App Store Server Notifications V2 instead of Play RTDN) writing `entitlements/{uid}.sources.app_store`, which the backend's store-agnostic entitlements already allow. |
+| `TabPdfRenderer` | `TabPdf.kt` (session (c) puts it behind an interface) | `UIKitTabPdfRenderer` (done, in the app): `UIGraphicsPDFRenderer`, A4 pages, chords drawn above their characters |
+| File import/export | session (c)'s platform file interface | `fileImporter` / `fileExporter` (done in the screens). The exporter creates the file where the user chooses and the ViewModel writes to the returned URL inside `startAccessingSecurityScopedResource()`. The adapter turns the `URL` into the Kotlin file type (`okio`/`kotlinx-io` `Path`, or a small `PlatformFile` wrapping `NSURL`). |
+
+## 5. Universal Links
+
+The app has the Associated Domains entitlement `applinks:tabslite.com` (in `project.yml`) and handles links in
+`Router.route(for:)`. The website needs this file at `https://tabslite.com/.well-known/apple-app-site-association`
+(no extension, served as `application/json`, no redirects), next to the existing `assetlinks.json` in
+`web/public/.well-known/`. It isn't added in this PR; `<TEAMID>` is the Apple developer team ID:
+
+```json
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["<TEAMID>.com.gbros.tabslite"],
+        "components": [
+          { "/": "/tab/*", "comment": "A tab (TabLink)" },
+          { "/": "/playlist/*", "comment": "A shared playlist (SharedPlaylist.LINK_PATTERN)" }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["<TEAMID>.com.gbros.tabslite"]
+  }
+}
+```
+
+Firebase Hosting serves it with the right content type if `firebase.json` adds a header for that path
+(`"source": "/.well-known/apple-app-site-association", "headers": [{"key": "Content-Type", "value": "application/json"}]`).
+Email sign-in links also need the Firebase Dynamic Link replacement (the Firebase Hosting auth domain) listed in
+the app's associated domains.
+
+## 6. Building
+
+The Windows machine can't run Xcode, so `.github/workflows/ios.yml` builds on a `macos-15` runner: it checks
+the string catalog is up to date, runs `xcodegen generate`, `xcodebuild build-for-testing`,
+`xcodebuild test-without-building` on an iPhone simulator, and then `ios/scripts/screenshots.sh`, which opens
+each main screen with `-tab`/`-route tabslite://...` launch arguments and saves light and dark screenshots as the
+`ios-screenshots` artifact. With `:shared`, the job also needs a JDK and Gradle to build the framework first.
+
+On a Mac: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds
+don't need signing; device builds need a team with the Associated Domains and Sign in with Apple capabilities.

@@ -188,9 +188,11 @@ struct SettingsScreen: View {
     let viewModel: any HomeViewModeling
     @Environment(Router.self) private var router
     @State private var exporting = false
-    @State private var importing = false
-    @State private var importingTab = false
+    @State private var importing: ImportKind?
     @State private var sendingFeedback = false
+
+    /// What the file importer is picking a file for (one importer: SwiftUI shows only one per view)
+    private enum ImportKind { case playlists, tab }
 
     private var state: HomeUiState { viewModel.state }
 
@@ -230,7 +232,7 @@ struct SettingsScreen: View {
                 Button { router.push(.createTab(importUri: nil)) } label: {
                     Label(L.s("menu_action_create_tab"), systemImage: "square.and.pencil")
                 }
-                Button { importingTab = true } label: {
+                Button { importing = .tab } label: {
                     Label {
                         VStack(alignment: .leading) {
                             Text(L.s("menu_action_import_tab"))
@@ -244,7 +246,7 @@ struct SettingsScreen: View {
                 Button { exporting = true } label: {
                     Label(L.s("app_action_export_playlists"), systemImage: "square.and.arrow.up")
                 }
-                Button { importing = true } label: {
+                Button { importing = .playlists } label: {
                     Label {
                         VStack(alignment: .leading) {
                             Text(L.s("app_action_import_playlists"))
@@ -273,11 +275,12 @@ struct SettingsScreen: View {
         .fileExporter(isPresented: $exporting, document: JSONPlaceholderDocument(), contentType: .json, defaultFilename: "tabslite_backup.json") { result in
             if case .success(let url) = result { viewModel.exportPlaylists(destinationFile: url) }
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
-            if case .success(let url) = result { viewModel.importPlaylists(sourceFile: url) }
-        }
-        .fileImporter(isPresented: $importingTab, allowedContentTypes: [.plainText, .text, .data]) { result in
-            if case .success(let url) = result { router.push(.createTab(importUri: url)) }
+        .fileImporter(
+            isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } }),
+            allowedContentTypes: importing == .playlists ? [.json] : [.plainText, .text, .data]
+        ) { result in
+            guard case .success(let url) = result else { return }
+            if importing == .playlists { viewModel.importPlaylists(sourceFile: url) } else { router.push(.createTab(importUri: url)) }
         }
         .sheet(isPresented: $sendingFeedback) {
             FeedbackSheet(title: L.s("feedback_title")) { message, email in
