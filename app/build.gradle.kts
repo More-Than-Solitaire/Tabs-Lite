@@ -127,6 +127,8 @@ dependencies {
     implementation(libs.org.jetbrains.kotlinx.datetime)
     implementation(libs.org.kotlincrypto.hash.md)
     implementation(libs.org.kotlincrypto.hash.sha2)
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.okhttp)
     implementation(libs.compose.reorderable)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.firestore)

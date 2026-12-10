@@ -5,10 +5,7 @@ import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.firestore.FirebaseFirestoreException
 import io.sentry.Sentry
 import io.sentry.SentryLevel
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
-import java.util.concurrent.CancellationException
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Reports unexpected failures to Sentry as issues. Expected failures (no internet, a cancelled
@@ -26,12 +23,9 @@ object ErrorReports {
      */
     fun isExpected(error: Throwable): Boolean = generateSequence(error) { it.cause }.take(MAX_CAUSES).any(::isExpectedCause)
 
-    private fun isExpectedCause(error: Throwable): Boolean = when (error) {
+    private fun isExpectedCause(error: Throwable): Boolean = NetworkErrors.isOffline(error) || when (error) {
         is CancellationException,
         is NoInternetException,
-        is UnknownHostException,
-        is ConnectException,
-        is SocketTimeoutException,
         is FirebaseNetworkException,
         -> true
         is FirebaseFirestoreException -> error.code == FirebaseFirestoreException.Code.UNAVAILABLE

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
 package com.gbros.tabslite
 
 import android.annotation.SuppressLint
@@ -36,7 +38,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
  * The app's long-lived objects, and the background work that runs for as long as the app process
@@ -161,7 +164,7 @@ class AppContainer(private val context: Context) {
      * the user may have changed it in the system settings.
      */
     fun onAppForeground() {
-        if (!backgroundWorkStarted.get()) return
+        if (!backgroundWorkStarted.load()) return
         playlists.retryMissingTabDownloads()
         clearCachedTabsIfStorageIsLow()
         nowPlaying.refreshAccess()

@@ -9,7 +9,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.util.network.UnresolvedAddressException
 import java.io.IOException
+import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
@@ -22,6 +26,16 @@ class ErrorReportsTest {
         assertTrue(ErrorReports.isExpected(CancellationException("left the screen")))
         assertTrue(ErrorReports.isExpected(FirebaseNetworkException("offline")))
         assertTrue(ErrorReports.isExpected(FirebaseFirestoreException("offline", FirebaseFirestoreException.Code.UNAVAILABLE)))
+    }
+
+    @Test
+    fun ktorsOfflineFailuresAreExpected() {
+        assertTrue(ErrorReports.isExpected(ConnectException("refused")))
+        assertTrue(ErrorReports.isExpected(UnresolvedAddressException()))
+        assertTrue(ErrorReports.isExpected(ConnectTimeoutException("connect timeout")))
+        assertTrue(ErrorReports.isExpected(io.ktor.client.network.sockets.SocketTimeoutException("read timeout")))
+        assertTrue(ErrorReports.isExpected(HttpRequestTimeoutException("https://api.ultimate-guitar.com/", 5_000L)))
+        assertTrue(ErrorReports.isExpected(SearchException("wrapped", ConnectTimeoutException("connect timeout"))))
     }
 
     @Test

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
 package com.gbros.tabslite.data
 
 import com.gbros.tabslite.utilities.NotFoundException
@@ -40,8 +42,10 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.time.Clock
 
 /**
@@ -171,7 +175,7 @@ class PlaylistRepository(
      * to the foreground
      */
     fun retryMissingTabDownloads() {
-        automaticRetries.set(0)
+        automaticRetries.store(0)
         retryFailedDownloads()
     }
 
@@ -183,7 +187,7 @@ class PlaylistRepository(
     /**
      * How many automatic retries there have been since downloads last worked or were retried for a reason
      */
-    private val automaticRetries = AtomicInteger(0)
+    private val automaticRetries = AtomicInt(0)
     private val automaticRetryScheduled = AtomicBoolean(false)
 
     /**
@@ -194,14 +198,14 @@ class PlaylistRepository(
      */
     private fun scheduleAutomaticRetry() {
         if (networkState.value != NetworkState.Available) return
-        val attempt = automaticRetries.get()
+        val attempt = automaticRetries.load()
         if (attempt >= AUTOMATIC_RETRY_DELAYS_MS.size) return
         if (!automaticRetryScheduled.compareAndSet(false, true)) return
 
         scope.launch {
             delay(AUTOMATIC_RETRY_DELAYS_MS[attempt])
-            automaticRetries.incrementAndGet()
-            automaticRetryScheduled.set(false)
+            automaticRetries.incrementAndFetch()
+            automaticRetryScheduled.store(false)
             if (networkState.value == NetworkState.Available && downloads.value.waitingForInternet) {
                 AppLog.i(TAG, "Retrying the playlist tab downloads that failed for lack of internet (attempt ${attempt + 1})")
                 retryFailedDownloads()
@@ -272,7 +276,7 @@ class PlaylistRepository(
             }
             when (waitingForInternet) {
                 true -> scheduleAutomaticRetry()
-                false -> automaticRetries.set(0)
+                false -> automaticRetries.store(0)
                 null -> {}
             }
         }

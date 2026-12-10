@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
 package com.gbros.tabslite.utilities
 
 import android.content.Context
@@ -7,7 +9,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.key.KeyEvent
-import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
  * Routes hardware key presses (e.g. from a Bluetooth page turner or foot pedal) to the screen
@@ -19,7 +22,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  * regardless of focus.
  */
 object HardwareKeyEvents {
-    private val handlers = CopyOnWriteArrayList<(KeyEvent) -> Boolean>()
+    /** The registered handlers, replaced as a whole on each change so dispatch never sees a half-made list */
+    private val handlers = AtomicReference<List<(KeyEvent) -> Boolean>>(emptyList())
 
     /**
      * Offer a key event to the registered handlers, most recently registered first.
@@ -28,12 +32,19 @@ object HardwareKeyEvents {
      */
     fun dispatch(event: android.view.KeyEvent): Boolean {
         val composeEvent = KeyEvent(event)
-        return handlers.reversed().any { handler -> handler(composeEvent) }
+        return handlers.load().reversed().any { handler -> handler(composeEvent) }
     }
 
-    internal fun register(handler: (KeyEvent) -> Boolean) = handlers.add(handler)
+    internal fun register(handler: (KeyEvent) -> Boolean) = updateHandlers { it + handler }
 
-    internal fun unregister(handler: (KeyEvent) -> Boolean) = handlers.remove(handler)
+    internal fun unregister(handler: (KeyEvent) -> Boolean) = updateHandlers { it - handler }
+
+    private inline fun updateHandlers(change: (List<(KeyEvent) -> Boolean>) -> List<(KeyEvent) -> Boolean>) {
+        while (true) {
+            val current = handlers.load()
+            if (handlers.compareAndSet(current, change(current))) return
+        }
+    }
 }
 
 /**
