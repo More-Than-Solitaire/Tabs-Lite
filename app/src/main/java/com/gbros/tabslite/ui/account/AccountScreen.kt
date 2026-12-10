@@ -8,10 +8,17 @@ import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -39,9 +46,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -123,7 +136,9 @@ fun AccountScreen(
 ) {
     val isBusy = state.isBusy
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    // the app is edge to edge: shrink the screen above the keyboard, so the email field and its button
+    // stay visible, and keep the content clear of the navigation bar
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
         TopAppBar(
             title = { Text(text = stringResource(id = R.string.plus_title)) },
             navigationIcon = {
@@ -139,6 +154,7 @@ fun AccountScreen(
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -236,19 +252,15 @@ private fun BuyOnWebsite(message: String) {
 private fun FinishEmailSignIn(isBusy: Boolean, onFinishEmailSignIn: (email: String) -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
 
+    val canSubmit = !isBusy && isPlausibleEmail(email)
+    val submit = rememberSubmitAndHideKeyboard { onFinishEmailSignIn(email) }
+
     InfoCard(text = stringResource(id = R.string.account_email_link_confirm_prompt))
-    OutlinedTextField(
-        modifier = Modifier.fillMaxWidth(),
-        value = email,
-        onValueChange = { email = it },
-        label = { Text(text = stringResource(id = R.string.account_email_label)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-    )
+    EmailField(email = email, onEmailChange = { email = it }, canSubmit = canSubmit, onSubmit = submit)
     Button(
         modifier = Modifier.fillMaxWidth(),
-        onClick = { onFinishEmailSignIn(email) },
-        enabled = !isBusy && email.contains('@')
+        onClick = submit,
+        enabled = canSubmit
     ) {
         Text(text = stringResource(id = R.string.account_action_finish_sign_in))
     }
@@ -294,23 +306,58 @@ private fun SignInOptions(
         }
     }
 
-    OutlinedTextField(
-        modifier = Modifier.fillMaxWidth(),
-        value = email,
-        onValueChange = { email = it },
-        label = { Text(text = stringResource(id = R.string.account_email_label)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-    )
+    val canSubmit = !isBusy && isPlausibleEmail(email)
+    val submit = rememberSubmitAndHideKeyboard { onSendEmailLink(email) }
+
+    EmailField(email = email, onEmailChange = { email = it }, canSubmit = canSubmit, onSubmit = submit)
     OutlinedButton(
         modifier = Modifier.fillMaxWidth(),
-        onClick = { onSendEmailLink(email) },
-        enabled = !isBusy && email.contains('@')
+        onClick = submit,
+        enabled = canSubmit
     ) {
         Text(text = stringResource(id = R.string.account_action_send_email_link))
     }
     state.emailLinkSentTo?.let { sentTo ->
         InfoCard(text = stringResource(id = R.string.account_email_link_sent, sentTo))
+    }
+}
+
+private fun isPlausibleEmail(email: String) = email.contains('@')
+
+/**
+ * The email address field. The keyboard's Send key submits it, like the button below it.
+ */
+@Composable
+private fun EmailField(email: String, onEmailChange: (String) -> Unit, canSubmit: Boolean, onSubmit: () -> Unit) {
+    OutlinedTextField(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentType = ContentType.EmailAddress },
+        value = email,
+        onValueChange = onEmailChange,
+        label = { Text(text = stringResource(id = R.string.account_email_label)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Email,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Send
+        ),
+        keyboardActions = KeyboardActions(onSend = { if (canSubmit) onSubmit() })
+    )
+}
+
+/**
+ * Wraps [submit] so it closes the keyboard first, and what the submission shows (the link sent
+ * message, an error) isn't hidden behind it
+ */
+@Composable
+private fun rememberSubmitAndHideKeyboard(submit: () -> Unit): () -> Unit {
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    return {
+        keyboardController?.hide()
+        focusManager.clearFocus()
+        submit()
     }
 }
 
