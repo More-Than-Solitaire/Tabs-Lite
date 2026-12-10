@@ -11,12 +11,13 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 @Composable
-fun InfoCard(text: String) {
+fun InfoCard(text: String, action: (@Composable () -> Unit)? = null) {
     GenericInformationCard(
         text = text,
         colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceVariant),
         icon = Icons.Default.Info,
-        iconContentDescription = stringResource(id = R.string.info)
+        iconContentDescription = stringResource(id = R.string.info),
+        action = action,
     )
 }
 

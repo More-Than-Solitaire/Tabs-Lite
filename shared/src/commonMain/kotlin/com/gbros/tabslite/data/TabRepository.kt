@@ -17,6 +17,12 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
+import com.gbros.tabslite.utilities.AccessDeniedException
+import com.gbros.tabslite.data.sync.SharingException
+import com.gbros.tabslite.data.sync.SharingProblem
+import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.data.sync.withWriteTimeout
+import kotlin.time.Clock
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.update
 import kotlinx.coroutines.flow.Flow
@@ -27,7 +33,14 @@ import kotlinx.coroutines.flow.map
  * Tabs, songs, search and chord shapes: what's stored, and fetching what isn't. Everything fetched
  * is stored in the database, and screens show it from there.
  */
-class TabRepository(private val dataAccess: DataAccess, private val backend: TabsBackend) {
+class TabRepository(
+    private val dataAccess: DataAccess,
+    private val backend: TabsBackend,
+    /**
+     * The time invites are made and checked by
+     */
+    private val clock: Clock = Clock.System,
+) {
 
     //#region tabs
 
@@ -54,10 +67,12 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
         } catch (ex: TabsBackend.NoInternetException) {
             if (recheckAccess && !forceDownload) stored else throw ex
         } catch (ex: NotFoundException) {
-            if (stored?.isPrivate != true) throw ex
+            // a private tab whose content was already forgotten (e.g. the user left it) is still known
+            val known = stored ?: dataAccess.getTabs(listOf(tabId)).firstOrNull()
+            if (known?.isPrivate != true) throw ex
             // the author stopped sharing it, or the user signed out: keep only what search results would show
             AppLog.i(TAG, "Private tab $tabId isn't readable any more; forgetting its content")
-            dataAccess.upsert(stored.copy(content = "", readers = emptyList(), sharedVia = emptyList()))
+            dataAccess.upsert(known.copy(content = "", readers = emptyList(), sharedVia = emptyList()))
             throw AccessLostException("Private tab $tabId isn't readable any more", ex)
         }
     }
@@ -391,6 +406,96 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
         val readers = if (status == OwnTabStatus.Private) (tab.readers + tab.contributorUserId).distinct() else tab.readers
         dataAccess.upsert(dataAccess.getTabInstance(tab.tabId).copy(status = status.serverName, readers = readers))
     }
+
+    //#region sharing private tabs with people
+
+    /**
+     * A new invite link to the private [tab], made by [uid]: its author or someone it's shared
+     * with, with Tabs Lite Pro. Whoever opens it within [SharingRules.INVITE_LIFETIME] and signs in
+     * can read the tab.
+     *
+     * @throws SharingException if the user can't invite people to it
+     */
+    suspend fun invite(tab: Tab, uid: String?, isPro: Boolean): String {
+        if (uid == null) throw SharingException(SharingProblem.SignInNeeded, "Sign in to share tabs")
+        if (!tab.isPrivate || uid !in tab.readers) throw SharingException(SharingProblem.NotShareable, "Tab ${tab.tabId} isn't private, or isn't shared with the user")
+        if (!isPro) throw SharingException(SharingProblem.ProNeeded, "Inviting people needs Pro")
+        val secret = SharingRules.newSecret()
+        try {
+            withWriteTimeout { backend.createTabInvite(tab.tabId, secret, SharingRules.newInvite(uid, clock.now().toEpochMilliseconds())) }
+        } catch (ex: AccessDeniedException) {
+            // taken down, no longer private, or no longer shared with the user
+            throw SharingException(SharingProblem.NotShareable, "The server refused an invite to tab ${tab.tabId}", ex)
+        }
+        return SharingRules.inviteLink(SharingRules.Target.Tab, tab.tabId, secret)
+    }
+
+    /**
+     * Join a private tab with the invite [secret] from its link, as [uid], showing [name] to its
+     * author, and store it. Does nothing more than store it if the user can already read it.
+     *
+     * @return the stored tab
+     * @throws SharingException if the invite can't be used
+     */
+    suspend fun join(tabId: String, secret: String, name: String, uid: String?): Tab {
+        if (uid == null) throw SharingException(SharingProblem.SignInNeeded, "Sign in to join a tab")
+        // already one of its readers, its author, or it's public
+        fetchReadable(tabId)?.let { return it }
+
+        val invite = backend.fetchTabInvite(tabId, secret)
+        when (val check = SharingRules.checkInvite(invite, clock.now().toEpochMilliseconds())) {
+            SharingRules.InviteCheck.Missing -> throw SharingException(SharingProblem.InviteNotWorking, "No such invite to tab $tabId")
+            SharingRules.InviteCheck.Expired -> throw SharingException(SharingProblem.InviteExpired, "The invite to tab $tabId expired")
+            is SharingRules.InviteCheck.Live -> try {
+                withWriteTimeout { backend.joinTab(tabId, uid, SharingRules.accessDocument(uid, name, SharingRules.Via.Invite(secret, check.by))) }
+            } catch (ex: AccessDeniedException) {
+                throw SharingException(SharingProblem.InviteNotWorking, "The server refused joining tab $tabId", ex)
+            }
+        }
+        return fetchReadable(tabId) ?: throw SharingException(SharingProblem.InviteNotWorking, "Tab $tabId isn't readable after joining")
+    }
+
+    /**
+     * Whether the user can read the tab with [tabId] now, as the server says; stores it if so
+     */
+    suspend fun canRead(tabId: String): Boolean = fetchReadable(tabId) != null
+
+    /**
+     * The tab with [tabId] from the server if the user can read it, stored; null if they can't
+     */
+    private suspend fun fetchReadable(tabId: String): Tab? = try {
+        backend.fetchTab(tabId).also { dataAccess.upsert(it) }
+    } catch (ex: NotFoundException) {
+        null
+    }
+
+    /**
+     * Stop having access to the private [tab] someone shared with [uid]. Its content is forgotten.
+     */
+    suspend fun leave(tab: Tab, uid: String) {
+        withWriteTimeout { backend.removeTabReader(tab.tabId, uid) }
+        dataAccess.upsert(dataAccess.getTabInstance(tab.tabId).copy(content = "", readers = tab.readers - uid, sharedVia = emptyList()))
+    }
+
+    /**
+     * Who the author's private [tab] is shared with: everyone in its readers but them, with the
+     * name each chose, as the server has it now
+     */
+    suspend fun peopleWithAccess(tab: Tab): List<SharingRules.Access> {
+        val fresh = backend.fetchTab(tab.tabId).also { dataAccess.upsert(it) }
+        return SharingRules.peopleWithAccess(fresh.readers, backend.fetchTabAccess(tab.tabId), fresh.contributorUserId)
+    }
+
+    /**
+     * Stop sharing the author's private [tab] with the person with [readerUid]
+     */
+    suspend fun removeReader(tab: Tab, readerUid: String) {
+        withWriteTimeout { backend.removeTabReader(tab.tabId, readerUid) }
+        val stored = dataAccess.getTabInstance(tab.tabId)
+        dataAccess.upsert(stored.copy(readers = stored.readers - readerUid))
+    }
+
+    //#endregion
 
     /**
      * Submit a suggested fix to a tab for review. Once a moderator approves it, it replaces the tab's content.

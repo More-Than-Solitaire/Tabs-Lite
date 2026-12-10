@@ -19,6 +19,8 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.RatingResult
 import com.gbros.tabslite.utilities.TabsBackend
+import com.gbros.tabslite.utilities.AccessDeniedException
+import com.gbros.tabslite.data.sync.SharingRules
 import kotlinx.coroutines.awaitCancellation
 
 /**
@@ -160,6 +162,7 @@ class FakeTabsBackend : TabsBackend {
     fun removeReader(tabId: String, uid: String) {
         val tab = tabs.getValue(tabId)
         tabs[tabId] = tab.copy(readers = tab.readers - uid)
+        Unit
     }
 
     /**
@@ -362,7 +365,8 @@ class FakeTabsBackend : TabsBackend {
      * Whether the rules let the user with [uid] (null when signed out) read this tab
      */
     private fun Tab.isReadableBy(uid: String?): Boolean =
-        status in setOf("approved", Tab.STATUS_PENDING) || (isPrivate && uid != null && uid in readers)
+        status in setOf("approved", Tab.STATUS_PENDING) || (isPrivate && uid != null && uid in readers) ||
+            (status == STATUS_TAKEDOWN && isWrittenBy(uid))
 
     override suspend fun fetchArtistId(artistName: String): String = respond {
         if (artistName.isBlank()) return@respond ""
@@ -424,6 +428,113 @@ class FakeTabsBackend : TabsBackend {
         signedInUid?.let { uid -> edits[uid to tabId] }
     }
 
+    override suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite): Unit = respond {
+        // like firestore.rules: a reader of a private tab (its author too), with Pro
+        val uid = signedInUid ?: deny()
+        val tab = tabs[tabId] ?: deny()
+        if (!tab.isPrivate || uid !in tab.readers || !isEntitled(uid)) deny()
+        if (!SharingRules.isSecret(secret) || invite.by != uid) deny()
+        if (invite.expiresAtMs <= now() || invite.expiresAtMs > now() + SharingRules.INVITE_LIFETIME.inWholeMilliseconds) deny()
+        invites[tabId to secret] = invite
+        Unit
+    }
+
+    override suspend fun fetchTabInvite(tabId: String, secret: String): SharingRules.Invite? = respond {
+        if (signedInUid == null) deny()
+        invites[tabId to secret]
+    }
+
+    override suspend fun joinTab(tabId: String, uid: String, access: Map<String, Any>): Unit = respond {
+        // like firestore.rules: someone joins a private tab with a live invite, or through a shared
+        // playlist they're a member of that's in the tab's shared_via
+        if (signedInUid != uid) deny()
+        val tab = tabs[tabId] ?: deny()
+        if (!tab.isPrivate || uid in tab.readers || tab.readers.size >= SharingRules.MAX_READERS) deny()
+        val name = access["name"] as? String ?: deny()
+        if (access["uid"] != uid || name.isEmpty() || name.length > SharingRules.MAX_NAME_LENGTH) deny()
+        val playlist = access["playlist"] as? String
+        if (playlist != null) {
+            if (playlist !in tab.sharedVia || uid !in playlistMembers(playlist) || !playlistIsLive(playlist)) deny()
+        } else {
+            val invite = invites[tabId to (access["invite"] as? String ?: deny())] ?: deny()
+            if (invite.expiresAtMs <= now() || invite.by != access["invitedBy"]) deny()
+        }
+        tabAccess[tabId to uid] = access + ("joinedAt" to now())
+        tabs[tabId] = tab.copy(readers = tab.readers + uid)
+        Unit
+    }
+
+    override suspend fun removeTabReader(tabId: String, uid: String): Unit = respond {
+        // like firestore.rules: a reader leaves, or the author of a private or pending tab removes them
+        val me = signedInUid ?: deny()
+        val tab = tabs[tabId] ?: deny()
+        val leaving = uid == me && !tab.isWrittenBy(me) && uid in tab.readers
+        if (!leaving && !tab.isEditableBy(me)) deny()
+        tabAccess.remove(tabId to uid)
+        tabs[tabId] = tab.copy(readers = tab.readers - uid)
+        Unit
+    }
+
+    override suspend fun fetchTabAccess(tabId: String): List<SharingRules.Access> = respond {
+        // like firestore.rules: only the author lists how everyone joined
+        if (tabs[tabId]?.isWrittenBy(signedInUid) != true) deny()
+        tabAccess.filterKeys { (id, _) -> id == tabId }.map { (key, fields) -> SharingRules.parseAccess(key.second, fields) }
+    }
+
+    override suspend fun fetchTabAccess(tabId: String, uid: String): SharingRules.Access? = respond {
+        if (signedInUid != uid && tabs[tabId]?.isWrittenBy(signedInUid) != true) deny()
+        tabAccess[tabId to uid]?.let { SharingRules.parseAccess(uid, it) }
+    }
+
+    override suspend fun shareTabVia(tabId: String, playlistId: String): Unit = respond {
+        // like firestore.rules: the author of a private or pending tab, at most 20 playlists
+        val tab = ownEditableTab(tabId)
+        val sharedVia = (tab.sharedVia + playlistId).distinct()
+        if (sharedVia.size > SharingRules.MAX_SHARED_VIA) deny()
+        tabs[tabId] = tab.copy(sharedVia = sharedVia)
+        Unit
+    }
+
+    //#endregion
+
+    //#region sharing private tabs
+
+    /**
+     * Whether the user with this uid has Pro, which creating invites needs. Set by [TestApp] from
+     * its account server.
+     */
+    var isEntitled: (uid: String) -> Boolean = { true }
+
+    /**
+     * The server's time in epoch milliseconds, which invites expire by. Set by [TestApp] to its clock.
+     */
+    var now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
+
+    /**
+     * The members of the shared playlist with this ID, which the rules look up when someone joins a
+     * tab through it. Set by [TestApp] from its playlist server.
+     */
+    var playlistMembers: (playlistId: String) -> List<String> = { emptyList() }
+
+    /**
+     * Whether the playlist with this ID exists and isn't deleted. Set by [TestApp] from its playlist server.
+     */
+    var playlistIsLive: (playlistId: String) -> Boolean = { false }
+
+    private val invites = mutableMapOf<Pair<String, String>, SharingRules.Invite>()  // (tab ID, secret) to invite
+    private val tabAccess = mutableMapOf<Pair<String, String>, Map<String, Any?>>()  // (tab ID, uid) to how they joined
+
+    /**
+     * Take down the private tab with [tabId] after a copyright notice (status `takedown`): only its
+     * author can still read it
+     */
+    @Synchronized
+    fun takeDownPrivateTab(tabId: String) {
+        tabs[tabId] = tabs.getValue(tabId).copy(status = STATUS_TAKEDOWN)
+    }
+
+    private fun deny(): Nothing = throw AccessDeniedException("Fake server: permission-denied")
+
     //#endregion
 
     //#region private helpers
@@ -478,5 +589,8 @@ class FakeTabsBackend : TabsBackend {
 
         /** The real server only looks at this many characters of a search suggestion query */
         private const val SUGGESTION_QUERY_LENGTH = 5
+
+        /** The status of a tab taken down after a copyright notice */
+        private const val STATUS_TAKEDOWN = "takedown"
     }
 }

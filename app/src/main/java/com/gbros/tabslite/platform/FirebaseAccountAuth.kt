@@ -47,5 +47,5 @@ class FirebaseAccountAuth(context: Context) : AccountAuth {
 
     override fun signOut() = auth.signOut()
 
-    private fun FirebaseUser.toAccountUser() = AccountUser(uid = uid, email = email)
+    private fun FirebaseUser.toAccountUser() = AccountUser(uid = uid, email = email, displayName = displayName)
 }

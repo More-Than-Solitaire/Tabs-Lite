@@ -323,9 +323,12 @@ should already decide them the same way; add them there as iOS operations:
 - `notes/{uid}/tabs/{tabId}`: get, set, delete
 - `tabs/{tabId}/edits/{uid}`: get, set
 - `entitlements/{uid}`: listen
-- `playlists`: listen where `ownerUid == uid` (with metadata changes), and where `ownerUid == uid` and
-  `visibility == link`; `playlists/{id}`: set with merge (plus `updatedAt`, server time), update one field, get from
+- `playlists`: listen where `ownerUid == uid` (with metadata changes); `playlists/{id}`: set with merge (plus `updatedAt`, server time), update one field, get from
   the server
+- `playlists/{id}/invites/{secret}`: set (`by`, `expiresAt` timestamp), server get; a batch of
+  `playlists/{id}/access/{uid}` set (with `joinedAt`) and `members` array union; a batch of `members` array remove and
+  deleting `playlists/{id}/access/{uid}`; `playlists/{id}/access`: server query and doc get
+- the same for private tabs: `tabs/{id}/invites/{secret}`, `tabs/{id}/access/{uid}` with `readers`, and `shared_via` array union
 - `users/{uid}`: in a transaction, get, and set `favoritesPlaylistId` with merge if it's missing
 - the `deleteAccount` and `linkAppStorePurchase` callables
 

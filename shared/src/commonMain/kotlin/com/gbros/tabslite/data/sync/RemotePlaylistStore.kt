@@ -36,12 +36,6 @@ interface RemotePlaylistStore {
     fun observeOwned(uid: String): Flow<Snapshot>
 
     /**
-     * The IDs of the playlists [uid] shares with a link, as they change. Failures are logged and
-     * nothing more is sent.
-     */
-    fun observeShared(uid: String): Flow<Set<String>>
-
-    /**
      * The document ID of [uid]'s Favorites, saving [newId] as it if the account doesn't have one
      * yet, in one transaction so two devices agree on it. Needs the server.
      *
@@ -79,4 +73,49 @@ interface RemotePlaylistStore {
      * the owner can, unless it's shared)
      */
     suspend fun read(id: String): Map<String, Any?>?
+
+    //#region sharing with people (see [SharingRules])
+
+    /**
+     * The invite [secret] to the playlist [id] (`invites/{secret}`), or null if there's no such
+     * invite. Any signed-in user can read an invite whose secret they know.
+     */
+    suspend fun readInvite(id: String, secret: String): SharingRules.Invite?
+
+    /**
+     * Create the invite [secret] to the playlist [id], waiting for the server. Only its owner can,
+     * with Pro, while it isn't shared with a link.
+     *
+     * @throws com.gbros.tabslite.utilities.AccessDeniedException if the server refuses
+     */
+    suspend fun createInvite(id: String, secret: String, invite: SharingRules.Invite)
+
+    /**
+     * Join the playlist [id] as [uid], in one batch: its `access/{uid}` document set to [access]
+     * (see [SharingRules.accessDocument]) with `joinedAt` the server's time, and [uid] added to its
+     * `members`. The server checks the invite [access] names.
+     *
+     * @throws com.gbros.tabslite.utilities.AccessDeniedException if the server refuses
+     */
+    suspend fun join(id: String, uid: String, access: Map<String, Any>)
+
+    /**
+     * Remove [uid] from the playlist [id], in one batch: off its `members`, and its `access/{uid}`
+     * document deleted. Members can remove themselves, and the owner anyone.
+     *
+     * @throws com.gbros.tabslite.utilities.AccessDeniedException if the server refuses
+     */
+    suspend fun removeMember(id: String, uid: String)
+
+    /**
+     * How each member joined the playlist [id] (its `access` documents). Only the owner can read them all.
+     */
+    suspend fun readAccess(id: String): List<SharingRules.Access>
+
+    /**
+     * How [uid] joined the playlist [id], or null if there's no record of it
+     */
+    suspend fun readAccess(id: String, uid: String): SharingRules.Access?
+
+    //#endregion
 }

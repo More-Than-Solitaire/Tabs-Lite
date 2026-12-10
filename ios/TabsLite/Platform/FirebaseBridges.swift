@@ -54,6 +54,9 @@ enum FirebaseValues {
         case is Shared.FirestoreFieldValue.ServerTimestamp: return FieldValue.serverTimestamp()
         case is Shared.FirestoreFieldValue.Delete: return FieldValue.delete()
         case let union as Shared.FirestoreFieldValue.ArrayUnion: return FieldValue.arrayUnion(union.values.map { toFirestore($0) })
+        case let remove as Shared.FirestoreFieldValue.ArrayRemove: return FieldValue.arrayRemove(remove.values.map { toFirestore($0) })
+        case let time as Shared.FirestoreFieldValue.Timestamp:
+            return Timestamp(date: Date(timeIntervalSince1970: Double(time.epochMillis) / 1000))
         case let bool as KotlinBoolean: return bool.boolValue
         case let double as KotlinDouble: return double.doubleValue
         case let float as KotlinFloat: return Double(float.floatValue)
@@ -149,6 +152,26 @@ final class FirebaseFirestoreBridge: NSObject, Shared.FirestoreBridge {
     func deleteDocument(path: String, callback: any Shared.FirestoreWriteCallback) {
         guard let db else { return callback.onError(error: FirebaseValues.notConfigured) }
         db.document(path).delete { error in
+            Self.finish(error, callback)
+        }
+    }
+
+    func commitBatch(writes: [Shared.FirestoreWrite], callback: any Shared.FirestoreWriteCallback) {
+        guard let db else { return callback.onError(error: FirebaseValues.notConfigured) }
+        let batch = db.batch()
+        for write in writes {
+            switch write {
+            case let set as Shared.FirestoreWrite.Set:
+                batch.setData(FirebaseValues.toFirestoreMap(set.fields), forDocument: db.document(set.path), merge: set.merge)
+            case let update as Shared.FirestoreWrite.Update:
+                batch.updateData(FirebaseValues.toFirestoreMap(update.fields), forDocument: db.document(update.path))
+            case let delete as Shared.FirestoreWrite.Delete:
+                batch.deleteDocument(db.document(delete.path))
+            default:
+                preconditionFailure("Unknown write \(write)")
+            }
+        }
+        batch.commit { error in
             Self.finish(error, callback)
         }
     }

@@ -67,7 +67,7 @@ final class FirebaseAuthBridge: NSObject, Shared.AuthBridge {
     }
 
     private static func accountUser(_ user: User) -> Shared.AccountUser {
-        Shared.AccountUser(uid: user.uid, email: user.email)
+        Shared.AccountUser(uid: user.uid, email: user.email, displayName: user.displayName)
     }
 
     private static func finish(_ error: Error?, _ callback: any Shared.AuthCallback) {

@@ -9,6 +9,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
+import com.gbros.tabslite.ui.common.sendLink
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.serialization.Serializable
 
@@ -65,6 +67,9 @@ fun NavGraphBuilder.playlistDetailScreen(
             playlistDeleted = viewModel::playlistDeleted,
             sharePlaylist = viewModel::share,
             stopSharing = viewModel::stopSharing,
+            invite = viewModel::invite,
+            loadPeople = viewModel::loadPeople,
+            removeMember = viewModel::removeMember,
             dismissShareError = viewModel::dismissShareError,
             onToggleSongSelected = viewModel::toggleSongSelected,
             onClearSongSelection = viewModel::clearSongSelection,
@@ -89,6 +94,9 @@ fun PlaylistScreen(
     playlistDeleted: () -> Unit,
     sharePlaylist: (onShared: (link: String) -> Unit) -> Unit,
     stopSharing: () -> Unit,
+    invite: (onInvited: (link: String) -> Unit) -> Unit = {},
+    loadPeople: () -> Unit = {},
+    removeMember: (uid: String) -> Unit = {},
     dismissShareError: () -> Unit,
     onToggleSongSelected: (entryId: Int) -> Unit,
     onClearSongSelection: () -> Unit,
@@ -123,13 +131,11 @@ fun PlaylistScreen(
                 },
                 sharePlaylist = {
                     focusManager.clearFocus()  // saves an edited title or description first
-                    when {
-                        !state.isPlus -> navigateToPlus()
-                        shareLink != null -> shareDialogShowing = true
-                        else -> sharePlaylist { link -> sendPlaylistLink(context, link, title) }
-                    }
+                    // without Pro, the owner can still see and remove the people it's shared with
+                    if (!state.isPlus && shareLink == null && state.memberCount == 0) navigateToPlus() else shareDialogShowing = true
                 },
                 isShared = shareLink != null,
+                isSharedWithPeople = state.memberCount > 0,
             )
 
             // while songs are picked, a bar to add them to another playlist covers the title bar
@@ -168,12 +174,18 @@ fun PlaylistScreen(
         )
     }
 
-    if (shareDialogShowing && shareLink != null) {
+    if (shareDialogShowing) {
+        LaunchedEffect(state.memberCount) {
+            if (state.memberCount > 0) loadPeople()
+        }
         SharePlaylistDialog(
-            link = shareLink,
-            isBusy = state.isUpdatingShare,
-            onSendLink = { shareDialogShowing = false; sendPlaylistLink(context, shareLink, title) },
-            onStopSharing = { shareDialogShowing = false; stopSharing() },
+            state = state,
+            onShareWithLink = { sharePlaylist { link -> sendLink(context, link, title) } },
+            onSendLink = { link -> sendLink(context, link, title) },
+            onStopSharing = stopSharing,
+            onCreateInvite = { invite { link -> sendLink(context, link, title) } },
+            onRemoveMember = removeMember,
+            onGetPro = { shareDialogShowing = false; navigateToPlus() },
             onDismiss = { shareDialogShowing = false },
         )
     }

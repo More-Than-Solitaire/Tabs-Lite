@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -28,9 +29,10 @@ import com.gbros.tabslite.ui.theme.AppTheme
  * Single list item representing one playlist
  *
  * @param isShared Whether the playlist is shared with a link, which shows a link icon
+ * @param isSharedWithPeople Whether the playlist is shared with people, which shows a people icon
  */
 @Composable
-fun PlaylistListItem(playlist: Playlist, isShared: Boolean = false, onClick: () -> Unit) {
+fun PlaylistListItem(playlist: Playlist, isShared: Boolean = false, isSharedWithPeople: Boolean = false, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .clickable(onClick = onClick)
@@ -63,6 +65,14 @@ fun PlaylistListItem(playlist: Playlist, isShared: Boolean = false, onClick: () 
                 Icon(
                     imageVector = Icons.Default.Link,
                     contentDescription = stringResource(R.string.playlist_shared_status),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+            }
+            if (isSharedWithPeople) {
+                Icon(
+                    imageVector = Icons.Default.Group,
+                    contentDescription = stringResource(R.string.playlist_shared_with_people_status),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )

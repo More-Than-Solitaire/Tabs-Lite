@@ -48,6 +48,13 @@ internal class FakeFirestoreBridge : FirestoreBridge {
         callback.onDone()
     }
 
+    val batches = mutableListOf<List<FirestoreWrite>>()
+
+    override fun commitBatch(writes: List<FirestoreWrite>, callback: FirestoreWriteCallback) {
+        batches += writes
+        callback.onDone()
+    }
+
     override fun listenDocument(path: String, callback: FirestoreDocumentCallback): FirestoreListener {
         documentListeners[path] = callback
         return object : FirestoreListener {
