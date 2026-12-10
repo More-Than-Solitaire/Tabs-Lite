@@ -23,6 +23,9 @@ import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -72,11 +75,13 @@ fun NavGraphBuilder.songVersionScreen(
         val state by viewModel.state.collectAsStateWithLifecycle()
         val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
 
+        // what the search field shows is kept here, so typing never waits on the ViewModel
+        var searchBarQuery by remember { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
         SongVersionScreen(
             state = state,
-            searchBarQuery = viewModel.tabSearchBarViewModel.query,
+            searchBarQuery = searchBarQuery,
             searchBarSuggestions = searchBarSuggestions,
-            onTabSearchBarQueryChange = viewModel.tabSearchBarViewModel::onQueryChange,
+            onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
             onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
             onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
             onTypeSelected = viewModel::onTypeSelected,

@@ -15,14 +15,13 @@ import com.gbros.tabslite.ui.tuner.TunerUiState
 import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerUiState
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.ui.create.CreateSongUiState
 import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabActions
 import com.gbros.tabslite.ui.create.CreateTabUiState
 import com.gbros.tabslite.ui.create.CreateTabViewModel
+import com.gbros.tabslite.ui.create.TextSelection
 import com.gbros.tabslite.ui.account.AccountUiState
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistUiState
@@ -426,27 +425,27 @@ class TestCreateTabScreen internal constructor(
     /**
      * The content in the text editor
      */
-    val content: String get() = viewModel.content.text
+    val content: String get() = viewModel.state.value.content
 
     /**
      * The text in the Description field
      */
-    val description: String get() = viewModel.versionDescription
+    val description: String get() = viewModel.state.value.versionDescription
 
     /**
      * The text in the What did you change? field, when suggesting a fix
      */
-    val summary: String get() = viewModel.summary
+    val summary: String get() = viewModel.state.value.summary
 
     /**
      * Type [text] into the text editor, replacing what's there
      */
-    fun typeContent(text: String) = viewModel.contentUpdated(TextFieldValue(text))
+    fun typeContent(text: String) = viewModel.contentUpdated(text, 0, 0)
 
     /**
      * Write [text] in the visual editor, replacing what's there, and leave the cursor at [cursor]
      */
-    fun writeInEditor(text: String, cursor: Int = text.length) = viewModel.sectionTextChanged(0, TextFieldValue(text, TextRange(cursor)))
+    fun writeInEditor(text: String, cursor: Int = text.length) = viewModel.sectionTextChanged(0, text, TextSelection(cursor), composition = null)
 }
 
 /**

@@ -61,22 +61,6 @@ import com.gbros.tabslite.data.tab.editor.TabStaff
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * A key on the [FretPad]
- */
-sealed interface FretPadKey {
-    data class Digit(val digit: Int) : FretPadKey
-    data class Symbol(val symbol: Char) : FretPadKey
-    data object Clear : FretPadKey
-    data object Left : FretPadKey
-    data object Right : FretPadKey
-    data object Up : FretPadKey
-    data object Down : FretPadKey
-    data object InsertColumn : FretPadKey
-    data object DeleteColumn : FretPadKey
-    data object Bar : FretPadKey
-}
-
-/**
  * A staff of tablature shown as a grid: tapping a cell puts the cursor there for the fret pad. Lines keep their
  * alignment and scroll sideways rather than wrapping.
  */
