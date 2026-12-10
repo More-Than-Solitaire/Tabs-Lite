@@ -1,0 +1,50 @@
+package com.gbros.tabslite.ui.common
+
+import androidx.annotation.StringRes
+import com.gbros.tabslite.R
+
+/**
+ * The string resource for this message. Messages whose text has a `%s` placeholder are given its value as
+ * [UserMessage.formatArgs] or [com.gbros.tabslite.LoadingState.Error.errorDetails].
+ */
+@StringRes
+fun Message.stringRes(): Int = when (this) {
+    Message.ArtistNameNotFound -> R.string.message_artist_name_not_found
+    Message.ChordFollowMicrophoneError -> R.string.message_chord_follow_microphone_error
+    Message.ChordFollowNeedsMicrophone -> R.string.message_chord_follow_needs_microphone
+    Message.ErrorCreatingArtist -> R.string.message_error_creating_artist
+    Message.ErrorCreatingSong -> R.string.message_error_creating_song
+    Message.ErrorFetchingArtistId -> R.string.message_error_fetching_artist_id
+    Message.ExportFailed -> R.string.message_export_failed
+    Message.ExportSuccess -> R.string.message_export_success
+    Message.FeedbackSent -> R.string.message_feedback_sent
+    Message.FixFailed -> R.string.message_fix_failed
+    Message.ImportFailed -> R.string.message_import_failed
+    Message.NoteFailed -> R.string.message_note_failed
+    Message.PdfExportFailed -> R.string.message_pdf_export_failed
+    Message.PdfExportSuccess -> R.string.message_pdf_export_success
+    Message.PlaylistExportSuccess -> R.string.message_playlist_export_success
+    Message.PlaylistImportDelayedInternetAccess -> R.string.message_playlist_import_delayed_internet_access
+    Message.PlaylistImportEmptyFile -> R.string.message_playlist_import_empty_file
+    Message.PlaylistImportExportUnexpectedError -> R.string.message_playlist_import_export_unexpected_error
+    Message.PlaylistImportNotABackup -> R.string.message_playlist_import_not_a_backup
+    Message.PlaylistImportNothingFound -> R.string.message_playlist_import_nothing_found
+    Message.PlaylistImportPartialFailure -> R.string.message_playlist_import_partial_failure
+    Message.PlaylistImportSuccess -> R.string.message_playlist_import_success
+    Message.PlaylistImportUnreadable -> R.string.message_playlist_import_unreadable
+    Message.PrefillingTabFailed -> R.string.message_prefilling_tab_failed
+    Message.RatingFailed -> R.string.message_rating_failed
+    Message.SearchNoInternet -> R.string.message_search_no_internet
+    Message.SearchTimeout -> R.string.message_search_timeout
+    Message.SearchUnexpectedError -> R.string.message_search_unexpected_error
+    Message.SongsAddedToPlaylist -> R.string.message_songs_added_to_playlist
+    Message.StorageStillFull -> R.string.message_storage_still_full
+    Message.TabCreationFailed -> R.string.message_tab_creation_failed
+    Message.TabCreationFailedMissingArguments -> R.string.message_tab_creation_failed_missing_arguments
+    Message.TabLoadFromPlaylistUnexpectedError -> R.string.message_tab_load_from_playlist_unexpected_error
+    Message.TabLoadNoInternet -> R.string.message_tab_load_no_internet
+    Message.TabLoadUnexpectedError -> R.string.message_tab_load_unexpected_error
+    Message.TabNotFound -> R.string.message_tab_not_found
+    Message.TabPlaylistEntryNotFound -> R.string.message_tab_playlist_entry_not_found
+    Message.TabUnavailableForLegalReasons -> R.string.message_tab_unavailable_for_legal_reasons
+}

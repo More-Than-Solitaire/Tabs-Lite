@@ -2,7 +2,6 @@ package com.gbros.tabslite.ui.tab
 
 import android.app.Activity.RESULT_OK
 import android.content.ClipData
-import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -10,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Notes
@@ -18,13 +16,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,9 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -74,7 +69,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                  onPlaylistSelectionChange: (Playlist) -> Unit,
                  onFavoriteButtonClick: () -> Unit,
                  onChordsPinnedToggled: (pinChords: Boolean) -> Unit = {},
-                 onExport: (format: TabFileFormat, exportFile: Uri, contentResolver: ContentResolver) -> Unit,
+                 onExport: (format: TabFileFormat, exportFile: String) -> Unit,
                  onEditTabClick: () -> Unit,
                  /**
                   * The user picked a file to import into a fix or a new version of this tab
@@ -92,6 +87,10 @@ fun TabTopAppBar(isFavorite: Boolean,
                  showUseFlats: Boolean = true,
                  useFlats: Boolean = false,
                  onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
+                 /**
+                  * Opens the feedback form, to report a problem with this tab
+                  */
+                 onReportProblemClick: () -> Unit = {},
 ) {
     val currentContext = LocalContext.current
 
@@ -105,11 +104,10 @@ fun TabTopAppBar(isFavorite: Boolean,
     var showImportExportDialog by remember { mutableStateOf(false) }
 
     // handle export: the user picks where to save the file in the format they chose
-    val contentResolver = LocalContext.current.contentResolver
     var exportFormat by rememberSaveable { mutableStateOf(TabFileFormat.Pdf) }
     val exportDataFilePickerActivityLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK && result.data?.data != null) {
-            onExport(exportFormat, result.data!!.data!!, contentResolver)
+            onExport(exportFormat, result.data!!.data!!.toString())
         } // else: user cancelled the action
     }
 
@@ -211,25 +209,8 @@ fun TabTopAppBar(isFavorite: Boolean,
                     }
                 )
                 if (showUseFlats) {
-                    DropdownMenuItem(
-                        text = {
-                            Row {
-                                // the same italic "b" as the toggle in the chord sheet, in the icon's place
-                                Text(
-                                    text = "b",
-                                    fontStyle = FontStyle.Italic,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .width(24.dp)
-                                        .padding(top = 2.dp)
-                                        .clearAndSetSemantics { }
-                                )
-                                Text(text = stringResource(R.string.tab_use_flats), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                            }
-                        },
-                        trailingIcon = {
-                            Checkbox(checked = useFlats, onCheckedChange = null)
-                        },
+                    UseFlatsMenuItem(
+                        useFlats = useFlats,
                         onClick = {
                             showMenu = false
                             onUseFlatsToggled(!useFlats)
@@ -277,6 +258,18 @@ fun TabTopAppBar(isFavorite: Boolean,
                         showMenu = false
                         // navigate to tab edit screen
                         onEditTabClick()
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        Row {
+                            Icon(imageVector = Icons.Default.Flag, contentDescription = null)
+                            Text(text = stringResource(R.string.tab_action_report_problem), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                        }
+                    },
+                    onClick = {
+                        showMenu = false
+                        onReportProblemClick()
                     }
                 )
             }
@@ -338,7 +331,7 @@ private fun TabTopAppBarPreview() {
             onNavigateBack = {},
             onReloadClick = {},
             onChordsPinnedToggled = {},
-            onExport = { _, _, _ -> },
+            onExport = { _, _ -> },
             title = "",
             onEditTabClick = {}
         )

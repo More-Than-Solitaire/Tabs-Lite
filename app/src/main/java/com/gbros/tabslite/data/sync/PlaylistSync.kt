@@ -1,10 +1,10 @@
 package com.gbros.tabslite.data.sync
 
-import java.security.MessageDigest
+import org.kotlincrypto.hash.sha2.SHA256
 
 /**
  * The pure decision logic for syncing playlists with the account's Firestore copy
- * (`users/{uid}/playlists/{syncId}`). Nothing here touches Android, Room or Firestore, so it's
+ * (`playlists/{syncId}`, see [RemotePlaylists]). Nothing here touches Android, Room or Firestore, so it's
  * unit tested directly; [PlaylistSyncer] carries out the actions.
  *
  * Each playlist is compared three ways: the local copy, the remote copy, and the content hash both
@@ -35,8 +35,8 @@ object PlaylistSync {
                 append(title).append('\u0000').append(description)
                 for (entry in entries) append('\u0000').append(entry.tabId).append('|').append(entry.transpose)
             }
-            MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray())
-                .joinToString("") { byte -> "%02x".format(byte) }
+            SHA256().digest(canonical.encodeToByteArray())
+                .toHexString()
         }
     }
 
@@ -92,13 +92,33 @@ object PlaylistSync {
      * @param local Playlists on this device (never the Popular playlist)
      * @param remote Playlists in the account
      * @param lastSyncedHashes The content hash each playlist had when it was last in sync, by sync ID
+     * @param rejectedHashes The content the account last refused to save, as its hash by sync ID.
+     * That content isn't written again, so a refused write waits for the playlist to change. (A
+     * refused write is rolled back, which changes the account's copy and starts the next sync; if
+     * that wrote the same content again, it would be refused again, nonstop.)
      */
-    fun plan(local: List<LocalPlaylist>, remote: List<RemotePlaylist>, lastSyncedHashes: Map<String, String>): List<Action> {
+    fun plan(
+        local: List<LocalPlaylist>,
+        remote: List<RemotePlaylist>,
+        lastSyncedHashes: Map<String, String>,
+        rejectedHashes: Map<String, String> = emptyMap(),
+    ): List<Action> {
         val localById = local.associateBy { it.syncId }
         val remoteById = remote.associateBy { it.syncId }
         val allIds = (localById.keys + remoteById.keys + lastSyncedHashes.keys).sorted()
         return allIds.mapNotNull { id -> decide(id, localById[id], remoteById[id], lastSyncedHashes[id]) }
+            .filterNot { action -> action.writtenHash != null && action.writtenHash == rejectedHashes[action.syncId] }
     }
+
+    /**
+     * The content hash this action writes to the account, or null if it doesn't write a playlist
+     */
+    private val Action.writtenHash: String?
+        get() = when (this) {
+            is Action.Upload -> playlist.content.hash
+            is Action.Merge -> merged.hash
+            else -> null
+        }
 
     /**
      * Decide what to do for one playlist

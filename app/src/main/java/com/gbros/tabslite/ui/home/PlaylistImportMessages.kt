@@ -1,6 +1,6 @@
 package com.gbros.tabslite.ui.home
 
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.PlaylistRepository.ImportResult
 import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.ui.common.UserMessage
@@ -10,10 +10,10 @@ import com.gbros.tabslite.ui.common.UserMessage
  */
 internal fun nothingImportedMessage(result: PlaylistBackup.ReadResult): UserMessage {
     val message = when (result) {
-        PlaylistBackup.ReadResult.Empty -> R.string.message_playlist_import_empty_file
-        PlaylistBackup.ReadResult.NotABackup -> R.string.message_playlist_import_not_a_backup
-        PlaylistBackup.ReadResult.Unreadable -> R.string.message_playlist_import_unreadable
-        is PlaylistBackup.ReadResult.Success -> R.string.message_playlist_import_nothing_found
+        PlaylistBackup.ReadResult.Empty -> Message.PlaylistImportEmptyFile
+        PlaylistBackup.ReadResult.NotABackup -> Message.PlaylistImportNotABackup
+        PlaylistBackup.ReadResult.Unreadable -> Message.PlaylistImportUnreadable
+        is PlaylistBackup.ReadResult.Success -> Message.PlaylistImportNothingFound
     }
     return UserMessage(message, isError = true)
 }
@@ -22,7 +22,7 @@ internal fun nothingImportedMessage(result: PlaylistBackup.ReadResult): UserMess
  * The message telling the user how an import went
  */
 internal fun ImportResult.toUserMessage(): UserMessage = when {
-    failedPlaylists > 0 -> UserMessage(R.string.message_playlist_import_partial_failure, isError = true)
-    waitingForInternet -> UserMessage(R.string.message_playlist_import_delayed_internet_access)
-    else -> UserMessage(R.string.message_playlist_import_success)
+    failedPlaylists > 0 -> UserMessage(Message.PlaylistImportPartialFailure, isError = true)
+    waitingForInternet -> UserMessage(Message.PlaylistImportDelayedInternetAccess)
+    else -> UserMessage(Message.PlaylistImportSuccess)
 }

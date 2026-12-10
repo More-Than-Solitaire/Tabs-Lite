@@ -4,17 +4,14 @@ import { initAccount, subscribeAccount } from './account/account';
 import { startSharing } from './account/sharing';
 import { startSync } from './account/sync';
 import { startOfflineSync } from './data/offlineSync';
-import { FAVORITES_ID } from './model/playlists';
-import { isShareId } from './model/sharedPlaylist';
+import { FAVORITES_ID, getPlaylist } from './model/playlists';
+import { getLibrary } from './store/library';
 import { interceptLinks, useLocation } from './router';
 import { initSentry, setReportTags } from './sentry';
 import { registerServiceWorker } from './serviceWorker';
 import { applyTheme } from './store/settings';
-import { isLetter } from './model/browse';
 import { AboutPage, PLAY_STORE_URL } from './views/AboutPage';
 import { AccountPage } from './views/AccountPage';
-import { ArtistPage } from './views/ArtistPage';
-import { BrowseArtistsPage, BrowseSongsPage } from './views/BrowsePages';
 import { CreateSongPage } from './views/CreateSongPage';
 import { CreateStartPage } from './views/CreateStartPage';
 import { CreateTabPage } from './views/CreateTabPage';
@@ -22,11 +19,9 @@ import { ContentPage, contentPageFor } from './views/ContentPage';
 import { HomePage } from './views/HomePage';
 import { PlaylistPage } from './views/PlaylistPage';
 import { PlaylistsPage } from './views/PlaylistsPage';
-import { SearchPage } from './views/SearchPage';
 import { SettingsPage } from './views/SettingsPage';
 import { SharedPlaylistPage } from './views/SharedPlaylistPage';
 import { SignInPage } from './views/SignInPage';
-import { SongPage } from './views/SongPage';
 import { TabPage } from './views/TabPage';
 import { TunerPage } from './views/TunerPage';
 import { AppBanner } from './views/components/AppBanner';
@@ -44,24 +39,14 @@ function App({ url }: { url: URL }) {
     return <TabPage key={tab[1]} tabId={decodeURIComponent(tab[1])} context={context} />;
   }
 
-  const song = path.match(/^\/song\/([^/]+)\/?$/);
-  if (song) return <SongPage key={song[1]} songId={decodeURIComponent(song[1])} type={url.searchParams.get('type')} />;
-
-  const artist = path.match(/^\/artist\/([^/]+)\/?$/);
-  if (artist) return <ArtistPage key={artist[1]} artistId={decodeURIComponent(artist[1])} />;
-
   const playlist = path.match(/^\/playlist\/([^/]+)\/?$/);
   if (playlist) {
     const id = decodeURIComponent(playlist[1]);
-    // links shared from the app use the same path as local playlists
-    if (isShareId(id)) return <SharedPlaylistPage key={id} shareId={id} />;
-    return <PlaylistPage key={id} playlistId={id} />;
+    // shared links use the same path as local playlists: one in this browser opens as its own
+    if (id === FAVORITES_ID || getPlaylist(getLibrary(), id)) return <PlaylistPage key={id} playlistId={id} />;
+    return <SharedPlaylistPage key={id} shareId={id} />;
   }
 
-  const letter = url.searchParams.get('letter');
-  const browseLetter = isLetter(letter) ? letter : undefined;
-  if (/^\/songs\/?$/.test(path)) return <BrowseSongsPage key={browseLetter} letter={browseLetter} />;
-  if (/^\/artists\/?$/.test(path)) return <BrowseArtistsPage key={browseLetter} letter={browseLetter} />;
   if (/^\/about\/?$/.test(path)) return <AboutPage />;
 
   if (/^\/favorites\/?$/.test(path)) return <PlaylistPage key={FAVORITES_ID} playlistId={FAVORITES_ID} />;
@@ -70,7 +55,6 @@ function App({ url }: { url: URL }) {
   if (/^\/tuner\/?$/.test(path)) return <TunerPage />;
   if (/^\/account\/?$/.test(path)) return <AccountPage />;
   if (/^\/sign-in\/?$/.test(path)) return <SignInPage />;
-  if (/^\/search\/?$/.test(path)) return <SearchPage query={url.searchParams.get('q') ?? ''} />;
 
   if (/^\/create\/?$/.test(path)) return <CreateStartPage query={url.searchParams.get('q') ?? ''} />;
   if (/^\/create\/song\/?$/.test(path)) return <CreateSongPage initialName={url.searchParams.get('name') ?? ''} />;
@@ -84,11 +68,11 @@ function App({ url }: { url: URL }) {
   const content = contentPageFor(path);
   if (content) return <ContentPage key={content} page={content} />;
 
+  // anything else, including the old search and browse pages, lands on the home page
   return <HomePage />;
 }
 
 const NAV: [string, string][] = [
-  ['/', 'Search'],
   ['/favorites', 'Favorites'],
   ['/playlists', 'Playlists'],
   ['/tuner', 'Tuner'],
@@ -98,7 +82,6 @@ const NAV: [string, string][] = [
 
 function Header({ path }: { path: string }) {
   const current = (href: string) => {
-    if (href === '/') return path === '/' || /^\/(search|songs?|artists?)(\/|$)/.test(path);
     if (href === '/playlists') return path.startsWith('/playlist');
     return path.startsWith(href);
   };
@@ -124,10 +107,9 @@ function Footer() {
     <footer class="site-footer">
       <nav aria-label="More">
         <a href="/about">About</a>
-        <a href="/songs">Songs</a>
-        <a href="/artists">Artists</a>
         <a href="/create">Contribute</a>
         <a href="/Privacy">Privacy policy</a>
+        <a href="/dmca">Copyright</a>
         <a href={PLAY_STORE_URL}>Android app</a>
       </nav>
     </footer>

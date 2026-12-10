@@ -2,6 +2,7 @@ package com.gbros.tabslite.data
 
 import com.gbros.tabslite.utilities.LowStorage
 import kotlinx.coroutines.sync.Mutex
+import kotlin.time.Clock
 
 /**
  * Frees storage when the device is low on it, by forgetting the content of cached tabs that aren't
@@ -15,7 +16,7 @@ class TabCacheCleaner(
     private val tabs: TabRepository,
     private val dataAccess: DataAccess,
     private val compactDatabase: () -> Unit,
-    private val now: () -> Long = System::currentTimeMillis,
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val running = Mutex()
 

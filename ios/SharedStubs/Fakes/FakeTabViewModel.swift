@@ -1,0 +1,263 @@
+import Foundation
+import Observation
+
+/// A tab opened by ID or as a playlist entry, with transposing, chord sheets, simplifying, autoscroll,
+/// ratings and notes all working on the sample data
+@Observable
+public final class FakeTabViewModel: TabViewModeling {
+    private let store: FakeStore
+    private let tabId: String
+    private let entryId: Int?
+    private let pdf: TabPdfRenderer?
+    private var transpose: Int
+    private var content: [TabContentBlock] = []
+    private var autoscroll = AutoscrollUiState()
+    private var chordDetails: ChordDetailsUiState?
+    private var selectedPlaylistId: Int?
+    private var userMessage: UserMessage?
+    private var fontSize: Double
+    private var zoomStart: Double?
+    private var currentChordIndex: Int?
+
+    /// Open a tab by ID
+    public convenience init(store: FakeStore = .shared, tabId: String, pdf: TabPdfRenderer? = nil) {
+        self.init(store: store, tabId: TabLink.normalizeTabId(tabId), entryId: nil, transpose: 0, pdf: pdf)
+    }
+
+    /// Open a playlist entry
+    public convenience init(store: FakeStore = .shared, entryId: Int, pdf: TabPdfRenderer? = nil) {
+        let entry = store.entry(entryId)
+        self.init(store: store, tabId: entry?.tab.tabId ?? "", entryId: entryId, transpose: entry?.entry.transpose ?? 0, pdf: pdf)
+    }
+
+    private init(store: FakeStore, tabId: String, entryId: Int?, transpose: Int, pdf: TabPdfRenderer?) {
+        self.store = store
+        self.tabId = tabId
+        self.entryId = entryId
+        self.transpose = transpose
+        self.pdf = pdf
+        self.fontSize = store.settings.fontSizeSp
+        autoscroll.canFollowChords = true
+        refreshContent()
+    }
+
+    private var tab: Tab? { store.tabs[tabId] }
+
+    public var state: TabUiState {
+        var state = TabUiState()
+        let settings = store.settings
+        guard let tab else {
+            state.loadingState = .error(message: entryId == nil ? .messageTabNotFound : .messageTabPlaylistEntryNotFound)
+            return state
+        }
+        state.loadingState = .success
+        state.tab = tab
+        state.content = content
+        state.hasChords = content.contains { block in block.spans.contains { $0.kind.isChord } }
+        state.transpose = transpose
+        state.isFavorite = store.isFavorite(tab.tabId)
+        state.songVersions = store.tabs.values.filter { $0.songId == tab.songId && $0.tabType != nil }.sorted { $0.votes > $1.votes }
+        if let entryId, let entry = store.entry(entryId) {
+            state.playlist = TabPlaylistUiState(title: store.playlist(entry.entry.playlistId)?.title ?? "", nextEntryId: entry.entry.nextEntryId, previousEntryId: entry.entry.prevEntryId)
+        }
+        state.myRating = store.ratings[tab.tabId]
+        state.canRate = store.isSignedIn
+        state.myNote = store.notes[tab.tabId]
+        state.canEditNote = store.isSignedIn
+        state.fontSizeSp = fontSize
+        state.fontStyle = settings.fontStyle
+        state.pageTurnerMode = store.isPlus ? settings.pageTurnerMode : .off
+
+        var autoscroll = self.autoscroll
+        autoscroll.mode = settings.autoscrollMode
+        autoscroll.buttonOpacity = settings.autoscrollButtonOpacity
+        autoscroll.hideSystemBars = settings.autoscrollHideSystemBars
+        if autoscroll.mode == .followChords && !autoscroll.paused { autoscroll.followStatus = .following }
+        state.autoscroll = autoscroll
+
+        var chords = TabChordsUiState()
+        chords.instrument = settings.instrument
+        chords.tuning = settings.chordTuning
+        chords.useFlats = settings.useFlats
+        chords.chordNotation = settings.chordNotation
+        chords.isPlus = store.isPlus
+        chords.pinned = settings.pinChords
+        let names = chordNames
+        if settings.instrument == .piano {
+            chords.pinnedPianoChords = names.compactMap { SampleChords.pianoVoicings(chord: $0).first }
+        } else {
+            chords.pinnedVariations = names.compactMap { SampleChords.variations(chord: $0, instrument: settings.instrument).first }
+        }
+        var simplify = SimplifyChordsUiState()
+        simplify.level = settings.chordSimplifyLevel
+        simplify.customize = settings.chordSimplifyCustom
+        simplify.customization = settings.chordCustomization
+        simplify.isPlus = store.isPlus
+        simplify.notation = settings.chordNotation
+        chords.simplify = simplify
+        state.chords = chords
+
+        state.chordDetails = chordDetails
+        state.addToPlaylist = AddToPlaylistUiState(playlists: store.playlists, selected: store.playlists.first { $0.playlistId == selectedPlaylistId } ?? store.playlists.first)
+        state.chordSequence = sequence
+        state.currentChord = currentChordIndex.flatMap { i in sequence.events.indices.contains(i) ? sequence.events[i] : nil }
+        state.userMessage = userMessage
+        return state
+    }
+
+    /// The tab's chords as shown, in the order they first appear
+    private var chordNames: [String] {
+        var seen = Set<String>()
+        return sequence.events.map(\.name).filter { seen.insert($0).inserted }
+    }
+
+    private var sequence: ChordSequence {
+        var events: [ChordEvent] = []
+        for (blockIndex, block) in content.enumerated() {
+            for span in block.spans {
+                if case .chord(let name, _) = span.kind {
+                    events.append(ChordEvent(index: events.count, blockIndex: blockIndex, charOffset: span.start, name: name))
+                }
+            }
+        }
+        return ChordSequence(events: events, sectionStarts: [])
+    }
+
+    private func refreshContent() {
+        guard let tab else { content = []; return }
+        var text = TabContentParser.transpose(tab.content, halfSteps: transpose, useFlats: store.settings.useFlats)
+        if store.settings.chordSimplifyLevel < SimplifyChordsUiState.originalLevel {
+            text = FakeTabViewModel.simplify(text, level: store.settings.chordSimplifyLevel)
+        }
+        content = TabContentParser.parse(text)
+    }
+
+    /// A rough stand-in for `ChordSimplifier`: levels 0 and 1 drop everything but the root (and "m" at level 1)
+    static func simplify(_ content: String, level: Int) -> String {
+        let regex = try! NSRegularExpression(pattern: "\\{ch:([A-G][#b]?)(m(?!aj))?([^}/]*)(/[^}]*)?\\}")
+        let template: String
+        switch level {
+        case 0: template = "{ch:$1}"
+        case 1: template = "{ch:$1$2}"
+        case 2: template = "{ch:$1$2$3}"
+        default: template = "{ch:$1$2$3$4}"
+        }
+        return regex.stringByReplacingMatches(in: content, range: NSRange(location: 0, length: (content as NSString).length), withTemplate: template)
+    }
+
+    // MARK: events
+
+    public func onExport(format: TabFileFormat, exportFile: URL) {
+        guard let tab else { return }
+        let accessing = exportFile.startAccessingSecurityScopedResource()
+        defer { if accessing { exportFile.stopAccessingSecurityScopedResource() } }
+        do {
+            let data: Data
+            switch format {
+            case .pdf: data = pdf?.pdf(title: tab.songName, artist: tab.artistName, content: content) ?? Data()
+            case .chordPro: data = Data(("{title: \(tab.songName)}\n{artist: \(tab.artistName)}\n" + tab.content).utf8)
+            case .ultimateGuitar: data = Data(tab.content.utf8)
+            case .plainText: data = Data(content.map(\.text).joined(separator: "\n\n").utf8)
+            }
+            try data.write(to: exportFile)
+            userMessage = UserMessage(format == .pdf ? .messagePdfExportSuccess : .messageExportSuccess)
+        } catch {
+            userMessage = UserMessage(format == .pdf ? .messagePdfExportFailed : .messageExportFailed, isError: true)
+        }
+    }
+
+    public func sendFeedback(message: String, email: String?) { userMessage = UserMessage(.messageFeedbackSent) }
+    public func onUserMessageShown() { userMessage = nil }
+
+    public func onTransposeResetClick() { transpose = 0; refreshContent() }
+    public func onTransposeUpClick() { transpose = transpose >= 11 ? -11 : transpose + 1; refreshContent() }
+    public func onTransposeDownClick() { transpose = transpose <= -11 ? 11 : transpose - 1; refreshContent() }
+    public func onReload() { refreshContent() }
+
+    public func onChordClick(chord: String) {
+        let instrument = store.settings.instrument
+        if instrument == .piano {
+            chordDetails = ChordDetailsUiState(chord: chord, pianoVoicings: SampleChords.pianoVoicings(chord: chord), loadingState: .success)
+        } else {
+            let variations = SampleChords.variations(chord: chord, instrument: instrument)
+            chordDetails = ChordDetailsUiState(chord: chord, variations: variations, loadingState: variations.isEmpty ? .error(message: .messageChordLoadFailed, errorDetails: chord) : .success)
+        }
+    }
+
+    public func onChordDetailsDismiss() { chordDetails = nil }
+
+    public func onAutoscrollSliderValueChange(newValue: Double) { autoscroll.sliderPosition = min(max(newValue, 0), 1) }
+    public func onAutoscrollSliderValueChangeFinished() {}
+    public func onAutoscrollButtonClick() {
+        autoscroll.paused.toggle()
+        if store.settings.autoscrollMode == .followChords { currentChordIndex = autoscroll.paused ? nil : (currentChordIndex ?? 0) }
+    }
+    public func onScreenHidden() { autoscroll.paused = true }
+    public func onAutoscrollModeChange(mode: AutoscrollMode) { store.settings.autoscrollMode = mode; autoscroll.paused = true }
+    public func onMicrophonePermissionResult(granted: Bool) {
+        if !granted {
+            autoscroll.paused = true
+            userMessage = UserMessage(.messageChordFollowNeedsMicrophone, isError: true)
+        }
+    }
+    public func onFollowPositionSet(eventIndex: Int) { currentChordIndex = eventIndex }
+
+    public func onFavoriteButtonClick() {
+        guard let tab else { return }
+        store.toggleFavorite(tab.tabId, transpose: transpose)
+    }
+
+    public func onRate(stars: Int) {
+        guard let tab, store.isSignedIn else { return }
+        store.ratings[tab.tabId] = min(max(stars, 1), 5)
+    }
+
+    public func onSaveNote(text: String) {
+        guard let tab else { return }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.notes[tab.tabId] = trimmed.isEmpty ? nil : trimmed
+    }
+
+    public func onAddPlaylistDialogPlaylistSelected(selection: Playlist) { selectedPlaylistId = selection.playlistId }
+
+    public func onAddToPlaylist() {
+        guard let tab, let target = state.addToPlaylist.selected else { return }
+        store.addEntry(playlistId: target.playlistId, tabId: tab.tabId, transpose: transpose)
+        userMessage = UserMessage(.messageSongsAddedToPlaylist, formatArgs: [target.title])
+    }
+
+    public func onCreatePlaylist(title: String, description: String) {
+        selectedPlaylistId = store.createPlaylist(title: title, description: description).playlistId
+    }
+
+    public func onZoom(zoomFactor: Double) {
+        let start = zoomStart ?? fontSize
+        zoomStart = start
+        fontSize = min(max(start * zoomFactor, 8), 40)
+    }
+
+    public func onZoomFinished() {
+        zoomStart = nil
+        store.settings.fontSizeSp = fontSize
+    }
+
+    public func onInstrumentSelected(instrument: Instrument) {
+        store.settings.instrument = instrument
+        store.settings.chordTuning = ChordTuning.standard(instrument)
+        if let chord = chordDetails?.chord { onChordClick(chord: chord) }
+    }
+
+    public func onTuningSelected(tuning: ChordTuning) { store.settings.chordTuning = tuning }
+    public func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation) { store.settings.useFlats = useFlats; refreshContent() }
+    public func onChordNotationChange(notation: ChordNotation) { store.settings.chordNotation = notation }
+    public func onChordsPinnedToggled(pinChords: Bool) { store.settings.pinChords = pinChords }
+    public func onSimplifyLevelChange(level: Int) { store.settings.chordSimplifyLevel = min(max(level, 0), 4); refreshContent() }
+    public func onSimplifyCustomizeToggled(customize: Bool) { store.settings.chordSimplifyCustom = customize }
+    public func onSimplifyQualityToggled(quality: ChordQuality, keep: Bool) {
+        var c = store.settings.chordCustomization
+        if keep { c.added.insert(quality); c.removed.remove(quality) } else { c.added.remove(quality); c.removed.insert(quality) }
+        store.settings.chordCustomization = c
+    }
+    public func onSimplifyKeepBassToggled(keep: Bool) { store.settings.chordCustomization.keepBass = keep }
+    public func onSimplifyKeepRepeatsToggled(keep: Bool) { store.settings.chordCustomization.keepRepeats = keep }
+}

@@ -1,9 +1,6 @@
 package com.gbros.tabslite.ui.search
 
-import android.util.Log
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.playlist.TabSuggestion
@@ -67,11 +64,10 @@ class TabSearchBarViewModel(
     private val scope: CoroutineScope,
 ) {
     /**
-     * The query in the search bar. Compose state rather than a flow, so the text field always shows
-     * what was just typed.
+     * The query in the search bar, as last reported with [onQueryChange]. The screen keeps what the field shows
+     * itself, so typing never waits on this.
      */
-    var query: String by mutableStateOf(initialQuery)
-        private set
+    val query: String get() = queries.value
 
     private val queries = MutableStateFlow(initialQuery)
 
@@ -109,18 +105,17 @@ class TabSearchBarViewModel(
      * Show [newQuery] and fetch search suggestions for it
      */
     fun onQueryChange(newQuery: String) {
-        query = newQuery
         queries.value = newQuery
 
         scope.launch {
             try {
                 tabs.refreshSearchSuggestions(newQuery)
             } catch (ex: TabsBackend.NoInternetException) {
-                Log.i(TAG, "No internet connection for search suggestions: ${ex.message}")
+                AppLog.i(TAG, "No internet connection for search suggestions: ${ex.message}")
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't fetch search suggestions", ex)
+                AppLog.w(TAG, "Couldn't fetch search suggestions", ex)
             }
         }
     }

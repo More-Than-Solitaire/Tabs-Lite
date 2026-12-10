@@ -1,15 +1,11 @@
 package com.gbros.tabslite.utilities
 
-import android.util.Log
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.firestore.FirebaseFirestoreException
 import io.sentry.Sentry
 import io.sentry.SentryLevel
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
-import java.util.concurrent.CancellationException
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Reports unexpected failures to Sentry as issues. Expected failures (no internet, a cancelled
@@ -27,12 +23,9 @@ object ErrorReports {
      */
     fun isExpected(error: Throwable): Boolean = generateSequence(error) { it.cause }.take(MAX_CAUSES).any(::isExpectedCause)
 
-    private fun isExpectedCause(error: Throwable): Boolean = when (error) {
+    private fun isExpectedCause(error: Throwable): Boolean = NetworkErrors.isOffline(error) || when (error) {
         is CancellationException,
         is NoInternetException,
-        is UnknownHostException,
-        is ConnectException,
-        is SocketTimeoutException,
         is FirebaseNetworkException,
         -> true
         is FirebaseFirestoreException -> error.code == FirebaseFirestoreException.Code.UNAVAILABLE
@@ -46,7 +39,7 @@ object ErrorReports {
      * @param tags extra searchable context, e.g. `tab_id`
      */
     fun unexpected(logTag: String, message: String, ex: Throwable, what: String, tags: Map<String, String> = emptyMap()) {
-        Log.e(logTag, message, ex)
+        AppLog.e(logTag, message, ex)
         if (isExpected(ex)) return
         capture {
             Sentry.captureException(ex) { scope ->
@@ -61,7 +54,7 @@ object ErrorReports {
      * [what] whatever the message says.
      */
     fun problem(logTag: String, message: String, what: String, tags: Map<String, String> = emptyMap()) {
-        Log.e(logTag, message)
+        AppLog.e(logTag, message)
         capture {
             Sentry.captureMessage(message, SentryLevel.WARNING) { scope ->
                 scope.setTag("what", what)
@@ -89,7 +82,7 @@ object ErrorReports {
         try {
             report()
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't report to Sentry: ${ex.message}", ex)
+            AppLog.w(TAG, "Couldn't report to Sentry: ${ex.message}", ex)
         }
     }
 

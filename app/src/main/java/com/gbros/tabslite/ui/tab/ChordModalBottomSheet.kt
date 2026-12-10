@@ -23,21 +23,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.chrynan.chords.model.ChordMarker
-import com.chrynan.chords.model.Finger
-import com.chrynan.chords.model.FretNumber
-import com.chrynan.chords.model.StringNumber
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.chord.ChordMarker
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
+import com.gbros.tabslite.data.chord.Finger
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.data.tab.TabText
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.ErrorCard
 
@@ -58,6 +56,9 @@ fun ChordModalBottomSheet(
     onNavigateToAccount: () -> Unit,
     onUseFlatsToggled: (Boolean) -> Unit,
     notation: ChordNotation = ChordNotation.English,
+    onNotationChange: (ChordNotation) -> Unit = {},
+    simplify: SimplifyChordsUiState = SimplifyChordsUiState(),
+    onSimplifyClick: () -> Unit = {},
 ){
     // the English chord name, written in the chosen notation
     val shownTitle = notation.display(title)
@@ -90,7 +91,14 @@ fun ChordModalBottomSheet(
                     onTuningSelected = onTuningSelected,
                     onNavigateToAccount = onNavigateToAccount,
                 )
-                UseFlatsToggle(useFlats, onUseFlatsToggled)
+                ChordSettingsButton(
+                    useFlats = useFlats,
+                    onUseFlatsToggled = onUseFlatsToggled,
+                    simplify = simplify,
+                    onSimplifyClick = onSimplifyClick,
+                    notation = notation,
+                    onNotationChange = onNotationChange,
+                )
             }
             if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
                 // piano chords are generated locally, so there's no loading state to wait for
@@ -136,7 +144,7 @@ fun ChordModalBottomSheet(
 @Composable
 private fun ChordModalBottomSheetPreview (showModal: Boolean) {
     AppTheme {
-        val testCase1 = AnnotatedString("""
+        val testCase1 = TabText("""
         [tab]     [ch]C[/ch]                   [ch]Am[/ch] 
         That David played and it pleased the Lord[/tab]
     """.trimIndent())
@@ -145,33 +153,16 @@ private fun ChordModalBottomSheetPreview (showModal: Boolean) {
         val chords = listOf(
         ChordVariation("varid1234", "Am",
             arrayListOf(
-                ChordMarker.Note(FretNumber(1), Finger.INDEX, StringNumber(4)),
-                ChordMarker.Note(FretNumber(2), Finger.MIDDLE, StringNumber(3)),
-                ChordMarker.Note(FretNumber(2), Finger.RING, StringNumber(2))
+                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
+                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
+                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
             ),
             arrayListOf(
-                ChordMarker.Open(StringNumber(1)),
-                ChordMarker.Open(StringNumber(5))
+                ChordMarker.Open(1),
+                ChordMarker.Open(5)
             ),
             arrayListOf(
-                ChordMarker.Muted(StringNumber(6))
-            ),
-            arrayListOf(),
-            Instrument.Guitar,
-            "E A D G B E"
-        ),
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(FretNumber(1), Finger.INDEX, StringNumber(4)),
-                ChordMarker.Note(FretNumber(2), Finger.MIDDLE, StringNumber(3)),
-                ChordMarker.Note(FretNumber(2), Finger.RING, StringNumber(2))
-            ),
-            arrayListOf(
-                ChordMarker.Open(StringNumber(1)),
-                ChordMarker.Open(StringNumber(5))
-            ),
-            arrayListOf(
-                ChordMarker.Muted(StringNumber(6))
+                ChordMarker.Muted(6)
             ),
             arrayListOf(),
             Instrument.Guitar,
@@ -179,16 +170,33 @@ private fun ChordModalBottomSheetPreview (showModal: Boolean) {
         ),
         ChordVariation("varid1234", "Am",
             arrayListOf(
-                ChordMarker.Note(FretNumber(1), Finger.INDEX, StringNumber(4)),
-                ChordMarker.Note(FretNumber(2), Finger.MIDDLE, StringNumber(3)),
-                ChordMarker.Note(FretNumber(2), Finger.RING, StringNumber(2))
+                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
+                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
+                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
             ),
             arrayListOf(
-                ChordMarker.Open(StringNumber(1)),
-                ChordMarker.Open(StringNumber(5))
+                ChordMarker.Open(1),
+                ChordMarker.Open(5)
             ),
             arrayListOf(
-                ChordMarker.Muted(StringNumber(6))
+                ChordMarker.Muted(6)
+            ),
+            arrayListOf(),
+            Instrument.Guitar,
+            "E A D G B E"
+        ),
+        ChordVariation("varid1234", "Am",
+            arrayListOf(
+                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
+                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
+                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
+            ),
+            arrayListOf(
+                ChordMarker.Open(1),
+                ChordMarker.Open(5)
+            ),
+            arrayListOf(
+                ChordMarker.Muted(6)
             ),
             arrayListOf(),
             Instrument.Guitar,

@@ -1,6 +1,6 @@
 package com.gbros.tabslite.data
 
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.playlist.TabSuggestion
@@ -35,7 +35,7 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
      */
     suspend fun load(tabId: String, forceDownload: Boolean = false): Tab {
         return if (forceDownload || !dataAccess.existsWithContent(tabId)) {
-            Log.d(TAG, "Fetching tab $tabId from internet (force = $forceDownload)")
+            AppLog.d(TAG, "Fetching tab $tabId from internet (force = $forceDownload)")
             backend.fetchTab(tabId).also { dataAccess.upsert(it) }
         } else {
             dataAccess.getTabInstance(tabId)
@@ -223,7 +223,7 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
          * @throws DidYouMeanException if there are no results, but there's a suggested query
          */
         private suspend fun fetchPage(page: Int): List<Tab> {
-            Log.d(TAG, "starting search page $page artist $artistId")
+            AppLog.d(TAG, "starting search page $page artist $artistId")
             val hasQuery = query.isNotBlank()
             val hasArtistFilter = !artistId.isNullOrBlank() && artistId != "0"
             val searchResult = try {
@@ -244,7 +244,7 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
                 // store every version, so the song's versions can be shown without loading each one
                 dataAccess.insertTabsIfMissing(searchResult.getAllTabs())
 
-                Log.d(TAG, "Successful search for $query page $page.  Results: ${searchResult.getSongs().size}")
+                AppLog.d(TAG, "Successful search for $query page $page.  Results: ${searchResult.getSongs().size}")
                 searchResult.getTabsInOrder()
             }
         }
@@ -321,7 +321,7 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
     /**
      * The ID of the artist with this name
      *
-     * @throws android.content.res.Resources.NotFoundException if there's no such artist
+     * @throws com.gbros.tabslite.utilities.NotFoundException if there's no such artist
      */
     suspend fun findArtistId(artistName: String): String = backend.fetchArtistId(artistName)
 

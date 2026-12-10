@@ -63,8 +63,11 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.common.ProBadge
+import com.gbros.tabslite.ui.common.labelResId
 import com.gbros.tabslite.ui.common.NotificationAccessDialog
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.COPYRIGHT_POLICY_URL
+import com.gbros.tabslite.utilities.openWebPage
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
@@ -163,7 +166,31 @@ fun AdvancedSettingsScreen(
                 onNotationChange = onChordNotationChange,
                 modifier = Modifier.padding(top = 24.dp)
             )
+            CopyrightPolicyLink(modifier = Modifier.padding(top = 24.dp))
         }
+    }
+}
+
+/**
+ * Opens the website's copyright policy, which says how to send a DMCA notice
+ */
+@Composable
+private fun CopyrightPolicyLink(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Column(
+        modifier = modifier
+            .widthIn(max = 600.dp)
+            .fillMaxWidth()
+            .clickable(role = Role.Button) { context.openWebPage(COPYRIGHT_POLICY_URL) }
+            .padding(vertical = 8.dp)
+    ) {
+        Text(text = stringResource(id = R.string.advanced_settings_copyright), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(id = R.string.advanced_settings_copyright_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
     }
 }
 
@@ -198,15 +225,6 @@ private fun ChordNotationSetting(
             }
         }
     }
-}
-
-/**
- * The string resource that names this notation in settings
- */
-private fun ChordNotation.labelResId(): Int = when (this) {
-    ChordNotation.English -> R.string.chord_notation_selection_english
-    ChordNotation.German -> R.string.chord_notation_selection_german
-    ChordNotation.Solfege -> R.string.chord_notation_selection_solfege
 }
 
 /**

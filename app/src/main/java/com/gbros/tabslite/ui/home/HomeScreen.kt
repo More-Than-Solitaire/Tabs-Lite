@@ -1,10 +1,8 @@
 package com.gbros.tabslite.ui.home
 
 import android.app.Activity.RESULT_OK
-import android.content.ContentResolver
 import android.content.Intent
 import android.content.res.Configuration
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -62,6 +61,7 @@ import io.sentry.Sentry
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
+import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.isStorageFull
 import com.gbros.tabslite.restartApp
@@ -74,6 +74,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongListView
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
@@ -117,7 +118,7 @@ fun NavGraphBuilder.homeScreen(
                 override fun isFull() = isStorageFull(context)
                 override fun restartApp() = restartApp(context)
             }
-            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.nowPlaying, storage = storage)
+            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.nowPlaying, storage = storage, feedback = app.feedback, documents = app.documents)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         LaunchedEffect(viewModel) {
@@ -125,20 +126,23 @@ fun NavGraphBuilder.homeScreen(
             viewModel.state.drop(1).first()
             Sentry.reportFullyDisplayed()
         }
+        // what the search field shows is kept here, so typing never waits on the ViewModel
+        var searchBarQuery by remember { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
         HomeScreen(
             state = state,
             onFavoriteSongListSortByChange = viewModel::sortFavorites,
             onPopularSongListSortByChange = viewModel::sortPopular,
             onPlaylistsSortByChange = viewModel::sortPlaylists,
-            searchBarQuery = viewModel.tabSearchBarViewModel.query,
+            searchBarQuery = searchBarQuery,
             searchBarSuggestions = viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle().value,
-            onTabSearchBarQueryChange = viewModel.tabSearchBarViewModel::onQueryChange,
+            onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
             onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
             onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
             onNavigateToSearch = onNavigateToSearch,
             onExportPlaylists = viewModel::exportPlaylists,
             onImportPlaylists = viewModel::importPlaylists,
             onUserMessageShown = viewModel::onUserMessageShown,
+            onSendFeedback = viewModel::sendFeedback,
             onStorageFullTryAgain = viewModel::onStorageFullTryAgain,
             onCreatePlaylist = viewModel::createPlaylist,
             onToggleSongSelected = viewModel::toggleSongSelected,
@@ -172,8 +176,8 @@ fun HomeScreen(
     onTurnOnNowPlaying: () -> Unit,
     onDismissNowPlayingBanner: () -> Unit,
     onNavigateToSearch: (query: String) -> Unit,
-    onExportPlaylists: (destinationFile: Uri, contentResolver: ContentResolver) -> Unit,
-    onImportPlaylists: (sourceFile: Uri, contentResolver: ContentResolver) -> Unit,
+    onExportPlaylists: (destinationFile: String) -> Unit,
+    onImportPlaylists: (sourceFile: String) -> Unit,
     onUserMessageShown: () -> Unit,
     onStorageFullTryAgain: () -> Unit,
     onCreatePlaylist: (title: String, description: String) -> Unit,
@@ -191,7 +195,8 @@ fun HomeScreen(
     onNavigateToCreateTab: (importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToTuner: () -> Unit,
-    onNavigateToAdvancedSettings: () -> Unit
+    onNavigateToAdvancedSettings: () -> Unit,
+    onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     val secondaryPagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
@@ -207,19 +212,19 @@ fun HomeScreen(
     var pagerNav by remember { mutableIntStateOf(-1) }
     
     var showAboutDialog by remember { mutableStateOf(false) }
-    val contentResolver = LocalContext.current.contentResolver
+    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
 
     // handle playlist data export
     val exportDataFilePickerActivityLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK && result.data?.data != null) {
-            onExportPlaylists(result.data!!.data!!, contentResolver)
+            onExportPlaylists(result.data!!.data!!.toString())
         } // else: user cancelled the action
     }
 
     // handle playlist data import
     val importPlaylistsPickerLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.GetContent()) { fileToImport ->
         if (fileToImport != null) {
-            onImportPlaylists(fileToImport, contentResolver)
+            onImportPlaylists(fileToImport.toString())
         } // else: user cancelled the action
     }
 
@@ -276,7 +281,22 @@ fun HomeScreen(
             onNavigateToAdvancedSettings = {
                 showAboutDialog = false
                 onNavigateToAdvancedSettings()
+            },
+            onSendFeedbackClicked = {
+                showAboutDialog = false
+                showFeedbackSheet = true
             }
+        )
+    }
+
+    if (showFeedbackSheet) {
+        FeedbackSheet(
+            title = stringResource(R.string.feedback_title),
+            onSend = { message, email, screenshot ->
+                showFeedbackSheet = false
+                onSendFeedback(message, email, screenshot)
+            },
+            onDismiss = { showFeedbackSheet = false }
         )
     }
 
@@ -527,8 +547,8 @@ private fun HomeScreenPreview() {
             onTurnOnNowPlaying = {},
             onDismissNowPlayingBanner = {},
             onNavigateToSearch = {},
-            onExportPlaylists = {_,_->},
-            onImportPlaylists = {_,_->},
+            onExportPlaylists = {},
+            onImportPlaylists = {},
             onUserMessageShown = {},
             onStorageFullTryAgain = {},
             onCreatePlaylist = {_,_->},

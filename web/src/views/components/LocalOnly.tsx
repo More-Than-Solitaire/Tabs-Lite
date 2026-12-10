@@ -1,0 +1,92 @@
+import { useState } from 'preact/hooks';
+import { useAccount } from '../../account/account';
+import { PLAY_STORE_URL } from './AppBanner';
+import { Modal } from './Modal';
+
+/** Set once someone chooses Continue, so the warning shows once per visit (per browser tab). */
+const ACKNOWLEDGED_KEY = 'tabslite:localOnlyAck';
+
+function acknowledged(): boolean {
+  try {
+    return sessionStorage.getItem(ACKNOWLEDGED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function acknowledge() {
+  try {
+    sessionStorage.setItem(ACKNOWLEDGED_KEY, '1');
+  } catch {
+    // can't remember it; the warning shows again next time
+  }
+}
+
+/**
+ * Without Pro, favorites and playlists made on the web stay in this browser. `guard(action)` runs
+ * `action` straight away with Pro (they sync) or once the warning was accepted this visit; otherwise
+ * it shows the warning, offering the app or Pro, and runs `action` if they continue. Render `dialog`.
+ */
+export function useLocalOnlyGuard() {
+  const { isPlus } = useAccount();
+  const [pending, setPending] = useState<(() => void) | null>(null);
+
+  const guard = (action: () => void) => {
+    if (isPlus || acknowledged()) action();
+    else setPending(() => action);
+  };
+
+  const dialog = pending && (
+    <Modal title="Saved only in this browser" onClose={() => setPending(null)}>
+      <p>
+        Favorites and playlists you make on the web are kept only in this browser, so they're lost if you clear its data and don't show up
+        on your other devices.
+      </p>
+      <p>Get the Android app to keep them on your phone and use them offline, or get Tabs Lite Pro to sync them everywhere.</p>
+      <div class="actions">
+        <a class="button primary" href={PLAY_STORE_URL}>
+          Get the app
+        </a>
+        <a class="button" href="/account">
+          Get Pro
+        </a>
+        <button
+          type="button"
+          onClick={() => {
+            acknowledge();
+            pending();
+            setPending(null);
+          }}
+        >
+          Continue
+        </button>
+      </div>
+    </Modal>
+  );
+
+  return { guard, dialog };
+}
+
+/** Top of the Favorites and Playlists pages: the app is the full experience. */
+export function LibraryBanner() {
+  const { isPlus } = useAccount();
+  return (
+    <aside class="library-banner">
+      <p>
+        {isPlus
+          ? 'Your favorites and playlists sync with your account. '
+          : 'Your favorites and playlists are saved only in this browser. '}
+        Get the Android app for the full experience.
+        {!isPlus && (
+          <>
+            {' '}
+            Or <a href="/account">get Pro</a> to sync them.
+          </>
+        )}
+      </p>
+      <a class="button primary" href={PLAY_STORE_URL}>
+        Get the app
+      </a>
+    </aside>
+  );
+}

@@ -1,17 +1,12 @@
 package com.gbros.tabslite.ui.tab
 
-import android.Manifest
-import android.content.ContentResolver
-import android.content.res.Resources.NotFoundException
-import android.net.Uri
-import android.os.SystemClock
-import android.provider.DocumentsContract
-import android.util.Log
-import androidx.annotation.RequiresPermission
+import com.gbros.tabslite.utilities.NotFoundException
+import com.gbros.tabslite.utilities.Screenshot
+import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.ChordFollowListener
 import com.gbros.tabslite.audio.ChordFollowState
@@ -46,6 +41,9 @@ import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.DocumentFiles
+import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -69,6 +67,10 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.time.DurationUnit
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 // font size constraints, measured in sp
 private const val MIN_FONT_SIZE_SP = 6f
@@ -353,6 +355,12 @@ class TabViewModel(
      * Where downloads, parsing, PDF writing and listening run
      */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val feedback: FeedbackSender,
+    /**
+     * The files the user picks to export the tab to
+     */
+    private val documents: DocumentFiles,
+    private val pdfWriter: TabPdfWriter,
 ) : ViewModel() {
 
     //#region state
@@ -586,7 +594,7 @@ class TabViewModel(
     private var listener: ChordFollowListener? = null
     private var listenJob: Job? = null
     @Volatile private var followIndex = 0
-    private var followStartedMs: Long? = null
+    private var followStarted: TimeMark? = null
     @Volatile private var chordsFollowed = 0
     @Volatile private var keyOffsetFound = false
 
@@ -646,13 +654,13 @@ class TabViewModel(
     private fun load(forceReload: Boolean = false) {
         screen.update { it.copy(loadingState = LoadingState.Loading) }
         viewModelScope.launch(ioDispatcher) {
-            val started = System.nanoTime()
+            val started = TimeSource.Monotonic.markNow()
             var outcome = UsageMetrics.Outcome.ERROR
             val loadingState = try {
                 val id = resolveTabId()
                 if (id == null) {
                     ErrorReports.problem(TAG, "Couldn't get the tab for tab $tabId / playlist entry $entryId", "tab.load.no_id")
-                    if (entryId != null) LoadingState.Error(R.string.message_tab_load_from_playlist_unexpected_error) else LoadingState.Error(R.string.message_tab_load_unexpected_error, "tabId and entryId both null")
+                    if (entryId != null) LoadingState.Error(Message.TabLoadFromPlaylistUnexpectedError) else LoadingState.Error(Message.TabLoadUnexpectedError, "tabId and entryId both null")
                 } else {
                     val tab = tabs.load(id, forceDownload = forceReload)
                     refreshVersions(tab, force = forceReload)
@@ -662,30 +670,30 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: TabsBackend.NoInternetException) {
-                Log.i(TAG, "No internet while fetching tab $tabId / playlist entry $entryId", ex)
+                AppLog.i(TAG, "No internet while fetching tab $tabId / playlist entry $entryId", ex)
                 outcome = UsageMetrics.Outcome.OFFLINE
-                LoadingState.Error(R.string.message_tab_load_no_internet)
+                LoadingState.Error(Message.TabLoadNoInternet)
             } catch (ex: TabsBackend.UnavailableForLegalReasonsException) {
-                Log.i(TAG, "Tab $tabId / playlist entry $entryId unavailable for legal reasons.")
+                AppLog.i(TAG, "Tab $tabId / playlist entry $entryId unavailable for legal reasons.")
                 outcome = UsageMetrics.Outcome.UNAVAILABLE
-                LoadingState.Error(R.string.message_tab_unavailable_for_legal_reasons)
+                LoadingState.Error(Message.TabUnavailableForLegalReasons)
             } catch (ex: NotFoundException) {
                 if (resolvedTabId?.startsWith(UG_TAB_ID_PREFIX) == true) {
                     // Ultimate Guitar search still lists tabs that were taken down (usually at the copyright
                     // holder's request), but their content was never stored in Firestore, so this is expected
-                    Log.i(TAG, "Tab $resolvedTabId / playlist entry $entryId not found; probably taken down.")
+                    AppLog.i(TAG, "Tab $resolvedTabId / playlist entry $entryId not found; probably taken down.")
                     outcome = UsageMetrics.Outcome.UNAVAILABLE
-                    LoadingState.Error(R.string.message_tab_unavailable_for_legal_reasons)
+                    LoadingState.Error(Message.TabUnavailableForLegalReasons)
                 } else {
                     // this shouldn't happen. Tabs Lite's own tabs are only ever opened from IDs the app got from Firestore.
                     ErrorReports.unexpected(TAG, "Tab $resolvedTabId / playlist entry $entryId not found.", ex, "tab.load.not_found", ErrorReports.tags("tab_id" to resolvedTabId))
-                    if (entryId != null) LoadingState.Error(R.string.message_tab_playlist_entry_not_found) else LoadingState.Error(R.string.message_tab_not_found)
+                    if (entryId != null) LoadingState.Error(Message.TabPlaylistEntryNotFound) else LoadingState.Error(Message.TabNotFound)
                 }
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Unexpected error loading tab $tabId / playlist entry $entryId: ${ex.message}", ex, "tab.load", ErrorReports.tags("tab_id" to (resolvedTabId ?: tabId)))
-                LoadingState.Error(R.string.message_tab_load_unexpected_error, ex.message.toString())
+                LoadingState.Error(Message.TabLoadUnexpectedError, ex.message.toString())
             }
-            UsageMetrics.tabLoaded(outcome, (System.nanoTime() - started) / 1_000_000.0)
+            UsageMetrics.tabLoaded(outcome, started.elapsedNow().toDouble(DurationUnit.MILLISECONDS))
             screen.update { it.copy(loadingState = loadingState) }
         }
     }
@@ -702,7 +710,7 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.i(TAG, "Couldn't fetch the versions of song ${tab.songId} for tab ${tab.tabId}", ex)
+                AppLog.i(TAG, "Couldn't fetch the versions of song ${tab.songId} for tab ${tab.tabId}", ex)
             }
         }
     }
@@ -718,7 +726,7 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't download chords $chords for ${tuning.instrument} in ${tuning.notes}", ex)
+                AppLog.w(TAG, "Couldn't download chords $chords for ${tuning.instrument} in ${tuning.notes}", ex)
             }
         }
     }
@@ -748,9 +756,10 @@ class TabViewModel(
     //#region event handling
 
     /**
-     * Write the tab to [exportFile] in [format], as it's shown (transposed, with chords simplified)
+     * Write the tab to [exportFile] (a document the platform's file picker returned, see
+     * [DocumentFiles]) in [format], as it's shown (transposed, with chords simplified)
      */
-    fun onExport(format: TabFileFormat, exportFile: Uri, contentResolver: ContentResolver) {
+    fun onExport(format: TabFileFormat, exportFile: String) {
         val tab = source.value?.tab
         val songName = tab?.songName.orEmpty()
         val artistName = tab?.artistName.orEmpty()
@@ -760,17 +769,14 @@ class TabViewModel(
         val isPdf = format == TabFileFormat.Pdf
         viewModelScope.launch(ioDispatcher) {
             val message = try {
-                val outputStream = contentResolver.openOutputStream(exportFile) ?: throw IllegalStateException("Couldn't open $exportFile for writing")
-                outputStream.use { out ->
-                    if (isPdf) {
-                        writeTabPdf("$songName - $artistName", content, out, notation)
-                    } else {
-                        out.write(TabFile.write(format, content, songName, artistName, capo).toByteArray(Charsets.UTF_8))
-                        out.flush()
-                    }
+                val bytes = if (isPdf) {
+                    pdfWriter.write("$songName - $artistName", content, notation)
+                } else {
+                    TabFile.write(format, content, songName, artistName, capo).encodeToByteArray()
                 }
+                documents.write(exportFile, bytes)
                 UsageMetrics.exportFinished("tab", format.name.lowercase(), UsageMetrics.Outcome.SUCCESS)
-                UserMessage(if (isPdf) R.string.message_pdf_export_success else R.string.message_export_success)
+                UserMessage(if (isPdf) Message.PdfExportSuccess else Message.ExportSuccess)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -778,13 +784,30 @@ class TabViewModel(
                 UsageMetrics.exportFinished("tab", format.name.lowercase(), UsageMetrics.Outcome.ERROR)
                 // don't leave an empty or partial file behind
                 try {
-                    DocumentsContract.deleteDocument(contentResolver, exportFile)
+                    documents.delete(exportFile)
                 } catch (deleteEx: Exception) {
-                    Log.w(TAG, "Couldn't delete incomplete $format export", deleteEx)
+                    AppLog.w(TAG, "Couldn't delete incomplete $format export", deleteEx)
                 }
-                UserMessage(if (isPdf) R.string.message_pdf_export_failed else R.string.message_export_failed, isError = true)
+                UserMessage(if (isPdf) Message.PdfExportFailed else Message.ExportFailed, isError = true)
             }
             screen.update { it.copy(userMessage = message) }
+        }
+    }
+
+    /**
+     * Send the problem the user reported with this tab from its menu, with [screenshot] of the tab
+     * if they kept it
+     */
+    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
+        if (message.isBlank()) return
+        val tags = UserFeedback.tags(
+            signedIn = account.signedInUid.value != null,
+            pro = account.isPlus.value,
+            "tab_id" to (source.value?.tab?.tabId ?: tabId),
+        )
+        viewModelScope.launch {
+            withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
+            screen.update { it.copy(userMessage = UserMessage(Message.FeedbackSent)) }
         }
     }
 
@@ -802,7 +825,7 @@ class TabViewModel(
     private fun transpose(halfSteps: Int) {
         val tab = source.value?.tab
         if (tab == null) {
-            Log.e(TAG, "Transpose button clicked while tab was null.")
+            AppLog.e(TAG, "Transpose button clicked while tab was null.")
             return
         }
         val newTranspose = (currentTranspose() + halfSteps) % 12
@@ -899,7 +922,7 @@ class TabViewModel(
      */
     fun onMicrophonePermissionResult(granted: Boolean) {
         if (!granted) {
-            screen.update { it.copy(microphoneUnavailable = true, userMessage = UserMessage(R.string.message_chord_follow_needs_microphone, isError = true)) }
+            screen.update { it.copy(microphoneUnavailable = true, userMessage = UserMessage(Message.ChordFollowNeedsMicrophone, isError = true)) }
         }
     }
 
@@ -907,7 +930,6 @@ class TabViewModel(
      * Start following the chords through the microphone, from the last known position. Restarts
      * if it's already listening (e.g. after the tab was transposed, which changes its chords).
      */
-    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     fun startListening() {
         val input = audioInput ?: return
         val sequence = chordSequence.value
@@ -917,7 +939,7 @@ class TabViewModel(
         val newListener = ChordFollowListener(input, sequence, source.value?.tab?.capo ?: 0, followIndex.coerceIn(0, sequence.events.size - 1))
         listener = newListener
         screen.update { it.copy(listening = true) }
-        followStartedMs = SystemClock.elapsedRealtime()
+        followStarted = TimeSource.Monotonic.markNow()
         listenJob = viewModelScope.launch(ioDispatcher) {
             try {
                 newListener.states().collect { followState ->
@@ -929,8 +951,8 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't listen to follow chords", ex)
-                screen.update { it.copy(microphoneUnavailable = true, userMessage = UserMessage(R.string.message_chord_follow_microphone_error, isError = true)) }
+                AppLog.w(TAG, "Couldn't listen to follow chords", ex)
+                screen.update { it.copy(microphoneUnavailable = true, userMessage = UserMessage(Message.ChordFollowMicrophoneError, isError = true)) }
             }
         }
     }
@@ -943,10 +965,10 @@ class TabViewModel(
         listenJob = null
         listener = null
         screen.update { it.copy(listening = false) }
-        followStartedMs?.let { started ->
-            UsageMetrics.tabChordFollowEnded((SystemClock.elapsedRealtime() - started) / 1000.0, chordsFollowed, keyOffsetFound)
+        followStarted?.let { started ->
+            UsageMetrics.tabChordFollowEnded(started.elapsedNow().toDouble(DurationUnit.SECONDS), chordsFollowed, keyOffsetFound)
         }
-        followStartedMs = null
+        followStarted = null
         chordsFollowed = 0
         keyOffsetFound = false
     }
@@ -983,7 +1005,7 @@ class TabViewModel(
     fun onRate(stars: Int) {
         val tab = source.value?.tab
         if (tab == null || account.signedInUid.value == null || stars !in 1..5) {
-            Log.w(TAG, "Rating ignored: tab loaded ${tab != null}, signed in ${account.signedInUid.value != null}, stars $stars")
+            AppLog.w(TAG, "Rating ignored: tab loaded ${tab != null}, signed in ${account.signedInUid.value != null}, stars $stars")
             return
         }
         // a rating that's still loading would overwrite this one
@@ -997,8 +1019,8 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't rate tab ${tab.tabId}", ex)
-                screen.update { it.copy(myRating = previous, userMessage = UserMessage(R.string.message_rating_failed, isError = true)) }
+                AppLog.w(TAG, "Couldn't rate tab ${tab.tabId}", ex)
+                screen.update { it.copy(myRating = previous, userMessage = UserMessage(Message.RatingFailed, isError = true)) }
             }
         }
     }
@@ -1015,7 +1037,7 @@ class TabViewModel(
     fun onSaveNote(text: String) {
         val tabId = source.value?.tab?.tabId
         if (tabId == null || account.signedInUid.value == null) {
-            Log.w(TAG, "Note ignored: tab loaded ${tabId != null}, signed in ${account.signedInUid.value != null}")
+            AppLog.w(TAG, "Note ignored: tab loaded ${tabId != null}, signed in ${account.signedInUid.value != null}")
             return
         }
         // a note that's still loading would overwrite this one
@@ -1030,8 +1052,8 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't save the note on tab $tabId", ex)
-                screen.update { it.copy(myNote = previous, userMessage = UserMessage(R.string.message_note_failed, isError = true)) }
+                AppLog.w(TAG, "Couldn't save the note on tab $tabId", ex)
+                screen.update { it.copy(myNote = previous, userMessage = UserMessage(Message.NoteFailed, isError = true)) }
             }
         }
     }
@@ -1106,6 +1128,13 @@ class TabViewModel(
         // transposing by 0 writes the chord with the right accidental
         screen.update { it.copy(chordDetailsChord = it.chordDetailsChord?.let { chord -> Chord.transposeChord(chord, 0, useFlats) }) }
         viewModelScope.launch(ioDispatcher) { settings.setUseFlats(useFlats) }
+    }
+
+    /**
+     * Show chord and note names in [notation]
+     */
+    fun onChordNotationChange(notation: ChordNotation) {
+        viewModelScope.launch(ioDispatcher) { settings.setChordNotation(notation) }
     }
 
     fun onChordsPinnedToggled(pinChords: Boolean) {
@@ -1211,7 +1240,7 @@ class TabViewModel(
                             } catch (ex: CancellationException) {
                                 throw ex
                             } catch (ex: Exception) {
-                                Log.w(TAG, "Couldn't load the user's rating of tab $id", ex)
+                                AppLog.w(TAG, "Couldn't load the user's rating of tab $id", ex)
                             }
                         }
                     }
@@ -1233,7 +1262,7 @@ class TabViewModel(
                             } catch (ex: CancellationException) {
                                 throw ex
                             } catch (ex: Exception) {
-                                Log.w(TAG, "Couldn't load the user's note on tab $id", ex)
+                                AppLog.w(TAG, "Couldn't load the user's note on tab $id", ex)
                             }
                         }
                     }

@@ -1,9 +1,6 @@
 package com.gbros.tabslite.ui.tuner
 
-import android.Manifest
-import android.os.SystemClock
-import android.util.Log
-import androidx.annotation.RequiresPermission
+import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.audio.AudioInput
@@ -35,7 +32,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
+import kotlin.time.TimeSource
 
 /**
  * What the tuner screen shows
@@ -52,7 +49,6 @@ data class TunerUiState(
     val trail: List<Float?> = emptyList(),
 
     val tuning: Tuning = TuningPresets.GUITAR_STANDARD,
-    val customTunings: List<Tuning> = emptyList(),
     val mode: TunerMode = Settings().tunerMode,
 
     /**
@@ -92,7 +88,6 @@ class TunerViewModel(
      */
     private data class Config(
         val tuning: Tuning = TuningPresets.GUITAR_STANDARD,
-        val customTunings: List<Tuning> = emptyList(),
         val mode: TunerMode = Settings().tunerMode,
         val a4Hz: Double = Note.DEFAULT_A4_HZ,
         val hapticsEnabled: Boolean = Settings().tunerHaptics,
@@ -114,10 +109,8 @@ class TunerViewModel(
 
     // started eagerly: the tracker follows the settings even while the screen isn't collecting
     private val config: StateFlow<Config> = combine(settings.settings, account.isPlus) { settings, isPlus ->
-        val saved = TuningPresets.byId(settings.tunerTuningId) ?: settings.customTunings.firstOrNull { it.id == settings.tunerTuningId } ?: TuningPresets.GUITAR_STANDARD
         Config(
-            tuning = if (saved.isAvailable(isPlus)) saved else TuningPresets.freeFallback(saved),
-            customTunings = settings.customTunings,
+            tuning = TuningPresets.current(settings.tunerTuningId, settings.customTunings, isPlus),
             mode = settings.tunerMode,
             a4Hz = if (isPlus) settings.tunerA4Hz else Note.DEFAULT_A4_HZ,
             hapticsEnabled = settings.tunerHaptics,
@@ -134,7 +127,6 @@ class TunerViewModel(
             reading = live.reading,
             trail = live.trail,
             tuning = config.tuning,
-            customTunings = config.customTunings,
             mode = config.mode,
             selectedString = live.selectedString,
             tunedStrings = live.tunedStrings,
@@ -155,6 +147,17 @@ class TunerViewModel(
     private var listenJob: Job? = null
     private var listeningWindowSize = 0
     private var shouldListen = false
+
+    /**
+     * When this ViewModel started, the origin of [nowMs]
+     */
+    private val started = TimeSource.Monotonic.markNow()
+
+    /**
+     * Milliseconds on a monotonic clock, for timing audio frames and the session
+     */
+    private fun nowMs(): Long = started.elapsedNow().inWholeMilliseconds
+
     private var ignoreAudioUntilMs = 0L
     private var advanceJob: Job? = null
 
@@ -183,7 +186,6 @@ class TunerViewModel(
     /**
      * Start listening to the microphone. Call when the screen is resumed and the permission is granted.
      */
-    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     fun startListening() {
         shouldListen = true
         if (listenJob?.isActive == true) return
@@ -194,7 +196,7 @@ class TunerViewModel(
         val detector = PitchDetector(audioInput.sampleRate, windowSize)
 
         if (sessionStartMs == null) {
-            sessionStartMs = SystemClock.elapsedRealtime()
+            sessionStartMs = nowMs()
             UsageMetrics.tunerSessionStarted(currentTuning.instrument.name, config.value.mode.name, currentTuning.isCustom)
         }
 
@@ -204,7 +206,7 @@ class TunerViewModel(
                 .flowOn(Dispatchers.Default)
                 .catch { ex ->
                     if (ex is CancellationException) throw ex
-                    Log.w(TAG, "Tuner audio failed: ${ex.message}", ex)
+                    AppLog.w(TAG, "Tuner audio failed: ${ex.message}", ex)
                     live.update { it.copy(microphoneError = true) }
                 }
                 .collect { result -> onFrame(result) }
@@ -236,10 +238,6 @@ class TunerViewModel(
         if (config.value.mode != TunerMode.Manual) setMode(TunerMode.Manual)
     }
 
-    fun selectTuning(tuning: Tuning) {
-        save { setTunerTuningId(tuning.id) }
-    }
-
     /**
      * Play the reference tone for a string, or for the current string/note if [stringIndex] is null
      */
@@ -254,7 +252,7 @@ class TunerViewModel(
         }
         tonePlayer.play(Note.frequency(midi, current.a4Hz))
         // don't let the microphone pick up the reference tone
-        ignoreAudioUntilMs = SystemClock.elapsedRealtime() + TONE_IGNORE_MS
+        ignoreAudioUntilMs = nowMs() + TONE_IGNORE_MS
         tracker.reset()
         live.update { it.copy(reading = null) }
         UsageMetrics.tunerReferenceTonePlayed(current.tuning.instrument.name)
@@ -269,25 +267,6 @@ class TunerViewModel(
         save { setTunerHaptics(enabled) }
     }
 
-    /**
-     * Save a new custom tuning (if its id is blank) or update an existing one, then select it
-     */
-    fun saveCustomTuning(tuning: Tuning) {
-        if (!config.value.isPlus) return
-        val isNew = tuning.id.isBlank()
-        val toSave = if (isNew) tuning.copy(id = CUSTOM_ID_PREFIX + UUID.randomUUID().toString()) else tuning
-        val updated = config.value.customTunings.filter { it.id != toSave.id } + toSave
-        save { setCustomTunings(updated) }
-        selectTuning(toSave)
-        UsageMetrics.tunerCustomTuningSaved(toSave.instrument.name, isNew)
-    }
-
-    fun deleteCustomTuning(tuning: Tuning) {
-        val updated = config.value.customTunings.filter { it.id != tuning.id }
-        save { setCustomTunings(updated) }
-        if (config.value.tuning.id == tuning.id) selectTuning(TuningPresets.forInstrument(tuning.instrument).first())
-    }
-
     fun onPermissionResult(granted: Boolean) {
         UsageMetrics.tunerPermissionResult(granted)
     }
@@ -297,7 +276,7 @@ class TunerViewModel(
     //#region private methods
 
     private fun onFrame(result: PitchDetector.Result?) {
-        val now = SystemClock.elapsedRealtime()
+        val now = nowMs()
         val frameResult = if (now < ignoreAudioUntilMs) null else result
         val newReading = tracker.process(frameResult, now)
 
@@ -361,7 +340,7 @@ class TunerViewModel(
         tonePlayer.stop()
         sessionStartMs?.let { start ->
             UsageMetrics.tunerSessionEnded(
-                durationMs = SystemClock.elapsedRealtime() - start,
+                durationMs = nowMs() - start,
                 stringsTuned = sessionStringsTuned,
                 instrument = config.value.tuning.instrument.name,
                 mode = config.value.mode.name
@@ -372,8 +351,6 @@ class TunerViewModel(
     //#endregion
 
     companion object {
-        const val CUSTOM_ID_PREFIX = "custom_"
-
         private const val SMALL_WINDOW = 4096
         private const val LARGE_WINDOW = 8192
         private const val HOP_SIZE = 1024

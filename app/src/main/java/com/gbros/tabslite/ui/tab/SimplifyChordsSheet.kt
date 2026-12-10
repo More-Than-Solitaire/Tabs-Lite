@@ -86,17 +86,21 @@ fun SimplifyChordsButton(state: SimplifyChordsUiState, onClick: () -> Unit, modi
             Text(stringResource(R.string.tab_simplify), maxLines = 1)
         }
     } else {
-        val label = when {
-            state.customize && state.isPlus -> R.string.simplify_custom
-            state.level == 0 -> R.string.simplify_short_0
-            state.level == 1 -> R.string.simplify_short_1
-            state.level == 2 -> R.string.simplify_short_2
-            else -> R.string.simplify_short_3
-        }
         FilledTonalButton(onClick = onClick, modifier = modifier) {
-            Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(state.shortLabelResId()), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/**
+ * A couple of words saying how chords are simplified, for while they are
+ */
+fun SimplifyChordsUiState.shortLabelResId(): Int = when {
+    customize && isPlus -> R.string.simplify_custom
+    level == 0 -> R.string.simplify_short_0
+    level == 1 -> R.string.simplify_short_1
+    level == 2 -> R.string.simplify_short_2
+    else -> R.string.simplify_short_3
 }
 
 /**

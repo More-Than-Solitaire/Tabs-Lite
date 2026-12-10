@@ -1,20 +1,18 @@
 package com.gbros.tabslite.utilities
 
 import android.accounts.AuthenticatorException
-import android.content.res.Resources.NotFoundException
 import android.os.Build
-import android.util.Log
 import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.servertypes.ArtistRequestType
 import com.gbros.tabslite.data.servertypes.SearchRequestType
-import com.gbros.tabslite.data.servertypes.SearchSuggestionType
 import com.gbros.tabslite.data.servertypes.ServerTimestampType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.servertypes.TabRequestTypeFields
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.BackendConnection.apiKey
@@ -25,6 +23,7 @@ import com.gbros.tabslite.utilities.TabsBackend.UnavailableForLegalReasonsExcept
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FirebaseFirestoreSettings
@@ -32,32 +31,15 @@ import com.google.firebase.firestore.MemoryCacheSettings
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
-import com.google.firebase.firestore.toObjects
 import com.google.firebase.functions.functions
-import com.google.gson.Gson
-import com.google.gson.JsonSyntaxException
-import com.google.gson.reflect.TypeToken
-import com.google.gson.stream.JsonReader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-import java.io.FileNotFoundException
-import java.io.IOException
-import java.io.InputStream
-import java.math.BigInteger
-import java.net.ConnectException
-import java.net.HttpURLConnection
-import java.net.SocketTimeoutException
-import java.net.URL
-import java.net.URLEncoder
-import java.net.UnknownHostException
-import java.security.MessageDigest
-import java.security.NoSuchAlgorithmException
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
+import kotlinx.io.IOException
+import kotlin.time.Clock
+import kotlinx.serialization.SerializationException
 
 /**
  * The ultimate-guitar.com search URL for [title], optionally limited to the artist [artistId], on
@@ -68,7 +50,7 @@ internal fun ugSearchUrl(title: String, artistId: String?, page: Int, types: Set
     require(types.isNotEmpty()) { "Search needs at least one tab type" }
     val artistQuery = artistId?.let {
         // search can't handle prefixed ids
-        "&artist_id=${URLEncoder.encode(it.replace("7567-", ""), "utf-8")}"
+        "&artist_id=${formUrlEncode(it.replace("7567-", ""))}"
     } ?: ""
     val typeQuery = types.sortedBy { it.ordinal }.joinToString("") { "&type[]=${it.ugId}" }
     return "https://api.ultimate-guitar.com/api/v1/tab/search?title=${ugEncode(title)}" +
@@ -83,7 +65,7 @@ internal fun ugSuggestionUrl(query: String): String =
  * URL-encodes [value] with spaces as `%20`: the suggestion endpoint returns nothing for a `+`.
  * A `+` the user typed is still sent, as `%2B`.
  */
-private fun ugEncode(value: String): String = URLEncoder.encode(value, "utf-8").replace("+", "%20")
+private fun ugEncode(value: String): String = formUrlEncode(value).replace("+", "%20")
 
 /**
  * The API interface handling all API-specific logic to get data from the server (or send to the server)
@@ -96,7 +78,6 @@ object BackendConnection : TabsBackend {
     /** Firestore rejects 'in' queries with more than 30 comparison values */
     private const val FIRESTORE_MAX_IN_VALUES = 30
 
-    private val gson = Gson()
 
     private var apiKey: String? = null
 
@@ -124,7 +105,7 @@ object BackendConnection : TabsBackend {
                 .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
                 .build()
         } catch (ex: IllegalStateException) {
-            Log.w(TAG, "Firestore was already used, so its cache stays on disk", ex)
+            AppLog.w(TAG, "Firestore was already used, so its cache stays on disk", ex)
         }
     }
 
@@ -162,7 +143,7 @@ object BackendConnection : TabsBackend {
         song.song_id = newSongRef.id
         song.created_by = uid
         newSongRef.set(song).await()
-        Log.v(TAG, "Created song ${newSongRef.id}")
+        AppLog.v(TAG, "Created song ${newSongRef.id}")
         return newSongRef.id
     }
 
@@ -238,12 +219,12 @@ object BackendConnection : TabsBackend {
         tab.song_name = songDetails["song_name"] as String
 
         // set the date to now as an int
-        tab.date = System.currentTimeMillis()
+        tab.date = Clock.System.now().toEpochMilliseconds()
 
         val newTabRef = db.collection("tabs").document()
         tab.id = newTabRef.id
-        newTabRef.set(tab).await()
-        Log.v(TAG, "Created tab ${newTabRef.id}")
+        newTabRef.set(TabRequestTypeFields.toFields(tab)).await()
+        AppLog.v(TAG, "Created tab ${newTabRef.id}")
         return tab.toTab()
     }
 
@@ -264,11 +245,15 @@ object BackendConnection : TabsBackend {
                 apiQuery = q.slice(0 until 5)
             }
 
-            val connection = URL(ugSuggestionUrl(apiQuery)).openConnection() as HttpURLConnection
-            val suggestions = connection.inputStream.use {inputStream ->
-                val jsonReader = JsonReader(inputStream.reader())
-                val searchSuggestionTypeToken = object : TypeToken<SearchSuggestionType>() {}.type
-                gson.fromJson<SearchSuggestionType>(jsonReader, searchSuggestionTypeToken).suggestions
+            val response = UgHttp.get(ugSuggestionUrl(apiQuery))
+            if (response.status == 404 || response.status == 410) {
+                // no search suggestions for this query
+                UsageMetrics.searchSuggestionsRequested(q.length, UsageMetrics.SearchOutcome.NO_RESULTS)
+                return@withContext null
+            }
+            if (response.status >= 400) throw IOException("Server returned HTTP response code: ${response.status} for search suggestions")
+            val suggestions = response.body.let { body ->
+                UgJson.searchSuggestions(body)
             }
             UsageMetrics.searchSuggestionsRequested(
                 q.length,
@@ -276,17 +261,14 @@ object BackendConnection : TabsBackend {
             )
 
             return@withContext if (suggestions.isNotEmpty()) SearchSuggestions(query = apiQuery, suggestions) else null
-        } catch (_: FileNotFoundException) {
-            // no search suggestions for this query
-            UsageMetrics.searchSuggestionsRequested(q.length, UsageMetrics.SearchOutcome.NO_RESULTS)
-            return@withContext null
-        } catch (ex: UnknownHostException) {
-            // no internet access
-            throw NoInternetException("No internet access to fetch search suggestions", ex)
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
+            // no internet access
+            if (NetworkErrors.isUnknownHost(ex)) throw NoInternetException("No internet access to fetch search suggestions", ex)
             UsageMetrics.searchSuggestionsRequested(q.length, UsageMetrics.SearchOutcome.ERROR)
             val message = "SearchSuggest ${ex.javaClass.canonicalName} while finding search suggestions. Probably no internet; no search suggestions added"
-            Log.e(TAG, message, ex)
+            AppLog.e(TAG, message, ex)
             throw SearchException(message, ex)
         }
     }
@@ -303,41 +285,30 @@ object BackendConnection : TabsBackend {
     override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType = withContext(Dispatchers.IO) {
         val url = ugSearchUrl(title, artistId, page, types)
 
-        val inputStream: InputStream?
+        val body: String
         try {
-            inputStream = authenticatedStream(url)
+            body = authenticatedGet(url)
         } catch (_: NotFoundException) {
             // end of search results
             return@withContext SearchRequestType()
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: NoInternetException) {
             throw ex  // pass through NoInternetExceptions
         } catch (ex: Exception) {
-            Log.w(TAG, "Unexpected exception reading search results for page $page", ex)
+            AppLog.w(TAG, "Unexpected exception reading search results for page $page", ex)
             throw SearchException("Couldn't fetch search results for page $page", ex)
         }
 
-        var result: SearchRequestType
-        val jsonReader = JsonReader(inputStream.reader())
-
+        val result: SearchRequestType
         try {
-            val searchResultTypeToken = object : TypeToken<SearchRequestType>() {}.type
-            result = gson.fromJson(jsonReader, searchResultTypeToken)
-            Log.v(TAG, "Search page $page success.")
-        } catch (syntaxException: JsonSyntaxException) {
-            // usually this block happens when the end of the exact query is reached and a 'did you mean' suggestion is available
-            try {
-                val stringTypeToken = object : TypeToken<String>() {}.type
-                val suggestedSearch: String = gson.fromJson(jsonReader, stringTypeToken)
-
-                result = SearchRequestType(suggestedSearch)
-            } catch (_: IllegalStateException) {
-                inputStream.close()
-                val message = "Search illegal state exception!  Check SearchRequestType for consistency with data.  Page $page"
-                Log.w(TAG, message, syntaxException)
-                throw SearchException(message, syntaxException)
-            }
-        } finally {
-            inputStream.close()
+            // when the exact query has no more results, UG may answer with a "did you mean" suggestion instead
+            result = UgJson.searchPage(body)
+            AppLog.v(TAG, "Search page $page success.")
+        } catch (ex: SerializationException) {
+            val message = "Search results didn't parse!  Check SearchRequestType for consistency with data.  Page $page"
+            AppLog.w(TAG, message, ex)
+            throw SearchException(message, ex)
         }
 
         return@withContext result
@@ -374,7 +345,7 @@ object BackendConnection : TabsBackend {
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Failed to fetch chord variations for $chunk.", ex)
+                AppLog.w(TAG, "Failed to fetch chord variations for $chunk.", ex)
                 ChordFetchReports.queryFailed(chunk, tuning, ex)
                 emptyList()
             }
@@ -384,11 +355,11 @@ object BackendConnection : TabsBackend {
 
         for (documentSnapshot in allChords) {
             try {
-                val chordDoc = documentSnapshot.toObject<TabRequestType.ChordInfo>()
+                val chordDoc = TabRequestTypeFields.chord(documentSnapshot.data.orEmpty())
                 resultMap[chordDoc.chord] = chordDoc.variations.map { variation -> variation.toChordVariation(chordDoc.chord, tuning) }
             } catch (ex: Exception) {
                 // Log the exception and continue to the next chord
-                Log.e(TAG, "Failed to fetch chord variation for '${documentSnapshot.id}'.", ex)
+                AppLog.e(TAG, "Failed to fetch chord variation for '${documentSnapshot.id}'.", ex)
                 ChordFetchReports.unreadable(documentSnapshot.id, tuning, ex)
             }
         }
@@ -397,7 +368,7 @@ object BackendConnection : TabsBackend {
         // time, since nothing is stored for them.
         val notFound = fetched.filter { it !in resultMap }
         if (notFound.isNotEmpty()) {
-            Log.w(TAG, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes}")
+            AppLog.w(TAG, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes}")
             notFound.forEach { ChordFetchReports.notFound(it, tuning) }
         }
 
@@ -410,14 +381,8 @@ object BackendConnection : TabsBackend {
     override suspend fun fetchTopTabs(): List<Tab> = withContext(Dispatchers.IO) {
         // 'type[]=300' means just chords (all instruments? use 300, 400, 700, and 800)
         // 'order=hits_daily' means get top tabs today not overall.  For overall use 'hits'
-        val topTabSearchResults = authenticatedStream("https://api.ultimate-guitar.com/api/v1/tab/explore?date=0&genre=0&level=0&order=hits_daily&page=1&type=0&official=0").use { inputStream ->
-            val jsonReader = JsonReader(inputStream.reader())
-            val typeToken = object : TypeToken<List<SearchRequestType.SearchResultTab>>() {}.type
-
-             return@use (gson.fromJson(
-                jsonReader,
-                typeToken
-            ) as List<SearchRequestType.SearchResultTab>)
+        val topTabSearchResults = authenticatedGet("https://api.ultimate-guitar.com/api/v1/tab/explore?date=0&genre=0&level=0&order=hits_daily&page=1&type=0&official=0").let { body ->
+            UgJson.topTabs(body)
         }
         return@withContext topTabSearchResults.map { t -> t.toTab() }
     }
@@ -427,10 +392,31 @@ object BackendConnection : TabsBackend {
      * them. Callers are responsible for saving the result, e.g. with
      * [com.gbros.tabslite.data.AppDatabase.upsertTabs].
      */
+    /**
+     * The signed-in user's own tabs among [tabIds] that were taken down after a copyright notice
+     * (status `takedown`): the Firestore rules keep them readable by their author only, as private
+     * tabs, so the public status filter never returns them
+     */
+    private suspend fun fetchOwnTakenDownTabs(tabIds: List<String>): List<DocumentSnapshot> {
+        val uid = Firebase.auth.currentUser?.uid
+        if (tabIds.isEmpty() || uid == null) return emptyList()
+        return try {
+            db.collection("tabs")
+                .whereEqualTo("status", "takedown")
+                .whereEqualTo("contributor.user_id", uid)
+                .whereIn("id", tabIds)
+                .get(Source.SERVER).await().documents
+        } catch (ex: FirebaseFirestoreException) {
+            // denied before the rules allowing this are live; offline is reported by the public query
+            AppLog.w(TAG, "Couldn't check for the user's taken-down tabs (${ex.code})", ex)
+            emptyList()
+        }
+    }
+
     override suspend fun fetchTabs(
         tabIds: List<String>,
     ): List<Tab> = withContext(Dispatchers.IO) {
-        Log.v(TAG, "Loading tabs ${tabIds.joinToString()}.")
+        AppLog.v(TAG, "Loading tabs ${tabIds.joinToString()}.")
 
         val tabCollection = db.collection("tabs")
         val tabQuery = tabCollection
@@ -438,7 +424,7 @@ object BackendConnection : TabsBackend {
             .whereIn("id", tabIds)
         // from the server only: offline, the default falls back to Firestore's (usually empty) cache,
         // which looks like the tabs don't exist rather than like there's no internet
-        val tabDocs = try {
+        val publicDocs = try {
             tabQuery.get(Source.SERVER).await()
         } catch (ex: FirebaseFirestoreException) {
             if (ex.code == FirebaseFirestoreException.Code.UNAVAILABLE) {
@@ -446,12 +432,14 @@ object BackendConnection : TabsBackend {
             }
             throw ex
         }
-        if (tabDocs.isEmpty) {
+        val missing = tabIds - publicDocs.documents.mapNotNull { it.getString("id") }.toSet()
+        val tabDocs = publicDocs.documents + fetchOwnTakenDownTabs(missing)
+        if (tabDocs.isEmpty()) {
             throw NotFoundException("Tabs (${tabIds.joinToString()}) not found in database")
         }
         try {
-            val requestResponse = tabDocs.toObjects<TabRequestType>()
-            Log.v(TAG, "Parsed response for tabs ${requestResponse.joinToString { tab -> "${tab.id} (${tab.song_name})" }}")
+            val requestResponse = tabDocs.mapNotNull { document -> document.data?.let(TabRequestTypeFields::tab) }
+            AppLog.v(TAG, "Parsed response for tabs ${requestResponse.joinToString { tab -> "${tab.id} (${tab.song_name})" }}")
 
             return@withContext requestResponse.map { requestType -> requestType.toTab() }
         } catch (ex: CancellationException) {
@@ -478,18 +466,18 @@ object BackendConnection : TabsBackend {
         try {
             val querySnapshot = query.get().await()
             if (querySnapshot.isEmpty) {
-                Log.i(TAG, "No tabs found for songId: $songId")
+                AppLog.i(TAG, "No tabs found for songId: $songId")
                 return@withContext emptyList() // No tabs found, so we're done.
             }
 
             val tabs = querySnapshot.documents.mapNotNull { document ->
                 try {
-                    val tabRequest = document.toObject<TabRequestType>()
+                    val tabRequest = document.data?.let(TabRequestTypeFields::tab)
                     val tab = tabRequest?.toTab()
                     if (tab?.content?.isBlank() == false) {
                         tab
                     } else {
-                        Log.w(TAG, "Fetched tab ${document.id} for song $songId couldn't be parsed, or has blank content. Skipping.")
+                        AppLog.w(TAG, "Fetched tab ${document.id} for song $songId couldn't be parsed, or has blank content. Skipping.")
                         null
                     }
                 } catch (ex: Exception) {
@@ -519,18 +507,18 @@ object BackendConnection : TabsBackend {
         try {
             val querySnapshot = query.get().await()
             if (querySnapshot.isEmpty) {
-                Log.d(TAG, "No tabs found for that song name")
+                AppLog.d(TAG, "No tabs found for that song name")
                 return@withContext emptyList() // No tabs found, so we're done.
             }
 
             val tabs = querySnapshot.documents.mapNotNull { document ->
                 try {
-                    val tabRequest = document.toObject<TabRequestType>()
+                    val tabRequest = document.data?.let(TabRequestTypeFields::tab)
                     val tab = tabRequest?.toTab()
                     if (tab?.content?.isBlank() == false) {
                         tab
                     } else {
-                        Log.w(TAG, "Fetched tab ${document.id} couldn't be parsed, or has blank content. Skipping.")
+                        AppLog.w(TAG, "Fetched tab ${document.id} couldn't be parsed, or has blank content. Skipping.")
                         null
                     }
                 } catch (ex: Exception) {
@@ -618,7 +606,7 @@ object BackendConnection : TabsBackend {
                 "updated_at" to FieldValue.serverTimestamp(),
             )
         ).await()
-        Log.v(TAG, "Suggested an edit to tab ${edit.tab_id}")
+        AppLog.v(TAG, "Suggested an edit to tab ${edit.tab_id}")
         Unit
     }
 
@@ -650,17 +638,18 @@ object BackendConnection : TabsBackend {
     //#region private methods
 
     /**
-     * Gets an authenticated input stream for the passed API URL, updating the API key if needed
+     * Gets the body of the passed API URL with an authenticated request, updating the API key if needed
      *
-     * @param url: The UG API url to start an authenticated InputStream with
+     * @param url: The UG API url to fetch
      *
-     * @return An [InputStream], authenticated with a valid API key
+     * @return The response body, fetched with a valid API key
      *
      * @throws NoInternetException if no internet access
+     * @throws NotFoundException if the server answers 404 or 410
      * @throws Exception if an unknown error occurs (could still be an internet access issue)
      */
-    private suspend fun authenticatedStream(url: String): InputStream = withContext(Dispatchers.IO) {
-        Log.v(TAG, "Getting authenticated stream for url: $url.")
+    private suspend fun authenticatedGet(url: String): String = withContext(Dispatchers.IO) {
+        AppLog.v(TAG, "Getting authenticated stream for url: $url.")
         val deviceId = deviceIdSource.get()
         try {
             apiKeyFetchLock.lock()
@@ -670,6 +659,8 @@ object BackendConnection : TabsBackend {
             }
         } catch (ex: NoInternetException) {
             throw NoInternetException("Can't fetch $url. No internet access.", ex)
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             throw Exception("Unexpected API Key initialization failure while fetching $url! Maybe an internet issue?", ex)
         } finally {
@@ -677,43 +668,39 @@ object BackendConnection : TabsBackend {
         }
 
         // api key is not null
-        Log.v(TAG, "Api key: $apiKey, device id: $deviceId.")
+        AppLog.v(TAG, "Api key: $apiKey, device id: $deviceId.")
 
         var responseCode = 0
         try {
             var numTries = 0
             do {
                 numTries++
-                val conn = URL(url).openConnection() as HttpURLConnection
-                conn.setRequestProperty("Accept-Charset", "utf-8")
-                conn.setRequestProperty("Accept", "application/json")
-                conn.setRequestProperty(
-                    "User-Agent",
-                    "UGT_ANDROID/5.10.12 ("
-                )  // actual value UGT_ANDROID/5.10.11 (ONEPLUS A3000; Android 10)
-                conn.setRequestProperty(
-                    "x-ug-client-id",
-                    deviceId
-                )             // stays constant over time; api key and client id are related to each other.
-                conn.setRequestProperty(
-                    "x-ug-api-key",
-                    apiKey
-                )                 // updates periodically.
-                conn.connectTimeout = (5000)  // timeout of 5 seconds
-                conn.readTimeout = 6000
-                responseCode = conn.responseCode
-                Log.v(TAG, "Retrieved URL with response code $responseCode.")
+                val response = UgHttp.get(
+                    url,
+                    headers = mapOf(
+                        "Accept-Charset" to "utf-8",
+                        "Accept" to "application/json",
+                        "User-Agent" to "UGT_ANDROID/5.10.12 (",  // actual value UGT_ANDROID/5.10.11 (ONEPLUS A3000; Android 10)
+                        "x-ug-client-id" to deviceId,  // stays constant over time; api key and client id are related to each other.
+                        "x-ug-api-key" to apiKey.orEmpty(),  // updates periodically.
+                    ),
+                    connectTimeoutMs = 5000,  // timeout of 5 seconds
+                    readTimeoutMs = 6000,
+                )
+                responseCode = response.status
+                AppLog.v(TAG, "Retrieved URL with response code $responseCode.")
 
                 if (responseCode == 498 && numTries == 1) {  // don't bother the second time through
-                    Log.i(
+                    AppLog.i(
                         TAG,
                         "498 response code for old api key $apiKey and device id $deviceId.  Refreshing api key"
                     )
-                    conn.disconnect()
 
                     try {
                         updateApiKey()
-                        Log.v(TAG, "Got new api key ($apiKey)")
+                        AppLog.v(TAG, "Got new api key ($apiKey)")
+                    } catch (ex: CancellationException) {
+                        throw ex
                     } catch (ex: Exception) {
                         // we don't have an internet connection.  Strange, because we shouldn't have gotten a 498 error code if we had no internet.
                         val msg =
@@ -721,48 +708,36 @@ object BackendConnection : TabsBackend {
                         throw Exception(msg, ex)
                     }
                 } else {
-                    Log.v(TAG, "Fetch attempt $numTries - valid token or max retries reached.")
-                    Log.v(TAG, "Response code $responseCode on try $numTries for url $url (${conn.requestMethod}).")
+                    AppLog.v(TAG, "Fetch attempt $numTries - valid token or max retries reached.")
+                    AppLog.v(TAG, "Response code $responseCode on try $numTries for url $url (GET).")
 
-                    if (responseCode == 498) {
-                        // read response content if our api level includes the function
-                        var content = ""
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            try {
-                                content = conn.inputStream.readAllBytes().toString()
-                            } catch (_: Exception) { }
+                    when {
+                        responseCode == 498 -> throw AuthenticatorException("Couldn't fetch authenticated stream (498: bad token).  Response code: $responseCode")
+                        responseCode == 451 -> {
+                            AppLog.i(TAG, "Url not available (451: unavailable for legal reasons).")
+                            throw UnavailableForLegalReasonsException("Url '$url' unavailable for legal reasons: 451.")
                         }
-                        throw AuthenticatorException("Couldn't fetch authenticated stream (498: bad token).  Response code: $responseCode, content: \n$content")
-                    } else if (responseCode == 451) {
-                        // read response content if our api level includes the function
-                        var content = ""
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            try {
-                                content = conn.inputStream.readAllBytes().toString()
-                            } catch (_: Exception) { }
-                        }
-
-                        Log.i(TAG, "Url not available (451: unavailable for legal reasons). content: \n$content")
-                        throw UnavailableForLegalReasonsException("Url '$url' unavailable for legal reasons: 451.\n$content")
-                    } else {
-                        return@withContext conn.inputStream
+                        // HttpURLConnection reported these as FileNotFoundException
+                        responseCode == 404 || responseCode == 410 -> throw NotFoundException("NOT FOUND during fetch of url $url. Response code $responseCode.")
+                        // and other errors as an IOException
+                        responseCode >= 400 -> throw IOException("Server returned HTTP response code: $responseCode for URL: $url")
+                        else -> return@withContext response.body
                     }
                 }
             } while (true)
 
+            @Suppress("UNREACHABLE_CODE")
             throw Exception("Unreachable: Could not create authenticated stream.")  // shouldn't get here
         } catch (ex: UnavailableForLegalReasonsException) {
             throw ex  // pass through UnavailableForLegalReasonsExceptions
-        }
-        catch (ex: FileNotFoundException) {
-            throw NotFoundException("NOT FOUND during fetch of url $url. Response code $responseCode.", ex)
-        } catch (ex: ConnectException) {
-            throw NoInternetException("Could not fetch $url. ConnectException (no internet access)", ex)
+        } catch (ex: NotFoundException) {
+            throw ex
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: NoInternetException) {
             throw NoInternetException("Could not fetch $url. No internet.", ex)
-        } catch (ex: SocketTimeoutException) {
-            throw NoInternetException("Could not fetch $url. Socket timeout (no internet access).", ex)
         } catch (ex: IOException) {
+            // includes not connecting, timeouts and unknown hosts (no internet access)
             throw NoInternetException("Could not fetch $url. IOException (no internet access). ${ex.message}", ex)
         } catch (ex: Exception) {
             throw Exception("Unexpected exception during fetch of url $url with parameters apiKey: " +
@@ -779,14 +754,8 @@ object BackendConnection : TabsBackend {
      */
     private suspend fun updateApiKey() {
         apiKey = null
-        val simpleDateFormat = SimpleDateFormat("yyyy-MM-dd:H", Locale.US)
-        simpleDateFormat.timeZone = TimeZone.getTimeZone("UTC")
-        val stringBuilder = StringBuilder(deviceIdSource.get())
-
         val serverTime = fetchServerTime()
-        stringBuilder.append(serverTime)
-        stringBuilder.append("createLog()")
-        apiKey = getMd5(stringBuilder.toString())
+        apiKey = UgApiKey.apiKey(deviceIdSource.get(), serverTime)
 
         if (apiKey.isNullOrBlank()) {
             throw Exception("API key update completed without fetching API key.  Server time: $serverTime.  API key: $apiKey")
@@ -804,56 +773,37 @@ object BackendConnection : TabsBackend {
     private suspend fun fetchServerTime(): String = withContext(Dispatchers.IO) {
         val devId = deviceIdSource.get()
         val lastResult: ServerTimestampType
-        val conn = URL("https://api.ultimate-guitar.com/api/v1/common/hello").openConnection() as HttpURLConnection
-        conn.setRequestProperty("Accept", "application/json")
-        conn.setRequestProperty("User-Agent", "UGT_ANDROID/5.10.12 (")  // actual value "UGT_ANDROID/5.10.11 (ONEPLUS A3000; Android 10)". 5.10.11 is the app version.
-        conn.setRequestProperty("x-ug-client-id", devId)                // stays constant over time; api key and client id are related to each other.
+        val headers = mapOf(
+            "Accept" to "application/json",
+            "User-Agent" to "UGT_ANDROID/5.10.12 (",  // actual value "UGT_ANDROID/5.10.11 (ONEPLUS A3000; Android 10)". 5.10.11 is the app version.
+            "x-ug-client-id" to devId,                // stays constant over time; api key and client id are related to each other.
+        )
 
         val serverTimestamp = try {
-            conn.inputStream.use {inputStream ->
-                val jsonReader = JsonReader(inputStream.reader())
-                val serverTimestampTypeToken = object : TypeToken<ServerTimestampType>() {}.type
-                lastResult = Gson().fromJson(jsonReader, serverTimestampTypeToken)
+            val response = UgHttp.get("https://api.ultimate-guitar.com/api/v1/common/hello", headers)
+            if (response.status >= 400) throw IOException("Server returned HTTP response code: ${response.status} for the hello handshake")
+            response.body.let { body ->
+                lastResult = UgJson.serverTimestamp(body)
                 lastResult
             }
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: IllegalStateException) {
             throw IllegalStateException("Error converting types while performing hello handshake. Check proguard rules.", ex)
-        } catch (ex: UnknownHostException) {
-            throw NoInternetException("Unknown host while performing hello handshake. Probably not connected to the internet.", ex)
+        } catch (ex: SerializationException) {
+            throw IllegalStateException("Error converting types while performing hello handshake.", ex)
         } catch (ex: Exception) {
+            if (NetworkErrors.isUnknownHost(ex)) throw NoInternetException("Unknown host while performing hello handshake. Probably not connected to the internet.", ex)
             throw Exception( "Unexpected error getting hello handshake (server time). We may not be connected to the internet.", ex)
         }
 
         // read server time into our date type of choice
-        val simpleDateFormat = SimpleDateFormat("yyyy-MM-dd:H", Locale.US)
-        simpleDateFormat.timeZone = TimeZone.getTimeZone("UTC")
-        val formattedDateString = simpleDateFormat.format(serverTimestamp.getServerTime().time)
+        val formattedDateString = UgApiKey.formatServerTime(serverTimestamp.getServerTime())
 
-        Log.i(TAG, "Fetched server time: $formattedDateString}")
+        AppLog.i(TAG, "Fetched server time: $formattedDateString}")
         return@withContext formattedDateString
     }
 
-    /**
-     * Hash a string using the MD5 algorithm
-     *
-     * @param [stringToHash]: The string to hash using the MD5 algorithm
-     *
-     * @return The MD5-hashed version of [stringToHash]
-     *
-     * @throws NoSuchAlgorithmException if the MD5 algorithm doesn't exist on this device
-     */
-    private fun getMd5(stringToHash: String): String {
-        var ret = stringToHash
-
-        ret = BigInteger(1, MessageDigest.getInstance("MD5").digest(ret.toByteArray())).toString(16)
-        while (ret.length < 32) {
-            val stringBuilder = java.lang.StringBuilder()
-            stringBuilder.append("0")
-            stringBuilder.append(ret)
-            ret = stringBuilder.toString()
-        }
-        return ret
-    }
 
     //#endregion
 }

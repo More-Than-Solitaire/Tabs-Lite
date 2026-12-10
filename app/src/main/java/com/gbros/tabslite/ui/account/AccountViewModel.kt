@@ -1,10 +1,9 @@
 package com.gbros.tabslite.ui.account
 
-import android.app.Activity
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.UiHost
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -124,7 +123,7 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         progress,
     ) { signedIn, product, (purchase, purchaseFailed), (linkState, pendingEmailLink), progress ->
         signedIn.copy(
-            plusPrice = product?.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice,
+            plusPrice = product?.formattedPrice,
             purchaseFailed = purchaseFailed || progress.purchaseLaunchFailed,
             hasUnlinkedPurchase = purchase != null && !signedIn.isPlus,
             linkState = linkState,
@@ -139,15 +138,15 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
      * Start the Play purchase flow for Pro. Only offered once signed in, so the purchase is tied to
      * the account from the start.
      */
-    fun subscribe(activity: Activity) {
-        val started = account.launchPurchase(activity)
+    fun subscribe(host: UiHost) {
+        val started = account.launchPurchase(host)
         progress.update {
             it.copy(errorMessage = if (started) null else "Google Play couldn't start the purchase", purchaseLaunchFailed = !started)
         }
     }
 
-    fun signInWithGoogle(activityContext: Context) = runBusy {
-        account.signInWithGoogle(activityContext)
+    fun signInWithGoogle(host: UiHost) = runBusy {
+        account.signInWithGoogle(host)
     }
 
     fun sendEmailLink(email: String) = runBusy {

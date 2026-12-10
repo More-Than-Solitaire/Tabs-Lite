@@ -1,17 +1,10 @@
 package com.gbros.tabslite.ui.create
 
-import android.os.SystemClock
-import android.util.Log
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
+import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
@@ -40,10 +33,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
 
 /**
  * What the create tab screen is for
@@ -133,6 +128,39 @@ data class CreateTabUiState(
      * filled in instead of the tab
      */
     val hasPendingFix: Boolean = false,
+
+    /**
+     * The tab content markup (with `{ch:...}` chord tags and `[tab]` blocks), as the text editor shows it, and the
+     * selection in it. This is the source of truth: the visual editor writes back to it on every edit, and the
+     * preview and submission read from it.
+     */
+    val content: String = "",
+    val selectionStart: Int = 0,
+    val selectionEnd: Int = 0,
+
+    /**
+     * Goes up when the ViewModel changed [content] itself (a chord inserted, a tab or file filled in), rather than
+     * taking in what was typed. The text field keeps what it shows itself, so typing shows at once, and takes
+     * [content] again when this changes.
+     */
+    val contentRevision: Int = 0,
+
+    val versionDescription: String = "",
+
+    /**
+     * What the user changed, when suggesting a fix
+     */
+    val summary: String = "",
+
+    /**
+     * Goes up when the ViewModel filled in [versionDescription] or [summary] itself, as [contentRevision] does
+     */
+    val detailsRevision: Int = 0,
+
+    /**
+     * What the visual editor shows
+     */
+    val editor: DocumentEditorState = DocumentEditorState(),
 ) {
     /**
      * Whether everything needed to submit has been filled in (and, for a fix, something was changed)
@@ -146,7 +174,10 @@ data class CreateTabUiState(
 interface CreateTabActions : IDocumentEditorActions {
     fun difficultyUpdated(difficulty: TabDifficulty)
     fun capoUpdated(capo: Int)
-    fun contentUpdated(content: TextFieldValue)
+    /**
+     * The text editor's content or selection changed
+     */
+    fun contentUpdated(content: String, selectionStart: Int, selectionEnd: Int)
     fun versionDescriptionUpdated(versionDescription: String)
 
     /**
@@ -181,7 +212,7 @@ class CreateTabViewModel(
     settings: SettingsRepository,
     account: AccountRepository,
     /** The time in milliseconds, for telling a two-digit fret from two notes */
-    private val clock: () -> Long = { SystemClock.elapsedRealtime() },
+    private val clock: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } },
     /**
      * Reads a file the user picked to import (ChordPro or Ultimate Guitar), whose content and capo
      * replace the tab's; null if nothing is being imported
@@ -233,92 +264,91 @@ class CreateTabViewModel(
 
     private val form = MutableStateFlow(Form())
 
-    /**
-     * The tab content markup. This is the source of truth: the visual editor's document writes back
-     * to it on every edit, and the preview and submission read from it. Compose state rather than a
-     * flow, so the text editor always shows what was just typed.
-     */
-    var content: TextFieldValue by mutableStateOf(TextFieldValue(""))
-        private set
+    /** The content markup and the selection in it; [CreateTabUiState.content] */
+    private data class Markup(val text: String = "", val selection: TextSelection = TextSelection(0), val revision: Int = 0)
+
+    private val markup = MutableStateFlow(Markup())
+
+    private data class Details(val versionDescription: String = "", val summary: String = "", val revision: Int = 0)
+
+    private val details = MutableStateFlow(Details())
 
     /**
-     * The content as the visual editor shows it, kept in step with [content]
+     * What the visual editor shows, kept in step with [markup]. Every change goes up a revision, so the screen's
+     * fields take it in, except while [takingInTyping] what a field reported.
      */
-    var editor: EditorContent by mutableStateOf(EditorContent.fromMarkup(""))
-        private set
+    private val editorState = MutableStateFlow(DocumentEditorState())
+
+    private var takingInTyping = false
+
+    private fun updateEditor(change: (DocumentEditorState) -> DocumentEditorState) = editorState.update { current ->
+        val changed = change(current)
+        if (takingInTyping || changed == current) changed else changed.copy(revision = current.revision + 1)
+    }
+
+    /** The content as the visual editor shows it */
+    private var editor: EditorContent
+        get() = editorState.value.content
+        set(value) = updateEditor { it.copy(content = value) }
+
+    /** Where the cursor is in the visual editor, or null before it has been placed */
+    private var editorSelection: DocSelection?
+        get() = editorState.value.selection
+        set(value) = updateEditor { it.copy(selection = value) }
 
     /**
-     * Where the cursor is in the visual editor, or null before it has been placed
+     * The text the keyboard is still composing in the section with the cursor, kept so autocorrect and suggestions
+     * work across edits
      */
-    var editorSelection: DocSelection? by mutableStateOf(null)
-        private set
-
-    /**
-     * The text the keyboard is still composing in the section with the cursor, kept so autocorrect and
-     * suggestions work across edits
-     */
-    var editorComposition: TextRange? by mutableStateOf(null)
-        private set
+    private var editorComposition: TextSelection?
+        get() = editorState.value.composition
+        set(value) = updateEditor { it.copy(composition = value) }
 
     /**
      * Goes up each time the editor moves the cursor itself (to a new heading, or into tablature), so the screen
      * moves the focus there
      */
-    var editorFocusRequest: Int by mutableIntStateOf(0)
-        private set
+    private var editorFocusRequest: Int
+        get() = editorState.value.focusRequest
+        set(value) = updateEditor { it.copy(focusRequest = value) }
 
-    /**
-     * The fret pad is open in place of the keyboard, writing in the staff with the cursor
-     */
-    var fretPadOpen: Boolean by mutableStateOf(false)
-        private set
+    /** The fret pad is open in place of the keyboard, writing in the staff with the cursor */
+    private var fretPadOpen: Boolean
+        get() = editorState.value.fretPadOpen
+        set(value) = updateEditor { it.copy(fretPadOpen = value) }
 
-    /**
-     * The staff with the cursor is shown as text to type in, rather than as a grid for the fret pad
-     */
-    var staffAsText: Boolean by mutableStateOf(false)
-        private set
+    /** The staff with the cursor is shown as text to type in, rather than as a grid for the fret pad */
+    private var staffAsText: Boolean
+        get() = editorState.value.staffAsText
+        set(value) = updateEditor { it.copy(staffAsText = value) }
 
     /** The last digit written with the fret pad, which a second digit can join to make a two-digit fret */
     private data class LastDigit(val cursor: StaffCursor, val digit: Int, val time: Long)
 
     private var lastDigit: LastDigit? = null
 
-    var versionDescription: String by mutableStateOf("")
-        private set
+    private val content: String get() = markup.value.text
+    private val versionDescription: String get() = details.value.versionDescription
+    private val summary: String get() = details.value.summary
 
-    var summary: String by mutableStateOf("")
-        private set
-
-    // the text above, as flows for the state that depends on it
-    private val contentText = MutableStateFlow("")
-    private val versionDescriptionText = MutableStateFlow("")
-    private val summaryLength = MutableStateFlow(0)
-
-    private data class Texts(val content: String, val versionDescription: String, val summaryLength: Int)
-
-    private val texts = combine(contentText, versionDescriptionText, summaryLength) { content, description, summaryLength ->
-        Texts(content, description, summaryLength)
-    }
-
-    private val preview = contentText.map { text -> TabContent(text).contentBlocks }
+    private val preview = markup.map { it.text }.distinctUntilChanged().map { text -> TabContent(text).contentBlocks }
 
     val state: StateFlow<CreateTabUiState> = combine(
-        form,
-        texts,
+        combine(form, markup, details, ::Triple),
         preview,
+        editorState,
         settings.observe { it.fontStyle },
         account.signedInUid,
-    ) { form, texts, preview, fontStyle, uid ->
-        val changed = form.original == null || form.original != Original(texts.content, texts.versionDescription, form.difficulty, form.tuning, form.capo)
+    ) { (form, markup, details), preview, editorState, fontStyle, uid ->
+        val changed = form.original == null || form.original != Original(markup.text, details.versionDescription, form.difficulty, form.tuning, form.capo)
         val problems = buildList {
             if (form.songName.isEmpty() || form.artistName.isEmpty()) add(SubmitProblem.SongNotLoaded)
-            if (texts.content.isBlank()) add(SubmitProblem.NoContent)
+            if (markup.text.isBlank()) add(SubmitProblem.NoContent)
             if (form.difficulty == TabDifficulty.NotSet) add(SubmitProblem.NoDifficulty)
             if (form.tuning == null) add(SubmitProblem.NoTuning)
             if (form.capo !in CAPO_RANGE) add(SubmitProblem.CapoOutOfRange)
-            if (texts.versionDescription.length > MAX_DESCRIPTION_LENGTH) add(SubmitProblem.DescriptionTooLong)
-            if (texts.summaryLength > MAX_SUMMARY_LENGTH) add(SubmitProblem.SummaryTooLong)
+            if (details.versionDescription.length > MAX_DESCRIPTION_LENGTH) add(SubmitProblem.DescriptionTooLong)
+            if (details.summary.length > MAX_SUMMARY_LENGTH) add(SubmitProblem.SummaryTooLong)
             if (mode == CreateTabMode.SuggestFix && !changed) add(SubmitProblem.NothingChanged)
         }
         CreateTabUiState(
@@ -337,6 +367,14 @@ class CreateTabViewModel(
             problems = problems,
             isSignedIn = uid != null,
             hasPendingFix = form.hasPendingFix,
+            content = markup.text,
+            selectionStart = markup.selection.start,
+            selectionEnd = markup.selection.end,
+            contentRevision = markup.revision,
+            versionDescription = details.versionDescription,
+            summary = details.summary,
+            detailsRevision = details.revision,
+            editor = editorState,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateTabUiState())
 
@@ -346,19 +384,30 @@ class CreateTabViewModel(
 
     override fun capoUpdated(capo: Int) = form.update { it.copy(capo = capo) }
 
-    override fun contentUpdated(content: TextFieldValue) {
-        this.content = content
-        contentText.value = content.text
+    override fun contentUpdated(content: String, selectionStart: Int, selectionEnd: Int) {
+        markup.update { it.copy(text = content, selection = TextSelection(selectionStart, selectionEnd)) }
+    }
+
+    /**
+     * Replace the content with [text], with the cursor at [cursor], so the text editor shows it
+     */
+    private fun setContent(text: String, cursor: Int = 0) {
+        markup.update { Markup(text, TextSelection(cursor), it.revision + 1) }
     }
 
     override fun versionDescriptionUpdated(versionDescription: String) {
-        this.versionDescription = versionDescription
-        versionDescriptionText.value = versionDescription
+        details.update { it.copy(versionDescription = versionDescription) }
     }
 
     override fun summaryUpdated(summary: String) {
-        this.summary = summary
-        summaryLength.value = summary.length
+        details.update { it.copy(summary = summary) }
+    }
+
+    /**
+     * Fill in the version description, so its field shows it
+     */
+    private fun setVersionDescription(versionDescription: String) {
+        details.update { it.copy(versionDescription = versionDescription, revision = it.revision + 1) }
     }
 
     override fun tuningUpdated(tuning: TabTuning) {
@@ -373,39 +422,51 @@ class CreateTabViewModel(
         if (chord.isEmpty()) return
 
         val textToInsert = "{ch:$chord}"
-        val selection = content.selection
-        val newText = content.text.replaceRange(selection.start, selection.end, textToInsert)
-        contentUpdated(TextFieldValue(newText, selection = TextRange(selection.start + textToInsert.length)))
+        val selection = markup.value.selection
+        val newText = content.replaceRange(selection.min, selection.max, textToInsert)
+        setContent(newText, cursor = selection.min + textToInsert.length)
     }
 
     override fun editorModeUpdated(mode: EditorMode) {
-        if (mode == EditorMode.Visual && form.value.editorMode != EditorMode.Visual) startEditing(content.text)
+        if (mode == EditorMode.Visual && form.value.editorMode != EditorMode.Visual) startEditing(content)
         form.update { it.copy(editorMode = mode) }
     }
 
-    override fun sectionTextChanged(sectionIndex: Int, value: TextFieldValue) {
+    override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {
         val section = editor.sections.getOrNull(sectionIndex) ?: return
-        val textChanged = value.text != editor.textOf(section)
+        val textsBefore = editor.sections.map(editor::textOf)
+        val textChanged = text != textsBefore[sectionIndex]
         val stavesBefore = editor.sections.count { it.kind == EditorSection.Kind.Staff }
-        if (textChanged) editor = editor.editSection(sectionIndex, value.text)
-        // the edited section's lines start where they did, so the field's selection maps onto them directly
-        val start = EditorContent.positionIn(value.text, section.start, value.selection.min)
-        editorSelection = DocSelection(start, EditorContent.positionIn(value.text, section.start, value.selection.max))
-        editorComposition = value.composition
-        fretPadOpen = false
-        if (section.kind == EditorSection.Kind.Text) staffAsText = false
-        if (textChanged) {
-            writeEditorContent()
-            // typing a line of tablature moves it into a staff of its own; the cursor goes with it, to keep typing
-            if (editor.sectionIndexOf(start) != sectionIndex) {
-                editorComposition = null
-                staffAsText = true
-                editorFocusRequest++
+        // what the field reported is what it already shows, so it needs no new revision unless the edit changes more
+        takingInTyping = true
+        try {
+            if (textChanged) editor = editor.editSection(sectionIndex, text)
+            // the edited section's lines start where they did, so the field's selection maps onto them directly
+            val start = EditorContent.positionIn(text, section.start, selection.min)
+            editorSelection = DocSelection(start, EditorContent.positionIn(text, section.start, selection.max))
+            editorComposition = composition
+            fretPadOpen = false
+            if (section.kind == EditorSection.Kind.Text) staffAsText = false
+            if (textChanged) {
+                writeEditorContent()
+                // typing a line of tablature moves it into a staff of its own; the cursor goes with it, to keep typing
+                if (editor.sectionIndexOf(start) != sectionIndex) {
+                    editorComposition = null
+                    staffAsText = true
+                    editorFocusRequest++
+                }
+                val stavesAfter = editor.sections.count { it.kind == EditorSection.Kind.Staff }
+                if (stavesAfter > stavesBefore && form.value.tuning == null) {
+                    form.update { if (it.tuningRequest == null) it.copy(tuningRequest = TuningRequest.Tablature) else it }
+                }
             }
-            val stavesAfter = editor.sections.count { it.kind == EditorSection.Kind.Staff }
-            if (stavesAfter > stavesBefore && form.value.tuning == null) {
-                form.update { if (it.tuningRequest == null) it.copy(tuningRequest = TuningRequest.Tablature) else it }
+            // the edit reshaped the sections (tablature moved into a staff, say): every field shows the new content
+            val expected = textsBefore.toMutableList().also { it[sectionIndex] = text }
+            if (editor.sections.map(editor::textOf) != expected || editor.sectionIndexOf(start) != sectionIndex) {
+                editorState.update { it.copy(revision = it.revision + 1) }
             }
+        } finally {
+            takingInTyping = false
         }
     }
 
@@ -539,13 +600,13 @@ class CreateTabViewModel(
     }
 
     private fun writeEditorContent() {
-        contentUpdated(TextFieldValue(TabMarkup.serialize(editor.toDocument())))
+        setContent(TabMarkup.serialize(editor.toDocument()))
     }
 
     override fun submitTab() {
         val current = form.value
         val problem = when {
-            content.text.isBlank() -> "Content is empty"
+            content.isBlank() -> "Content is empty"
             current.songName.isEmpty() -> "Song name is empty"
             current.artistName.isEmpty() -> "Artist name is empty"
             current.difficulty == TabDifficulty.NotSet -> "Difficulty is not set"
@@ -557,7 +618,7 @@ class CreateTabViewModel(
         }
         if (problem != null) {
             ErrorReports.problem(TAG, "Missing or invalid data in CreateTabViewModel.submitTab() ($problem); the app shouldn't have let the user click Submit", "create_tab.invalid_submit")
-            form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_tab_creation_failed_missing_arguments)) }
+            form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.TabCreationFailedMissingArguments)) }
             return
         }
 
@@ -568,7 +629,7 @@ class CreateTabViewModel(
 
         val newTab = TabRequestType(
             song_id = selectedSongId,
-            content = content.text,
+            content = content,
             version_description = versionDescription,
             difficulty = current.difficulty.name,
             tuning = requireNotNull(current.tuning).toString(),
@@ -585,7 +646,7 @@ class CreateTabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Error submitting tab", ex, "create_tab.submit")
-                form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_tab_creation_failed, errorDetails = ex.message ?: "")) }
+                form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.TabCreationFailed, errorDetails = ex.message ?: "")) }
             }
         }
     }
@@ -593,7 +654,7 @@ class CreateTabViewModel(
     private fun submitFix(tabId: String, current: Form) {
         val fix = TabEditRequestType(
             tab_id = tabId,
-            content = content.text,
+            content = content,
             version_description = versionDescription,
             difficulty = current.difficulty.name,
             tuning = requireNotNull(current.tuning).toString(),
@@ -610,7 +671,7 @@ class CreateTabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Error submitting a fix to tab $tabId", ex, "create_tab.submit_fix", ErrorReports.tags("tab_id" to tabId))
-                form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_fix_failed, errorDetails = ex.message ?: "")) }
+                form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.FixFailed, errorDetails = ex.message ?: "")) }
             }
         }
     }
@@ -627,14 +688,13 @@ class CreateTabViewModel(
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't check for an earlier fix to tab ${tab.tabId}", ex)
+            AppLog.w(TAG, "Couldn't check for an earlier fix to tab ${tab.tabId}", ex)
             null
         }
         val original = Original(tab.content, tab.versionDescription, difficultyOf(tab.difficulty), TabTuning.fromString(tab.tuning), tab.capo)
         val start = pendingFix?.let { Original(it.content, it.version_description, difficultyOf(it.difficulty), TabTuning.fromString(it.tuning), it.capo) } ?: original
-        contentUpdated(TextFieldValue(start.content))
-        versionDescriptionUpdated(start.versionDescription)
-        summaryUpdated(pendingFix?.summary.orEmpty())
+        setContent(start.content)
+        details.update { Details(start.versionDescription, pendingFix?.summary.orEmpty(), it.revision + 1) }
         startEditing(start.content)
         form.update {
             it.copy(
@@ -655,14 +715,14 @@ class CreateTabViewModel(
     private suspend fun prefillImport(readFile: suspend () -> String) {
         try {
             val imported = TabFile.read(readFile())
-            contentUpdated(TextFieldValue(imported.content))
+            setContent(imported.content)
             startEditing(imported.content)
             form.update { current -> current.copy(capo = imported.capo?.takeIf { it in CAPO_RANGE } ?: current.capo) }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't import a tab file", ex)
-            form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_import_failed, errorDetails = ex.message ?: "Unknown error")) }
+            AppLog.w(TAG, "Couldn't import a tab file", ex)
+            form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.ImportFailed, errorDetails = ex.message ?: "Unknown error")) }
         }
     }
 
@@ -675,20 +735,20 @@ class CreateTabViewModel(
                     throw ex
                 } catch (ex: Exception) {
                     ErrorReports.unexpected(TAG, "Error loading tab $editTabId to fix", ex, "create_tab.load_fix", ErrorReports.tags("tab_id" to editTabId))
-                    form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_prefilling_tab_failed, errorDetails = ex.message ?: "Unknown error")) }
+                    form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.PrefillingTabFailed, errorDetails = ex.message ?: "Unknown error")) }
                 }
             } else if (startingContentTabId != null) {
                 try {
                     val startingTab = tabs.load(startingContentTabId)
-                    contentUpdated(TextFieldValue(startingTab.content))
-                    versionDescriptionUpdated(startingTab.versionDescription)
+                    setContent(startingTab.content)
+                    setVersionDescription(startingTab.versionDescription)
                     startEditing(startingTab.content)
                     form.update { it.copy(capo = startingTab.capo, tuning = TabTuning.fromString(startingTab.tuning)) }
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
                     ErrorReports.unexpected(TAG, "Error prefilling tab content", ex, "create_tab.prefill")
-                    form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_prefilling_tab_failed, errorDetails = ex.message ?: "Unknown error")) }
+                    form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.PrefillingTabFailed, errorDetails = ex.message ?: "Unknown error")) }
                 }
             }
 
@@ -707,7 +767,7 @@ class CreateTabViewModel(
                 null
             }
             if (songDetails == null) {
-                Log.e(TAG, "Couldn't find song $selectedSongId for tab creation")
+                AppLog.e(TAG, "Couldn't find song $selectedSongId for tab creation")
                 form.update { it.copy(songName = "", artistName = "") }
             } else {
                 form.update { it.copy(songName = songDetails.song_name, artistName = songDetails.artist_name) }

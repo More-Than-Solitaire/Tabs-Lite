@@ -1,6 +1,6 @@
 package com.gbros.tabslite.data.chord
 
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.data.chord.Chord.useFlats
 import com.gbros.tabslite.utilities.TAG
 import kotlin.math.abs
@@ -96,7 +96,7 @@ object Chord {
             text.startsWith("Gb", true) -> "G" + text.substring(2)
             text.startsWith("G", true) -> "G#" + text.substring(1)
             else -> {
-                Log.e(TAG, "Weird Chord not transposed: $text")
+                AppLog.e(TAG, "Weird Chord not transposed: $text")
                 text
             }
         }
@@ -127,7 +127,7 @@ object Chord {
             text.startsWith("Gb", true) -> "F" + text.substring(2)
             text.startsWith("G", true) -> "F#" + text.substring(1)
             else -> {
-                Log.e(TAG, "Weird Chord not transposed: $text")
+                AppLog.e(TAG, "Weird Chord not transposed: $text")
                 text
             }
         }

@@ -1,6 +1,6 @@
 package com.gbros.tabslite.scenarios
 
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.common.SortBy
 import org.junit.Assert.assertEquals
@@ -59,7 +59,7 @@ class AddSongsToPlaylistTest {
         val shown = home.state.shown()
         assertFalse(shown.selection.isSelecting)
         assertEquals(listOf("Creep", "Hallelujah", "Wonderwall"), shown.favorites.songs.map { it.tab.songName })
-        assertEquals(R.string.message_songs_added_to_playlist, shown.userMessage?.messageStringRef)
+        assertEquals(Message.SongsAddedToPlaylist to listOf("Gig"), shown.userMessage?.let { it.message to it.formatArgs })
     }
 
     @Test
@@ -104,6 +104,7 @@ class AddSongsToPlaylistTest {
 
         assertEquals(listOf("Yesterday", "Creep", "Wonderwall"), songsIn(practice))
         assertEquals(listOf("Creep", "Hallelujah", "Wonderwall"), songsIn(gig))
+        assertEquals(Message.SongsAddedToPlaylist to listOf("Practice"), gigScreen.state.shown().userMessage?.let { it.message to it.formatArgs })
     }
 
     @Test

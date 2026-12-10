@@ -50,6 +50,7 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.SongGenre
+import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
 
@@ -72,10 +73,12 @@ fun NavGraphBuilder.createSongScreen(onNavigateBack: () -> Unit, navigateToCreat
         val viewModel = viewModel { CreateSongViewModel(title, app.tabs, app.account) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
+        // what the song name field shows is kept here, so typing never waits on the ViewModel
+        var songName by remember { mutableStateOf(viewModel.songName) }
         CreateSongScreen(
             state = state,
-            songName = viewModel.songName,
-            onSongNameChange = viewModel::songNameUpdated,
+            songName = songName,
+            onSongNameChange = { songName = it; viewModel.songNameUpdated(it) },
             onArtistNameChange = viewModel::artistNameUpdated,
             onCreateArtist = viewModel::createNewArtist,
             onGenreChange = viewModel::songGenreUpdated,
@@ -127,7 +130,7 @@ fun CreateSongScreen(
         AlertDialog(
             onDismissRequest = { errorDialogSuppressed = true },
             title = { Text(stringResource(id = R.string.message_song_creation_failed_title)) },
-            text = { Text(stringResource(id = errorMessage.messageStringRef).format(errorMessage.errorDetails )) },
+            text = { Text(stringResource(id = errorMessage.message.stringRes()).format(errorMessage.errorDetails )) },
             confirmButton = {
                 TextButton(onClick = { errorDialogSuppressed = true }) {
                     Text(stringResource(id = R.string.generic_action_close))
@@ -180,7 +183,7 @@ fun CreateSongScreen(
             if (artistFetchState is LoadingState.Error) {
                 val errorMessage = (artistFetchState as LoadingState.Error)
                 if (!errorMessage.errorDetails.isBlank()) {
-                    ErrorCard(stringResource(id = errorMessage.messageStringRef).format(errorMessage.errorDetails))
+                    ErrorCard(stringResource(id = errorMessage.message.stringRes()).format(errorMessage.errorDetails))
                 } else {
                     Card(
                         colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceVariant)
@@ -198,7 +201,7 @@ fun CreateSongScreen(
                                     modifier = Modifier.padding(all = 8.dp)
                                 )
                                 Text(
-                                    text = stringResource(id = errorMessage.messageStringRef),
+                                    text = stringResource(id = errorMessage.message.stringRes()),
                                     modifier = Modifier.padding(all = 4.dp)
                                 )
                             }

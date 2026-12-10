@@ -1,7 +1,8 @@
 package com.gbros.tabslite.data.chord
 
-import androidx.compose.ui.text.AnnotatedString
+import com.gbros.tabslite.data.tab.ChordSpan
 import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.data.tab.TabText
 
 /**
  * One chord in a tab, in the order it's played
@@ -42,8 +43,6 @@ class ChordSequence(
     val distinctChords: List<ChordEvent> = events.distinctBy { it.name }
 
     companion object {
-        private const val CHORD_TAG = "chord"
-        private const val INLINE_PREFIX = "{il}"
         private val SECTION_HEADER = Regex("^\\s*\\[[^\\]\\[]+]\\s*$")
 
         val EMPTY = ChordSequence(emptyList(), emptyList())
@@ -54,15 +53,15 @@ class ChordSequence(
         fun from(blocks: List<TabContentBlock>): ChordSequence = fromText(blocks.map { it.content })
 
         /**
-         * Build the chord sequence from each block's annotated text
+         * Build the chord sequence from each block's text
          */
-        fun fromText(blocks: List<AnnotatedString>): ChordSequence {
+        fun fromText(blocks: List<TabText>): ChordSequence {
             val events = mutableListOf<ChordEvent>()
             val sectionStarts = mutableListOf<Int>()
             var sectionPending = false
 
             blocks.forEachIndexed { blockIndex, content ->
-                val annotations = content.getStringAnnotations(CHORD_TAG, 0, content.length).sortedBy { it.start }
+                val annotations = content.chords.sortedBy { it.start }
                 val text = content.text
                 var lineStart = 0
                 var annotationIndex = 0
@@ -70,7 +69,7 @@ class ChordSequence(
                 while (lineStart <= text.length) {
                     val newline = text.indexOf('\n', lineStart)
                     val lineEnd = if (newline < 0) text.length else newline
-                    val lineAnnotations = mutableListOf<AnnotatedString.Range<String>>()
+                    val lineAnnotations = mutableListOf<ChordSpan>()
                     // a chord at the end of a line can be attached to the line break itself
                     while (annotationIndex < annotations.size && annotations[annotationIndex].start <= lineEnd) {
                         lineAnnotations.add(annotations[annotationIndex])
@@ -82,7 +81,7 @@ class ChordSequence(
                     }
 
                     for (annotation in lineAnnotations) {
-                        val name = annotation.item.removePrefix(INLINE_PREFIX).trim()
+                        val name = annotation.chord.trim()
                         val notes = notesOf(name) ?: continue
                         if (sectionPending) {
                             sectionStarts.add(events.size)

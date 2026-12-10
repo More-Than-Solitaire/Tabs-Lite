@@ -1,11 +1,14 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.data.tuner.Note
+import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.TunerMode
+import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,7 +29,7 @@ class TunerTest {
 
     @Test
     fun aChosenTuningIsRemembered() = app.scenario {
-        newTuner().chooseTuning(dropD)
+        newTuningPicker().chooseTuning(dropD)
         settle()
 
         assertEquals(dropD, newTuner().state.shown().tuning)
@@ -34,21 +37,57 @@ class TunerTest {
 
     @Test
     fun proTuningsNeedPro() = app.scenario {
-        newTuner().chooseTuning(halfStepDown)
+        newTuningPicker().chooseTuning(halfStepDown)
         settle()
 
         assertNotEquals(halfStepDown, newTuner().state.shown().tuning)
     }
 
     @Test
+    fun theTuningPickerGoesBackFromTuningsToInstruments() = app.scenario {
+        val picker = newTuningPicker(TunerInstrument.Guitar)
+        assertEquals(TunerInstrument.Guitar, picker.state.shown().instrument)
+
+        picker.backToInstruments()
+        assertNull(picker.state.shown().instrument)
+
+        picker.openInstrument(TunerInstrument.Ukulele)
+        assertEquals(TunerInstrument.Ukulele, picker.state.shown().instrument)
+    }
+
+    @Test
+    fun theTuningPickerShowsTheTunersTuning() = app.scenario {
+        newTuningPicker().chooseTuning(dropD)
+        settle()
+
+        assertEquals(dropD, newTuningPicker(instrument = null).state.shown().selected)
+    }
+
+    @Test
+    fun aSavedCustomTuningIsUsedUntilItsDeleted() = app.scenario {
+        signInWithPro("user-1")
+        val picker = newTuningPicker()
+
+        picker.saveCustomTuning(Tuning("", TunerInstrument.Guitar, listOf(38, 45, 50, 55, 59, 62), isPlus = true, customName = "Double drop D"))
+        settle()
+        val saved = picker.state.shown().customTunings.single()
+        assertEquals("Double drop D", newTuner().state.shown().tuning.customName)
+
+        picker.deleteCustomTuning(saved)
+        settle()
+        assertEquals(emptyList<Tuning>(), picker.state.shown().customTunings)
+        assertEquals(TuningPresets.GUITAR_STANDARD, newTuner().state.shown().tuning)
+    }
+
+    @Test
     fun proUsersCanTuneABaritoneGuitar() = app.scenario {
         val baritone = TuningPresets.forInstrument(TuningPresets.GUITAR_STANDARD.instrument).first { it.id == "guitar_baritone_b" }
-        newTuner().chooseTuning(baritone)
+        newTuningPicker().chooseTuning(baritone)
         settle()
         assertNotEquals(baritone, newTuner().state.shown().tuning)
 
         signInWithPro("user-1")
-        newTuner().chooseTuning(baritone)
+        newTuningPicker().chooseTuning(baritone)
         settle()
 
         val shown = newTuner().state.shown().tuning

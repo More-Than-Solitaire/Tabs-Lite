@@ -16,8 +16,9 @@ import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.audio.AudioInput
+import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.tuner.TunerViewModel
+import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
 import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
@@ -25,9 +26,12 @@ import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.home.StorageStatus
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
+import com.gbros.tabslite.ui.playlist.SharedPlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
+import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.UserFeedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
@@ -72,9 +76,47 @@ class TestApp : TestRule {
     val backend = FakeTabsBackend()
 
     /**
+     * The account server: who's signed in, Pro entitlements, and the account functions
+     */
+    val accountServer = FakeAccountServer()
+
+    /**
+     * The Google accounts on the device, as the account picker offers them
+     */
+    val googleAccounts = FakeGoogleSignIn()
+
+    /**
+     * The device's app store, selling Tabs Lite Pro
+     */
+    val playStore = FakePlayStore()
+
+    /**
+     * The synced and shared playlists on the server, as far as the app can tell
+     */
+    val remotePlaylists = FakeRemotePlaylistStore()
+
+    /**
      * Another app playing music on the device
      */
     val musicApp = FakeMusicApp()
+
+    /**
+     * The feedback the user sent from the app, oldest first
+     */
+    val sentFeedback = mutableListOf<UserFeedback>()
+    private val feedback = FeedbackSender { sent, _ -> sentFeedback.add(sent) }
+
+    /**
+     * The files on the device the user can import from and export to
+     */
+    val documents = FakeDocuments()
+
+    val pdfWriter = FakeTabPdfWriter()
+
+    /**
+     * The device microphone, for the tuner and chord following
+     */
+    val microphone = FakeMicrophone()
 
     /**
      * Runs all of the app's background work. Advanced by [settle].
@@ -131,11 +173,11 @@ class TestApp : TestRule {
     }
 
     /**
-     * Sign in as the user with [uid] (a free account), or sign out for null
+     * Sign in as the user with [uid] (a free account, unless [accountServer] gave it Pro), or sign
+     * out for null
      */
     fun signIn(uid: String?) {
-        backend.signedInUid = uid
-        account.signInForTesting(uid)
+        accountServer.signInAs(uid)
         settle()
     }
 
@@ -143,9 +185,8 @@ class TestApp : TestRule {
      * Sign in as the user with [uid], with a Tabs Lite Pro subscription
      */
     fun signInWithPro(uid: String) {
-        backend.signedInUid = uid
-        account.signInForTesting(uid)
-        account.setPlusForTesting(true)
+        accountServer.grantPro(uid)
+        accountServer.signInAs(uid)
         settle()
     }
 
@@ -153,7 +194,7 @@ class TestApp : TestRule {
      * End the signed in user's Tabs Lite Pro subscription, keeping them signed in
      */
     fun losePro() {
-        account.setPlusForTesting(false)
+        account.signedInUid.value?.let(accountServer::endPro)
         settle()
     }
 
@@ -251,8 +292,8 @@ class TestApp : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), nowPlaying = nowPlaying, ioDispatcher = dispatcher, storage = storage))
-        return TestHomeScreen(viewModel).also(::open)
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), nowPlaying = nowPlaying, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents))
+        return TestHomeScreen(viewModel, documents).also(::open)
     }
 
     /**
@@ -282,6 +323,14 @@ class TestApp : TestRule {
     }
 
     /**
+     * Open the playlist shared as [shareId], as from its link
+     */
+    fun newSharedPlaylist(shareId: String): TestSharedPlaylistScreen {
+        val viewModel = keep(SharedPlaylistViewModel(shareId = shareId, playlists = playlists))
+        return TestSharedPlaylistScreen(viewModel).also(::open)
+    }
+
+    /**
      * Open the versions of the song with [songId], as from search results, showing the versions of
      * [type] first if it has any
      */
@@ -291,7 +340,7 @@ class TestApp : TestRule {
     }
 
     /**
-     * Open the Tabs Lite Pro account screen. Nobody is signed in: tests never start the account.
+     * Open the Tabs Lite Pro account screen
      */
     fun newAccountScreen(): TestAccountScreen {
         val viewModel = keep(AccountViewModel(account))
@@ -336,9 +385,17 @@ class TestApp : TestRule {
      * Open the tuner
      */
     fun newTuner(): TestTunerScreen {
-        val audioInput = AudioInput(ApplicationProvider.getApplicationContext())
-        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, audioInput))
+        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, microphone))
         return TestTunerScreen(viewModel).also(::open)
+    }
+
+    /**
+     * Open the tuner's tuning picker on [instrument]'s tunings, as from the tuner, or on the list of
+     * instruments if it's null
+     */
+    fun newTuningPicker(instrument: TunerInstrument? = TunerInstrument.Guitar): TestTuningPickerScreen {
+        val viewModel = keep(TuningPickerViewModel(SettingsRepository(dataAccess), account, instrument))
+        return TestTuningPickerScreen(viewModel).also(::open)
     }
 
     /**
@@ -362,9 +419,13 @@ class TestApp : TestRule {
                 account = account,
                 settings = SettingsRepository(dataAccess),
                 ioDispatcher = dispatcher,
+                feedback = feedback,
+                audioInput = microphone,
+                documents = documents,
+                pdfWriter = pdfWriter,
             )
         )
-        return TestTabScreen(viewModel).also(::open)
+        return TestTabScreen(viewModel, documents).also(::open)
     }
 
     private fun open(screen: OpenScreen) {
@@ -424,9 +485,20 @@ class TestApp : TestRule {
             .setTransactionExecutor(inline)
             .build()
         tabs = TabRepository(dataAccess, backend)
-        // never started, so nobody is signed in and Firebase isn't touched
-        account = AccountRepository(context, dataAccess, TestScope(dispatcher))
-        playlists = PlaylistRepository(database, backend, account, TestScope(dispatcher))
+        account = AccountRepository(
+            dataAccess = dataAccess,
+            scope = TestScope(dispatcher),
+            auth = accountServer,
+            googleSignIn = googleAccounts,
+            entitlements = accountServer,
+            functions = accountServer,
+            purchases = playStore,
+        )
+        account.start()
+        // the tab servers see whoever is signed in, as BackendConnection does
+        TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }
+        playlists = PlaylistRepository(database, backend, account, remotePlaylists, TestScope(dispatcher))
+        playlists.startAccountWork()
         nowPlaying = NowPlayingRepository(SettingsRepository(dataAccess), account, musicApp)
         tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })
 

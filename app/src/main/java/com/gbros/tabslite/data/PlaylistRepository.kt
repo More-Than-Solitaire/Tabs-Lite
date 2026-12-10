@@ -1,7 +1,9 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
 package com.gbros.tabslite.data
 
-import android.content.res.Resources.NotFoundException
-import android.util.Log
+import com.gbros.tabslite.utilities.NotFoundException
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -10,6 +12,7 @@ import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
 import com.gbros.tabslite.data.sync.PlaylistSharing
 import com.gbros.tabslite.data.sync.PlaylistSyncer
+import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.data.tab.TabWithTranspose
 import com.gbros.tabslite.utilities.ErrorReports
@@ -39,8 +42,11 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.time.Clock
 
 /**
  * Favorites, Popular and the user's playlists: their entries and order, backups, sharing, and
@@ -55,29 +61,41 @@ class PlaylistRepository(
     private val backend: TabsBackend,
     account: AccountRepository,
     /**
+     * Where synced and shared playlists are kept on the server
+     */
+    remotePlaylists: RemotePlaylistStore,
+    /**
      * Where background work (sync, downloads, repairs) runs
      */
     private val scope: CoroutineScope,
 ) {
     private val dataAccess = database.dataAccess()
-    private val sharing = PlaylistSharing(dataAccess, account, scope)
-    private val syncer = PlaylistSyncer(dataAccess, account, sharing, scope)
+    private val sharing = PlaylistSharing(dataAccess, account, remotePlaylists, scope)
+    private val syncer = PlaylistSyncer(dataAccess, account, remotePlaylists, scope)
 
     //#region background work
 
     /**
-     * Start the playlists' background work: syncing with the signed in account, keeping shared
-     * playlists up to date, refreshing Popular, and downloading playlist tabs that haven't been
+     * Start the playlists' background work: syncing with the signed in account, watching which
+     * playlists it shares, refreshing Popular, and downloading playlist tabs that haven't been
      * downloaded yet. Call once.
      *
      * @param sync Whether to sync with the signed in account. Off while the device storage is full,
      * since the playlists are then an in-memory copy whose changes are lost.
      */
     fun start(sync: Boolean = true) {
-        if (sync) syncer.start()
-        sharing.start()
+        startAccountWork(sync)
         scope.launch { refreshTopTabs() }
         downloadMissingTabsInBackground()
+    }
+
+    /**
+     * The part of [start] that follows the signed in account: syncing with it (if [sync]) and
+     * watching which playlists it shares. Safe to call more than once.
+     */
+    fun startAccountWork(sync: Boolean = true) {
+        if (sync) syncer.start()
+        sharing.start()
     }
 
     /**
@@ -93,9 +111,9 @@ class PlaylistRepository(
 
             // replace the top tabs playlist with these tabs in a single transaction
             database.replaceTopTabs(topTabs)
-            Log.i(TAG, "Initial top tabs fetched successfully.")
+            AppLog.i(TAG, "Initial top tabs fetched successfully.")
         } catch (ex: TabsBackend.NoInternetException) {
-            Log.i(TAG, "Initial top tabs fetch failed due to no internet connection.", ex)
+            AppLog.i(TAG, "Initial top tabs fetch failed due to no internet connection.", ex)
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Unexpected exception during initial top tabs fetch: ${ex.message}", ex, "playlist.top_tabs")
         }
@@ -146,7 +164,7 @@ class PlaylistRepository(
      */
     fun onNetworkStateChanged(state: NetworkState) {
         val previous = networkState.getAndUpdate { state }
-        Log.d(TAG, "Network state changed from $previous to $state")
+        AppLog.d(TAG, "Network state changed from $previous to $state")
         if (state == NetworkState.Available && previous != NetworkState.Available) {
             retryMissingTabDownloads()
         }
@@ -157,7 +175,7 @@ class PlaylistRepository(
      * to the foreground
      */
     fun retryMissingTabDownloads() {
-        automaticRetries.set(0)
+        automaticRetries.store(0)
         retryFailedDownloads()
     }
 
@@ -169,7 +187,7 @@ class PlaylistRepository(
     /**
      * How many automatic retries there have been since downloads last worked or were retried for a reason
      */
-    private val automaticRetries = AtomicInteger(0)
+    private val automaticRetries = AtomicInt(0)
     private val automaticRetryScheduled = AtomicBoolean(false)
 
     /**
@@ -180,16 +198,16 @@ class PlaylistRepository(
      */
     private fun scheduleAutomaticRetry() {
         if (networkState.value != NetworkState.Available) return
-        val attempt = automaticRetries.get()
+        val attempt = automaticRetries.load()
         if (attempt >= AUTOMATIC_RETRY_DELAYS_MS.size) return
         if (!automaticRetryScheduled.compareAndSet(false, true)) return
 
         scope.launch {
             delay(AUTOMATIC_RETRY_DELAYS_MS[attempt])
-            automaticRetries.incrementAndGet()
-            automaticRetryScheduled.set(false)
+            automaticRetries.incrementAndFetch()
+            automaticRetryScheduled.store(false)
             if (networkState.value == NetworkState.Available && downloads.value.waitingForInternet) {
-                Log.i(TAG, "Retrying the playlist tab downloads that failed for lack of internet (attempt ${attempt + 1})")
+                AppLog.i(TAG, "Retrying the playlist tab downloads that failed for lack of internet (attempt ${attempt + 1})")
                 retryFailedDownloads()
             }
         }
@@ -214,7 +232,7 @@ class PlaylistRepository(
                 }
                 if (idsToFetch.isEmpty()) return@onEach
 
-                Log.d(TAG, "New empty tabs to fetch: ${idsToFetch.size}")
+                AppLog.d(TAG, "New empty tabs to fetch: ${idsToFetch.size}")
                 // firestore allows at most 30 disjunctions, and each tab counts twice for status in [approved, pending]
                 idsToFetch.chunked(15).forEach { batch -> scope.launch { downloadTabs(batch) } }
             }
@@ -229,7 +247,7 @@ class PlaylistRepository(
         var unavailable = emptySet<String>()
         var waitingForInternet: Boolean? = null
         try {
-            Log.i(TAG, "Fetching batch of ${batch.size} empty tabs.")
+            AppLog.i(TAG, "Fetching batch of ${batch.size} empty tabs.")
             val tabs = backend.fetchTabs(batch)
             // one statement per batch, rather than Room's per-tab upsert
             database.upsertTabs(tabs)
@@ -238,11 +256,11 @@ class PlaylistRepository(
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: TabsBackend.NoInternetException) {
-            Log.i(TAG, "Empty tab fetch failed: no internet. Will retry once the internet is back.", ex)
+            AppLog.i(TAG, "Empty tab fetch failed: no internet. Will retry once the internet is back.", ex)
             failed = batch.toSet()
             waitingForInternet = true
         } catch (ex: NotFoundException) {  // includes UnavailableForLegalReasonsException
-            Log.w(TAG, "Empty tabs not found: ${ex.message}")
+            AppLog.w(TAG, "Empty tabs not found: ${ex.message}")
             unavailable = batch.toSet()
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Exception during empty tab fetch: ${ex.message}", ex, "playlist.download_tabs")
@@ -258,7 +276,7 @@ class PlaylistRepository(
             }
             when (waitingForInternet) {
                 true -> scheduleAutomaticRetry()
-                false -> automaticRetries.set(0)
+                false -> automaticRetries.store(0)
                 null -> {}
             }
         }
@@ -284,7 +302,7 @@ class PlaylistRepository(
         try {
             PlaylistEntry.sortLinkedList(unsorted) { it.entry }
         } catch (ex: BrokenLinkedListException) {
-            Log.w(TAG, "Caught broken linked list sorting playlist $playlistId. Relinking it")
+            AppLog.w(TAG, "Caught broken linked list sorting playlist $playlistId. Relinking it")
             // relinking changes the entries, so this emits again, sorted
             scope.launch { dataAccess.getOrderedEntriesInPlaylist(playlistId) }
             val byId = unsorted.associateBy { it.entry.entryId }
@@ -331,7 +349,7 @@ class PlaylistRepository(
      * @return the new playlist
      */
     suspend fun createPlaylist(title: String, description: String): Playlist {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         val playlistId = dataAccess.upsert(Playlist(userCreated = true, title = title, description = description, dateCreated = now, dateModified = now)).toInt()
         return dataAccess.getPlaylist(playlistId)
     }
@@ -512,7 +530,7 @@ class PlaylistRepository(
         val waitingForInternet = awaitDownloads(importedTabIds) { progress ->
             onProgressChange(ADDING_ENTRIES_PROGRESS + progress * (1 - ADDING_ENTRIES_PROGRESS))
         }
-        if (waitingForInternet) Log.i(TAG, "Playlist import completed without internet access.")
+        if (waitingForInternet) AppLog.i(TAG, "Playlist import completed without internet access.")
         return ImportResult(failedPlaylists, waitingForInternet)
     }
 
@@ -531,7 +549,7 @@ class PlaylistRepository(
             val currentFavorites = dataAccess.getAllEntriesInPlaylist(Playlist.FAVORITES_PLAYLIST_ID).map { it.tabId }.toSet()
             Playlist.FAVORITES_PLAYLIST_ID to entries.filter { it.tabId !in currentFavorites }
         } else {
-            val now = System.currentTimeMillis()
+            val now = Clock.System.now().toEpochMilliseconds()
             val newPlaylistId = dataAccess.upsert(
                 Playlist(userCreated = playlist.userCreated, title = playlist.title, dateCreated = now, dateModified = now, description = playlist.description)
             ).toInt()
@@ -579,7 +597,7 @@ class PlaylistRepository(
     /**
      * The sync IDs of the playlists the signed in account shares with a link
      */
-    val sharedSyncIds: Flow<Set<String>> = sharing.published.map { shares -> shares.map { it.syncId }.toSet() }
+    val sharedSyncIds: Flow<Set<String>> = sharing.shared
 
     /**
      * The link a playlist is shared at, or null if it isn't shared
@@ -588,11 +606,12 @@ class PlaylistRepository(
     fun observeShareLink(playlistId: Int): Flow<String?> = dataAccess.observePlaylist(playlistId)
         .map { playlist -> playlist?.syncId }
         .distinctUntilChanged()
-        .flatMapLatest { syncId -> if (syncId == null) flowOf(null) else sharing.shareIdFor(syncId) }
-        .map { shareId -> shareId?.let(SharedPlaylist::link) }
+        .flatMapLatest { syncId ->
+            if (syncId == null) flowOf(null) else sharing.isShared(syncId).map { shared -> if (shared) SharedPlaylist.link(syncId) else null }
+        }
 
     /**
-     * Publish a playlist, or get its link if it's already shared. Needs a signed in Pro account.
+     * Share a playlist, or get its link if it's already shared. Needs a signed in Pro account.
      *
      * @return the link to the shared playlist
      * @throws com.gbros.tabslite.data.sync.ShareException if it couldn't be shared
@@ -619,7 +638,7 @@ class PlaylistRepository(
      * @return the new playlist's ID
      */
     suspend fun saveCopy(shared: SharedPlaylist.Snapshot): Int {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         val playlistId = dataAccess.upsert(
             Playlist(userCreated = true, title = shared.title, dateCreated = now, dateModified = now, description = shared.description)
         ).toInt()

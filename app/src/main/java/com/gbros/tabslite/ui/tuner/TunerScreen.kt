@@ -81,15 +81,13 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.nameRes
 import com.gbros.tabslite.data.chord.ChordNotation
-import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.TunerReading
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.TunerMode
-import com.gbros.tabslite.data.tuner.Tuning
-import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.utilities.hasMicrophonePermission
@@ -124,12 +122,12 @@ enum class MicrophonePermission {
 fun NavGraphBuilder.tunerScreen(
     onNavigateBack: () -> Unit,
     onNavigateToAccount: () -> Unit,
+    onNavigateToTuningPicker: (TunerInstrument) -> Unit,
 ) {
     composable<TunerRoute> {
         val context = LocalContext.current
         val app = context.appContainer
-        val audioInput = remember { AudioInput(context) }
-        val viewModel = viewModel { TunerViewModel(app.settings, app.account, audioInput) }
+        val viewModel = viewModel { TunerViewModel(app.settings, app.account, app.newAudioInput()) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         var permission by rememberSaveable { mutableStateOf(if (context.hasMicrophonePermission()) MicrophonePermission.Granted else MicrophonePermission.NotRequested) }
@@ -161,6 +159,7 @@ fun NavGraphBuilder.tunerScreen(
             permission = permission,
             onNavigateBack = onNavigateBack,
             onNavigateToAccount = onNavigateToAccount,
+            onNavigateToTuningPicker = onNavigateToTuningPicker,
             onRequestPermission = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
             onOpenAppSettings = {
                 context.startActivity(
@@ -171,9 +170,6 @@ fun NavGraphBuilder.tunerScreen(
             onModeChange = viewModel::setMode,
             onStringClick = viewModel::selectString,
             onPlayTone = viewModel::playReferenceTone,
-            onSelectTuning = viewModel::selectTuning,
-            onSaveCustomTuning = viewModel::saveCustomTuning,
-            onDeleteCustomTuning = viewModel::deleteCustomTuning,
             onA4Change = viewModel::setA4,
             onHapticsChange = viewModel::setHapticsEnabled,
         )
@@ -191,21 +187,18 @@ fun TunerScreen(
     permission: MicrophonePermission,
     onNavigateBack: () -> Unit,
     onNavigateToAccount: () -> Unit,
+    onNavigateToTuningPicker: (TunerInstrument) -> Unit,
     onRequestPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onModeChange: (TunerMode) -> Unit,
     onStringClick: (Int) -> Unit,
     onPlayTone: (stringIndex: Int?) -> Unit,
-    onSelectTuning: (Tuning) -> Unit,
-    onSaveCustomTuning: (Tuning) -> Unit,
-    onDeleteCustomTuning: (Tuning) -> Unit,
     onA4Change: (Double) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
 ) {
     val reading = state.reading
     val trail = state.trail
     val tuning = state.tuning
-    val customTunings = state.customTunings
     val mode = state.mode
     val selectedString = state.selectedString
     val tunedStrings = state.tunedStrings
@@ -216,10 +209,7 @@ fun TunerScreen(
     val isPlus = state.isPlus
     val microphoneError = state.microphoneError
 
-    var showPicker by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    var editorInstrument by remember { mutableStateOf<TunerInstrument?>(null) }
-    var editingTuning by remember { mutableStateOf<Tuning?>(null) }
 
     // vibrate when a string reaches pitch
     val haptics = LocalHapticFeedback.current
@@ -234,7 +224,7 @@ fun TunerScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
-                TextButton(onClick = { showPicker = true }) {
+                TextButton(onClick = { onNavigateToTuningPicker(tuning.instrument) }) {
                     Text(
                         text = stringResource(R.string.tuner_tuning_label, stringResource(tuning.instrument.nameRes), tuningName(tuning)),
                         style = MaterialTheme.typography.titleMedium,
@@ -318,47 +308,6 @@ fun TunerScreen(
                 controls(Modifier.fillMaxWidth())
             }
         }
-    }
-
-    if (showPicker) {
-        TuningPickerSheet(
-            selected = tuning,
-            customTunings = customTunings,
-            isPlus = isPlus,
-            useFlats = useFlats,
-            notation = notation,
-            onSelect = {
-                onSelectTuning(it)
-                showPicker = false
-            },
-            onCreateCustom = { editingTuning = null; editorInstrument = it },
-            onEditCustom = { editingTuning = it; editorInstrument = it.instrument },
-            onDeleteCustom = onDeleteCustomTuning,
-            onNavigateToAccount = {
-                showPicker = false
-                onNavigateToAccount()
-            },
-            onDismiss = { showPicker = false }
-        )
-    }
-
-    editorInstrument?.let { instrument ->
-        CustomTuningEditor(
-            existing = editingTuning,
-            initialInstrument = instrument,
-            useFlats = useFlats,
-            notation = notation,
-            onSave = {
-                onSaveCustomTuning(it)
-                editorInstrument = null
-                editingTuning = null
-                showPicker = false
-            },
-            onDismiss = {
-                editorInstrument = null
-                editingTuning = null
-            }
-        )
     }
 
     if (showSettings) {
@@ -518,14 +467,12 @@ private fun TunerScreenForPreview(permission: MicrophonePermission) {
                 permission = permission,
                 onNavigateBack = {},
                 onNavigateToAccount = {},
+                onNavigateToTuningPicker = {},
                 onRequestPermission = {},
                 onOpenAppSettings = {},
                 onModeChange = {},
                 onStringClick = {},
                 onPlayTone = {},
-                onSelectTuning = {},
-                onSaveCustomTuning = {},
-                onDeleteCustomTuning = {},
                 onA4Change = {},
                 onHapticsChange = {},
             )

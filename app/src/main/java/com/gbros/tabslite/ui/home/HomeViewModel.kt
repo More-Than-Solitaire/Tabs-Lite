@@ -1,12 +1,11 @@
 package com.gbros.tabslite.ui.home
 
-import android.content.ContentResolver
-import android.net.Uri
-import android.util.Log
+import com.gbros.tabslite.utilities.Screenshot
+import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.NowPlayingRepository
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
@@ -21,6 +20,9 @@ import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.DocumentFiles
+import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongSelection
@@ -141,7 +143,7 @@ interface StorageStatus {
 class HomeViewModel(
     tabs: TabRepository,
     private val playlists: PlaylistRepository,
-    account: AccountRepository,
+    private val account: AccountRepository,
     private val settings: SettingsRepository,
     nowPlaying: NowPlayingRepository,
     /**
@@ -149,6 +151,11 @@ class HomeViewModel(
      */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val storage: StorageStatus = StorageStatus.Available,
+    private val feedback: FeedbackSender,
+    /**
+     * The backup files the user picks to import from or export to
+     */
+    private val documents: DocumentFiles,
 ) : ViewModel() {
 
     private data class Progress(val importProgress: Float = 0f, val userMessage: UserMessage? = null)
@@ -185,7 +192,7 @@ class HomeViewModel(
         when (status) {
             is ImportStatus.Running -> Progress(importProgress = status.progress.coerceAtLeast(JUST_VISIBLE_PROGRESS))
             is ImportStatus.Finished -> Progress(userMessage = status.result.toUserMessage())
-            ImportStatus.Failed -> Progress(userMessage = UserMessage(R.string.message_playlist_import_export_unexpected_error, isError = true))
+            ImportStatus.Failed -> Progress(userMessage = UserMessage(Message.PlaylistImportExportUnexpectedError, isError = true))
             ImportStatus.Idle -> Progress()
         }
     }
@@ -208,7 +215,7 @@ class HomeViewModel(
      */
     fun onStorageFullTryAgain() {
         if (storage.isFull()) {
-            progress.update { it.copy(userMessage = UserMessage(R.string.message_storage_still_full, isError = true)) }
+            progress.update { it.copy(userMessage = UserMessage(Message.StorageStillFull, isError = true)) }
         } else {
             storage.restartApp()
         }
@@ -271,36 +278,30 @@ class HomeViewModel(
         val state = state.value
         val target = state.selection.targetPlaylist ?: return
         selection.addTo(target, state.favorites.songs + state.popular.songs)
-        progress.update { it.copy(userMessage = UserMessage(R.string.message_songs_added_to_playlist, listOf(target.title))) }
+        progress.update { it.copy(userMessage = UserMessage(Message.SongsAddedToPlaylist, listOf(target.title))) }
     }
 
     /**
-     * Export all the user's playlists (including Favorites) to the specified file
+     * Export all the user's playlists (including Favorites) to the specified file (a document the
+     * platform's file picker returned, see [DocumentFiles])
      */
-    fun exportPlaylists(destinationFile: Uri, contentResolver: ContentResolver) {
+    fun exportPlaylists(destinationFile: String) {
         progress.update { it.copy(importProgress = 0.2f) }
         viewModelScope.launch {
             val message = try {
                 val backup = playlists.exportBackup()
                 progress.update { it.copy(importProgress = 0.8f) }
-                withContext(ioDispatcher) {
-                    val outputStream = contentResolver.openOutputStream(destinationFile)
-                        ?: throw IllegalStateException("Couldn't open $destinationFile for writing")
-                    outputStream.use {
-                        it.write(backup.toByteArray())
-                        it.flush()
-                    }
-                }
+                withContext(ioDispatcher) { documents.write(destinationFile, backup.toByteArray()) }
                 progress.update { it.copy(importProgress = 1f) }
                 delay(700)
                 UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.SUCCESS)
-                UserMessage(R.string.message_playlist_export_success)
+                UserMessage(Message.PlaylistExportSuccess)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Unexpected error during playlist export: ${ex.message}", ex, "playlist.export")
                 UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.ERROR)
-                UserMessage(R.string.message_playlist_import_export_unexpected_error, isError = true)
+                UserMessage(Message.PlaylistImportExportUnexpectedError, isError = true)
             }
             progress.value = Progress(userMessage = message)
         }
@@ -311,16 +312,16 @@ class HomeViewModel(
      * imported tab. The import itself runs in the app's scope (see [PlaylistRepository.startImport]),
      * so it carries on if this screen closes or the screen turns off.
      */
-    fun importPlaylists(sourceFile: Uri, contentResolver: ContentResolver) {
+    fun importPlaylists(sourceFile: String) {
         progress.update { it.copy(importProgress = JUST_VISIBLE_PROGRESS) }
         viewModelScope.launch {
             val message = try {
-                startImportFromFile(sourceFile, contentResolver)
+                startImportFromFile(sourceFile)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Unexpected error during playlist import: ${ex.message}", ex, "playlist.import")
-                UserMessage(R.string.message_playlist_import_export_unexpected_error, isError = true)
+                UserMessage(Message.PlaylistImportExportUnexpectedError, isError = true)
             }
             // from here, the import's progress and outcome come from the repository
             progress.value = Progress(userMessage = message)
@@ -332,24 +333,37 @@ class HomeViewModel(
      *
      * @return The message telling the user why nothing was imported, or null if the import started
      */
-    private suspend fun startImportFromFile(sourceFile: Uri, contentResolver: ContentResolver): UserMessage? {
+    private suspend fun startImportFromFile(sourceFile: String): UserMessage? {
         val fileContent = try {
-            withContext(ioDispatcher) { contentResolver.openInputStream(sourceFile)?.use { it.reader().readText() } }
+            withContext(ioDispatcher) { documents.readText(sourceFile) }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't read the playlist import file: ${ex.message}", ex)
+            AppLog.w(TAG, "Couldn't read the playlist import file: ${ex.message}", ex)
             null
         }
 
         val backup = PlaylistBackup.read(fileContent)
         if (backup !is PlaylistBackup.ReadResult.Success || !backup.hasContent) {
-            Log.w(TAG, "Nothing to import from the playlist import file: $backup")
+            AppLog.w(TAG, "Nothing to import from the playlist import file: $backup")
             return nothingImportedMessage(backup)
         }
 
         playlists.startImport(backup.playlists)
         return null
+    }
+
+    /**
+     * Send the feedback the user wrote in the main menu's Send feedback form, with [screenshot] of
+     * the home screen if they kept it
+     */
+    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
+        if (message.isBlank()) return
+        val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value)
+        viewModelScope.launch {
+            withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
+            progress.update { it.copy(userMessage = UserMessage(Message.FeedbackSent)) }
+        }
     }
 
     /**

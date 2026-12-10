@@ -24,6 +24,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -75,9 +77,12 @@ fun NavGraphBuilder.createTabScreen(
         val viewModel = remember { TabSearchBarViewModel(tabs = app.tabs, nowPlaying = app.nowPlaying, scope = scope) }
         val signedInUid by app.account.signedInUid.collectAsStateWithLifecycle()
 
+        // what the search field shows is kept here, so typing never waits on the ViewModel
+        var searchBarQuery by remember { mutableStateOf(viewModel.query) }
+
         // start the search with the song an imported ChordPro file names
         LaunchedEffect(importUri) {
-            if (importUri == null || viewModel.query.isNotEmpty()) return@LaunchedEffect
+            if (importUri == null || searchBarQuery.isNotEmpty()) return@LaunchedEffect
             val songSearch = try {
                 TabFile.songSearch(readImportedFile(context.applicationContext.contentResolver, importUri))
             } catch (ex: CancellationException) {
@@ -87,14 +92,17 @@ fun NavGraphBuilder.createTabScreen(
                 Log.w(TAG, "Couldn't read the song from an imported file", ex)
                 null
             }
-            if (songSearch != null && viewModel.query.isEmpty()) viewModel.onQueryChange(songSearch)
+            if (songSearch != null && searchBarQuery.isEmpty()) {
+                searchBarQuery = songSearch
+                viewModel.onQueryChange(songSearch)
+            }
         }
 
         CreateTabScreen(
             navigateBack = onNavigateBack,
-            searchBarQuery = viewModel.query,
+            searchBarQuery = searchBarQuery,
             searchBarSuggestions = viewModel.suggestions.collectAsStateWithLifecycle().value,
-            onQueryChange = viewModel::onQueryChange,
+            onQueryChange = { searchBarQuery = it; viewModel.onQueryChange(it) },
             onTurnOnNowPlaying = viewModel::onTurnOnNowPlaying,
             onDismissNowPlayingBanner = viewModel::onDismissNowPlayingBanner,
             onNavigateToSongSelection = { query -> onNavigateToSongSelection(query, importUri) },

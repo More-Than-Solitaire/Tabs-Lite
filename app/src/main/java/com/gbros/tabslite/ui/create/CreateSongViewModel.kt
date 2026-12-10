@@ -1,13 +1,10 @@
 package com.gbros.tabslite.ui.create
 
-import android.content.res.Resources
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import com.gbros.tabslite.utilities.NotFoundException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.servertypes.SongRequestType
@@ -70,11 +67,10 @@ class CreateSongViewModel(initialSongName: String, private val tabs: TabReposito
     private val form = MutableStateFlow(Form())
 
     /**
-     * The song name being typed. Compose state rather than a flow, so the text field always shows
-     * what was just typed.
+     * The song name, as last reported with [songNameUpdated]. The screen keeps what the field shows itself, so
+     * typing never waits on this.
      */
-    var songName: String by mutableStateOf(initialSongName)
-        private set
+    val songName: String get() = songNames.value
 
     private val songNames = MutableStateFlow(initialSongName)
 
@@ -92,7 +88,6 @@ class CreateSongViewModel(initialSongName: String, private val tabs: TabReposito
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateSongUiState())
 
     fun songNameUpdated(name: String) {
-        songName = name
         songNames.value = name
     }
 
@@ -115,10 +110,10 @@ class CreateSongViewModel(initialSongName: String, private val tabs: TabReposito
                 form.value.copy(artistId = artistId, artistFetchState = LoadingState.Success)
             } catch (ex: CancellationException) {
                 throw ex
-            } catch (ex: Resources.NotFoundException) {
-                form.value.copy(artistFetchState = LoadingState.Error(messageStringRef = R.string.message_artist_name_not_found))
+            } catch (ex: NotFoundException) {
+                form.value.copy(artistFetchState = LoadingState.Error(message = Message.ArtistNameNotFound))
             } catch (ex: Exception) {
-                form.value.copy(artistFetchState = LoadingState.Error(messageStringRef = R.string.message_error_fetching_artist_id, errorDetails = ex.message.toString()))
+                form.value.copy(artistFetchState = LoadingState.Error(message = Message.ErrorFetchingArtistId, errorDetails = ex.message.toString()))
             }
             form.value = result
         }
@@ -139,7 +134,7 @@ class CreateSongViewModel(initialSongName: String, private val tabs: TabReposito
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                form.update { it.copy(artistFetchState = LoadingState.Error(messageStringRef = R.string.message_error_creating_artist, errorDetails = ex.message.toString())) }
+                form.update { it.copy(artistFetchState = LoadingState.Error(message = Message.ErrorCreatingArtist, errorDetails = ex.message.toString())) }
             }
         }
     }
@@ -162,7 +157,7 @@ class CreateSongViewModel(initialSongName: String, private val tabs: TabReposito
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                form.update { it.copy(songCreationState = LoadingState.Error(messageStringRef = R.string.message_error_creating_song, errorDetails = ex.message.toString())) }
+                form.update { it.copy(songCreationState = LoadingState.Error(message = Message.ErrorCreatingSong, errorDetails = ex.message.toString())) }
             }
         }
     }

@@ -1,7 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
 import android.annotation.SuppressLint
-import android.content.ContentResolver
 import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -44,7 +43,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.buildAnnotatedString
@@ -66,10 +64,11 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
+import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
-import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
@@ -78,6 +77,8 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabLink
+import com.gbros.tabslite.ui.common.stringRes
+import com.gbros.tabslite.data.tab.TabText
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HideSystemBars
 import com.gbros.tabslite.utilities.KeepScreenOn
@@ -85,6 +86,7 @@ import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.SafeUriHandler
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import io.sentry.Sentry
 import kotlinx.coroutines.isActive
@@ -209,7 +211,6 @@ private fun TabDestination(
         FALLBACK_FONT_SIZE_SP
     }
 
-    val appContext = LocalContext.current.applicationContext
     val viewModel = viewModel {
         TabViewModel(
             tabId = tabId,
@@ -219,7 +220,10 @@ private fun TabDestination(
             playlists = app.playlists,
             account = app.account,
             settings = app.settings,
-            audioInput = AudioInput(appContext),
+            audioInput = app.newAudioInput(),
+            feedback = app.feedback,
+            documents = app.documents,
+            pdfWriter = app.tabPdfWriter,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -285,6 +289,7 @@ private fun TabDestination(
             onRate = viewModel::onRate,
             onSignInToRate = onNavigateToAccount,
             onSaveNote = viewModel::onSaveNote,
+            onSendFeedback = viewModel::sendFeedback,
             onNewVersionClick = onNavigateToNewVersion,
             onSuggestFixClick = onNavigateToSuggestFix,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
@@ -297,6 +302,7 @@ private fun TabDestination(
                 onKeepRepeatsToggled = viewModel::onSimplifyKeepRepeatsToggled,
                 onNavigateToAccount = onNavigateToAccount,
             ),
+            onChordNotationChange = viewModel::onChordNotationChange,
         )
     }
 }
@@ -330,7 +336,7 @@ fun TabScreen(
     onTuningSelected: (tuning: ChordTuning) -> Unit,
     onUseFlatsToggled: (useFlats: Boolean, from: UseFlatsToggleLocation) -> Unit,
     onChordsPinnedToggled: (pinChords: Boolean) -> Unit,
-    onExport: (format: TabFileFormat, exportFile: Uri, contentResolver: ContentResolver) -> Unit,
+    onExport: (format: TabFileFormat, exportFile: String) -> Unit,
     onUserMessageShown: () -> Unit,
     onRate: (stars: Int) -> Unit,
     /**
@@ -341,13 +347,16 @@ fun TabScreen(
     onNewVersionClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSuggestFixClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSaveNote: (text: String) -> Unit = {},
+    onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
+    onChordNotationChange: (ChordNotation) -> Unit = {},
 ) {
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
     var showEditChoice by rememberSaveable { mutableStateOf(false) }
+    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     // a file the user picked to import, while they choose whether it's a fix or a new version
     var importUri by rememberSaveable { mutableStateOf<String?>(null) }
     // handle autoscroll
@@ -488,6 +497,7 @@ fun TabScreen(
                 showUseFlats = hasChords,
                 useFlats = state.chords.useFlats,
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
+                onReportProblemClick = { showFeedbackSheet = true },
             )
 
             Text(  // Tab title
@@ -621,7 +631,7 @@ fun TabScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     if (loadingState is LoadingState.Error) {
-                        ErrorCard(text = String.format(stringResource(loadingState.messageStringRef), loadingState.errorDetails))
+                        ErrorCard(text = String.format(stringResource(loadingState.message.stringRes()), loadingState.errorDetails))
                     } else {
                         CircularProgressIndicator()  // still loading
                     }
@@ -678,6 +688,10 @@ fun TabScreen(
             onNavigateToAccount = onSignInToRate,
             onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
             notation = state.chords.chordNotation,
+            onNotationChange = onChordNotationChange,
+            simplify = state.chords.simplify,
+            // opens on top of the chord sheet, so closing it comes back to the chord
+            onSimplifyClick = { showSimplifySheet = true },
         )
     }
 
@@ -694,6 +708,17 @@ fun TabScreen(
         runningOpacity = state.autoscroll.buttonOpacity,
         revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused),
     )
+
+    if (showFeedbackSheet) {
+        FeedbackSheet(
+            title = stringResource(R.string.feedback_title_tab),
+            onSend = { message, email, screenshot ->
+                showFeedbackSheet = false
+                onSendFeedback(message, email, screenshot)
+            },
+            onDismiss = { showFeedbackSheet = false }
+        )
+    }
 
     // one-time messages to the user (e.g. PDF export result); drawn last so it's on top of the content
     UserMessageSnackbarHost(
@@ -791,7 +816,7 @@ private fun TabViewPreview() {
             state = TabUiState(
                 loadingState = LoadingState.Success,
                 tab = tabForTest,
-                content = listOf(TabContentBlock(AnnotatedString(tabForTest.content), tab = true)),
+                content = listOf(TabContentBlock(TabText(tabForTest.content), tab = true)),
                 isFavorite = true,
                 myRating = 4,
                 canRate = true,
@@ -822,7 +847,7 @@ private fun TabViewPreview() {
             onTuningSelected = { },
             onUseFlatsToggled = { _, _ -> },
             onArtistClicked = { },
-            onExport = { _, _, _ -> },
+            onExport = { _, _ -> },
             onUserMessageShown = { },
             onRate = { },
             onSignInToRate = { },

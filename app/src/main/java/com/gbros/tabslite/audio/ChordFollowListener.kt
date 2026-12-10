@@ -1,12 +1,13 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
 package com.gbros.tabslite.audio
 
-import android.Manifest
-import androidx.annotation.RequiresPermission
 import com.gbros.tabslite.data.chord.ChordSequence
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flow
-import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
  * Listens to the microphone and follows the player through [sequence]. Audio is analyzed in
@@ -26,7 +27,7 @@ class ChordFollowListener(
     /**
      * Move the follower to [eventIndex], e.g. because the player scrolled the tab by hand
      */
-    fun seek(eventIndex: Int) = pendingSeek.set(eventIndex)
+    fun seek(eventIndex: Int) = pendingSeek.store(eventIndex)
 
     /**
      * Where the player is, updated each time the position or status changes. Listening starts when
@@ -34,7 +35,6 @@ class ChordFollowListener(
      *
      * @throws IllegalStateException (from the flow) if the microphone can't be opened
      */
-    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     fun states(): Flow<ChordFollowState> = flow {
         val extractor = ChromaExtractor(audioInput.sampleRate)
         val follower = ChordFollower(sequence, capo, startIndex)
@@ -42,7 +42,7 @@ class ChordFollowListener(
         // time is counted in samples heard, so pauses in delivery don't look like the player stopping
         var samplesHeard = 0L
         audioInput.windows(extractor.windowSize, HOP_SIZE).collect { window ->
-            pendingSeek.getAndSet(null)?.let { follower.seek(it) }
+            pendingSeek.exchange(null)?.let { follower.seek(it) }
             samplesHeard += HOP_SIZE
             emit(follower.process(extractor.process(window), samplesHeard * 1000 / audioInput.sampleRate))
         }

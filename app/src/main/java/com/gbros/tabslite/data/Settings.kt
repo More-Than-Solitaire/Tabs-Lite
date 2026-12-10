@@ -1,6 +1,6 @@
 package com.gbros.tabslite.data
 
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
@@ -168,7 +168,7 @@ data class Settings(
                     instrument to notes
                 }.toMap()
             } catch (ex: Exception) {
-                Log.w("tabslite.Settings", "Couldn't read chord tunings: ${ex.message}", ex)
+                AppLog.w("tabslite.Settings", "Couldn't read chord tunings: ${ex.message}", ex)
                 emptyMap()
             }
         }
@@ -189,7 +189,7 @@ data class Settings(
             return try {
                 Json.decodeFromString<List<StoredCustomTuning>>(json).mapNotNull { it.toTuning() }
             } catch (ex: Exception) {
-                Log.w("tabslite.Settings", "Couldn't read custom tunings: ${ex.message}", ex)
+                AppLog.w("tabslite.Settings", "Couldn't read custom tunings: ${ex.message}", ex)
                 emptyList()
             }
         }
@@ -199,7 +199,7 @@ data class Settings(
             return try {
                 Json.decodeFromString<ChordCustomization>(json)
             } catch (ex: Exception) {
-                Log.w("tabslite.Settings", "Couldn't read chord customization: ${ex.message}", ex)
+                AppLog.w("tabslite.Settings", "Couldn't read chord customization: ${ex.message}", ex)
                 ChordCustomization()
             }
         }

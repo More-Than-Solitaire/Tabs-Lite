@@ -31,6 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -150,9 +154,14 @@ fun TabDetailSheet(
     capo: Int,
     versionDescription: String,
     summary: String,
+    /** Goes up when the ViewModel fills in [versionDescription] or [summary] itself; see [CreateTabUiState.detailsRevision] */
+    detailsRevision: Int,
     actions: CreateTabActions,
     onDismiss: () -> Unit,
 ) {
+    // what the text fields show is kept here, so typing shows at once
+    var descriptionText by remember(detailsRevision) { mutableStateOf(versionDescription) }
+    var summaryText by remember(detailsRevision) { mutableStateOf(summary) }
     // text fields open the sheet fully, so the keyboard doesn't cover them
     val textDetail = detail == TabDetail.Description || detail == TabDetail.Summary
     ModalBottomSheet(
@@ -190,8 +199,8 @@ fun TabDetailSheet(
                 TabDetail.Description -> {
                     SheetTitle(stringResource(id = R.string.label_create_tab_version_description), stringResource(id = R.string.hint_create_tab_version_description))
                     OutlinedTextField(
-                        value = versionDescription,
-                        onValueChange = actions::versionDescriptionUpdated,
+                        value = descriptionText,
+                        onValueChange = { descriptionText = it; actions.versionDescriptionUpdated(it) },
                         minLines = 3,
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth()
@@ -203,8 +212,8 @@ fun TabDetailSheet(
                 TabDetail.Summary -> {
                     SheetTitle(stringResource(id = R.string.label_edit_summary), stringResource(id = R.string.hint_edit_summary))
                     OutlinedTextField(
-                        value = summary,
-                        onValueChange = actions::summaryUpdated,
+                        value = summaryText,
+                        onValueChange = { summaryText = it; actions.summaryUpdated(it) },
                         minLines = 2,
                         maxLines = 6,
                         modifier = Modifier.fillMaxWidth()
