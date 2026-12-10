@@ -70,7 +70,9 @@ export async function getSavedTabs(ids: string[], now = Date.now()): Promise<Map
       request.onsuccess = () => {
         const saved = request.result;
         if (!saved) return;
-        found.set(id, saved);
+        // fields added since older versions saved it
+        const defaults: Pick<Tab, 'status' | 'readers' | 'sharedVia' | 'contributorUid'> = { status: '', readers: [], sharedVia: [], contributorUid: '' };
+        found.set(id, { ...saved, tab: Object.assign(defaults, saved.tab) });
         store.put({ ...saved, usedAt: now });
       };
     }
@@ -105,6 +107,19 @@ export async function deleteSavedTabs(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   await transaction(TABS, 'readwrite', (store) => {
     for (const id of ids) store.delete(id);
+  });
+}
+
+/** Deletes every saved tab with one of these statuses, e.g. private tabs when the account signs out. */
+export async function deleteSavedPrivateTabs(statuses: string[]): Promise<void> {
+  await transaction(TABS, 'readwrite', (store) => {
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      if (statuses.includes((cursor.value as SavedTab).tab?.status)) cursor.delete();
+      cursor.continue();
+    };
   });
 }
 

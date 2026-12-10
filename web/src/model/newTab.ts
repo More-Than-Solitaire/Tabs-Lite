@@ -118,11 +118,13 @@ export function validateNewTab(fields: NewTabFields, song: Pick<SongInfo, 'songN
 }
 
 /**
- * The `tabs/{id}` document for a new tab, submitted by the signed-in user `uid`. Song fields are
+ * The `tabs/{id}` document for a new tab, created by the signed-in user `uid`. Song fields are
  * copied from the song, as the rules require. Contributor names aren't shown, so only the uid is kept.
+ * A private tab (`isPrivate`) is readable only by the uids in `readers`, which starts as just its
+ * author; any other new tab is submitted for review (`pending`).
  */
-export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields, now: number, uid: string) {
-  return {
+export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields, now: number, uid: string, isPrivate = false) {
+  const tab = {
     id,
     song_id: song.songId,
     song_name: song.songName,
@@ -134,7 +136,7 @@ export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields,
     votes: 0,
     rating: 0,
     date: Math.trunc(now),
-    status: 'pending',
+    status: isPrivate ? 'private' : 'pending',
     tab_access_type: 'public',
     tonality_name: '',
     version_description: fields.versionDescription,
@@ -150,6 +152,34 @@ export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields,
     contributor: { user_id: uid, username: '' },
     content: fields.content,
   };
+  return isPrivate ? { ...tab, readers: [uid] } : tab;
+}
+
+/**
+ * The fields an author changes when editing their own private or pending tab in place, without
+ * `updated_at` (the server's time). Everything else, including the song fields, stays as it is.
+ */
+export function ownTabUpdate(fields: NewTabFields) {
+  return {
+    content: fields.content,
+    version_description: fields.versionDescription,
+    difficulty: fields.difficulty,
+    tuning: fields.tuning,
+    capo: fields.capo,
+  };
+}
+
+/** Why an edit to the author's own tab can't be saved yet, or null if it can. */
+export function validateOwnTabEdit(fields: NewTabFields, original: NewTabFields): string | null {
+  const problem = validateNewTab(fields, { songName: '-', artistName: '-' });
+  if (problem) return problem;
+  const unchanged =
+    fields.content === original.content &&
+    fields.versionDescription === original.versionDescription &&
+    fields.difficulty === original.difficulty &&
+    fields.tuning === original.tuning &&
+    fields.capo === original.capo;
+  return unchanged ? 'Nothing has changed.' : null;
 }
 
 /** The `songs/{id}` document for a new song, submitted by the signed-in user `uid`. */

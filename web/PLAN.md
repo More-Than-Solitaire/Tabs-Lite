@@ -24,6 +24,52 @@ nav item, browse, artist and song version pages, and the artist and Other versio
 It isn't advertised anywhere; `ProOnly` in `main.tsx` shows everyone else the home page on those paths,
 so signed-out and free visitors see the site exactly as above.
 
+## Private tabs and sharing with people (2026-12-10)
+
+The web side of private tabs and invite-only sharing, built to the same Firestore contract as the
+app and the backend rules (see the backend README's data model):
+
+- **Private tabs.** `tabs/{id}` with `status: 'private'`, readable by the uids in `readers` (always
+  including the author). Creating any tab needs sign-in; the create page has "Keep private" (on by
+  default), and new tabs go into Favorites either way, since the web has no list of your own tabs.
+  Authors edit their own private or pending tab in place (`/create/tab?song=…&edit=<id>`, which
+  sets `updated_at`), submit a private tab for review and take a pending one back ("Under review
+  (cancel)"). Approved tabs only change through suggested fixes, as before. Private tabs can't be
+  rated or get suggested fixes.
+- **Fetching.** Signed in, `data/tabs.ts` asks for `id in chunk AND (status in [approved, pending] OR
+  (status == private AND readers array-contains me))` in chunks of 10 (30 disjunctions). Signed out
+  it's the old query in chunks of 15. If Firestore turns the combined query down (rules not live, or
+  a missing index), the page falls back for the rest of the visit to the public query plus a
+  separate private one. Saved copies of private (and taken-down) tabs are deleted on sign-out or
+  when another account signs in (`startPrivateTabCleanup`), and when the server stops returning
+  one (access removed). A saved private tab is checked with the server each time it's opened online.
+- **Invites** (`model/sharing.ts`, mirrored by the app's `SharingRules`): a 32-byte secret,
+  base64url, in `https://tabslite.com/{tab|playlist}/<id>?invite=<secret>`, and the ID of an
+  `invites/{secret}` document under the tab or playlist, `{by, expiresAt}`, valid for 7 days
+  (`INVITE_LIFETIME_MS`, the rules' `maxInviteLifetime()`). Creating an invite needs Pro. Anyone a
+  tab is shared with can invite more people to it; only a playlist's owner can invite people to the
+  playlist.
+- **Joining** reads the invite (to say it has expired, and for `by`), then one batch per document:
+  create `access/{me}` (`{uid, name, joinedAt, invite, invitedBy}` or, for a tab in a member
+  playlist, `{uid, name, joinedAt, playlist}`) and add me to `readers` or `members`. The pages ask
+  signed-out visitors to sign in (`returnAfterSignIn` brings them back), then for the name the owner
+  sees (default: the Google display name). The joiner can't read the tab or playlist before joining,
+  so the prompt doesn't show its title.
+- **Playlists shared with people** (`members`, never with `visibility: link`): the owner's own
+  private tabs in them get the playlist in `shared_via`, when it gets an invite and after each sync
+  (`updateShares`) for playlists with members or an invite made in this browser in the last 7 days,
+  so tabs added later are shared too. (Listing every playlist's invites on each sync would cost a
+  read per playlist per minute.) A member's page joins the playlist's private
+  tabs it can't read yet (once per visit) and shows the rest locked. Private tabs can't go in a
+  playlist shared with a link, and a playlist with private tabs or members can't be shared with one.
+- **Managing access.** The share dialogs list people by the names in `access` docs, with Remove.
+  Removing a playlist member also removes them from the owner's tabs they joined through it.
+  People a tab is shared with can remove their own access. Playlists shared with people show the
+  members icon with a count; private tabs show a Private badge and the count.
+- **Not yet:** a "Shared with me" list, saving your own copy of a member playlist, editing by members.
+- **Release order:** the combined query is denied by the rules live before this feature, so this
+  merges only after the backend rules are deployed (the fallback keeps public tabs working if not).
+
 ## What a static page can and can't reach (checked 2026-12-05)
 
 | Data source | From a browser? | Notes |
