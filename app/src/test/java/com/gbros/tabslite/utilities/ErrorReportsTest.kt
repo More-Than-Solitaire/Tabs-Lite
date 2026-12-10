@@ -1,5 +1,6 @@
 package com.gbros.tabslite.utilities
 
+import com.gbros.tabslite.platform.SentryErrorReporter
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import com.gbros.tabslite.utilities.TabsBackend.SearchException
 import com.google.firebase.FirebaseNetworkException
@@ -8,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -18,6 +20,12 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 class ErrorReportsTest {
+    // Firebase's offline errors are known to the app's reporter, not to the shared code
+    @Before
+    fun useTheAppsReporter() {
+        ErrorReports.reporter = SentryErrorReporter
+    }
+
     @Test
     fun offlineAndCancelledAreExpected() {
         assertTrue(ErrorReports.isExpected(NoInternetException()))

@@ -1,0 +1,152 @@
+package com.gbros.tabslite.data
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.sync.PlaylistSync
+import com.gbros.tabslite.data.chord.Instrument
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Upgrading a saved database from an old version to the current one with [AppDatabase.MIGRATIONS],
+ * the way the app opens it on Android (Room without a driver, on the framework's SQLite). Room
+ * checks the migrated schema against the current entities when it opens the database, so these
+ * also catch a migration that leaves a table different from a fresh install's.
+ */
+@RunWith(RobolectricTestRunner::class)
+class MigrationTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val file = context.getDatabasePath("migration-test.db")
+    private var database: AppDatabase? = null
+
+    @After
+    fun close() {
+        database?.close()
+        context.deleteDatabase(file.name)
+    }
+
+    private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, file.name)
+        .addMigrations(*AppDatabase.MIGRATIONS)
+        .allowMainThreadQueries()
+        .build()
+        .also { database = it }
+
+    /**
+     * A database file at [version], made by [create]
+     */
+    private fun saved(version: Int, create: SQLiteDatabase.() -> Unit) {
+        file.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            db.create()
+            db.version = version
+        }
+    }
+
+    @Test
+    fun theFirstVersionUpgradesWithItsFavorites() = runBlocking {
+        // version 1: tabs with numeric IDs and a favorite flag, and the tables the app no longer has
+        saved(1) {
+            execSQL(
+                "CREATE TABLE tabs (id INTEGER PRIMARY KEY NOT NULL, song_id INTEGER NOT NULL, song_name TEXT NOT NULL, " +
+                    "artist_name TEXT NOT NULL, type TEXT NOT NULL, part TEXT NOT NULL, version INTEGER NOT NULL, " +
+                    "votes INTEGER NOT NULL, rating REAL NOT NULL, date INTEGER NOT NULL, status TEXT NOT NULL, " +
+                    "preset_id INTEGER NOT NULL, tab_access_type TEXT NOT NULL, tp_version INTEGER NOT NULL, " +
+                    "tonality_name TEXT NOT NULL, version_description TEXT NOT NULL, verified INTEGER NOT NULL, " +
+                    "recording_is_acoustic INTEGER NOT NULL, recording_tonality_name TEXT NOT NULL, " +
+                    "recording_performance TEXT NOT NULL, recording_artists TEXT NOT NULL, num_versions INTEGER NOT NULL, " +
+                    "recommended TEXT NOT NULL, user_rating INTEGER NOT NULL, difficulty TEXT NOT NULL, tuning TEXT NOT NULL, " +
+                    "capo INTEGER NOT NULL, url_web TEXT NOT NULL, strumming TEXT NOT NULL, videos_count INTEGER NOT NULL, " +
+                    "pro_brother INTEGER NOT NULL, contributor_user_id INTEGER NOT NULL, contributor_user_name TEXT NOT NULL, " +
+                    "content TEXT NOT NULL, favorite INTEGER NOT NULL DEFAULT 0)"
+            )
+            execSQL("CREATE TABLE chord_variation (id TEXT NOT NULL, chord_markers TEXT NOT NULL, PRIMARY KEY(id))")
+            execSQL("CREATE TABLE plants (id TEXT NOT NULL, PRIMARY KEY(id))")
+            execSQL("CREATE TABLE garden_plantings (id INTEGER NOT NULL, PRIMARY KEY(id))")
+            for ((id, favorite) in listOf(123 to 1, 456 to 0)) {
+                execSQL(
+                    "INSERT INTO tabs VALUES ($id, 9, 'Song $id', 'Artist', 'Chords', '', 1, 10, 4.5, 0, 'approved', 0, " +
+                        "'public', 0, 'Am', '', 1, 0, '', '', '', 2, '[]', 0, 'novice', 'E A D G B E', 2, '', '', 0, 0, 7, 'someone', " +
+                        "'[ch]Am[/ch] old content', $favorite)"
+                )
+            }
+        }
+
+        val dataAccess = open().dataAccess()
+
+        val tab = dataAccess.getTabInstance("7567-123")
+        assertEquals("Song 123", tab.songName)
+        assertEquals("7567-9", tab.songId)
+        assertEquals(2, tab.capo)
+        // content is downloaded again, in the current format
+        assertEquals("", tab.content)
+        assertEquals(
+            listOf("7567-123"),
+            dataAccess.getOrderedEntriesInPlaylist(Playlist.FAVORITES_PLAYLIST_ID).map { it.tabId },
+        )
+    }
+
+    @Test
+    fun playlistsFromBeforeSyncGetSyncIds() = runBlocking {
+        // version 17: playlists, per-tab settings and chord shapes, before playlist sync
+        saved(17) {
+            execSQL(
+                "CREATE TABLE tabs (id TEXT PRIMARY KEY NOT NULL, song_id TEXT NOT NULL DEFAULT '', song_name TEXT NOT NULL DEFAULT '', " +
+                    "song_genre TEXT NOT NULL DEFAULT '', artist_name TEXT NOT NULL DEFAULT '', artist_id TEXT NOT NULL DEFAULT '', " +
+                    "type TEXT NOT NULL DEFAULT '', part TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 0, " +
+                    "votes INTEGER NOT NULL DEFAULT 0, rating REAL NOT NULL DEFAULT 0.0, date INTEGER NOT NULL DEFAULT 0, " +
+                    "status TEXT NOT NULL DEFAULT '', tab_access_type TEXT NOT NULL DEFAULT 'public', tonality_name TEXT NOT NULL DEFAULT '', " +
+                    "version_description TEXT NOT NULL DEFAULT '', verified INTEGER NOT NULL DEFAULT 0, versions_count INTEGER NOT NULL DEFAULT 1, " +
+                    "recommended TEXT NOT NULL DEFAULT '', difficulty TEXT NOT NULL DEFAULT 'novice', tuning TEXT NOT NULL DEFAULT 'E A D G B E', " +
+                    "capo INTEGER NOT NULL DEFAULT 0, contributor_user_id TEXT NOT NULL DEFAULT '', " +
+                    "contributor_user_name TEXT NOT NULL DEFAULT 'Unregistered', content TEXT NOT NULL DEFAULT '', is_tab_ml INTEGER NOT NULL DEFAULT 0)"
+            )
+            execSQL(
+                "CREATE TABLE chord_variation (id TEXT NOT NULL, chord_id TEXT NOT NULL, note_chord_markers TEXT NOT NULL, " +
+                    "open_chord_markers TEXT NOT NULL, muted_chord_markers TEXT NOT NULL, bar_chord_markers TEXT NOT NULL, " +
+                    "instrument TEXT NOT NULL DEFAULT 'Guitar', PRIMARY KEY(id))"
+            )
+            execSQL(
+                "CREATE TABLE playlist (id INTEGER NOT NULL, user_created INTEGER NOT NULL, title TEXT NOT NULL, " +
+                    "date_created INTEGER NOT NULL, date_modified INTEGER NOT NULL, description TEXT NOT NULL, PRIMARY KEY(id))"
+            )
+            execSQL(
+                "CREATE TABLE playlist_entry (entry_id INTEGER NOT NULL, playlist_id INTEGER NOT NULL, tab_id TEXT NOT NULL, " +
+                    "next_entry_id INTEGER, prev_entry_id INTEGER, date_added INTEGER NOT NULL, transpose INTEGER NOT NULL, PRIMARY KEY(entry_id))"
+            )
+            execSQL("CREATE TABLE preferences (name TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+            execSQL("CREATE TABLE search_suggestions (query TEXT PRIMARY KEY NOT NULL, suggested_searches TEXT NOT NULL)")
+            execSQL("CREATE TABLE tab_settings (tab_id TEXT PRIMARY KEY NOT NULL, font_size_sp REAL, autoscroll_slider_position REAL)")
+
+            execSQL("INSERT INTO tabs (id, song_name, recommended, content) VALUES ('7567-1', 'Song', '[]', '[tab]Am[/tab]')")
+            execSQL("INSERT INTO playlist VALUES (-1, 0, 'Favorites', 1, 1, '')")
+            execSQL("INSERT INTO playlist VALUES (3, 1, 'Sunday set', 1, 2, 'for church')")
+            execSQL("INSERT INTO playlist_entry VALUES (1, 3, '7567-1', NULL, NULL, 5, 2)")
+            execSQL("INSERT INTO preferences VALUES ('useFlats', 'true')")
+            execSQL("INSERT INTO tab_settings VALUES ('7567-1', 22.5, 0.4)")
+            execSQL("INSERT INTO chord_variation VALUES ('Am-1', 'Am', '[]', '[]', '[]', '[]', 'Guitar')")
+            execSQL("INSERT INTO chord_variation VALUES ('Am-2', 'Am', '[]', '[]', '[]', '[]', 'Banjo')")
+        }
+
+        val dataAccess = open().dataAccess()
+
+        val playlist = dataAccess.getPlaylist(3)
+        assertEquals("Sunday set", playlist.title)
+        assertEquals(32, playlist.syncId.length)
+        assertEquals(PlaylistSync.FAVORITES_SYNC_ID, dataAccess.getPlaylist(Playlist.FAVORITES_PLAYLIST_ID).syncId)
+        assertEquals(listOf("7567-1" to 2), dataAccess.getOrderedEntriesInPlaylist(3).map { it.tabId to it.transpose })
+        // the tab keeps its downloaded content and settings
+        assertEquals("[tab]Am[/tab]", dataAccess.getTabInstance("7567-1").content)
+        assertEquals(22.5f, dataAccess.getTabSettings("7567-1")!!.fontSizeSp)
+        // only guitar and ukulele shapes were stored before shapes were kept per tuning, and they were
+        // all in standard tuning
+        assertEquals(listOf("Am-1"), dataAccess.getChordVariations("Am", Instrument.Guitar, "E A D G B E").map { it.varId })
+        assertEquals("true", dataAccess.getPreferenceValue("useFlats"))
+    }
+}

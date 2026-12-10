@@ -1,19 +1,12 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.ksp)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.google.services)
 
     alias(libs.plugins.sentry)
-}
-
-ksp {
-    // Room writes each database version's schema here (committed), to review schema changes and
-    // to write migration tests against
-    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 kotlin {
@@ -88,6 +81,9 @@ android {
         abortOnError = true
         // Translations arrive asynchronously from Crowdin, so new English strings would always fail this.
         disable += "MissingTranslation"
+        // Also check :shared, which has no lint task of its own (a multiplatform library's Android
+        // code is linted by the app that uses it)
+        checkDependencies = true
     }
 
     dependenciesInfo {
@@ -103,6 +99,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.material3)
@@ -117,18 +114,13 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.compose.extended.gestures)
     implementation(libs.google.android.material)
-    implementation(libs.room.ktx)
     implementation(libs.androidx.compose.ui.text)
-    ksp(libs.room.compiler)
     implementation(libs.org.jetbrains.kotlin.stdlib.jdk8)
     implementation(libs.org.jetbrains.kotlinx.coroutines.android)
     implementation(libs.org.jetbrains.kotlinx.coroutines.core)
     implementation(libs.org.jetbrains.kotlinx.serialization.json)
     implementation(libs.org.jetbrains.kotlinx.datetime)
-    implementation(libs.org.kotlincrypto.hash.md)
-    implementation(libs.org.kotlincrypto.hash.sha2)
     implementation(libs.ktor.client.core)
-    implementation(libs.ktor.client.okhttp)
     implementation(libs.compose.reorderable)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.firestore)
