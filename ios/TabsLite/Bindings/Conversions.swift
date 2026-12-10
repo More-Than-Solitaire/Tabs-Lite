@@ -89,7 +89,7 @@ func typeCountsFrom(_ counts: [Shared.TabType: KotlinInt]) -> [SharedStubs.TabTy
 extension SharedStubs.TabContentBlock {
     init(_ block: Shared.TabContentBlock) {
         let chords = block.content.chords.map { span in
-            SharedStubs.TabSpan(start: Int(span.start), end: Int(span.end), kind: .chord(name: span.chord, inline: span.inline_))
+            SharedStubs.TabSpan(start: Int(span.start), end: Int(span.end), kind: .chord(name: span.chord, inline: span.inline))
         }
         let links = block.content.links.map { span in
             SharedStubs.TabSpan(start: Int(span.start), end: Int(span.end), kind: .link(url: span.url))

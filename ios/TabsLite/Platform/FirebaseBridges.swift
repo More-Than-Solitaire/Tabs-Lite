@@ -57,7 +57,7 @@ enum FirebaseValues {
         case let bool as KotlinBoolean: return bool.boolValue
         case let double as KotlinDouble: return double.doubleValue
         case let float as KotlinFloat: return Double(float.floatValue)
-        case let number as KotlinNumber: return number.int64Value
+        case let number as NSNumber: return number.int64Value
         case let text as String: return text
         case let list as [Any]: return list.map { toFirestore($0) }
         case let map as [String: Any]: return toFirestoreMap(map)

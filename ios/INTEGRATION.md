@@ -5,11 +5,24 @@ The SwiftUI screens depend only on the protocols and UI state structs in `ios/Sh
 database live in a `:shared` Kotlin Multiplatform module, the fakes are replaced by one small adapter per
 ViewModel, and the screens don't change.
 
-**Status.** `:shared` exists and builds for `iosArm64` and `iosSimulatorArm64` (see `ARCHITECTURE_PLAN.md`,
-"Shared module"), with SKIE and the `Shared` XCFramework as described below. `.github/workflows/shared-ios.yml`
-runs its common tests on the iOS simulator and builds the framework. The SwiftUI app still uses `SharedStubs`;
-binding it (the adapters below) and writing the Swift implementations of the platform interfaces (section 4)
-are the next step. Where this plan and the built module differ:
+**Status.** The app runs on `:shared`: `SharedApp` (ios/TabsLite/Bindings/SharedViewModelFactory.swift) calls
+`createIosAppContainer` at launch, and `SharedViewModelFactory` wraps the Kotlin ViewModels (built by
+`IosViewModels` in `shared/src/iosMain`, which fills in the Kotlin default arguments) in the adapters in
+`ios/TabsLite/Bindings`. The fakes in `SharedStubs` stay for SwiftUI previews, unit tests and the UI tests
+(`-fakes` on the command line, see `ViewModelSource`); screens not bound yet get their fake from
+`SharedViewModelFactory`, one line each.
+
+| Screens | ViewModels |
+| --- | --- |
+| Home (Favorites, Popular, Playlists, settings), Search, Song versions, Tab, Playlist | Kotlin |
+| Shared playlist, Account, Create song/tab, Tuner, Tuning picker, Advanced settings | fakes, until they're bound |
+
+| Platform interface | iOS implementation |
+| --- | --- |
+| `TabsBackend` | `BridgedTabsBackend` (Kotlin, `commonMain/.../data/firebase`) over `FirestoreBridge` and `FunctionsBridge` (Swift, `Platform/FirebaseBridges.swift`); search, suggestions and Popular from `UltimateGuitarApi` |
+| the others | the stand-ins in `shared/src/iosMain/.../IosStandIns.kt`: signed out, no Pro, no microphone, files or PDF |
+
+Where this plan and the built module differ:
 
 - No `iosX64`: the multiplatform `androidx.lifecycle` the ViewModels use doesn't publish it, so Intel Macs
   can't run the simulator build.
@@ -253,7 +266,53 @@ The Windows machine can't run Xcode or build Kotlin/Native iOS targets. `.github
 the string catalog is up to date, runs `xcodegen generate`, `xcodebuild build-for-testing`,
 `xcodebuild test-without-building` on an iPhone simulator, and then `ios/scripts/screenshots.sh`, which opens
 each main screen with `-tab`/`-route tabslite://...` launch arguments and saves light and dark screenshots as the
-`ios-screenshots` artifact. With `:shared`, the job also needs a JDK and Gradle to build the framework first.
+`ios-screenshots` artifact (first the bound screens on the real backends, then every screen on the fakes), and runs the UI tests
+(`TabsLiteUITests`, on the fakes). The app target builds the `Shared` framework itself in a pre-build script
+(`./gradlew :shared:embedAndSignAppleFrameworkForXcode`), so a Mac needs JDK 21 and the job sets one up.
 
 On a Mac: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds
 don't need signing; device builds need a team with the Associated Domains and Sign in with Apple capabilities.
+
+## 7. Firebase from Kotlin: the bridges
+
+The Firestore and Functions code is Kotlin, in `shared/src/commonMain/kotlin/com/gbros/tabslite/data/firebase`,
+written against two small callback interfaces, `FirestoreBridge` and `FunctionsBridge` (`FirebaseBridge.kt`),
+which Swift implements over the Firebase iOS SDK (Swift Package Manager, `project.yml`). So the queries and writes
+are built in Kotlin, the same ones the Android app's `BackendConnection` sends (keep the two in step), and they're
+unit tested on the JVM with a fake bridge (`commonTest/.../data/firebase`). Values cross as plain Kotlin values
+(Longs, Doubles, Booleans, strings, lists and maps; Firestore timestamps as epoch milliseconds), and
+`FirestoreFieldValue` stands for server timestamps, array unions and deletes.
+
+GitLive's `firebase-kotlin-sdk` was the alternative. It wasn't used because its iOS artifacts are cinterop bindings
+to the Firebase iOS SDK, so every Kotlin/Native binary that links `:shared` (the test executables of
+`:shared:iosSimulatorArm64Test` too) would have to link the Firebase frameworks, which Gradle can't provide, and its
+releases lag the Kotlin version this project uses (2.4). The Android app keeps the Firebase Android SDK as it is;
+the bridge code is only used by iOS.
+
+Swift can't implement Kotlin `suspend` functions or return `Flow`s, which is why the bridges are callbacks and the
+Kotlin classes over them (`BridgedTabsBackend`, ...) turn them into the suspend and Flow interfaces.
+
+**Firebase configuration.** `FirebaseSetup` uses `GoogleService-Info.plist` when the app has one (release builds,
+ios/RELEASING.md). Without it (CI, and builds before the iOS app is registered) it uses the `TABSLITE_FIREBASE_*`
+build settings in `project.yml`: the production project with the public web API key and a placeholder iOS app ID,
+which is enough to read what Firestore's rules let anyone read (tabs, songs, chords), so the CI screenshots show
+real data. `TABSLITE_FIREBASE_EMULATOR_HOST` points the app at the local emulators instead.
+
+### Firestore calls the iOS app makes
+
+The same as the Android app's, so the backend's rules compatibility test (`CLIENT_OPERATIONS` in tabslite-backend)
+should already decide them the same way; add them there as iOS operations:
+
+- `tabs`: `status in [approved, pending]` and `id in [...]` (signed out, from the server); signed in, `id in [...]`
+  and (`status in [approved, pending]` or (`status == private` and `readers array-contains uid`)), falling back to
+  the public query and then `status == private`, `readers array-contains uid`, `id in [...]`; the user's taken-down
+  tabs, `status == takedown`, `contributor.user_id == uid`, `id in [...]`
+- `tabs`: `status == approved`, `song_id == X`, limit 150; `status in [approved(, pending)]`, `song_name == X`, limit 20
+- `chordVariations/{instrument}/{tuning}`: `chord in [...]` (at most 30)
+- `songs`: `song_name`, `artist_name`, `artist_id` and `song_genre` equal, limit 1; get and create `songs/{id}`
+- `artists`: `artist_name == X`, limit 1; create `artists/{id}`
+- `tabs/{id}`: create (pending or private); update the user's own tab's `content`, `version_description`,
+  `difficulty`, `tuning`, `capo` and `updated_at`; update its `status` (and `readers`, array union)
+- `ratings/{uid}/tabs/{tabId}`: get; the `rateTab` callable
+- `notes/{uid}/tabs/{tabId}`: get, set, delete
+- `tabs/{tabId}/edits/{uid}`: get, set
