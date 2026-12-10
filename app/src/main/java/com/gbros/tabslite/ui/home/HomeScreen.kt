@@ -126,14 +126,16 @@ fun NavGraphBuilder.homeScreen(
             viewModel.state.drop(1).first()
             Sentry.reportFullyDisplayed()
         }
+        // what the search field shows is kept here, so typing never waits on the ViewModel
+        var searchBarQuery by remember { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
         HomeScreen(
             state = state,
             onFavoriteSongListSortByChange = viewModel::sortFavorites,
             onPopularSongListSortByChange = viewModel::sortPopular,
             onPlaylistsSortByChange = viewModel::sortPlaylists,
-            searchBarQuery = viewModel.tabSearchBarViewModel.query,
+            searchBarQuery = searchBarQuery,
             searchBarSuggestions = viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle().value,
-            onTabSearchBarQueryChange = viewModel.tabSearchBarViewModel::onQueryChange,
+            onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
             onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
             onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
             onNavigateToSearch = onNavigateToSearch,

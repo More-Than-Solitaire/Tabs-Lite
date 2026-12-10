@@ -1,9 +1,6 @@
 package com.gbros.tabslite.ui.create
 
 import com.gbros.tabslite.utilities.NotFoundException
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
@@ -70,11 +67,10 @@ class CreateSongViewModel(initialSongName: String, private val tabs: TabReposito
     private val form = MutableStateFlow(Form())
 
     /**
-     * The song name being typed. Compose state rather than a flow, so the text field always shows
-     * what was just typed.
+     * The song name, as last reported with [songNameUpdated]. The screen keeps what the field shows itself, so
+     * typing never waits on this.
      */
-    var songName: String by mutableStateOf(initialSongName)
-        private set
+    val songName: String get() = songNames.value
 
     private val songNames = MutableStateFlow(initialSongName)
 
@@ -92,7 +88,6 @@ class CreateSongViewModel(initialSongName: String, private val tabs: TabReposito
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateSongUiState())
 
     fun songNameUpdated(name: String) {
-        songName = name
         songNames.value = name
     }
 

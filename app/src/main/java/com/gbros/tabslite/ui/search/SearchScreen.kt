@@ -184,12 +184,14 @@ private fun SearchDestination(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
 
+    // what the search field shows is kept here, so typing never waits on the ViewModel
+    var searchBarQuery by remember { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
     SearchScreen(
         state = state,
-        searchBarQuery = viewModel.tabSearchBarViewModel.query,
+        searchBarQuery = searchBarQuery,
         searchBarSuggestions = searchBarSuggestions,
         onMoreSearchResultsNeeded = viewModel::onMoreSearchResultsNeeded,
-        onTabSearchBarQueryChange = viewModel.tabSearchBarViewModel::onQueryChange,
+        onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
         onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
         onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
         onNavigateToSongVersionsBySongId = onNavigateToSongId,

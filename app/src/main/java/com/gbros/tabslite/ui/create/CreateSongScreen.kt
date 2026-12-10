@@ -73,10 +73,12 @@ fun NavGraphBuilder.createSongScreen(onNavigateBack: () -> Unit, navigateToCreat
         val viewModel = viewModel { CreateSongViewModel(title, app.tabs, app.account) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
+        // what the song name field shows is kept here, so typing never waits on the ViewModel
+        var songName by remember { mutableStateOf(viewModel.songName) }
         CreateSongScreen(
             state = state,
-            songName = viewModel.songName,
-            onSongNameChange = viewModel::songNameUpdated,
+            songName = songName,
+            onSongNameChange = { songName = it; viewModel.songNameUpdated(it) },
             onArtistNameChange = viewModel::artistNameUpdated,
             onCreateArtist = viewModel::createNewArtist,
             onGenreChange = viewModel::songGenreUpdated,
