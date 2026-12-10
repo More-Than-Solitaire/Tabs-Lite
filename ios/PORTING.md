@@ -74,6 +74,26 @@ navigate only through `Router`.
 - **Storage full restart**: `StorageStatus.restartApp()` can't relaunch an iOS app; the iOS implementation will
   reopen the database instead.
 
+## Tabs Lite Pro
+
+iOS gates the same features as Android, the same way, and nothing else. Every gated screen reads `isPlus` from its
+UI state, and the fakes give each Pro setting its free value and ignore its changes without Pro, as the Kotlin
+ViewModels do (`FakeStore.isPlus`, off by default; the `-pro` launch argument turns it on). `ProBadge` is
+Android's: "Pro" with a star when the account has Pro, or a lock when it doesn't. Pro is **$8.99 a year**:
+the account screen shows `plus_action_subscribe` ("Subscribe for %1$@ / year") with StoreKit's price, as
+Android does with Play's, and `FakeStoreBilling` returns $8.99.
+
+| Pro feature | Where | Without Pro (Android and iOS) |
+| --- | --- | --- |
+| Playlist sync between devices | `PlaylistSyncer` (data layer) | Playlists stay on the device; no UI gate |
+| Sharing playlists with a link | Playlist screen, Share | Share opens the Pro screen; sharing (and the link, Stop sharing) needs Pro |
+| Page turner / foot pedal | Advanced settings, tab screen | Picker shows Off, disabled, with a Pro badge and Get Pro; the tab screen ignores the pedal |
+| Tuner reference pitch (A4) | Tuner settings | Locked at 440 Hz: lock icon, disabled, Get Pro instead of Reset |
+| Pro tuner tunings and instruments (7-string, mandolin, violin, viola, cello, alternate tunings), custom tunings | Tuning picker | Lock icon; picking one or creating a custom tuning opens the Pro screen; Get Pro button; a saved one falls back to a free tuning |
+| Chord diagrams for 7-string guitar and tenor banjo, and in alternate tunings | Chord settings menu (tab menu, chord sheet) | Marked Pro (star or lock); picking one opens the Pro screen; a saved one falls back to guitar / standard |
+| Customizing what simplified chords keep | Simplify sheet | The switch works, the options are disabled and show the slider level's choices, with Get Pro |
+| Priority support | Account screen | Contact support shows for Pro accounts only |
+
 ## Deep links
 
 `Router.route(for:)` handles the links Android registers: `https://tabslite.com/tab/{tabId}` (bare numeric

@@ -167,27 +167,34 @@ struct SimplifyChordsSheet: View {
                     }
                 }
 
+                // anyone can open the options; without Pro they're disabled and show what the slider's level
+                // keeps, which is what applies, with a button to get Pro
                 Section {
                     Toggle(isOn: Binding(get: { simplify.customize }, set: { viewModel.onSimplifyCustomizeToggled(customize: $0) })) {
-                        HStack { Text(L.s("simplify_customize")); if !simplify.isPlus { ProBadge() } }
+                        HStack { Text(L.s("simplify_customize")); ProBadge(isPlus: simplify.isPlus) }
                     }
-                    .disabled(!simplify.isPlus)
-                    if simplify.customize && simplify.isPlus {
-                        ForEach(ChordQuality.allCases.filter { $0 != .major }, id: \.self) { quality in
-                            Toggle("C" + quality.suffix, isOn: Binding(
-                                get: { simplify.customization.keeps(quality, level: simplify.level) },
-                                set: { viewModel.onSimplifyQualityToggled(quality: quality, keep: $0) }
-                            ))
-                            .font(.body.monospaced())
+                    if simplify.customize {
+                        let customization = simplify.isPlus ? simplify.customization : ChordCustomization()
+                        Group {
+                            ForEach(ChordQuality.allCases.filter { $0 != .major }, id: \.self) { quality in
+                                Toggle(simplify.notation.display("C" + quality.suffix), isOn: Binding(
+                                    get: { customization.keeps(quality, level: simplify.level) },
+                                    set: { viewModel.onSimplifyQualityToggled(quality: quality, keep: $0) }
+                                ))
+                                .font(.body.monospaced())
+                            }
+                            Toggle(L.s("simplify_keep_bass"), isOn: Binding(get: { customization.keepBass ?? (simplify.level >= 3) }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) }))
+                            Toggle(L.s("simplify_keep_repeats"), isOn: Binding(get: { customization.keepRepeats }, set: { viewModel.onSimplifyKeepRepeatsToggled(keep: $0) }))
                         }
-                        Toggle(L.s("simplify_keep_bass"), isOn: Binding(get: { simplify.customization.keepBass ?? (simplify.level >= 3) }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) }))
-                        Toggle(L.s("simplify_keep_repeats"), isOn: Binding(get: { simplify.customization.keepRepeats }, set: { viewModel.onSimplifyKeepRepeatsToggled(keep: $0) }))
+                        .disabled(!simplify.isPlus)
+                        if !simplify.isPlus {
+                            Text(L.s("simplify_plus_needed")).font(.subheadline)
+                            Button(L.s("plus_action_get"), action: onGetPro)
+                        }
                     }
                 } footer: {
-                    if simplify.isPlus {
+                    if simplify.customize {
                         Text(L.s("simplify_customize_description"))
-                    } else {
-                        Button(L.s("simplify_plus_needed"), action: onGetPro)
                     }
                 }
             }
