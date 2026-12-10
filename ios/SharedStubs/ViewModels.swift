@@ -1,0 +1,227 @@
+// What each screen needs from its ViewModel: one UI state plus the Kotlin ViewModel's events. Event names and
+// argument labels are the Kotlin function and parameter names, so an adapter over the Kotlin ViewModel only
+// forwards calls (see INTEGRATION.md). Screens depend only on these protocols.
+import Foundation
+import Observation
+
+/// `ui.search.TabSearchBarViewModel`: the search field with its suggestions
+public protocol TabSearchBarViewModeling: AnyObject, Observable {
+    /// The text in the search field (Compose state on Android, so typing never lags)
+    var query: String { get }
+    var suggestions: SearchSuggestionsUiState { get }
+    func onQueryChange(newQuery: String)
+}
+
+/// `ui.home.HomeViewModel`: Favorites, Popular, playlists, and the settings the home menu changes
+public protocol HomeViewModeling: AnyObject, Observable {
+    var state: HomeUiState { get }
+    var tabSearchBarViewModel: any TabSearchBarViewModeling { get }
+
+    func onStorageFullTryAgain()
+    func setAppTheme(theme: ThemeSelection)
+    func setTextStyle(style: FontStyle)
+    func setAutoscrollMode(mode: AutoscrollMode)
+    func sortFavorites(sortBy: SortBy)
+    func sortPopular(sortBy: SortBy)
+    func sortPlaylists(sortBy: PlaylistsSortBy)
+    func createPlaylist(title: String, description: String)
+    func toggleSongSelected(entryId: Int)
+    func clearSongSelection()
+    func chooseSelectionTargetPlaylist(playlist: Playlist)
+    func createSelectionTargetPlaylist(title: String, description: String)
+    func addSelectedSongsToPlaylist()
+    /// Write the backup to a file the user picked (Kotlin takes the platform file through session (c)'s file interface)
+    func exportPlaylists(destinationFile: URL)
+    func importPlaylists(sourceFile: URL)
+    /// iOS can't attach a screenshot, so there's no screenshot argument
+    func sendFeedback(message: String, email: String?)
+    func onUserMessageShown()
+}
+
+/// `ui.search.SearchViewModel`, for search results, an artist's songs, and picking a song for a new tab
+public protocol SearchViewModeling: AnyObject, Observable {
+    var state: SearchUiState { get }
+    var tabSearchBarViewModel: any TabSearchBarViewModeling { get }
+    func onMoreSearchResultsNeeded()
+    func onTypeToggled(type: TabType)
+}
+
+/// `ui.search.SongVersionViewModel`
+public protocol SongVersionViewModeling: AnyObject, Observable {
+    var state: SongVersionUiState { get }
+    var tabSearchBarViewModel: any TabSearchBarViewModeling { get }
+    func onTypeSelected(type: TabType)
+}
+
+/// `ui.tab.TabViewModel`, shared by `TabRoute` and `PlaylistEntryRoute`
+public protocol TabViewModeling: AnyObject, Observable {
+    var state: TabUiState { get }
+
+    func onExport(format: TabFileFormat, exportFile: URL)
+    func sendFeedback(message: String, email: String?)
+    func onUserMessageShown()
+    func onTransposeResetClick()
+    func onTransposeUpClick()
+    func onTransposeDownClick()
+    func onReload()
+    func onChordClick(chord: String)
+    func onChordDetailsDismiss()
+    func onAutoscrollSliderValueChange(newValue: Double)
+    func onAutoscrollSliderValueChangeFinished()
+    func onAutoscrollButtonClick()
+    func onScreenHidden()
+    func onAutoscrollModeChange(mode: AutoscrollMode)
+    func onMicrophonePermissionResult(granted: Bool)
+    func onFollowPositionSet(eventIndex: Int)
+    func onFavoriteButtonClick()
+    func onRate(stars: Int)
+    func onSaveNote(text: String)
+    func onAddPlaylistDialogPlaylistSelected(selection: Playlist)
+    func onAddToPlaylist()
+    func onCreatePlaylist(title: String, description: String)
+    func onZoom(zoomFactor: Double)
+    func onZoomFinished()
+    func onInstrumentSelected(instrument: Instrument)
+    func onTuningSelected(tuning: ChordTuning)
+    func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation)
+    func onChordNotationChange(notation: ChordNotation)
+    func onChordsPinnedToggled(pinChords: Bool)
+    func onSimplifyLevelChange(level: Int)
+    func onSimplifyCustomizeToggled(customize: Bool)
+    func onSimplifyQualityToggled(quality: ChordQuality, keep: Bool)
+    func onSimplifyKeepBassToggled(keep: Bool)
+    func onSimplifyKeepRepeatsToggled(keep: Bool)
+}
+
+/// `ui.playlist.PlaylistViewModel`
+public protocol PlaylistViewModeling: AnyObject, Observable {
+    var state: PlaylistUiState { get }
+    func share(onShared: @escaping (_ link: String) -> Void)
+    func stopSharing()
+    func dismissShareError()
+    func reorderPlaylistEntry(fromIndex: Int, toIndex: Int)
+    func entryRemoved(entry: PlaylistEntry)
+    func playlistDeleted()
+    func descriptionChanged(newDescription: String)
+    func titleChanged(newTitle: String)
+    func toggleSongSelected(entryId: Int)
+    func clearSongSelection()
+    func chooseSelectionTargetPlaylist(playlist: Playlist)
+    func createSelectionTargetPlaylist(title: String, description: String)
+    func addSelectedSongsToPlaylist()
+    func onUserMessageShown()
+}
+
+/// `ui.playlist.SharedPlaylistViewModel`
+public protocol SharedPlaylistViewModeling: AnyObject, Observable {
+    var state: SharedPlaylistUiState { get }
+    func retry()
+    func saveCopy(onSaved: @escaping (_ playlistId: Int) -> Void)
+}
+
+/// `ui.create.CreateSongViewModel`
+public protocol CreateSongViewModeling: AnyObject, Observable {
+    /// The song name as typed (Compose state on Android)
+    var songName: String { get }
+    var state: CreateSongUiState { get }
+    func songNameUpdated(name: String)
+    func songGenreUpdated(genre: SongGenre)
+    func artistNameUpdated(name: String)
+    func createNewArtist()
+    func createSong()
+}
+
+/// The start of creating a tab (`CreateTabRoute`): a search for the song the tab is a version of. Android
+/// builds this screen from a `TabSearchBarViewModel` and the account's sign-in state.
+public protocol CreateTabStartViewModeling: AnyObject, Observable {
+    var tabSearchBarViewModel: any TabSearchBarViewModeling { get }
+    var isSignedIn: Bool { get }
+}
+
+/// `ui.create.CreateTabViewModel` (its `CreateTabActions`), for the markup editor. The visual editor's
+/// `IDocumentEditorActions` aren't ported yet; see PORTING.md.
+public protocol CreateTabViewModeling: AnyObject, Observable {
+    var state: CreateTabUiState { get }
+    func difficultyUpdated(difficulty: TabDifficulty)
+    func capoUpdated(capo: Int)
+    /// `contentUpdated(TextFieldValue)`, with the text and selection as plain values
+    func contentUpdated(content: String, selectionStart: Int, selectionEnd: Int)
+    func versionDescriptionUpdated(versionDescription: String)
+    func summaryUpdated(summary: String)
+    func tuningUpdated(tuning: TabTuning)
+    func tuningSheetClosed()
+    func insertChord(chord: String)
+    func insertSectionHeader(name: String)
+    func insertTablature()
+    func editorModeUpdated(mode: EditorMode)
+    func submitTab()
+}
+
+/// `ui.tuner.TunerViewModel`
+public protocol TunerViewModeling: AnyObject, Observable {
+    var state: TunerUiState { get }
+    func startListening()
+    func stopListening()
+    func setMode(newMode: TunerMode)
+    func selectString(index: Int)
+    func playReferenceTone(stringIndex: Int?)
+    func setA4(hz: Double)
+    func setHapticsEnabled(enabled: Bool)
+    func onPermissionResult(granted: Bool)
+}
+
+/// `ui.tuner.TuningPickerViewModel`
+public protocol TuningPickerViewModeling: AnyObject, Observable {
+    var state: TuningPickerUiState { get }
+    func showInstrument(instrument: TunerInstrument)
+    func showInstrumentList()
+    func selectTuning(tuning: Tuning)
+    func saveCustomTuning(tuning: Tuning)
+    func deleteCustomTuning(tuning: Tuning)
+}
+
+/// `ui.settings.AdvancedSettingsViewModel`
+public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
+    var state: AdvancedSettingsUiState { get }
+    func setAutoscrollButtonOpacity(opacity: Double)
+    func setAutoscrollHideSystemBars(hide: Bool)
+    func setPageTurnerMode(mode: PageTurnerMode)
+    func setChordNotation(notation: ChordNotation)
+}
+
+/// `ui.account.AccountViewModel`, with Sign in with Apple and StoreKit in place of Play Billing
+public protocol AccountViewModeling: AnyObject, Observable {
+    var state: AccountUiState { get }
+    /// Buy Pro with StoreKit (`subscribe(activity)` on Android)
+    func subscribe()
+    func signInWithApple(idToken: String, rawNonce: String)
+    func signInWithGoogle()
+    func sendEmailLink(email: String)
+    func finishEmailSignIn(email: String)
+    func retryLink()
+    func signOut()
+    func deleteAccount()
+    func dismissError()
+}
+
+/// Builds each screen's ViewModel from its route's arguments, as each Android destination does with
+/// `viewModel { XxxViewModel(...) }` and the repositories in `AppContainer`. The KMP build supplies one that
+/// wraps the Kotlin ViewModels in adapters; `FakeViewModelFactory` supplies fakes.
+public protocol ViewModelFactory: AnyObject {
+    func home() -> any HomeViewModeling
+    func search(query: String) -> any SearchViewModeling
+    func artistSongs(artistId: String) -> any SearchViewModeling
+    func songSelection(query: String) -> any SearchViewModeling
+    func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling
+    func tab(tabId: String) -> any TabViewModeling
+    func playlistEntry(entryId: Int) -> any TabViewModeling
+    func playlist(playlistId: Int) -> any PlaylistViewModeling
+    func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling
+    func createTabStart() -> any CreateTabStartViewModeling
+    func createSong(songName: String) -> any CreateSongViewModeling
+    func createTab(songId: String, tabId: String?, editTabId: String?, importFile: URL?) -> any CreateTabViewModeling
+    func tuner() -> any TunerViewModeling
+    func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling
+    func advancedSettings() -> any AdvancedSettingsViewModeling
+    func account() -> any AccountViewModeling
+}
