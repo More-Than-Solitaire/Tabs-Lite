@@ -35,6 +35,8 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
     }
 
     public func share(onShared: @escaping (_ link: String) -> Void) {
+        // sharing needs Pro (`PlaylistSharing.share` refuses without it); the screen opens the Pro screen instead
+        guard store.isPlus else { return }
         guard let syncId = store.playlist(playlistId)?.syncId else { return }
         store.sharedSyncIds.insert(syncId)
         onShared(SharedPlaylist.link(shareId: syncId))
