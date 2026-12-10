@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
@@ -22,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -37,12 +39,14 @@ import com.gbros.tabslite.ui.theme.AppTheme
  * @param [status] the tab's status
  * @param [isOwnTab] whether the signed-in user wrote the tab, and so can submit or cancel its review
  * @param [isChangingStatus] whether a submission or cancellation is in progress
+ * @param [sharedWithCount] how many people a private tab is shared with, besides its author
  */
 @Composable
 fun TabStatusRow(
     status: String,
     isOwnTab: Boolean,
     isChangingStatus: Boolean,
+    sharedWithCount: Int = 0,
     onSubmitForReview: () -> Unit,
     onCancelReview: () -> Unit,
     modifier: Modifier = Modifier,
@@ -75,6 +79,20 @@ fun TabStatusRow(
             ),
             border = AssistChipDefaults.assistChipBorder(enabled = true),
         )
+        if (isPrivate && sharedWithCount > 0) {
+            AssistChip(
+                onClick = {},
+                enabled = false,
+                label = { Text(pluralStringResource(R.plurals.label_shared_with_count, sharedWithCount, sharedWithCount)) },
+                leadingIcon = { Icon(Icons.Default.Group, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+                colors = AssistChipDefaults.assistChipColors(
+                    disabledLabelColor = AssistChipDefaults.assistChipColors().labelColor,
+                    disabledLeadingIconContentColor = AssistChipDefaults.assistChipColors().leadingIconContentColor,
+                ),
+                border = AssistChipDefaults.assistChipBorder(enabled = true),
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
         if (isOwnTab) {
             if (isChangingStatus) {
                 CircularProgressIndicator(modifier = Modifier.padding(start = 16.dp).size(18.dp), strokeWidth = 2.dp)

@@ -6,8 +6,10 @@ import kotlinx.coroutines.flow.StateFlow
  * A signed in Tabs Lite account
  *
  * @property email The account's email address, if it has one
+ * @property displayName The account's name (from Google sign-in), if it has one. It's only
+ * suggested as the name to show when joining something shared; it's never logged.
  */
-data class AccountUser(val uid: String, val email: String?)
+data class AccountUser(val uid: String, val email: String?, val displayName: String? = null)
 
 /**
  * Signing in to a Tabs Lite account, as [AccountRepository] needs it. On Android it's Firebase Auth

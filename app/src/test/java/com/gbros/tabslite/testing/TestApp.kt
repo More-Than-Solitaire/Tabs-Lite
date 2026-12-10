@@ -23,6 +23,9 @@ import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
 import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
+import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.ui.common.JoinViewModel
+import com.gbros.tabslite.ui.common.TabSharingViewModel
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.home.StorageStatus
@@ -45,6 +48,8 @@ import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import java.util.concurrent.Executor
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * A freshly installed Tabs Lite for one test: real ViewModels on a real (in-memory) database, with
@@ -136,6 +141,10 @@ class TestApp : TestRule {
      * The app's clock, moved on by [passHours]
      */
     private var nowMs = 1_800_000_000_000L
+
+    private val clock = object : Clock {
+        override fun now(): Instant = Instant.fromEpochMilliseconds(nowMs)
+    }
 
     /**
      * Each opened screen's ViewModel, in a store of its own so closing the screen can clear it
@@ -332,6 +341,24 @@ class TestApp : TestRule {
     }
 
     /**
+     * Open an invite [link] to a private tab or playlist, showing the sheet to join it (over the
+     * tab or playlist, which tests open themselves)
+     */
+    fun newJoin(link: String): TestJoinSheet {
+        val invite = requireNotNull(SharingRules.parseInviteLink(link)) { "Not an invite link: $link" }
+        val viewModel = keep(JoinViewModel(invite.target, invite.id, invite.secret, tabs, playlists, account))
+        return TestJoinSheet(viewModel).also(::open)
+    }
+
+    /**
+     * Open the share dialog of the private tab with [tabId], from the tab screen's share button
+     */
+    fun newTabShareDialog(tabId: String): TestTabShareDialog {
+        val viewModel = keep(TabSharingViewModel(tabId, tabs, playlists, account))
+        return TestTabShareDialog(viewModel).also(::open)
+    }
+
+    /**
      * Open the versions of the song with [songId], as from search results, showing the versions of
      * [type] first if it has any
      */
@@ -494,7 +521,7 @@ class TestApp : TestRule {
             .setQueryExecutor(inline)
             .setTransactionExecutor(inline)
             .build()
-        tabs = TabRepository(dataAccess, backend)
+        tabs = TabRepository(dataAccess, backend, clock)
         account = AccountRepository(
             dataAccess = dataAccess,
             scope = TestScope(dispatcher),
@@ -507,7 +534,14 @@ class TestApp : TestRule {
         account.start()
         // the tab servers see whoever is signed in, as BackendConnection does
         TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }
-        playlists = PlaylistRepository(database, backend, account, remotePlaylists, TestScope(dispatcher))
+        // the servers check invites and Pro as the Firestore rules do, on the app's clock
+        backend.now = { nowMs }
+        backend.isEntitled = accountServer::hasPro
+        backend.playlistMembers = remotePlaylists::membersOf
+        backend.playlistIsLive = remotePlaylists::isLive
+        remotePlaylists.now = { nowMs }
+        remotePlaylists.isEntitled = accountServer::hasPro
+        playlists = PlaylistRepository(database, backend, account, remotePlaylists, TestScope(dispatcher), clock)
         playlists.startAccountWork()
         nowPlaying = NowPlayingRepository(SettingsRepository(dataAccess), account, musicApp)
         tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })

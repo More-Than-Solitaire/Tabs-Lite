@@ -503,6 +503,46 @@
     <string name="shared_playlist_action_save_copy" translation_description="Button that copies a shared playlist into the user's own playlists">Save a copy</string>
     <string name="shared_playlist_empty" translation_description="Shown for a shared playlist with no songs in it">This playlist is empty.</string>
     <string name="shared_playlist_unnamed_tab" translation_description="Shown in a shared playlist for a song whose name isn't known yet">Song name unavailable</string>
+    <string name="message_access_remove_failed" translation_description="Error shown when the user couldn't remove someone from a private tab or playlist they shared, or couldn't leave one shared with them">Couldn\'t change who has access. Check your internet connection and try again.</string>
+    <string name="message_invite_expired" translation_description="Shown when the user opens an invite link to a private tab or playlist more than 7 days after it was made">This invite has expired. Invites last 7 days, so ask whoever sent it for a new link.</string>
+    <string name="message_invite_failed" translation_description="Error shown when an invite link to a private tab or playlist couldn't be created for an unexpected reason">Couldn\'t create the invite link. Try again.</string>
+    <string name="message_invite_not_shareable" translation_description="Error shown when the user tries to invite people to a tab or playlist that can't be shared that way">This can\'t be shared with people. It may have been taken down, or it isn\'t shared with you any more.</string>
+    <string name="message_invite_not_working" translation_description="Shown when the user opens an invite link that was deleted, or to something that can't be joined any more">This invite doesn\'t work any more. Ask whoever sent it for a new link.</string>
+    <string name="message_invite_pro_needed" translation_description="Shown when someone without Tabs Lite Pro tries to create an invite link">Inviting people needs Tabs Lite Pro.</string>
+    <string name="message_join_failed" translation_description="Error shown when joining a private tab or playlist with an invite link failed for an unexpected reason">Couldn\'t open what was shared with you. Try again.</string>
+    <string name="message_people_load_failed" translation_description="Error shown when the list of people a private tab or playlist is shared with couldn't be loaded">Couldn\'t load who has access. Check your internet connection and try again.</string>
+    <string name="message_playlist_shared_with_link" translation_description="Shown when the user tries to invite people to a playlist that anyone with its link can already open">This playlist is shared with a link. Stop sharing it with a link before inviting people.</string>
+    <string name="message_playlist_shared_with_people" translation_description="Shown when the user tries to share a playlist with a link while it's shared with specific people">This playlist is shared with people. Remove them before sharing it with a link.</string>
+    <string name="message_sharing_no_internet" translation_description="Error shown when inviting people or joining with an invite failed because the device is offline">Couldn\'t reach Tabs Lite. Check your internet connection and try again.</string>
+    <string name="message_tab_join_to_open" translation_description="Shown instead of a private tab opened from an invite link, until the user joins it">This tab is private. Open it with the invite link you were sent to see it.</string>
+    <string name="share_tab_dialog_title" translation_description="Title of the dialog for sharing a private tab with specific people">Share private tab</string>
+    <string name="share_tab_invite_description" translation_description="Explains inviting people to a private tab, in its share dialog">Only people you invite can see this tab. Create a link and send it to them. It works for 7 days, and they need to sign in to open it.</string>
+    <string name="action_create_invite_link" translation_description="Button that creates a new invite link to a private tab or playlist and opens the share sheet to send it">Create invite link</string>
+    <string name="action_create_another_invite_link" translation_description="Button that creates another invite link to a private tab or playlist, after one was made">Create another link</string>
+    <string name="invite_link_created" translation_description="Shown above an invite link that was just created, in a share dialog">Send this link to the people you want to share with. It works for 7 days.</string>
+    <string name="label_people_with_access" translation_description="Heading of the list of people a private tab or playlist is shared with">People with access</string>
+    <string name="people_with_access_empty" translation_description="Shown in the list of people a private tab or playlist is shared with, when it isn't shared with anyone yet">Nobody else has access yet.</string>
+    <string name="person_without_name" translation_description="Shown in the list of people with access for someone whose name isn't known">Someone</string>
+    <string name="action_remove_person" translation_description="Screen reader label of the button that stops sharing a private tab or playlist with one person. %1$s is the name they chose">Remove %1$s</string>
+    <string name="action_leave_shared_tab" translation_description="Button in the share dialog of a private tab someone shared with the user, which removes their access to it">Stop having access</string>
+    <string name="description_leave_shared_tab" translation_description="Explains the Stop having access button in the share dialog of a private tab someone shared with the user">You can see this tab because someone shared it with you. If you stop having access, you\'ll need a new invite to see it again.</string>
+    <plurals name="label_shared_with_count" translation_description="Badge on a private tab or playlist that's shared with specific people, with how many">
+        <item quantity="one">Shared with %d person</item>
+        <item quantity="other">Shared with %d people</item>
+    </plurals>
+    <string name="playlist_shared_with_people_status" translation_description="Screen reader label of the icon on a playlist that the user has shared with specific people">Shared with people</string>
+    <string name="playlist_share_option_link" translation_description="Heading in the playlist share dialog for sharing the playlist with a link anyone can open">Anyone with the link</string>
+    <string name="playlist_action_share_link" translation_description="Button in the playlist share dialog that shares the playlist with a link anyone can open">Share with a link</string>
+    <string name="playlist_share_option_people" translation_description="Heading in the playlist share dialog for sharing the playlist with specific people">Invite people</string>
+    <string name="playlist_share_option_people_description" translation_description="Explains inviting people to a playlist, in its share dialog">Only people you invite can see this playlist, and your private tabs in it. Invite links work for 7 days, and people need to sign in to open them.</string>
+    <string name="shared_playlist_member_description" translation_description="On a playlist someone shared with the user by inviting them, explaining that it's read-only">This playlist was shared with you. It\'s read-only, and shows the owner\'s latest changes.</string>
+    <string name="shared_playlist_locked_tab" translation_description="Shown on a tab in a playlist shared with the user that they can't open yet, because its owner hasn't shared it">Not shared with you</string>
+    <string name="join_title_tab" translation_description="Title of the sheet shown when the user opens an invite link to a private tab">Open a shared tab</string>
+    <string name="join_title_playlist" translation_description="Title of the sheet shown when the user opens an invite link to a playlist">Open a shared playlist</string>
+    <string name="join_sign_in_description" translation_description="In the sheet shown for an invite link, when the user isn't signed in. Accounts are free.">Someone shared this with you. Sign in to open it. Accounts are free.</string>
+    <string name="join_name_description" translation_description="In the sheet shown for an invite link, above the name field">Someone shared this with you. Choose the name they\'ll see in their list of people with access.</string>
+    <string name="label_join_name" translation_description="Label of the field for the name the user shows whoever shared something with them">Your name</string>
+    <string name="action_join" translation_description="Button in the sheet shown for an invite link that joins the shared tab or playlist and opens it">Open</string>
 
     <string name="tab_type_chords" translation_description="A kind of tab: lyrics with guitar chords above them. Shown on search filter chips and badges">Chords</string>
     <string name="tab_type_tabs" translation_description="A kind of tab: guitar tablature (numbers on strings). Shown on search filter chips and badges">Tabs</string>

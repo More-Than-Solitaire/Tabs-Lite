@@ -74,6 +74,11 @@ data class HomeUiState(
      */
     val sharedPlaylistSyncIds: Set<String> = emptySet(),
 
+    /**
+     * The sync IDs of the playlists the signed in account shares with people
+     */
+    val playlistsSharedWithPeople: Set<String> = emptySet(),
+
     val appTheme: ThemeSelection = Settings().appTheme,
     val fontStyle: FontStyle = Settings().fontStyle,
 
@@ -198,9 +203,16 @@ class HomeViewModel(
         }
     }
 
-    val state: StateFlow<HomeUiState> = combine(songLists, playlists.sharedSyncIds, account.isPlus, progress, import) { state, shared, isPlus, progress, import ->
+    val state: StateFlow<HomeUiState> = combine(
+        songLists,
+        combine(playlists.sharedSyncIds, playlists.sharedWithPeopleSyncIds) { link, people -> link to people },
+        account.isPlus,
+        progress,
+        import,
+    ) { state, (shared, withPeople), isPlus, progress, import ->
         state.copy(
             sharedPlaylistSyncIds = shared,
+            playlistsSharedWithPeople = withPeople,
             isPlus = isPlus,
             importProgress = if (import.importProgress > 0f) import.importProgress else progress.importProgress,
             userMessage = progress.userMessage ?: import.userMessage,

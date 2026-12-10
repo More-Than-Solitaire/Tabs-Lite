@@ -58,6 +58,10 @@ import com.gbros.tabslite.ui.common.AddToPlaylistDialog
 fun TabTopAppBar(isFavorite: Boolean,
                  title: String,
                  shareUrl: String,
+                 /**
+                  * Replaces sharing [shareUrl], e.g. for a private tab, which is shared with people instead
+                  */
+                 onShareClick: (() -> Unit)? = null,
                  allPlaylists: List<Playlist>,
                  selectedPlaylistTitle: String?,
                  selectPlaylistConfirmButtonEnabled: Boolean,
@@ -150,7 +154,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                 )
             }
 
-            IconButton(onClick = {
+            IconButton(onClick = onShareClick ?: {
                 val sendIntent: Intent = Intent().apply {
                     action = Intent.ACTION_SEND
                     putExtra(Intent.EXTRA_TEXT, shareUrl)

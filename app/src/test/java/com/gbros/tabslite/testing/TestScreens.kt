@@ -25,6 +25,10 @@ import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.create.TextSelection
 import com.gbros.tabslite.ui.account.AccountUiState
 import com.gbros.tabslite.ui.account.AccountViewModel
+import com.gbros.tabslite.ui.common.JoinUiState
+import com.gbros.tabslite.ui.common.JoinViewModel
+import com.gbros.tabslite.ui.common.TabSharingUiState
+import com.gbros.tabslite.ui.common.TabSharingViewModel
 import com.gbros.tabslite.ui.playlist.PlaylistUiState
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.playlist.SharedPlaylistUiState
@@ -208,6 +212,21 @@ class TestPlaylistScreen internal constructor(
      * Stop sharing the playlist, so its link stops working
      */
     fun stopSharing() = viewModel.stopSharing()
+
+    /**
+     * Tap Create invite link in the share dialog
+     */
+    fun invite() = viewModel.invite()
+
+    /**
+     * Load the people with access, as the share dialog does when it opens
+     */
+    fun loadPeople() = viewModel.loadPeople()
+
+    /**
+     * Tap the remove button next to the person named [name] in the share dialog's People with access
+     */
+    fun removeMember(name: String) = viewModel.removeMember(state.value.people!!.single { it.name == name }.uid)
 
     /**
      * Pick the song at [index] (a long press on the first, then taps), or unpick it if it's picked
@@ -647,4 +666,58 @@ class TestSharedPlaylistScreen internal constructor(
      * @param onSaved Called with the new playlist's ID, where the app navigates to it
      */
     fun saveCopy(onSaved: (playlistId: Int) -> Unit = { }) = viewModel.saveCopy(onSaved)
+}
+
+/**
+ * The sheet shown over a private tab or playlist opened from an invite link, to join it
+ */
+class TestJoinSheet internal constructor(
+    private val viewModel: JoinViewModel,
+) : OpenScreen() {
+
+    val state: StateFlow<JoinUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    /**
+     * Type [name] in the Your name field, replacing what's there
+     */
+    fun typeName(name: String) = viewModel.onNameChange(name)
+
+    /**
+     * Tap Open
+     */
+    fun join() = viewModel.join()
+}
+
+/**
+ * The share dialog of a private tab, from the share button on the tab screen
+ */
+class TestTabShareDialog internal constructor(
+    private val viewModel: TabSharingViewModel,
+) : OpenScreen() {
+
+    val state: StateFlow<TabSharingUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    /**
+     * Tap Create invite link
+     */
+    fun createInvite() = viewModel.createInvite()
+
+    /**
+     * Load the people with access, as the dialog does when it opens for the tab's author
+     */
+    fun loadPeople() = viewModel.loadPeople()
+
+    /**
+     * Tap the remove button next to the person named [name] in People with access
+     */
+    fun remove(name: String) = viewModel.removePerson(state.value.people!!.single { it.name == name }.uid)
+
+    /**
+     * Tap Stop having access, on a tab someone shared with the user
+     */
+    fun leave() = viewModel.leave()
 }

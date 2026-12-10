@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,12 +14,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -43,23 +46,35 @@ import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.JoinWithInvite
+import com.gbros.tabslite.data.sync.SharingRules
 import kotlinx.serialization.Serializable
 
 /**
- * A playlist someone shared, opened from its `https://tabslite.com/playlist/{shareId}` link
+ * A playlist someone shared, opened from its `https://tabslite.com/playlist/{shareId}` link, or
+ * from an invite link to a playlist shared with specific people (`?invite={invite}`)
  */
 @Serializable
-data class SharedPlaylistRoute(val shareId: String)
+data class SharedPlaylistRoute(
+    val shareId: String,
+    /**
+     * The secret of an invite to the playlist, from its invite link
+     */
+    val invite: String? = null,
+)
 
 fun NavGraphBuilder.sharedPlaylistScreen(
     onNavigateToTab: (tabId: String) -> Unit,
     onSavedCopy: (playlistId: Int) -> Unit,
+    onNavigateToAccount: () -> Unit,
     onNavigateBack: () -> Unit,
 ) {
     composable<SharedPlaylistRoute>(
-        deepLinks = listOf(navDeepLink { uriPattern = SharedPlaylist.LINK_PATTERN }),
+        deepLinks = listOf(navDeepLink { uriPattern = SharedPlaylist.INVITE_LINK_PATTERN }),
     ) { navBackStackEntry ->
-        val shareId = navBackStackEntry.toRoute<SharedPlaylistRoute>().shareId
+        val route = navBackStackEntry.toRoute<SharedPlaylistRoute>()
+        val shareId = route.shareId
+        val invite = route.invite?.takeIf(SharingRules::isSecret)
         val app = LocalContext.current.appContainer
         val viewModel = viewModel { SharedPlaylistViewModel(shareId, app.playlists) }
         val state by viewModel.state.collectAsStateWithLifecycle()
@@ -71,6 +86,16 @@ fun NavGraphBuilder.sharedPlaylistScreen(
             onRetry = viewModel::retry,
             onNavigateBack = onNavigateBack,
         )
+
+        if (invite != null) {
+            JoinWithInvite(
+                target = SharingRules.Target.Playlist,
+                id = shareId,
+                secret = invite,
+                onJoined = viewModel::retry,
+                onNavigateToAccount = onNavigateToAccount,
+            )
+        }
     }
 }
 
@@ -113,7 +138,7 @@ fun SharedPlaylistScreen(
                 actionLabel = stringResource(R.string.generic_action_try_again),
                 onAction = onRetry,
             )
-            is SharedPlaylistUiState.Status.Loaded -> LoadedPlaylist(status.playlist, state.isSaving, onTabClick, onSaveCopy)
+            is SharedPlaylistUiState.Status.Loaded -> LoadedPlaylist(status, state.isSaving, onTabClick, onSaveCopy)
         }
     }
 
@@ -138,11 +163,12 @@ private fun Message(text: String, isError: Boolean = false, actionLabel: String?
 
 @Composable
 private fun LoadedPlaylist(
-    playlist: SharedPlaylist.Snapshot,
+    loaded: SharedPlaylistUiState.Status.Loaded,
     isSaving: Boolean,
     onTabClick: (tabId: String) -> Unit,
     onSaveCopy: () -> Unit,
 ) {
+    val playlist = loaded.playlist
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -153,12 +179,18 @@ private fun LoadedPlaylist(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = stringResource(R.string.shared_playlist_read_only),
+                    text = stringResource(if (playlist.isMember) R.string.shared_playlist_member_description else R.string.shared_playlist_read_only),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Button(onClick = onSaveCopy, enabled = !isSaving) {
-                    Text(stringResource(R.string.shared_playlist_action_save_copy))
+                // saving a copy of a playlist shared with the user (and its private tabs) isn't offered yet
+                if (!playlist.isMember) {
+                    Button(onClick = onSaveCopy, enabled = !isSaving) {
+                        Text(stringResource(R.string.shared_playlist_action_save_copy))
+                    }
+                }
+                if (loaded.isJoiningTabs) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
         }
@@ -166,15 +198,28 @@ private fun LoadedPlaylist(
             item { InfoCard(stringResource(R.string.shared_playlist_empty)) }
         }
         items(playlist.entries) { entry ->
-            Card(modifier = Modifier.fillMaxWidth().clickable { onTabClick(entry.tabId) }) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = entry.songName.ifBlank { stringResource(R.string.shared_playlist_unnamed_tab) },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    if (entry.artistName.isNotBlank()) {
-                        Text(text = entry.artistName, style = MaterialTheme.typography.bodyMedium)
+            val locked = entry.tabId in loaded.lockedTabIds
+            Card(modifier = Modifier.fillMaxWidth().clickable(enabled = !locked) { onTabClick(entry.tabId) }) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = entry.songName.ifBlank { stringResource(R.string.shared_playlist_unnamed_tab) },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (locked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                        )
+                        if (entry.artistName.isNotBlank()) {
+                            Text(text = entry.artistName, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (locked) {
+                            Text(
+                                text = stringResource(R.string.shared_playlist_locked_tab),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (locked) {
+                        Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

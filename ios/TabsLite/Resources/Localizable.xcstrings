@@ -409,6 +409,18 @@
         }
       }
     },
+    "action_create_another_invite_link": {
+      "comment": "Button that creates another invite link to a private tab or playlist, after one was made",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create another link"
+          }
+        }
+      }
+    },
     "action_create_artist": {
       "comment": "Button text for the override button to allow the user to create a brand new artist if they entered an artist name that doesn't exist yet",
       "extractionState": "manual",
@@ -417,6 +429,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create a brand new artist"
+          }
+        }
+      }
+    },
+    "action_create_invite_link": {
+      "comment": "Button that creates a new invite link to a private tab or playlist and opens the share sheet to send it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create invite link"
           }
         }
       }
@@ -623,6 +647,30 @@
         }
       }
     },
+    "action_join": {
+      "comment": "Button in the sheet shown for an invite link that joins the shared tab or playlist and opens it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        }
+      }
+    },
+    "action_leave_shared_tab": {
+      "comment": "Button in the share dialog of a private tab someone shared with the user, which removes their access to it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop having access"
+          }
+        }
+      }
+    },
     "action_lower_capo": {
       "comment": "Accessibility label for the button in the create-tab editor that moves the capo down one fret",
       "extractionState": "manual",
@@ -703,6 +751,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Raise capo"
+          }
+        }
+      }
+    },
+    "action_remove_person": {
+      "comment": "Screen reader label of the button that stops sharing a private tab or playlist with one person. %1$@ is the name they chose",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %1$@"
           }
         }
       }
@@ -1643,6 +1703,18 @@
         }
       }
     },
+    "description_leave_shared_tab": {
+      "comment": "Explains the Stop having access button in the share dialog of a private tab someone shared with the user",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can see this tab because someone shared it with you. If you stop having access, you'll need a new invite to see it again."
+          }
+        }
+      }
+    },
     "description_suggest_fix": {
       "comment": "Explains the Suggest a fix option in the Edit this tab dialog: small corrections that replace the current tab once approved",
       "extractionState": "manual",
@@ -2348,6 +2420,18 @@
         }
       }
     },
+    "invite_link_created": {
+      "comment": "Shown above an invite link that was just created, in a share dialog",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send this link to the people you want to share with. It works for 7 days."
+          }
+        }
+      }
+    },
     "ios_create_tab_search_hint": {
       "comment": "Hint on the first screen of creating a tab",
       "extractionState": "manual",
@@ -2440,6 +2524,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "String %lld"
+          }
+        }
+      }
+    },
+    "join_name_description": {
+      "comment": "In the sheet shown for an invite link, above the name field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone shared this with you. Choose the name they'll see in their list of people with access."
+          }
+        }
+      }
+    },
+    "join_sign_in_description": {
+      "comment": "In the sheet shown for an invite link, when the user isn't signed in. Accounts are free.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone shared this with you. Sign in to open it. Accounts are free."
+          }
+        }
+      }
+    },
+    "join_title_playlist": {
+      "comment": "Title of the sheet shown when the user opens an invite link to a playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a shared playlist"
+          }
+        }
+      }
+    },
+    "join_title_tab": {
+      "comment": "Title of the sheet shown when the user opens an invite link to a private tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a shared tab"
           }
         }
       }
@@ -2612,6 +2744,18 @@
         }
       }
     },
+    "label_join_name": {
+      "comment": "Label of the field for the name the user shows whoever shared something with them",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your name"
+          }
+        }
+      }
+    },
     "label_keep_private": {
       "comment": "Switch in the review sheet before saving a new tab: whether only the user can see it, rather than submitting it for review so everyone can find it",
       "extractionState": "manual",
@@ -2620,6 +2764,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep private"
+          }
+        }
+      }
+    },
+    "label_people_with_access": {
+      "comment": "Heading of the list of people a private tab or playlist is shared with",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People with access"
           }
         }
       }
@@ -2751,6 +2907,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Settings"
+          }
+        }
+      }
+    },
+    "message_access_remove_failed": {
+      "comment": "Error shown when the user couldn't remove someone from a private tab or playlist they shared, or couldn't leave one shared with them",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't change who has access. Check your internet connection and try again."
           }
         }
       }
@@ -2971,6 +3139,78 @@
         }
       }
     },
+    "message_invite_expired": {
+      "comment": "Shown when the user opens an invite link to a private tab or playlist more than 7 days after it was made",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite has expired. Invites last 7 days, so ask whoever sent it for a new link."
+          }
+        }
+      }
+    },
+    "message_invite_failed": {
+      "comment": "Error shown when an invite link to a private tab or playlist couldn't be created for an unexpected reason",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't create the invite link. Try again."
+          }
+        }
+      }
+    },
+    "message_invite_not_shareable": {
+      "comment": "Error shown when the user tries to invite people to a tab or playlist that can't be shared that way",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can't be shared with people. It may have been taken down, or it isn't shared with you any more."
+          }
+        }
+      }
+    },
+    "message_invite_not_working": {
+      "comment": "Shown when the user opens an invite link that was deleted, or to something that can't be joined any more",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite doesn't work any more. Ask whoever sent it for a new link."
+          }
+        }
+      }
+    },
+    "message_invite_pro_needed": {
+      "comment": "Shown when someone without Tabs Lite Pro tries to create an invite link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inviting people needs Tabs Lite Pro."
+          }
+        }
+      }
+    },
+    "message_join_failed": {
+      "comment": "Error shown when joining a private tab or playlist with an invite link failed for an unexpected reason",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't open what was shared with you. Try again."
+          }
+        }
+      }
+    },
     "message_no_search_results": {
       "comment": "Info message shown when there are no results to a search query. This could be due to an internet connection issue.",
       "extractionState": "manual",
@@ -3033,6 +3273,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "You already suggested a fix to this tab, and it's waiting for review. It's filled in below; submitting again replaces it."
+          }
+        }
+      }
+    },
+    "message_people_load_failed": {
+      "comment": "Error shown when the list of people a private tab or playlist is shared with couldn't be loaded",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load who has access. Check your internet connection and try again."
           }
         }
       }
@@ -3141,6 +3393,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "This backup couldn't be read. It may have been made by a newer version of Tabs Lite. Update the app and try again."
+          }
+        }
+      }
+    },
+    "message_playlist_shared_with_link": {
+      "comment": "Shown when the user tries to invite people to a playlist that anyone with its link can already open",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This playlist is shared with a link. Stop sharing it with a link before inviting people."
+          }
+        }
+      }
+    },
+    "message_playlist_shared_with_people": {
+      "comment": "Shown when the user tries to share a playlist with a link while it's shared with specific people",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This playlist is shared with people. Remove them before sharing it with a link."
           }
         }
       }
@@ -3261,6 +3537,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unexpected error loading search results."
+          }
+        }
+      }
+    },
+    "message_sharing_no_internet": {
+      "comment": "Error shown when inviting people or joining with an invite failed because the device is offline",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't reach Tabs Lite. Check your internet connection and try again."
           }
         }
       }
@@ -3429,6 +3717,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tab created!"
+          }
+        }
+      }
+    },
+    "message_tab_join_to_open": {
+      "comment": "Shown instead of a private tab opened from an invite link, until the user joins it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This tab is private. Open it with the invite link you were sent to see it."
           }
         }
       }
@@ -3733,6 +4033,30 @@
         }
       }
     },
+    "people_with_access_empty": {
+      "comment": "Shown in the list of people a private tab or playlist is shared with, when it isn't shared with anyone yet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody else has access yet."
+          }
+        }
+      }
+    },
+    "person_without_name": {
+      "comment": "Shown in the list of people with access for someone whose name isn't known",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone"
+          }
+        }
+      }
+    },
     "piano_inversion": {
       "comment": "Label under a piano chord diagram showing an inversion of the chord. %lld is the inversion number (1, 2, 3)",
       "extractionState": "manual",
@@ -3817,6 +4141,18 @@
         }
       }
     },
+    "playlist_action_share_link": {
+      "comment": "Button in the playlist share dialog that shares the playlist with a link anyone can open",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share with a link"
+          }
+        }
+      }
+    },
     "playlist_action_stop_sharing": {
       "comment": "Button that stops sharing a playlist, so its link stops working",
       "extractionState": "manual",
@@ -3865,6 +4201,42 @@
         }
       }
     },
+    "playlist_share_option_link": {
+      "comment": "Heading in the playlist share dialog for sharing the playlist with a link anyone can open",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone with the link"
+          }
+        }
+      }
+    },
+    "playlist_share_option_people": {
+      "comment": "Heading in the playlist share dialog for sharing the playlist with specific people",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite people"
+          }
+        }
+      }
+    },
+    "playlist_share_option_people_description": {
+      "comment": "Explains inviting people to a playlist, in its share dialog",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only people you invite can see this playlist, and your private tabs in it. Invite links work for 7 days, and people need to sign in to open them."
+          }
+        }
+      }
+    },
     "playlist_shared_status": {
       "comment": "Shown on a playlist (and read by screen readers on its icon in the playlist list) when the user has shared it with a link",
       "extractionState": "manual",
@@ -3873,6 +4245,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shared with a link"
+          }
+        }
+      }
+    },
+    "playlist_shared_with_people_status": {
+      "comment": "Screen reader label of the icon on a playlist that the user has shared with specific people",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared with people"
           }
         }
       }
@@ -4297,6 +4681,30 @@
         }
       }
     },
+    "share_tab_dialog_title": {
+      "comment": "Title of the dialog for sharing a private tab with specific people",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share private tab"
+          }
+        }
+      }
+    },
+    "share_tab_invite_description": {
+      "comment": "Explains inviting people to a private tab, in its share dialog",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only people you invite can see this tab. Create a link and send it to them. It works for 7 days, and they need to sign in to open it."
+          }
+        }
+      }
+    },
     "shared_playlist_action_save_copy": {
       "comment": "Button that copies a shared playlist into the user's own playlists",
       "extractionState": "manual",
@@ -4329,6 +4737,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't load this playlist. Check your internet connection and try again."
+          }
+        }
+      }
+    },
+    "shared_playlist_locked_tab": {
+      "comment": "Shown on a tab in a playlist shared with the user that they can't open yet, because its owner hasn't shared it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not shared with you"
+          }
+        }
+      }
+    },
+    "shared_playlist_member_description": {
+      "comment": "On a playlist someone shared with the user by inviting them, explaining that it's read-only",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This playlist was shared with you. It's read-only, and shows the owner's latest changes."
           }
         }
       }

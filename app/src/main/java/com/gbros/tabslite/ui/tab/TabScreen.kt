@@ -86,6 +86,9 @@ import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.SafeUriHandler
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.JoinWithInvite
+import com.gbros.tabslite.ui.common.TabShareDialogHost
+import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import io.sentry.Sentry
@@ -104,7 +107,13 @@ private const val LINE_HEIGHT_FACTOR = 1.5f  // approximate rendered line height
  * A tab, opened by its ID (from search, a song's versions, or a tabslite.com link)
  */
 @Serializable
-data class TabRoute(val tabId: String)
+data class TabRoute(
+    val tabId: String,
+    /**
+     * The secret of an invite to a private tab, from its invite link
+     */
+    val invite: String? = null,
+)
 
 /**
  * A tab opened from a playlist (or Favorites), which saves its transposition with the playlist
@@ -151,11 +160,13 @@ fun NavGraphBuilder.tabScreen(
     onNavigateToAccount: () -> Unit,
 ) {
     composable<TabRoute>(
-        deepLinks = listOf(navDeepLink { uriPattern = TabLink.LINK_PATTERN })
+        deepLinks = listOf(navDeepLink { uriPattern = TabLink.INVITE_LINK_PATTERN })
     ) { backStackEntry ->
+        val route = backStackEntry.toRoute<TabRoute>()
         TabDestination(
-            tabId = TabLink.normalizeTabId(backStackEntry.toRoute<TabRoute>().tabId),
+            tabId = TabLink.normalizeTabId(route.tabId),
             entryId = null,
+            invite = route.invite?.takeIf(SharingRules::isSecret),
             backStackEntry = backStackEntry,
             onNavigateBack = onNavigateBack,
             onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
@@ -193,6 +204,7 @@ fun NavGraphBuilder.tabScreen(
 private fun TabDestination(
     tabId: String?,
     entryId: Int?,
+    invite: String? = null,
     backStackEntry: NavBackStackEntry,
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String) -> Unit,
@@ -228,6 +240,7 @@ private fun TabDestination(
             feedback = app.feedback,
             documents = app.documents,
             pdfWriter = app.tabPdfWriter,
+            openedWithInvite = invite != null,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -259,6 +272,9 @@ private fun TabDestination(
     }
 
     // links in the tab open with this; some devices have no app for a link
+    // the share dialog of a private tab
+    var showShareDialog by rememberSaveable { mutableStateOf(false) }
+
     val uriHandler = LocalUriHandler.current
     val safeUriHandler = remember(uriHandler) { SafeUriHandler(uriHandler) }
     CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
@@ -310,6 +326,27 @@ private fun TabDestination(
                 onNavigateToAccount = onNavigateToAccount,
             ),
             onChordNotationChange = viewModel::onChordNotationChange,
+            onSharePrivateTab = { showShareDialog = true },
+        )
+    }
+    if (invite != null && tabId != null) {
+        JoinWithInvite(
+            target = SharingRules.Target.Tab,
+            id = tabId,
+            secret = invite,
+            onJoined = viewModel::onReload,
+            onNavigateToAccount = onNavigateToAccount,
+        )
+    }
+
+    val sharedTab = state.tab
+    if (showShareDialog && sharedTab != null) {
+        TabShareDialogHost(
+            tabId = sharedTab.tabId,
+            title = sharedTab.songName,
+            onDismiss = { showShareDialog = false },
+            onLeft = viewModel::onReload,
+            onNavigateToAccount = onNavigateToAccount,
         )
     }
 }
@@ -362,6 +399,10 @@ fun TabScreen(
     onEditOwnClick: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
     onSubmitForReview: () -> Unit = {},
     onCancelReview: () -> Unit = {},
+    /**
+     * Opens the share dialog of a private tab, which shares it with people rather than with its link
+     */
+    onSharePrivateTab: () -> Unit = {},
 ) {
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
@@ -474,6 +515,7 @@ fun TabScreen(
                 allPlaylists = state.addToPlaylist.playlists,
                 selectedPlaylistTitle = state.addToPlaylist.selected?.title,
                 shareUrl = TabLink.link(tab?.tabId.orEmpty()),
+                onShareClick = if (tab?.isPrivate == true) onSharePrivateTab else null,
                 isFavorite = state.isFavorite,
                 chordsPinned = chordsPinned,
                 onNavigateBack = onNavigateBack,
@@ -534,6 +576,7 @@ fun TabScreen(
                 TabStatusRow(
                     status = tab.status,
                     isOwnTab = state.isOwnTab,
+                    sharedWithCount = if (tab.isPrivate) (tab.readers.size - 1).coerceAtLeast(0) else 0,
                     isChangingStatus = state.isChangingStatus,
                     onSubmitForReview = onSubmitForReview,
                     onCancelReview = onCancelReview,

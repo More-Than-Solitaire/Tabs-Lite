@@ -7,6 +7,8 @@ import kotlinx.coroutines.sync.withLock
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.RemotePlaylists
+import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.utilities.AccessDeniedException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -82,12 +84,6 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
         .distinctUntilChanged()
         .map { owned -> RemotePlaylistStore.Snapshot(owned.map { (id, fields) -> RemotePlaylistStore.Document(id, fields) }, isFromCache = false) }
 
-    override fun observeShared(uid: String): Flow<Set<String>> = documents
-        .map { all ->
-            all.filterValues { fields -> fields[RemotePlaylists.OWNER_FIELD] == uid && fields[RemotePlaylists.VISIBILITY_FIELD] == RemotePlaylists.LINK }.keys
-        }
-        .distinctUntilChanged()
-
     override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String = favoritesLock.withLock { favoritesIds.getOrPut(uid, newId) }
 
     override fun merge(id: String, fields: Map<String, Any>, onRejected: (Exception) -> Unit) = write(id, fields)
@@ -103,10 +99,100 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
 
     override suspend fun read(id: String): Map<String, Any?>? {
         val fields = documents.value[id] ?: return null
-        // the rules only let others read a playlist while it's shared
-        val mayRead = fields[RemotePlaylists.OWNER_FIELD] == signedInUid || fields[RemotePlaylists.VISIBILITY_FIELD] == RemotePlaylists.LINK
+        // the rules only let others read a playlist while it's shared with a link, or with them
+        val notDeleted = fields["deleted"] != true
+        val mayRead = fields[RemotePlaylists.OWNER_FIELD] == signedInUid ||
+            (fields[RemotePlaylists.VISIBILITY_FIELD] == RemotePlaylists.LINK && notDeleted) ||
+            SharingRules.isMember(fields, signedInUid)
         return if (mayRead) fields else null
     }
+
+    override suspend fun readInvite(id: String, secret: String): SharingRules.Invite? {
+        signedIn()
+        return invites[id to secret]
+    }
+
+    @Synchronized
+    override suspend fun createInvite(id: String, secret: String, invite: SharingRules.Invite) {
+        // like firestore.rules: the owner, with Pro, of a private playlist that isn't deleted
+        val uid = signedIn()
+        val fields = documents.value[id] ?: deny()
+        if (fields[RemotePlaylists.OWNER_FIELD] != uid || !isEntitled(uid)) deny()
+        if (fields[RemotePlaylists.VISIBILITY_FIELD] == RemotePlaylists.LINK || fields["deleted"] == true) deny()
+        if (!SharingRules.isSecret(secret) || invite.by != uid) deny()
+        if (invite.expiresAtMs <= now() || invite.expiresAtMs > now() + SharingRules.INVITE_LIFETIME.inWholeMilliseconds) deny()
+        invites[id to secret] = invite
+    }
+
+    @Synchronized
+    override suspend fun join(id: String, uid: String, access: Map<String, Any>) {
+        // like firestore.rules: someone else with a live invite joins a private playlist that isn't deleted
+        if (signedIn() != uid) deny()
+        val fields = documents.value[id] ?: deny()
+        val members = RemotePlaylists.membersOf(fields)
+        if (fields[RemotePlaylists.OWNER_FIELD] == uid || uid in members || members.size >= SharingRules.MAX_MEMBERS) deny()
+        if (fields[RemotePlaylists.VISIBILITY_FIELD] == RemotePlaylists.LINK || fields["deleted"] == true) deny()
+        val name = access["name"] as? String ?: deny()
+        if (access["uid"] != uid || name.isEmpty() || name.length > SharingRules.MAX_NAME_LENGTH || "playlist" in access) deny()
+        val invite = invites[id to (access["invite"] as? String ?: deny())] ?: deny()
+        if (invite.expiresAtMs <= now() || invite.by != access["invitedBy"]) deny()
+        accessDocuments[id to uid] = access + ("joinedAt" to now())
+        write(id, mapOf(SharingRules.MEMBERS_FIELD to members + uid), updateTime = false)
+    }
+
+    @Synchronized
+    override suspend fun removeMember(id: String, uid: String) {
+        // like firestore.rules: the owner removes anyone, and a member themselves
+        val me = signedIn()
+        val fields = documents.value[id] ?: deny()
+        if (fields[RemotePlaylists.OWNER_FIELD] != me && uid != me) deny()
+        accessDocuments.remove(id to uid)
+        write(id, mapOf(SharingRules.MEMBERS_FIELD to RemotePlaylists.membersOf(fields) - uid), updateTime = false)
+    }
+
+    override suspend fun readAccess(id: String): List<SharingRules.Access> {
+        if (documents.value[id]?.get(RemotePlaylists.OWNER_FIELD) != signedIn()) deny()
+        return accessDocuments.filterKeys { (playlistId, _) -> playlistId == id }.map { (key, fields) -> SharingRules.parseAccess(key.second, fields) }
+    }
+
+    override suspend fun readAccess(id: String, uid: String): SharingRules.Access? {
+        val me = signedIn()
+        if (me != uid && documents.value[id]?.get(RemotePlaylists.OWNER_FIELD) != me) deny()
+        return accessDocuments[id to uid]?.let { SharingRules.parseAccess(uid, it) }
+    }
+
+    //#endregion
+
+    //#region sharing with people
+
+    /**
+     * Whether the user with this uid has Pro, which creating invites needs. Set by [TestApp] from
+     * its account server.
+     */
+    var isEntitled: (uid: String) -> Boolean = { true }
+
+    /**
+     * The server's time in epoch milliseconds, which invites expire by. Set by [TestApp] to its clock.
+     */
+    var now: () -> Long = { serverTime }
+
+    private val invites = mutableMapOf<Pair<String, String>, SharingRules.Invite>()  // (playlist ID, secret) to invite
+    private val accessDocuments = mutableMapOf<Pair<String, String>, Map<String, Any?>>()  // (playlist ID, uid) to how they joined
+
+    /**
+     * The people the playlist [id] is shared with, or an empty list if there's no such playlist
+     */
+    fun membersOf(id: String): List<String> = documents.value[id]?.let(RemotePlaylists::membersOf).orEmpty()
+
+    /**
+     * Whether the playlist [id] exists and isn't deleted, for the tab rules' check of a playlist
+     * that shares a tab
+     */
+    fun isLive(id: String): Boolean = documents.value[id]?.let { it["deleted"] != true } == true
+
+    private fun signedIn(): String = signedInUid ?: deny()
+
+    private fun deny(): Nothing = throw AccessDeniedException("Fake server: permission-denied")
 
     //#endregion
 
