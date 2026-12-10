@@ -1,6 +1,6 @@
 package com.gbros.tabslite.scenarios
 
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistFileExportType
 import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
@@ -56,7 +56,7 @@ class PlaylistImportTest {
 
         home.importPlaylists(backup)
 
-        assertEquals(R.string.message_playlist_import_success, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
         assertEquals(setOf("Creep", "Wonderwall"), songsIn("Gig").toSet())
     }
 
@@ -71,7 +71,7 @@ class PlaylistImportTest {
 
         reconnect()  // the screen turns back on
 
-        assertEquals(R.string.message_playlist_import_success, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
         assertEquals(setOf("Creep", "Wonderwall"), songsIn("Gig").toSet())
     }
 
@@ -87,7 +87,7 @@ class PlaylistImportTest {
         // the first download after the network is back fails, with nothing else to trigger a retry
         reconnectBeforeTheServerIsReachable(whileUnreachableMs = 1_000)
 
-        assertEquals(R.string.message_playlist_import_success, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
         assertEquals(setOf("Creep", "Wonderwall"), songsIn("Gig").toSet())
     }
 
@@ -104,7 +104,7 @@ class PlaylistImportTest {
         backend.failure = null
         bringToForeground()
 
-        assertEquals(R.string.message_playlist_import_success, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
         assertEquals(setOf("Creep", "Wonderwall"), songsIn("Gig").toSet())
     }
 
@@ -116,7 +116,7 @@ class PlaylistImportTest {
         disconnect()
         home.importPlaylists(backup)
 
-        assertEquals(R.string.message_playlist_import_delayed_internet_access, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.PlaylistImportDelayedInternetAccess, home.state.shown().userMessage?.message)
         assertEquals(emptyList<String>(), songsIn("Gig"))
 
         home.dismissMessage()
@@ -138,7 +138,7 @@ class PlaylistImportTest {
         assertImporting(laterHome)
 
         reconnect()
-        assertEquals(R.string.message_playlist_import_success, laterHome.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.PlaylistImportSuccess, laterHome.state.shown().userMessage?.message)
     }
 
     @Test
@@ -149,7 +149,7 @@ class PlaylistImportTest {
 
         home.importPlaylists(withMissingTab)
 
-        assertEquals(R.string.message_playlist_import_success, home.state.shown().userMessage?.messageStringRef)
+        assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
         assertEquals(listOf("Creep"), songsIn("Gig"))
     }
 }

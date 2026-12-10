@@ -2,8 +2,8 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.ui.common.Message
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -83,6 +83,6 @@ class RatingTest {
 
         assertNull(tabScreen.state.shown().myRating)
         assertEquals(3, tabScreen.state.shown().tab?.votes)
-        assertNotNull(tabScreen.state.shown().userMessage)
+        assertEquals(Message.RatingFailed, tabScreen.state.shown().userMessage?.message)
     }
 }

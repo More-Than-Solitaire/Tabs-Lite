@@ -3,7 +3,7 @@ package com.gbros.tabslite.ui.tab
 import android.Manifest
 import android.content.ContentResolver
 import android.graphics.Bitmap
-import android.content.res.Resources.NotFoundException
+import com.gbros.tabslite.utilities.NotFoundException
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.DocumentsContract
@@ -12,7 +12,7 @@ import androidx.annotation.RequiresPermission
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.ChordFollowListener
 import com.gbros.tabslite.audio.ChordFollowState
@@ -658,7 +658,7 @@ class TabViewModel(
                 val id = resolveTabId()
                 if (id == null) {
                     ErrorReports.problem(TAG, "Couldn't get the tab for tab $tabId / playlist entry $entryId", "tab.load.no_id")
-                    if (entryId != null) LoadingState.Error(R.string.message_tab_load_from_playlist_unexpected_error) else LoadingState.Error(R.string.message_tab_load_unexpected_error, "tabId and entryId both null")
+                    if (entryId != null) LoadingState.Error(Message.TabLoadFromPlaylistUnexpectedError) else LoadingState.Error(Message.TabLoadUnexpectedError, "tabId and entryId both null")
                 } else {
                     val tab = tabs.load(id, forceDownload = forceReload)
                     refreshVersions(tab, force = forceReload)
@@ -670,26 +670,26 @@ class TabViewModel(
             } catch (ex: TabsBackend.NoInternetException) {
                 AppLog.i(TAG, "No internet while fetching tab $tabId / playlist entry $entryId", ex)
                 outcome = UsageMetrics.Outcome.OFFLINE
-                LoadingState.Error(R.string.message_tab_load_no_internet)
+                LoadingState.Error(Message.TabLoadNoInternet)
             } catch (ex: TabsBackend.UnavailableForLegalReasonsException) {
                 AppLog.i(TAG, "Tab $tabId / playlist entry $entryId unavailable for legal reasons.")
                 outcome = UsageMetrics.Outcome.UNAVAILABLE
-                LoadingState.Error(R.string.message_tab_unavailable_for_legal_reasons)
+                LoadingState.Error(Message.TabUnavailableForLegalReasons)
             } catch (ex: NotFoundException) {
                 if (resolvedTabId?.startsWith(UG_TAB_ID_PREFIX) == true) {
                     // Ultimate Guitar search still lists tabs that were taken down (usually at the copyright
                     // holder's request), but their content was never stored in Firestore, so this is expected
                     AppLog.i(TAG, "Tab $resolvedTabId / playlist entry $entryId not found; probably taken down.")
                     outcome = UsageMetrics.Outcome.UNAVAILABLE
-                    LoadingState.Error(R.string.message_tab_unavailable_for_legal_reasons)
+                    LoadingState.Error(Message.TabUnavailableForLegalReasons)
                 } else {
                     // this shouldn't happen. Tabs Lite's own tabs are only ever opened from IDs the app got from Firestore.
                     ErrorReports.unexpected(TAG, "Tab $resolvedTabId / playlist entry $entryId not found.", ex, "tab.load.not_found", ErrorReports.tags("tab_id" to resolvedTabId))
-                    if (entryId != null) LoadingState.Error(R.string.message_tab_playlist_entry_not_found) else LoadingState.Error(R.string.message_tab_not_found)
+                    if (entryId != null) LoadingState.Error(Message.TabPlaylistEntryNotFound) else LoadingState.Error(Message.TabNotFound)
                 }
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Unexpected error loading tab $tabId / playlist entry $entryId: ${ex.message}", ex, "tab.load", ErrorReports.tags("tab_id" to (resolvedTabId ?: tabId)))
-                LoadingState.Error(R.string.message_tab_load_unexpected_error, ex.message.toString())
+                LoadingState.Error(Message.TabLoadUnexpectedError, ex.message.toString())
             }
             UsageMetrics.tabLoaded(outcome, (System.nanoTime() - started) / 1_000_000.0)
             screen.update { it.copy(loadingState = loadingState) }
@@ -776,7 +776,7 @@ class TabViewModel(
                     }
                 }
                 UsageMetrics.exportFinished("tab", format.name.lowercase(), UsageMetrics.Outcome.SUCCESS)
-                UserMessage(if (isPdf) R.string.message_pdf_export_success else R.string.message_export_success)
+                UserMessage(if (isPdf) Message.PdfExportSuccess else Message.ExportSuccess)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -788,7 +788,7 @@ class TabViewModel(
                 } catch (deleteEx: Exception) {
                     AppLog.w(TAG, "Couldn't delete incomplete $format export", deleteEx)
                 }
-                UserMessage(if (isPdf) R.string.message_pdf_export_failed else R.string.message_export_failed, isError = true)
+                UserMessage(if (isPdf) Message.PdfExportFailed else Message.ExportFailed, isError = true)
             }
             screen.update { it.copy(userMessage = message) }
         }
@@ -807,7 +807,7 @@ class TabViewModel(
         )
         viewModelScope.launch {
             withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
-            screen.update { it.copy(userMessage = UserMessage(R.string.message_feedback_sent)) }
+            screen.update { it.copy(userMessage = UserMessage(Message.FeedbackSent)) }
         }
     }
 
@@ -922,7 +922,7 @@ class TabViewModel(
      */
     fun onMicrophonePermissionResult(granted: Boolean) {
         if (!granted) {
-            screen.update { it.copy(microphoneUnavailable = true, userMessage = UserMessage(R.string.message_chord_follow_needs_microphone, isError = true)) }
+            screen.update { it.copy(microphoneUnavailable = true, userMessage = UserMessage(Message.ChordFollowNeedsMicrophone, isError = true)) }
         }
     }
 
@@ -953,7 +953,7 @@ class TabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 AppLog.w(TAG, "Couldn't listen to follow chords", ex)
-                screen.update { it.copy(microphoneUnavailable = true, userMessage = UserMessage(R.string.message_chord_follow_microphone_error, isError = true)) }
+                screen.update { it.copy(microphoneUnavailable = true, userMessage = UserMessage(Message.ChordFollowMicrophoneError, isError = true)) }
             }
         }
     }
@@ -1021,7 +1021,7 @@ class TabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 AppLog.w(TAG, "Couldn't rate tab ${tab.tabId}", ex)
-                screen.update { it.copy(myRating = previous, userMessage = UserMessage(R.string.message_rating_failed, isError = true)) }
+                screen.update { it.copy(myRating = previous, userMessage = UserMessage(Message.RatingFailed, isError = true)) }
             }
         }
     }
@@ -1054,7 +1054,7 @@ class TabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 AppLog.w(TAG, "Couldn't save the note on tab $tabId", ex)
-                screen.update { it.copy(myNote = previous, userMessage = UserMessage(R.string.message_note_failed, isError = true)) }
+                screen.update { it.copy(myNote = previous, userMessage = UserMessage(Message.NoteFailed, isError = true)) }
             }
         }
     }

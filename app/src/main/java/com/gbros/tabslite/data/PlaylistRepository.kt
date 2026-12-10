@@ -1,6 +1,6 @@
 package com.gbros.tabslite.data
 
-import android.content.res.Resources.NotFoundException
+import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.Playlist

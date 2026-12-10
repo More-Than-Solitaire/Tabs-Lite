@@ -1,7 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -22,7 +22,7 @@ class TakenDownTabTest {
 
         val tabScreen = newTabScreen(tab.tabId)
 
-        assertEquals(LoadingState.Error(R.string.message_tab_unavailable_for_legal_reasons), tabScreen.state.shown().loadingState)
+        assertEquals(LoadingState.Error(Message.TabUnavailableForLegalReasons), tabScreen.state.shown().loadingState)
         assertEquals("Remember The Time", tabScreen.state.shown().tab?.songName)
     }
 
@@ -30,6 +30,6 @@ class TakenDownTabTest {
     fun aMissingTabsLiteTabStillAsksToBeReported() = app.scenario {
         val tabScreen = newTabScreen("someUserCreatedTabId")
 
-        assertEquals(LoadingState.Error(R.string.message_tab_not_found), tabScreen.state.shown().loadingState)
+        assertEquals(LoadingState.Error(Message.TabNotFound), tabScreen.state.shown().loadingState)
     }
 }

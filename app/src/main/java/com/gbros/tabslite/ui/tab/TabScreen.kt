@@ -80,6 +80,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabLink
+import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HideSystemBars
 import com.gbros.tabslite.utilities.KeepScreenOn
@@ -630,7 +631,7 @@ fun TabScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     if (loadingState is LoadingState.Error) {
-                        ErrorCard(text = String.format(stringResource(loadingState.messageStringRef), loadingState.errorDetails))
+                        ErrorCard(text = String.format(stringResource(loadingState.message.stringRes()), loadingState.errorDetails))
                     } else {
                         CircularProgressIndicator()  // still loading
                     }

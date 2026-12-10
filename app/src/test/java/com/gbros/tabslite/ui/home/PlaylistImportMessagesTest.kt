@@ -1,6 +1,6 @@
 package com.gbros.tabslite.ui.home
 
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.PlaylistRepository.ImportResult
 import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.ui.common.UserMessage
@@ -10,24 +10,24 @@ import org.junit.Test
 class PlaylistImportMessagesTest {
 
     /** The parts of a message the user sees */
-    private fun UserMessage.shown() = Triple(messageStringRef, formatArgs, isError)
+    private fun UserMessage.shown() = Triple(message, formatArgs, isError)
 
     @Test
     fun nothingImportedMessagesAreErrors() {
         assertEquals(
-            Triple(R.string.message_playlist_import_empty_file, emptyList<Any>(), true),
+            Triple(Message.PlaylistImportEmptyFile, emptyList<Any>(), true),
             nothingImportedMessage(PlaylistBackup.ReadResult.Empty).shown()
         )
         assertEquals(
-            Triple(R.string.message_playlist_import_not_a_backup, emptyList<Any>(), true),
+            Triple(Message.PlaylistImportNotABackup, emptyList<Any>(), true),
             nothingImportedMessage(PlaylistBackup.ReadResult.NotABackup).shown()
         )
         assertEquals(
-            Triple(R.string.message_playlist_import_unreadable, emptyList<Any>(), true),
+            Triple(Message.PlaylistImportUnreadable, emptyList<Any>(), true),
             nothingImportedMessage(PlaylistBackup.ReadResult.Unreadable).shown()
         )
         assertEquals(
-            Triple(R.string.message_playlist_import_nothing_found, emptyList<Any>(), true),
+            Triple(Message.PlaylistImportNothingFound, emptyList<Any>(), true),
             nothingImportedMessage(PlaylistBackup.ReadResult.Success(emptyList())).shown()
         )
     }
@@ -35,7 +35,7 @@ class PlaylistImportMessagesTest {
     @Test
     fun success() {
         assertEquals(
-            Triple(R.string.message_playlist_import_success, emptyList<Any>(), false),
+            Triple(Message.PlaylistImportSuccess, emptyList<Any>(), false),
             ImportResult(failedPlaylists = 0, waitingForInternet = false).toUserMessage().shown()
         )
     }
@@ -43,7 +43,7 @@ class PlaylistImportMessagesTest {
     @Test
     fun waitingForInternet() {
         assertEquals(
-            Triple(R.string.message_playlist_import_delayed_internet_access, emptyList<Any>(), false),
+            Triple(Message.PlaylistImportDelayedInternetAccess, emptyList<Any>(), false),
             ImportResult(failedPlaylists = 0, waitingForInternet = true).toUserMessage().shown()
         )
     }
@@ -51,7 +51,7 @@ class PlaylistImportMessagesTest {
     @Test
     fun failuresOutrankWaitingForInternet() {
         assertEquals(
-            Triple(R.string.message_playlist_import_partial_failure, emptyList<Any>(), true),
+            Triple(Message.PlaylistImportPartialFailure, emptyList<Any>(), true),
             ImportResult(failedPlaylists = 1, waitingForInternet = true).toUserMessage().shown()
         )
     }

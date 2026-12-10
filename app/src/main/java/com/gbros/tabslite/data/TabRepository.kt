@@ -321,7 +321,7 @@ class TabRepository(private val dataAccess: DataAccess, private val backend: Tab
     /**
      * The ID of the artist with this name
      *
-     * @throws android.content.res.Resources.NotFoundException if there's no such artist
+     * @throws com.gbros.tabslite.utilities.NotFoundException if there's no such artist
      */
     suspend fun findArtistId(artistName: String): String = backend.fetchArtistId(artistName)
 

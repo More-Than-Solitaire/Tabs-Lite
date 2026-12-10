@@ -1,7 +1,6 @@
 package com.gbros.tabslite.utilities
 
 import android.accounts.AuthenticatorException
-import android.content.res.Resources.NotFoundException
 import android.os.Build
 import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.SearchSuggestions

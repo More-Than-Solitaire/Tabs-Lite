@@ -2,7 +2,7 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.TabContent
-import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.create.CreateTabMode
 import com.gbros.tabslite.ui.create.FretPadKey
 import com.gbros.tabslite.ui.create.SubmitProblem
@@ -52,7 +52,7 @@ class CreateTest {
         val screen = newCreateSong("First Song")
 
         screen.enterArtist("Brand New Band")
-        assertTrue(screen.state.shown().artistFetchState is LoadingState.Error)
+        assertEquals(LoadingState.Error(Message.ArtistNameNotFound), screen.state.shown().artistFetchState)
 
         screen.createArtist()
         assertEquals(LoadingState.Success, screen.state.shown().artistFetchState)
@@ -72,7 +72,7 @@ class CreateTest {
         tab.difficultyUpdated(TabDifficulty.novice)
         tab.tuningUpdated(TabTuning.Standard)
         tab.submitTab()
-        assertTrue(tab.state.shown().submissionStatus is LoadingState.Error)
+        assertEquals(Message.TabCreationFailed, (tab.state.shown().submissionStatus as LoadingState.Error).message)
         assertEquals(1, backend.tabsOf("Wonderwall").size)
 
         signIn("alice")
@@ -278,7 +278,7 @@ class CreateTest {
 
         val unreadable = newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId, importFile = { throw java.io.IOException("Couldn't open it") })
         val error = unreadable.state.shown().submissionStatus
-        assertTrue(error is LoadingState.Error && error.messageStringRef == R.string.message_import_failed)
+        assertTrue(error is LoadingState.Error && error.message == Message.ImportFailed)
         assertEquals("{ch:Em7}Today", unreadable.content)
 
         val empty = newCreateTab(wonderwall.songId, importFile = { "\n\n" })
