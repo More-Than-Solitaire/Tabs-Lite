@@ -138,21 +138,6 @@ targets:
         OTHER_LDFLAGS: $(inherited) -framework Shared
         # the Gradle build writes outside the sandbox
         ENABLE_USER_SCRIPT_SANDBOXING: NO
-<<<<<<< HEAD
-        # Firebase for builds without GoogleService-Info.plist: production Firestore (reads that its rules
-        # allow anyone), with the public web API key, which can't sign in from the app. Release builds add
-        # the plist instead (ios/RELEASING.md). Set TABSLITE_FIREBASE_EMULATOR_HOST (e.g. localhost) to use
-        # the local emulators with TABSLITE_FIREBASE_PROJECT_ID demo-tabslite.
-        TABSLITE_FIREBASE_PROJECT_ID: tabslite
-        TABSLITE_FIREBASE_APP_ID: "1:442430777802:ios:0000000000000000"
-        TABSLITE_FIREBASE_API_KEY: AIzaSyCw6H08KQQ-kYaydQlVNR9SzOgDOMXWHkA
-        TABSLITE_FIREBASE_SENDER_ID: "442430777802"
-        TABSLITE_FIREBASE_EMULATOR_HOST: ""
-        # set with the iOS OAuth client's REVERSED_CLIENT_ID (ios/RELEASING.md); a placeholder scheme until then
-        # the ios project in Sentry (a DSN isn't a secret); CI builds with it empty, which turns Sentry off
-        SENTRY_DSN: https://d8f348e63f6e19f653200736de440123@o4510925368393728.ingest.us.sentry.io/4512579095822336
-        TABSLITE_GOOGLE_REVERSED_CLIENT_ID: com.gbros.tabslite.google-sign-in-not-configured
-=======
         # Firebase: the app's GoogleService-Info.plist (production). CI builds with
         # TABSLITE_FIREBASE_USE_PLIST=NO, which uses the local emulators of the demo-tabslite project below
         # instead, so CI never touches production (ios.yml starts them).
@@ -164,7 +149,8 @@ targets:
         TABSLITE_FIREBASE_EMULATOR_HOST: localhost
         # REVERSED_CLIENT_ID from GoogleService-Info.plist
         TABSLITE_GOOGLE_REVERSED_CLIENT_ID: com.googleusercontent.apps.442430777802-2vkbp8g27irf36u8bbhjob182aue3ivs
->>>>>>> task/ios-pro-purchases
+        # the ios project in Sentry (a DSN isn't a secret); CI builds with it empty, which turns Sentry off
+        SENTRY_DSN: https://d8f348e63f6e19f653200736de440123@o4510925368393728.ingest.us.sentry.io/4512579095822336
 
   TabsLiteTests:
     type: bundle.unit-test
