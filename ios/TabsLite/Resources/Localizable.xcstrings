@@ -361,6 +361,18 @@
         }
       }
     },
+    "action_cancel_review": {
+      "comment": "Button on the user's own tab that's waiting for review, which makes it private again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel review"
+          }
+        }
+      }
+    },
     "action_change_chord": {
       "comment": "Menu item in the visual tab editor that changes the name of a chord",
       "extractionState": "manual",
@@ -464,6 +476,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit as text"
+          }
+        }
+      }
+    },
+    "action_edit_own_tab": {
+      "comment": "Option in the Edit this tab dialog, and the title of the editor it opens, for changing the user's own private tab, or their own tab that's waiting for review, directly",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit your tab"
           }
         }
       }
@@ -683,6 +707,18 @@
         }
       }
     },
+    "action_review_and_save": {
+      "comment": "Button at the bottom of the editor, when the user edits their own private or pending tab, that opens a summary of the tab before saving it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review and save"
+          }
+        }
+      }
+    },
     "action_review_and_submit": {
       "comment": "Button at the bottom of the create-tab editor that opens a summary of the tab, with what's still missing, before submitting it",
       "extractionState": "manual",
@@ -691,6 +727,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Review and submit"
+          }
+        }
+      }
+    },
+    "action_save_changes": {
+      "comment": "Button in the review sheet that saves the changes to the user's own private or pending tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save changes"
+          }
+        }
+      }
+    },
+    "action_save_private_tab": {
+      "comment": "Button in the review sheet that saves a new tab the user chose to keep private",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save private tab"
           }
         }
       }
@@ -775,6 +835,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Submit fix"
+          }
+        }
+      }
+    },
+    "action_submit_for_review": {
+      "comment": "Button on the user's own private tab that submits it for moderators to review, so everyone can find it once it's approved",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit for review"
           }
         }
       }
@@ -1475,6 +1547,18 @@
         }
       }
     },
+    "description_edit_own_tab": {
+      "comment": "Explains the Edit your tab option in the Edit this tab dialog, shown for the user's own private tab or their own tab waiting for review",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change it now. Your tab hasn't been approved yet, so your changes don't need review."
+          }
+        }
+      }
+    },
     "description_export_chordpro": {
       "comment": "Explains the Export to ChordPro option. ChordPro is the name of a file format; don't translate it.",
       "extractionState": "manual",
@@ -1531,6 +1615,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "A ChordPro or Ultimate Guitar file, as a fix to this tab or a new version. You can check it before submitting."
+          }
+        }
+      }
+    },
+    "description_keep_private_off": {
+      "comment": "Under the Keep private switch while it's off",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moderators review it, then everyone can find it in search."
+          }
+        }
+      }
+    },
+    "description_keep_private_on": {
+      "comment": "Under the Keep private switch while it's on",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you can see this tab. You can submit it for review later."
           }
         }
       }
@@ -2504,6 +2612,30 @@
         }
       }
     },
+    "label_keep_private": {
+      "comment": "Switch in the review sheet before saving a new tab: whether only the user can see it, rather than submitting it for review so everyone can find it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep private"
+          }
+        }
+      }
+    },
+    "label_private_tab": {
+      "comment": "Badge on a tab that only the user (and anyone they share it with) can see",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private"
+          }
+        }
+      }
+    },
     "label_song_genre": {
       "extractionState": "manual",
       "localizations": {
@@ -2511,6 +2643,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Song Genre"
+          }
+        }
+      }
+    },
+    "label_tab_under_review": {
+      "comment": "Badge on the user's own tab that's waiting for moderators to approve it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Under review"
           }
         }
       }
@@ -3013,6 +3157,30 @@
         }
       }
     },
+    "message_private_tab_creation_success_description": {
+      "comment": "The body of the success dialog shown when a private tab was created",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your private tab has been saved and added to your favorites. Only you can see it, on any device where you're signed in."
+          }
+        }
+      }
+    },
+    "message_private_tab_in_shared_playlist": {
+      "comment": "Shown when the user tries to add a private tab to a playlist that's shared with a link, or to share a playlist with a link that has a private tab in it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private tabs can't go in a playlist shared with a link, since anyone with the link could see them."
+          }
+        }
+      }
+    },
     "message_rating_failed": {
       "comment": "Error message shown when saving the user's rating of a tab failed",
       "extractionState": "manual",
@@ -3181,6 +3349,30 @@
         }
       }
     },
+    "message_submit_for_review": {
+      "comment": "Body of the dialog confirming that the user wants to submit their private tab for review",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone with its link can see it while it's reviewed, and everyone can find it once it's approved. You can cancel the review until then."
+          }
+        }
+      }
+    },
+    "message_tab_access_lost": {
+      "comment": "Shown instead of a private tab that someone had shared with the user, after they stopped sharing it (or the user signed out)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You no longer have access to this private tab. Ask the person who shared it to share it with you again."
+          }
+        }
+      }
+    },
     "message_tab_creation_failed": {
       "comment": "Error message displayed when a tab couldn't be created due to unknown or other reasons. %s represents the error message returned by the system.",
       "extractionState": "manual",
@@ -3297,6 +3489,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Playlist entry not found. Please report this issue to the developer."
+          }
+        }
+      }
+    },
+    "message_tab_save_failed": {
+      "comment": "Error message shown when the changes to the user's own tab couldn't be saved. %s is the error returned by the system.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save your changes. %@"
+          }
+        }
+      }
+    },
+    "message_tab_status_change_failed": {
+      "comment": "Error message shown when the user's tab couldn't be submitted for review, or its review couldn't be cancelled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't change your tab. Check your internet connection and try again."
           }
         }
       }
@@ -5227,6 +5443,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ready to submit?"
+          }
+        }
+      }
+    },
+    "title_submit_for_review": {
+      "comment": "Title of the dialog confirming that the user wants to submit their private tab for review",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit for review?"
           }
         }
       }
