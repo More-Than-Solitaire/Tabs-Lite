@@ -8,7 +8,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.core.app.NotificationManagerCompat
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +58,7 @@ class MediaSessionNowPlayingSource(private val context: Context) : NowPlayingSou
             watch(manager.getActiveSessions(listenerComponent))
         } catch (ex: SecurityException) {
             // notification access was taken away since hasAccess() was checked
-            Log.i(TAG, "No access to media sessions: ${ex.message}")
+            AppLog.i(TAG, "No access to media sessions: ${ex.message}")
             send(null)
         }
 
@@ -66,7 +66,7 @@ class MediaSessionNowPlayingSource(private val context: Context) : NowPlayingSou
             try {
                 manager.removeOnActiveSessionsChangedListener(sessionsListener)
             } catch (ex: RuntimeException) {
-                Log.w(TAG, "Couldn't stop watching media sessions: ${ex.message}", ex)
+                AppLog.w(TAG, "Couldn't stop watching media sessions: ${ex.message}", ex)
             }
             controllers.forEach { it.unregisterCallback(controllerCallback) }
         }
@@ -88,7 +88,7 @@ class MediaSessionNowPlayingSource(private val context: Context) : NowPlayingSou
                 track to (controller.playbackState?.state == PlaybackState.STATE_PLAYING)
             } catch (ex: RuntimeException) {
                 // the session's app may have died
-                Log.w(TAG, "Couldn't read a media session: ${ex.message}", ex)
+                AppLog.w(TAG, "Couldn't read a media session: ${ex.message}", ex)
                 null
             }
         }

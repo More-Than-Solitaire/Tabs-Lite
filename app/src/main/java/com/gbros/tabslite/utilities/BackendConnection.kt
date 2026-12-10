@@ -3,7 +3,6 @@ package com.gbros.tabslite.utilities
 import android.accounts.AuthenticatorException
 import android.content.res.Resources.NotFoundException
 import android.os.Build
-import android.util.Log
 import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
@@ -120,7 +119,7 @@ object BackendConnection : TabsBackend {
                 .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
                 .build()
         } catch (ex: IllegalStateException) {
-            Log.w(TAG, "Firestore was already used, so its cache stays on disk", ex)
+            AppLog.w(TAG, "Firestore was already used, so its cache stays on disk", ex)
         }
     }
 
@@ -158,7 +157,7 @@ object BackendConnection : TabsBackend {
         song.song_id = newSongRef.id
         song.created_by = uid
         newSongRef.set(song).await()
-        Log.v(TAG, "Created song ${newSongRef.id}")
+        AppLog.v(TAG, "Created song ${newSongRef.id}")
         return newSongRef.id
     }
 
@@ -239,7 +238,7 @@ object BackendConnection : TabsBackend {
         val newTabRef = db.collection("tabs").document()
         tab.id = newTabRef.id
         newTabRef.set(tab).await()
-        Log.v(TAG, "Created tab ${newTabRef.id}")
+        AppLog.v(TAG, "Created tab ${newTabRef.id}")
         return tab.toTab()
     }
 
@@ -282,7 +281,7 @@ object BackendConnection : TabsBackend {
         } catch (ex: Exception) {
             UsageMetrics.searchSuggestionsRequested(q.length, UsageMetrics.SearchOutcome.ERROR)
             val message = "SearchSuggest ${ex.javaClass.canonicalName} while finding search suggestions. Probably no internet; no search suggestions added"
-            Log.e(TAG, message, ex)
+            AppLog.e(TAG, message, ex)
             throw SearchException(message, ex)
         }
     }
@@ -308,7 +307,7 @@ object BackendConnection : TabsBackend {
         } catch (ex: NoInternetException) {
             throw ex  // pass through NoInternetExceptions
         } catch (ex: Exception) {
-            Log.w(TAG, "Unexpected exception reading search results for page $page", ex)
+            AppLog.w(TAG, "Unexpected exception reading search results for page $page", ex)
             throw SearchException("Couldn't fetch search results for page $page", ex)
         }
 
@@ -318,7 +317,7 @@ object BackendConnection : TabsBackend {
         try {
             val searchResultTypeToken = object : TypeToken<SearchRequestType>() {}.type
             result = gson.fromJson(jsonReader, searchResultTypeToken)
-            Log.v(TAG, "Search page $page success.")
+            AppLog.v(TAG, "Search page $page success.")
         } catch (syntaxException: JsonSyntaxException) {
             // usually this block happens when the end of the exact query is reached and a 'did you mean' suggestion is available
             try {
@@ -329,7 +328,7 @@ object BackendConnection : TabsBackend {
             } catch (_: IllegalStateException) {
                 inputStream.close()
                 val message = "Search illegal state exception!  Check SearchRequestType for consistency with data.  Page $page"
-                Log.w(TAG, message, syntaxException)
+                AppLog.w(TAG, message, syntaxException)
                 throw SearchException(message, syntaxException)
             }
         } finally {
@@ -370,7 +369,7 @@ object BackendConnection : TabsBackend {
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Failed to fetch chord variations for $chunk.", ex)
+                AppLog.w(TAG, "Failed to fetch chord variations for $chunk.", ex)
                 ChordFetchReports.queryFailed(chunk, tuning, ex)
                 emptyList()
             }
@@ -384,7 +383,7 @@ object BackendConnection : TabsBackend {
                 resultMap[chordDoc.chord] = chordDoc.variations.map { variation -> variation.toChordVariation(chordDoc.chord, tuning) }
             } catch (ex: Exception) {
                 // Log the exception and continue to the next chord
-                Log.e(TAG, "Failed to fetch chord variation for '${documentSnapshot.id}'.", ex)
+                AppLog.e(TAG, "Failed to fetch chord variation for '${documentSnapshot.id}'.", ex)
                 ChordFetchReports.unreadable(documentSnapshot.id, tuning, ex)
             }
         }
@@ -393,7 +392,7 @@ object BackendConnection : TabsBackend {
         // time, since nothing is stored for them.
         val notFound = fetched.filter { it !in resultMap }
         if (notFound.isNotEmpty()) {
-            Log.w(TAG, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes}")
+            AppLog.w(TAG, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes}")
             notFound.forEach { ChordFetchReports.notFound(it, tuning) }
         }
 
@@ -439,7 +438,7 @@ object BackendConnection : TabsBackend {
                 .get(Source.SERVER).await().documents
         } catch (ex: FirebaseFirestoreException) {
             // denied before the rules allowing this are live; offline is reported by the public query
-            Log.w(TAG, "Couldn't check for the user's taken-down tabs (${ex.code})", ex)
+            AppLog.w(TAG, "Couldn't check for the user's taken-down tabs (${ex.code})", ex)
             emptyList()
         }
     }
@@ -447,7 +446,7 @@ object BackendConnection : TabsBackend {
     override suspend fun fetchTabs(
         tabIds: List<String>,
     ): List<Tab> = withContext(Dispatchers.IO) {
-        Log.v(TAG, "Loading tabs ${tabIds.joinToString()}.")
+        AppLog.v(TAG, "Loading tabs ${tabIds.joinToString()}.")
 
         val tabCollection = db.collection("tabs")
         val tabQuery = tabCollection
@@ -470,7 +469,7 @@ object BackendConnection : TabsBackend {
         }
         try {
             val requestResponse = tabDocs.mapNotNull { it.toObject<TabRequestType>() }
-            Log.v(TAG, "Parsed response for tabs ${requestResponse.joinToString { tab -> "${tab.id} (${tab.song_name})" }}")
+            AppLog.v(TAG, "Parsed response for tabs ${requestResponse.joinToString { tab -> "${tab.id} (${tab.song_name})" }}")
 
             return@withContext requestResponse.map { requestType -> requestType.toTab() }
         } catch (ex: CancellationException) {
@@ -497,7 +496,7 @@ object BackendConnection : TabsBackend {
         try {
             val querySnapshot = query.get().await()
             if (querySnapshot.isEmpty) {
-                Log.i(TAG, "No tabs found for songId: $songId")
+                AppLog.i(TAG, "No tabs found for songId: $songId")
                 return@withContext emptyList() // No tabs found, so we're done.
             }
 
@@ -508,7 +507,7 @@ object BackendConnection : TabsBackend {
                     if (tab?.content?.isBlank() == false) {
                         tab
                     } else {
-                        Log.w(TAG, "Fetched tab ${document.id} for song $songId couldn't be parsed, or has blank content. Skipping.")
+                        AppLog.w(TAG, "Fetched tab ${document.id} for song $songId couldn't be parsed, or has blank content. Skipping.")
                         null
                     }
                 } catch (ex: Exception) {
@@ -538,7 +537,7 @@ object BackendConnection : TabsBackend {
         try {
             val querySnapshot = query.get().await()
             if (querySnapshot.isEmpty) {
-                Log.d(TAG, "No tabs found for that song name")
+                AppLog.d(TAG, "No tabs found for that song name")
                 return@withContext emptyList() // No tabs found, so we're done.
             }
 
@@ -549,7 +548,7 @@ object BackendConnection : TabsBackend {
                     if (tab?.content?.isBlank() == false) {
                         tab
                     } else {
-                        Log.w(TAG, "Fetched tab ${document.id} couldn't be parsed, or has blank content. Skipping.")
+                        AppLog.w(TAG, "Fetched tab ${document.id} couldn't be parsed, or has blank content. Skipping.")
                         null
                     }
                 } catch (ex: Exception) {
@@ -637,7 +636,7 @@ object BackendConnection : TabsBackend {
                 "updated_at" to FieldValue.serverTimestamp(),
             )
         ).await()
-        Log.v(TAG, "Suggested an edit to tab ${edit.tab_id}")
+        AppLog.v(TAG, "Suggested an edit to tab ${edit.tab_id}")
         Unit
     }
 
@@ -679,7 +678,7 @@ object BackendConnection : TabsBackend {
      * @throws Exception if an unknown error occurs (could still be an internet access issue)
      */
     private suspend fun authenticatedStream(url: String): InputStream = withContext(Dispatchers.IO) {
-        Log.v(TAG, "Getting authenticated stream for url: $url.")
+        AppLog.v(TAG, "Getting authenticated stream for url: $url.")
         val deviceId = deviceIdSource.get()
         try {
             apiKeyFetchLock.lock()
@@ -696,7 +695,7 @@ object BackendConnection : TabsBackend {
         }
 
         // api key is not null
-        Log.v(TAG, "Api key: $apiKey, device id: $deviceId.")
+        AppLog.v(TAG, "Api key: $apiKey, device id: $deviceId.")
 
         var responseCode = 0
         try {
@@ -721,10 +720,10 @@ object BackendConnection : TabsBackend {
                 conn.connectTimeout = (5000)  // timeout of 5 seconds
                 conn.readTimeout = 6000
                 responseCode = conn.responseCode
-                Log.v(TAG, "Retrieved URL with response code $responseCode.")
+                AppLog.v(TAG, "Retrieved URL with response code $responseCode.")
 
                 if (responseCode == 498 && numTries == 1) {  // don't bother the second time through
-                    Log.i(
+                    AppLog.i(
                         TAG,
                         "498 response code for old api key $apiKey and device id $deviceId.  Refreshing api key"
                     )
@@ -732,7 +731,7 @@ object BackendConnection : TabsBackend {
 
                     try {
                         updateApiKey()
-                        Log.v(TAG, "Got new api key ($apiKey)")
+                        AppLog.v(TAG, "Got new api key ($apiKey)")
                     } catch (ex: Exception) {
                         // we don't have an internet connection.  Strange, because we shouldn't have gotten a 498 error code if we had no internet.
                         val msg =
@@ -740,8 +739,8 @@ object BackendConnection : TabsBackend {
                         throw Exception(msg, ex)
                     }
                 } else {
-                    Log.v(TAG, "Fetch attempt $numTries - valid token or max retries reached.")
-                    Log.v(TAG, "Response code $responseCode on try $numTries for url $url (${conn.requestMethod}).")
+                    AppLog.v(TAG, "Fetch attempt $numTries - valid token or max retries reached.")
+                    AppLog.v(TAG, "Response code $responseCode on try $numTries for url $url (${conn.requestMethod}).")
 
                     if (responseCode == 498) {
                         // read response content if our api level includes the function
@@ -761,7 +760,7 @@ object BackendConnection : TabsBackend {
                             } catch (_: Exception) { }
                         }
 
-                        Log.i(TAG, "Url not available (451: unavailable for legal reasons). content: \n$content")
+                        AppLog.i(TAG, "Url not available (451: unavailable for legal reasons). content: \n$content")
                         throw UnavailableForLegalReasonsException("Url '$url' unavailable for legal reasons: 451.\n$content")
                     } else {
                         return@withContext conn.inputStream
@@ -840,7 +839,7 @@ object BackendConnection : TabsBackend {
         // read server time into our date type of choice
         val formattedDateString = UgApiKey.formatServerTime(serverTimestamp.getServerTime())
 
-        Log.i(TAG, "Fetched server time: $formattedDateString}")
+        AppLog.i(TAG, "Fetched server time: $formattedDateString}")
         return@withContext formattedDateString
     }
 

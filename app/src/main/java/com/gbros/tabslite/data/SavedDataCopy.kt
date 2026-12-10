@@ -3,7 +3,7 @@ package com.gbros.tabslite.data
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gbros.tabslite.utilities.TAG
 import java.io.File
@@ -42,7 +42,7 @@ internal object SavedDataCopy {
                     copyTable(source, destination, table, filter)
                 } catch (ex: Exception) {
                     // e.g. a table an older saved database doesn't have yet
-                    Log.w(TAG, "Couldn't copy the saved $table table: ${ex.message}", ex)
+                    AppLog.w(TAG, "Couldn't copy the saved $table table: ${ex.message}", ex)
                     0
                 }
             }
@@ -63,7 +63,7 @@ internal object SavedDataCopy {
                 it.rawQuery("SELECT count(*) FROM sqlite_master", null).use { cursor -> cursor.moveToFirst() }
             }
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't open the saved database read-only (${ex.message}); opening it as immutable", ex)
+            AppLog.w(TAG, "Couldn't open the saved database read-only (${ex.message}); opening it as immutable", ex)
             SQLiteDatabase.openDatabase("file:${file.path}?immutable=1", null, flags)
         }
     }

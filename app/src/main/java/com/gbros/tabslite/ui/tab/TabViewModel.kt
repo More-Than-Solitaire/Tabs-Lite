@@ -6,7 +6,7 @@ import android.graphics.Bitmap
 import android.content.res.Resources.NotFoundException
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.annotation.RequiresPermission
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -670,18 +670,18 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: TabsBackend.NoInternetException) {
-                Log.i(TAG, "No internet while fetching tab $tabId / playlist entry $entryId", ex)
+                AppLog.i(TAG, "No internet while fetching tab $tabId / playlist entry $entryId", ex)
                 outcome = UsageMetrics.Outcome.OFFLINE
                 LoadingState.Error(R.string.message_tab_load_no_internet)
             } catch (ex: TabsBackend.UnavailableForLegalReasonsException) {
-                Log.i(TAG, "Tab $tabId / playlist entry $entryId unavailable for legal reasons.")
+                AppLog.i(TAG, "Tab $tabId / playlist entry $entryId unavailable for legal reasons.")
                 outcome = UsageMetrics.Outcome.UNAVAILABLE
                 LoadingState.Error(R.string.message_tab_unavailable_for_legal_reasons)
             } catch (ex: NotFoundException) {
                 if (resolvedTabId?.startsWith(UG_TAB_ID_PREFIX) == true) {
                     // Ultimate Guitar search still lists tabs that were taken down (usually at the copyright
                     // holder's request), but their content was never stored in Firestore, so this is expected
-                    Log.i(TAG, "Tab $resolvedTabId / playlist entry $entryId not found; probably taken down.")
+                    AppLog.i(TAG, "Tab $resolvedTabId / playlist entry $entryId not found; probably taken down.")
                     outcome = UsageMetrics.Outcome.UNAVAILABLE
                     LoadingState.Error(R.string.message_tab_unavailable_for_legal_reasons)
                 } else {
@@ -710,7 +710,7 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.i(TAG, "Couldn't fetch the versions of song ${tab.songId} for tab ${tab.tabId}", ex)
+                AppLog.i(TAG, "Couldn't fetch the versions of song ${tab.songId} for tab ${tab.tabId}", ex)
             }
         }
     }
@@ -726,7 +726,7 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't download chords $chords for ${tuning.instrument} in ${tuning.notes}", ex)
+                AppLog.w(TAG, "Couldn't download chords $chords for ${tuning.instrument} in ${tuning.notes}", ex)
             }
         }
     }
@@ -788,7 +788,7 @@ class TabViewModel(
                 try {
                     DocumentsContract.deleteDocument(contentResolver, exportFile)
                 } catch (deleteEx: Exception) {
-                    Log.w(TAG, "Couldn't delete incomplete $format export", deleteEx)
+                    AppLog.w(TAG, "Couldn't delete incomplete $format export", deleteEx)
                 }
                 UserMessage(if (isPdf) R.string.message_pdf_export_failed else R.string.message_export_failed, isError = true)
             }
@@ -827,7 +827,7 @@ class TabViewModel(
     private fun transpose(halfSteps: Int) {
         val tab = source.value?.tab
         if (tab == null) {
-            Log.e(TAG, "Transpose button clicked while tab was null.")
+            AppLog.e(TAG, "Transpose button clicked while tab was null.")
             return
         }
         val newTranspose = (currentTranspose() + halfSteps) % 12
@@ -954,7 +954,7 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't listen to follow chords", ex)
+                AppLog.w(TAG, "Couldn't listen to follow chords", ex)
                 screen.update { it.copy(microphoneUnavailable = true, userMessage = UserMessage(R.string.message_chord_follow_microphone_error, isError = true)) }
             }
         }
@@ -1008,7 +1008,7 @@ class TabViewModel(
     fun onRate(stars: Int) {
         val tab = source.value?.tab
         if (tab == null || account.signedInUid.value == null || stars !in 1..5) {
-            Log.w(TAG, "Rating ignored: tab loaded ${tab != null}, signed in ${account.signedInUid.value != null}, stars $stars")
+            AppLog.w(TAG, "Rating ignored: tab loaded ${tab != null}, signed in ${account.signedInUid.value != null}, stars $stars")
             return
         }
         // a rating that's still loading would overwrite this one
@@ -1022,7 +1022,7 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't rate tab ${tab.tabId}", ex)
+                AppLog.w(TAG, "Couldn't rate tab ${tab.tabId}", ex)
                 screen.update { it.copy(myRating = previous, userMessage = UserMessage(R.string.message_rating_failed, isError = true)) }
             }
         }
@@ -1040,7 +1040,7 @@ class TabViewModel(
     fun onSaveNote(text: String) {
         val tabId = source.value?.tab?.tabId
         if (tabId == null || account.signedInUid.value == null) {
-            Log.w(TAG, "Note ignored: tab loaded ${tabId != null}, signed in ${account.signedInUid.value != null}")
+            AppLog.w(TAG, "Note ignored: tab loaded ${tabId != null}, signed in ${account.signedInUid.value != null}")
             return
         }
         // a note that's still loading would overwrite this one
@@ -1055,7 +1055,7 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                Log.w(TAG, "Couldn't save the note on tab $tabId", ex)
+                AppLog.w(TAG, "Couldn't save the note on tab $tabId", ex)
                 screen.update { it.copy(myNote = previous, userMessage = UserMessage(R.string.message_note_failed, isError = true)) }
             }
         }
@@ -1243,7 +1243,7 @@ class TabViewModel(
                             } catch (ex: CancellationException) {
                                 throw ex
                             } catch (ex: Exception) {
-                                Log.w(TAG, "Couldn't load the user's rating of tab $id", ex)
+                                AppLog.w(TAG, "Couldn't load the user's rating of tab $id", ex)
                             }
                         }
                     }
@@ -1265,7 +1265,7 @@ class TabViewModel(
                             } catch (ex: CancellationException) {
                                 throw ex
                             } catch (ex: Exception) {
-                                Log.w(TAG, "Couldn't load the user's note on tab $id", ex)
+                                AppLog.w(TAG, "Couldn't load the user's note on tab $id", ex)
                             }
                         }
                     }

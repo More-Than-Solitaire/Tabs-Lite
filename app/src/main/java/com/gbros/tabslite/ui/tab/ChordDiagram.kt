@@ -20,23 +20,21 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.chrynan.chords.model.Chord
-import com.chrynan.chords.model.ChordChart
-import com.chrynan.chords.model.Finger
+import com.gbros.tabslite.data.chord.ChordTuning
+import com.gbros.tabslite.data.chord.ChordVariation
+import com.gbros.tabslite.data.chord.Finger
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * A fretboard diagram of [chord] on [chart]'s strings and frets: finger numbers in the notes, the
- * fret number beside each fret, open and muted markers above the strings and the string labels
- * below them. Every label is centred on its spot (chrynan's ChordWidget guesses where its text's
- * top-left corner goes, so its labels sit off-centre).
+ * A fretboard diagram of [variation] with one string for each string of its instrument, showing
+ * its [ChordVariation.fretRange]: finger numbers in the notes, the fret number beside each fret,
+ * open and muted markers above the strings and the string labels (the tuning's notes) below them.
+ * Every label is centred on its spot.
  */
-@OptIn(ExperimentalUnsignedTypes::class)
 @Composable
 fun ChordDiagram(
-    chord: Chord,
-    chart: ChordChart,
+    variation: ChordVariation,
     modifier: Modifier = Modifier,
     showFingerNumbers: Boolean = true,
     showStringLabels: Boolean = true,
@@ -54,15 +52,20 @@ fun ChordDiagram(
             textAlign = Paint.Align.CENTER
         }
     }
+    val tuningLabels = remember(variation.instrument, variation.tuning) {
+        ChordTuning.stringLabels(variation.instrument, variation.tuning)
+    }
+    val frets = remember(variation) { variation.fretRange() }
     Canvas(modifier = modifier) {
-        val stringCount = chart.stringCount
-        val fretCount = chart.fretEnd.number - chart.fretStart.number + 1
+        val stringCount = tuningLabels.size
+        val fretCount = frets.last - frets.first + 1
+        // string 1 (the highest) is the first label
         val stringLabels = if (showStringLabels) {
-            chart.stringLabels.mapNotNull { label -> label.label?.let { label.string.number to it } }.toMap()
+            tuningLabels.withIndex().associate { (index, label) -> index + 1 to label }
         } else {
             emptyMap()
         }
-        val fretLabels = (chart.fretStart.number..chart.fretEnd.number).map { it.toString() }
+        val fretLabels = frets.map { it.toString() }
 
         paint.textSize = labelTextSize.toPx()
         val widestFretLabel = fretLabels.maxOf { paint.measureText(it) }
@@ -91,11 +94,11 @@ fun ChordDiagram(
         fretLabels.forEachIndexed { row, label ->
             drawCenteredText(label, layout.fretLabelX, layout.rowCenterY(row + 1), labelColor, paint)
         }
-        chord.mutes.filter { it.string.number in 1..stringCount }.forEach {
-            drawCenteredText(mutedStringText, layout.stringX(it.string.number), layout.topLabelY, labelColor, paint)
+        variation.mutedChordMarkers.filter { it.string in 1..stringCount }.forEach {
+            drawCenteredText(mutedStringText, layout.stringX(it.string), layout.topLabelY, labelColor, paint)
         }
-        chord.opens.filter { it.string.number in 1..stringCount }.forEach {
-            drawCenteredText(openStringText, layout.stringX(it.string.number), layout.topLabelY, labelColor, paint)
+        variation.openChordMarkers.filter { it.string in 1..stringCount }.forEach {
+            drawCenteredText(openStringText, layout.stringX(it.string), layout.topLabelY, labelColor, paint)
         }
         stringLabels.filterKeys { it in 1..stringCount }.forEach { (string, label) ->
             drawCenteredText(label, layout.stringX(string), layout.bottomLabelY, labelColor, paint)
@@ -104,13 +107,12 @@ fun ChordDiagram(
         // bars and notes, with their finger numbers
         val radius = layout.noteDiameter / 2
         val fingerTextSize = layout.noteDiameter * 0.6f
-        val frets = chart.fretStart.number..chart.fretEnd.number
-        chord.bars.filter {
-            it.fret.number in frets && it.startString.number in 1..stringCount && it.endString.number in 1..stringCount
+        variation.barChordMarkers.filter {
+            it.fret in frets && it.startString in 1..stringCount && it.endString in 1..stringCount
         }.forEach { bar ->
-            val y = layout.rowCenterY(bar.fret.number - chart.fretStart.number + 1)
-            val left = min(layout.stringX(bar.startString.number), layout.stringX(bar.endString.number))
-            val right = max(layout.stringX(bar.startString.number), layout.stringX(bar.endString.number))
+            val y = layout.rowCenterY(bar.fret - frets.first + 1)
+            val left = min(layout.stringX(bar.startString), layout.stringX(bar.endString))
+            val right = max(layout.stringX(bar.startString), layout.stringX(bar.endString))
             drawRoundRect(
                 color = noteColor,
                 topLeft = Offset(left - radius, y - radius),
@@ -119,18 +121,18 @@ fun ChordDiagram(
             )
             if (showFingerNumbers && bar.finger != Finger.UNKNOWN) {
                 paint.textSize = fingerTextSize
-                drawCenteredText(bar.finger.toString(), (left + right) / 2, y, noteTextColor, paint)
+                drawCenteredText(bar.finger.position.toString(), (left + right) / 2, y, noteTextColor, paint)
             }
         }
-        chord.notes.filter { it.fret.number in frets && it.string.number in 1..stringCount }.forEach { note ->
+        variation.noteChordMarkers.filter { it.fret in frets && it.string in 1..stringCount }.forEach { note ->
             val center = Offset(
-                layout.stringX(note.string.number),
-                layout.rowCenterY(note.fret.number - chart.fretStart.number + 1),
+                layout.stringX(note.string),
+                layout.rowCenterY(note.fret - frets.first + 1),
             )
             drawCircle(noteColor, radius, center)
             if (showFingerNumbers && note.finger != Finger.UNKNOWN) {
                 paint.textSize = fingerTextSize
-                drawCenteredText(note.finger.toString(), center.x, center.y, noteTextColor, paint)
+                drawCenteredText(note.finger.position.toString(), center.x, center.y, noteTextColor, paint)
             }
         }
     }

@@ -9,7 +9,6 @@ pluginManagement {
         }
         mavenCentral()
         gradlePluginPortal()
-        maven(url = "https://repo.repsy.io/mvn/chrynan/public")
         maven(url = "https://jitpack.io")
 
     }
@@ -23,7 +22,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven(url = "https://repo.repsy.io/mvn/chrynan/public")
         maven(url = "https://jitpack.io")
     }
 }

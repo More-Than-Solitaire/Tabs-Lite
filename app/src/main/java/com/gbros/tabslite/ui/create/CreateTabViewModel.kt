@@ -1,6 +1,6 @@
 package com.gbros.tabslite.ui.create
 
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -627,7 +627,7 @@ class CreateTabViewModel(
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't check for an earlier fix to tab ${tab.tabId}", ex)
+            AppLog.w(TAG, "Couldn't check for an earlier fix to tab ${tab.tabId}", ex)
             null
         }
         val original = Original(tab.content, tab.versionDescription, difficultyOf(tab.difficulty), TabTuning.fromString(tab.tuning), tab.capo)
@@ -661,7 +661,7 @@ class CreateTabViewModel(
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't import a tab file", ex)
+            AppLog.w(TAG, "Couldn't import a tab file", ex)
             form.update { it.copy(submissionStatus = LoadingState.Error(messageStringRef = R.string.message_import_failed, errorDetails = ex.message ?: "Unknown error")) }
         }
     }
@@ -707,7 +707,7 @@ class CreateTabViewModel(
                 null
             }
             if (songDetails == null) {
-                Log.e(TAG, "Couldn't find song $selectedSongId for tab creation")
+                AppLog.e(TAG, "Couldn't find song $selectedSongId for tab creation")
                 form.update { it.copy(songName = "", artistName = "") }
             } else {
                 form.update { it.copy(songName = songDetails.song_name, artistName = songDetails.artist_name) }

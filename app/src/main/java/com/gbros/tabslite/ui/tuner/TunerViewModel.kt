@@ -1,7 +1,7 @@
 package com.gbros.tabslite.ui.tuner
 
 import android.Manifest
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import androidx.annotation.RequiresPermission
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -209,7 +209,7 @@ class TunerViewModel(
                 .flowOn(Dispatchers.Default)
                 .catch { ex ->
                     if (ex is CancellationException) throw ex
-                    Log.w(TAG, "Tuner audio failed: ${ex.message}", ex)
+                    AppLog.w(TAG, "Tuner audio failed: ${ex.message}", ex)
                     live.update { it.copy(microphoneError = true) }
                 }
                 .collect { result -> onFrame(result) }

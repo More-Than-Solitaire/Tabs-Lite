@@ -1,6 +1,5 @@
 package com.gbros.tabslite.utilities
 
-import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
@@ -20,14 +19,14 @@ fun KeepScreenOn() {
         ScreenOnHelper.screenOnUsers.putIfAbsent(currentView.id, mutableListOf())
         ScreenOnHelper.screenOnUsers[currentView.id]!!.add(myUserId)
         currentView.keepScreenOn = true
-        Log.d(TAG, "enabled keepScreenOn for ${currentView.id}")
+        AppLog.d(TAG, "enabled keepScreenOn for ${currentView.id}")
 
         onDispose {
             ScreenOnHelper.screenOnUsers[currentView.id]!!.remove(myUserId)
             if (ScreenOnHelper.screenOnUsers[currentView.id]!!.isEmpty()) {
                 // we were the last ones needing this screen kept on; disable
                 currentView.keepScreenOn = false
-                Log.d(TAG, "disabling keepScreenOn for ${currentView.id}")
+                AppLog.d(TAG, "disabling keepScreenOn for ${currentView.id}")
             }
         }
     }

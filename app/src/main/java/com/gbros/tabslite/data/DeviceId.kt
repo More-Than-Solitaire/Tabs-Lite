@@ -1,6 +1,6 @@
 package com.gbros.tabslite.data
 
-import android.util.Log
+import com.gbros.tabslite.utilities.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,7 +39,7 @@ class DeviceId(
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: Exception) {
-        Log.w(TAG, "Couldn't read the saved device ID: ${ex.message}", ex)
+        AppLog.w(TAG, "Couldn't read the saved device ID: ${ex.message}", ex)
         null
     }
 
@@ -49,7 +49,7 @@ class DeviceId(
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't save the device ID; using it for this run only: ${ex.message}", ex)
+            AppLog.w(TAG, "Couldn't save the device ID; using it for this run only: ${ex.message}", ex)
         }
     }
 
