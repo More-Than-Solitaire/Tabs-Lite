@@ -5,6 +5,32 @@ The SwiftUI screens depend only on the protocols and UI state structs in `ios/Sh
 database live in a `:shared` Kotlin Multiplatform module, the fakes are replaced by one small adapter per
 ViewModel, and the screens don't change.
 
+**Status.** `:shared` exists and builds for `iosArm64` and `iosSimulatorArm64` (see `ARCHITECTURE_PLAN.md`,
+"Shared module"), with SKIE and the `Shared` XCFramework as described below. `.github/workflows/shared-ios.yml`
+runs its common tests on the iOS simulator and builds the framework. The SwiftUI app still uses `SharedStubs`;
+binding it (the adapters below) and writing the Swift implementations of the platform interfaces (section 4)
+are the next step. Where this plan and the built module differ:
+
+- No `iosX64`: the multiplatform `androidx.lifecycle` the ViewModels use doesn't publish it, so Intel Macs
+  can't run the simulator build.
+- The container is `createIosAppContainer(...)` (`shared/src/iosMain/.../IosAppContainer.kt`). It takes the
+  Swift implementations as parameters and returns the shared `AppContainer`, whose repositories and
+  `newAudioInput()`/`newAudioOutput()` the ViewModel factory uses. It also sets where `ErrorReports` and
+  `UsageMetrics` send (an `ErrorReporter` and a `MetricsSink`, e.g. over Sentry Cocoa; pass nil to only log),
+  and gives Now Playing a source that's always off.
+- To end a ViewModel's `viewModelScope`, wrap it in `ViewModelLifetime(viewModel:)` and call `clear()` from the
+  adapter's `deinit`.
+- SKIE runs with its defaults, so Kotlin default arguments aren't Swift defaults: Swift passes every argument.
+- The database is `AppDatabase.create()`, in the app's Documents directory on `BundledSQLiteDriver`.
+- `AccountUiState.plusExpiresAt` is a `kotlin.time.Instant` (was `Date`): convert with
+  `Date(timeIntervalSince1970: Double(instant.toEpochMilliseconds()) / 1000)`.
+- `TunerViewModel` takes an `AudioOutput` (the speaker, for reference tones) after its `AudioInput`.
+- The Kotlin interfaces section 4's Swift services implement, all parameters of `createIosAppContainer`:
+  `TabsBackend` (Firestore and Functions; delegate search, suggestions and Popular to `UltimateGuitarApi`),
+  `AccountAuth`, `GoogleSignIn`, `EntitlementSource`, `AccountFunctions`, `ProPurchases` (StoreKit),
+  `RemotePlaylistStore`, `DocumentFiles` (files are opaque strings, e.g. a file URL), `TabPdfWriter`,
+  `FeedbackSender`, `AudioInput`, `AudioOutput`, and optionally `ErrorReporter` and `MetricsSink`.
+
 ## 1. Export `:shared` as an XCFramework
 
 In `shared/build.gradle.kts`:
@@ -16,11 +42,13 @@ plugins {
 }
 
 kotlin {
-    listOf(iosArm64(), iosSimulatorArm64(), iosX64()).forEach {
+    val xcFramework = XCFramework("Shared")
+    listOf(iosArm64(), iosSimulatorArm64()).forEach {
         it.binaries.framework {
             baseName = "Shared"
             isStatic = true
-            export(libs.kotlinx.coroutines.core)   // so StateFlow types are visible to Swift
+            export(libs.org.jetbrains.kotlinx.coroutines.core)   // so StateFlow types are visible to Swift
+            xcFramework.add(this)
         }
     }
 }
@@ -63,8 +91,7 @@ needs less code on both sides.
 
 Each adapter is an `@Observable` class that owns the Kotlin ViewModel, collects its `StateFlow` on the main
 actor, converts the Kotlin UI state to the Swift struct, and forwards events. It clears the Kotlin ViewModel
-(`viewModel.onCleared()`, through a small `clear()` the shared module exposes, since `ViewModel.clear` is
-internal) when it's deinitialized, which ends the `viewModelScope`.
+(`ViewModelLifetime(viewModel:).clear()` from `:shared`, since `ViewModel.clear` is internal) when it's deinitialized, which ends the `viewModelScope`.
 
 ```swift
 import Shared
@@ -73,12 +100,14 @@ import SharedStubs   // the contract: UI state structs and protocols
 @Observable @MainActor
 final class SongVersionViewModelAdapter: SongVersionViewModeling {
     private let kotlin: Shared.SongVersionViewModel
+    private let lifetime: ViewModelLifetime
     private(set) var state = SongVersionUiState()
     let tabSearchBarViewModel: any TabSearchBarViewModeling
     private var collecting: Task<Void, Never>?
 
     init(_ kotlin: Shared.SongVersionViewModel) {
         self.kotlin = kotlin
+        lifetime = ViewModelLifetime(viewModel: kotlin)
         tabSearchBarViewModel = TabSearchBarAdapter(kotlin.tabSearchBarViewModel)
         collecting = Task { [weak self] in
             for await value in kotlin.state {            // SKIE: StateFlow is an AsyncSequence
@@ -87,7 +116,7 @@ final class SongVersionViewModelAdapter: SongVersionViewModeling {
         }
     }
 
-    deinit { collecting?.cancel(); kotlin.clear() }
+    deinit { collecting?.cancel(); lifetime.clear() }
 
     func onTypeSelected(type: TabType) { kotlin.onTypeSelected(type: Shared.TabType(type)) }
 }
@@ -110,7 +139,7 @@ using the Kotlin types directly in the screens, but keeping Swift structs means 
 the Kotlin framework, and Swift gets value types with `Hashable`.
 
 `ViewModelFactory` gets a KMP implementation, `SharedViewModelFactory`, built from the iOS `AppContainer`
-(`Shared.AppContainer(platform: IosPlatform(...))`), whose methods construct each Kotlin ViewModel with the
+(`createIosAppContainer(...)`, see "Status"), whose methods construct each Kotlin ViewModel with the
 container's repositories, as each Android destination does, and wrap it in its adapter. `TabsLiteApp` swaps
 `FakeViewModelFactory` for it.
 
@@ -214,7 +243,8 @@ the app's associated domains.
 
 ## 6. Building
 
-The Windows machine can't run Xcode, so `.github/workflows/ios.yml` builds on a `macos-15` runner: it checks
+The Windows machine can't run Xcode or build Kotlin/Native iOS targets. `.github/workflows/shared-ios.yml` runs
+`:shared:iosSimulatorArm64Test` and builds the XCFramework on macOS, and `.github/workflows/ios.yml` builds the app on a `macos-15` runner: it checks
 the string catalog is up to date, runs `xcodegen generate`, `xcodebuild build-for-testing`,
 `xcodebuild test-without-building` on an iPhone simulator, and then `ios/scripts/screenshots.sh`, which opens
 each main screen with `-tab`/`-route tabslite://...` launch arguments and saves light and dark screenshots as the

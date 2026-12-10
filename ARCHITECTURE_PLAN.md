@@ -205,6 +205,38 @@ Kotlin) or in Swift against Firebase's iOS SDK and StoreKit, decided at the port
 shared code only sees these interfaces. `TabsBackend`/`BackendConnection` is already such a seam
 for tab content and is left as it is.
 
+### Shared module
+
+The iOS app uses the same ViewModels, repositories and database as the Android app, through a
+Kotlin Multiplatform module, `:shared`. It has the Android target and `iosArm64` and
+`iosSimulatorArm64`; there's no `iosX64` (Intel simulators), because the multiplatform
+`androidx.lifecycle` the ViewModels use no longer publishes it.
+
+- **`commonMain`** has everything that doesn't need a platform: the models, `AppDatabase` and the
+  DAO, the repositories, the ultimate-guitar.com client, the audio analysis, the ViewModels and
+  the `AppContainer` core. Packages didn't change in the move, so a screen in `:app` and its
+  ViewModel in `:shared` still share a package.
+- **`androidMain` and `iosMain`** hold the `expect`/`actual` pieces: `AppLog` (logcat / NSLog), the
+  Ktor engine (OkHttp / Darwin) and its offline errors, and how the database is opened. Android
+  keeps opening `local-tabs-db` the way it always has (Room without a driver, on the framework's
+  SQLite), so upgrades from every past version work unchanged. iOS uses `BundledSQLiteDriver`.
+  Both run the same migrations, which only run SQL on a connection.
+- **Bigger platform services are interfaces** in `commonMain` (the table above, plus `TabsBackend`,
+  `DocumentFiles`, `TabPdfWriter`, `AudioInput`/`AudioOutput`, `FeedbackSender`, `ErrorReporter`,
+  `MetricsSink`), which the common `AppContainer` takes as constructor parameters.
+  `AndroidAppContainer` in `:app` passes the Android implementations, and `createIosAppContainer`
+  takes the Swift ones.
+- **`:app` is the Android shell**: Compose UI, navigation, resources, and the Android
+  implementations.
+- **`:testing` holds the fakes** of those interfaces, so tests in both modules can use them. The
+  Robolectric scenario tests stay in `:app`.
+
+Swift sees the module as the static `Shared` XCFramework, with SKIE making flows, `suspend`
+functions, sealed classes and enums idiomatic Swift; `ios/INTEGRATION.md` describes how the SwiftUI
+screens bind to it. Kotlin/Native only builds iOS targets on macOS, so `.github/workflows/shared-ios.yml`
+runs the common tests on the iOS simulator and builds the framework there.
+
+
 ### Packages: by feature, VM next to its screen
 
 ```
