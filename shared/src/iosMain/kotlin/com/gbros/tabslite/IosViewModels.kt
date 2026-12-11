@@ -53,7 +53,7 @@ class IosViewModels(private val app: AppContainer) {
      */
     fun songSelection(query: String): SearchViewModel = SearchViewModel(query, artistId = null, allowPending = true, letUserChooseTypes = false, app.tabs, app.settings, app.nowPlaying, app.edition)
 
-    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.nowPlaying, type)
+    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, app.nowPlaying, type)
 
     /**
      * @param openedWithInvite whether the tab was opened from an invite link to a private tab, which
