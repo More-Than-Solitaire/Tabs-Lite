@@ -162,6 +162,11 @@ struct PlaylistsScreen: View {
                                     .foregroundStyle(.secondary)
                                     .accessibilityLabel(L.s("playlist_shared_status"))
                             }
+                            if state.playlistsSharedWithPeople.contains(playlist.syncId) {
+                                Image(systemName: "person.2.fill")
+                                    .foregroundStyle(.tint)
+                                    .accessibilityLabel(L.s("playlist_shared_with_people_status"))
+                            }
                         }
                         if !playlist.description.isEmpty {
                             Text(playlist.description).font(.subheadline).foregroundStyle(.secondary)

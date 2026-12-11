@@ -8,7 +8,14 @@ import UniformTypeIdentifiers
 /// next songs. The screen stays on while it's open.
 struct TabScreen: View {
     let viewModel: any TabViewModeling
+    /// Joining a private tab opened from an invite link, or nil if it wasn't opened from one
+    var join: (any JoinViewModeling)? = nil
+    /// Makes the share sheet's ViewModel for a private tab, by its ID
+    var makeSharing: ((String) -> any TabSharingViewModeling)? = nil
     @Environment(Router.self) private var router
+    /// The join sheet, open at first when the tab was opened from an invite link
+    @State private var showingJoin = true
+    @State private var showingShare = false
     @Environment(\.openURL) private var openURL
     @State private var autoscroll = AutoscrollDriver()
     @State private var showingSimplify = false
@@ -30,6 +37,11 @@ struct TabScreen: View {
                 } description: {
                     Text(error)
                 } actions: {
+                    // a private tab opened from an invite can't be read until the user joins it
+                    if case .error(.messageTabJoinToOpen, _) = state.loadingState, join != nil {
+                        Button(L.s("action_join_shared")) { showingJoin = true }
+                            .buttonStyle(.borderedProminent)
+                    }
                     Button(L.s("generic_action_reload")) { viewModel.onReload() }
                 }
             } else {
@@ -44,6 +56,7 @@ struct TabScreen: View {
             UIApplication.shared.isIdleTimerDisabled = true
             if let chord = LaunchOptions.openChord { viewModel.onChordClick(chord: chord) }
             if ScreenshotOptions.sheet == .simplify { showingSimplify = true }
+            if ScreenshotOptions.sheet == .shareTab && state.sharesPrivateTab { showingShare = true }
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
@@ -91,6 +104,24 @@ struct TabScreen: View {
         .sheet(isPresented: $showingFeedback) {
             FeedbackSheet(title: L.s("feedback_title_tab")) { viewModel.sendFeedback(message: $0, email: $1) }
         }
+        .sheet(isPresented: $showingShare) {
+            if let tab = state.tab, let makeSharing {
+                WithViewModel(make: { makeSharing(tab.tabId) }) { sharing in
+                    TabShareSheet(
+                        viewModel: sharing,
+                        onGetPro: {
+                            showingShare = false
+                            router.push(.account)
+                        },
+                        onLeft: {
+                            showingShare = false
+                            viewModel.onReload()
+                        }
+                    )
+                }
+            }
+        }
+        .joinWithInvite(join, isPresented: $showingJoin) { viewModel.onReload() }
         .fileExporter(
             isPresented: Binding(get: { exportFormat != nil }, set: { if !$0 { exportFormat = nil } }),
             document: ExportPlaceholderDocument(),
@@ -121,6 +152,17 @@ struct TabScreen: View {
                     onSignIn: { router.push(.account) },
                     onEditNote: { showingNote = true }
                 )
+                if state.sharesPrivateTab && tab.isSharedWithOthers {
+                    // how many people a private tab is shared with, besides its author (TabStatusRow.kt)
+                    Button { showingShare = true } label: {
+                        Label(L.plural("label_shared_with_count", tab.readers.count - 1), systemImage: "person.2.fill")
+                            .font(.footnote.weight(.medium))
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                    .disabled(makeSharing == nil)
+                }
                 if state.hasChords {
                     TransposeBar(state: state, viewModel: viewModel) { showingSimplify = true }
                 }
@@ -178,8 +220,15 @@ struct TabScreen: View {
                 .accessibilityLabel(L.s("title_add_to_playlist_dialog"))
 
                 Menu {
-                    ShareLink(item: URL(string: TabLink.link(tabId: tab.tabId))!, subject: Text(tab.title)) {
-                        Label(L.s("generic_action_share"), systemImage: "square.and.arrow.up")
+                    if state.sharesPrivateTab && makeSharing != nil {
+                        // a private tab is shared with people rather than with its link
+                        Button { showingShare = true } label: {
+                            Label(L.s("generic_action_share"), systemImage: "person.badge.plus")
+                        }
+                    } else {
+                        ShareLink(item: URL(string: TabLink.link(tabId: tab.tabId))!, subject: Text(tab.title)) {
+                            Label(L.s("generic_action_share"), systemImage: "square.and.arrow.up")
+                        }
                     }
                     Menu {
                         Button { exportFormat = .pdf } label: { Label(L.s("generic_action_export_to_pdf"), systemImage: "doc.richtext") }

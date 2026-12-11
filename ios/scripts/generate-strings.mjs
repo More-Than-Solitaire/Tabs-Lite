@@ -10,7 +10,8 @@
 //   ios/scripts/ios-strings.json                   strings only the iOS app has (keys start with ios_)
 //
 // Android format specifiers are converted to Apple ones (%s -> %@, %d -> %lld, positional ones keep their
-// position), escaped quotes are unescaped, and <annotation> tags are dropped (their text is kept).
+// position), escaped quotes are unescaped, and <annotation> tags are dropped (their text is kept). <plurals>
+// become plural variations, which `String.localizedStringWithFormat` picks from (`L.plural` in the app).
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,8 +59,25 @@ function parseStrings(file) {
     const comment = /translation_description="([^"]*)"/.exec(attrs)?.[1];
     out.set(name, { value: decode(m[2]), translatable, comment: comment ? decode(comment).replace(/%@/g, '%s') : undefined });
   }
+  const plurals = /<plurals\s+([^>]*?)>([\s\S]*?)<\/plurals>/g;
+  while ((m = plurals.exec(xml))) {
+    const attrs = m[1];
+    const name = /name="([^"]+)"/.exec(attrs)?.[1];
+    if (!name) continue;
+    const forms = {};
+    const items = /<item\s+quantity="([a-z]+)"\s*>([\s\S]*?)<\/item>/g;
+    let item;
+    while ((item = items.exec(m[2]))) forms[item[1]] = decode(item[2]);
+    const comment = /translation_description="([^"]*)"/.exec(attrs)?.[1];
+    out.set(name, { plural: forms, translatable: !/translatable="false"/.test(attrs), comment: comment ? decode(comment).replace(/%@/g, '%s') : undefined });
+  }
   return out;
 }
+
+/// A localization: a string, or plural forms
+const localization = ({ value, plural }) => plural
+  ? { variations: { plural: Object.fromEntries(Object.entries(plural).map(([quantity, v]) => [quantity, { stringUnit: { state: 'translated', value: v } }])) } }
+  : { stringUnit: { state: 'translated', value } };
 
 const english = parseStrings(join(res, 'values', 'strings.xml'));
 const iosOnly = JSON.parse(readFileSync(join(root, 'ios', 'scripts', 'ios-strings.json'), 'utf8'));
@@ -73,11 +91,12 @@ const translations = existsSync(res)
   : [];
 
 const strings = {};
-for (const [key, { value, comment, translatable }] of english) {
-  const localizations = { en: { stringUnit: { state: 'translated', value } } };
+for (const [key, english_] of english) {
+  const { comment, translatable } = english_;
+  const localizations = { en: localization(english_) };
   for (const [lang, table] of translatable ? translations : []) {
     const t = table.get(key);
-    if (t && t.value) localizations[lang] = { stringUnit: { state: 'translated', value: t.value } };
+    if (t && (t.value || t.plural)) localizations[lang] = localization(t);
   }
   strings[key] = { ...(comment ? { comment } : {}), extractionState: 'manual', ...(translatable ? {} : { shouldTranslate: false }), localizations };
 }

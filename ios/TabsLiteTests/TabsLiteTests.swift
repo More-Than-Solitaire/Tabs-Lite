@@ -202,6 +202,27 @@ final class RouterTests: XCTestCase {
         XCTAssertNil(Router.route(for: URL(string: "https://example.com/tab/1")!))
     }
 
+    func testInviteLinksOpenTheJoinFlow() {
+        let secret = SampleData.inviteSecret
+        XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/tab/abc?invite=\(secret)")!), .tab(tabId: "abc", invite: secret))
+        XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/playlist/p1?invite=\(secret)")!), .sharedPlaylist(shareId: "p1", invite: secret))
+        XCTAssertEqual(Router.route(for: URL(string: "tabslite://playlist/p1?invite=\(secret)")!), .sharedPlaylist(shareId: "p1", invite: secret))
+        // a secret of the wrong shape is ignored, as SharingRules.parseInviteLink ignores it
+        XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/tab/abc?invite=short")!), .tab(tabId: "abc"))
+    }
+
+    func testInviteLinksRoundTrip() {
+        let link = SharingRules.inviteLink(target: .tab, id: "a b", secret: SampleData.inviteSecret)
+        XCTAssertEqual(link, "https://tabslite.com/tab/a%20b?invite=\(SampleData.inviteSecret)")
+        XCTAssertEqual(SharingRules.inviteSecret(in: URL(string: link)!), SampleData.inviteSecret)
+    }
+
+    func testJoinNamesAreTidied() {
+        XCTAssertEqual(SharingRules.normalizeName("  Ada \n  Lovelace "), "Ada Lovelace")
+        XCTAssertFalse(SharingRules.isValidName("   "))
+        XCTAssertEqual(SharingRules.normalizeName(String(repeating: "a", count: 150)).count, SharingRules.maxNameLength)
+    }
+
     func testAppLinks() {
         XCTAssertEqual(Router.route(for: URL(string: "tabslite://myplaylist/1")!), .playlist(playlistId: 1))
         XCTAssertEqual(Router.route(for: URL(string: "tabslite://account")!), .account)
@@ -295,12 +316,80 @@ final class ProGatingTests: XCTestCase {
         }
     }
 
+    func testInvitingPeopleNeedsPro() {
+        for pro in [false, true] {
+            let sharing = FakeTabSharingViewModel(store: store(pro: pro), tabId: SampleData.myPrivateTabId)
+            var created: String?
+            sharing.createInvite { created = $0 }
+            XCTAssertEqual(created != nil, pro)
+            XCTAssertEqual(sharing.state.message?.message, pro ? nil : .messageInviteProNeeded)
+        }
+    }
+
     func testProCostsEightNinetyNineAYear() {
         let account = FakeAccountViewModel(store: store(pro: false), billing: FakeStoreBilling())
         XCTAssertEqual(account.state.plusPrice, "$8.99")
     }
 }
 
+/// Sharing with people on the fakes, which follow the shared ViewModels: joining with an invite, and the owner
+/// seeing and removing who has access
+final class SharingTests: XCTestCase {
+    func testJoiningAPrivateTabOpensIt() {
+        let store = FakeStore()
+        let tab = FakeTabViewModel(store: store, tabId: SampleData.invitedTabId, openedWithInvite: true)
+        XCTAssertEqual(tab.state.loadingState, .error(message: .messageTabJoinToOpen))
+        let join = FakeJoinViewModel(store: store, target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret)
+        XCTAssertEqual(join.state.name, "Sam")
+        XCTAssertTrue(join.state.canJoin)
+        join.join()
+        XCTAssertEqual(join.state.status, .joined)
+        XCTAssertEqual(tab.state.loadingState, .success)
+    }
+
+    func testAnExpiredInviteSaysSo() {
+        let join = FakeJoinViewModel(store: FakeStore(), target: .tab, id: SampleData.invitedTabId, secret: "expired" + String(repeating: "x", count: 36))
+        join.join()
+        XCTAssertEqual(join.state.status, .failed(message: .messageInviteExpired))
+    }
+
+    func testJoiningNeedsANameAndAnAccount() {
+        let store = FakeStore()
+        let join = FakeJoinViewModel(store: store, target: .playlist, id: "choir-practice", secret: SampleData.inviteSecret)
+        join.onNameChange(name: "  ")
+        XCTAssertFalse(join.state.canJoin)
+        store.signedInEmail = nil
+        join.onNameChange(name: "Sam")
+        XCTAssertFalse(join.state.canJoin)
+    }
+
+    func testAPlaylistSharedWithTheUserLocksTabsTheyCantOpen() {
+        let shared = FakeSharedPlaylistViewModel(store: FakeStore(), shareId: "band-setlist")
+        guard case .loaded(let playlist, let locked, _) = shared.state.status else { return XCTFail("not loaded") }
+        XCTAssertTrue(playlist.isMember)
+        XCTAssertEqual(locked, ["sample-wade-water"])
+    }
+
+    func testTheAuthorSeesAndRemovesPeople() {
+        let store = FakeStore()
+        let sharing = FakeTabSharingViewModel(store: store, tabId: SampleData.myPrivateTabId)
+        XCTAssertTrue(sharing.state.isAuthor)
+        XCTAssertNil(sharing.state.people)
+        sharing.loadPeople()
+        XCTAssertEqual(sharing.state.people?.map(\.name), ["Ada", "Grace"])
+        sharing.removePerson(uid: "uid-ada")
+        XCTAssertEqual(sharing.state.people?.map(\.name), ["Grace"])
+        XCTAssertFalse(store.tabs[SampleData.myPrivateTabId]!.readers.contains("uid-ada"))
+    }
+
+    func testThePlaylistOwnerSeesAndRemovesMembers() {
+        let store = FakeStore()
+        let playlist = FakePlaylistViewModel(store: store, playlistId: 2)
+        XCTAssertEqual(playlist.state.memberCount, 2)
+        playlist.loadPeople()
+        playlist.removeMember(uid: "uid-ben")
+        XCTAssertEqual(playlist.state.people?.map(\.uid), ["uid-grace"])
+        XCTAssertEqual(playlist.state.memberCount, 1)
 /// What the edition without accounts (the `TabsLiteFoss` target, `Edition.FOSS`) shows, on the fakes with
 /// `accountsAvailable` off, against the full edition's (`FossEditionTest.kt`)
 final class EditionTests: XCTestCase {
