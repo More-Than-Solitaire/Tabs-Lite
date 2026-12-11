@@ -1,6 +1,7 @@
 package com.gbros.tabslite.utilities
 
 import com.gbros.tabslite.data.AccountsUnavailableException
+import com.gbros.tabslite.data.firebase.FirebaseBridgeException
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
@@ -33,6 +34,8 @@ object ErrorReports {
         is NoInternetException,
         is AccountsUnavailableException,
         -> true
+        // Firebase on iOS couldn't reach its servers (Android's reporter checks its own exceptions)
+        is FirebaseBridgeException -> error.isUnavailable
         else -> reporter.isExpected(error)
     }
 

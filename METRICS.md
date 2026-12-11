@@ -50,4 +50,4 @@ Display settings: `tab.zoom.font_size_sp`, `tab.autoscroll.delay_ms` (left out w
 
 Tuner: `tuner.session.started`, `tuner.session.duration_ms`, `tuner.session.strings_tuned`, `tuner.permission`, `tuner.custom_tuning.saved`, `tuner.reference_tone.played`.
 
-Reliability (with `outcome`: `success`, `offline`, `unavailable`, `cancelled`, `error`): `tab.load.duration_ms` (also with the `tab.opened` attributes), `playlist.sync`, `account.sign_in`, `pro.purchase`, `export`, `playlist.import`, `feedback.send`, `tab.join`, `playlist.join`, `search.page.requested`, `search.suggestions.requested`.
+Reliability (with `outcome`: `success`, `offline`, `unavailable`, `cancelled`, `error`, and for `pro.purchase` also `pending`, a purchase that's paid later and counts as `success` once it completes): `tab.load.duration_ms` (also with the `tab.opened` attributes), `playlist.sync`, `account.sign_in`, `pro.purchase`, `export`, `playlist.import`, `feedback.send`, `tab.join`, `playlist.join`, `search.page.requested`, `search.suggestions.requested`.
