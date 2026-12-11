@@ -862,6 +862,8 @@ class CreateTabViewModel(
 
     override fun submitTab() {
         val current = form.value
+        // tapped again before the screen showed it's submitting: the first submission is already on its way
+        if (current.submissionStatus is LoadingState.Loading) return
         val problem = when {
             content.isBlank() -> "Content is empty"
             current.songId == null && current.newSongGenre == null -> "No song picked"

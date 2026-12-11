@@ -30,6 +30,7 @@ final class CreateTabAdapter: CreateTabViewModeling {
     }
     func versionDescriptionUpdated(versionDescription: String) { kotlin.versionDescriptionUpdated(versionDescription: versionDescription) }
     func summaryUpdated(summary: String) { kotlin.summaryUpdated(summary: summary) }
+    func keepPrivateUpdated(keepPrivate: Bool) { kotlin.keepPrivateUpdated(keepPrivate: keepPrivate) }
     func tuningUpdated(tuning: SharedStubs.TabTuning) { kotlin.tuningUpdated(tuning: tuning.sameCase(in: Shared.TabTuning.self)) }
     func tuningSheetClosed() { kotlin.tuningSheetClosed() }
     func insertChord(chord: String) { kotlin.insertChord(chord: chord) }
@@ -134,7 +135,8 @@ extension SharedStubs.CreateTabUiState {
     init(_ state: Shared.CreateTabUiState) {
         self.init()
         mode = switch state.mode {
-        case .newTab, .editOwn: .newTab
+        case .newTab: .newTab
+        case .editOwn: .editOwn
         case .newVersion: .newVersion
         case .suggestFix: .suggestFix
         }
@@ -155,6 +157,7 @@ extension SharedStubs.CreateTabUiState {
         problems = state.problems.map { $0.sameCase(in: SharedStubs.SubmitProblem.self) }
         isSignedIn = state.isSignedIn
         hasPendingFix = state.hasPendingFix
+        keepPrivate = state.keepPrivate
         content = state.content
         selectionStart = Int(state.selectionStart)
         selectionEnd = Int(state.selectionEnd)
