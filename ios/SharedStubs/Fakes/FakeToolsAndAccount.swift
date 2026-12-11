@@ -290,7 +290,7 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling { FakeSongVersionViewModel(store: store, songId: songId, initialType: type) }
     public func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling { FakeTabViewModel(store: store, tabId: tabId, openedWithInvite: openedWithInvite, pdf: services.pdf) }
     public func playlistEntry(entryId: Int) -> any TabViewModeling { FakeTabViewModel(store: store, entryId: entryId, pdf: services.pdf) }
-    public func playlist(playlistId: Int) -> any PlaylistViewModeling { FakePlaylistViewModel(store: store, playlistId: playlistId) }
+    public func playlist(playlistId: Int) -> any PlaylistViewModeling { FakePlaylistViewModel(store: store, playlistId: playlistId, loadDelay: .milliseconds(300)) }
     public func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { FakeSharedPlaylistViewModel(store: store, shareId: shareId) }
     public func createTab(songId: String?, tabId: String?, editTabId: String?, importFile: URL?, songQuery: String?) -> any CreateTabViewModeling { FakeCreateTabViewModel(store: store, songId: songId, tabId: tabId, editTabId: editTabId, songQuery: songQuery) }
     public func tuner() -> any TunerViewModeling { FakeTunerViewModel(store: store) }

@@ -41,16 +41,34 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: 10))
     }
 
+    /// A playlist's row on the Playlists page (`SampleData`'s "Campfire"), whose label has its title and
+    /// description. `-tab` opens the page directly, so this works with the iPhone's tab bar and the iPad's sidebar.
+    private func campfireRow(containing fragment: String = "Campfire") -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@", "Campfire", fragment)).firstMatch
+    }
+
+    /// Opens a playlist and checks it shows its title and description, then that opening it, Edit and Done, and
+    /// going back leave them as they were. The fake playlist's state arrives a moment after the screen opens, as
+    /// the real ViewModel's does, so fields seeded from the empty first state would save over the playlist.
     func testPlaylistOpensFromThePlaylistsPage() {
         launch("-tab", "playlists")
-        let playlist = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Folk")).firstMatch
-        if playlist.waitForExistence(timeout: 10) {
-            playlist.tap()
-            XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10))
-        } else {
-            // the sample playlists' names changed: at least the page opened
-            XCTAssertTrue(app.tabBars.firstMatch.exists)
-        }
+        let row = campfireRow()
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the Campfire playlist isn't on the Playlists page")
+        row.tap()
+
+        let title = app.textFields.matching(NSPredicate(format: "value == %@", "Campfire")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "the playlist's title isn't shown")
+        let description = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Easy songs everyone knows")).firstMatch
+        XCTAssertTrue(description.waitForExistence(timeout: 10), "the playlist's description isn't shown")
+
+        let edit = app.navigationBars.buttons["Edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        edit.tap()
+        app.navigationBars.buttons["Done"].tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "Edit and Done changed the playlist's title")
+
+        app.navigationBars.buttons["Playlists"].firstMatch.tap()
+        XCTAssertTrue(campfireRow(containing: "Easy songs everyone knows").waitForExistence(timeout: 10), "opening the playlist changed its title or description")
     }
 
     // MARK: sharing with people
