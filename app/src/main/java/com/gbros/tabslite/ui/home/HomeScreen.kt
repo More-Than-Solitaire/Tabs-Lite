@@ -12,18 +12,22 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -456,16 +460,30 @@ fun HomeScreen(
                 .fillMaxHeight()
         ) { page ->
             when (page) {
-                // Favorites page
-                0 -> SongListView(
-                    songs = state.favorites.songs,
-                    emptyListText = stringResource(R.string.empty_favorites),
-                    navigateToTabById = { navigateToTabByTabId(it, TabSource.FAVORITES) },
-                    navigateToTabByPlaylistEntryId = { navigateToPlaylistEntryById(it, TabSource.FAVORITES) },
-                    navigateByPlaylistEntryId = false,
-                    selectedEntryIds = state.selection.selectedEntryIds,
-                    onToggleSelected = onToggleSongSelected,
-                )
+                // Favorites page, where tabs the user writes are saved, so it's where a new one starts
+                0 -> Box(modifier = Modifier.fillMaxSize()) {
+                    SongListView(
+                        songs = state.favorites.songs,
+                        emptyListText = stringResource(R.string.empty_favorites),
+                        navigateToTabById = { navigateToTabByTabId(it, TabSource.FAVORITES) },
+                        navigateToTabByPlaylistEntryId = { navigateToPlaylistEntryById(it, TabSource.FAVORITES) },
+                        navigateByPlaylistEntryId = false,
+                        selectedEntryIds = state.selection.selectedEntryIds,
+                        onToggleSelected = onToggleSongSelected,
+                    )
+                    // without accounts, tabs are written on the website, from the menu
+                    if (state.createTabOnWebUrl == null && !state.selection.isSelecting) {
+                        FloatingActionButton(
+                            onClick = { onNavigateToCreateTab(null) },
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .align(Alignment.BottomEnd)
+                                .navigationBarsPadding()
+                        ) {
+                            Icon(imageVector = Icons.Default.Edit, contentDescription = stringResource(id = R.string.title_create_tab))
+                        }
+                    }
+                }
 
                 // Popular page
                 1 -> SongListView(

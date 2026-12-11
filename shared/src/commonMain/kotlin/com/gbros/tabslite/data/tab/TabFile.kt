@@ -204,7 +204,17 @@ object TabFile {
      * The song a tab file names, as a search for it: a ChordPro file's title, followed by its artist if it has one.
      * Null if the file doesn't name its song, as other formats don't.
      */
-    fun songSearch(text: String): String? {
+    fun songSearch(text: String): String? = songOf(text)?.let { song -> listOfNotNull(song.title, song.artist).joinToString(" ") }
+
+    /**
+     * The song a tab file names: a ChordPro file's title, and its artist if it has one
+     */
+    data class Song(val title: String, val artist: String?)
+
+    /**
+     * The song a tab file names, or null if it doesn't name one, as formats other than ChordPro don't
+     */
+    fun songOf(text: String): Song? {
         var title: String? = null
         var artist: String? = null
         normalize(text).removePrefix(Char(0xFEFF).toString()).lineSequence().forEach { line ->
@@ -215,7 +225,7 @@ object TabFile {
                 "artist" -> if (artist == null) artist = value
             }
         }
-        return title?.let { listOfNotNull(it, artist).joinToString(" ") }
+        return title?.let { Song(it, artist) }
     }
 
     private fun isChordPro(text: String): Boolean = text.lineSequence().any { line ->
