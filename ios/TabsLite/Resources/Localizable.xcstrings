@@ -5547,18 +5547,6 @@
         }
       }
     },
-    "tab_rating_summary": {
-      "comment": "The tab's average rating and number of ratings, e.g. 4.3 (120). %1$@ is the average, %2$@ the number of ratings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ (%2$@)"
-          }
-        }
-      }
-    },
     "tab_sign_in_to_add_note": {
       "comment": "Menu item on the tab screen, shown when signed out, that opens the account screen so the user can sign in and write a note on the tab",
       "extractionState": "manual",
