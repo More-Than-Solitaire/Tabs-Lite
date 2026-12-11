@@ -192,6 +192,8 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     func contentUpdated(content: String, selectionStart: Int, selectionEnd: Int)
     func versionDescriptionUpdated(versionDescription: String)
     func summaryUpdated(summary: String)
+    /// Keep a new tab to the user (private), or submit it for review so everyone can find it
+    func keepPrivateUpdated(keepPrivate: Bool)
     func tuningUpdated(tuning: TabTuning)
     func tuningSheetClosed()
     /// Insert `{ch:chord}` at the markup editor's cursor
@@ -269,8 +271,10 @@ public protocol ViewModelFactory: AnyObject {
     func playlistEntry(entryId: Int) -> any TabViewModeling
     func playlist(playlistId: Int) -> any PlaylistViewModeling
     func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling
-    /// `songId` nil: a new tab whose song is picked in the editor, starting with a search for `songQuery`
-    func createTab(songId: String?, tabId: String?, editTabId: String?, importFile: URL?, songQuery: String?) -> any CreateTabViewModeling
+    /// `songId` nil: a new tab whose song is picked in the editor, starting with a search for `songQuery`.
+    /// `editOwn`: change the tab `editTabId` in place (the user's own private or pending tab) rather than suggest a
+    /// fix to it
+    func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?) -> any CreateTabViewModeling
     func tuner() -> any TunerViewModeling
     func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling
     func advancedSettings() -> any AdvancedSettingsViewModeling

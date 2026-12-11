@@ -8,6 +8,8 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     private let store: FakeStore
     /// The song the tab is for; nil while none is picked, or the picked song is new and not added yet
     private var songId: String?
+    /// The tab a fix is for, or the user's own tab being changed in place
+    private let editTabId: String?
     private var form = CreateTabUiState()
     private var original: String = ""
 
@@ -21,11 +23,12 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     private static let twoDigitWindow: TimeInterval = 1
     private let clock: () -> TimeInterval
 
-    public init(store: FakeStore = .shared, songId: String?, tabId: String? = nil, editTabId: String? = nil, songQuery: String? = nil, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+    public init(store: FakeStore = .shared, songId: String?, tabId: String? = nil, editTabId: String? = nil, editOwn: Bool = false, songQuery: String? = nil, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.store = store
         self.songId = songId
+        self.editTabId = editTabId
         self.clock = clock
-        form.mode = editTabId != nil ? .suggestFix : tabId != nil ? .newVersion : .newTab
+        form.mode = editTabId != nil ? (editOwn ? .editOwn : .suggestFix) : tabId != nil ? .newVersion : .newTab
         form.canChangeSong = form.mode == .newTab
         if let songId {
             let song = store.tabs.values.first { $0.songId == songId }
@@ -65,10 +68,10 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         if form.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { problems.append(.noContent) }
         if form.difficulty == .notSet { problems.append(.noDifficulty) }
         if form.tuning == nil { problems.append(.noTuning) }
-        if !(0...24).contains(form.capo) { problems.append(.capoOutOfRange) }
+        if !CreateTabUiState.capoRange.contains(form.capo) { problems.append(.capoOutOfRange) }
         if form.versionDescription.count > 5000 { problems.append(.descriptionTooLong) }
         if form.summary.count > 500 { problems.append(.summaryTooLong) }
-        if form.mode == .suggestFix && form.content == original { problems.append(.nothingChanged) }
+        if (form.mode == .suggestFix || form.mode == .editOwn) && form.content == original { problems.append(.nothingChanged) }
         state.problems = problems
         return state
     }
@@ -94,6 +97,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
 
     public func versionDescriptionUpdated(versionDescription: String) { form.versionDescription = versionDescription }
     public func summaryUpdated(summary: String) { form.summary = summary }
+    public func keepPrivateUpdated(keepPrivate: Bool) { form.keepPrivate = keepPrivate }
 
     public func tuningUpdated(tuning: TabTuning) {
         let request = tuningRequest
@@ -168,8 +172,19 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     }
 
     public func submitTab() {
-        guard state.canSubmit else { return }
+        guard state.canSubmit, form.submissionStatus != .loading else { return }
         form.submissionStatus = .loading
+        // the user's own tab is changed in place
+        if form.mode == .editOwn, let editTabId, var tab = store.tabs[editTabId] {
+            tab.content = form.content
+            tab.versionDescription = form.versionDescription
+            tab.difficulty = form.difficulty.rawValue
+            tab.tuning = form.tuning?.notes ?? tab.tuning
+            tab.capo = form.capo
+            store.tabs[editTabId] = tab
+            form.submissionStatus = .success
+            return
+        }
         // a new song is only added along with its tab
         if songId == nil {
             let newSongId = "song-" + UUID().uuidString.prefix(8).lowercased()
@@ -179,7 +194,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         }
         guard let songId else { return }
         let id = "user-" + UUID().uuidString.prefix(8).lowercased()
-        store.tabs[id] = Tab(tabId: id, songId: songId, songName: form.songName, artistName: form.artistName, type: "Chords", status: "pending", versionDescription: form.versionDescription, difficulty: form.difficulty.rawValue, tuning: form.tuning?.notes ?? "E A D G B E", capo: form.capo, contributorUserName: "you", content: form.content)
+        store.tabs[id] = Tab(tabId: id, songId: songId, songName: form.songName, artistName: form.artistName, type: "Chords", status: form.keepPrivate && form.mode != .suggestFix ? "private" : "pending", versionDescription: form.versionDescription, difficulty: form.difficulty.rawValue, tuning: form.tuning?.notes ?? "E A D G B E", capo: form.capo, contributorUserName: "you", content: form.content)
         form.createdTabId = form.mode == .suggestFix ? nil : id
         form.hasPendingFix = form.mode == .suggestFix
         form.submissionStatus = .success
