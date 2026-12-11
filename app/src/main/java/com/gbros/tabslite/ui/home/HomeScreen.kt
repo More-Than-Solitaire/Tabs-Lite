@@ -81,6 +81,7 @@ import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
 
 import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongListView
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
@@ -603,9 +604,10 @@ fun TabRowItem(selected: Boolean, inactiveIcon: ImageVector, activeIcon: ImageVe
 //#region preview / classes for test
 
 @Preview(
+    name = "Phone, landscape",
     device = "spec:width=411dp,height=891dp,dpi=420,isRound=false,chinSize=0dp,orientation=landscape"
 )
-@Preview
+@PhoneAndTabletPreviews
 @Composable
 private fun HomeScreenPreview() {
     AppTheme {

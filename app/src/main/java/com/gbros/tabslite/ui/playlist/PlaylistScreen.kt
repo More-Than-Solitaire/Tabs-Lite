@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -32,6 +31,7 @@ import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
+import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.sendLink
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -213,7 +213,7 @@ fun PlaylistScreen(
     }
 }
 
-@Composable @Preview
+@Composable @PhoneAndTabletPreviews
 private fun PlaylistViewPreview() {
     AppTheme {
         PlaylistScreen(

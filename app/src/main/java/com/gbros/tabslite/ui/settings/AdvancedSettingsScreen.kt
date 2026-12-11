@@ -63,6 +63,7 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.common.ProBadge
+import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.labelResId
 import com.gbros.tabslite.ui.common.NotificationAccessDialog
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -509,7 +510,7 @@ private fun AutoscrollButtonOpacitySetting(
     }
 }
 
-@Composable @Preview
+@Composable @PhoneAndTabletPreviews
 private fun AdvancedSettingsScreenPreview() {
     AppTheme {
         AdvancedSettingsScreen(

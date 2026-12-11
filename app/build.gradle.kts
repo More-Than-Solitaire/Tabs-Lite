@@ -168,6 +168,7 @@ dependencies {
     testImplementation(libs.room.testing)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.org.jetbrains.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.compose.ui.test.junit4) // renders screens in Robolectric tests, e.g. at tablet sizes (TabletLayoutTest)
 
     // Debug dependencies
     debugImplementation(libs.androidx.compose.ui.tooling)

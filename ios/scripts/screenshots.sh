@@ -5,7 +5,9 @@
 # screen on the fake ViewModels and sample data (-fakes).
 # With `foss`, it screenshots the free software edition (the TabsLiteFoss target) instead: the screens that
 # differ without accounts or Pro, mostly on the fakes, since its tabs come from the tabslite.com API.
-#   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder> [foss]
+# With `tablet` (on an iPad simulator), it takes a few shots of the main screens on the fakes, in light mode
+# only, to show the tablet layouts without doubling the time CI spends on screenshots.
+#   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder> [foss|tablet]
 set -euo pipefail
 DEVICE="$1"
 APP="$2"
@@ -45,8 +47,23 @@ foss_shots() {
   shoot foss-09-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
 }
 
-for APPEARANCE in light dark; do
+tablet_shots() {
+  shoot tablet-01-favorites -fakes -tab favorites
+  shoot tablet-02-playlists -fakes -tab playlists
+  shoot tablet-03-playlist -fakes -tab playlists -route tabslite://myplaylist/1
+  shoot tablet-04-tab -fakes -route tabslite://tab/sample-amazing-grace
+  shoot tablet-05-search -fakes -route tabslite://search/amazing%20grace
+  shoot tablet-06-settings -fakes -tab settings
+}
+
+APPEARANCES="light dark"
+if [ "$EDITION" = tablet ]; then APPEARANCES=light; fi
+for APPEARANCE in $APPEARANCES; do
   xcrun simctl ui "$DEVICE" appearance "$APPEARANCE"
+  if [ "$EDITION" = tablet ]; then
+    tablet_shots
+    continue
+  fi
   if [ "$EDITION" = foss ]; then
     foss_shots
     continue
