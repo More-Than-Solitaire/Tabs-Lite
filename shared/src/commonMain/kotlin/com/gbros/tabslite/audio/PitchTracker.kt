@@ -43,7 +43,10 @@ class PitchTracker(
         }
     var strings: List<Int> = emptyList()
         set(value) {
-            if (field != value) reset()
+            if (field != value) {
+                reset()
+                tuned.clear()
+            }
             field = value
         }
     var selectedString: Int = 0
@@ -59,6 +62,14 @@ class PitchTracker(
     private var currentStringIndex: Int? = null
     private var smoothedCents: Double = 0.0
     private var inTuneSinceMs: Long? = null
+    private val tuned = mutableSetOf<Int>()
+
+    /**
+     * The indices of the strings that have been in tune since [strings] last changed. In Auto mode,
+     * of several strings tuned to the same note (a 12-string's unison courses, or a tuning that
+     * repeats a note), the tracker picks one that isn't tuned yet, so each of them can be tuned.
+     */
+    val tunedStrings: Set<Int> get() = tuned
 
     /**
      * Forget the current note, e.g. after the tuning or mode changes
@@ -127,6 +138,7 @@ class PitchTracker(
             inTuneSinceMs = null
         }
         val inTune = inTuneSinceMs?.let { timeMs - it >= inTuneHoldMs } ?: false
+        if (inTune && stringIndex != null) tuned += stringIndex
 
         val reading = TunerReading(
             hz = Note.frequency(target + smoothedCents / 100.0, a4Hz),
@@ -142,17 +154,22 @@ class PitchTracker(
     private fun isStale(timeMs: Long): Boolean = lastValidMs.let { it == null || timeMs - it > holdMs }
 
     /**
-     * The string closest to [midi], preferring the current string unless another is clearly closer
+     * The string closest to [midi], preferring the current string unless another is clearly closer.
+     *
+     * Several strings can share the nearest note. Of those, the current string is kept until it's
+     * tuned; then one that isn't tuned yet is picked, so once one string of a pair is tuned, the
+     * same note moves on to the other.
      */
     private fun nearestString(midi: Double): Int {
-        var best = 0
-        for (i in strings.indices) {
-            if (abs(midi - strings[i]) < abs(midi - strings[best])) best = i
+        val bestDistance = strings.minOf { abs(midi - it) }
+        val nearest = strings.indices.filter { abs(midi - strings[it]) == bestDistance }
+        val current = currentStringIndex?.takeIf { it in strings.indices }
+        val best = when {
+            current != null && current in nearest && current !in tuned -> current
+            else -> nearest.firstOrNull { it !in tuned } ?: current?.takeIf { it in nearest } ?: nearest.first()
         }
-        val current = currentStringIndex
-        if (current != null && current in strings.indices && current != best) {
+        if (current != null && strings[current] != strings[best]) {
             val currentDistance = abs(midi - strings[current])
-            val bestDistance = abs(midi - strings[best])
             if (currentDistance - bestDistance < STRING_HYSTERESIS) return current
         }
         return best
