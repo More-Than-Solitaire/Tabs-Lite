@@ -30,8 +30,16 @@ object TabPageLayout {
     fun chordsInRail(widthDp: Float, heightDp: Float): Boolean = widthDp > heightDp
 
     /**
-     * How many chord diagrams across the pinned chord rail is: two on a tablet, one on a phone
+     * The most chord diagrams across the pinned chord rail can be: two on a tablet, one on a phone
      */
-    fun chordRailColumns(smallestScreenWidthDp: Float): Int =
+    fun maxChordRailColumns(smallestScreenWidthDp: Float): Int =
         if (smallestScreenWidthDp >= LARGE_SCREEN_MIN_WIDTH_DP) 2 else 1
+
+    /**
+     * How many chord diagrams across the pinned chord rail is: one if they fit in one column of
+     * [oneColumnHeight] in the [availableHeight], or else up to [maxColumns], so a tablet shows them
+     * all without scrolling where it can
+     */
+    fun chordRailColumns(maxColumns: Int, oneColumnHeight: Int, availableHeight: Int): Int =
+        if (oneColumnHeight > availableHeight) maxColumns.coerceAtLeast(1) else 1
 }

@@ -15,10 +15,19 @@ export function defaultFontSize(phoneDefault: number, width: number, height: num
 }
 
 /**
- * How many chord diagrams wide the pinned chords' rail at the right of the tab is: none in portrait
- * (they're a row above the tab), two on landscape tablets, one on landscape phones.
+ * The most chord diagrams wide the pinned chords' rail at the right of the tab can be: none in
+ * portrait (they're a row above the tab), two on landscape tablets, one on landscape phones.
  */
 export function chordRailWidth(width: number, height: number): 0 | 1 | 2 {
   if (width <= height) return 0;
   return Math.min(width, height) >= TABLET_MIN_SIZE ? 2 : 1;
+}
+
+/**
+ * How many chord diagrams wide the rail is: one if the chords fit in one column of `oneColumnHeight`
+ * in `availableHeight`, or else up to `maxColumns`, so a tablet shows them all without scrolling
+ * where it can. Same rule as the app's `TabPageLayout.chordRailColumns`.
+ */
+export function chordRailColumns(maxColumns: number, oneColumnHeight: number, availableHeight: number): number {
+  return oneColumnHeight > availableHeight ? Math.max(1, maxColumns) : 1;
 }

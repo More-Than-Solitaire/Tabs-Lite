@@ -26,8 +26,21 @@ class TabPageLayoutTest {
     }
 
     @Test
-    fun theRailIsTwoChordsWideOnATablet() {
-        assertEquals(1, TabPageLayout.chordRailColumns(smallestScreenWidthDp = 411f))
-        assertEquals(2, TabPageLayout.chordRailColumns(smallestScreenWidthDp = 800f))
+    fun theRailCanBeTwoChordsWideOnATablet() {
+        assertEquals(1, TabPageLayout.maxChordRailColumns(smallestScreenWidthDp = 411f))
+        assertEquals(2, TabPageLayout.maxChordRailColumns(smallestScreenWidthDp = 800f))
+    }
+
+    @Test
+    fun theRailIsOneChordWideWhenTheChordsFit() {
+        assertEquals(1, TabPageLayout.chordRailColumns(maxColumns = 2, oneColumnHeight = 600, availableHeight = 700))
+        assertEquals(1, TabPageLayout.chordRailColumns(maxColumns = 2, oneColumnHeight = 700, availableHeight = 700))
+    }
+
+    @Test
+    fun theRailIsTwoChordsWideWhenOneColumnDoesNotFit() {
+        assertEquals(2, TabPageLayout.chordRailColumns(maxColumns = 2, oneColumnHeight = 900, availableHeight = 700))
+        // a phone's rail stays one wide and scrolls
+        assertEquals(1, TabPageLayout.chordRailColumns(maxColumns = 1, oneColumnHeight = 900, availableHeight = 700))
     }
 }

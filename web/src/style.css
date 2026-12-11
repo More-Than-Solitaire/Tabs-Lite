@@ -2465,7 +2465,8 @@ fieldset.card legend {
 }
 
 /* Landscape (TabPage: `chordRailWidth`): pinned chord diagrams in a rail at the right of the tab,
-   on screen under the toolbar, one diagram wide on phones and two on tablets. */
+   on screen under the toolbar, one diagram wide, or on tablets two when one column doesn't fit
+   (ChordStrip: `useRailColumns`). */
 .tab-body {
   display: flex;
   align-items: flex-start;
@@ -2502,10 +2503,6 @@ fieldset.card legend {
   padding: 0 0.25rem 0 0;
   overflow-x: hidden;
   overflow-y: auto;
-}
-
-.chord-rail-wrapper.wide-2 {
-  --rail-diagrams: 2;
 }
 
 /* Landscape phones: smaller diagrams, like the phone strip */
