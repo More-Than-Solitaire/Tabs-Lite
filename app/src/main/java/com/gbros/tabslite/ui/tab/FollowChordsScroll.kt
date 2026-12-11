@@ -104,6 +104,9 @@ fun FollowChordsScroll(
 
     // pick up from wherever the tab is when following starts, and after the user scrolls by hand
     LaunchedEffect(following) {
+        // A drag that hadn't settled when following was paused (or the screen hidden) never gets
+        // to clear this, and would otherwise stop following for good once it resumes
+        userScrolling = false
         if (!following) return@LaunchedEffect
         chordAtReadingLine()?.let(currentOnFollowPositionSet)
         scrollState.interactionSource.interactions.collectLatest { interaction ->
