@@ -1,7 +1,6 @@
 import type { ChordNotation } from '../model/chord';
 import type { ChordInstrument, StringInstrument } from '../model/chordInstruments';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, type ChordCustomization } from '../model/chordSimplify';
-import type { TabColumnsSetting } from '../model/tabColumns';
 
 /** Settings remembered per tab, like the app does (#209). */
 export interface TabSettings {
@@ -32,8 +31,6 @@ export interface Preferences {
   fontStyle: FontStyle;
   pageTurnerMode: PageTurnerMode;
   pinChords: boolean;
-  /** How many columns tabs are shown in on tablets (`tabColumnCount`). */
-  tabColumns: TabColumnsSetting;
   favoritesSort: SortBy;
   /** How far chords are simplified, from 0 (majors only) to ORIGINAL_LEVEL (every chord as written). */
   simplifyLevel: number;
@@ -54,7 +51,6 @@ const DEFAULT_PREFERENCES: Preferences = {
   fontStyle: 'mono',
   pageTurnerMode: 'autoscroll',
   pinChords: false,
-  tabColumns: 'auto',
   favoritesSort: 'dateAdded',
   simplifyLevel: ORIGINAL_LEVEL,
   simplifyCustom: false,

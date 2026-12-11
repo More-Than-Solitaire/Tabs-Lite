@@ -34,7 +34,6 @@ export function settingsAttributes(p: Preferences): Attributes {
     'setting.use_flats': p.useFlats,
     'setting.pin_chords': p.pinChords,
     'setting.page_turner_mode': p.pageTurnerMode,
-    'setting.tab_columns': p.tabColumns,
     'setting.chord_simplify_level': p.simplifyLevel,
     'setting.chord_simplify_custom': p.simplifyCustom,
     'setting.chord_tuning_changed': Object.keys(p.chordTunings).length > 0,

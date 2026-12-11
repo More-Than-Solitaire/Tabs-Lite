@@ -17,19 +17,13 @@ interface Props {
   pinned: boolean;
   onPinnedChange: (pinned: boolean) => void;
   onChord: (chord: string) => void;
-  /** Shown as a column at the side of the tab (wide screens) instead of a row above it. */
+  /** Shown as a column at the side of the tab (pinned, in landscape) instead of a row above it. */
   rail?: boolean;
 }
 
-/** A row (or, on wide screens, a side rail) with a diagram of every chord in the tab; tapping one opens its dialog. */
+/** A row (or, pinned in landscape, a rail at the side) with a diagram of every chord in the tab; tapping one opens its dialog. */
 export function ChordStrip({ chords, choice, useFlats, notation = 'english', pinned, onPinnedChange, onChord, rail = false }: Props) {
-  const pinLabel = rail
-    ? pinned
-      ? 'Let chord diagrams scroll away'
-      : 'Keep chord diagrams on screen'
-    : pinned
-      ? 'Unpin chord diagrams'
-      : 'Pin chord diagrams to the top';
+  const pinLabel = pinned ? 'Unpin chord diagrams' : 'Pin chord diagrams to the top';
   return (
     <div class={rail ? 'chord-strip chord-rail' : 'chord-strip'}>
       <ul class="chord-strip-list" aria-label="Chords in this tab">

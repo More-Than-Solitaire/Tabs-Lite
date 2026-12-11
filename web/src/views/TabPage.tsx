@@ -38,8 +38,7 @@ import { chordChoice } from '../model/chordInstruments';
 import { ChordDialog } from './components/ChordDialog';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
-import { TabColumns } from './components/TabColumns';
-import { defaultFontSize, pageTurnTarget, showChordRail, tabColumnCount } from '../model/tabColumns';
+import { chordRailWidth, defaultFontSize } from '../model/tabLayout';
 import { TabDescription } from './components/TabDescription';
 import { createTabUrl, editTabUrl, suggestFixUrl } from './CreateTabPage';
 
@@ -229,27 +228,16 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
     return parseTabContent(simplify ? simplifyContent(transposed, simplify) : transposed);
   }, [tab.content, transpose, prefs.useFlats, prefs.simplifyLevel, prefs.simplifyCustom, prefs.chordCustomization, isPlus]);
 
-  // Tablets get bigger text by default, and two columns and a chord rail when there's room.
+  // Tablets get bigger text by default; in landscape, pinned chords go in a rail at the right of the tab.
   const viewport = useViewport();
   const fontSize = settings.fontSize ?? defaultFontSize(DEFAULT_FONT_SIZE, viewport.width, viewport.height);
-  const columns = tabColumnCount(prefs.tabColumns, viewport.width, viewport.height);
-  const chordRail = parsed.chords.length > 0 && showChordRail(columns, viewport.width, viewport.height);
+  const railWidth = prefs.pinChords && parsed.chords.length > 0 ? chordRailWidth(viewport.width, viewport.height) : 0;
   const toolbar = useRef<HTMLDivElement>(null);
   const stickyHeight = useHeight(toolbar);
-  const pages = useRef<HTMLElement[]>([]);
-  /** In columns, where a page turn scrolls to: the next or previous page's top, under the sticky toolbar. */
-  const pageTurn = (direction: 'forward' | 'back') =>
-    columns > 1
-      ? pageTurnTarget(
-          pages.current.map((page) => Math.round(page.getBoundingClientRect().top + window.scrollY - stickyHeight)),
-          window.scrollY,
-          direction,
-        )
-      : null;
 
   useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), () => setScrolling(false));
   // Page turner and foot pedal support is a Pro feature, like in the app.
-  usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', fontSize, () => setScrolling((s) => !s), pageTurn);
+  usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', fontSize, () => setScrolling((s) => !s));
   // Moving through the playlist from the keyboard goes with the page turner as a Pro feature; the links are for everyone.
   const playlistIndex = entry && context ? context.index : -1;
   const songUrl = (i: number) =>
@@ -318,32 +306,20 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
   ].filter(Boolean);
 
   // in the side rail, pinned chords stick on their own, beside the tab
-  const pinChords = prefs.pinChords && parsed.chords.length > 0 && !chordRail;
+  const pinChords = prefs.pinChords && parsed.chords.length > 0 && railWidth === 0;
   const transposeLabel =transpose > 0 ? `+${transpose}` : String(transpose);
 
   const content = (
     <>
       <TabNote tabId={tab.id} />
-      <div class={columns > 1 ? 'tab-content columns' : 'tab-content'} style={{ fontSize: `${fontSize}px` }}>
-        {columns > 1 ? (
-          <TabColumns
-            blocks={parsed.blocks}
-            columns={columns}
-            pageHeight={viewport.height - stickyHeight}
-            fontSize={fontSize}
-            onChord={setOpenChord}
-            notation={prefs.chordNotation}
-            pagesRef={pages}
-          />
-        ) : (
-          <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} notation={prefs.chordNotation} />
-        )}
+      <div class="tab-content" style={{ fontSize: `${fontSize}px` }}>
+        <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} notation={prefs.chordNotation} />
       </div>
     </>
   );
 
   return (
-    <article class={columns > 1 || chordRail ? 'tab-wide' : undefined}>
+    <article>
       <header class="tab-header">
         <h1>
           {tab.songName}
@@ -435,7 +411,7 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
       <div class={pinChords ? 'tab-controls pinned' : 'tab-controls'}>
-        {parsed.chords.length > 0 && !chordRail && (
+        {parsed.chords.length > 0 && railWidth === 0 && (
           <ChordStrip
             chords={parsed.chords}
             choice={chordChoice(prefs, isPlus)}
@@ -526,10 +502,10 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
         </div>
       </div>
 
-      {chordRail ? (
+      {railWidth > 0 ? (
         <div class="tab-body">
           <div class="tab-main">{content}</div>
-          <aside class={prefs.pinChords ? 'chord-rail-wrapper pinned' : 'chord-rail-wrapper'} style={{ '--tab-sticky-top': `${stickyHeight}px` }}>
+          <aside class={`chord-rail-wrapper wide-${railWidth}`} style={{ '--tab-sticky-top': `${stickyHeight}px` }}>
             <ChordStrip
               chords={parsed.chords}
               choice={chordChoice(prefs, isPlus)}
@@ -801,17 +777,9 @@ function PlaylistNavigation({ playlistId, index }: { playlistId: string; index: 
 }
 
 /** Keyboard and Bluetooth page-turner control, following the page turner setting. */
-function usePageTurner(
-  mode: Preferences['pageTurnerMode'],
-  fontSize: number,
-  toggleAutoscroll: () => void,
-  /** Where scrolling a page goes instead, in columns (the next or previous page's top), or null */
-  pageTurn: (direction: 'forward' | 'back') => number | null,
-) {
+function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: number, toggleAutoscroll: () => void) {
   const toggleRef = useRef(toggleAutoscroll);
   toggleRef.current = toggleAutoscroll;
-  const pageTurnRef = useRef(pageTurn);
-  pageTurnRef.current = pageTurn;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -820,12 +788,7 @@ function usePageTurner(
       const action = pageTurnerAction(event.key, event.repeat, mode, window.innerHeight, fontSize * 2.8);
       if (!action) return;
       event.preventDefault();
-      if (action.kind === 'toggleAutoscroll') {
-        toggleRef.current();
-        return;
-      }
-      const page = mode === 'pageDown' && action.by ? pageTurnRef.current(action.by > 0 ? 'forward' : 'back') : null;
-      if (page !== null) window.scrollTo({ top: page, behavior: 'smooth' });
+      if (action.kind === 'toggleAutoscroll') toggleRef.current();
       else if (action.by) window.scrollBy({ top: action.by, behavior: 'smooth' });
     };
     window.addEventListener('keydown', onKey);
