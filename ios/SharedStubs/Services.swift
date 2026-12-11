@@ -69,8 +69,9 @@ public protocol StoreBilling: AnyObject {
 
 /// Writing exported files: Kotlin builds the bytes; iOS turns tab content into a PDF.
 public protocol TabPdfRenderer: AnyObject {
-    /// A paginated A4 PDF of the tab (Android: `TabPdf.kt`). The iOS implementation draws with `UIGraphicsPDFRenderer`.
-    func pdf(title: String, artist: String, content: [TabContentBlock]) -> Data
+    /// A paginated A4 PDF of the tab (Android: `TabPdf.kt`), with the chords above lines shown in `notation`. The
+    /// iOS implementation draws with `UIGraphicsPDFRenderer`. `artist` is left empty when `title` already names it.
+    func pdf(title: String, artist: String, content: [TabContentBlock], notation: ChordNotation) -> Data
 }
 
 /// All the platform services, in one place, as `AppContainer` holds the Android ones

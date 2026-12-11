@@ -10,40 +10,65 @@ import UIKit
 
 /// The microphone with `AVAudioEngine`, in measurement mode (no voice processing, so the tuner and chord
 /// following hear the instrument as it is). The screens ask for permission before listening.
+///
+/// After an interruption (a call, Siri) or a change of audio route (headphones plugged in), which stop the engine,
+/// it starts recording again; if it can't, it tells the listener, so the screen doesn't wait for samples that
+/// will never come.
 final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
     private let engine = AVAudioEngine()
     private let lock = NSLock()
     private var running = false
+    private var listener: (any Shared.AudioSamplesListener)?
+    /// The rate the tap records at, once started
+    private var recordingRate: Double = 0
+    private var observers: [NSObjectProtocol] = []
 
+    private enum MicrophoneError: LocalizedError {
+        case noInput
+        case sampleRateChanged
+
+        var errorDescription: String? {
+            switch self {
+            case .noInput: "No microphone is available"
+            case .sampleRateChanged: "The microphone's sample rate changed"
+            }
+        }
+    }
+
+    /// The rate of the tap's format, which the shared code reads once recording has started (`AudioInput.sampleRate`)
     var sampleRate: Int32 {
+        lock.lock()
+        defer { lock.unlock() }
+        if recordingRate > 0 { return Int32(recordingRate) }
         let rate = AVAudioSession.sharedInstance().sampleRate
         return Int32(rate > 0 ? rate : 48_000)
     }
 
     func start(listener: any Shared.AudioSamplesListener) -> Bool {
         lock.lock()
-        defer { lock.unlock() }
-        guard !running else { return true }
-        guard AVAudioApplication.shared.recordPermission == .granted else { return false }
+        guard !running else {
+            lock.unlock()
+            return true
+        }
+        guard AVAudioApplication.shared.recordPermission == .granted else {
+            lock.unlock()
+            return false
+        }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .allowBluetoothA2DP])
             try session.setActive(true)
-            let input = engine.inputNode
-            let format = input.outputFormat(forBus: 0)
-            input.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
-                guard let channel = buffer.floatChannelData?[0] else { return }
-                let count = Int(buffer.frameLength)
-                let samples = KotlinFloatArray(size: Int32(count))
-                for index in 0..<count { samples.set(index: Int32(index), value: channel[index]) }
-                listener.onSamples(samples: samples)
-            }
-            engine.prepare()
-            try engine.start()
+            try startEngine(listener)
+            self.listener = listener
             running = true
+            observeInterruptions()
+            lock.unlock()
             return true
         } catch {
-            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+            recordingRate = 0
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            lock.unlock()
             listener.onError(message: error.localizedDescription)
             return false
         }
@@ -52,11 +77,82 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
     func stop() {
         lock.lock()
         defer { lock.unlock() }
+        tearDown()
+    }
+
+    /// Install the tap with the input's current format and start the engine. Call with the lock held.
+    private func startEngine(_ listener: any Shared.AudioSamplesListener) throws {
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        // installTap raises an Objective-C exception, which Swift can't catch, for a format with no channels or
+        // no sample rate (no microphone, or the input went away)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw MicrophoneError.noInput }
+        input.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
+            guard let channel = buffer.floatChannelData?[0] else { return }
+            let count = Int(buffer.frameLength)
+            let samples = KotlinFloatArray(size: Int32(count))
+            for index in 0..<count { samples.set(index: Int32(index), value: channel[index]) }
+            listener.onSamples(samples: samples)
+        }
+        recordingRate = format.sampleRate
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            throw error
+        }
+    }
+
+    /// Stop recording and let go of the session. Call with the lock held.
+    private func tearDown() {
         guard running else { return }
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers = []
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         running = false
+        listener = nil
+        recordingRate = 0
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private func observeInterruptions() {
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(), queue: nil) { [weak self] note in
+                let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap { AVAudioSession.InterruptionType(rawValue: $0) }
+                // the system stops the engine when the interruption begins; start again when it ends
+                if type == .ended { self?.restart(reactivate: true) }
+            },
+            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+                // the engine stopped because the input or output changed: record from the new input
+                self?.restart(reactivate: false)
+            },
+        ]
+    }
+
+    /// Record again after the engine stopped, with the input's new format, or tell the listener it can't
+    private func restart(reactivate: Bool) {
+        lock.lock()
+        guard running, let listener else {
+            lock.unlock()
+            return
+        }
+        let previousRate = recordingRate
+        do {
+            engine.stop()
+            engine.inputNode.removeTap(onBus: 0)
+            if reactivate { try AVAudioSession.sharedInstance().setActive(true) }
+            try startEngine(listener)
+            // the shared code analyzes samples at the rate it read when recording started
+            if previousRate > 0 && recordingRate != previousRate { throw MicrophoneError.sampleRateChanged }
+            lock.unlock()
+        } catch {
+            tearDown()
+            lock.unlock()
+            listener.onError(message: error.localizedDescription)
+        }
     }
 }
 
@@ -103,22 +199,29 @@ final class PickedDocumentFiles: NSObject, Shared.DocumentFiles {
         return Self.accessing(url) { try? String(contentsOf: url, encoding: .utf8) }
     }
 
-    func write(document: String, bytes: KotlinByteArray) {
-        guard let url = URL(string: document) else { return }
+    /// Throws if it couldn't be written, which reaches Kotlin as an exception (`DocumentFiles.write` is `@Throws`), so
+    /// the export says it failed
+    func write(document: String, bytes: KotlinByteArray) throws {
+        let url = try Self.url(document)
         let data = bytes.data
-        Self.accessing(url) { try? data.write(to: url, options: .atomic) }
+        try Self.accessing(url) { try data.write(to: url, options: .atomic) }
     }
 
-    func delete(document: String) {
-        guard let url = URL(string: document) else { return }
-        Self.accessing(url) { try? FileManager.default.removeItem(at: url) }
+    func delete(document: String) throws {
+        let url = try Self.url(document)
+        try Self.accessing(url) { try FileManager.default.removeItem(at: url) }
+    }
+
+    private static func url(_ document: String) throws -> URL {
+        guard let url = URL(string: document) else { throw CocoaError(.fileNoSuchFile) }
+        return url
     }
 
     /// Picked files outside the app's container can only be used inside a security-scoped access
-    private static func accessing<T>(_ url: URL, _ work: () -> T) -> T {
+    private static func accessing<T>(_ url: URL, _ work: () throws -> T) rethrows -> T {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        return work()
+        return try work()
     }
 }
 
@@ -126,7 +229,8 @@ final class PickedDocumentFiles: NSObject, Shared.DocumentFiles {
 final class IosTabPdfWriter: NSObject, Shared.TabPdfWriter {
     func write(title: String, transposedContent: String, notation: Shared.ChordNotation) -> KotlinByteArray {
         let blocks = Shared.TabContent(content: transposedContent, notation: notation).contentBlocks.map(SharedStubs.TabContentBlock.init)
-        return UIKitTabPdfRenderer().pdf(title: title, artist: "", content: blocks).kotlinBytes
+        // the title already names the artist ("Song - Artist", from TabViewModel.onExport)
+        return UIKitTabPdfRenderer().pdf(title: title, artist: "", content: blocks, notation: notation.sameCase(in: SharedStubs.ChordNotation.self)).kotlinBytes
     }
 }
 

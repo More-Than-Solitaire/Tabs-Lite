@@ -1,3 +1,4 @@
+import PDFKit
 import SharedStubs
 import XCTest
 @testable import TabsLite
@@ -120,6 +121,12 @@ final class ChordTests: XCTestCase {
     func testStringLabelsLowercaseTheRepeatedHighString() {
         XCTAssertEqual(ChordTuning.standard(.guitar)?.stringLabels, ["e", "B", "G", "D", "A", "E"])
         XCTAssertEqual(ChordTuning.standard(.ukulele)?.stringLabels, ["A", "E", "C", "G"])
+        XCTAssertEqual(ChordTuning.standard(.tenorBanjo)?.stringLabels, ["A", "D", "G", "C"])
+    }
+
+    /// As `ChordTuning.stringLabels` in Kotlin: the 5-string banjo's highest string is its short 5th, not string 1
+    func testBanjoStringLabelsLowercaseTheShortFifthString() {
+        XCTAssertEqual(ChordTuning.standard(.banjo)?.stringLabels, ["D", "B", "G", "D", "g"])
     }
 
     func testNotation() {
@@ -135,6 +142,37 @@ final class ChordTests: XCTestCase {
         XCTAssertEqual(Autoscroll.delayMs(sliderPosition: 0.0001)!, 74, accuracy: 0.05)
         XCTAssertEqual(Autoscroll.delayMs(sliderPosition: 0.5)!, 15, accuracy: 0.001)
         XCTAssertEqual(Autoscroll.delayMs(sliderPosition: 1)!, 1, accuracy: 0.001)
+    }
+}
+
+final class TabPdfTests: XCTestCase {
+    private let chordLine = TabContentBlock(text: "Hello", spans: [TabSpan(start: 0, end: 1, kind: .chord(name: "B7", inline: false))], tab: true)
+
+    private func pages(_ data: Data) -> [String] {
+        guard let document = PDFDocument(data: data) else { return [] }
+        return (0..<document.pageCount).map { document.page(at: $0)?.string ?? "" }
+    }
+
+    func testChordsAboveLinesUseTheNotation() {
+        let text = pages(UIKitTabPdfRenderer().pdf(title: "Song - Artist", artist: "", content: [chordLine], notation: .german)).joined()
+        XCTAssertTrue(text.contains("H7"))
+        XCTAssertFalse(text.contains("B7"))
+    }
+
+    func testTitleHasNoDashWithoutAnArtist() {
+        let text = pages(UIKitTabPdfRenderer().pdf(title: "Song - Artist", artist: "", content: [chordLine], notation: .english)).joined()
+        XCTAssertTrue(text.contains("Song - Artist"))
+        XCTAssertFalse(text.contains("–"))
+    }
+
+    /// However much comes before it, a chord row is on the same page as the line under it
+    func testAChordRowStaysOnItsLinesPage() {
+        for padding in 50..<80 {
+            let before = TabContentBlock(text: Array(repeating: "pad", count: padding).joined(separator: "\n"), spans: [], tab: false)
+            let pages = pages(UIKitTabPdfRenderer().pdf(title: "Song", artist: "", content: [before, chordLine], notation: .english))
+            let page = pages.first { $0.contains("B7") }
+            XCTAssertEqual(page?.contains("Hello"), true, "with \(padding) lines before it")
+        }
     }
 }
 
@@ -182,6 +220,34 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(tab.state.chordDetails?.variations.count, 3)
         tab.onChordDetailsDismiss()
         XCTAssertNil(tab.state.chordDetails)
+    }
+
+    /// `onZoom` multiplies the current size, as `TabViewModel.onZoom` does, so the screen sends each event's change
+    func testPinchZoomDoesNotCompound() {
+        let store = FakeStore()
+        store.settings.fontSizeSp = 14
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        var pinch = PinchZoom()
+        // a pinch reported at 1.1×, 1.2× and 1.5× of where it started ends at 1.5× the size, not 1.98×
+        for magnification in [1.1, 1.2, 1.5] { tab.onZoom(zoomFactor: pinch.factor(magnification: magnification)) }
+        tab.onZoomFinished()
+        XCTAssertEqual(tab.state.fontSizeSp, 21, accuracy: 0.001)
+
+        // the next pinch starts again from 1×
+        pinch = PinchZoom()
+        tab.onZoom(zoomFactor: pinch.factor(magnification: 0.5))
+        XCTAssertEqual(tab.state.fontSizeSp, 10.5, accuracy: 0.001)
+    }
+
+    /// The tuner screen starts listening itself; the permission result only records it
+    func testTunerPermissionResultDoesNotStartListening() {
+        let tuner = FakeTunerViewModel(store: FakeStore())
+        tuner.onPermissionResult(granted: true)
+        XCTAssertFalse(tuner.isListening)
+        tuner.startListening()
+        XCTAssertTrue(tuner.isListening)
+        tuner.stopListening()
+        XCTAssertFalse(tuner.isListening)
     }
 
     func testCreateTabInsertsAtTheCursor() {

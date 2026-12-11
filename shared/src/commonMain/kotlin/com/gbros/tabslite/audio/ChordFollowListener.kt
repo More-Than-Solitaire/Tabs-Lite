@@ -36,15 +36,18 @@ class ChordFollowListener(
      * @throws IllegalStateException (from the flow) if the microphone can't be opened
      */
     fun states(): Flow<ChordFollowState> = flow {
-        val extractor = ChromaExtractor(audioInput.sampleRate)
         val follower = ChordFollower(sequence, capo, startIndex)
         emit(follower.state)
+        // the sample rate is only known once recording has started, so the extractor is made with the first window
+        var extractor: ChromaExtractor? = null
+        var sampleRate = 0
         // time is counted in samples heard, so pauses in delivery don't look like the player stopping
         var samplesHeard = 0L
-        audioInput.windows(extractor.windowSize, HOP_SIZE).collect { window ->
+        audioInput.windows(ChromaExtractor.DEFAULT_WINDOW_SIZE, HOP_SIZE).collect { window ->
+            val chroma = extractor ?: ChromaExtractor(audioInput.sampleRate.also { sampleRate = it }).also { extractor = it }
             pendingSeek.exchange(null)?.let { follower.seek(it) }
             samplesHeard += HOP_SIZE
-            emit(follower.process(extractor.process(window), samplesHeard * 1000 / audioInput.sampleRate))
+            emit(follower.process(chroma.process(window), samplesHeard * 1000 / sampleRate))
         }
     }.distinctUntilChangedBy { Triple(it.eventIndex, it.status, it.keyOffset) }
 

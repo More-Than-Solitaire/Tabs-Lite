@@ -25,7 +25,7 @@ interface AudioSamplesListener {
  * The platform's microphone, as callbacks Swift can implement (AVAudioEngine on iOS)
  */
 interface MicrophoneBridge {
-    /** The rate the microphone records at, in Hz */
+    /** The rate the microphone records at, in Hz. Known once [start] has succeeded. */
     val sampleRate: Int
 
     /**
