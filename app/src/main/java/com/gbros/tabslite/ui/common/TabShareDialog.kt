@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Group
@@ -143,9 +142,7 @@ fun InviteSection(
         }
         if (inviteLink != null) {
             Text(stringResource(R.string.invite_link_created), style = MaterialTheme.typography.bodyMedium)
-            SelectionContainer {
-                Text(text = inviteLink, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-            }
+            ShareLinkField(inviteLink)
             TextButton(onClick = { onSendLink(inviteLink) }) { Text(stringResource(R.string.playlist_action_send_link)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

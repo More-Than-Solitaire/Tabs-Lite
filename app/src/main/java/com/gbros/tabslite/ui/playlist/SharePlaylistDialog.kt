@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
@@ -26,6 +25,7 @@ import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.common.InviteSection
 import com.gbros.tabslite.ui.common.PeopleWithAccess
 import com.gbros.tabslite.ui.common.ProBadge
+import com.gbros.tabslite.ui.common.ShareLinkField
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
@@ -56,9 +56,7 @@ fun SharePlaylistDialog(
                 Text(text = stringResource(R.string.playlist_share_option_link), style = MaterialTheme.typography.titleSmall)
                 Text(text = stringResource(R.string.playlist_share_dialog_message), style = MaterialTheme.typography.bodyMedium)
                 if (link != null) {
-                    SelectionContainer {
-                        Text(text = link, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                    }
+                    ShareLinkField(link)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { onSendLink(link) }, enabled = !isBusy) {
                             Text(stringResource(R.string.playlist_action_send_link))
