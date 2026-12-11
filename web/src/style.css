@@ -2444,7 +2444,7 @@ fieldset.card legend {
 /* Tablets (TabPage: `defaultFontSize`): a wider autoscroll speed slider, easier to set on a touch screen */
 @media (min-width: 600px) and (min-height: 600px) {
   .toolbar input[type='range'] {
-    width: min(320px, 30vw);
+    width: min(15rem, 25vw);
   }
 }
 
