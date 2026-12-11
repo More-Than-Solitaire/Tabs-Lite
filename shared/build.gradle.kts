@@ -78,6 +78,7 @@ kotlin {
             implementation(project(":testing"))
             implementation(libs.kotlin.test)
             implementation(libs.org.jetbrains.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
