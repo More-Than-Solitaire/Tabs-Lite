@@ -35,6 +35,8 @@ struct TabScreen: View {
     @State private var scrollHeight: CGFloat = 0
     /// Where the tab was last tapped, which the chord popover points at on an iPad
     @State private var tapLocation: CGPoint?
+    /// Whether this screen is the one showing, so only it takes the Tab menu's keyboard shortcuts
+    @State private var showing = false
 
     private var state: TabUiState { viewModel.state }
 
@@ -63,13 +65,16 @@ struct TabScreen: View {
         .toolbar { toolbarItems }
         .toolbar(state.autoscroll.systemBarsHidden ? .hidden : .automatic, for: .navigationBar, .tabBar)
         .statusBarHidden(state.autoscroll.systemBarsHidden)
+        .focusedSceneValue(\.tabCommands, showing && state.tab != nil ? keyboardCommands : nil)
         .onAppear {
+            showing = true
             UIApplication.shared.isIdleTimerDisabled = true
             if let chord = LaunchOptions.openChord { viewModel.onChordClick(chord: chord) }
             if ScreenshotOptions.sheet == .simplify { showingSimplify = true }
             if ScreenshotOptions.sheet == .shareTab && state.sharesPrivateTab { showingShare = true }
         }
         .onDisappear {
+            showing = false
             UIApplication.shared.isIdleTimerDisabled = false
             autoscroll.stop()
             viewModel.stopListening()
@@ -147,8 +152,8 @@ struct TabScreen: View {
         .focusable(state.pageTurnerMode != .off)
         .focused($focused)
         .focusEffectDisabled()
-        .onKeyPress(keys: [.downArrow, .rightArrow, .pageDown, .space]) { _ in pageTurner(forward: true) }
-        .onKeyPress(keys: [.upArrow, .leftArrow, .pageUp]) { _ in pageTurner(forward: false) }
+        .onKeyPress(keys: [.downArrow, .rightArrow, .pageDown, .space]) { pageTurner(forward: true, press: $0) }
+        .onKeyPress(keys: [.upArrow, .leftArrow, .pageUp]) { pageTurner(forward: false, press: $0) }
         .onAppear { focused = state.pageTurnerMode != .off }
     }
 
@@ -370,8 +375,25 @@ struct TabScreen: View {
         }
     }
 
+    /// The Tab menu's keyboard shortcuts (`AppCommands`). Moving through the playlist from the keyboard goes with
+    /// the page turner as a Tabs Lite Pro feature; the buttons on screen are for everyone.
+    private var keyboardCommands: TabCommands {
+        let playlist = state.chords.isPlus ? state.playlist : nil
+        return TabCommands(
+            biggerText: { viewModel.onZoom(zoomFactor: 1.1); viewModel.onZoomFinished() },
+            smallerText: { viewModel.onZoom(zoomFactor: 1 / 1.1); viewModel.onZoomFinished() },
+            transposeUp: state.hasChords ? { viewModel.onTransposeUpClick() } : nil,
+            transposeDown: state.hasChords ? { viewModel.onTransposeDownClick() } : nil,
+            toggleAutoscroll: { viewModel.onAutoscrollButtonClick() },
+            nextSong: playlist?.nextEntryId.map { id in { router.openPlaylistEntry(entryId: id) } },
+            previousSong: playlist?.previousEntryId.map { id in { router.openPlaylistEntry(entryId: id) } }
+        )
+    }
+
     /// A Bluetooth page turner, foot pedal or keyboard press (`PageTurnerKeys.kt`)
-    private func pageTurner(forward: Bool) -> KeyPress.Result {
+    private func pageTurner(forward: Bool, press: KeyPress) -> KeyPress.Result {
+        // ⌘, ⌥ or ⌃ with an arrow is a keyboard shortcut (`AppCommands`), not a page turner press
+        if !press.modifiers.isDisjoint(with: [.command, .option, .control]) { return .ignored }
         switch state.pageTurnerMode {
         case .off:
             return .ignored

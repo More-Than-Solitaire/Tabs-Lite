@@ -21,6 +21,7 @@ struct TabHeader: View {
                 Text(tab.artistName).font(.title3)
             }
             .buttonStyle(.plain)
+            .hoverEffect()
             .foregroundStyle(.tint)
 
             ViewThatFits(in: .horizontal) {
@@ -101,6 +102,7 @@ struct TabHeader: View {
                 .background(.yellow.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
             }
             .buttonStyle(.plain)
+            .hoverEffect()
             .accessibilityHint(L.s("tab_edit_note"))
         } else if state.canEditNote {
             Button(action: onEditNote) { Label(L.s("tab_add_note"), systemImage: "note.text.badge.plus") }

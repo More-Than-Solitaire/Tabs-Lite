@@ -33,6 +33,7 @@ struct TabsLiteApp: App {
                     if let url = activity.webpageURL, !SignInLinks.handle(url, router: router) { router.open(url) }
                 }
         }
+        .commands { AppCommands(router: router) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, !ViewModelSource.useFakes { SharedApp.shared.onForeground() }
         }

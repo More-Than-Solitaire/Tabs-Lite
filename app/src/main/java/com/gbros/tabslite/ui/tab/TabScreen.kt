@@ -91,6 +91,11 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HideSystemBars
 import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.utilities.OnHardwareKeyEvent
+import com.gbros.tabslite.utilities.OnKeyboardShortcut
+import com.gbros.tabslite.utilities.ProvideKeyboardShortcutHelp
+import com.gbros.tabslite.utilities.handleShortcut
+import com.gbros.tabslite.utilities.modifiers
+import androidx.compose.ui.input.key.key
 import com.gbros.tabslite.utilities.SafeUriHandler
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -567,6 +572,28 @@ fun TabScreen(
             scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } },
             pageTurnPx = ::pageTurnPx,
         )
+    }
+
+    // keyboard shortcuts. Moving through the playlist from the keyboard goes with the page turner
+    // as a Tabs Lite Pro feature; the buttons on screen are for everyone.
+    val playlistShortcuts = playlist != null && state.chords.isPlus
+    ProvideKeyboardShortcutHelp(remember(playlistShortcuts) { tabShortcutHelp(playlistShortcuts) })
+    OnKeyboardShortcut { event ->
+        handleShortcut(event, tabShortcut(event.key, event.modifiers)) { shortcut ->
+            when (shortcut) {
+                TabShortcut.TextBigger -> { onZoom(KEYBOARD_ZOOM_FACTOR); onZoomFinished() }
+                TabShortcut.TextSmaller -> { onZoom(1 / KEYBOARD_ZOOM_FACTOR); onZoomFinished() }
+                TabShortcut.TransposeUp -> if (hasChords) onTransposeUpClick() else return@handleShortcut false
+                TabShortcut.TransposeDown -> if (hasChords) onTransposeDownClick() else return@handleShortcut false
+                // a held key repeats; toggling on every repeat would flicker autoscroll on and off
+                TabShortcut.ToggleAutoscroll -> if (event.nativeKeyEvent.repeatCount == 0) onAutoscrollButtonClick()
+                TabShortcut.NextInPlaylist ->
+                    if (playlistShortcuts && playlist?.nextEntryId != null) onPlaylistNextSongClick() else return@handleShortcut false
+                TabShortcut.PreviousInPlaylist ->
+                    if (playlistShortcuts && playlist?.previousEntryId != null) onPlaylistPreviousSongClick() else return@handleShortcut false
+            }
+            true
+        }
     }
 
     val layoutDirection = LocalLayoutDirection.current
