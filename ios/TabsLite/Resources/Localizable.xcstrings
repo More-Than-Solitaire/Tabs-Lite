@@ -3523,6 +3523,39 @@
         }
       }
     },
+    "list_detail_hide_list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide the list"
+          }
+        }
+      }
+    },
+    "list_detail_no_tab_picked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a song to see its tab here"
+          }
+        }
+      }
+    },
+    "list_detail_show_list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the list"
+          }
+        }
+      }
+    },
     "menu_action_create_tab": {
       "comment": "Button at the top of the main menu that starts writing a new tab",
       "extractionState": "manual",

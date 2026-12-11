@@ -2457,6 +2457,79 @@ fieldset.card legend {
   color: var(--muted);
 }
 
+/* Tablets (TabPage: `defaultFontSize`): a wider autoscroll speed slider, easier to set on a touch screen */
+@media (min-width: 600px) and (min-height: 600px) {
+  .toolbar input[type='range'] {
+    width: min(15rem, 25vw);
+  }
+}
+
+/* Landscape (TabPage: `chordRailWidth`): pinned chord diagrams in a rail at the right of the tab,
+   on screen under the toolbar, one diagram wide on phones and two on tablets. */
+.tab-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.tab-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.chord-rail-wrapper {
+  flex: none;
+  position: sticky;
+  top: var(--tab-sticky-top, 0);
+  margin-top: 0.5rem;
+}
+
+.chord-strip.chord-rail {
+  flex-direction: column;
+  align-items: center;
+  margin-top: 0;
+}
+
+.chord-rail .pin-button {
+  order: -1;
+}
+
+.chord-rail .chord-strip-list {
+  display: grid;
+  grid-template-columns: repeat(var(--rail-diagrams, 1), auto);
+  gap: 0.25rem;
+  max-height: calc(100vh - var(--tab-sticky-top, 0px) - 3rem);
+  padding: 0 0.25rem 0 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.chord-rail-wrapper.wide-2 {
+  --rail-diagrams: 2;
+}
+
+/* Landscape phones: smaller diagrams, like the phone strip */
+@media (max-height: 599px) {
+  .chord-rail .chord-diagram,
+  .chord-rail .chord-strip-missing {
+    height: 3.75rem;
+  }
+
+  .chord-rail .piano {
+    height: 2.75rem;
+  }
+}
+
+@media print {
+  .tab-body {
+    display: block;
+  }
+
+  .chord-rail-wrapper {
+    position: static;
+  }
+}
+
 /* Touch screens (tablets and phones): the tab page's buttons are at least 44px tall, the smallest
    comfortable touch target in Apple's and Material's guidelines. Last, so it wins over the phone
    toolbar's smaller padding. */

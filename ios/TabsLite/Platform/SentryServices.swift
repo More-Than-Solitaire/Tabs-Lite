@@ -29,17 +29,36 @@ enum SentrySetup {
 }
 
 final class SentryErrorReporter: NSObject, Shared.ErrorReporter {
+    /// How many causes of an exception are sent with it
+    private static let maxCauses = 5
+
     func captureException(error: KotlinThrowable, tags: [String: String], extras: [String: String]) {
         let event = Event(level: .error)
-        let type = String(describing: Swift.type(of: error))
-        event.exceptions = [Exception(value: error.message ?? type, type: type)]
+        // the exception and its causes, innermost first as Sentry lists them
+        var exceptions: [Exception] = []
+        var next: KotlinThrowable? = error
+        while let throwable = next, exceptions.count < Self.maxCauses {
+            let type = Self.typeName(throwable)
+            exceptions.insert(Exception(value: throwable.message ?? type, type: type), at: 0)
+            next = throwable.cause
+        }
+        event.exceptions = exceptions
         event.tags = tags
+        // without a native stack trace Sentry would group by the message, which can hold IDs: group by the
+        // operation that failed (the stable `what` tag) and the exception instead, as the stack trace does on Android
+        if let what = tags["what"] {
+            var fingerprint = ["exception", what, Self.typeName(error)]
+            if let bridgeError = error as? Shared.FirebaseBridgeException { fingerprint.append(bridgeError.code) }
+            event.fingerprint = fingerprint
+        }
         var extra: [String: Any] = extras
         let trace = error.getStackTrace()
         extra["kotlin_stack"] = (0..<min(40, Int(trace.size))).compactMap { trace.get(index: Int32($0)) as? String }.joined(separator: "\n")
         event.extra = extra
         SentrySDK.capture(event: event)
     }
+
+    private static func typeName(_ error: KotlinThrowable) -> String { String(describing: Swift.type(of: error)) }
 
     func captureWarning(message: String, tags: [String: String], fingerprint: [String]) {
         let event = Event(level: .warning)
@@ -87,16 +106,29 @@ final class SentryFeedbackSender: NSObject, Shared.FeedbackSender {
     /// iOS can't take a screenshot of the app for feedback, so `screenshot` is always nil
     func send(feedback: Shared.UserFeedback, screenshot: (any Shared.Screenshot)?) {
         guard SentrySetup.isEnabled else { return }
+        let email = feedback.email?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasEmail = !(email ?? "").isEmpty
+        // Sentry Cocoa can't capture feedback with a scope of its own (Android passes one), so the tags go on the
+        // global scope just for this capture, which applies the scope before it returns, and the earlier values
+        // are put back so they don't stick to later events
+        var earlier: [String: String] = [:]
         SentrySDK.configureScope { scope in
+            earlier = scope.tags
             for (key, value) in feedback.tags { scope.setTag(value: value, key: key) }
         }
         SentrySDK.capture(feedback: SentryFeedback(
             message: feedback.message,
             name: nil,
-            email: feedback.email,
+            email: hasEmail ? email : nil,
             source: .custom,
             associatedEventId: nil,
             attachments: nil
         ))
+        SentrySDK.configureScope { scope in
+            for key in feedback.tags.keys {
+                if let value = earlier[key] { scope.setTag(value: value, key: key) } else { scope.removeTag(key: key) }
+            }
+        }
+        UsageMetrics.shared.feedbackSent(hasScreenshot: false, hasEmail: hasEmail, outcome: .success)
     }
 }
