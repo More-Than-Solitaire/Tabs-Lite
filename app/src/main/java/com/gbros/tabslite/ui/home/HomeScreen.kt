@@ -124,10 +124,12 @@ fun NavGraphBuilder.homeScreen(
         val context = LocalContext.current
         val app = context.appContainer
         val viewModel = viewModel {
+            // the application, not this activity, which the ViewModel outlives when it's recreated
+            val appContext = context.applicationContext
             val storage = object : StorageStatus {
                 override val startedFull = app.storageFull
-                override fun isFull() = isStorageFull(context)
-                override fun restartApp() = restartApp(context)
+                override fun isFull() = isStorageFull(appContext)
+                override fun restartApp() = restartApp(appContext)
             }
             HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.nowPlaying, storage = storage, feedback = app.feedback, documents = app.documents)
         }
