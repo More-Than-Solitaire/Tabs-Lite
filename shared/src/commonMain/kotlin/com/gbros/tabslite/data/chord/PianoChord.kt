@@ -157,12 +157,14 @@ object PianoChord {
             return true
         }
 
-        // read a number at the current position
+        // read a number at the current position, or null if there's none. A number too long for an
+        // Int is returned as -1, which no chord uses, so it's rejected like any other unknown number
+        // (as the web's port does) instead of looking like no number at all
         fun readNumber(): Int? {
-            val digits = suffix.drop(i).takeWhile { it.isDigit() }
+            val digits = suffix.drop(i).takeWhile { it.isAsciiDigit() }
             if (digits.isEmpty()) return null
             i += digits.length
-            return digits.toIntOrNull()
+            return digits.toIntOrNull() ?: -1
         }
 
         // chord quality, only at the start of the suffix
@@ -176,7 +178,7 @@ object PianoChord {
             at("°") || at("o") -> { third = 3; fifth = 6; diminished = true; i += 1 }
             at("ø") -> { third = 3; fifth = 6; seventh = 10; i += 1 }
             at("aug") -> { fifth = 8; i += 3 }
-            at("+") && suffix.getOrNull(i + 1)?.isDigit() != true -> { fifth = 8; i += 1 }
+            at("+") && suffix.getOrNull(i + 1)?.isAsciiDigit() != true -> { fifth = 8; i += 1 }
         }
 
         while (i < suffix.length) {
@@ -214,8 +216,9 @@ object PianoChord {
                     }
                     // otherwise "Cmaj" is just a major triad
                 }
-                !hasExtension && suffix[i].isDigit() -> {
-                    if (!applyExtension(readNumber()!!, major = false)) return null
+                !hasExtension && suffix[i].isAsciiDigit() -> {
+                    val number = readNumber() ?: return null
+                    if (!applyExtension(number, major = false)) return null
                 }
                 at("b") || at("-") || at("#") || at("+") -> {
                     val flat = at("b") || at("-")
@@ -238,4 +241,10 @@ object PianoChord {
         // drop doubled notes (e.g. add2 alongside a 9th), keeping the lowest
         return intervals.distinctBy { it % 12 }
     }
+
+    /**
+     * Only 0-9 are digits in chord names, as in the web's port, so other scripts' digits aren't read
+     * as numbers
+     */
+    private fun Char.isAsciiDigit() = this in '0'..'9'
 }
