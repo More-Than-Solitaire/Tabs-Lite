@@ -315,13 +315,14 @@ interface DataAccess {
 
     /**
      * Add the tab with [tabId] to the end of a playlist. A tab is only in Favorites once, so adding
-     * it there again does nothing, and nothing is added to a playlist that doesn't exist (any more).
+     * it there again does nothing, and nothing is added to a user's playlist that doesn't exist
+     * (any more). Favorites always takes tabs, even before its row is inserted.
      *
      * @return whether the tab was added
      */
     @Transaction
     suspend fun appendToPlaylist(playlistId: Int, tabId: String, transpose: Int): Boolean {
-        if (findPlaylist(playlistId) == null) return false
+        if (playlistId >= 0 && findPlaylist(playlistId) == null) return false
         if (playlistId == FAVORITES_PLAYLIST_ID && tabExistsInFavorites(tabId)) return false
         val lastEntry = getLastEntryInPlaylist(playlistId = playlistId)
         val newEntry = PlaylistEntry(entryId = 0, playlistId = playlistId, tabId = tabId, nextEntryId = null, prevEntryId = lastEntry?.entryId, dateAdded = Clock.System.now().toEpochMilliseconds(), transpose = transpose )
