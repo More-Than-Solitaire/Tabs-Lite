@@ -23,11 +23,19 @@ import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.key
+import com.gbros.tabslite.utilities.OnKeyboardShortcut
+import com.gbros.tabslite.utilities.SearchShortcut
+import com.gbros.tabslite.utilities.handleShortcut
+import com.gbros.tabslite.utilities.isSearchShortcut
+import com.gbros.tabslite.utilities.modifiers
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,8 +72,29 @@ fun TabsSearchBar(
     var active by remember { mutableStateOf(false) }
     val lazyColumnState = rememberLazyListState()
     val focusRequester = remember { FocusRequester() }
+    val inputFocusRequester = remember { FocusRequester() }
 
     val onActiveChange = {expanded: Boolean -> active = expanded}
+
+    // Ctrl+F opens the search bar, here or (from a screen without one) once this screen is shown
+    OnKeyboardShortcut { event ->
+        handleShortcut(event, Unit.takeIf { isSearchShortcut(event.key, event.modifiers) }) {
+            SearchShortcut.request()
+            true
+        }
+    }
+    // collected in one effect: keying an effect on the request would cancel it as soon as it's consumed
+    LaunchedEffect(Unit) {
+        SearchShortcut.requested.collect { requested ->
+            if (requested) {
+                SearchShortcut.consume()
+                // focusing the field opens the search bar, as tapping it does
+                withFrameNanos { }  // once the field is laid out
+                inputFocusRequester.requestFocus()
+            }
+        }
+    }
+
     SearchBar(
         modifier = modifier.focusRequester(focusRequester),
         expanded = active,
@@ -73,6 +102,7 @@ fun TabsSearchBar(
         windowInsets = WindowInsets.safeDrawing,
         inputField = {
             SearchBarDefaults.InputField(
+                modifier = Modifier.focusRequester(inputFocusRequester),
                 query = query,
                 onQueryChange = onQueryChange,
                 onSearch = { q ->

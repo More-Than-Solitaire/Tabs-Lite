@@ -1,0 +1,67 @@
+import SwiftUI
+
+/// What the tab screen showing can do from the keyboard (`TabKeyboardShortcuts.kt`). An action is nil when it
+/// does nothing there: transposing a tab without chords, or moving through a playlist without Tabs Lite Pro
+/// (which it goes with, as the page turner does) or past its ends.
+struct TabCommands {
+    var biggerText: () -> Void
+    var smallerText: () -> Void
+    var transposeUp: (() -> Void)?
+    var transposeDown: (() -> Void)?
+    var toggleAutoscroll: () -> Void
+    var nextSong: (() -> Void)?
+    var previousSong: (() -> Void)?
+}
+
+private struct TabCommandsKey: FocusedValueKey {
+    typealias Value = TabCommands
+}
+
+extension FocusedValues {
+    /// The keyboard commands of the tab screen showing, if one is
+    var tabCommands: TabCommands? {
+        get { self[TabCommandsKey.self] }
+        set { self[TabCommandsKey.self] = newValue }
+    }
+}
+
+/// The app's keyboard shortcuts, listed when ⌘ is held (and in the menu bar on iPadOS 26), with the same keys
+/// as on Android: ⌘F searches, and on a tab ⌘+ / ⌘− change the text size, ⌥↑ / ⌥↓ transpose, ⌘↩ starts or
+/// pauses autoscroll, and ⌘← / ⌘→ open the previous or next song in the playlist.
+struct AppCommands: Commands {
+    let router: Router
+    @FocusedValue(\.tabCommands) private var tab
+
+    var body: some Commands {
+        CommandGroup(after: .newItem) {
+            Button(L.s("app_action_description_search")) { router.requestSearch() }
+                .keyboardShortcut("f", modifiers: .command)
+        }
+        CommandMenu(L.s("shortcut_group_tab")) {
+            Button(L.s("shortcut_text_bigger")) { tab?.biggerText() }
+                .keyboardShortcut("+", modifiers: .command)
+                .disabled(tab == nil)
+            Button(L.s("shortcut_text_smaller")) { tab?.smallerText() }
+                .keyboardShortcut("-", modifiers: .command)
+                .disabled(tab == nil)
+            Divider()
+            Button(L.s("shortcut_transpose_up")) { tab?.transposeUp?() }
+                .keyboardShortcut(.upArrow, modifiers: .option)
+                .disabled(tab?.transposeUp == nil)
+            Button(L.s("shortcut_transpose_down")) { tab?.transposeDown?() }
+                .keyboardShortcut(.downArrow, modifiers: .option)
+                .disabled(tab?.transposeDown == nil)
+            Divider()
+            Button(L.s("shortcut_toggle_autoscroll")) { tab?.toggleAutoscroll() }
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(tab == nil)
+            Divider()
+            Button(L.s("shortcut_previous_song")) { tab?.previousSong?() }
+                .keyboardShortcut(.leftArrow, modifiers: .command)
+                .disabled(tab?.previousSong == nil)
+            Button(L.s("shortcut_next_song")) { tab?.nextSong?() }
+                .keyboardShortcut(.rightArrow, modifiers: .command)
+                .disabled(tab?.nextSong == nil)
+        }
+    }
+}
