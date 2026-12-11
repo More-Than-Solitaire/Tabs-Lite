@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.window.core.layout.WindowSizeClass
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -82,7 +83,7 @@ fun interface TabPane {
 val LocalInListPane = compositionLocalOf { false }
 
 /**
- * A list of songs that, on a wide window, shows the tab the user picks beside it instead of
+ * A list of songs that, on a wide window (expanded width, and not a phone's landscape height), shows the tab the user picks beside it instead of
  * navigating to it, with a control on the tab to hide the list while playing. On narrower windows
  * it's just the [list], which navigates as before.
  *
@@ -100,8 +101,11 @@ fun TabListDetail(
     // the user hid the list to play
     var listHidden by rememberSaveable { mutableStateOf(false) }
 
-    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())
-    val wide = tabPane != null && directive.maxHorizontalPartitions > 1
+    val adaptiveInfo = currentWindowAdaptiveInfo()
+    val directive = calculatePaneScaffoldDirective(adaptiveInfo)
+    // a phone in landscape is wide enough too, but too short for a list beside the tab: it stays as it was
+    val wide = tabPane != null && directive.maxHorizontalPartitions > 1 &&
+        adaptiveInfo.windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
     val openTab: (TabTarget, () -> Unit) -> Unit = { target, navigate ->
         if (wide) selected = target else navigate()
     }

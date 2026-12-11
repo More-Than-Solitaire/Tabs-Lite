@@ -28,12 +28,16 @@ struct RootView: View {
                 .tag(AppTab.settings)
         }
         .preferredColorScheme(home.state.appTheme.colorScheme)
-        .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
-            router.setSplit(sizeClass == .regular)
+        .onChange(of: isWide, initial: true) { _, isWide in
+            router.setSplit(isWide)
         }
     }
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    /// Wide enough for a tab beside the list: an iPad (not a large iPhone in landscape, which is too short)
+    private var isWide: Bool { horizontalSizeClass == .regular && verticalSizeClass == .regular }
 
     @ViewBuilder
     private func stack<Content: View>(_ tab: AppTab, @ViewBuilder root: () -> Content) -> some View {
@@ -42,7 +46,7 @@ struct RootView: View {
                 RouteDestination(route: route, factory: factory)
             }
         }
-        if Router.splitTabs.contains(tab) && horizontalSizeClass == .regular {
+        if Router.splitTabs.contains(tab) && isWide {
             // a wide window (iPad): the tab picked from the list shows beside it, and the sidebar button hides the
             // list for playing (TabListDetail on Android)
             NavigationSplitView(columnVisibility: Binding(

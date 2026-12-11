@@ -147,6 +147,16 @@ class TabListDetailTest {
     }
 
     @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun phoneInLandscapeNavigatesToTheTabAsBefore() {
+        showList()
+        compose.onNodeWithText("Song 2").performClick()
+
+        assertEquals(1, navigatedTo.size)
+        compose.onNodeWithTag(TAB_PANE_TAG).assertDoesNotExist()
+    }
+
+    @Test
     @Config(qualifiers = "w700dp-h1000dp")
     fun mediumWidthNavigatesToTheTab() {
         showList()
