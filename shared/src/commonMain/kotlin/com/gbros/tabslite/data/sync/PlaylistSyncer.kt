@@ -45,7 +45,8 @@ class PlaylistSyncer(
     private var started = false
 
     /**
-     * The content the account refused to save, as its hash by sync ID, so it isn't written again
+     * The content the account refused to save, as its hash by sync ID ([PlaylistSync.DELETION] for a
+     * refused deletion), so it isn't written again
      * until the playlist changes (see [PlaylistSync.plan]). Cleared when the app restarts or another
      * account starts syncing, so a refused write is retried at most once per launch.
      */
@@ -100,18 +101,19 @@ class PlaylistSyncer(
 
     /**
      * Get local playlists ready to sync with [uid]'s account. Playlists from older versions get
-     * valid IDs, since the account can't save their old ones. If a different account synced last,
-     * what was synced with it is forgotten, so this device merges with the new account instead of
-     * deleting playlists that are missing from it, and the playlists get new sync IDs: their old IDs
-     * are the previous account's documents, which this account can't write.
+     * valid IDs, since the account can't save their old ones.
+     *
+     * If a different account synced last (or none did), the playlists here are merged into this
+     * one, as [PlaylistSync.switchAccount] describes: they get this account's sync IDs (their old
+     * IDs are the previous account's documents, which this account can't write), the ones they had
+     * when it last synced here or new ones, and what was synced with the previous account is put
+     * aside until it's signed in again. So switching to another account and back matches the
+     * playlists up with the first account's copies again, rather than duplicating them.
      */
     private suspend fun prepareLocal(uid: String) = mutex.withLock {
         dataAccess.upgradeSyncIds()
-        if (dataAccess.getPreferenceValue(Preference.SYNC_ACCOUNT_UID) != uid) {
-            dataAccess.clearSyncStates()
-            dataAccess.regenerateSyncIds()
-            dataAccess.upsert(Preference(Preference.SYNC_ACCOUNT_UID, uid))
-        }
+        val previousUid = dataAccess.getPreferenceValue(Preference.SYNC_ACCOUNT_UID)
+        if (previousUid != uid) dataAccess.switchSyncAccount(previousUid, uid)
     }
 
     /**
@@ -140,11 +142,13 @@ class PlaylistSyncer(
         }
         val local = loadLocal()
         val localHashes = local.associate { playlist -> playlist.syncId to playlist.content.hash }
-        val lastSyncedHashes = dataAccess.getSyncStates().associate { state -> state.syncId to state.lastSyncedHash }
+        val syncStates = dataAccess.getSyncStates().associateBy { state -> state.syncId }
+        val lastSyncedHashes = syncStates.mapValues { (_, state) -> state.lastSyncedHash }
+        val lastSyncedContents = syncStates.mapNotNull { (id, state) -> PlaylistSync.decode(state.lastSyncedContent)?.let { id to it } }.toMap()
 
-        for (action in PlaylistSync.plan(local, remote, lastSyncedHashes, rejectedHashes.load())) {
+        for (action in PlaylistSync.plan(local, remote, lastSyncedHashes, rejectedHashes.load(), lastSyncedContents)) {
             try {
-                perform(account, action, localHashes[action.syncId])
+                perform(account, action, localHashes[action.syncId], syncStates[action.syncId])
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -181,21 +185,24 @@ class PlaylistSyncer(
      * Carry out [action]. Local changes are only made if the local playlist still has [localHash],
      * the hash it had when the action was planned: if the user changed it since, the action is
      * skipped, and their change starts the next sync, which plans again from it.
+     *
+     * @param syncState The playlist's sync state when the action was planned, which a refused
+     * write goes back to
      */
-    private suspend fun perform(account: Account, action: Action, localHash: String?) {
+    private suspend fun perform(account: Account, action: Action, localHash: String?, syncState: SyncState?) {
         when (action) {
             is Action.Upload -> {
-                write(account, action.syncId, action.playlist.dateCreated, action.playlist.content)
-                dataAccess.upsert(SyncState(action.syncId, action.playlist.content.hash))
+                write(account, action.syncId, action.playlist.dateCreated, action.playlist.content, syncState)
+                dataAccess.upsert(SyncState.of(action.syncId, action.playlist.content))
             }
             is Action.ApplyRemote -> {
                 if (!dataAccess.applySyncedPlaylist(action.syncId, action.playlist.dateCreated, action.playlist.content, localHash)) return skipped(action)
-                dataAccess.upsert(SyncState(action.syncId, action.playlist.content.hash))
+                dataAccess.upsert(SyncState.of(action.syncId, action.playlist.content))
             }
             is Action.Merge -> {
                 if (!dataAccess.applySyncedPlaylist(action.syncId, action.dateCreated, action.merged, localHash)) return skipped(action)
-                write(account, action.syncId, action.dateCreated, action.merged)
-                dataAccess.upsert(SyncState(action.syncId, action.merged.hash))
+                write(account, action.syncId, action.dateCreated, action.merged, syncState)
+                dataAccess.upsert(SyncState.of(action.syncId, action.merged))
             }
             is Action.DeleteLocal -> {
                 if (!dataAccess.deleteSyncedPlaylist(action.syncId, localHash)) return skipped(action)
@@ -203,12 +210,17 @@ class PlaylistSyncer(
             }
             is Action.UploadDeletion -> {
                 if (action.syncId == PlaylistSync.FAVORITES_SYNC_ID) return // Favorites can't be deleted
+                // The sync state stays until the account has the tombstone (the next sync then
+                // forgets it). If the account refuses it, the rollback brings the playlist back in
+                // the account, and the sync state is what tells the next sync it was deleted here
+                // rather than never downloaded, so it isn't downloaded again.
+                rejectedHashes.update { it - action.syncId }
                 store.merge(account.ids.toRemote(action.syncId), RemotePlaylists.tombstone(account.uid)) { ex ->
+                    rejectedHashes.update { it + (action.syncId to PlaylistSync.DELETION) }
                     AppLog.w(TAG, "Couldn't delete synced playlist ${action.syncId}", ex)
                 }
-                dataAccess.deleteSyncState(action.syncId)
             }
-            is Action.MarkSynced -> dataAccess.upsert(SyncState(action.syncId, action.hash))
+            is Action.MarkSynced -> dataAccess.upsert(SyncState.of(action.syncId, action.content))
             is Action.Forget -> dataAccess.deleteSyncState(action.syncId)
         }
     }
@@ -221,19 +233,28 @@ class PlaylistSyncer(
      * Write a playlist to the account. It's merged into the document so its visibility is kept. The
      * write isn't awaited: the [store] applies it locally right away and sends it when online,
      * which can be much later.
+     *
+     * @param previousState The playlist's sync state before this write, which it goes back to if
+     * the account refuses the write
      */
-    private suspend fun write(account: Account, syncId: String, dateCreated: Long, content: PlaylistSync.Content) {
+    private suspend fun write(account: Account, syncId: String, dateCreated: Long, content: PlaylistSync.Content, previousState: SyncState?) {
         val names = dataAccess.loadTabNames(content.entries.map { it.tabId })
         val document = RemotePlaylists.document(account.uid, dateCreated, content, names)
         rejectedHashes.update { it - syncId }
         store.merge(account.ids.toRemote(syncId), document) { ex ->
             // Rejected (for example Pro just ended). The store rolls the write back, which starts
             // another sync, so remember not to write this content again until the playlist changes.
-            // Forget the sync state so the next sync merges this playlist rather than treating the
-            // account's older copy as newer.
+            // The sync state goes back to what the account last had (unless a later sync moved it
+            // on), so the next sync sees this device's edit as unsent rather than the account's
+            // older copy as newer, and still has the base to merge against.
             rejectedHashes.update { it + (syncId to content.hash) }
             AppLog.w(TAG, "Couldn't upload playlist $syncId", ex)
-            scope.launch { mutex.withLock { dataAccess.deleteSyncState(syncId) } }
+            scope.launch {
+                mutex.withLock {
+                    if (dataAccess.getSyncState(syncId)?.lastSyncedHash != content.hash) return@withLock
+                    if (previousState != null) dataAccess.upsert(previousState) else dataAccess.deleteSyncState(syncId)
+                }
+            }
         }
     }
 

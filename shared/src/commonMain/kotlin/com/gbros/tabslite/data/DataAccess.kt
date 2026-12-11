@@ -22,6 +22,7 @@ import com.gbros.tabslite.data.playlist.Playlist.Companion.FAVORITES_PLAYLIST_ID
 import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.RemotePlaylists
+import com.gbros.tabslite.data.sync.SavedSyncState
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabName
@@ -578,16 +579,60 @@ interface DataAccess {
     @Query("DELETE FROM sync_state WHERE sync_id = :syncId")
     suspend fun deleteSyncState(syncId: String)
 
+    @Query("SELECT * FROM sync_state WHERE sync_id = :syncId")
+    suspend fun getSyncState(syncId: String): SyncState?
+
     @Query("DELETE FROM sync_state")
     suspend fun clearSyncStates()
 
+    @Query("SELECT * FROM saved_sync_state WHERE account_uid = :accountUid")
+    suspend fun getSavedSyncStates(accountUid: String): List<SavedSyncState>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSavedSyncStates(states: List<SavedSyncState>)
+
+    @Query("DELETE FROM saved_sync_state WHERE account_uid = :accountUid")
+    suspend fun deleteSavedSyncStates(accountUid: String)
+
+    @Query("UPDATE saved_sync_state SET local_sync_id = :newSyncId WHERE local_sync_id = :oldSyncId")
+    suspend fun changeSavedLocalSyncId(oldSyncId: String, newSyncId: String)
+
     /**
-     * Give every user playlist a new random sync ID (the shape of [Playlist.newSyncId]), so a newly
-     * signed in account uploads them as its own documents. Favorites and Popular keep their fixed
-     * IDs.
+     * Get local playlists ready to sync with the account [toUid] instead of [fromUid] (null if no
+     * account has synced here), as [PlaylistSync.switchAccount] describes: the sync states with
+     * [fromUid] are saved for when it returns, and the playlists get [toUid]'s sync IDs and sync
+     * states, the ones saved when this device last left it, or new ones.
      */
-    @Query("UPDATE playlist SET sync_id = lower(hex(randomblob(16))) WHERE id NOT IN (-1, -2)")
-    suspend fun regenerateSyncIds()
+    @Transaction
+    suspend fun switchSyncAccount(fromUid: String?, toUid: String) {
+        val localSyncIds = getSyncablePlaylists()
+            .filter { playlist -> playlist.playlistId != FAVORITES_PLAYLIST_ID && playlist.syncId.isNotBlank() }
+            .map { playlist -> playlist.syncId }
+        val current = getSyncStates().map { state -> PlaylistSync.SyncedState(state.syncId, state.lastSyncedHash, PlaylistSync.decode(state.lastSyncedContent)) }
+        val returning = getSavedSyncStates(toUid).map { state ->
+            PlaylistSync.SavedState(state.syncId, state.localSyncId, state.lastSyncedHash, PlaylistSync.decode(state.lastSyncedContent))
+        }
+        val switch = PlaylistSync.switchAccount(localSyncIds, current, returning, RemotePlaylists::newId)
+
+        deleteSavedSyncStates(toUid)
+        if (fromUid != null) deleteSavedSyncStates(fromUid)
+        clearSyncStates()
+        // the new IDs are all different from every current one, so renaming one at a time can't clash
+        for ((oldSyncId, newSyncId) in switch.renames) {
+            if (oldSyncId == newSyncId) continue
+            changePlaylistSyncId(oldSyncId, newSyncId)
+            changeSavedLocalSyncId(oldSyncId, newSyncId)
+        }
+        if (fromUid != null) {
+            insertSavedSyncStates(
+                switch.saved.map { state -> SavedSyncState(fromUid, state.syncId, state.localSyncId, state.hash, state.content?.let(PlaylistSync::encode)) }
+            )
+        }
+        for (state in switch.syncStates) {
+            upsert(SyncState(state.syncId, state.hash, state.content?.let(PlaylistSync::encode)))
+        }
+        upsert(Preference(Preference.SYNC_ACCOUNT_UID, toUid))
+    }
 
     @Query("UPDATE playlist SET sync_id = :newSyncId WHERE sync_id = :oldSyncId")
     suspend fun changePlaylistSyncId(oldSyncId: String, newSyncId: String)
@@ -608,6 +653,7 @@ interface DataAccess {
             val upgraded = RemotePlaylists.upgradeId(playlist.syncId).takeUnless { it in taken } ?: RemotePlaylists.newId()
             changePlaylistSyncId(playlist.syncId, upgraded)
             changeSyncStateId(playlist.syncId, upgraded)
+            changeSavedLocalSyncId(playlist.syncId, upgraded)
             taken += upgraded
         }
     }

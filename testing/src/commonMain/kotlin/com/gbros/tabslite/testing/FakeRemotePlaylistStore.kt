@@ -75,6 +75,41 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
      */
     fun stopSharingFromAnotherAccount(id: String) = write(id, mapOf(RemotePlaylists.VISIBILITY_FIELD to RemotePlaylists.PRIVATE))
 
+    /**
+     * The titles of [uid]'s playlists as its other devices and the website see them (like
+     * [playlistTitles]), sorted, with a title listed once per playlist that has it
+     */
+    fun playlistTitleList(uid: String): List<String> = ownedBy(uid)
+        .filter { (id, fields) -> id != favoritesIds[uid] && fields["deleted"] != true }
+        .map { (_, fields) -> fields["title"] as String }
+        .sorted()
+
+    /**
+     * The tab IDs in [uid]'s playlist named [title], in order
+     */
+    fun tabIdsIn(uid: String, title: String): List<String> = RemotePlaylists.parseRemote(idOf(uid, title), ownedBy(uid).getValue(idOf(uid, title)))
+        .content.entries.map { it.tabId }
+
+    /**
+     * Another of [uid]'s devices changes the songs in its playlist named [title] to [tabIds]
+     */
+    fun editOnAnotherDevice(uid: String, title: String, tabIds: List<String>) {
+        val id = idOf(uid, title)
+        val entries = tabIds.mapIndexed { index, tabId -> PlaylistSync.Entry(tabId, transpose = 0, dateAdded = index.toLong()) }
+        val dateCreated = (documents.value.getValue(id)["dateCreated"] as? Number)?.toLong() ?: serverTime
+        write(id, RemotePlaylists.document(uid, dateCreated, PlaylistSync.contentOf(id, title, "", entries), emptyMap()))
+    }
+
+    private fun idOf(uid: String, title: String): String =
+        ownedBy(uid).entries.single { (_, fields) -> fields["title"] == title && fields["deleted"] != true }.key
+
+    /**
+     * Whether the server refuses this device's playlist writes, as it does when Pro has ended on
+     * the server before the app noticed. A refused write isn't saved and its `onRejected` is called.
+     */
+    @Volatile
+    var refuseWrites: Boolean = false
+
     //#endregion
 
     //#region RemotePlaylistStore
@@ -86,7 +121,9 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
 
     override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String = favoritesLock.withLock { favoritesIds.getOrPut(uid, newId) }
 
-    override fun merge(id: String, fields: Map<String, Any>, onRejected: (Exception) -> Unit) = write(id, fields)
+    override fun merge(id: String, fields: Map<String, Any>, onRejected: (Exception) -> Unit) {
+        if (refuseWrites) onRejected(AccessDeniedException("Fake server: permission-denied")) else write(id, fields)
+    }
 
     override suspend fun mergeAndWait(id: String, fields: Map<String, Any>) = write(id, fields)
 
