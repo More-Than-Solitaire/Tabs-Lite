@@ -29,6 +29,15 @@ interface AccountAuth {
     suspend fun signInWithGoogleIdToken(idToken: String)
 
     /**
+     * Sign in with an ID token from Sign in with Apple, which the App Store requires of iOS apps that
+     * offer Google sign-in. [rawNonce] is the nonce whose SHA-256 the Apple request carried. Platforms
+     * without Sign in with Apple (Android) don't offer it, so they keep this default.
+     */
+    suspend fun signInWithAppleIdToken(idToken: String, rawNonce: String) {
+        throw UnsupportedOperationException("Sign in with Apple isn't available on this platform")
+    }
+
+    /**
      * Email [email] a link that signs in to its account when opened in the app
      *
      * @param continueUrl Where the link goes when it's opened somewhere the app doesn't handle it

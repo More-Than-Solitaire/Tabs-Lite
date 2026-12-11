@@ -14,12 +14,17 @@ ViewModel, and the screens don't change.
 
 | Screens | ViewModels |
 | --- | --- |
-| Home (Favorites, Popular, Playlists, settings), Search, Song versions, Tab, Playlist | Kotlin |
-| Shared playlist, Account, Create song/tab, Tuner, Tuning picker, Advanced settings | fakes, until they're bound |
+| Home (Favorites, Popular, Playlists, settings), Search, Song versions, Tab, Playlist, Shared playlist, Account | Kotlin |
+| Create song/tab, Tuner, Tuning picker, Advanced settings | fakes, until they're bound |
 
 | Platform interface | iOS implementation |
 | --- | --- |
 | `TabsBackend` | `BridgedTabsBackend` (Kotlin, `commonMain/.../data/firebase`) over `FirestoreBridge` and `FunctionsBridge` (Swift, `Platform/FirebaseBridges.swift`); search, suggestions and Popular from `UltimateGuitarApi` |
+| `AccountAuth` | `BridgedAccountAuth` over `AuthBridge` (Swift `FirebaseAuthBridge`, Firebase Auth): Google, Apple and email-link sign-in |
+| `GoogleSignIn` | `BridgedGoogleSignIn` over `GoogleSignInBridge` (Swift `GoogleSignInService`, GoogleSignIn-iOS) |
+| `EntitlementSource` | `BridgedEntitlementSource`: a listener on `entitlements/{uid}` through `FirestoreBridge` |
+| `AccountFunctions` | `BridgedAccountFunctions` over `FunctionsBridge` (`deleteAccount`) |
+| `RemotePlaylistStore` | `BridgedRemotePlaylistStore` over `FirestoreBridge`: playlist sync and shared playlists |
 | the others | the stand-ins in `shared/src/iosMain/.../IosStandIns.kt`: signed out, no Pro, no microphone, files or PDF |
 
 Where this plan and the built module differ:
@@ -292,11 +297,11 @@ the bridge code is only used by iOS.
 Swift can't implement Kotlin `suspend` functions or return `Flow`s, which is why the bridges are callbacks and the
 Kotlin classes over them (`BridgedTabsBackend`, ...) turn them into the suspend and Flow interfaces.
 
-**Firebase configuration.** `FirebaseSetup` uses `GoogleService-Info.plist` when the app has one (release builds,
-ios/RELEASING.md). Without it (CI, and builds before the iOS app is registered) it uses the `TABSLITE_FIREBASE_*`
-build settings in `project.yml`: the production project with the public web API key and a placeholder iOS app ID,
-which is enough to read what Firestore's rules let anyone read (tabs, songs, chords), so the CI screenshots show
-real data. `TABSLITE_FIREBASE_EMULATOR_HOST` points the app at the local emulators instead.
+**Firebase configuration.** The iOS app is registered in the `tabslite` project, and its
+`GoogleService-Info.plist` is committed in `ios/TabsLite` (public client config, like `app/google-services.json`).
+CI builds with `TABSLITE_FIREBASE_USE_PLIST=NO`, which makes `FirebaseSetup` use the `TABSLITE_FIREBASE_*` build
+settings instead: the `demo-tabslite` project on the local Firestore and Auth emulators, which `ios.yml` starts and
+seeds (`ios/scripts/seed-emulator.mjs`), so CI never touches production.
 
 ### Firestore calls the iOS app makes
 
@@ -316,3 +321,23 @@ should already decide them the same way; add them there as iOS operations:
 - `ratings/{uid}/tabs/{tabId}`: get; the `rateTab` callable
 - `notes/{uid}/tabs/{tabId}`: get, set, delete
 - `tabs/{tabId}/edits/{uid}`: get, set
+- `entitlements/{uid}`: listen
+- `playlists`: listen where `ownerUid == uid` (with metadata changes); `playlists/{id}`: set with merge (plus `updatedAt`, server time), update one field, get from
+  the server
+- `playlists/{id}/invites/{secret}`: set (`by`, `expiresAt` timestamp), server get; a batch of
+  `playlists/{id}/access/{uid}` set (with `joinedAt`) and `members` array union; a batch of `members` array remove and
+  deleting `playlists/{id}/access/{uid}`; `playlists/{id}/access`: server query and doc get
+- the same for private tabs: `tabs/{id}/invites/{secret}`, `tabs/{id}/access/{uid}` with `readers`, and `shared_via` array union
+- `users/{uid}`: in a transaction, get, and set `favoritesPlaylistId` with merge if it's missing
+- the `deleteAccount` callable
+
+### Sign in with Apple
+
+The App Store requires it of apps that offer Google sign-in. `AccountAuth.signInWithAppleIdToken(idToken, rawNonce)`
+has a default that throws, so Android ignores it; `AccountRepository.signInWithApple` and
+`AccountViewModel.signInWithApple` call it. On iOS the account screen's `SignInWithAppleButton` makes the nonce
+(`AppleNonce`), and `FirebaseAuthBridge` signs in with `OAuthProvider.appleCredential`. Firebase needs the Apple
+provider turned on (ios/RELEASING.md).
+
+Email sign-in links open the app through `applinks:tabslite.firebaseapp.com`; `SignInLinks` finishes them with
+`AccountRepository.completeEmailSignIn`, as `HomeActivity` does, and handles Google's sign-in redirect.

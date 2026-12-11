@@ -1,0 +1,145 @@
+// Signing in, for the shared Kotlin code: the Swift side of `AuthBridge` (Firebase Auth) and
+// `GoogleSignInBridge` (GoogleSignIn-iOS), shared/src/commonMain/.../data/firebase/BridgedAccount.kt.
+// Sign in with Apple's sheet is SwiftUI's `SignInWithAppleButton` in AccountScreen; its ID token and nonce
+// reach Firebase through `signInWithApple`.
+import FirebaseAuth
+import FirebaseCore
+import Foundation
+import GoogleSignIn
+import Shared
+import UIKit
+
+/// `AuthBridge` over Firebase Auth
+final class FirebaseAuthBridge: NSObject, Shared.AuthBridge {
+    private var auth: Auth? { FirebaseSetup.isConfigured ? Auth.auth() : nil }
+    private var handles: [AuthStateDidChangeListenerHandle] = []
+
+    func signedInUser() -> Shared.AccountUser? { auth?.currentUser.map(Self.accountUser) }
+
+    func listen(listener: any Shared.AuthStateListener) {
+        guard let auth else { return }
+        handles.append(auth.addStateDidChangeListener { _, user in
+            listener.onUserChanged(user: user.map(Self.accountUser))
+        })
+    }
+
+    func signInWithGoogle(idToken: String, callback: any Shared.AuthCallback) {
+        // Firebase's iOS SDK takes the access token from the same sign-in too
+        let accessToken = GoogleSignInService.shared.accessToken(forIdToken: idToken) ?? ""
+        signIn(GoogleAuthProvider.credential(withIDToken: idToken, accessToken: accessToken), callback)
+    }
+
+    func signInWithApple(idToken: String, rawNonce: String, callback: any Shared.AuthCallback) {
+        signIn(OAuthProvider.appleCredential(withIDToken: idToken, rawNonce: rawNonce, fullName: nil), callback)
+    }
+
+    func sendSignInLinkToEmail(email: String, continueUrl: String, callback: any Shared.AuthCallback) {
+        guard let auth else { return callback.onError(error: FirebaseValues.notConfigured) }
+        let settings = ActionCodeSettings()
+        settings.url = URL(string: continueUrl)
+        settings.handleCodeInApp = true
+        settings.setIOSBundleID(Bundle.main.bundleIdentifier ?? "com.gbros.tabslite")
+        // the link may be opened on an Android phone
+        settings.setAndroidPackageName("com.gbros.tabslite", installIfNotAvailable: true, minimumVersion: nil)
+        auth.sendSignInLink(toEmail: email, actionCodeSettings: settings) { error in
+            Self.finish(error, callback)
+        }
+    }
+
+    func isSignInWithEmailLink(link: String) -> Bool { auth?.isSignIn(withEmailLink: link) ?? false }
+
+    func signInWithEmailLink(email: String, link: String, callback: any Shared.AuthCallback) {
+        guard let auth else { return callback.onError(error: FirebaseValues.notConfigured) }
+        auth.signIn(withEmail: email, link: link) { _, error in
+            Self.finish(error, callback)
+        }
+    }
+
+    func signOut() {
+        try? auth?.signOut()
+    }
+
+    private func signIn(_ credential: AuthCredential, _ callback: any Shared.AuthCallback) {
+        guard let auth else { return callback.onError(error: FirebaseValues.notConfigured) }
+        auth.signIn(with: credential) { _, error in
+            Self.finish(error, callback)
+        }
+    }
+
+    private static func accountUser(_ user: User) -> Shared.AccountUser {
+        Shared.AccountUser(uid: user.uid, email: user.email, displayName: user.displayName)
+    }
+
+    private static func finish(_ error: Error?, _ callback: any Shared.AuthCallback) {
+        if let error {
+            let nsError = error as NSError
+            callback.onError(error: Shared.FirebaseBridgeError(code: "AUTH_\(nsError.code)", message: nsError.localizedDescription))
+        } else {
+            callback.onDone()
+        }
+    }
+}
+
+/// `GoogleSignInBridge` over GoogleSignIn-iOS, with the OAuth client ID from `GoogleService-Info.plist`
+/// (`CLIENT_ID`, there once the iOS app is registered in Firebase with Google sign-in on)
+final class GoogleSignInService: NSObject, Shared.GoogleSignInBridge {
+    static let shared = GoogleSignInService()
+
+    /// Each sign-in's access token, by its ID token, for `FirebaseAuthBridge.signInWithGoogle`
+    private var accessTokens: [String: String] = [:]
+    private let lock = NSLock()
+
+    private var clientID: String? {
+        guard FirebaseSetup.isConfigured else { return nil }
+        return FirebaseApp.app()?.options.clientID
+    }
+
+    var isAvailable: Bool { clientID != nil }
+
+    func accessToken(forIdToken idToken: String) -> String? {
+        lock.withLock { accessTokens[idToken] }
+    }
+
+    func signIn(callback: any Shared.GoogleSignInCallback) {
+        DispatchQueue.main.async {
+            guard let clientID = self.clientID, let presenter = UIApplication.shared.topViewController else {
+                return callback.onError(error: Shared.FirebaseBridgeError(code: "UNAVAILABLE", message: "Google sign-in isn't set up in this build"))
+            }
+            GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
+            GIDSignIn.sharedInstance.signIn(withPresenting: presenter) { result, error in
+                if let error = error as NSError? {
+                    if error.domain == kGIDSignInErrorDomain, error.code == GIDSignInError.canceled.rawValue {
+                        return callback.onCancelled()
+                    }
+                    return callback.onError(error: Shared.FirebaseBridgeError(code: "GOOGLE_\(error.code)", message: error.localizedDescription))
+                }
+                guard let user = result?.user, let idToken = user.idToken?.tokenString else {
+                    return callback.onError(error: Shared.FirebaseBridgeError(code: "UNKNOWN", message: "Google sign-in returned no ID token"))
+                }
+                self.lock.withLock { self.accessTokens[idToken] = user.accessToken.tokenString }
+                callback.onToken(idToken: idToken)
+            }
+        }
+    }
+
+    func signOut() {
+        DispatchQueue.main.async { GIDSignIn.sharedInstance.signOut() }
+    }
+
+    /// The redirect back from Google's sign-in page
+    @discardableResult
+    func handle(_ url: URL) -> Bool { GIDSignIn.sharedInstance.handle(url) }
+}
+
+extension UIApplication {
+    /// The view controller to present sheets over: the frontmost one in the key window
+    var topViewController: UIViewController? {
+        let window = connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first { $0.isKeyWindow }
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController { top = presented }
+        return top
+    }
+}
