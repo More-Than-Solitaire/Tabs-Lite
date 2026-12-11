@@ -6209,66 +6209,6 @@
         }
       }
     },
-    "tab_columns_description": {
-      "comment": "Explains the Columns on tablets setting in Advanced settings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How many columns a tab is shown in on a tablet or other large screen. In columns, a tab reads like a songbook, one screen-high page at a time."
-          }
-        }
-      }
-    },
-    "tab_columns_selection_auto": {
-      "comment": "Columns on tablets option: two columns when a large screen is in landscape, one in portrait. This is the default option.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto (two in landscape)"
-          }
-        }
-      }
-    },
-    "tab_columns_selection_one": {
-      "comment": "Columns on tablets option: always one column",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "One"
-          }
-        }
-      }
-    },
-    "tab_columns_selection_two": {
-      "comment": "Columns on tablets option: two columns whenever the screen is large enough",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Two"
-          }
-        }
-      }
-    },
-    "tab_columns_title": {
-      "comment": "Title of the setting that picks how many columns a tab is shown in on a tablet",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Columns on tablets"
-          }
-        }
-      }
-    },
     "tab_difficulty": {
       "extractionState": "manual",
       "localizations": {

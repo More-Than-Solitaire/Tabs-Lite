@@ -156,7 +156,7 @@ struct TabScreen: View {
     /// Whether the pinned chords go down the side rather than across the top: in landscape, where the tab has room
     /// beside it but not to spare above it (`PinnedChords.kt`)
     private var chordsInRail: Bool {
-        state.chords.pinned && state.hasChords && areaSize.width > areaSize.height
+        state.chords.pinned && state.hasChords && TabPageLayout.chordsInRail(width: Double(areaSize.width), height: Double(areaSize.height))
     }
 
     @ViewBuilder private func content(_ tab: Tab) -> some View {
@@ -164,8 +164,8 @@ struct TabScreen: View {
         HStack(spacing: 0) {
             scrollingContent(tab, chordsInRail: inRail)
             if inRail {
-                // a tablet-sized screen has room for two chords across
-                PinnedChordsRail(chords: state.chords, columns: DeviceScreen.isTabletSized ? 2 : 1) { viewModel.onChordClick(chord: $0) }
+                // a tablet has room for two chords across
+                PinnedChordsRail(chords: state.chords, columns: TabPageLayout.chordRailColumns(smallestScreenWidth: DeviceScreen.smallestWidth)) { viewModel.onChordClick(chord: $0) }
             }
         }
         // on an iPad the chord opens in a popover pointing at the chord tapped

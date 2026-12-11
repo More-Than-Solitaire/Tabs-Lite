@@ -1,7 +1,7 @@
 import Foundation
 
 /// How a tab's content is laid out on large screens (`com.gbros.tabslite.ui.tab.TabPageLayout`; keep the two in
-/// step): its default text size
+/// step): its default text size, and where the pinned chords go
 public enum TabPageLayout {
     /// The narrowest screen (by its shortest side) that's treated as a tablet, which gets bigger default text
     public static let largeScreenMinWidth: Double = 600
@@ -13,5 +13,14 @@ public enum TabPageLayout {
     /// length of the screen's shortest side
     public static func defaultFontSize(systemDefault: Double, smallestScreenWidth: Double) -> Double {
         smallestScreenWidth >= largeScreenMinWidth ? systemDefault * largeScreenTextScale : systemDefault
+    }
+
+    /// Whether pinned chords go in a rail down the side rather than a strip across the top: in a landscape window
+    /// (`width` more than `height`), where a strip would take height from the tab
+    public static func chordsInRail(width: Double, height: Double) -> Bool { width > height }
+
+    /// How many chord diagrams across the pinned chord rail is: two on a tablet, one on a phone
+    public static func chordRailColumns(smallestScreenWidth: Double) -> Int {
+        smallestScreenWidth >= largeScreenMinWidth ? 2 : 1
     }
 }

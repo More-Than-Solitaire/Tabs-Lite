@@ -1,4 +1,3 @@
-import SharedStubs
 import UIKit
 
 /// The device's screen, for what's different on an iPad
@@ -13,7 +12,4 @@ enum DeviceScreen {
         guard let bounds = screen?.bounds else { return 0 }
         return Double(min(bounds.width, bounds.height))
     }
-
-    /// Whether the screen is tablet-sized (its shortest side at least 600 points)
-    static var isTabletSized: Bool { smallestWidth >= TabPageLayout.largeScreenMinWidth }
 }
