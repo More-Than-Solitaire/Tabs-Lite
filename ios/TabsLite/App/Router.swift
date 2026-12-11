@@ -24,8 +24,9 @@ enum Route: Hashable {
     /// `CreateTabContentRoute(importUri, songQuery)` (`navigateToCreateTab`): a new tab whose song is picked in the
     /// editor, starting with a search for `songQuery`
     case createTab(importUri: URL?, songQuery: String? = nil)
-    /// `CreateTabContentRoute(songId, tabId, editTabId, importUri)`
-    case createTabContent(songId: String, tabId: String?, editTabId: String?, importUri: URL?)
+    /// `CreateTabContentRoute(songId, tabId, editTabId, importUri, editOwn)`: `editOwn` changes the user's own private
+    /// or pending tab `editTabId` in place (`navigateToEditOwnTab`) rather than suggesting a fix to it
+    case createTabContent(songId: String, tabId: String?, editTabId: String?, importUri: URL?, editOwn: Bool = false)
     /// `AccountRoute`
     case account
     /// `AdvancedSettingsRoute`
