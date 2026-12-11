@@ -201,7 +201,12 @@ button[aria-pressed='true'] {
 /* Search from any page (Pro), in what's left of the header's row */
 .header-search {
   flex: 1 1 14rem;
-  min-width: 0;
+  min-width: min(14rem, 100%);
+}
+
+/* Enter or a suggestion searches, which leaves the field more room */
+.header-search .search-box > button[type='submit'] {
+  display: none;
 }
 
 .header-search .search-box {
