@@ -65,20 +65,23 @@ struct PlaylistScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if state.isPlus, let link = state.shareLink, let url = URL(string: link) {
+                if state.canShare, state.isPlus, let link = state.shareLink, let url = URL(string: link) {
                     ShareLink(item: url, subject: Text(state.title)) {
                         Label(L.s("playlist_action_send_link"), systemImage: "square.and.arrow.up")
                     }
                 }
                 Menu {
                     // sharing needs Pro: without it, Share opens the Pro screen (as on Android), unless the playlist
-                    // is already shared, whose owner can still see and remove the people it's shared with
-                    Button {
-                        if !state.isPlus && state.shareLink == nil && state.memberCount == 0 { router.push(.account) } else { showingShare = true }
-                    } label: {
-                        Label(L.s("playlist_action_share"), systemImage: "square.and.arrow.up")
+                    // is already shared, whose owner can still see and remove the people it's shared with. An
+                    // edition without accounts can't share playlists.
+                    if state.canShare {
+                        Button {
+                            if !state.isPlus && state.shareLink == nil && state.memberCount == 0 { router.push(.account) } else { showingShare = true }
+                        } label: {
+                            Label(L.s("playlist_action_share"), systemImage: "square.and.arrow.up")
+                        }
                     }
-                    if state.isPlus && state.shareLink != nil {
+                    if state.canShare && state.isPlus && state.shareLink != nil {
                         Button { viewModel.stopSharing() } label: {
                             Label(L.s("playlist_action_stop_sharing"), systemImage: "link.badge.plus")
                         }
@@ -103,7 +106,7 @@ struct PlaylistScreen: View {
         .onAppear {
             title = state.title
             description = state.description
-            if ScreenshotOptions.sheet == .share { showingShare = true }
+            if ScreenshotOptions.sheet == .sharePlaylist && state.canShare { showingShare = true }
         }
         .onDisappear {
             if !title.isEmpty && title != state.title { viewModel.titleChanged(newTitle: title) }
@@ -175,7 +178,7 @@ private struct SharePlaylistSheet: View {
                         Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                     }
                     if let link, let url = URL(string: link) {
-                        Text(link).font(.footnote.monospaced()).foregroundStyle(.tint).textSelection(.enabled)
+                        ShareLinkField(link: link)
                         ShareLink(item: url) {
                             Label(L.s("playlist_action_send_link"), systemImage: "square.and.arrow.up")
                         }
@@ -186,7 +189,7 @@ private struct SharePlaylistSheet: View {
                         HStack {
                             // the rules don't allow a playlist shared with people to also have a link
                             Button {
-                                viewModel.share { LinkSender.send($0) }
+                                viewModel.share { link in Task { @MainActor in presentShareSheet(for: link) } }
                             } label: {
                                 HStack(spacing: 8) {
                                     if state.isUpdatingShare { ProgressView() }
@@ -210,7 +213,7 @@ private struct SharePlaylistSheet: View {
                         inviteLink: state.inviteLink,
                         isCreatingInvite: state.isCreatingInvite,
                         enabled: link == nil,
-                        onCreateInvite: { viewModel.invite { LinkSender.send($0) } },
+                        onCreateInvite: { viewModel.invite { link in Task { @MainActor in presentShareSheet(for: link) } } },
                         onGetPro: onGetPro
                     )
                 } header: {
@@ -264,7 +267,12 @@ struct SharedPlaylistScreen: View {
                             .buttonStyle(.borderedProminent)
                     }
                 } else {
-                    ContentUnavailableView(L.s("shared_playlist_title"), systemImage: "link.badge.plus", description: Text(L.s("shared_playlist_not_found")))
+                    // without accounts, a playlist shared only with people can't be opened either
+                    ContentUnavailableView(
+                        L.s("shared_playlist_title"),
+                        systemImage: "link.badge.plus",
+                        description: Text(L.s(state.notFoundMayBePrivate ? "shared_playlist_not_found_or_private" : "shared_playlist_not_found"))
+                    )
                 }
             case .error:
                 ContentUnavailableView {
@@ -280,8 +288,10 @@ struct SharedPlaylistScreen: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(playlist.title).font(.title2.bold())
                             if !playlist.description.isEmpty { Text(playlist.description).foregroundStyle(.secondary) }
-                            // only Pro subscribers can share playlists
-                            Text(L.s("shared_playlist_shared_by_pro")).font(.subheadline)
+                            // only Pro subscribers can share playlists; an edition without accounts has no Pro
+                            if state.showSharedByPro {
+                                Text(L.s("shared_playlist_shared_by_pro")).font(.subheadline)
+                            }
                             Text(L.s(playlist.isMember ? "shared_playlist_member_description" : "shared_playlist_read_only"))
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)

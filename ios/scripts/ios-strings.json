@@ -30,9 +30,5 @@
   "ios_tuner_string_number": {
     "value": "String %lld",
     "comment": "A string in the custom tuning editor. %lld is the string number"
-  },
-  "ios_tab_rating_summary": {
-    "value": "%1$@ (%2$@)",
-    "comment": "Screen reader label of a tab's rating stars: its average rating and number of ratings, e.g. 4.3 (120). %1$@ is the average, %2$@ the number of ratings"
   }
 }

@@ -16,6 +16,7 @@ struct TabScreen: View {
     /// The join sheet, open at first when the tab was opened from an invite link
     @State private var showingJoin = true
     @State private var showingShare = false
+    @Environment(\.openURL) private var openURL
     @State private var autoscroll = AutoscrollDriver()
     @State private var showingSimplify = false
     @State private var showingAddToPlaylist = false
@@ -55,7 +56,7 @@ struct TabScreen: View {
             UIApplication.shared.isIdleTimerDisabled = true
             if let chord = LaunchOptions.openChord { viewModel.onChordClick(chord: chord) }
             if ScreenshotOptions.sheet == .simplify { showingSimplify = true }
-            if ScreenshotOptions.sheet == .share { showingShare = true }
+            if ScreenshotOptions.sheet == .shareTab && state.sharesPrivateTab { showingShare = true }
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
@@ -151,7 +152,7 @@ struct TabScreen: View {
                     onSignIn: { router.push(.account) },
                     onEditNote: { showingNote = true }
                 )
-                if tab.isPrivate && tab.isSharedWithOthers {
+                if state.sharesPrivateTab && tab.isSharedWithOthers {
                     // how many people a private tab is shared with, besides its author (TabStatusRow.kt)
                     Button { showingShare = true } label: {
                         Label(L.plural("label_shared_with_count", tab.readers.count - 1), systemImage: "person.2.fill")
@@ -219,7 +220,7 @@ struct TabScreen: View {
                 .accessibilityLabel(L.s("title_add_to_playlist_dialog"))
 
                 Menu {
-                    if tab.isPrivate && makeSharing != nil {
+                    if state.sharesPrivateTab && makeSharing != nil {
                         // a private tab is shared with people rather than with its link
                         Button { showingShare = true } label: {
                             Label(L.s("generic_action_share"), systemImage: "person.badge.plus")
@@ -238,10 +239,23 @@ struct TabScreen: View {
                         Label(L.s("label_export"), systemImage: "square.and.arrow.up.on.square")
                     }
                     Menu {
-                        Button { router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil)) } label: {
+                        // without accounts, both open the tab on tabslite.com's create page
+                        Button {
+                            if let web = state.suggestFixOnWebUrl, let url = URL(string: web) {
+                                openURL(url)
+                            } else {
+                                router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil))
+                            }
+                        } label: {
                             Label(L.s("action_suggest_fix"), systemImage: "pencil")
                         }
-                        Button { router.push(.createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil)) } label: {
+                        Button {
+                            if let web = state.newVersionOnWebUrl, let url = URL(string: web) {
+                                openURL(url)
+                            } else {
+                                router.push(.createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil))
+                            }
+                        } label: {
                             Label(L.s("action_add_new_version"), systemImage: "plus.square.on.square")
                         }
                     } label: {
@@ -257,7 +271,14 @@ struct TabScreen: View {
                     .pickerStyle(.menu)
                     Divider()
                     Button { viewModel.onReload() } label: { Label(L.s("generic_action_reload"), systemImage: "arrow.clockwise") }
-                    Button { showingFeedback = true } label: { Label(L.s("tab_action_report_problem"), systemImage: "exclamationmark.bubble") }
+                    Button {
+                        // without accounts (or Sentry), a problem is reported by email
+                        if state.reportsProblemsByEmail {
+                            if let url = SupportEmail.url(subject: "Problem with a tab", about: "Tab: " + TabLink.link(tabId: tab.tabId)) { openURL(url) }
+                        } else {
+                            showingFeedback = true
+                        }
+                    } label: { Label(L.s("tab_action_report_problem"), systemImage: "exclamationmark.bubble") }
                 } label: {
                     Label(L.s("generic_action_more"), systemImage: "ellipsis.circle")
                 }

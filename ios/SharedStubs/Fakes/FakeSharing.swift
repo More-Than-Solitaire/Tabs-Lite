@@ -75,6 +75,7 @@ public final class FakeTabSharingViewModel: TabSharingViewModeling {
         state.people = peopleLoaded ? store.tabAccess[tabId] ?? [] : nil
         state.hasLeft = hasLeft
         state.message = message
+        state.proAvailable = store.accountsAvailable
         return state
     }
 

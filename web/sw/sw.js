@@ -34,8 +34,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   // Firestore, Firebase Auth and other services handle their own requests
   if (url.origin !== self.location.origin) return;
-  // Firebase Auth's handler pages and App Links verification must always come from Hosting
-  if (url.pathname.startsWith('/__/') || url.pathname.startsWith('/.well-known/')) return;
+  // Firebase Auth's handler pages, App Links verification and the read-only API (/api/, served by a
+  // function) must always come from the network
+  if (url.pathname.startsWith('/__/') || url.pathname.startsWith('/.well-known/') || url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(navigation(request));

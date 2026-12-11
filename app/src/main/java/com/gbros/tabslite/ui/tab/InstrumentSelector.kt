@@ -39,7 +39,8 @@ import com.gbros.tabslite.ui.theme.AppTheme
 /**
  * Picks the instrument chord diagrams are shown for and, for an instrument with more than one
  * tuning, the tuning. Tabs Lite Pro instruments and tunings are marked, and picking one without Pro
- * calls [onNavigateToAccount] instead.
+ * calls [onNavigateToAccount] instead. [instruments] and [tunings] are the options offered (without
+ * Pro in this edition, the Pro ones are left out: [com.gbros.tabslite.ui.tab.TabChordsUiState.instrumentOptions]).
  */
 @Composable
 fun InstrumentSelector(
@@ -50,6 +51,8 @@ fun InstrumentSelector(
     onTuningSelected: (ChordTuning) -> Unit,
     onNavigateToAccount: () -> Unit,
     modifier: Modifier = Modifier,
+    instruments: List<Instrument> = Instrument.entries,
+    tunings: List<ChordTuning> = ChordTuning.forInstrument(instrument),
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -62,7 +65,7 @@ fun InstrumentSelector(
             filled = true,
             menuDescription = stringResource(R.string.chord_instrument_menu_description),
         ) { close ->
-            Instrument.entries.forEach { option ->
+            instruments.forEach { option ->
                 val available = isPlus || !option.isPlus
                 MenuOption(
                     text = stringResource(option.nameRes),
@@ -78,7 +81,6 @@ fun InstrumentSelector(
             }
         }
 
-        val tunings = ChordTuning.forInstrument(instrument)
         if (tuning != null && tunings.size > 1) {
             DropdownButton(
                 label = tuning.name(),

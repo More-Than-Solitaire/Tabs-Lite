@@ -90,6 +90,7 @@ public final class FakeTabViewModel: TabViewModeling {
         chords.useFlats = settings.useFlats
         chords.chordNotation = settings.chordNotation
         chords.isPlus = store.isPlus
+        chords.proAvailable = store.accountsAvailable
         chords.pinned = settings.pinChords
         let names = chordNames
         if instrument == .piano {
@@ -102,6 +103,7 @@ public final class FakeTabViewModel: TabViewModeling {
         simplify.customize = settings.chordSimplifyCustom
         simplify.customization = settings.chordCustomization
         simplify.isPlus = store.isPlus
+        simplify.proAvailable = store.accountsAvailable
         simplify.notation = settings.chordNotation
         chords.simplify = simplify
         state.chords = chords
@@ -111,6 +113,7 @@ public final class FakeTabViewModel: TabViewModeling {
         state.chordSequence = sequence
         state.currentChord = currentChordIndex.flatMap { i in sequence.events.indices.contains(i) ? sequence.events[i] : nil }
         state.userMessage = userMessage
+        state.accountsAvailable = store.accountsAvailable
         return state
     }
 

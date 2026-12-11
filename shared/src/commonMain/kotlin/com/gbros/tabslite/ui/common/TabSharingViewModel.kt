@@ -24,6 +24,8 @@ import kotlinx.coroutines.launch
  * @property isAuthor Whether the signed-in user wrote the tab, so sees who has access and can
  * remove them
  * @property isPro Whether the signed-in user has Tabs Lite Pro, which inviting people needs
+ * @property proAvailable Whether Pro features are shown at all; without Pro in this edition the Pro
+ * badge is hidden
  * @property inviteLink The invite link made in this dialog, once it's made
  * @property people Who the tab is shared with (besides its author), for its author; null until loaded
  * @property removing The uids of the people being removed
@@ -33,6 +35,7 @@ import kotlinx.coroutines.launch
 data class TabSharingUiState(
     val isAuthor: Boolean = false,
     val isPro: Boolean = false,
+    val proAvailable: Boolean = true,
     val readerCount: Int = 0,
     val inviteLink: String? = null,
     val isCreatingInvite: Boolean = false,
@@ -42,7 +45,12 @@ data class TabSharingUiState(
     val isLeaving: Boolean = false,
     val hasLeft: Boolean = false,
     val message: UserMessage? = null,
-)
+) {
+    /**
+     * Whether inviting people is marked as a Pro feature
+     */
+    val showProBadge: Boolean get() = proAvailable
+}
 
 /**
  * Sharing a private tab with people: an invite link (Pro; its author and anyone it's shared with
@@ -76,6 +84,7 @@ class TabSharingViewModel(
         TabSharingUiState(
             isAuthor = tab?.isWrittenBy(uid) == true,
             isPro = isPro,
+            proAvailable = account.proAvailable,
             readerCount = tab?.readers?.size ?: 0,
             inviteLink = progress.inviteLink,
             isCreatingInvite = progress.isCreatingInvite,
@@ -86,7 +95,7 @@ class TabSharingViewModel(
             hasLeft = progress.hasLeft,
             message = progress.message,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabSharingUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabSharingUiState(proAvailable = account.proAvailable))
 
     /**
      * Make a new invite link. Each tap makes another, so a link can be sent to one person at a time.

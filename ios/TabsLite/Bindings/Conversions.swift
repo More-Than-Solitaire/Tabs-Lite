@@ -269,6 +269,7 @@ extension SharedStubs.HomeUiState {
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         selection = SharedStubs.SongSelectionUiState(state.selection)
         storageFull = state.storageFull
+        accountsAvailable = state.accountsAvailable
     }
 }
 
@@ -285,7 +286,8 @@ extension SharedStubs.SearchUiState {
             results: state.results.map(SharedStubs.SongSearchResult.init),
             selectedTypes: state.selectedTypes.map { Set($0.map { $0.sameCase(in: SharedStubs.TabType.self) }) },
             loadingState: SharedStubs.LoadingState(state.loadingState),
-            allResultsLoaded: state.allResultsLoaded
+            allResultsLoaded: state.allResultsLoaded,
+            accountsAvailable: state.accountsAvailable
         )
     }
 }
@@ -342,6 +344,7 @@ extension SharedStubs.TabUiState {
         chords.useFlats = state.chords.useFlats
         chords.chordNotation = state.chords.chordNotation.sameCase(in: SharedStubs.ChordNotation.self)
         chords.isPlus = state.chords.isPlus
+        chords.proAvailable = state.chords.proAvailable
         chords.pinned = state.chords.pinned
         chords.pinnedVariations = state.chords.pinnedVariations.map(SharedStubs.ChordVariation.init)
         chords.pinnedPianoChords = state.chords.pinnedPianoChords.map(SharedStubs.PianoChordVoicing.init)
@@ -350,6 +353,7 @@ extension SharedStubs.TabUiState {
         simplify.customize = state.chords.simplify.customize
         simplify.customization = SharedStubs.ChordCustomization(state.chords.simplify.customization)
         simplify.isPlus = state.chords.simplify.isPlus
+        simplify.proAvailable = state.chords.simplify.proAvailable
         simplify.notation = state.chords.simplify.notation.sameCase(in: SharedStubs.ChordNotation.self)
         chords.simplify = simplify
         self.chords = chords
@@ -369,6 +373,7 @@ extension SharedStubs.TabUiState {
         chordSequence = SharedStubs.ChordSequence(state.chordSequence)
         currentChord = state.currentChord.map(SharedStubs.ChordEvent.init)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
+        accountsAvailable = state.accountsAvailable
     }
 }
 
@@ -390,5 +395,6 @@ extension SharedStubs.PlaylistUiState {
         removingMembers = state.removingMembers
         selection = SharedStubs.SongSelectionUiState(state.selection)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
+        accountsAvailable = state.accountsAvailable
     }
 }

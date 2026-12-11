@@ -46,7 +46,18 @@ public struct HomeUiState: Hashable, Sendable {
     public var userMessage: UserMessage? = nil
     public var selection = SongSelectionUiState()
     public var storageFull = false
+    /// Whether this edition has accounts (false in the `TabsLiteFoss` target)
+    public var accountsAvailable = true
     public init() {}
+
+    /// Whether the menu has the account entry (Tabs Lite Pro)
+    public var showAccount: Bool { accountsAvailable }
+    /// Whether the menu offers importing a tab file, which needs sign-in to submit
+    public var showImportTab: Bool { accountsAvailable }
+    /// Where Create tab goes without accounts (the website), or nil for the app's own create screen
+    public var createTabOnWebUrl: String? { accountsAvailable ? nil : CreateOnWeb.create }
+    /// Whether Send feedback is an email to support (without accounts) rather than the feedback form
+    public var sendsFeedbackByEmail: Bool { !accountsAvailable }
 }
 
 // MARK: - Search
@@ -68,13 +79,19 @@ public struct SearchUiState: Hashable, Sendable {
     public var selectedTypes: Set<TabType>? = nil
     public var loadingState: LoadingState = .loading
     public var allResultsLoaded = false
-    public init(query: String = "", results: [SongSearchResult] = [], selectedTypes: Set<TabType>? = nil, loadingState: LoadingState = .loading, allResultsLoaded: Bool = false) {
+    /// Whether this edition has accounts. Without them a new song is added on tabslite.com.
+    public var accountsAvailable = true
+    public init(query: String = "", results: [SongSearchResult] = [], selectedTypes: Set<TabType>? = nil, loadingState: LoadingState = .loading, allResultsLoaded: Bool = false, accountsAvailable: Bool = true) {
         self.query = query
         self.results = results
         self.selectedTypes = selectedTypes
         self.loadingState = loadingState
         self.allResultsLoaded = allResultsLoaded
+        self.accountsAvailable = accountsAvailable
     }
+
+    /// Where "Create a new song" goes without accounts (the website), or nil for the app's own create screen
+    public var createSongOnWebUrl: String? { accountsAvailable ? nil : CreateOnWeb.newSong(songName: query) }
 }
 
 /// `ui.search.SongVersionUiState`
@@ -154,11 +171,15 @@ public struct SimplifyChordsUiState: Hashable, Sendable {
     public var customize = false
     public var customization = ChordCustomization()
     public var isPlus = false
+    /// Whether Pro features are shown at all; without Pro in this edition, customizing is hidden
+    public var proAvailable = true
     public var notation: ChordNotation = .english
     public init() {}
     public static let originalLevel = 4
     /// Whether the chords shown are simplified at all
     public var active: Bool { level < Self.originalLevel || (customize && isPlus && !customization.removed.isEmpty) }
+    /// Whether customizing the level's chords (a Pro feature) is shown, locked or not
+    public var showCustomize: Bool { proAvailable }
 }
 
 /// `ui.tab.TabChordsUiState`
@@ -168,11 +189,19 @@ public struct TabChordsUiState: Hashable, Sendable {
     public var useFlats = false
     public var chordNotation: ChordNotation = .english
     public var isPlus = false
+    /// Whether Pro features are shown at all; without Pro in this edition, Pro instruments and tunings are hidden
+    public var proAvailable = true
     public var pinned = false
     public var pinnedVariations: [ChordVariation] = []
     public var pinnedPianoChords: [PianoChordVoicing] = []
     public var simplify = SimplifyChordsUiState()
     public init() {}
+
+    /// The instruments the chord settings offer: Pro ones are marked (and locked without Pro), or left out
+    /// without Pro in this edition
+    public var instrumentOptions: [Instrument] { Instrument.allCases.filter { proAvailable || !$0.isPlus } }
+    /// The tunings offered for `instrument`, with Pro ones left out as for `instrumentOptions`
+    public var tuningOptions: [ChordTuning] { ChordTuning.all(instrument).filter { proAvailable || !$0.isPlus } }
 }
 
 /// `ui.tab.ChordDetailsUiState`: the chord sheet
@@ -223,10 +252,33 @@ public struct TabUiState: Hashable, Sendable {
     public var chordSequence: ChordSequence = .empty
     public var currentChord: ChordEvent? = nil
     public var userMessage: UserMessage? = nil
+    /// Whether this edition has accounts. Without them there's no rating row or notes, Edit tab opens the
+    /// website, and problems are reported by email.
+    public var accountsAvailable = true
     public init() {}
 
     /// Whether the microphone is needed now (`TabUiState.wantsMicrophone`)
     public var wantsMicrophone: Bool { autoscroll.mode == .followChords && !autoscroll.paused }
+    /// Whether the "your rating" row is shown under the tab: not for private tabs, and not without accounts,
+    /// where nothing is rated
+    public var showRating: Bool { accountsAvailable && tab?.status != "private" }
+    /// Whether a note (or signing in to write one) is offered; there are none without accounts
+    public var showNote: Bool { accountsAvailable }
+    /// `TabUiState.sharesPrivateTab`: Share opens a private tab's share sheet (inviting people) rather than
+    /// sharing its link; there's no inviting without accounts
+    public var sharesPrivateTab: Bool { accountsAvailable && tab?.isPrivate == true }
+    /// Where Edit tab's "Add a new version" goes without accounts (the website), or nil for the create screen
+    public var newVersionOnWebUrl: String? {
+        guard !accountsAvailable, let tab else { return nil }
+        return CreateOnWeb.newVersion(songId: tab.songId, tabId: tab.tabId)
+    }
+    /// Where Edit tab's "Suggest a fix" goes without accounts (the website), or nil for the create screen
+    public var suggestFixOnWebUrl: String? {
+        guard !accountsAvailable, let tab else { return nil }
+        return CreateOnWeb.suggestFix(songId: tab.songId, tabId: tab.tabId)
+    }
+    /// Whether Report a problem is an email to support (without accounts) rather than the feedback form
+    public var reportsProblemsByEmail: Bool { !accountsAvailable }
 }
 
 // MARK: - Playlists
@@ -252,7 +304,12 @@ public struct PlaylistUiState: Hashable, Sendable {
     public var removingMembers: Set<String> = []
     public var selection = SongSelectionUiState()
     public var userMessage: UserMessage? = nil
+    /// Whether this edition has accounts. Without them the playlist can't be shared.
+    public var accountsAvailable = true
     public init() {}
+
+    /// Whether the playlist has a Share button; playlists can't be shared without accounts
+    public var canShare: Bool { accountsAvailable }
 }
 
 /// `ui.playlist.SharedPlaylistUiState`
@@ -269,10 +326,18 @@ public struct SharedPlaylistUiState: Hashable, Sendable {
     }
     public var status: Status = .loading
     public var isSaving = false
-    public init(status: Status = .loading, isSaving: Bool = false) {
+    /// Whether this edition has accounts. Without them a playlist shared with people (not a link) is `notFound`.
+    public var accountsAvailable = true
+    public init(status: Status = .loading, isSaving: Bool = false, accountsAvailable: Bool = true) {
         self.status = status
         self.isSaving = isSaving
+        self.accountsAvailable = accountsAvailable
     }
+
+    /// Whether the playlist says a Pro user shared it; without accounts there's no Pro to mention
+    public var showSharedByPro: Bool { accountsAvailable }
+    /// The not found message says the playlist may be private, which an edition without accounts can't open
+    public var notFoundMayBePrivate: Bool { !accountsAvailable }
 }
 
 // MARK: - Creating songs and tabs
@@ -363,8 +428,13 @@ public struct TunerUiState: Hashable, Sendable {
     public var useFlats = false
     public var notation: ChordNotation = .english
     public var isPlus = false
+    /// Whether Pro features are shown at all; without Pro in this edition, the A4 pitch is hidden
+    public var proAvailable = true
     public var microphoneError = false
     public init() {}
+
+    /// Whether the tuner settings show the reference pitch (A4, a Pro setting), locked or not
+    public var showA4: Bool { proAvailable }
 }
 
 /// `ui.tuner.TuningPickerUiState`
@@ -376,7 +446,27 @@ public struct TuningPickerUiState: Hashable, Sendable {
     public var useFlats = false
     public var notation: ChordNotation = .english
     public var isPlus = false
+    /// Whether Pro features are shown at all; without Pro in this edition, Pro instruments, Pro tunings and
+    /// custom tunings are hidden rather than locked
+    public var proAvailable = true
     public init() {}
+
+    /// Whether `instrument` is listed: Pro instruments are left out without Pro in this edition
+    public func shows(_ instrument: TunerInstrument) -> Bool { proAvailable || !instrument.isPlus }
+    /// Whether `tuning` is listed: Pro and custom tunings are left out without Pro in this edition
+    public func shows(_ tuning: Tuning) -> Bool { proAvailable || tuning.isAvailable(isPlus: isPlus) }
+    /// Whether custom tunings (a Pro feature) are listed, with the button to create one
+    public var showCustomTunings: Bool { proAvailable }
+    /// The built-in tunings listed for `instrument`
+    public func presetsFor(_ instrument: TunerInstrument) -> [Tuning] {
+        TuningPresets.all.filter { $0.instrument == instrument && shows($0) }
+    }
+    /// The custom tunings listed for `instrument`
+    public func customTuningsFor(_ instrument: TunerInstrument) -> [Tuning] {
+        showCustomTunings ? customTunings.filter { $0.instrument == instrument } : []
+    }
+    /// How many tunings are listed for `instrument`
+    public func tuningCount(_ instrument: TunerInstrument) -> Int { presetsFor(instrument).count + customTuningsFor(instrument).count }
 }
 
 // MARK: - Settings and account
@@ -387,8 +477,13 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     public var autoscrollHideSystemBars = false
     public var pageTurnerMode: PageTurnerMode = .autoscroll
     public var isPlus = false
+    /// Whether Pro features are shown at all; without Pro in this edition, the page turner is hidden
+    public var proAvailable = true
     public var chordNotation: ChordNotation = .english
     public init() {}
+
+    /// Whether the page turner setting (Pro) is shown, locked or not
+    public var showProSettings: Bool { proAvailable }
 }
 
 /// `ui.account.AccountUiState`

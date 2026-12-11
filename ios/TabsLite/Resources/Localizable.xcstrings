@@ -2487,7 +2487,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send this link to the people you want to share with. It works for 7 days."
+            "value": "Send this link to the people you want to share with."
           }
         }
       }
@@ -2548,18 +2548,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tab details"
-          }
-        }
-      }
-    },
-    "ios_tab_rating_summary": {
-      "comment": "Screen reader label of a tab's rating stars: its average rating and number of ratings, e.g. 4.3 (120). %1$@ is the average, %2$@ the number of ratings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ (%2$@)"
           }
         }
       }
@@ -4304,7 +4292,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anyone with this link can view this playlist and save a copy. The link shows your latest changes."
+            "value": "Anyone with this link can view this playlist."
           }
         }
       }
@@ -4352,7 +4340,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only people you invite can see this playlist, and your private tabs in it. Invite links work for 7 days, and people need to sign in to open them."
+            "value": "Only people you invite can see this playlist and your private tabs in it. Invite links work for 7 days."
           }
         }
       }
@@ -4905,6 +4893,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "This playlist isn't shared anymore, or the link is incorrect."
+          }
+        }
+      }
+    },
+    "shared_playlist_not_found_or_private": {
+      "comment": "Shown when a shared playlist link can't be opened in the edition of the app without accounts: the playlist may be shared only with specific people (private), the owner may have stopped sharing it, or the link may be wrong",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This playlist is private, isn't shared anymore, or the link is incorrect."
           }
         }
       }

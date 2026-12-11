@@ -90,7 +90,7 @@ final class MainFlowsUITests: XCTestCase {
     }
 
     func testAuthorRemovesSomeoneFromAPrivateTab() {
-        launch("-pro", "-route", "tabslite://tab/sample-wayfaring-stranger", "-openSheet", "share")
+        launch("-pro", "-route", "tabslite://tab/sample-wayfaring-stranger", "-openSheet", "shareTab")
         let ada = app.buttons["Remove Ada"]
         XCTAssertTrue(ada.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Remove Grace"].exists)
@@ -100,7 +100,7 @@ final class MainFlowsUITests: XCTestCase {
     }
 
     func testPlaylistShareSheetListsWhoItsSharedWith() {
-        launch("-pro", "-tab", "playlists", "-route", "tabslite://myplaylist/2", "-openSheet", "share")
+        launch("-pro", "-tab", "playlists", "-route", "tabslite://myplaylist/2", "-openSheet", "sharePlaylist")
         let ben = app.buttons["Remove Ben"]
         XCTAssertTrue(ben.waitForExistence(timeout: 10))
         ben.tap()

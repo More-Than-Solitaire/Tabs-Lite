@@ -1,7 +1,8 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,15 +16,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gbros.tabslite.data.chord.ChordMarker
@@ -35,32 +46,41 @@ import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * Displays a pinned list of all chords used in the tab with chord diagrams
+ * Displays a pinned list of all chords used in the tab with chord diagrams.
+ *
+ * The bar is opaque and flat. [stuckFraction] is how far it is from being stuck to the top of the
+ * screen: 0 while it sits in the list below the top bar, rising to 1 as it reaches the status bar.
+ * It grows a status bar's worth of space on top as it gets there, and once it's stuck, it takes the
+ * scrolled top app bar's color and a divider separates it from the tab scrolling under it.
  */
 @Composable
 fun PinnedChords(
     chords: List<ChordVariation>,
     instrument: Instrument,
     modifier: Modifier = Modifier,
+    stuckFraction: Float = 1f,
     pianoChords: List<PianoChordVoicing> = emptyList(),
     notation: ChordNotation = ChordNotation.English,
     onChordClick: (String) -> Unit = {}
 ) {
-    // Calculate top padding: status bar
-    val topPadding = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+    val fraction = stuckFraction.coerceIn(0f, 1f)
+    val topPadding = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() * fraction
+    val stuck = fraction >= 1f
+    val background = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceContainer, fraction)
+    val dividerAlpha by animateFloatAsState(if (stuck) 1f else 0f, label = "pinned chords divider")
+    val scrollState = rememberScrollState()
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 4.dp)
-            .shadow(elevation = 4.dp)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+            .background(background)
     ) {
         Spacer(Modifier.height(topPadding))
         Row(
             modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 4.dp),
+                .fadingEdges(scrollState)
+                .horizontalScroll(scrollState)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (instrument == Instrument.Piano) {
@@ -81,6 +101,66 @@ fun PinnedChords(
                 }
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = dividerAlpha))
+    }
+}
+
+private val FADE_WIDTH = 24.dp
+
+/**
+ * Fades out the start and end of a scrolling row when there's more to scroll to that way, so it's
+ * clear the chords go on past the edge of the screen.
+ */
+private fun Modifier.fadingEdges(scrollState: ScrollState): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val fade = FADE_WIDTH.toPx()
+        if (scrollState.canScrollBackward) {
+            drawRect(
+                brush = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+        if (scrollState.canScrollForward) {
+            drawRect(
+                brush = Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
+
+/**
+ * The rounded card a pinned chord is drawn on
+ */
+@Composable
+private fun ChordCard(
+    title: String,
+    width: Dp,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = modifier.width(width),
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = title,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 2.dp)
+            )
+            content()
+        }
     }
 }
 
@@ -94,22 +174,7 @@ private fun PianoChordChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-    Column(
-        modifier = modifier
-            .width(110.dp)
-            .clickable(onClick = onClick)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(vertical = 3.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = title,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 2.dp)
-        )
+    ChordCard(title = title, width = 114.dp, onClick = onClick, modifier = modifier) {
         PianoKeyboard(
             voicing = voicing,
             modifier = Modifier
@@ -129,23 +194,7 @@ private fun ChordDiagramChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-    Column(
-        modifier = modifier
-            .width(90.dp)
-            .clickable(onClick = onClick)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(vertical = 3.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = title,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 2.dp)
-        )
-
+    ChordCard(title = title, width = 90.dp, onClick = onClick, modifier = modifier) {
         ChordDiagram(
             variation = chord,
             modifier = Modifier

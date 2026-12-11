@@ -4,7 +4,7 @@ import Foundation
 /// `LaunchOptions` read (`ios/scripts/screenshots.sh`)
 enum ScreenshotOptions {
     enum Sheet: String {
-        case simplify, tunerSettings, share
+        case simplify, tunerSettings, sharePlaylist, shareTab
     }
 
     private static var arguments: [String] { ProcessInfo.processInfo.arguments }

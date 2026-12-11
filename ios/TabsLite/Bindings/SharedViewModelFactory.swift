@@ -5,7 +5,9 @@ import Shared
 import SharedStubs
 
 /// The shared Kotlin `AppContainer` for this process, made at launch with the iOS implementations of the
-/// platform interfaces (`createIosAppContainer`). INTEGRATION.md, section 4, says how each is implemented.
+/// platform interfaces (`createIosAppContainer`, or `createIosFossAppContainer` in the `TabsLiteFoss` target,
+/// which has no Firebase, Google sign-in, Sentry or StoreKit). INTEGRATION.md, section 4, says how each is
+/// implemented.
 final class SharedApp {
     static let shared = SharedApp()
 
@@ -13,6 +15,17 @@ final class SharedApp {
     let viewModels: Shared.IosViewModels
 
     private init() {
+        #if FOSS
+        // no accounts: tabs, chord shapes and linked playlists come from the tabslite.com API, and nothing
+        // is sent to Sentry
+        container = IosAppContainerKt.createIosFossAppContainer(
+            documents: PickedDocumentFiles(),
+            tabPdfWriter: IosTabPdfWriter(),
+            feedback: EmailFeedbackSender(),
+            newAudioInput: { BridgedAudioInput(bridge: MicrophoneService()) },
+            newAudioOutput: { SpeakerOutput() }
+        )
+        #else
         _ = FirebaseSetup.isConfigured
         let sentry = SentrySetup.isEnabled
         let firestore = FirebaseFirestoreBridge()
@@ -35,6 +48,7 @@ final class SharedApp {
             errorReporter: sentry ? SentryErrorReporter() : nil,
             metrics: sentry ? SentryMetricsSink() : nil
         )
+        #endif
         viewModels = IosViewModels(app: container)
         // the account, playlists, default rows and Popular tabs (HomeActivity does this once storage is free)
         container.startBackgroundWork()

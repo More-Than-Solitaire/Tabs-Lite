@@ -112,6 +112,44 @@ jobs:
       - name: Screenshots
         run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots
 
+      # The free software edition (the TabsLiteFoss target): the same sources without Firebase, Google
+      # sign-in, Sentry or StoreKit
+      - name: Build the FOSS edition
+        run: |
+          xcodebuild build \
+            -project TabsLite.xcodeproj -scheme "TabsLite FOSS" \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            > build-foss.log 2>&1 || { grep -E "error:|^e: " build-foss.log | sort -u; tail -n 40 build-foss.log; exit 1; }
+          grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build-foss.log | sort -u || true
+
+      - name: Check the FOSS edition has no Firebase, Google sign-in, Sentry or StoreKit
+        run: |
+          PRODUCTS=build/Build/Products/Debug-iphonesimulator
+          APP=$PRODUCTS/TabsLiteFoss.app
+          FULL=$PRODUCTS/TabsLite.app
+          test -d "$APP" || { echo "::error::$APP wasn't built"; exit 1; }
+          test -d "$FULL" || { echo "::error::$FULL wasn't built"; exit 1; }
+          # the SDKs' classes, linked in statically, and the StoreKit framework, linked dynamically. The full
+          # app must match both checks, which shows they find what they look for.
+          SDKS="FIRFirestore|FIRAuth|GIDSignIn|SentrySDK"
+          links_storekit() {
+            # grep reads all of otool's output (no -q), so pipefail doesn't see otool cut off
+            find "$1" -type f \( -name "$2" -o -name '*.dylib' \) -exec otool -L {} \; | grep StoreKit > /dev/null
+          }
+          grep -rlaqE "$SDKS" "$FULL" || { echo "::error::The check found no SDK classes in the full app"; exit 1; }
+          links_storekit "$FULL" TabsLite || { echo "::error::The check found no StoreKit in the full app"; exit 1; }
+          if grep -rlaE "$SDKS" "$APP"; then
+            echo "::error::The FOSS app contains Firebase, Google sign-in or Sentry code"; exit 1
+          fi
+          if links_storekit "$APP" TabsLiteFoss; then
+            echo "::error::The FOSS app links StoreKit"; exit 1
+          fi
+
+      - name: FOSS edition screenshots
+        run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLiteFoss.app screenshots/foss foss
+
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

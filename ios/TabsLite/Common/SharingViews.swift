@@ -1,6 +1,5 @@
 import SharedStubs
 import SwiftUI
-import UIKit
 
 // Sharing private tabs and playlists with people: joining with an invite link (`JoinSheet.kt`), making invite
 // links and seeing who has access (`TabShareDialog.kt`, `PeopleWithAccess.kt`).
@@ -142,6 +141,8 @@ struct InviteSection: View {
     let inviteLink: String?
     let isCreatingInvite: Bool
     var enabled = true
+    /// Whether to mark inviting as a Pro feature (an edition without Pro hides the badge)
+    var showProBadge = true
     let onCreateInvite: () -> Void
     let onGetPro: () -> Void
 
@@ -157,10 +158,7 @@ struct InviteSection: View {
             if let inviteLink {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L.s("invite_link_created")).font(.subheadline)
-                    Text(inviteLink)
-                        .font(.footnote.monospaced())
-                        .foregroundStyle(.tint)
-                        .textSelection(.enabled)
+                    ShareLinkField(link: inviteLink)
                 }
                 if let url = URL(string: inviteLink) {
                     ShareLink(item: url) {
@@ -178,7 +176,7 @@ struct InviteSection: View {
                 .disabled(!enabled || isCreatingInvite)
                 Spacer()
                 // inviting people is a Pro feature, which the user has
-                ProBadge(isPlus: true)
+                if showProBadge { ProBadge(isPlus: true) }
             }
         }
     }
@@ -245,7 +243,8 @@ struct TabShareSheet: View {
                         isPro: state.isPro,
                         inviteLink: state.inviteLink,
                         isCreatingInvite: state.isCreatingInvite,
-                        onCreateInvite: { viewModel.createInvite { LinkSender.send($0) } },
+                        showProBadge: state.showProBadge,
+                        onCreateInvite: { viewModel.createInvite { link in Task { @MainActor in presentShareSheet(for: link) } } },
                         onGetPro: onGetPro
                     )
                 }
@@ -279,27 +278,6 @@ struct TabShareSheet: View {
             if hasLeft { onLeft() }
         }
         .onDisappear { viewModel.onMessageShown() }
-    }
-}
-
-// MARK: - Sending links
-
-/// Opens the system share sheet with a link from code, once an invite link is made (`sendLink` on Android).
-/// `ShareLink` covers links the screen already has.
-@MainActor
-enum LinkSender {
-    static func send(_ link: String) {
-        guard let url = URL(string: link) else { return }
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-        guard var top = scene?.keyWindow?.rootViewController else { return }
-        while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
-        let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        // iPad shows it as a popover
-        activity.popoverPresentationController?.sourceView = top.view
-        activity.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
-        activity.popoverPresentationController?.permittedArrowDirections = []
-        top.present(activity, animated: true)
     }
 }
 

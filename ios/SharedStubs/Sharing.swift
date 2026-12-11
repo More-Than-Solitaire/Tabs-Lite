@@ -139,5 +139,10 @@ public struct TabSharingUiState: Hashable, Sendable {
     public var hasLeft = false
     /// An error to show, cleared once shown
     public var message: UserMessage? = nil
+    /// Whether Pro features are shown at all; without Pro in this edition the Pro badge is hidden
+    public var proAvailable = true
     public init() {}
+
+    /// Whether inviting people is marked as a Pro feature
+    public var showProBadge: Bool { proAvailable }
 }

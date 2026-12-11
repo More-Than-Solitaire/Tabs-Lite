@@ -40,15 +40,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="tabslite.com" />
             </intent-filter>
-
-            <!-- Intent filter for passwordless email sign-in links, which Firebase Auth hosts on the
-                 project's Firebase Hosting domain -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="tabslite.firebaseapp.com" android:pathPrefix="/__/auth/links" />
-            </intent-filter>
+            <!-- the full flavor's manifest adds the email sign-in links -->
         </activity>
 
     <!-- does nothing itself: with notification access, the app may read what other apps are playing,
@@ -62,19 +54,7 @@
             <action android:name="android.service.notification.NotificationListenerService" />
         </intent-filter>
     </service>
-
-    <!-- Sentry is started by TabsLiteApplication (sampling, filters), which reads these values -->
-    <meta-data android:name="io.sentry.auto-init" android:value="false" />
-    <meta-data android:name="io.sentry.dsn" android:value="https://48211cd414ea57566ed1f6fef06a7bc4@o4510925368393728.ingest.us.sentry.io/4510925369901056" />
-
-    <!-- enable automatic breadcrumbs for user interactions (clicks, swipes, scrolls) -->
-    <meta-data android:name="io.sentry.traces.user-interaction.enable" android:value="true" />
-    <!-- screenshot and view hierarchy for errors, except on the account screen (see TabsLiteApplication) -->
-    <meta-data android:name="io.sentry.attach-screenshot" android:value="true" />
-    <meta-data android:name="io.sentry.attach-view-hierarchy" android:value="true" />
-
-    <!-- separate debug and release data (set per build type in build.gradle.kts) -->
-    <meta-data android:name="io.sentry.environment" android:value="${sentryEnvironment}" />
+    <!-- the full flavor's manifest adds Sentry's settings -->
 </application>
 
 </manifest>

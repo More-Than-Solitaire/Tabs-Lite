@@ -2,7 +2,10 @@
   "hosting": {
     "public": "web/dist",
     "ignore": ["firebase.json", "**/node_modules/**"],
-    "rewrites": [{ "source": "**", "destination": "/index.html" }],
+    "rewrites": [
+      { "source": "/api/**", "run": { "serviceId": "publicapi", "region": "us-central1" } },
+      { "source": "**", "destination": "/index.html" }
+    ],
     "headers": [
       {
         "source": "/assets/**",
@@ -17,7 +20,7 @@
         "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
       },
       {
-        "source": "**/!(*.*)",
+        "regex": "^/(?:[^/.]*|(?:[^/]{0,2}|[^/]{4,}|[^a/][^/]{2}|a[^p/][^/]|ap[^i/])/(?:[^/]*/)*[^/.]*)$",
         "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
       },
       {

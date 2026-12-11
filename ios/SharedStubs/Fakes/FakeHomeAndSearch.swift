@@ -48,6 +48,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.userMessage = userMessage
         state.selection = SongSelectionUiState(selectedEntryIds: selectedEntryIds, playlists: store.playlists, targetPlaylist: store.playlists.first { $0.playlistId == targetPlaylistId } ?? store.playlists.first)
         state.storageFull = storage.startedFull
+        state.accountsAvailable = store.accountsAvailable
         return state
     }
 
@@ -144,7 +145,7 @@ public final class FakeSearchViewModel: SearchViewModeling {
         } else {
             tabs = store.search(query: query, types: types)
         }
-        return SearchUiState(query: query, results: SongSearchResult.groupBySong(tabs), selectedTypes: letUserChooseTypes ? types : nil, loadingState: loadingState, allResultsLoaded: true)
+        return SearchUiState(query: query, results: SongSearchResult.groupBySong(tabs), selectedTypes: letUserChooseTypes ? types : nil, loadingState: loadingState, allResultsLoaded: true, accountsAvailable: store.accountsAvailable)
     }
 
     public func onMoreSearchResultsNeeded() {
