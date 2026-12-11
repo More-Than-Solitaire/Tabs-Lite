@@ -16,6 +16,7 @@ import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.UsageReporter
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.tuner.TunerViewModel
@@ -36,6 +37,10 @@ import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
 import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.UserFeedback
+import com.gbros.tabslite.utilities.MetricsSink
+import com.gbros.tabslite.utilities.UsageMetrics
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
@@ -125,6 +130,11 @@ class TestApp : TestRule {
     val microphone = FakeMicrophone()
 
     /**
+     * The usage metrics the app recorded
+     */
+    val metrics = RecordingMetrics()
+
+    /**
      * Runs all of the app's background work. Advanced by [settle].
      */
     val dispatcher = StandardTestDispatcher()
@@ -136,6 +146,7 @@ class TestApp : TestRule {
     private lateinit var playlists: PlaylistRepository
     private lateinit var nowPlaying: NowPlayingRepository
     private lateinit var tabCache: TabCacheCleaner
+    private lateinit var usage: UsageReporter
 
     /**
      * The app's clock, moved on by [passHours]
@@ -278,6 +289,14 @@ class TestApp : TestRule {
      */
     fun passHours(hours: Int) {
         nowMs += hours * 60L * 60L * 1000L
+    }
+
+    /**
+     * The app reports that it's being used, as it does when it starts or comes to the foreground
+     */
+    fun reportUsage() {
+        TestScope(dispatcher).launch { usage.reportIfDue() }
+        settle()
     }
 
     /**
@@ -438,14 +457,14 @@ class TestApp : TestRule {
     /**
      * Open the tab with [tabId], as from search results or a link
      */
-    fun newTabScreen(tabId: String): TestTabScreen = openTabScreen(tabId = tabId, entryId = null)
+    fun newTabScreen(tabId: String, from: UsageMetrics.TabSource? = null): TestTabScreen = openTabScreen(tabId = tabId, entryId = null, from = from)
 
     /**
      * Open the playlist entry with [entryId], as from a playlist or Favorites
      */
-    fun newPlaylistEntryScreen(entryId: Int): TestTabScreen = openTabScreen(tabId = null, entryId = entryId)
+    fun newPlaylistEntryScreen(entryId: Int, from: UsageMetrics.TabSource? = null): TestTabScreen = openTabScreen(tabId = null, entryId = entryId, from = from)
 
-    private fun openTabScreen(tabId: String?, entryId: Int?): TestTabScreen {
+    private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null): TestTabScreen {
         val viewModel = keep(
             TabViewModel(
                 tabId = tabId,
@@ -460,6 +479,7 @@ class TestApp : TestRule {
                 audioInput = microphone,
                 documents = documents,
                 pdfWriter = pdfWriter,
+                openedFrom = from,
             )
         )
         return TestTabScreen(viewModel, documents).also(::open)
@@ -546,12 +566,21 @@ class TestApp : TestRule {
         nowPlaying = NowPlayingRepository(SettingsRepository(dataAccess), account, musicApp)
         tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })
 
+        usage = UsageReporter(
+            dataAccess = { dataAccess },
+            settings = SettingsRepository(dataAccess),
+            accountState = { (account.signedInUid.value != null) to account.isPlus.value },
+            today = { clock.now().toLocalDateTime(TimeZone.UTC).date },
+        )
+        UsageMetrics.sink = metrics
+
         // what the app inserts on first launch
         TestScope(dispatcher).launch { DefaultData.insert(dataAccess) }
         settle()
     }
 
     private fun stop() {
+        UsageMetrics.sink = MetricsSink.None
         openScreens.forEach { it.stopObserving() }
         openScreens.clear()
         viewModelStores.forEach { it.clear() }

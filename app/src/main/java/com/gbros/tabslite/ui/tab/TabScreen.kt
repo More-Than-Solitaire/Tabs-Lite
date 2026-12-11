@@ -86,6 +86,7 @@ import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.SafeUriHandler
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.JoinWithInvite
@@ -115,6 +116,10 @@ data class TabRoute(
      * The secret of an invite to a private tab, from its invite link
      */
     val invite: String? = null,
+    /**
+     * Where it was opened from (a [UsageMetrics.TabSource] value), for usage metrics; null for a link
+     */
+    val source: String? = null,
 )
 
 /**
@@ -122,17 +127,24 @@ data class TabRoute(
  * entry and can move to the next and previous entries
  */
 @Serializable
-data class PlaylistEntryRoute(val entryId: Int)
+data class PlaylistEntryRoute(
+    val entryId: Int,
+    /**
+     * Where it was opened from (a [UsageMetrics.TabSource] value), for usage metrics; null for the
+     * playlist it's in
+     */
+    val source: String? = null,
+)
 
-fun NavController.navigateToTab(tabId: String) {
-    navigate(TabRoute(tabId))
+fun NavController.navigateToTab(tabId: String, source: UsageMetrics.TabSource = UsageMetrics.TabSource.LINK) {
+    navigate(TabRoute(tabId, source = source.value))
 }
 
 /**
  * Navigate to a tab by tab ID, but replace the current item in the back stack.
  */
 fun NavController.swapToTab(tabId: String) {
-    navigate(TabRoute(tabId)) {
+    navigate(TabRoute(tabId, source = UsageMetrics.TabSource.VERSION.value)) {
         popUpTo<TabRoute> { inclusive = true }
     }
 }
@@ -141,8 +153,8 @@ fun NavController.swapToTab(tabId: String) {
  * Navigate to a playlist entry, replacing the playlist entry being viewed (if any), so moving
  * through a playlist doesn't fill up the back stack
  */
-fun NavController.navigateToPlaylistEntry(entryId: Int) {
-    navigate(PlaylistEntryRoute(entryId)) {
+fun NavController.navigateToPlaylistEntry(entryId: Int, source: UsageMetrics.TabSource? = null) {
+    navigate(PlaylistEntryRoute(entryId, source?.value)) {
         popUpTo<PlaylistEntryRoute> { inclusive = true }
     }
 }
@@ -169,6 +181,7 @@ fun NavGraphBuilder.tabScreen(
             tabId = TabLink.normalizeTabId(route.tabId),
             entryId = null,
             invite = route.invite?.takeIf(SharingRules::isSecret),
+            source = UsageMetrics.TabSource.fromValue(route.source),
             backStackEntry = backStackEntry,
             onNavigateBack = onNavigateBack,
             onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
@@ -182,9 +195,11 @@ fun NavGraphBuilder.tabScreen(
     }
 
     composable<PlaylistEntryRoute> { backStackEntry ->
+        val route = backStackEntry.toRoute<PlaylistEntryRoute>()
         TabDestination(
             tabId = null,
-            entryId = backStackEntry.toRoute<PlaylistEntryRoute>().entryId,
+            entryId = route.entryId,
+            source = UsageMetrics.TabSource.fromValue(route.source),
             backStackEntry = backStackEntry,
             onNavigateBack = onNavigateBack,
             onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
@@ -207,6 +222,7 @@ private fun TabDestination(
     tabId: String?,
     entryId: Int?,
     invite: String? = null,
+    source: UsageMetrics.TabSource? = null,
     backStackEntry: NavBackStackEntry,
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String) -> Unit,
@@ -243,6 +259,7 @@ private fun TabDestination(
             documents = app.documents,
             pdfWriter = app.tabPdfWriter,
             openedWithInvite = invite != null,
+            openedFrom = source,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

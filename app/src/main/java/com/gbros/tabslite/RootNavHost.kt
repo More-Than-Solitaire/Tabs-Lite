@@ -43,6 +43,7 @@ import com.gbros.tabslite.ui.tab.navigateToTab
 import com.gbros.tabslite.ui.tab.swapToTab
 import com.gbros.tabslite.ui.tab.tabScreen
 import com.gbros.tabslite.utilities.SentryScreens
+import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import com.gbros.tabslite.ui.tuner.navigateToTuner
@@ -101,7 +102,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         )
 
         sharedPlaylistScreen(
-            onNavigateToTab = navController::navigateToTab,
+            onNavigateToTab = { navController.navigateToTab(it, TabSource.SHARED_PLAYLIST) },
             onSavedCopy = { playlistId ->
                 // replace the shared playlist with the saved copy, so Back doesn't return to it
                 navController.popBackStack()
@@ -126,7 +127,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateBack = navController::popBackStack,
             onNavigateToArtistIdSongList = navController::navigateToArtistIdSongList,
             onNavigateToTabVersionById = navController::swapToTab,
-            onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
+            onNavigateToPlaylistEntry = { navController.navigateToPlaylistEntry(it, TabSource.PLAYLIST_NAVIGATION) },
             onNavigateToNewVersion = navController::navigateToPrefilledCreateTabContent,
             onNavigateToSuggestFix = navController::navigateToSuggestTabFix,
             onNavigateToEditOwnTab = navController::navigateToEditOwnTab,
@@ -134,7 +135,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         )
 
         playlistDetailScreen(
-            onNavigateToTabByPlaylistEntryId = navController::navigateToPlaylistEntry,
+            onNavigateToTabByPlaylistEntryId = { navController.navigateToPlaylistEntry(it, TabSource.PLAYLIST) },
             onNavigateToPlus = navController::navigateToAccount,
             onNavigateBack = navController::popBackStack
         )
@@ -142,16 +143,16 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         searchByTitleScreen(
             onNavigateToSongId = navController::navigateToSongVersion,
             onNavigateToSearch = navController::navigateToSearch,
-            onNavigateToTabByTabId = navController::navigateToTab,
-            onNavigateToPlaylistEntryByEntryId = navController::navigateToPlaylistEntry,
+            onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
+            onNavigateToPlaylistEntryByEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
             onNavigateBack = navController::popUpToHome
         )
 
         listSongsByArtistIdScreen(
             onNavigateToSongId = navController::navigateToSongVersion,
             onNavigateToSearch = navController::navigateToSearch,
-            onNavigateToTabByTabId = navController::navigateToTab,
-            onNavigateToPlaylistEntryByEntryId = navController::navigateToPlaylistEntry,
+            onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
+            onNavigateToPlaylistEntryByEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
             onNavigateBack = navController::popUpToHome
         )
 
@@ -169,8 +170,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         )
 
         songVersionScreen(
-            onNavigateToTabByTabId = navController::navigateToTab,
-            onNavigateToTabByPlaylistEntryId = navController::navigateToPlaylistEntry,
+            onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
+            onNavigateToTabByPlaylistEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateBack = navController::popBackStack
         )
@@ -182,7 +183,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         )
 
         createTabContentScreen(
-            onNavigateToTabByTabId = navController::navigateToTab,
+            onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.CREATED) },
             onNavigateBack = navController::popBackStack,
             onNavigateToAccount = navController::navigateToAccount
         )

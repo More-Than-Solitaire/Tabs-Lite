@@ -19,6 +19,7 @@ import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.UsageReporter
 import com.gbros.tabslite.data.media.NowPlayingSource
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.ui.tab.TabPdfWriter
@@ -33,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.concurrent.atomics.AtomicBoolean
 
@@ -122,6 +124,24 @@ open class AppContainer(
     val nowPlaying: NowPlayingRepository by lazy { NowPlayingRepository(settings, account, nowPlayingSource) }
 
     /**
+     * Reports once a day that the app was used, with the user's settings, and once a month how
+     * many playlists and tabs they keep. Not while storage is full: the in-memory database would
+     * forget that it was reported.
+     */
+    private val usage by lazy {
+        UsageReporter({ dataAccess }, settings, { (account.signedInUid.value != null) to account.isPlus.value })
+    }
+
+    private fun reportUsage() {
+        if (storageFull) return
+        appScope.launch {
+            // give the account and its Pro status time to load, since they're reported too
+            delay(USAGE_REPORT_DELAY_MS)
+            usage.reportIfDue()
+        }
+    }
+
+    /**
      * The microphone, for the tuner and chord following. Each screen that listens gets its own.
      */
     fun newAudioInput(): AudioInput = newAudioInput.invoke()
@@ -176,17 +196,20 @@ open class AppContainer(
                 ErrorReports.unexpected(TAG, "Couldn't insert the default playlists: ${ex.message}", ex, "data.default_playlists")
             }
         }
+        reportUsage()
     }
 
     /**
      * Called when the app comes to the foreground. Downloads that failed while it was in the
      * background (where the system may block its network access) are tried again, and notification
-     * access is checked again, since the user may have changed it in the system settings.
+     * access is checked again, since the user may have changed it in the system settings. The day's
+     * use is reported, if the app stayed open since another day.
      */
     open fun onAppForeground() {
         if (!isBackgroundWorkStarted) return
         playlists.retryMissingTabDownloads()
         nowPlaying.refreshAccess()
+        reportUsage()
     }
 
     /**
@@ -194,3 +217,8 @@ open class AppContainer(
      */
     protected val tabCache by lazy { TabCacheCleaner(tabs, dataAccess, compactDatabase = compactDatabase) }
 }
+
+/**
+ * How long after the app starts or comes to the foreground its use is reported
+ */
+private const val USAGE_REPORT_DELAY_MS = 15_000L

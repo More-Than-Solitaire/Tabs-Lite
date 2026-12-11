@@ -85,6 +85,7 @@ import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
 import com.gbros.tabslite.ui.search.TabsSearchBar
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
+import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 
 /**
  * The home screen, where the app starts
@@ -101,9 +102,9 @@ fun NavController.popUpToHome() {
 
 fun NavGraphBuilder.homeScreen(
     onNavigateToSearch: (String) -> Unit,
-    onNavigateToTab: (String) -> Unit,
+    onNavigateToTab: (String, TabSource) -> Unit,
     onNavigateToPlaylist: (Int) -> Unit,
-    onNavigateToPlaylistEntry: (Int) -> Unit,
+    onNavigateToPlaylistEntry: (Int, TabSource?) -> Unit,
     onNavigateToCreateTab: (importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToTuner: () -> Unit,
@@ -159,7 +160,8 @@ fun NavGraphBuilder.homeScreen(
             onNavigateToCreateTab = onNavigateToCreateTab,
             onNavigateToAccount = onNavigateToAccount,
             onNavigateToTuner = onNavigateToTuner,
-            onNavigateToAdvancedSettings = onNavigateToAdvancedSettings
+            onNavigateToAdvancedSettings = onNavigateToAdvancedSettings,
+            onPageViewed = viewModel::onPageViewed,
         )
     }
 }
@@ -189,14 +191,18 @@ fun HomeScreen(
     onThemeSelectionChange: (ThemeSelection) -> Unit,
     onFontStyleSelectionChange: (FontStyle) -> Unit,
     onAutoscrollModeSelectionChange: (AutoscrollMode) -> Unit,
-    navigateToTabByTabId: (id: String) -> Unit,
+    navigateToTabByTabId: (id: String, source: TabSource) -> Unit,
     navigateToPlaylistById: (id: Int) -> Unit,
-    navigateToPlaylistEntryById: (id: Int) -> Unit,
+    navigateToPlaylistEntryById: (id: Int, source: TabSource?) -> Unit,
     onNavigateToCreateTab: (importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToTuner: () -> Unit,
     onNavigateToAdvancedSettings: () -> Unit,
     onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
+    /**
+     * The user settled on a page (0 Favorites, 1 Popular, 2 Playlists), or the screen opened on it
+     */
+    onPageViewed: (page: Int) -> Unit = {},
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     val secondaryPagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
@@ -334,8 +340,8 @@ fun HomeScreen(
                     onQueryChange = onTabSearchBarQueryChange,
                     onTurnOnNowPlaying = onTurnOnNowPlaying,
                     onDismissNowPlayingBanner = onDismissNowPlayingBanner,
-                    onNavigateToTabById = navigateToTabByTabId,
-                    onNavigateToPlaylistEntryById = navigateToPlaylistEntryById
+                    onNavigateToTabById = { navigateToTabByTabId(it, TabSource.SEARCH) },
+                    onNavigateToPlaylistEntryById = { navigateToPlaylistEntryById(it, TabSource.SEARCH) }
                 )
 
                 // while songs are picked from Favorites or Popular, a bar to add them to a playlist covers the search bar
@@ -434,8 +440,8 @@ fun HomeScreen(
                 0 -> SongListView(
                     songs = state.favorites.songs,
                     emptyListText = stringResource(R.string.empty_favorites),
-                    navigateToTabById = navigateToTabByTabId,
-                    navigateToTabByPlaylistEntryId = navigateToPlaylistEntryById,
+                    navigateToTabById = { navigateToTabByTabId(it, TabSource.FAVORITES) },
+                    navigateToTabByPlaylistEntryId = { navigateToPlaylistEntryById(it, TabSource.FAVORITES) },
                     navigateByPlaylistEntryId = false,
                     selectedEntryIds = state.selection.selectedEntryIds,
                     onToggleSelected = onToggleSongSelected,
@@ -445,8 +451,8 @@ fun HomeScreen(
                 1 -> SongListView(
                     songs = state.popular.songs,
                     emptyListText = stringResource(R.string.empty_popular),
-                    navigateToTabById = navigateToTabByTabId,
-                    navigateToTabByPlaylistEntryId = navigateToPlaylistEntryById,
+                    navigateToTabById = { navigateToTabByTabId(it, TabSource.POPULAR) },
+                    navigateToTabByPlaylistEntryId = { navigateToPlaylistEntryById(it, TabSource.POPULAR) },
                     navigateByPlaylistEntryId = false,  // can't navigate by playlisty entry because the playlist entries get cleared and refreshed each time the activity starts (e.g. when device is rotated or dark mode is enabled)
                     selectedEntryIds = state.selection.selectedEntryIds,
                     onToggleSelected = onToggleSongSelected,
@@ -496,6 +502,10 @@ fun HomeScreen(
         message = state.userMessage,
         onMessageShown = onUserMessageShown
     )
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { onPageViewed(it) }
+    }
 
     // scroll to page when that page's tab is clicked
     LaunchedEffect(pagerNav) {
@@ -561,9 +571,9 @@ private fun HomeScreenPreview() {
             onThemeSelectionChange = {},
             onFontStyleSelectionChange = {},
             onAutoscrollModeSelectionChange = {},
-            navigateToTabByTabId = {},
+            navigateToTabByTabId = { _, _ -> },
             navigateToPlaylistById = {},
-            navigateToPlaylistEntryById = {},
+            navigateToPlaylistEntryById = { _, _ -> },
             onNavigateToCreateTab = {},
             onNavigateToAccount = {},
             onNavigateToTuner = {},

@@ -125,6 +125,12 @@ data class Preference(
         const val LAST_TAB_CACHE_CLEAR: String = "LAST_TAB_CACHE_CLEAR"
 
         /**
+         * The last day (UTC, `2026-12-31`) the app reported that it was used (see [UsageReporter]).
+         * Not a user setting, so it isn't in [Settings].
+         */
+        const val LAST_ACTIVE_REPORT_DAY: String = "LAST_ACTIVE_REPORT_DAY"
+
+        /**
          * The id of the tuning selected in the tuner (see [com.gbros.tabslite.data.tuner.TuningPresets])
          */
         const val TUNER_TUNING_ID: String = "TUNER_TUNING_ID"
