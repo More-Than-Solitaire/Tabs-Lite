@@ -912,7 +912,7 @@ fun TabScreen(
             pianoChords = state.chords.pinnedPianoChords,
             instrument = state.chords.instrument,
             notation = state.chords.chordNotation,
-            columns = TabPageLayout.chordRailColumns(smallestScreenWidthDp),
+            maxColumns = TabPageLayout.maxChordRailColumns(smallestScreenWidthDp),
             onChordClick = onTextClick
         )
     }

@@ -33,6 +33,17 @@ class ChordInstrumentTest {
     }
 
     @Test
+    fun pinnedChordsAreInTheOrderTheSongPlaysThem() = app.scenario {
+        backend.addChord("G", listOf(3, 0, 0, 0, 2, 3), guitar)
+        backend.addChord("B", listOf(2, 4, 4, 4, 2, -1), guitar)
+        backend.addChord("C", listOf(0, 1, 0, 2, 3, -1), guitar)
+        backend.addChord("Am", listOf(0, 1, 2, 2, 0, -1), guitar)
+        val tab = newTabScreen(backend.addTab(songName = "Creep", content = "{ch:G}When you {ch:B}were here {ch:C}before {ch:G}again {ch:Am}eyes").tabId)
+
+        assertEquals(listOf("G", "B", "C", "Am"), tab.state.shown().chords.pinnedVariations.map { it.chordId })
+    }
+
+    @Test
     fun banjoShowsFiveStringShapes() = app.scenario {
         addGChords()
         val tab = newTabScreen(backend.addTab(songName = "Foggy Mountain Breakdown", content = G_SONG).tabId)

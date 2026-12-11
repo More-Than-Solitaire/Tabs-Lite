@@ -336,10 +336,14 @@ class TabRepository(
         dataAccess.observeChordVariations(chord, tuning.instrument, tuning.notes)
 
     /**
-     * One stored shape for each of [chords] that has any, in [tuning]
+     * One stored shape for each of [chords] that has any, in [tuning], in the order of [chords]
+     * (the order a tab's chords are first played in). The database returns them by name.
      */
-    fun observeFirstChordVariations(chords: List<String>, tuning: ChordTuning): Flow<List<ChordVariation>> =
-        dataAccess.observeFirstChordVariations(chords, tuning.instrument, tuning.notes)
+    fun observeFirstChordVariations(chords: List<String>, tuning: ChordTuning): Flow<List<ChordVariation>> {
+        val order = chords.withIndex().associate { (index, chord) -> chord to index }
+        return dataAccess.observeFirstChordVariations(chords, tuning.instrument, tuning.notes)
+            .map { variations -> variations.sortedBy { order[it.chordId] ?: Int.MAX_VALUE } }
+    }
 
     /**
      * Make sure the shapes for each of [chords] are stored for [tuning], downloading the ones that

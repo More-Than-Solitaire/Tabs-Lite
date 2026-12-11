@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chordRailWidth, defaultFontSize } from '../src/model/tabLayout';
+import { chordRailColumns, chordRailWidth, defaultFontSize } from '../src/model/tabLayout';
 
 describe('defaultFontSize', () => {
   it('is 1.3 times bigger when the shorter side is at least 600 px', () => {
@@ -29,5 +29,20 @@ describe('chordRailWidth', () => {
   it('is one diagram wide on landscape phones', () => {
     expect(chordRailWidth(844, 390)).toBe(1);
     expect(chordRailWidth(960, 599)).toBe(1);
+  });
+});
+
+describe('chordRailColumns', () => {
+  it('is one diagram wide when the chords fit in one column', () => {
+    expect(chordRailColumns(2, 600, 700)).toBe(1);
+    expect(chordRailColumns(2, 700, 700)).toBe(1);
+  });
+
+  it('is two diagrams wide on a tablet when one column does not fit', () => {
+    expect(chordRailColumns(2, 900, 700)).toBe(2);
+  });
+
+  it('stays one diagram wide on a phone, which scrolls instead', () => {
+    expect(chordRailColumns(1, 900, 700)).toBe(1);
   });
 });

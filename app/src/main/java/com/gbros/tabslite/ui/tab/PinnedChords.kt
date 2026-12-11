@@ -6,8 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -37,10 +36,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,10 +116,10 @@ fun PinnedChords(
 
 /**
  * The chords used in the tab, down the side of the screen in landscape, where a pinned row would
- * take height away from the tab: [columns] chords across (two on a tablet). It scrolls on its own,
- * and leaves room at the bottom for the autoscroll button.
+ * take height away from the tab, in the order the song plays them. Up to [maxColumns] chords across
+ * (two on a tablet), but only as many as it takes to fit them all on the screen; if they still
+ * don't fit, it scrolls. It leaves room at the bottom for the autoscroll button.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChordRail(
     chords: List<ChordVariation>,
@@ -126,51 +127,90 @@ fun ChordRail(
     modifier: Modifier = Modifier,
     pianoChords: List<PianoChordVoicing> = emptyList(),
     notation: ChordNotation = ChordNotation.English,
-    columns: Int = 1,
+    maxColumns: Int = 1,
     onChordClick: (String) -> Unit = {}
 ) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
+    val topPadding = insets.calculateTopPadding() + 8.dp
+    // clear of the autoscroll button, which is drawn over the bottom of the rail
+    val bottomPadding = insets.calculateBottomPadding() + RAIL_BOTTOM_CLEARANCE
     Row(modifier = modifier.fillMaxHeight()) {
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxHeight()
                 .background(MaterialTheme.colorScheme.surfaceContainer)
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = 8.dp,
-                    end = 8.dp + insets.calculateEndPadding(LocalLayoutDirection.current),
-                    top = insets.calculateTopPadding() + 8.dp,
-                    // clear of the autoscroll button, which is drawn over the bottom of the rail
-                    bottom = insets.calculateBottomPadding() + RAIL_BOTTOM_CLEARANCE,
-                ),
         ) {
-            FlowRow(
-                maxItemsInEachRow = columns,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            val availableHeight = maxHeight - topPadding - bottomPadding
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = 8.dp,
+                        end = 8.dp + insets.calculateEndPadding(LocalLayoutDirection.current),
+                        top = topPadding,
+                        bottom = bottomPadding,
+                    ),
             ) {
-            if (instrument == Instrument.Piano) {
-                pianoChords.forEach { voicing ->
-                    PianoChordChip(
-                        voicing = voicing,
-                        title = notation.display(voicing.chordId),
-                        onClick = { onChordClick(voicing.chordId) }
-                    )
+                ChordRailGrid(maxColumns = maxColumns, availableHeight = availableHeight) {
+                    if (instrument == Instrument.Piano) {
+                        pianoChords.forEach { voicing ->
+                            PianoChordChip(
+                                voicing = voicing,
+                                title = notation.display(voicing.chordId),
+                                onClick = { onChordClick(voicing.chordId) }
+                            )
+                        }
+                    } else {
+                        chords.forEach { chord ->
+                            ChordDiagramChip(
+                                chord = chord,
+                                title = notation.display(chord.chordId),
+                                onClick = { onChordClick(chord.chordId) }
+                            )
+                        }
+                    }
                 }
-            } else {
-                chords.forEach { chord ->
-                    ChordDiagramChip(
-                        chord = chord,
-                        title = notation.display(chord.chordId),
-                        onClick = { onChordClick(chord.chordId) }
-                    )
-                }
-            }
             }
         }
     }
 }
+
+/**
+ * Lays chords out in one column, or in rows of up to [maxColumns] (in order, across then down)
+ * when one column would be taller than [availableHeight]
+ */
+@Composable
+private fun ChordRailGrid(maxColumns: Int, availableHeight: Dp, content: @Composable () -> Unit) {
+    Layout(content = content) { measurables, _ ->
+        val gap = RAIL_GAP.roundToPx()
+        val placeables = measurables.map { it.measure(Constraints()) }
+        val columns = TabPageLayout.chordRailColumns(
+            maxColumns = maxColumns,
+            oneColumnHeight = placeables.sumOf { it.height } + gap * (placeables.size - 1).coerceAtLeast(0),
+            availableHeight = availableHeight.roundToPx(),
+        )
+        val cellWidth = placeables.maxOfOrNull { it.width } ?: 0
+        val rows = placeables.chunked(columns)
+        val rowHeights = rows.map { row -> row.maxOf { it.height } }
+        val width = cellWidth * columns + gap * (columns - 1)
+        val height = rowHeights.sum() + gap * (rows.size - 1).coerceAtLeast(0)
+        layout(width, height) {
+            var y = 0
+            rows.forEachIndexed { rowIndex, row ->
+                row.forEachIndexed { column, placeable ->
+                    placeable.placeRelative(column * (cellWidth + gap) + (cellWidth - placeable.width) / 2, y)
+                }
+                y += rowHeights[rowIndex] + gap
+            }
+        }
+    }
+}
+
+/**
+ * The space between chords in [ChordRail]
+ */
+private val RAIL_GAP = 8.dp
 
 /**
  * Room left below the last chord in [ChordRail], so it can scroll clear of the autoscroll button

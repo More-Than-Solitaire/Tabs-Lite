@@ -505,7 +505,7 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
       {railWidth > 0 ? (
         <div class="tab-body">
           <div class="tab-main">{content}</div>
-          <aside class={`chord-rail-wrapper wide-${railWidth}`} style={{ '--tab-sticky-top': `${stickyHeight}px` }}>
+          <aside class="chord-rail-wrapper" style={{ '--tab-sticky-top': `${stickyHeight}px` }}>
             <ChordStrip
               chords={parsed.chords}
               choice={chordChoice(prefs, isPlus)}
@@ -515,6 +515,7 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
               onPinnedChange={(pinned) => updatePrefs(() => ({ pinChords: pinned }))}
               onChord={setOpenChord}
               rail
+              railMaxColumns={railWidth}
             />
           </aside>
         </div>
