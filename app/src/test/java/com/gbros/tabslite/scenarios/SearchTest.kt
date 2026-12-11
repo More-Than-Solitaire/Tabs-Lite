@@ -1,6 +1,13 @@
 package com.gbros.tabslite.scenarios
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.ui.search.SearchScreen
+import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
+import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
@@ -16,6 +23,9 @@ import org.robolectric.RobolectricTestRunner
 class SearchTest {
     @get:Rule
     val app = TestApp()
+
+    @get:Rule
+    val compose = createComposeRule()
 
     @Test
     fun searchShowsEachMatchingSongOnce() = app.scenario {
@@ -55,6 +65,107 @@ class SearchTest {
         backend.failure = FakeTabsBackend.Failure.Timeout
 
         assertEquals(LoadingState.Error(Message.SearchTimeout), newSearch("Wonderwall").state.shown().loadingState)
+    }
+
+    @Test
+    fun aFailedPageKeepsTheResultsSoFarAndWaitsForTryAgain() = app.scenario {
+        repeat(FakeTabsBackend.SEARCH_PAGE_SIZE + 10) { backend.addTab(songName = "Song $it", artistName = "Artist $it") }
+        val search = newSearch("Song")
+        assertEquals(FakeTabsBackend.SEARCH_PAGE_SIZE, search.state.shown().results.size)
+
+        backend.failure = FakeTabsBackend.Failure.Offline
+        metrics.clear()
+        search.scrollToEnd()
+        assertEquals(LoadingState.Error(Message.SearchNoInternet), search.state.shown().loadingState)
+        assertEquals(FakeTabsBackend.SEARCH_PAGE_SIZE, search.state.shown().results.size)
+
+        // the screen still sits at the end of the list, but doesn't keep asking the network
+        repeat(3) { search.scrollToEnd() }
+        assertEquals(LoadingState.Error(Message.SearchNoInternet), search.state.shown().loadingState)
+        assertEquals(1, metrics.named("search.page.requested").size)
+
+        // the page that failed is fetched, not skipped
+        backend.failure = null
+        search.tapTryAgain()
+        assertEquals(LoadingState.Success, search.state.shown().loadingState)
+        assertEquals(FakeTabsBackend.SEARCH_PAGE_SIZE + 10, search.state.shown().results.size)
+    }
+
+    @Test
+    fun theScreenShowsAFailedPageAfterTheResultsWithTryAgain() = app.scenario {
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val search = newSearch("Wonderwall")
+        search.state.shown()
+        backend.failure = FakeTabsBackend.Failure.Offline
+        search.scrollToEnd()
+        val state = search.state.shown()
+
+        var pagesRequested = 0
+        var retries = 0
+        compose.setContent {
+            AppTheme {
+                SearchScreen(
+                    state = state,
+                    searchBarQuery = "Wonderwall",
+                    searchBarSuggestions = SearchSuggestionsUiState(),
+                    onMoreSearchResultsNeeded = { pagesRequested++ },
+                    onRetry = { retries++ },
+                    onTabSearchBarQueryChange = {},
+                    onTurnOnNowPlaying = {},
+                    onDismissNowPlayingBanner = {},
+                    onNavigateToSongVersionsBySongId = { _, _ -> },
+                    onNavigateBack = {},
+                    onNavigateToSearch = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        assertEquals(0, pagesRequested)
+        compose.onNodeWithText("Oasis").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(1, retries)
+        assertEquals(0, pagesRequested)
+    }
+
+    @Test
+    fun aPageThatTimedOutIsFetchedAgainOnTryAgain() = app.scenario {
+        repeat(FakeTabsBackend.SEARCH_PAGE_SIZE + 10) { backend.addTab(songName = "Song $it", artistName = "Artist $it") }
+        val search = newSearch("Song")
+        assertEquals(FakeTabsBackend.SEARCH_PAGE_SIZE, search.state.shown().results.size)
+
+        backend.failure = FakeTabsBackend.Failure.Timeout
+        search.scrollToEnd()
+        assertEquals(LoadingState.Error(Message.SearchTimeout), search.state.shown().loadingState)
+
+        backend.failure = null
+        search.tapTryAgain()
+        assertEquals(FakeTabsBackend.SEARCH_PAGE_SIZE + 10, search.state.shown().results.size)
+        search.scrollToEnd()
+        assertTrue(search.state.shown().allResultsLoaded)
+    }
+
+    @Test
+    fun aFirstPageThatFailedLoadsOnTryAgain() = app.scenario {
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        backend.failure = FakeTabsBackend.Failure.Unexpected
+        val search = newSearch("Wonderwall")
+        assertEquals(LoadingState.Error(Message.SearchUnexpectedError), search.state.shown().loadingState)
+
+        backend.failure = null
+        search.tapTryAgain()
+
+        assertEquals(listOf("Oasis"), search.state.shown().results.map { it.song.artistName })
+    }
+
+    @Test
+    fun anArtistsSongsLeaveOutOtherSongsWithNoName() = app.scenario {
+        val oasis = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        backend.addTab(songName = "", artistName = "Someone Else")
+
+        val results = newArtistSongs(oasis.artistId).state.shown().results
+
+        assertEquals(listOf("Wonderwall"), results.map { it.song.songName })
     }
 
     @Test

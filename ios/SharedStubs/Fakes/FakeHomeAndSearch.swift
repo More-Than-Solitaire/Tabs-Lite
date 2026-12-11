@@ -148,7 +148,9 @@ public final class FakeSearchViewModel: SearchViewModeling {
         return SearchUiState(query: query, results: SongSearchResult.groupBySong(tabs), selectedTypes: letUserChooseTypes ? types : nil, loadingState: loadingState, allResultsLoaded: true, accountsAvailable: store.accountsAvailable)
     }
 
-    public func onMoreSearchResultsNeeded() {
+    public func onMoreSearchResultsNeeded() {}
+
+    public func onRetry() {
         if case .error = loadingState, query.lowercased() != "offline" { loadingState = .success }
     }
 

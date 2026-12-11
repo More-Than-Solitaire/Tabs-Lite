@@ -320,6 +320,11 @@ class TestSearchScreen internal constructor(
     fun scrollToEnd() = viewModel.onMoreSearchResultsNeeded()
 
     /**
+     * Tap Try again after a page of results failed to load
+     */
+    fun tapTryAgain() = viewModel.onRetry()
+
+    /**
      * Tap the filter chip for [type], including or leaving out tabs of that type
      */
     fun tapTypeChip(type: TabType) = viewModel.onTypeToggled(type)

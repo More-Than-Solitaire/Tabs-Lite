@@ -31,7 +31,7 @@ navigate only through `Router`.
 | `AboutDialog` (home menu) | `SettingsScreen` (Settings tab) | `appTheme`, `fontStyle`, `autoscrollMode`, `isPlus`, `importProgress` | `setAppTheme`, `setTextStyle`, `setAutoscrollMode`, `exportPlaylists`, `importPlaylists`, `sendFeedback` | Done. Leave a review and donate aren't included yet. |
 | `FeedbackSheet` | `FeedbackSheet` | – | `sendFeedback(message, email)` | Done, without the screenshot Android attaches |
 | `TabsSearchBar` (`TabSearchBarViewModel`) | `.tabSearch` modifier (`Common/TabSearch.swift`) | `query`, `SearchSuggestionsUiState.tabs`, `.searches` | `onQueryChange` | Done. The Now Playing fields are left out (see below). |
-| `SearchScreen` (`SearchRoute`) | `SearchResultsScreen(purpose: .search)` | `SearchUiState.query`, `results` (`SongSearchResult.song`, `typeCounts`, `firstType`), `selectedTypes`, `loadingState`, `allResultsLoaded`, `createTabOnWebUrl` | `onMoreSearchResultsNeeded`, `onTypeToggled`; Write a tab for the query opens `Route.createTab(songQuery:)` | Done |
+| `SearchScreen` (`SearchRoute`) | `SearchResultsScreen(purpose: .search)` | `SearchUiState.query`, `results` (`SongSearchResult.song`, `typeCounts`, `firstType`), `selectedTypes`, `loadingState`, `allResultsLoaded`, `createTabOnWebUrl` | `onMoreSearchResultsNeeded`, `onRetry` (Try again after an error), `onTypeToggled`; Write a tab for the query opens `Route.createTab(songQuery:)` | Done |
 | `SearchScreen` (`ArtistSongsRoute`) | `SearchResultsScreen(purpose: .artist)` | as above | as above | Done |
 
 | `SongVersionScreen` (`SongVersionRoute`) | `SongVersionScreen` | `SongVersionUiState.songName`, `typeCounts`, `selectedType`, `versions` | `onTypeSelected` | Done |

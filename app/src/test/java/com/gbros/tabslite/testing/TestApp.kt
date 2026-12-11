@@ -336,11 +336,18 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /**
      * Search for [query], as from the search bar
      */
-    fun newSearch(query: String): TestSearchScreen {
+    fun newSearch(query: String): TestSearchScreen = newSearchScreen(query = query, artistId = null)
+
+    /**
+     * Every song by the artist with [artistId], as from an artist's name on a tab
+     */
+    fun newArtistSongs(artistId: String): TestSearchScreen = newSearchScreen(query = "", artistId = artistId)
+
+    private fun newSearchScreen(query: String, artistId: String?): TestSearchScreen {
         val viewModel = keep(
             SearchViewModel(
                 query = query,
-                artistId = null,
+                artistId = artistId,
                 allowPending = false,
                 letUserChooseTypes = true,
                 tabs = tabs,
