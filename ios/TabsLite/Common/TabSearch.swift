@@ -7,14 +7,25 @@ struct TabSearchModifier: ViewModifier {
     let viewModel: any TabSearchBarViewModeling
     let onSearch: (String) -> Void
     @Environment(Router.self) private var router
+    /// Whether the search field is active (focused), so ⌘F can activate it
+    @State private var searching = false
+    /// Whether this screen is the one showing: the other tabs' screens stay alive and mustn't take ⌘F
+    @State private var showing = false
 
     func body(content: Content) -> some View {
         content
             .searchable(
                 text: Binding(get: { viewModel.query }, set: { viewModel.onQueryChange(newQuery: $0) }),
+                isPresented: $searching,
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: L.s("app_action_search")
             )
+            .onAppear {
+                showing = true
+                takeSearchRequest()
+            }
+            .onDisappear { showing = false }
+            .onChange(of: router.searchRequested) { _, _ in takeSearchRequest() }
             .searchSuggestions {
                 ForEach(viewModel.suggestions.tabs) { suggestion in
                     Button {
@@ -43,6 +54,12 @@ struct TabSearchModifier: ViewModifier {
                 let query = viewModel.query.trimmingCharacters(in: .whitespaces)
                 if !query.isEmpty { onSearch(query) }
             }
+    }
+
+    private func takeSearchRequest() {
+        guard showing, router.searchRequested else { return }
+        router.searchRequested = false
+        searching = true
     }
 }
 

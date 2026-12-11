@@ -39,6 +39,12 @@ import com.gbros.tabslite.ui.tab.swapToTab
 import com.gbros.tabslite.ui.tab.tabScreen
 import com.gbros.tabslite.ui.tab.tabPane
 import com.gbros.tabslite.platform.EditionServices
+import com.gbros.tabslite.utilities.OnKeyboardShortcut
+import com.gbros.tabslite.utilities.SearchShortcut
+import com.gbros.tabslite.utilities.handleShortcut
+import com.gbros.tabslite.utilities.isSearchShortcut
+import com.gbros.tabslite.utilities.modifiers
+import androidx.compose.ui.input.key.key
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -107,6 +113,16 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToEditOwnTab = navigateToEditOwnTab,
             onNavigateToAccount = navigateToAccount,
         )
+    }
+
+    // Ctrl+F on a screen without a search bar (whose own handler comes first) goes home and opens
+    // the search bar there
+    OnKeyboardShortcut { event ->
+        handleShortcut(event, Unit.takeIf { isSearchShortcut(event.key, event.modifiers) }) {
+            SearchShortcut.request()
+            navController.popUpToHome()
+            true
+        }
     }
 
     NavHost(navController = navController, startDestination = HomeRoute) {

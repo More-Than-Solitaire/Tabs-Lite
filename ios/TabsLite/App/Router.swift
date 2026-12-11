@@ -194,6 +194,20 @@ final class Router {
 
     func showTab(_ tab: AppTab) { selectedTab = tab }
 
+    /// ⌘F asked for the search field, which the search field showing next takes (and clears)
+    var searchRequested = false
+
+    /// ⌘F: open the search field of the screen showing, going back to the tab's first screen (or to Favorites,
+    /// from a tab without search) when this one has none
+    func requestSearch() {
+        if ![.favorites, .popular, .playlists].contains(selectedTab) { selectedTab = .favorites }
+        switch current.last {
+        case nil, .search, .artistSongs, .songVersion: break
+        default: popToRoot()
+        }
+        searchRequested = true
+    }
+
     /// Open a Universal Link (`https://tabslite.com/...`) or `tabslite://` link on the current tab
     func open(_ url: URL) {
         guard let route = Router.route(for: url) else { return }

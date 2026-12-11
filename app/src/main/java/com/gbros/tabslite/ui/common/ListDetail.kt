@@ -82,6 +82,9 @@ fun interface TabPane {
  */
 val LocalInListPane = compositionLocalOf { false }
 
+/** About how wide the list pane beside a tab is (the scaffold's default preferred pane width) */
+val LIST_PANE_WIDTH = 360.dp
+
 /**
  * A list of songs that, on a wide window (expanded width, and not a phone's landscape height), shows the tab the user picks beside it instead of
  * navigating to it, with a control on the tab to hide the list while playing. On narrower windows

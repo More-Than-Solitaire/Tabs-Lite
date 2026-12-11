@@ -638,4 +638,13 @@
     <string name="feedback_action_send" translation_description="Button that sends the feedback">Send</string>
     <string name="message_feedback_sent" translation_description="Message shown after the user sent feedback">Thanks, your feedback was sent</string>
 
+    <string name="shortcut_group_tab" translation_description="Heading in Android's keyboard shortcuts list (Meta+/) above the shortcuts that work while a tab is open">Tab</string>
+    <string name="shortcut_text_bigger" translation_description="Keyboard shortcut list entry: make the tab's text bigger">Bigger text</string>
+    <string name="shortcut_text_smaller" translation_description="Keyboard shortcut list entry: make the tab's text smaller">Smaller text</string>
+    <string name="shortcut_transpose_up" translation_description="Keyboard shortcut list entry: transpose the tab's chords up a half step">Transpose up</string>
+    <string name="shortcut_transpose_down" translation_description="Keyboard shortcut list entry: transpose the tab's chords down a half step">Transpose down</string>
+    <string name="shortcut_toggle_autoscroll" translation_description="Keyboard shortcut list entry: start autoscroll, or pause it if it's running">Start or pause autoscroll</string>
+    <string name="shortcut_next_song" translation_description="Keyboard shortcut list entry: open the next song in the playlist the tab was opened from">Next song in playlist</string>
+    <string name="shortcut_previous_song" translation_description="Keyboard shortcut list entry: open the previous song in the playlist the tab was opened from">Previous song in playlist</string>
+
 </resources>

@@ -227,6 +227,8 @@ private struct StringChips: View {
                     .background(current ? AnyShapeStyle(.tint.opacity(0.2)) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
+                .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 10))
+                .hoverEffect()
                 .accessibilityLabel(tuned ? L.s("tuner_a11y_string_tuned", index + 1, name) : L.s("tuner_a11y_string", index + 1, name))
                 .accessibilityAddTraits(current ? .isSelected : [])
             }

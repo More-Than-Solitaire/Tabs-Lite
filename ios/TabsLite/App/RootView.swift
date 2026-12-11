@@ -2,7 +2,9 @@ import SharedStubs
 import SwiftUI
 
 /// The tab bar: Favorites, Popular and Playlists (the Android home screen's three pages), the tuner, and
-/// settings (the Android home menu). Each tab has its own navigation stack of `Route`s.
+/// settings (the Android home menu). Each tab has its own navigation stack of `Route`s. On iPad (iPadOS 18
+/// and later) the tabs are a sidebar the user can turn into a tab bar, as Android tablets get a navigation
+/// rail; on iPhone they stay a tab bar.
 struct RootView: View {
     let factory: any ViewModelFactory
     @Environment(Router.self) private var router
@@ -10,26 +12,62 @@ struct RootView: View {
 
     var body: some View {
         let home = homeBox.get { factory.home() }
-        TabView(selection: Binding(get: { router.selectedTab }, set: { router.selectedTab = $0 })) {
-            stack(.favorites) { SongListScreen(list: .favorites, viewModel: home) }
-                .tabItem { Label(L.s("title_favorites_playlist"), systemImage: "heart") }
-                .tag(AppTab.favorites)
-            stack(.popular) { SongListScreen(list: .popular, viewModel: home) }
-                .tabItem { Label(L.s("title_popular_playlist"), systemImage: "flame") }
-                .tag(AppTab.popular)
-            stack(.playlists) { PlaylistsScreen(viewModel: home) }
-                .tabItem { Label(L.s("title_playlists_page"), systemImage: "music.note.list") }
-                .tag(AppTab.playlists)
-            stack(.tuner) { WithViewModel(make: { factory.tuner() }) { TunerScreen(viewModel: $0) } }
-                .tabItem { Label(L.s("tuner_title"), systemImage: "tuningfork") }
-                .tag(AppTab.tuner)
-            stack(.settings) { SettingsScreen(viewModel: home) }
-                .tabItem { Label(L.s("menu_section_settings"), systemImage: "gearshape") }
-                .tag(AppTab.settings)
+        let selection = Binding(get: { router.selectedTab }, set: { router.selectedTab = $0 })
+        Group {
+            if #available(iOS 18.0, *) {
+                TabView(selection: selection) {
+                    ForEach(AppTab.allCases, id: \.self) { tab in
+                        Tab(Self.title(tab), systemImage: Self.icon(tab), value: tab) {
+                            screen(tab, home: home)
+                        }
+                    }
+                }
+                .tabViewStyle(.sidebarAdaptable)
+            } else {
+                TabView(selection: selection) {
+                    ForEach(AppTab.allCases, id: \.self) { tab in
+                        screen(tab, home: home)
+                            .tabItem { Label(Self.title(tab), systemImage: Self.icon(tab)) }
+                            .tag(tab)
+                    }
+                }
+            }
         }
         .preferredColorScheme(home.state.appTheme.colorScheme)
         .onChange(of: isWide, initial: true) { _, isWide in
             router.setSplit(isWide)
+        }
+    }
+
+    /// Each tab's root screen, in its own navigation stack
+    @ViewBuilder
+    private func screen(_ tab: AppTab, home: any HomeViewModeling) -> some View {
+        switch tab {
+        case .favorites: stack(.favorites) { SongListScreen(list: .favorites, viewModel: home) }
+        case .popular: stack(.popular) { SongListScreen(list: .popular, viewModel: home) }
+        case .playlists: stack(.playlists) { PlaylistsScreen(viewModel: home) }
+        case .tuner: stack(.tuner) { WithViewModel(make: { factory.tuner() }) { TunerScreen(viewModel: $0) } }
+        case .settings: stack(.settings) { SettingsScreen(viewModel: home) }
+        }
+    }
+
+    private static func title(_ tab: AppTab) -> String {
+        switch tab {
+        case .favorites: L.s("title_favorites_playlist")
+        case .popular: L.s("title_popular_playlist")
+        case .playlists: L.s("title_playlists_page")
+        case .tuner: L.s("tuner_title")
+        case .settings: L.s("menu_section_settings")
+        }
+    }
+
+    private static func icon(_ tab: AppTab) -> String {
+        switch tab {
+        case .favorites: "heart"
+        case .popular: "flame"
+        case .playlists: "music.note.list"
+        case .tuner: "tuningfork"
+        case .settings: "gearshape"
         }
     }
 
