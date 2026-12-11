@@ -2487,7 +2487,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send this link to the people you want to share with. It works for 7 days."
+            "value": "Send this link to the people you want to share with."
           }
         }
       }
@@ -4268,7 +4268,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anyone with this link can view this playlist and save a copy. The link shows your latest changes."
+            "value": "Anyone with this link can view this playlist."
           }
         }
       }
@@ -4316,7 +4316,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only people you invite can see this playlist, and your private tabs in it. Invite links work for 7 days, and people need to sign in to open them."
+            "value": "Only people you invite can see this playlist and your private tabs in it. Invite links work for 7 days."
           }
         }
       }
