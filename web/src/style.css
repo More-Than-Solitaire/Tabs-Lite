@@ -1443,6 +1443,10 @@ label.inline {
   gap: 0.4rem;
 }
 
+label.check.locked {
+  color: var(--muted);
+}
+
 input[type='text'],
 input[type='email'],
 input[type='number'],
