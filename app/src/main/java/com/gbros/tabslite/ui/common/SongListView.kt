@@ -50,9 +50,15 @@ fun SongListView(
      * song; while any are picked, a tap picks or unpicks instead of opening the song.
      */
     onToggleSelected: ((entryId: Int) -> Unit)? = null,
+    /**
+     * Whether the songs haven't been read yet, so nothing is shown rather than [emptyListText]
+     */
+    isLoading: Boolean = false,
 ){
     Column {
-        if (songs.isEmpty()) {
+        if (isLoading) {
+            // shows nothing until the songs are read, which is quick, so a spinner would only flash
+        } else if (songs.isEmpty()) {
             // no songs
             Box(
                 contentAlignment = Alignment.Center,

@@ -4,6 +4,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +33,34 @@ class SongVersionsTest {
         val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
 
         assertEquals("Creep", newSongVersions(tab.songId).searchBar.query)
+    }
+
+    @Test
+    fun theSearchFieldTakesTheSongNameOnceItsKnown() = app.scenario {
+        val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
+
+        val screen = newSongVersions(tab.songId)
+
+        // the field seeds itself from the search bar when it's first drawn, before the name is
+        // known, and takes its text again only when the revision goes up
+        assertTrue(screen.state.shown().searchQueryRevision > 0)
+        assertEquals("Creep", screen.searchBar.query)
+    }
+
+    @Test
+    fun theSongNameDoesntReplaceWhatTheUserTyped() = app.scenario {
+        val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
+        // offline, so the song's versions (and its name) aren't known yet
+        backend.failure = FakeTabsBackend.Failure.Offline
+        val screen = newSongVersions(tab.songId)
+        screen.searchBar.type("hallelujah")
+
+        // the song's name becomes known once one of its tabs is opened
+        backend.failure = null
+        newTabScreen(tab.tabId).state.shown()
+
+        assertEquals("hallelujah", screen.searchBar.query)
+        assertEquals(0, screen.state.shown().searchQueryRevision)
     }
 
     @Test

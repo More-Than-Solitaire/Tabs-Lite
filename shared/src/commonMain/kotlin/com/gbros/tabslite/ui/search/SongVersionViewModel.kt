@@ -47,6 +47,12 @@ data class SongVersionUiState(
      * The song's versions of [selectedType], most voted first
      */
     val versions: List<Tab> = emptyList(),
+
+    /**
+     * Goes up each time the view model sets the search bar's text itself (to the song's name, once
+     * it's known), so the screen shows [TabSearchBarViewModel.query] again
+     */
+    val searchQueryRevision: Int = 0,
 )
 
 /**
@@ -71,7 +77,9 @@ class SongVersionViewModel(
      */
     private val chosenType = MutableStateFlow(initialType)
 
-    val state: StateFlow<SongVersionUiState> = combine(versions, chosenType) { versions, chosen ->
+    private val searchQueryRevision = MutableStateFlow(0)
+
+    val state: StateFlow<SongVersionUiState> = combine(versions, chosenType, searchQueryRevision) { versions, chosen, searchQueryRevision ->
         val byType = versions.filter { it.tabType != null }.groupBy { it.tabType!! }
         val typeCounts = TabType.entries.filter { it in byType }.associateWith { byType.getValue(it).size }
         val selected = chosen?.takeIf { it in byType } ?: typeCounts.keys.firstOrNull()
@@ -80,6 +88,7 @@ class SongVersionViewModel(
             typeCounts = typeCounts,
             selectedType = selected,
             versions = byType[selected].orEmpty().sortedByDescending { it.votes },
+            searchQueryRevision = searchQueryRevision,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongVersionUiState())
 
@@ -104,10 +113,13 @@ class SongVersionViewModel(
             }
         }
 
-        // show the song's name in the search bar once it's known
+        // show the song's name in the search bar once it's known, unless the user has typed something
         viewModelScope.launch {
             val songName = versions.first { it.isNotEmpty() }.first().songName
-            tabSearchBarViewModel.onQueryChange(songName)
+            if (tabSearchBarViewModel.query.isEmpty()) {
+                tabSearchBarViewModel.onQueryChange(songName)
+                searchQueryRevision.value++
+            }
         }
     }
 }

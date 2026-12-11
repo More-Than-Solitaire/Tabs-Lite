@@ -67,9 +67,21 @@ abstract class OpenScreen {
      */
     internal var viewModelStore: ViewModelStore? = null
 
+    /**
+     * Every value each of [stateFlows] has shown, from the one the screen first drew
+     */
+    private val shown = mutableMapOf<StateFlow<*>, MutableList<Any?>>()
+
     internal fun startObserving(scope: CoroutineScope) {
-        stateFlows.forEach { flow -> collectors.add(scope.launch { flow.collect { } }) }
+        stateFlows.forEach { flow -> collectors.add(scope.launch { flow.collect { shown.getOrPut(flow) { mutableListOf() }.add(it) } }) }
     }
+
+    /**
+     * Every state [flow] has shown since the screen opened, the first being what it drew before
+     * anything loaded (states replaced before the screen collected them are left out, as on a device)
+     */
+    @Suppress("UNCHECKED_CAST")
+    protected fun <T> everyStateShown(flow: StateFlow<T>): List<T> = shown[flow].orEmpty() as List<T>
 
     internal fun stopObserving() {
         collectors.forEach { it.cancel() }
@@ -90,6 +102,11 @@ class TestHomeScreen internal constructor(
      * What the screen shows: Favorites, Popular, the playlists and the settings
      */
     val state: StateFlow<HomeUiState> = viewModel.state
+
+    /**
+     * Every state the screen has shown since it opened, the first being what it drew before anything loaded
+     */
+    val statesShown: List<HomeUiState> get() = everyStateShown(state)
 
     val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
 
@@ -182,6 +199,11 @@ class TestPlaylistScreen internal constructor(
      * What the screen shows
      */
     val state: StateFlow<PlaylistUiState> = viewModel.state
+
+    /**
+     * Every state the screen has shown since it opened, the first being what it drew before anything loaded
+     */
+    val statesShown: List<PlaylistUiState> get() = everyStateShown(state)
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
@@ -358,6 +380,11 @@ class TestAccountScreen internal constructor(
      * What the screen shows
      */
     val state: StateFlow<AccountUiState> = viewModel.state
+
+    /**
+     * Every state the screen has shown since it opened, the first being what it drew before anything loaded
+     */
+    val statesShown: List<AccountUiState> get() = everyStateShown(state)
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 

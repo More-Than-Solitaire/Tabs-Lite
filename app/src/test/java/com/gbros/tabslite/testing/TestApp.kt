@@ -300,6 +300,15 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
+     * The app starts its background work, as it does on every launch, which refreshes Popular from
+     * the server (replacing all of its entries)
+     */
+    fun startBackgroundWork() {
+        playlists.start(sync = false)
+        settle()
+    }
+
+    /**
      * The app reports that it's being used, as it does when it starts or comes to the foreground
      */
     fun reportUsage() {

@@ -82,8 +82,9 @@ fun NavGraphBuilder.songVersionScreen(
         val state by viewModel.state.collectAsStateWithLifecycle()
         val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
 
-        // what the search field shows is kept here, so typing never waits on the ViewModel
-        var searchBarQuery by remember { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
+        // what the search field shows is kept here, so typing never waits on the ViewModel; it takes
+        // the ViewModel's text again when the ViewModel sets it (the song's name, once it's known)
+        var searchBarQuery by remember(state.searchQueryRevision) { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
         TabListDetail(tabPane) { openTab ->
             SongVersionScreen(
                 state = state,
