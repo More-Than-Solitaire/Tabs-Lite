@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.proxy
 
+import com.gbros.tabslite.utilities.NetworkErrors
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import com.gbros.tabslite.utilities.ugHttpClient
@@ -18,6 +19,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
+import kotlinx.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -92,8 +94,10 @@ internal class TabsLiteApi(
      * GET [url] and read the JSON object it returns
      *
      * @throws NotFoundException if the server answers 404
-     * @throws NoInternetException if the server couldn't be reached
+     * @throws NoInternetException if the server couldn't be reached, or answered that it's busy or
+     * failing for now (429 or 5xx), so callers such as the playlist tab downloader try again later
      * @throws TabsLiteApiException if the server answers with any other error
+     * @throws kotlinx.serialization.SerializationException if the response isn't JSON
      * @throws IllegalArgumentException if the response isn't a JSON object
      */
     private suspend fun get(url: String): Map<String, Any?> {
@@ -108,9 +112,13 @@ internal class TabsLiteApi(
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            throw NoInternetException("Couldn't reach tabslite.com", ex)
+            if (ex is IOException || NetworkErrors.isOffline(ex) || NetworkErrors.isUnknownHost(ex)) {
+                throw NoInternetException("Couldn't reach tabslite.com", ex)
+            }
+            throw ex
         }
         if (status == 404) throw NotFoundException("tabslite.com has no ${url.removePrefix(baseUrl).substringBefore('?')}")
+        if (status == 429 || status in 500..599) throw NoInternetException("tabslite.com is unavailable for now", TabsLiteApiException(status))
         if (status !in 200..299) throw TabsLiteApiException(status)
         val element = Json.parseToJsonElement(body)
         require(element is JsonObject) { "Expected a JSON object from tabslite.com" }

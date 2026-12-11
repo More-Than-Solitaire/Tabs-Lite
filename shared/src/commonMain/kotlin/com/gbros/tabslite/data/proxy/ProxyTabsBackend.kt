@@ -54,7 +54,8 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> {
         AppLog.v(TAG, "Loading tabs ${tabIds.joinToString()} from tabslite.com.")
         // sorted, so the same tabs are the same request, which tabslite.com's CDN can answer from its cache
-        val documents = tabIds.distinct().sorted().chunked(TabsLiteApi.MAX_TABS_PER_REQUEST).flatMap { chunk ->
+        // a blank id can't be a tab, and the server refuses a request with one
+        val documents = tabIds.filter { it.isNotBlank() }.distinct().sorted().chunked(TabsLiteApi.MAX_TABS_PER_REQUEST).flatMap { chunk ->
             try {
                 api.tabs(chunk)
             } catch (ex: NoInternetException) {
@@ -129,8 +130,12 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
         val instrumentId = tuning.instrument.firestoreId
         if (chordIds.isEmpty() || instrumentId == null) return emptyMap()
 
-        val fetched = mutableSetOf<String>() // chords whose request succeeded, found or not
-        val documents = chordIds.map { it.toString() }.distinct().sorted().chunked(TabsLiteApi.MAX_CHORDS_PER_REQUEST).flatMap { chunk ->
+        val (names, unrequestable) = chordIds.map { it.toString() }.distinct().partition(::isRequestableChordName)
+        // chords whose request succeeded, found or not. Names the server can't be asked for can't
+        // match a chord, so they count as asked for and not found, as a Firestore query would find
+        // nothing for them
+        val fetched = unrequestable.toMutableSet()
+        val documents = names.sorted().chunked(TabsLiteApi.MAX_CHORDS_PER_REQUEST).flatMap { chunk ->
             try {
                 api.chords(instrumentId, tuning.notes, chunk).also { fetched += chunk }
             } catch (ex: CancellationException) {
@@ -208,4 +213,10 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
     //#endregion
 
     private fun Map<String, Any?>.string(name: String): String = this[name] as? String ?: ""
+
+    /**
+     * Whether [name] can be sent in a chords request: the server splits the names on commas and
+     * trims them, and refuses the whole request if one is empty
+     */
+    private fun isRequestableChordName(name: String): Boolean = name.isNotBlank() && ',' !in name && name.trim() == name
 }

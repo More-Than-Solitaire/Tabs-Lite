@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.AccountsUnavailableException
+import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
@@ -21,6 +22,8 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
+import kotlinx.serialization.SerializationException
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -54,6 +57,11 @@ class ProxyBackendTest {
     private val api = TabsLiteApi(client)
     private val backend = ProxyTabsBackend(api)
     private val playlists = ProxyRemotePlaylistStore(api)
+
+    @AfterTest
+    fun stopReporting() {
+        ErrorReports.reporter = ErrorReporter.None
+    }
 
     private fun ok(body: String) = HttpStatusCode.OK to body
 
@@ -114,6 +122,44 @@ class ProxyBackendTest {
     }
 
     @Test
+    fun aBusyOrFailingServerIsRetriedLaterLikeNoInternet() = runTest {
+        for (status in listOf(HttpStatusCode.TooManyRequests, HttpStatusCode.InternalServerError, HttpStatusCode.ServiceUnavailable)) {
+            answer = { status to """{"error":"unavailable"}""" }
+
+            val error = assertFailsWith<TabsBackend.NoInternetException> { backend.fetchTabs(listOf("t1")) }
+            assertEquals(status.value, generateSequence<Throwable>(error) { it.cause }.filterIsInstance<TabsLiteApiException>().single().status)
+        }
+    }
+
+    @Test
+    fun aBadRequestIsItsOwnError() = runTest {
+        answer = { HttpStatusCode.BadRequest to """{"error":"bad ids"}""" }
+
+        assertEquals(400, assertFailsWith<TabsLiteApiException> { backend.fetchTabs(listOf("t1")) }.status)
+    }
+
+    @Test
+    fun bugsAndBadResponsesAreNotMistakenForNoInternet() = runTest {
+        networkError = IllegalStateException("a bug")
+        assertFailsWith<IllegalStateException> { playlists.read("0123456789abcdef0123456789abcdef") }
+
+        networkError = null
+        answer = { ok("<html>not json</html>") }
+        assertFailsWith<SerializationException> { playlists.read("0123456789abcdef0123456789abcdef") }
+    }
+
+    @Test
+    fun blankTabIdsAreNotRequested() = runTest {
+        answer = { ok(tabsJson("t1")) }
+
+        backend.fetchTabs(listOf("", "t1", " "))
+        assertEquals("t1", requests.single().parameters["ids"])
+
+        assertFailsWith<NotFoundException> { backend.fetchTabs(listOf(" ")) }
+        assertEquals(1, requests.size)
+    }
+
+    @Test
     fun aSongsTabsLeaveOutThoseWithNoContent() = runTest {
         answer = { ok("""{"tabs":[${tabJson("t1")},${tabJson("t2", content = " ")}]}""") }
 
@@ -124,11 +170,11 @@ class ProxyBackendTest {
     }
 
     @Test
-    fun aServerErrorFetchingASongsTabsIsATabFetchException() = runTest {
-        answer = { HttpStatusCode.InternalServerError to """{"error":"internal"}""" }
+    fun anErrorFetchingASongsTabsIsATabFetchException() = runTest {
+        answer = { HttpStatusCode.BadRequest to """{"error":"bad id"}""" }
 
         val error = assertFailsWith<TabsBackend.TabFetchException> { backend.fetchTabsBySongId("song1") }
-        assertEquals(500, (error.cause as TabsLiteApiException).status)
+        assertEquals(400, (error.cause as TabsLiteApiException).status)
     }
 
     @Test
@@ -237,6 +283,29 @@ class ProxyBackendTest {
 
         assertTrue(chords.isEmpty())
         assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun chordNamesTheServerCantBeAskedForAreNotFoundWithoutARequest() = runTest {
+        val notFound = mutableListOf<String>()
+        ErrorReports.reporter = object : ErrorReporter {
+            override fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>) = Unit
+
+            override fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>) {
+                tags["chord"]?.let { notFound += it }
+            }
+        }
+        answer = { ok("""{"chords":[{"chord":"Am","variations":[]}]}""") }
+        val standard = ChordTuning.standard(Instrument.Guitar)!!
+
+        val chords = backend.fetchChordVariations(listOf("Am", "", " ", " G", "C ", "A,B"), standard)
+
+        assertEquals("Am", requests.single().parameters["names"])
+        assertEquals(setOf("Am"), chords.keys)
+        assertEquals(setOf("", " ", " G", "C ", "A,B"), notFound.toSet())
+
+        backend.fetchChordVariations(listOf(" "), standard)
+        assertEquals(1, requests.size)
     }
 
     @Test
