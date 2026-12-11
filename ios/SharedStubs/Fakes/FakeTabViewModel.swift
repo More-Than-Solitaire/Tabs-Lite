@@ -44,8 +44,9 @@ public final class FakeTabViewModel: TabViewModeling {
         self.entryId = entryId
         self.transpose = transpose
         self.pdf = pdf
-        self.fontSizeScale = TabPageLayout.defaultFontSize(systemDefault: 1, smallestScreenWidth: smallestScreenWidth)
-        self.fontSize = store.settings.fontSizeSp * fontSizeScale
+        let scale = TabPageLayout.defaultFontSize(systemDefault: 1, smallestScreenWidth: smallestScreenWidth)
+        self.fontSizeScale = scale
+        self.fontSize = store.settings.fontSizeSp * scale
         autoscroll.canFollowChords = true
         refreshContent()
     }
