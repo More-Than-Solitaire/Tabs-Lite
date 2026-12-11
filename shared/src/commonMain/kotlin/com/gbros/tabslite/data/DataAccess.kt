@@ -12,6 +12,8 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.PlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistSize
+import com.gbros.tabslite.data.playlist.TabMembership
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.playlist.Playlist
@@ -344,6 +346,31 @@ interface DataAccess {
 
     @Query("SELECT * FROM playlist WHERE sync_id = :syncId")
     suspend fun getPlaylistBySyncId(syncId: String): Playlist?
+
+    /**
+     * Favorites and each user playlist (never Popular), with how many tabs each has, for usage metrics
+     */
+    @Query(
+        "SELECT id AS playlistId, TRIM(description) != '' AS hasDescription, " +
+            "(SELECT COUNT(*) FROM playlist_entry WHERE playlist_entry.playlist_id = playlist.id) AS tabCount " +
+            "FROM playlist WHERE id != $TOP_TABS_PLAYLIST_ID"
+    )
+    suspend fun getPlaylistSizes(): List<PlaylistSize>
+
+    /**
+     * Whether the tab with [tabId] is in Favorites, and whether it's in any user playlist
+     */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM playlist_entry WHERE tab_id = :tabId AND playlist_id = $FAVORITES_PLAYLIST_ID) AS inFavorites, " +
+            "EXISTS(SELECT 1 FROM playlist_entry WHERE tab_id = :tabId AND playlist_id >= 0) AS inPlaylist"
+    )
+    suspend fun getTabMembership(tabId: String): TabMembership
+
+    /**
+     * How many tabs have their content saved on the device
+     */
+    @Query("SELECT COUNT(*) FROM tabs WHERE content != ''")
+    suspend fun countDownloadedTabs(): Int
 
     /**
      * Emits whenever the playlist or playlist_entry table changes (the value itself means nothing)

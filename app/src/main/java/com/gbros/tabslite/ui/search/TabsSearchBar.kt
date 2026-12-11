@@ -36,6 +36,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.common.NotificationAccessDialog
@@ -74,7 +75,12 @@ fun TabsSearchBar(
             SearchBarDefaults.InputField(
                 query = query,
                 onQueryChange = onQueryChange,
-                onSearch = {q -> if(q.isNotBlank()) {onSearch(q)}},
+                onSearch = { q ->
+                    if (q.isNotBlank()) {
+                        UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.TYPED)
+                        onSearch(q)
+                    }
+                },
                 expanded = active,
                 onExpandedChange = onActiveChange,
                 enabled = true,
@@ -106,6 +112,7 @@ fun TabsSearchBar(
                         suggestionText = nowPlayingSuggestion,
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.NOW_PLAYING)
                         onSearch(nowPlayingSuggestion)
                     }
                 }
@@ -117,6 +124,7 @@ fun TabsSearchBar(
                             suggestion = suggestedTab,
                             onClick = {
                                 val entryId = suggestedTab.entryId
+                                UsageMetrics.searchTabSuggestionOpened(suggestedTab.playlistId)
                                 when {
                                     entryId != null && entryId > 0 && (suggestedTab.playlistId ?: 0) > 0 && onNavigateToPlaylistEntryById != null -> onNavigateToPlaylistEntryById(entryId)
                                     onNavigateToTabById != null -> onNavigateToTabById(suggestedTab.tab.tabId)
@@ -130,8 +138,10 @@ fun TabsSearchBar(
                             suggestionText = searchSuggestion,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            if (searchSuggestion.isNotBlank())
+                            if (searchSuggestion.isNotBlank()) {
+                                UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.SUGGESTION)
                                 onSearch(searchSuggestion)
+                            }
                         }
                     }
                 }

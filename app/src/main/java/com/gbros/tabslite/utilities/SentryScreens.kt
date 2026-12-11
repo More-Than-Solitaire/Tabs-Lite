@@ -5,8 +5,8 @@ import io.sentry.Breadcrumb
 import io.sentry.Sentry
 
 /**
- * Tells Sentry which screen is showing: a `screen` tag on every event and a navigation breadcrumb
- * per screen change. Only the route's name is sent, never its arguments (search queries, IDs).
+ * Tells Sentry which screen is showing: a `screen` tag on every event, a navigation breadcrumb and a
+ * `screen.viewed` metric per screen change. Only the route's name is sent, never its arguments (search queries, IDs).
  */
 object SentryScreens {
     const val TAG = "screen"
@@ -36,6 +36,7 @@ object SentryScreens {
                 Sentry.configureScope { scope -> scope.setTag(TAG, screen) }
                 Sentry.addBreadcrumb(Breadcrumb.navigation(previous, screen))
             }
+            UsageMetrics.screenViewed(screen)
             previous = screen
         }.also { navController.addOnDestinationChangedListener(it) }
     }

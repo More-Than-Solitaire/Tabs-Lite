@@ -15,6 +15,8 @@ import { effectiveProfile, simplifyContent } from '../model/chordSimplify';
 import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
 import { pageTurnerAction } from '../model/pageTurner';
 import { ratingSummary } from '../model/rating';
+import { ratingChange, votesBucket } from '../model/usage';
+import { tabOpenContext } from '../usage';
 import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist } from '../model/playlists';
 import { useAccount, whenAccountReady } from '../account/account';
 import { artistUrl } from '../data/songs';
@@ -74,11 +76,23 @@ export function TabPage({ tabId, context, invite }: { tabId: string; context?: P
     if (state.kind !== 'loaded' || RESTRICTED_STATUSES.includes(state.tab.status)) setReload((n) => n + 1);
   }, [uid]);
 
+  // the first load is the tab being opened; later ones (signing in or out) aren't
+  const opening = useMemo(() => tabOpenContext(tabId, context?.playlistId ?? null), [tabId]);
+  const openReported = useRef(false);
+
   useEffect(() => {
     let cancelled = false;
     setState({ kind: 'loading' });
     const started = performance.now();
-    const loaded = (outcome: Outcome) => recordMetric('tab.load.duration_ms', performance.now() - started, 'millisecond', { outcome });
+    const loaded = (outcome: Outcome) => {
+      const duration = performance.now() - started;
+      void opening.then((opened) => {
+        recordMetric('tab.load.duration_ms', duration, 'millisecond', { outcome, ...opened });
+        if (openReported.current) return;
+        openReported.current = true;
+        countMetric('tab.opened', { outcome, ...opened });
+      });
+    };
     // an invite needs the account, so wait for it before deciding whether to ask to join
     (secret ? whenAccountReady().then(() => fetchTab(tabId)) : fetchTab(tabId))
       .then((tab) => {
@@ -525,14 +539,23 @@ function TabRating({ tab }: { tab: Tab }) {
     ratedRef.current = true;
     setMine(stars);
     setError('');
+    const rated = (outcome: Outcome) =>
+      recordMetric('tab.rating.stars', stars, undefined, {
+        outcome,
+        change: ratingChange(stars, previous),
+        previous_stars: previous ?? 0,
+        tab_votes: votesBucket(summary.votes),
+      });
     try {
       const result = await rateTab(tab.id, stars);
       setSummary({ rating: result.rating, votes: result.votes });
       setMine(result.stars);
       // so reopening the tab shows the new rating rather than the cached one
       cacheTab({ ...tab, rating: result.rating, votes: result.votes });
+      rated('success');
     } catch (e) {
       console.warn("Couldn't save the rating", e);
+      rated(failureOutcome(e));
       setMine(previous);
       setError("Couldn't save your rating. Please try again.");
     }

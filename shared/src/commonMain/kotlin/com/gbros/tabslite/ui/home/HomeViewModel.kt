@@ -270,6 +270,27 @@ class HomeViewModel(
 
     fun createPlaylist(title: String, description: String) {
         playlists.edit { createPlaylist(title, description) }
+        UsageMetrics.playlistCreated("home", hasDescription = description.isNotBlank())
+    }
+
+    /**
+     * The last home page reported, so returning to the screen or rotating it doesn't count again
+     */
+    private var viewedPage: Int? = null
+
+    /**
+     * The user settled on a page of the home screen (0 Favorites, 1 Popular, 2 Playlists)
+     */
+    fun onPageViewed(page: Int) {
+        if (page == viewedPage) return
+        viewedPage = page
+        val name = when (page) {
+            0 -> "favorites"
+            1 -> "popular"
+            2 -> "playlists"
+            else -> return
+        }
+        UsageMetrics.homePageViewed(name)
     }
 
     /**
