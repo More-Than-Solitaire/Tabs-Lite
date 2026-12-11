@@ -55,6 +55,43 @@ class PlaylistsTest {
     }
 
     @Test
+    fun droppingASongWhereItStartedKeepsThePlaylistIntact() = app.scenario {
+        val gig = playlistOf("Gig", "Creep", "Hallelujah", "Wonderwall")
+
+        newPlaylistScreen(gig).apply {
+            val (creep, hallelujah, wonderwall) = state.shown().songs.map { it.entry.entryId }
+            // dragged away and back again
+            drop(hallelujah, creep, after = true)
+            drop(hallelujah, wonderwall, after = false)
+            drag(fromIndex = 1, toIndex = 1)
+        }
+        settle()
+        assertEquals(listOf("Creep", "Hallelujah", "Wonderwall"), songsIn(gig))
+
+        // songs added afterwards still go at the end
+        val yesterday = backend.addTab(songName = "Yesterday", artistName = "The Beatles")
+        newTabScreen(yesterday.tabId).addToPlaylist(newHome().state.shown().playlists.single())
+        settle()
+        assertEquals(listOf("Creep", "Hallelujah", "Wonderwall", "Yesterday"), songsIn(gig))
+    }
+
+    @Test
+    fun songsDroppedOneAfterAnotherEndUpWhereTheyWereDropped() = app.scenario {
+        val gig = playlistOf("Gig", "Creep", "Hallelujah", "Wonderwall", "Yesterday")
+
+        newPlaylistScreen(gig).apply {
+            val (creep, hallelujah, wonderwall, yesterday) = state.shown().songs.map { it.entry.entryId }
+            // the second and third drops come before the screen shows the first
+            drop(creep, wonderwall)
+            drop(yesterday, hallelujah, after = false)
+            drop(hallelujah, creep)
+        }
+        settle()
+
+        assertEquals(listOf("Yesterday", "Wonderwall", "Creep", "Hallelujah"), songsIn(gig))
+    }
+
+    @Test
     fun removingASongKeepsTheRestInOrder() = app.scenario {
         val gig = playlistOf("Gig", "Creep", "Hallelujah", "Wonderwall")
 

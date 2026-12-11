@@ -424,18 +424,13 @@ class PlaylistRepository(
 
     suspend fun addToFavorites(tabId: String, transpose: Int) = addToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, tabId, transpose)
 
-    suspend fun removeFromFavorites(tabId: String) = dataAccess.deleteTabFromPlaylist(tabId, Playlist.FAVORITES_PLAYLIST_ID)
+    suspend fun removeFromFavorites(tabId: String) = dataAccess.removeTabFromPlaylist(tabId, Playlist.FAVORITES_PLAYLIST_ID)
 
     /**
-     * Move [entry] to just after [target] if [after], otherwise to just before it
+     * Move the entry with [entryId] to just after the entry with [targetEntryId] if [after],
+     * otherwise to just before it. Does nothing if it's already there.
      */
-    suspend fun moveEntry(entry: PlaylistEntry, target: PlaylistEntry, after: Boolean) {
-        if (after) {
-            dataAccess.moveEntry(entry.prevEntryId, entry.nextEntryId, entry.entryId, destPrv = target.entryId, destNxt = target.nextEntryId)
-        } else {
-            dataAccess.moveEntry(entry.prevEntryId, entry.nextEntryId, entry.entryId, destPrv = target.prevEntryId, destNxt = target.entryId)
-        }
-    }
+    suspend fun moveEntry(entryId: Int, targetEntryId: Int, after: Boolean) = dataAccess.moveEntry(entryId, targetEntryId, after)
 
     suspend fun removeEntry(entry: PlaylistEntry) = dataAccess.removeEntryFromPlaylist(entry)
 
