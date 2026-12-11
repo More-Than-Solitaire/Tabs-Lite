@@ -25,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -497,6 +498,22 @@ fun TabScreen(
     // the header is the first item, then the pinned chords if they're shown
     val stickyHeaderItemIndex = if (chordsPinned) 1 else null
     val firstBlockItemIndex = if (chordsPinned) 2 else 1
+    // how close the pinned chords are to sticking under the status bar: 0 while they're further
+    // down the list than the status bar's height, 1 once they're stuck
+    val statusBarHeightPx = WindowInsets.safeDrawing.getTop(LocalDensity.current)
+    val pinnedChordsStuckFraction by remember(stickyHeaderItemIndex, statusBarHeightPx) {
+        derivedStateOf {
+            val index = stickyHeaderItemIndex ?: return@derivedStateOf 0f
+            if (scrollState.firstVisibleItemIndex > index) return@derivedStateOf 1f
+            val offset = scrollState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset
+                ?: return@derivedStateOf 0f
+            if (statusBarHeightPx <= 0) {
+                if (offset <= 0) 1f else 0f
+            } else {
+                ((statusBarHeightPx - offset).toFloat() / statusBarHeightPx).coerceIn(0f, 1f)
+            }
+        }
+    }
 
     KeepScreenOn()
     HideSystemBars(hidden = state.autoscroll.systemBarsHidden)
@@ -685,6 +702,7 @@ fun TabScreen(
                     chords = state.chords.pinnedVariations,
                     pianoChords = state.chords.pinnedPianoChords,
                     instrument = state.chords.instrument,
+                    stuckFraction = pinnedChordsStuckFraction,
                     notation = state.chords.chordNotation,
                     onChordClick = onTextClick
                 )
@@ -926,28 +944,28 @@ private fun TabViewPreview() {
 
         [Verse]
         [tab][ch]C[/ch]                [ch]Em[/ch]
-          Hey there Delilah, What’s it like in New York City?[/tab]
+          Hey there Delilah, Whatâ€™s it like in New York City?[/tab]
         [tab]      [ch]C[/ch]                                      [ch]Em[/ch]                                  [ch]Am[/ch]   [ch]G[/ch]
-        I’m a thousand miles away, But girl tonight you look so pretty, Yes you do, [/tab]
+        Iâ€™m a thousand miles away, But girl tonight you look so pretty, Yes you do, [/tab]
 
         [tab]F                   [ch]G[/ch]                  [ch]Am[/ch]
-          Time Square can’t shine as bright as you, [/tab]
+          Time Square canâ€™t shine as bright as you, [/tab]
         [tab]             [ch]G[/ch]
-        I swear it’s true. [/tab]
+        I swear itâ€™s true. [/tab]
         [tab][ch]C[/ch]
           Hey there Delilah, [/tab]
         [tab]          [ch]Em[/ch]
-        Don’t you worry about the distance, [/tab]
+        Donâ€™t you worry about the distance, [/tab]
         [tab]          [ch]C[/ch]
-        I’m right there if you get lonely, [/tab]
+        Iâ€™m right there if you get lonely, [/tab]
         [tab]          [ch]Em[/ch]
         [ch]G[/ch]ive this song another listen, [/tab]
         [tab]           [ch]Am[/ch]     [ch]G[/ch]
         Close your eyes, [/tab]
         [tab]F              [ch]G[/ch]                [ch]Am[/ch]
-          Listen to my voice it’s my disguise, [/tab]
+          Listen to my voice itâ€™s my disguise, [/tab]
         [tab]            [ch]G[/ch]
-        I’m by your side.[/tab]    """.trimIndent()
+        Iâ€™m by your side.[/tab]    """.trimIndent()
 
     val tabForTest = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow", content = hallelujahTabForTest)
 
