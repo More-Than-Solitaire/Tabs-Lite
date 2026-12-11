@@ -477,12 +477,12 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     public var autoscrollHideSystemBars = false
     public var pageTurnerMode: PageTurnerMode = .autoscroll
     public var isPlus = false
-    /// Whether Pro features are shown at all; without Pro in this edition, the page turner is hidden
+    /// Whether Pro features are shown at all; without Pro in this edition, the Pro settings are hidden
     public var proAvailable = true
     public var chordNotation: ChordNotation = .english
     public init() {}
 
-    /// Whether the page turner setting (Pro) is shown, locked or not
+    /// Whether the Pro settings (autoscroll button opacity, hiding the system bars, page turner) are shown, locked or not
     public var showProSettings: Bool { proAvailable }
 }
 

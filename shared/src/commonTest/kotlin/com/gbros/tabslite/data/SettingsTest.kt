@@ -142,6 +142,15 @@ class SettingsTest {
     }
 
     @Test
+    fun theAutoscrollButtonOpacityAndHidingTheSystemBarsOnlyApplyWithPro() {
+        val chosen = Settings(autoscrollButtonOpacity = 0.2f, autoscrollHideSystemBars = true)
+        assertEquals(0.2f, chosen.autoscrollButtonOpacity(isPlus = true))
+        assertEquals(true, chosen.autoscrollHideSystemBars(isPlus = true))
+        assertEquals(0.5f, chosen.autoscrollButtonOpacity(isPlus = false))
+        assertEquals(false, chosen.autoscrollHideSystemBars(isPlus = false))
+    }
+
+    @Test
     fun chordsAreShownAsWrittenByDefault() {
         val settings = Settings.fromPreferences(emptyMap())
         assertEquals(ChordProfile.ORIGINAL_LEVEL, settings.chordSimplifyLevel)
