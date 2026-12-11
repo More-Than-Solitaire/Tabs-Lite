@@ -2,7 +2,7 @@ import { render } from 'preact';
 import './style.css';
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
-import { initAccount, subscribeAccount, useAccount } from './account/account';
+import { getAccount, initAccount, subscribeAccount, useAccount } from './account/account';
 import { startSharing } from './account/sharing';
 import { startSync } from './account/sync';
 import { startOfflineSync } from './data/offlineSync';
@@ -206,7 +206,8 @@ function Footer() {
 
 /**
  * Ctrl/⌘ F focuses the page's search field (the browser's find in page still works on pages without one), and /
- * does too, going to the home page's search field from a page without one. Never while typing or in a dialog.
+ * does too, going to the home page's search field (Pro accounts' home page has one) from a page without one. Never
+ * while typing or in a dialog.
  */
 function startSearchShortcut() {
   const apple = isApplePlatform(navigator.platform);
@@ -221,7 +222,7 @@ function startSearchShortcut() {
       event.preventDefault();
       field.focus();
       field.select();
-    } else if (shortcut === 'slash') {
+    } else if (shortcut === 'slash' && getAccount().isPlus) {
       event.preventDefault();
       navigate('/'); // its search field takes focus as it opens
     }
