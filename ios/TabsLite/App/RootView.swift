@@ -35,6 +35,9 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(home.state.appTheme.colorScheme)
+        .onChange(of: isWide, initial: true) { _, isWide in
+            router.setSplit(isWide)
+        }
     }
 
     /// Each tab's root screen, in its own navigation stack
@@ -69,11 +72,44 @@ struct RootView: View {
         }
     }
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    /// Wide enough for a tab beside the list: an iPad (not a large iPhone in landscape, which is too short)
+    private var isWide: Bool { horizontalSizeClass == .regular && verticalSizeClass == .regular }
+
+    @ViewBuilder
     private func stack<Content: View>(_ tab: AppTab, @ViewBuilder root: () -> Content) -> some View {
-        NavigationStack(path: router.path(tab)) {
+        let list = NavigationStack(path: router.path(tab)) {
             root().navigationDestination(for: Route.self) { route in
                 RouteDestination(route: route, factory: factory)
             }
+        }
+        if Router.splitTabs.contains(tab) && isWide {
+            // a wide window (iPad): the tab picked from the list shows beside it, and the sidebar button hides the
+            // list for playing (TabListDetail on Android)
+            NavigationSplitView(columnVisibility: Binding(
+                get: { router.listHidden ? .detailOnly : .all },
+                set: { router.listHidden = $0 == .detailOnly }
+            )) {
+                list.navigationSplitViewColumnWidth(min: 320, ideal: 360, max: 420)
+            } detail: {
+                NavigationStack {
+                    if let route = router.detail(tab) {
+                        // a new identity for each tab, so it gets its own ViewModel
+                        RouteDestination(route: route, factory: factory).id(route)
+                    } else {
+                        Text(L.s("list_detail_no_tab_picked"))
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(32)
+                    }
+                }
+            }
+            .navigationSplitViewStyle(.balanced)
+        } else {
+            list
         }
     }
 }

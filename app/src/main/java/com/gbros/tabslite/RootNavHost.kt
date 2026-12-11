@@ -6,6 +6,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
@@ -36,6 +37,7 @@ import com.gbros.tabslite.ui.tab.navigateToPlaylistEntry
 import com.gbros.tabslite.ui.tab.navigateToTab
 import com.gbros.tabslite.ui.tab.swapToTab
 import com.gbros.tabslite.ui.tab.tabScreen
+import com.gbros.tabslite.ui.tab.tabPane
 import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
 import com.gbros.tabslite.utilities.SearchShortcut
@@ -102,6 +104,17 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         }
     }
 
+    // on a wide window, the lists of songs show the tab picked beside them
+    val tabPane = remember(navController, accounts) {
+        tabPane(
+            onNavigateToArtistIdSongList = navController::navigateToArtistIdSongList,
+            onNavigateToNewVersion = navigateToNewVersion,
+            onNavigateToSuggestFix = navigateToSuggestFix,
+            onNavigateToEditOwnTab = navigateToEditOwnTab,
+            onNavigateToAccount = navigateToAccount,
+        )
+    }
+
     // Ctrl+F on a screen without a search bar (whose own handler comes first) goes home and opens
     // the search bar there
     OnKeyboardShortcut { event ->
@@ -121,7 +134,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToCreateTab = { importUri -> navigateToCreateTab(importUri, null) },
             onNavigateToAccount = navigateToAccount,
             onNavigateToTuner = navController::navigateToTuner,
-            onNavigateToAdvancedSettings = navController::navigateToAdvancedSettings
+            onNavigateToAdvancedSettings = navController::navigateToAdvancedSettings,
+            tabPane = tabPane,
         )
 
         if (accounts) {
@@ -143,7 +157,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
                 navController.navigateToPlaylistDetail(playlistId)
             },
             onNavigateToAccount = navigateToAccount,
-            onNavigateBack = navController::popBackStack
+            onNavigateBack = navController::popBackStack,
+            tabPane = tabPane,
         )
 
         tunerScreen(
@@ -171,7 +186,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         playlistDetailScreen(
             onNavigateToTabByPlaylistEntryId = { navController.navigateToPlaylistEntry(it, TabSource.PLAYLIST) },
             onNavigateToPlus = navigateToAccount,
-            onNavigateBack = navController::popBackStack
+            onNavigateBack = navController::popBackStack,
+            tabPane = tabPane,
         )
 
         searchByTitleScreen(
@@ -180,7 +196,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
             onNavigateToPlaylistEntryByEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
             onNavigateBack = navController::popUpToHome,
-            onNavigateToCreateTab = { songQuery -> navigateToCreateTab(null, songQuery) }
+            onNavigateToCreateTab = { songQuery -> navigateToCreateTab(null, songQuery) },
+            tabPane = tabPane,
         )
 
         listSongsByArtistIdScreen(
@@ -188,14 +205,16 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
             onNavigateToPlaylistEntryByEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
-            onNavigateBack = navController::popUpToHome
+            onNavigateBack = navController::popUpToHome,
+            tabPane = tabPane,
         )
 
         songVersionScreen(
             onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
             onNavigateToTabByPlaylistEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
             onNavigateToSearch = navController::navigateToSearch,
-            onNavigateBack = navController::popBackStack
+            onNavigateBack = navController::popBackStack,
+            tabPane = tabPane,
         )
 
         // creating, importing and editing tabs (submitting them needs an account)
