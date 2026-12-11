@@ -47,8 +47,12 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # Caches Gradle state (written only from master; PRs read it) and validates the wrapper jar.
+      # Caches Gradle state and validates the wrapper jar. Only the build job writes the cache, from master; the
+      # others (and PRs) restore its entry and download what else they need. With each job writing its own
+      # 0.5-1 GB on every master push, the repository's 10 GB of cache overflowed and evicted the iOS job's.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ matrix.name != 'build' || github.ref != 'refs/heads/master' }}
 
       - name: Run ${{ matrix.tasks }}
         run: ./gradlew ${{ matrix.tasks }} --console=plain
