@@ -197,16 +197,18 @@ class CreateDraftTest {
     }
 
     @Test
-    fun tappingSubmitTwiceSubmitsOnce() = app.scenario {
+    fun aSubmittedTabIsNotSubmittedAgain() = app.scenario {
         signIn("alice")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val screen = newCreateTab(wonderwall.songId)
         screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
         screen.difficultyUpdated(TabDifficulty.novice)
         screen.tuningUpdated(TabTuning.Standard)
-        screen.state.shown()
 
+        // while it's submitting, and once it's done
         screen.submitTab()
+        screen.submitTab()
+        assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
         screen.submitTab()
 
         assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
