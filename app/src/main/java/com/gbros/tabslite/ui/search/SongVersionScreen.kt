@@ -44,6 +44,10 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.ui.common.TabListDetail
+import com.gbros.tabslite.ui.common.TabPane
+import com.gbros.tabslite.ui.common.TabTarget
+import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.ui.common.CenteredListWidth
 import com.gbros.tabslite.ui.common.RatingIcon
 import com.gbros.tabslite.ui.common.label
@@ -65,7 +69,9 @@ fun NavGraphBuilder.songVersionScreen(
     onNavigateToTabByTabId: (String) -> Unit,
     onNavigateToTabByPlaylistEntryId: (Int) -> Unit,
     onNavigateToSearch: (String) -> Unit,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    /** Shows a tab beside the versions on a wide window */
+    tabPane: TabPane? = null,
 ) {
     composable<SongVersionRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<SongVersionRoute>()
@@ -78,19 +84,21 @@ fun NavGraphBuilder.songVersionScreen(
 
         // what the search field shows is kept here, so typing never waits on the ViewModel
         var searchBarQuery by remember { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
-        SongVersionScreen(
-            state = state,
-            searchBarQuery = searchBarQuery,
-            searchBarSuggestions = searchBarSuggestions,
-            onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
-            onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
-            onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
-            onTypeSelected = viewModel::onTypeSelected,
-            onNavigateToTabByTabId = onNavigateToTabByTabId,
-            onNavigateBack = onNavigateBack,
-            onNavigateToSearch = onNavigateToSearch,
-            onNavigateToTabByPlaylistEntryId = onNavigateToTabByPlaylistEntryId
-        )
+        TabListDetail(tabPane) { openTab ->
+            SongVersionScreen(
+                state = state,
+                searchBarQuery = searchBarQuery,
+                searchBarSuggestions = searchBarSuggestions,
+                onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
+                onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
+                onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
+                onTypeSelected = viewModel::onTypeSelected,
+                onNavigateToTabByTabId = { id -> openTab(TabTarget.Tab(id, TabSource.SEARCH)) { onNavigateToTabByTabId(id) } },
+                onNavigateBack = onNavigateBack,
+                onNavigateToSearch = onNavigateToSearch,
+                onNavigateToTabByPlaylistEntryId = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.SEARCH)) { onNavigateToTabByPlaylistEntryId(id) } },
+            )
+        }
     }
 }
 

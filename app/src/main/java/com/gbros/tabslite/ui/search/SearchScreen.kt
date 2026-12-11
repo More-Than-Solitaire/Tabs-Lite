@@ -55,6 +55,10 @@ import com.gbros.tabslite.data.tab.SongSearchResult
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.playlist.TabSuggestion
+import com.gbros.tabslite.ui.common.TabListDetail
+import com.gbros.tabslite.ui.common.TabPane
+import com.gbros.tabslite.ui.common.TabTarget
+import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -100,6 +104,8 @@ fun NavGraphBuilder.searchByTitleScreen(
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToCreateTab: (songQuery: String) -> Unit,
+    /** Shows a tab beside the results on a wide window */
+    tabPane: TabPane? = null,
 ) {
     composable<SearchRoute> { navBackStackEntry ->
         SearchDestination(
@@ -110,6 +116,7 @@ fun NavGraphBuilder.searchByTitleScreen(
             onNavigateToTabByTabId = onNavigateToTabByTabId,
             onNavigateToPlaylistEntryByEntryId = onNavigateToPlaylistEntryByEntryId,
             onNavigateToCreateTab = onNavigateToCreateTab,
+            tabPane = tabPane,
         )
     }
 }
@@ -122,7 +129,9 @@ fun NavGraphBuilder.listSongsByArtistIdScreen(
     onNavigateToSearch: (String) -> Unit,
     onNavigateToTabByTabId: (tabId: String) -> Unit,
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    /** Shows a tab beside the results on a wide window */
+    tabPane: TabPane? = null,
 ) {
     composable<ArtistSongsRoute> { navBackStackEntry ->
         SearchDestination(
@@ -132,6 +141,7 @@ fun NavGraphBuilder.listSongsByArtistIdScreen(
             onNavigateBack = onNavigateBack,
             onNavigateToTabByTabId = onNavigateToTabByTabId,
             onNavigateToPlaylistEntryByEntryId = onNavigateToPlaylistEntryByEntryId,
+            tabPane = tabPane,
         )
     }
 }
@@ -151,6 +161,7 @@ private fun SearchDestination(
     onNavigateToTabByTabId: ((tabId: String) -> Unit)? = null,
     onNavigateToPlaylistEntryByEntryId: ((playlistEntryId: Int) -> Unit)? = null,
     onNavigateToCreateTab: ((String) -> Unit)? = null,
+    tabPane: TabPane? = null,
 ) {
     val app = LocalContext.current.appContainer
     val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying, app.edition) }
@@ -159,22 +170,28 @@ private fun SearchDestination(
 
     // what the search field shows is kept here, so typing never waits on the ViewModel
     var searchBarQuery by remember { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
-    SearchScreen(
-        state = state,
-        searchBarQuery = searchBarQuery,
-        searchBarSuggestions = searchBarSuggestions,
-        onMoreSearchResultsNeeded = viewModel::onMoreSearchResultsNeeded,
-        onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
-        onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
-        onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
-        onNavigateToSongVersionsBySongId = onNavigateToSongId,
-        onNavigateBack = onNavigateBack,
-        onNavigateToSearch = onNavigateToSearch,
-        onNavigateToTabByTabId = onNavigateToTabByTabId,
-        onNavigateToPlaylistEntryByEntryId = onNavigateToPlaylistEntryByEntryId,
-        onNavigateToCreateTab = onNavigateToCreateTab,
-        onTypeToggled = viewModel::onTypeToggled,
-    )
+    TabListDetail(tabPane) { openTab ->
+        SearchScreen(
+            state = state,
+            searchBarQuery = searchBarQuery,
+            searchBarSuggestions = searchBarSuggestions,
+            onMoreSearchResultsNeeded = viewModel::onMoreSearchResultsNeeded,
+            onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
+            onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
+            onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
+            onNavigateToSongVersionsBySongId = onNavigateToSongId,
+            onNavigateBack = onNavigateBack,
+            onNavigateToSearch = onNavigateToSearch,
+            onNavigateToTabByTabId = onNavigateToTabByTabId?.let { navigate ->
+                { id -> openTab(TabTarget.Tab(id, TabSource.SEARCH)) { navigate(id) } }
+            },
+            onNavigateToPlaylistEntryByEntryId = onNavigateToPlaylistEntryByEntryId?.let { navigate ->
+                { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.SEARCH)) { navigate(id) } }
+            },
+            onNavigateToCreateTab = onNavigateToCreateTab,
+            onTypeToggled = viewModel::onTypeToggled,
+        )
+    }
 }
 
 @Composable
@@ -192,6 +209,7 @@ fun SearchScreen(
     onNavigateToTabByTabId: ((tabId: String) -> Unit)? = null,
     onNavigateToPlaylistEntryByEntryId: ((playlistEntryId: Int) -> Unit)? = null,
     onNavigateToCreateTab: ((String) -> Unit)? = null,
+    tabPane: TabPane? = null,
     onTypeToggled: (TabType) -> Unit = {},
 ) {
     val lazyColumnState = rememberLazyListState()
