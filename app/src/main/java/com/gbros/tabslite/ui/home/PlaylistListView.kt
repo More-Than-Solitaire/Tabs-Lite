@@ -2,6 +2,7 @@ package com.gbros.tabslite.ui.home
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -41,6 +42,7 @@ fun PlaylistListView(
             modifier = Modifier
                 .padding(16.dp)
                 .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
         ) {
             Icon(imageVector = Icons.Default.Add, contentDescription = "Create Playlist")
         }

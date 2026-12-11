@@ -195,5 +195,10 @@ data class Preference(
          */
         const val NOW_PLAYING_BANNER_DISMISSED: String = "NOW_PLAYING_BANNER_DISMISSED"
 
+        /**
+         * Whether the user asked not to be told again which files Import tab reads before it opens the file picker
+         */
+        const val IMPORT_TAB_FORMATS_DISMISSED: String = "IMPORT_TAB_FORMATS_DISMISSED"
+
     }
 }

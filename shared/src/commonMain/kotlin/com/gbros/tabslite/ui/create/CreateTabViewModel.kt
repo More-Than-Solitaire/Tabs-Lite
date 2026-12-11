@@ -29,6 +29,19 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.data.tab.TabContent
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import com.gbros.tabslite.data.servertypes.SongRequestType
+import com.gbros.tabslite.data.tab.SongGenre
+import com.gbros.tabslite.data.tab.SongSearchResult
+import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.utilities.NotFoundException
+import com.gbros.tabslite.utilities.TabsBackend
+import com.gbros.tabslite.utilities.UsageMetrics
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -74,6 +87,9 @@ enum class SubmitProblem {
 
     /** Suggesting a fix or editing the user's own tab, but nothing differs from the tab */
     NothingChanged,
+
+    /** A new tab, and no song has been picked for it yet */
+    NoSong,
 }
 
 /**
@@ -83,8 +99,28 @@ enum class SubmitProblem {
  */
 data class CreateTabUiState(
     val mode: CreateTabMode = CreateTabMode.NewTab,
+    /**
+     * The song the tab is for, or empty while none has been picked (or its details haven't loaded)
+     */
     val songName: String = "",
     val artistName: String = "",
+
+    /**
+     * The picked song is new: it's added (with its artist, if that's new too) when the tab is submitted
+     */
+    val songIsNew: Boolean = false,
+
+    /**
+     * The song can be picked or changed, with the song picker: a new tab, rather than a version of a song's tab or
+     * a change to one
+     */
+    val canChangeSong: Boolean = false,
+
+    /**
+     * What the song picker shows
+     */
+    val songPicker: SongPickerState = SongPickerState(),
+
     val difficulty: TabDifficulty = TabDifficulty.NotSet,
     /**
      * The tuning the tab is written for, or null until one is chosen
@@ -209,22 +245,43 @@ interface CreateTabActions : IDocumentEditorActions {
      */
     fun insertChord(chord: String)
     fun editorModeUpdated(mode: EditorMode)
+
+    /**
+     * What's typed in the song picker's search field changed; songs are searched for once the typing pauses
+     */
+    fun songQueryUpdated(query: String)
+
+    /**
+     * Write the tab for [song], one the song picker found
+     */
+    fun songPicked(song: SongChoice)
+
+    /**
+     * The song picker's new song fields changed. The artist is looked up once the typing pauses.
+     */
+    fun newSongUpdated(songName: String, artistName: String, genre: SongGenre)
+
+    /**
+     * Write the tab for the new song described in the song picker. Nothing is added until the tab is submitted.
+     */
+    fun newSongPicked()
+
     fun submitTab()
 }
 
 /**
- * Writing a new version of a song, optionally starting from the content of [startingContentTabId],
- * suggesting a fix to the tab with [editTabId], or (if [editOwn]) changing that tab in place, when
- * it's the user's own private or pending tab
+ * Writing a new tab, for the song with [selectedSongId] or (if that's null) one the user picks with the song
+ * picker, optionally starting from the content of [startingContentTabId]; suggesting a fix to the tab with
+ * [editTabId]; or (if [editOwn]) changing that tab in place, when it's the user's own private or pending tab
  */
 class CreateTabViewModel(
-    private val selectedSongId: String,
+    selectedSongId: String?,
     private val startingContentTabId: String?,
     private val editTabId: String?,
     private val tabs: TabRepository,
     private val playlists: PlaylistRepository,
     settings: SettingsRepository,
-    account: AccountRepository,
+    private val account: AccountRepository,
     /** The time in milliseconds, for telling a two-digit fret from two notes */
     private val clock: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } },
     /**
@@ -236,6 +293,10 @@ class CreateTabViewModel(
      * Change the tab with [editTabId] in place rather than suggesting a fix to it
      */
     editOwn: Boolean = false,
+    /**
+     * What the song picker searches for to start with (the search the user came from), if no song is picked
+     */
+    initialSongQuery: String? = null,
 ) : ViewModel(), CreateTabActions {
 
     private val mode = when {
@@ -268,8 +329,22 @@ class CreateTabViewModel(
     }
 
     private data class Form(
+        /**
+         * The song the tab is for, or null while none is picked, or the picked song is new and not added yet
+         */
+        val songId: String? = null,
         val songName: String = "",
         val artistName: String = "",
+
+        /**
+         * The genre of the picked song if it's new, to add it with when the tab is submitted; null otherwise
+         */
+        val newSongGenre: SongGenre? = null,
+
+        /**
+         * The ID of the new song's artist, once known: found by the song picker, or added on submitting
+         */
+        val newSongArtistId: String? = null,
         val difficulty: TabDifficulty = TabDifficulty.NotSet,
         val tuning: TabTuning? = null,
         val tuningRequest: TuningRequest? = null,
@@ -282,7 +357,19 @@ class CreateTabViewModel(
         val keepPrivate: Boolean = true,
     )
 
-    private val form = MutableStateFlow(Form())
+    private val form = MutableStateFlow(Form(songId = selectedSongId))
+
+    private val picker = MutableStateFlow(SongPickerState())
+
+    /** The ID of the artist [SongPickerState.newSongArtist] names, once found */
+    private var pickerArtistId: String? = null
+
+    private var songSearchJob: Job? = null
+    private var artistLookupJob: Job? = null
+    private var songSearchCounted = false
+
+    /** The song an imported file names, to pick once the search for it finds it */
+    private var pickWhenFound: TabFile.Song? = null
 
     /** The content markup and the selection in it; [CreateTabUiState.content] */
     private data class Markup(val text: String = "", val selection: TextSelection = TextSelection(0), val revision: Int = 0)
@@ -356,13 +443,14 @@ class CreateTabViewModel(
     val state: StateFlow<CreateTabUiState> = combine(
         combine(form, markup, details, ::Triple),
         preview,
-        editorState,
+        combine(editorState, picker, ::Pair),
         settings.observe { it.fontStyle },
         account.signedInUid,
-    ) { (form, markup, details), preview, editorState, fontStyle, uid ->
+    ) { (form, markup, details), preview, (editorState, picker), fontStyle, uid ->
         val changed = form.original == null || form.original != Original(markup.text, details.versionDescription, form.difficulty, form.tuning, form.capo)
         val problems = buildList {
-            if (form.songName.isEmpty() || form.artistName.isEmpty()) add(SubmitProblem.SongNotLoaded)
+            if (form.songId == null && form.newSongGenre == null) add(SubmitProblem.NoSong)
+            else if (form.songName.isEmpty() || form.artistName.isEmpty()) add(SubmitProblem.SongNotLoaded)
             if (markup.text.isBlank()) add(SubmitProblem.NoContent)
             if (form.difficulty == TabDifficulty.NotSet) add(SubmitProblem.NoDifficulty)
             if (form.tuning == null) add(SubmitProblem.NoTuning)
@@ -375,6 +463,9 @@ class CreateTabViewModel(
             mode = mode,
             songName = form.songName,
             artistName = form.artistName,
+            songIsNew = form.newSongGenre != null,
+            canChangeSong = mode == CreateTabMode.NewTab,
+            songPicker = picker,
             difficulty = form.difficulty,
             tuning = form.tuning,
             capo = form.capo,
@@ -453,6 +544,149 @@ class CreateTabViewModel(
     override fun editorModeUpdated(mode: EditorMode) {
         if (mode == EditorMode.Visual && form.value.editorMode != EditorMode.Visual) startEditing(content)
         form.update { it.copy(editorMode = mode) }
+    }
+
+    override fun songQueryUpdated(query: String) {
+        if (query == picker.value.query) return
+        pickWhenFound = null
+        picker.update { it.copy(query = query) }
+        searchSongs(query, wait = true)
+    }
+
+    /**
+     * Search for songs named [query], after a pause if [wait] (so typing doesn't search for every letter)
+     */
+    private fun searchSongs(query: String, wait: Boolean) {
+        songSearchJob?.cancel()
+        val trimmed = query.trim()
+        if (trimmed.length < MIN_SONG_QUERY_LENGTH) {
+            picker.update { it.copy(results = emptyList(), searchState = LoadingState.NotStarted) }
+            return
+        }
+        picker.update { it.copy(searchState = LoadingState.Loading) }
+        songSearchJob = viewModelScope.launch {
+            if (wait) delay(SONG_SEARCH_DELAY)
+            if (!songSearchCounted) {
+                songSearchCounted = true
+                UsageMetrics.searchScreenOpened("song_selection")
+            }
+            val (results, searchState) = try {
+                val found = withTimeoutOrNull(SONG_SEARCH_TIMEOUT) { findSongs(trimmed) }
+                if (found == null) emptyList<SongChoice>() to LoadingState.Error(Message.SearchTimeout) else found to LoadingState.Success
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: TabsBackend.NoInternetException) {
+                emptyList<SongChoice>() to LoadingState.Error(Message.SearchNoInternet)
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Unexpected error searching for the song of a new tab", ex, "create_tab.song_search")
+                emptyList<SongChoice>() to LoadingState.Error(Message.SearchUnexpectedError)
+            }
+            picker.update { it.copy(results = results, searchState = searchState) }
+            pickWhenFound?.let { song ->
+                pickWhenFound = null
+                pickImportedSong(song, results)
+            }
+        }
+    }
+
+    /**
+     * The songs named [query]: the first page of search results, and songs users added that are named exactly that
+     * (which search doesn't return)
+     */
+    private suspend fun findSongs(query: String): List<SongChoice> {
+        val exactMatches = try {
+            tabs.refreshExactMatches(query, allowPending = true)
+            tabs.observeExactMatches(query, allowPending = true).first()
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            // best effort: the search results don't depend on this
+            AppLog.w(TAG, "Couldn't fetch exact song name matches", ex)
+            emptyList()
+        }
+        val found = tabs.search(query, artistId = null, types = TabType.entries.toSet()).nextPage()
+        return SongSearchResult.groupBySong(exactMatches + found).map { SongChoice(it.song.songId, it.song.songName, it.song.artistName) }
+    }
+
+    override fun songPicked(song: SongChoice) {
+        if (mode != CreateTabMode.NewTab) return
+        form.update { it.copy(songId = song.songId, songName = song.songName, artistName = song.artistName, newSongGenre = null, newSongArtistId = null) }
+    }
+
+    override fun newSongUpdated(songName: String, artistName: String, genre: SongGenre) {
+        val artistChanged = artistName.trim() != picker.value.newSongArtist.trim()
+        picker.update { it.copy(newSongName = songName, newSongArtist = artistName, newSongGenre = genre) }
+        if (artistChanged) lookUpArtist(artistName.trim(), wait = true)
+    }
+
+    /**
+     * Find out whether an artist named [artistName] exists, after a pause if [wait] (so typing doesn't look up every
+     * letter)
+     */
+    private fun lookUpArtist(artistName: String, wait: Boolean) {
+        artistLookupJob?.cancel()
+        pickerArtistId = null
+        if (artistName.isEmpty()) {
+            picker.update { it.copy(artistMatch = ArtistMatch.Unknown) }
+            return
+        }
+        picker.update { it.copy(artistMatch = ArtistMatch.Checking) }
+        artistLookupJob = viewModelScope.launch {
+            if (wait) delay(ARTIST_LOOKUP_DELAY)
+            val match = try {
+                pickerArtistId = tabs.findArtistId(artistName)
+                ArtistMatch.Existing
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: NotFoundException) {
+                ArtistMatch.New
+            } catch (ex: Exception) {
+                // it's looked up again when the tab is submitted
+                AppLog.w(TAG, "Couldn't look up the artist of a new song", ex)
+                ArtistMatch.Unknown
+            }
+            picker.update { it.copy(artistMatch = match) }
+        }
+    }
+
+    override fun newSongPicked() {
+        val new = picker.value
+        if (mode != CreateTabMode.NewTab || !new.canPickNewSong) return
+        val artistId = pickerArtistId.takeIf { new.artistMatch == ArtistMatch.Existing }
+        form.update {
+            it.copy(
+                songId = null,
+                songName = new.newSongName.trim(),
+                artistName = new.newSongArtist.trim(),
+                newSongGenre = new.newSongGenre,
+                newSongArtistId = artistId,
+            )
+        }
+    }
+
+    /**
+     * Fill in the song picker from the song an imported file names: search for it, and describe it as the new song
+     * in case it isn't found
+     */
+    private fun prefillSongPicker(song: TabFile.Song) {
+        picker.update {
+            it.copy(query = song.title, newSongName = song.title, newSongArtist = song.artist.orEmpty(), revision = it.revision + 1)
+        }
+        song.artist?.let { lookUpArtist(it.trim(), wait = false) }
+        pickWhenFound = song
+        searchSongs(song.title, wait = false)
+    }
+
+    /**
+     * Pick the one song found that's the imported file's [song], unless the user already picked one
+     */
+    private fun pickImportedSong(song: TabFile.Song, results: List<SongChoice>) {
+        val current = form.value
+        if (current.songId != null || current.newSongGenre != null) return
+        results.filter { found ->
+            found.songName.equals(song.title.trim(), ignoreCase = true) &&
+                (song.artist == null || found.artistName.equals(song.artist.trim(), ignoreCase = true))
+        }.singleOrNull()?.let(::songPicked)
     }
 
     override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {
@@ -630,6 +864,7 @@ class CreateTabViewModel(
         val current = form.value
         val problem = when {
             content.isBlank() -> "Content is empty"
+            current.songId == null && current.newSongGenre == null -> "No song picked"
             current.songName.isEmpty() -> "Song name is empty"
             current.artistName.isEmpty() -> "Artist name is empty"
             current.difficulty == TabDifficulty.NotSet -> "Difficulty is not set"
@@ -650,17 +885,31 @@ class CreateTabViewModel(
             return
         }
 
-        val newTab = TabRequestType(
-            song_id = selectedSongId,
-            content = content,
-            version_description = versionDescription,
-            difficulty = current.difficulty.name,
-            tuning = requireNotNull(current.tuning).toString(),
-            capo = current.capo,
-        )
+        // adding a new song and artist needs an account too: add nothing that can't be finished
+        if (account.signedInUid.value == null) {
+            form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.TabCreationFailed, errorDetails = "Not signed in")) }
+            return
+        }
 
         form.update { it.copy(submissionStatus = LoadingState.Loading) }
         viewModelScope.launch {
+            val songId = current.songId ?: try {
+                addNewSong(current)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Error adding the new song of a new tab", ex, "create_tab.add_song")
+                form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.ErrorCreatingSong, errorDetails = ex.message ?: "")) }
+                return@launch
+            }
+            val newTab = TabRequestType(
+                song_id = songId,
+                content = content,
+                version_description = versionDescription,
+                difficulty = current.difficulty.name,
+                tuning = requireNotNull(current.tuning).toString(),
+                capo = current.capo,
+            )
             try {
                 val completedTab = tabs.createTab(newTab, isPrivate = current.keepPrivate)
                 // search shows neither private nor pending tabs, so Favorites is where the user finds it again
@@ -673,6 +922,40 @@ class CreateTabViewModel(
                 form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.TabCreationFailed, errorDetails = ex.message ?: "")) }
             }
         }
+    }
+
+    /**
+     * Add the picked new song, and its artist if they don't exist yet, as the tab is submitted. What's added is
+     * remembered, so trying again after the tab fails doesn't add them twice.
+     *
+     * @return the new song's ID
+     */
+    private suspend fun addNewSong(current: Form): String {
+        val genre = requireNotNull(current.newSongGenre)
+        val artistId = current.newSongArtistId ?: try {
+            tabs.findArtistId(current.artistName)
+        } catch (ex: NotFoundException) {
+            tabs.createArtist(current.artistName)
+        }
+        form.update { if (it.artistName == current.artistName) it.copy(newSongArtistId = artistId) else it }
+        val songId = tabs.createSong(
+            SongRequestType(
+                song_name = current.songName,
+                artist_name = current.artistName,
+                artist_id = artistId,
+                song_genre = genre.toString(),
+                total_votes = 0,
+                versions_count = 0,
+                status = "pending",
+            )
+        )
+        // unless the user picked another song meanwhile
+        form.update {
+            if (it.songId == null && it.songName == current.songName && it.artistName == current.artistName && it.newSongGenre == genre) {
+                it.copy(songId = songId, newSongGenre = null)
+            } else it
+        }
+        return songId
     }
 
     private fun submitFix(tabId: String, current: Form) {
@@ -762,7 +1045,9 @@ class CreateTabViewModel(
      */
     private suspend fun prefillImport(readFile: suspend () -> String) {
         try {
-            val imported = TabFile.read(readFile())
+            val text = readFile()
+            if (form.value.songId == null) TabFile.songOf(text)?.let(::prefillSongPicker)
+            val imported = TabFile.read(text)
             setContent(imported.content)
             startEditing(imported.content)
             form.update { current -> current.copy(capo = imported.capo?.takeIf { it in CAPO_RANGE } ?: current.capo) }
@@ -804,8 +1089,13 @@ class CreateTabViewModel(
             if (importFile != null) prefillImport(importFile)
         }
 
-        // fetch the song's name and artist to show
-        viewModelScope.launch {
+        if (selectedSongId == null) {
+            initialSongQuery?.takeIf { it.isNotBlank() }?.let { query ->
+                picker.update { it.copy(query = query, newSongName = query, revision = it.revision + 1) }
+                searchSongs(query, wait = false)
+            }
+        } else viewModelScope.launch {
+            // fetch the song's name and artist to show
             val songDetails = try {
                 tabs.fetchSongDetails(selectedSongId)
             } catch (ex: CancellationException) {
@@ -830,5 +1120,15 @@ class CreateTabViewModel(
 
         /** How soon a second digit has to follow the first to make a two-digit fret */
         private const val TWO_DIGIT_WINDOW_MS = 1000L
+
+        /** Song names shorter than this aren't searched for */
+        private const val MIN_SONG_QUERY_LENGTH = 2
+
+        /** How long typing pauses before the song picker searches */
+        private val SONG_SEARCH_DELAY = 400.milliseconds
+        private val SONG_SEARCH_TIMEOUT = 15.seconds
+
+        /** How long typing pauses before the new song's artist is looked up */
+        private val ARTIST_LOOKUP_DELAY = 600.milliseconds
     }
 }

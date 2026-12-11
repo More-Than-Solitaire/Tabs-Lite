@@ -69,13 +69,28 @@ import java.io.IOException
 import kotlinx.serialization.Serializable
 
 /**
- * Writing a new version of the song with [songId], starting from the content of [tabId] if given, or
- * suggesting a fix to the tab with [editTabId] (or changing it in place, if [editOwn]: the user's own private or
- * pending tab). If [importUri] is given, the content (and capo) is
- * read from that file (ChordPro or Ultimate Guitar) instead.
+ * Writing a new tab for the song with [songId] (or, if that's null, one picked in the editor, starting with a search
+ * for [songQuery]), starting from the content of [tabId] if given, or suggesting a fix to the tab with [editTabId]
+ * (or changing it in place, if [editOwn]: the user's own private or pending tab). If [importUri] is given, the
+ * content (and capo) is read from that file (ChordPro or Ultimate Guitar) instead.
  */
 @Serializable
-data class CreateTabContentRoute(val songId: String, val tabId: String? = null, val editTabId: String? = null, val importUri: String? = null, val editOwn: Boolean = false)
+data class CreateTabContentRoute(
+    val songId: String? = null,
+    val tabId: String? = null,
+    val editTabId: String? = null,
+    val importUri: String? = null,
+    val editOwn: Boolean = false,
+    val songQuery: String? = null,
+)
+
+/**
+ * Write a new tab, picking its song in the editor. [songQuery] is what the song picker searches for to start
+ * with; [importUri] is a tab file to fill in the editor (and the song picker, with the song it names).
+ */
+fun NavController.navigateToCreateTab(importUri: String? = null, songQuery: String? = null) {
+    navigate(CreateTabContentRoute(importUri = importUri, songQuery = songQuery))
+}
 
 fun NavController.navigateToCreateTabContent(songId: String, importUri: String? = null) {
     navigate(CreateTabContentRoute(songId, importUri = importUri))
@@ -127,7 +142,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
         // the application's, so the ViewModel doesn't keep the activity. Read permission for a picked file is the app's.
         val contentResolver = context.applicationContext.contentResolver
         val importFile: (suspend () -> String)? = route.importUri?.let { uri -> { readImportedFile(contentResolver, uri) } }
-        val viewModel = viewModel { CreateTabViewModel(route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, importFile = importFile, editOwn = route.editOwn) }
+        val viewModel = viewModel { CreateTabViewModel(route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, importFile = importFile, editOwn = route.editOwn, initialSongQuery = route.songQuery) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         CreateTabContentScreen(
@@ -288,6 +303,7 @@ fun CreateTabContentScreen(
             editorMode = state.editorMode,
             onOpen = { keyboardController?.hide(); openDetail = it },
             onEditorModeChange = actions::editorModeUpdated,
+            songName = if (state.canChangeSong) state.songName else null,
         )
         HorizontalDivider()
 
@@ -341,7 +357,9 @@ fun CreateTabContentScreen(
         }
     }
 
-    openDetail?.let { detail ->
+    if (openDetail == TabDetail.Song) {
+        SongPickerSheet(state = state, actions = actions, onDismiss = { openDetail = null })
+    } else openDetail?.let { detail ->
         TabDetailSheet(
             detail = detail,
             difficulty = state.difficulty,
