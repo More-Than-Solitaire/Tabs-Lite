@@ -1,36 +1,44 @@
 package com.gbros.tabslite.ui.tab
 
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
 class AutoscrollDelayTest {
     @Test
     fun theSliderGoesFromSlowestToFastest() {
-        assertEquals(74f, autoscrollDelayMs(0f), 0.001f)
-        assertEquals(1f, autoscrollDelayMs(1f), 0.001f)
+        assertEquals(74f, autoscrollDelayMs(0.0001f)!!, 0.05f)
+        assertEquals(1f, autoscrollDelayMs(1f)!!, 0.001f)
+    }
+
+    @Test
+    fun theBottomOfTheSliderStopsScrolling() {
+        assertNull(autoscrollDelayMs(0f))
+        assertNotNull(autoscrollDelayMs(0.01f))
     }
 
     @Test
     fun theMiddleOfTheSliderIsTheDefaultSpeed() {
-        assertEquals(15f, autoscrollDelayMs(0.5f), 0.001f)
+        assertEquals(15f, autoscrollDelayMs(0.5f)!!, 0.001f)
     }
 
     @Test
     fun movingTheSliderUpAlwaysScrollsFaster() {
-        val delays = (0..100).map { autoscrollDelayMs(it / 100f) }
+        val delays = (1..100).map { autoscrollDelayMs(it / 100f)!! }
         delays.zipWithNext().forEach { (before, after) -> assertTrue(after < before, "$after should be less than $before") }
     }
 
     @Test
     fun onlyTheTopOfTheSliderIsTheFastestSpeed() {
-        assertTrue(autoscrollDelayMs(0.99f) > 1f)
-        assertTrue(autoscrollDelayMs(0.9f) > autoscrollDelayMs(0.95f))
+        assertTrue(autoscrollDelayMs(0.99f)!! > 1f)
+        assertTrue(autoscrollDelayMs(0.9f)!! > autoscrollDelayMs(0.95f)!!)
     }
 
     @Test
     fun positionsOutsideTheSliderAreHeldToItsEnds() {
-        assertEquals(74f, autoscrollDelayMs(-0.5f), 0.001f)
-        assertEquals(1f, autoscrollDelayMs(1.5f), 0.001f)
+        assertNull(autoscrollDelayMs(-0.5f))
+        assertEquals(1f, autoscrollDelayMs(1.5f)!!, 0.001f)
     }
 }
