@@ -15,6 +15,8 @@ struct SearchResultsScreen: View {
     let purpose: SearchPurpose
     @Environment(Router.self) private var router
     @Environment(\.openURL) private var openURL
+    /// The results whose rows are on screen
+    @State private var visibleIds: Set<String> = []
 
     private var state: SearchUiState { viewModel.state }
 
@@ -39,14 +41,23 @@ struct SearchResultsScreen: View {
                     Button { open(result) } label: { ResultRow(result: result) }
                         .foregroundStyle(.primary)
                         .onAppear {
-                            if result.id == state.results.last?.id && !state.allResultsLoaded { viewModel.onMoreSearchResultsNeeded() }
+                            visibleIds.insert(result.id)
+                            loadMoreIfAtEnd()
                         }
+                        .onDisappear { visibleIds.remove(result.id) }
                 }
                 if state.loadingState == .loading && !state.results.isEmpty {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 }
             } footer: {
-                if canWriteTab && state.loadingState != .loading && !state.results.isEmpty {
+                if let error = L.error(state.loadingState), !state.results.isEmpty {
+                    // a later page failed: the results so far stay, and the next page can be tried again
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label(error, systemImage: "wifi.exclamationmark")
+                        Button(L.s("generic_action_try_again")) { viewModel.onMoreSearchResultsNeeded() }
+                    }
+                    .padding(.top, 8)
+                } else if canWriteTab && state.loadingState != .loading && !state.results.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(L.s("message_song_not_found"))
                         writeTabButton
@@ -60,6 +71,22 @@ struct SearchResultsScreen: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .tabSearch(viewModel.tabSearchBarViewModel) { router.push(.search(query: $0)) }
+        // a page can add no rows (all of another type) or the last row can already be on screen, so its onAppear
+        // doesn't run again: check again whenever the results or loading change (`SearchScreen.kt` does too)
+        .onChange(of: state.loadingState) { loadMoreIfAtEnd() }
+        .onChange(of: state.results.map(\.id)) { loadMoreIfAtEnd() }
+    }
+
+    /// Fetches the next page when the end of the results is on screen. Not after an error, which waits for
+    /// Try again.
+    private func loadMoreIfAtEnd() {
+        guard !state.allResultsLoaded else { return }
+        switch state.loadingState {
+        case .loading, .error: return
+        case .notStarted, .success: break
+        }
+        let atEnd = state.results.last.map { visibleIds.contains($0.id) } ?? true
+        if atEnd { viewModel.onMoreSearchResultsNeeded() }
     }
 
     /// Whether the results end with writing a tab for the song searched for (`SearchScreen.kt`'s `WriteTabRow`)

@@ -65,19 +65,28 @@ struct SongListScreen: View {
                 }
                 EditButton()
             }
-            if editMode.isEditing && state.selection.isSelecting {
+            if editMode.isEditing && !selectedHere.isEmpty {
                 ToolbarItemGroup(placement: .bottomBar) {
                     Button(L.s("song_selection_action_clear")) { viewModel.clearSongSelection() }
                     Spacer()
-                    Text(L.s("ios_songs_selected", state.selection.selectedEntryIds.count)).font(.footnote)
+                    Text(L.s("ios_songs_selected", selectedHere.count)).font(.footnote)
                     Spacer()
                     Button(L.s("title_add_to_playlist_dialog")) { addingToPlaylist = true }
                 }
             }
         }
         .environment(\.editMode, $editMode)
+        // Favorites and Popular share the ViewModel's selection, so a page's picks end with its edit mode, which
+        // ends when the user leaves the page
         .onChange(of: editMode.isEditing) { _, editing in
             if !editing { viewModel.clearSongSelection() }
+        }
+        .onChange(of: router.selectedTab) { _, selected in
+            if selected != tab && editMode.isEditing { editMode = .inactive }
+        }
+        .onAppear {
+            // a selection made elsewhere (the other page, left without ending its edit mode) isn't this page's
+            if !editMode.isEditing && state.selection.isSelecting { viewModel.clearSongSelection() }
         }
         .sheet(isPresented: $addingToPlaylist) {
             AddToPlaylistSheet(
@@ -97,13 +106,17 @@ struct SongListScreen: View {
         .userMessage(router.selectedTab == tab ? state.userMessage : nil, onShown: viewModel.onUserMessageShown)
     }
 
+    /// The ViewModel's picked entries that are in this list
+    private var selectedHere: Set<Int> {
+        state.selection.selectedEntryIds.intersection(songList.songs.map(\.entry.entryId))
+    }
+
     /// The list's selection, mirrored to and from the ViewModel's picked entries
     private var selection: Binding<Set<Int>> {
-        let ids = Set(songList.songs.map(\.entry.entryId))
-        return Binding(
-            get: { state.selection.selectedEntryIds.intersection(ids) },
+        Binding(
+            get: { selectedHere },
             set: { newValue in
-                let current = state.selection.selectedEntryIds.intersection(ids)
+                let current = selectedHere
                 for id in current.symmetricDifference(newValue) { viewModel.toggleSongSelected(entryId: id) }
             }
         )
@@ -208,10 +221,12 @@ struct SettingsScreen: View {
     @Environment(Router.self) private var router
     @Environment(\.openURL) private var openURL
     @State private var exporting = false
-    @State private var importing: ImportKind?
+    @State private var importing = false
+    /// What the file importer is picking a file for (one importer: SwiftUI shows only one per view). Kept apart
+    /// from `importing`, which the importer clears when it closes, possibly before it reports the file.
+    @State private var importKind = ImportKind.tab
     @State private var sendingFeedback = false
 
-    /// What the file importer is picking a file for (one importer: SwiftUI shows only one per view)
     private enum ImportKind { case playlists, tab }
 
     private var state: HomeUiState { viewModel.state }
@@ -258,7 +273,7 @@ struct SettingsScreen: View {
                     Label(L.s("menu_action_create_tab"), systemImage: "square.and.pencil")
                 }
                 if state.showImportTab {
-                    Button { importing = .tab } label: {
+                    Button { importKind = .tab; importing = true } label: {
                         Label {
                             VStack(alignment: .leading) {
                                 Text(L.s("menu_action_import_tab"))
@@ -273,7 +288,7 @@ struct SettingsScreen: View {
                 Button { exporting = true } label: {
                     Label(L.s("app_action_export_playlists"), systemImage: "square.and.arrow.up")
                 }
-                Button { importing = .playlists } label: {
+                Button { importKind = .playlists; importing = true } label: {
                     Label {
                         VStack(alignment: .leading) {
                             Text(L.s("app_action_import_playlists"))
@@ -311,11 +326,11 @@ struct SettingsScreen: View {
             if case .success(let url) = result { viewModel.exportPlaylists(destinationFile: url) }
         }
         .fileImporter(
-            isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } }),
-            allowedContentTypes: importing == .playlists ? [.json] : [.plainText, .text, .data]
+            isPresented: $importing,
+            allowedContentTypes: importKind == .playlists ? [.json] : [.plainText, .text, .data]
         ) { result in
             guard case .success(let url) = result else { return }
-            if importing == .playlists { viewModel.importPlaylists(sourceFile: url) } else { router.push(.createTab(importUri: url)) }
+            if importKind == .playlists { viewModel.importPlaylists(sourceFile: url) } else { router.push(.createTab(importUri: url)) }
         }
         .sheet(isPresented: $sendingFeedback) {
             FeedbackSheet(title: L.s("feedback_title")) { message, email in

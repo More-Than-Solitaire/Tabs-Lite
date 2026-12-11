@@ -10,20 +10,25 @@ struct PlaylistScreen: View {
     @State private var confirmingDelete = false
     @State private var showingShare = false
     @State private var addingToPlaylist = false
+    /// What the title and description fields show: the playlist's, until the user edits them. The state starts
+    /// empty and the playlist arrives a moment later, so the fields follow it until edited, and only edited
+    /// fields are saved.
     @State private var title = ""
     @State private var description = ""
+    @State private var titleEdited = false
+    @State private var descriptionEdited = false
 
     private var state: PlaylistUiState { viewModel.state }
 
     var body: some View {
         List(selection: selection) {
             Section {
-                TextField(L.s("placeholder_playlist_title"), text: $title)
+                TextField(L.s("placeholder_playlist_title"), text: Binding(get: { title }, set: { title = $0; titleEdited = true }))
                     .font(.title2.bold())
-                    .onSubmit { viewModel.titleChanged(newTitle: title) }
-                TextField(L.s("placeholder_playlist_description"), text: $description, axis: .vertical)
+                    .onSubmit(saveEdits)
+                TextField(L.s("placeholder_playlist_description"), text: Binding(get: { description }, set: { description = $0; descriptionEdited = true }), axis: .vertical)
                     .foregroundStyle(.secondary)
-                    .onSubmit { viewModel.descriptionChanged(newDescription: description) }
+                    .onSubmit(saveEdits)
                 if let link = state.shareLink {
                     Label(L.s("playlist_shared_status"), systemImage: "link")
                         .font(.footnote)
@@ -104,20 +109,20 @@ struct PlaylistScreen: View {
             }
         }
         .environment(\.editMode, $editMode)
+        .onChange(of: state.title, initial: true) { _, newTitle in
+            if !titleEdited { title = newTitle }
+        }
+        .onChange(of: state.description, initial: true) { _, newDescription in
+            if !descriptionEdited { description = newDescription }
+        }
         .onAppear {
-            title = state.title
-            description = state.description
             if ScreenshotOptions.sheet == .sharePlaylist && state.canShare { showingShare = true }
         }
-        .onDisappear {
-            if !title.isEmpty && title != state.title { viewModel.titleChanged(newTitle: title) }
-            if description != state.description { viewModel.descriptionChanged(newDescription: description) }
-        }
+        .onDisappear(perform: saveEdits)
         .onChange(of: editMode.isEditing) { _, editing in
             if !editing {
                 viewModel.clearSongSelection()
-                if title != state.title { viewModel.titleChanged(newTitle: title) }
-                if description != state.description { viewModel.descriptionChanged(newDescription: description) }
+                saveEdits()
             }
         }
         .confirmationDialog(L.s("generic_action_delete"), isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -148,6 +153,19 @@ struct PlaylistScreen: View {
         }
         // while the share sheet is open, it shows the messages (sharing errors)
         .userMessage(showingShare ? nil : state.userMessage, onShown: viewModel.onUserMessageShown)
+    }
+
+    /// Saves the fields the user edited (a playlist can't have an empty title), then lets them follow the
+    /// playlist again
+    private func saveEdits() {
+        if titleEdited {
+            if title.isEmpty { title = state.title } else if title != state.title { viewModel.titleChanged(newTitle: title) }
+            titleEdited = false
+        }
+        if descriptionEdited {
+            if description != state.description { viewModel.descriptionChanged(newDescription: description) }
+            descriptionEdited = false
+        }
     }
 
     private var selection: Binding<Set<Int>> {
@@ -370,7 +388,7 @@ private struct LockedEntryRow: View {
 }
 
 #Preview("Playlist") {
-    NavigationStack { PlaylistScreen(viewModel: FakePlaylistViewModel(playlistId: 2)) }.environment(Router())
+    NavigationStack { PlaylistScreen(viewModel: FakePlaylistViewModel(playlistId: 2, loadDelay: .milliseconds(300))) }.environment(Router())
 }
 
 #Preview("Shared playlist") {

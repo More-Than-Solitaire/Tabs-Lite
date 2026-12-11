@@ -162,6 +162,12 @@ jobs:
           }
           grep -rlaqE "$SDKS" "$FULL" || { echo "::error::The check found no SDK classes in the full app"; exit 1; }
           links_storekit "$FULL" TabsLite || { echo "::error::The check found no StoreKit in the full app"; exit 1; }
+          # each edition's own privacy manifest (ios/PrivacyManifests): the full one declares data, FOSS none
+          plutil -lint "$FULL/PrivacyInfo.xcprivacy" "$APP/PrivacyInfo.xcprivacy"
+          grep -q NSPrivacyCollectedDataTypeCrashData "$FULL/PrivacyInfo.xcprivacy" || { echo "::error::The full app has the wrong privacy manifest"; exit 1; }
+          if grep -q NSPrivacyCollectedDataTypeCrashData "$APP/PrivacyInfo.xcprivacy"; then
+            echo "::error::The FOSS app has the full edition's privacy manifest"; exit 1
+          fi
           if grep -rlaE "$SDKS" "$APP"; then
             echo "::error::The FOSS app contains Firebase, Google sign-in or Sentry code"; exit 1
           fi
