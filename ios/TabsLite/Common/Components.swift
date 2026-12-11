@@ -111,6 +111,7 @@ struct RatingPicker: View {
                         .foregroundStyle(.yellow)
                 }
                 .buttonStyle(.plain)
+                .hoverEffect()
                 .accessibilityLabel(L.s("tab_rate_stars", stars))
                 .accessibilityAddTraits(stars == myRating ? .isSelected : [])
             }

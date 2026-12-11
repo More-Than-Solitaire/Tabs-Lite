@@ -23,6 +23,7 @@ struct TabsLiteApp: App {
         WindowGroup(for: URL.self) { $link in
             WindowRoot(factory: factory, link: link)
         }
+        .commands { AppCommands() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, !ViewModelSource.useFakes { SharedApp.shared.onForeground() }
         }
@@ -48,6 +49,8 @@ struct WindowRoot: View {
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL, !SignInLinks.handle(url, router: router) { router.open(url) }
             }
+            // the menu commands (keyboard shortcuts) act on the window in front
+            .focusedSceneValue(\.windowRouter, router)
             // links go to a window that's already open (the one in front) rather than opening a new one
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
     }

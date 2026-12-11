@@ -5581,6 +5581,102 @@
         }
       }
     },
+    "shortcut_group_tab": {
+      "comment": "Heading in Android's keyboard shortcuts list (Meta+/) above the shortcuts that work while a tab is open",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab"
+          }
+        }
+      }
+    },
+    "shortcut_next_song": {
+      "comment": "Keyboard shortcut list entry: open the next song in the playlist the tab was opened from",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next song in playlist"
+          }
+        }
+      }
+    },
+    "shortcut_previous_song": {
+      "comment": "Keyboard shortcut list entry: open the previous song in the playlist the tab was opened from",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous song in playlist"
+          }
+        }
+      }
+    },
+    "shortcut_text_bigger": {
+      "comment": "Keyboard shortcut list entry: make the tab's text bigger",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bigger text"
+          }
+        }
+      }
+    },
+    "shortcut_text_smaller": {
+      "comment": "Keyboard shortcut list entry: make the tab's text smaller",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller text"
+          }
+        }
+      }
+    },
+    "shortcut_toggle_autoscroll": {
+      "comment": "Keyboard shortcut list entry: start autoscroll, or pause it if it's running",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start or pause autoscroll"
+          }
+        }
+      }
+    },
+    "shortcut_transpose_down": {
+      "comment": "Keyboard shortcut list entry: transpose the tab's chords down a half step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose down"
+          }
+        }
+      }
+    },
+    "shortcut_transpose_up": {
+      "comment": "Keyboard shortcut list entry: transpose the tab's chords up a half step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose up"
+          }
+        }
+      }
+    },
     "simplify_advanced": {
       "comment": "Label at the right (every chord as written) end of the simplify chords slider",
       "extractionState": "manual",
