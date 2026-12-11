@@ -16,6 +16,7 @@ struct SearchResultsScreen: View {
     let viewModel: any SearchViewModeling
     let purpose: SearchPurpose
     @Environment(Router.self) private var router
+    @Environment(\.openURL) private var openURL
 
     private var state: SearchUiState { viewModel.state }
 
@@ -48,7 +49,10 @@ struct SearchResultsScreen: View {
                 }
             } footer: {
                 if case .songSelection(let importUri) = purpose {
-                    Button { router.push(.createSong(songName: state.query, importUri: importUri)) } label: {
+                    Button {
+                        // without accounts, songs are added on tabslite.com
+                        if let web = state.createSongOnWebUrl, let url = URL(string: web) { openURL(url) } else { router.push(.createSong(songName: state.query, importUri: importUri)) }
+                    } label: {
                         Label(L.s("title_create_song"), systemImage: "plus.circle")
                     }
                     .padding(.top, 8)

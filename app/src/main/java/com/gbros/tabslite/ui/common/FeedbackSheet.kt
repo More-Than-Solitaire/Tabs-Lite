@@ -61,7 +61,7 @@ private const val PRIVACY_POLICY_URL = "https://tabslite.com/privacy"
 /**
  * The Send feedback form, as a bottom sheet over the current screen. It takes a screenshot of that
  * screen when it opens, which the user can choose not to send. Only open it on screens that don't
- * show personal data (see [com.gbros.tabslite.utilities.SentryScreens.isPrivate]).
+ * show personal data (see `SentryScreens.isPrivate` in the full flavor).
  *
  * @param title what the form is for, e.g. "Send feedback" or "Report a problem with this tab"
  * @param onSend the user sent [message], with [email] if they gave one and [screenshot] if they kept it

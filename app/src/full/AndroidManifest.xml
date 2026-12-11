@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the full (Google Play) edition adds to the main manifest: Firebase's email sign-in links
+     and Sentry's settings. The foss flavor has neither. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity android:name=".HomeActivity" android:exported="true">
+            <!-- Intent filter for passwordless email sign-in links, which Firebase Auth hosts on the
+                 project's Firebase Hosting domain -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="tabslite.firebaseapp.com" android:pathPrefix="/__/auth/links" />
+            </intent-filter>
+        </activity>
+
+        <!-- Sentry is started by EditionServices.initDiagnostics (sampling, filters), which reads these values -->
+        <meta-data android:name="io.sentry.auto-init" android:value="false" />
+        <meta-data android:name="io.sentry.dsn" android:value="https://48211cd414ea57566ed1f6fef06a7bc4@o4510925368393728.ingest.us.sentry.io/4510925369901056" />
+
+        <!-- enable automatic breadcrumbs for user interactions (clicks, swipes, scrolls) -->
+        <meta-data android:name="io.sentry.traces.user-interaction.enable" android:value="true" />
+        <!-- screenshot and view hierarchy for errors, except on the account screen (see EditionServices) -->
+        <meta-data android:name="io.sentry.attach-screenshot" android:value="true" />
+        <meta-data android:name="io.sentry.attach-view-hierarchy" android:value="true" />
+
+        <!-- separate debug and release data (set per build type in build.gradle.kts) -->
+        <meta-data android:name="io.sentry.environment" android:value="${sentryEnvironment}" />
+    </application>
+
+</manifest>

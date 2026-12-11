@@ -3,12 +3,16 @@
 # screens bound to the shared Kotlin code on the real backends (Ultimate Guitar, and Firestore on the local
 # emulator with ios/scripts/seed-emulator.mjs), then every
 # screen on the fake ViewModels and sample data (-fakes).
-#   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder>
+# With `foss`, it screenshots the free software edition (the TabsLiteFoss target) instead: the screens that
+# differ without accounts or Pro, mostly on the fakes, since its tabs come from the tabslite.com API.
+#   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder> [foss]
 set -euo pipefail
 DEVICE="$1"
 APP="$2"
 OUT="$3"
+EDITION="${4:-full}"
 BUNDLE=com.gbros.tabslite
+if [ "$EDITION" = foss ]; then BUNDLE=com.gbros.tabslite.foss; fi
 mkdir -p "$OUT"
 
 xcrun simctl bootstatus "$DEVICE" -b
@@ -25,8 +29,28 @@ shoot() {
   echo "$APPEARANCE-$name.png"
 }
 
+foss_shots() {
+  # real data from Ultimate Guitar: give the network time to answer
+  WAIT=12 shoot foss-live-01-popular -tab popular
+  WAIT=12 shoot foss-live-02-search -route tabslite://search/wonderwall
+  # sample data, as this edition shows it: no account, Pro, rating, notes, sharing or importing
+  shoot foss-01-settings -fakes -tab settings
+  shoot foss-02-tab -fakes -route tabslite://tab/sample-amazing-grace
+  shoot foss-03-chord-sheet -fakes -route tabslite://tab/sample-amazing-grace -openChord G
+  shoot foss-04-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
+  shoot foss-05-playlist -fakes -tab playlists -route tabslite://myplaylist/1
+  shoot foss-06-shared-playlist-not-found -fakes -tab playlists -route tabslite://playlist/missing
+  shoot foss-07-tuner-settings -fakes -tab tuner -openSheet tunerSettings
+  shoot foss-08-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
+  shoot foss-09-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
+}
+
 for APPEARANCE in light dark; do
   xcrun simctl ui "$DEVICE" appearance "$APPEARANCE"
+  if [ "$EDITION" = foss ]; then
+    foss_shots
+    continue
+  fi
   # real data: give the network time to answer
   WAIT=12 shoot live-01-popular -tab popular
   WAIT=12 shoot live-02-search -route tabslite://search/wonderwall
@@ -64,4 +88,5 @@ for APPEARANCE in light dark; do
   shoot 15-account-pro -fakes -pro -route tabslite://account
   shoot 18-simplify-pro -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet simplify
   shoot 19-tuner-settings-pro -fakes -pro -tab tuner -openSheet tunerSettings
+  shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
 done

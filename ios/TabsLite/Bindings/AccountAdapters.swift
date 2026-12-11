@@ -107,6 +107,6 @@ extension SharedStubs.SharedPlaylistUiState {
                 }
             ))
         }
-        self.init(status: status, isSaving: state.isSaving)
+        self.init(status: status, isSaving: state.isSaving, accountsAvailable: state.accountsAvailable)
     }
 }

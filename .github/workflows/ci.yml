@@ -26,17 +26,19 @@ jobs:
           - name: format
             tasks: spotlessCheck
             artifact: ""
+          # Both editions (product flavors): full (Google Play) and foss (F-Droid, GitHub Releases)
           - name: lint
-            tasks: lintDebug
-            artifact: app/build/reports/lint-results-debug.*
+            tasks: lintFullDebug lintFossDebug
+            artifact: app/build/reports/lint-results-*Debug.*
           - name: test
-            tasks: testDebugUnitTest
+            # the scenario tests run in both, each with its flavor's application and resources
+            tasks: testFullDebugUnitTest testFossDebugUnitTest
             artifact: app/build/reports/tests
           - name: build
             # assembleRelease runs R8 so minification/ProGuard breakage shows up on the PR,
             # not at release time. It is debug-signed and skips Sentry uploads (no secrets here).
             tasks: assembleDebug assembleRelease
-            artifact: app/build/outputs/apk/debug/*.apk
+            artifact: app/build/outputs/apk/*/debug/*.apk
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -50,6 +52,11 @@ jobs:
 
       - name: Run ${{ matrix.tasks }}
         run: ./gradlew ${{ matrix.tasks }} --console=plain
+
+      # F-Droid builds the foss flavor, and rejects non-free libraries
+      - name: Check the foss build has no non-free libraries
+        if: ${{ matrix.name == 'build' }}
+        run: scripts/check-foss-deps.sh
 
       - name: Upload ${{ matrix.name }} output
         if: ${{ always() && matrix.artifact != '' }}

@@ -81,7 +81,10 @@ jobs:
           fi
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
 
-      - name: Build signed AAB and APK
+      # Both editions: the full (Google Play) AAB and APK, and the foss APK for GitHub Releases
+      # (F-Droid builds and signs its own from the source). Only the full build has Sentry, so
+      # only it uploads its mapping and source context.
+      - name: Build signed AAB and APKs
         env:
           TABSLITE_KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
           TABSLITE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -89,16 +92,21 @@ jobs:
           TABSLITE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           # Dry runs skip the Sentry upload so they don't create a Sentry release.
           SENTRY_AUTH_TOKEN: ${{ env.DRY_RUN != 'true' && secrets.SENTRY_AUTH_TOKEN || '' }}
-        run: ./gradlew bundleRelease assembleRelease --console=plain
+        run: ./gradlew bundleFullRelease assembleFullRelease assembleFossRelease --console=plain
+
+      - name: Check the foss build has no non-free libraries
+        run: scripts/check-foss-deps.sh
 
       - name: Collect release files
         id: files
         run: |
           out="$RUNNER_TEMP/dist"
           mkdir -p "$out"
-          cp app/build/outputs/bundle/release/app-release.aab "$out/tabslite-${{ steps.version.outputs.name }}.aab"
-          cp app/build/outputs/apk/release/app-release.apk "$out/tabslite-${{ steps.version.outputs.name }}.apk"
-          cp app/build/outputs/mapping/release/mapping.txt "$out/mapping.txt"
+          cp app/build/outputs/bundle/fullRelease/app-full-release.aab "$out/tabslite-${{ steps.version.outputs.name }}.aab"
+          cp app/build/outputs/apk/full/release/app-full-release.apk "$out/tabslite-${{ steps.version.outputs.name }}.apk"
+          cp app/build/outputs/apk/foss/release/app-foss-release.apk "$out/tabslite-foss-${{ steps.version.outputs.name }}.apk"
+          # the full build's, for the Play upload and for reading its stack traces
+          cp app/build/outputs/mapping/fullRelease/mapping.txt "$out/mapping.txt"
           echo "dir=$out" >> "$GITHUB_OUTPUT"
           ls -l "$out"
 

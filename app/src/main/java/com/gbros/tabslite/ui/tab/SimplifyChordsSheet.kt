@@ -147,15 +147,18 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
         Spacer(Modifier.height(8.dp))
         Text(stringResource(levelDescription(sliderLevel)), style = MaterialTheme.typography.bodyMedium)
 
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.simplify_customize), style = MaterialTheme.typography.titleMedium)
-            ProBadge(isPlus = state.isPlus, modifier = Modifier.padding(start = 8.dp))
-            Spacer(Modifier.weight(1f))
-            Switch(checked = state.customize, onCheckedChange = actions.onCustomizeToggled)
+        // customizing is a Pro feature, left out without Pro in this edition
+        if (state.showCustomize) {
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.simplify_customize), style = MaterialTheme.typography.titleMedium)
+                ProBadge(isPlus = state.isPlus, modifier = Modifier.padding(start = 8.dp))
+                Spacer(Modifier.weight(1f))
+                Switch(checked = state.customize, onCheckedChange = actions.onCustomizeToggled)
+            }
         }
 
-        if (state.customize) {
+        if (state.customize && state.showCustomize) {
             // without Pro, the checkboxes show what the slider's level keeps, which is what applies
             val profile = if (state.isPlus) state.copy(level = sliderLevel).customProfile else ChordProfile.forLevel(sliderLevel)
             Text(stringResource(R.string.simplify_customize_description), style = MaterialTheme.typography.bodyMedium)

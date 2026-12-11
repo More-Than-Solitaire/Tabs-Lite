@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Group
@@ -97,6 +96,7 @@ fun TabShareDialog(
                 Text(stringResource(R.string.share_tab_invite_description))
                 InviteSection(
                     isPro = state.isPro,
+                    showProBadge = state.showProBadge,
                     inviteLink = state.inviteLink,
                     isCreatingInvite = state.isCreatingInvite,
                     onCreateInvite = onCreateInvite,
@@ -123,7 +123,8 @@ fun TabShareDialog(
 }
 
 /**
- * Making an invite link (Pro), and the link once it's made
+ * Making an invite link (Pro), and the link once it's made. [showProBadge] is false without Pro in
+ * this edition.
  */
 @Composable
 fun InviteSection(
@@ -134,6 +135,7 @@ fun InviteSection(
     onSendLink: (link: String) -> Unit,
     onGetPro: () -> Unit,
     enabled: Boolean = true,
+    showProBadge: Boolean = true,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!isPro) {
@@ -143,9 +145,7 @@ fun InviteSection(
         }
         if (inviteLink != null) {
             Text(stringResource(R.string.invite_link_created), style = MaterialTheme.typography.bodyMedium)
-            SelectionContainer {
-                Text(text = inviteLink, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-            }
+            ShareLinkField(inviteLink)
             TextButton(onClick = { onSendLink(inviteLink) }) { Text(stringResource(R.string.playlist_action_send_link)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -156,7 +156,7 @@ fun InviteSection(
                 Text(stringResource(if (inviteLink == null) R.string.action_create_invite_link else R.string.action_create_another_invite_link))
             }
             // inviting people is a Pro feature, which the user has
-            ProBadge(isPlus = true)
+            if (showProBadge) ProBadge(isPlus = true)
         }
     }
 }
