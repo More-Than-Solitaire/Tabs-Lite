@@ -156,7 +156,7 @@ private struct SharePlaylistSheet: View {
                     Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                 }
                 if let link = state.shareLink, let url = URL(string: link) {
-                    Text(link).font(.footnote.monospaced()).textSelection(.enabled)
+                    ShareLinkField(link: link)
                     ShareLink(item: url) {
                         Label(L.s("playlist_action_send_link"), systemImage: "square.and.arrow.up")
                     }
@@ -164,7 +164,8 @@ private struct SharePlaylistSheet: View {
                     Button(L.s("playlist_action_stop_sharing"), role: .destructive) { viewModel.stopSharing() }
                 } else {
                     Button {
-                        viewModel.share { _ in }
+                        // send the new link right away, as on Android
+                        viewModel.share { link in Task { @MainActor in presentShareSheet(for: link) } }
                     } label: {
                         if state.isUpdatingShare { ProgressView() } else { Label(L.s("playlist_action_share"), systemImage: "link") }
                     }
