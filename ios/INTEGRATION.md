@@ -310,8 +310,8 @@ the app's associated domains.
 
 ## 6. Building
 
-The Windows machine can't run Xcode or build Kotlin/Native iOS targets. `.github/workflows/shared-ios.yml` runs
-`:shared:iosSimulatorArm64Test` and builds the XCFramework on macOS, and `.github/workflows/ios.yml` builds the app on a `macos-15` runner: it checks
+The Windows machine can't run Xcode or build Kotlin/Native iOS targets. `.github/workflows/ios.yml` does both on a
+`macos-15` runner: it runs `:shared:iosSimulatorArm64Test` and compiles `:shared` for devices, then checks
 the string catalog is up to date, runs `xcodegen generate`, `xcodebuild build-for-testing`,
 `xcodebuild test-without-building` on an iPhone simulator, and then `ios/scripts/screenshots.sh`, which opens
 each main screen with `-tab`/`-route tabslite://...` launch arguments and saves light and dark screenshots as the
@@ -319,7 +319,8 @@ each main screen with `-tab`/`-route tabslite://...` launch arguments and saves 
 (`TabsLiteUITests`, on the fakes). It then builds the `TabsLite FOSS` scheme for the simulator, checks the app
 has no Firebase, Google sign-in, Sentry or StoreKit in it, and adds its screenshots (`screenshots.sh ... foss`)
 in `foss/`. Both app targets build the `Shared` framework themselves in a pre-build script
-(`./gradlew :shared:embedAndSignAppleFrameworkForXcode`), so a Mac needs JDK 21 and the job sets one up.
+(`./gradlew :shared:embedAndSignAppleFrameworkForXcode`), so a Mac needs JDK 21 and the job sets one up. The
+screenshots are only taken when `ios/` or `shared/` changed, or when the workflow is run by hand.
 
 On a Mac: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds
 don't need signing; device builds need a team with the Associated Domains and Sign in with Apple capabilities.

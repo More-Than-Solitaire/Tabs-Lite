@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
 import { displayChord, type ChordNotation } from '../../model/chord';
 import { isTablatureLine } from '../../model/pageTurner';
@@ -60,27 +61,36 @@ function LyricLine({ line, onChord, notation }: { line: TabLine } & ChordProps) 
 }
 
 function Unit({ unit, onChord, notation }: { unit: LyricUnit } & ChordProps) {
-  if ('text' in unit) return <>{unit.text}</>;
+  if (!('chords' in unit)) return <>{unit.text}</>;
+  const { text, chords } = unit;
+  // Each chord sits after a slot as wide as the wider of: the text up to its letter (drawn
+  // invisibly), or the chords before it plus a space. So a chord stays over its letter unless the
+  // chord before it is in the way, without measuring anything, in any font.
+  let slot: ComponentChildren = null;
+  for (let i = 0; i < chords.length; i++) {
+    slot = (
+      <span class="chord-slot">
+        <span class="chord-slot-text">{text.substring(0, chords[i].offset)}</span>
+        {i > 0 && (
+          <span>
+            {slot}
+            <ChordButton chord={chords[i - 1].chord} onChord={onChord} notation={notation} />
+            <span class="chord-gap">{'\u00a0'}</span>
+          </span>
+        )}
+      </span>
+    );
+  }
+  const last = chords[chords.length - 1].chord;
   return (
     <span class="word">
-      {unit.pieces.map((piece, i) =>
-        piece.chord ? (
-          piece.reserve ? (
-            // The chord name is drawn again, invisibly, under the text so the text is at least as wide.
-            <span key={i} class="anchor reserve" data-chord={displayChord(piece.chord, notation)}>
-              <ChordButton chord={piece.chord} onChord={onChord} notation={notation} />
-              <span>{piece.text}</span>
-            </span>
-          ) : (
-            <span key={i} class="anchor">
-              <ChordButton chord={piece.chord} onChord={onChord} notation={notation} />
-              {piece.text}
-            </span>
-          )
-        ) : (
-          <span key={i}>{piece.text}</span>
-        ),
-      )}
+      <span class="word-chords">
+        {slot}
+        <ChordButton chord={last} onChord={onChord} notation={notation} />
+        {/* a space after the last chord too, so the next word's chords stay clear of it */}
+        <span class="chord-gap">{'\u00a0'}</span>
+      </span>
+      <span class="word-text">{text}</span>
     </span>
   );
 }

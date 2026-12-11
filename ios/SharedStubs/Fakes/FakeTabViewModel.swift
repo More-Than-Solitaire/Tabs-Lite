@@ -16,7 +16,6 @@ public final class FakeTabViewModel: TabViewModeling {
     private var selectedPlaylistId: Int?
     private var userMessage: UserMessage?
     private var fontSize: Double
-    private var zoomStart: Double?
     private var currentChordIndex: Int?
 
     /// Whether the tab was opened from an invite link, so a private tab the account can't read says to join it
@@ -166,7 +165,7 @@ public final class FakeTabViewModel: TabViewModeling {
         do {
             let data: Data
             switch format {
-            case .pdf: data = pdf?.pdf(title: tab.songName, artist: tab.artistName, content: content) ?? Data()
+            case .pdf: data = pdf?.pdf(title: tab.songName, artist: tab.artistName, content: content, notation: store.settings.chordNotation) ?? Data()
             case .chordPro: data = Data(("{title: \(tab.songName)}\n{artist: \(tab.artistName)}\n" + tab.content).utf8)
             case .ultimateGuitar: data = Data(tab.content.utf8)
             case .plainText: data = Data(content.map(\.text).joined(separator: "\n\n").utf8)
@@ -245,14 +244,12 @@ public final class FakeTabViewModel: TabViewModeling {
         selectedPlaylistId = store.createPlaylist(title: title, description: description).playlistId
     }
 
+    /// Multiplies the current size by [zoomFactor], as `TabViewModel.onZoom` does, so the screen sends each event's change
     public func onZoom(zoomFactor: Double) {
-        let start = zoomStart ?? fontSize
-        zoomStart = start
-        fontSize = min(max(start * zoomFactor, 8), 40)
+        fontSize = min(max(fontSize * zoomFactor, 8), 40)
     }
 
     public func onZoomFinished() {
-        zoomStart = nil
         store.settings.fontSizeSp = fontSize
     }
 

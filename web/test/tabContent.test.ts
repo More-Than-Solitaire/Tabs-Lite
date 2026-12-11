@@ -82,16 +82,39 @@ describe('parseTabContent', () => {
 });
 
 describe('toLyricUnits', () => {
-  it('splits a line into wrappable words, keeping chords on their words', () => {
+  it('splits a line into words and spaces, keeping each chord in its word', () => {
     // "By now y{ch:G}ou should" → G sits on the "o" in the middle of "you"
     expect(toLyricUnits({ text: 'By now you should', chords: [{ column: 8, chord: 'G' }] })).toEqual([
       { text: 'By' },
       { text: ' ' },
       { text: 'now' },
       { text: ' ' },
-      { pieces: [{ text: 'y' }, { chord: 'G', text: 'ou' }] },
+      { text: 'you', chords: [{ offset: 1, chord: 'G' }] },
       { text: ' ' },
       { text: 'should' },
+    ]);
+  });
+
+  it('never splits a word, however close its chords are', () => {
+    // "wonderwa{ch:Em}l{ch:G}l": the chords move apart above the word instead
+    expect(
+      toLyricUnits({
+        text: 'my wonderwall',
+        chords: [
+          { column: 11, chord: 'Em' },
+          { column: 12, chord: 'G' },
+        ],
+      }),
+    ).toEqual([
+      { text: 'my' },
+      { text: ' ' },
+      {
+        text: 'wonderwall',
+        chords: [
+          { offset: 8, chord: 'Em' },
+          { offset: 9, chord: 'G' },
+        ],
+      },
     ]);
   });
 
@@ -105,64 +128,45 @@ describe('toLyricUnits', () => {
           { column: 2, chord: 'G' },
         ],
       }),
-    ).toEqual([{ pieces: [{ chord: 'Em7', text: '  ', reserve: true }] }, { pieces: [{ chord: 'G', text: '  ' }] }]);
-  });
-
-  it('gives each far-apart chord over spaces its own unit', () => {
-    expect(
-      toLyricUnits({
-        text: ' '.repeat(16),
-        chords: [
-          { column: 0, chord: 'C' },
-          { column: 8, chord: 'G' },
-        ],
-      }),
-    ).toEqual([{ pieces: [{ chord: 'C', text: ' '.repeat(8) }] }, { pieces: [{ chord: 'G', text: ' '.repeat(8) }] }]);
-  });
-
-  it('reserves room for a chord up to a close next chord, keeping the text between together', () => {
-    // "...j  a h" with Am on "j", C on "a" and Am on "h": narrow in a proportional font
-    const units = toLyricUnits({
-      text: 'lelu-j  a h',
-      chords: [
-        { column: 5, chord: 'Am' },
-        { column: 8, chord: 'C' },
-        { column: 10, chord: 'Am' },
-      ],
-    });
-    expect(units).toEqual([
-      { pieces: [{ text: 'lelu-' }, { chord: 'Am', text: 'j  ', reserve: true }] },
-      { pieces: [{ chord: 'C', text: 'a ', reserve: true }] },
-      { pieces: [{ chord: 'Am', text: 'h' }] },
+    ).toEqual([
+      { text: '  ', chords: [{ offset: 0, chord: 'Em7' }] },
+      { text: '  ', chords: [{ offset: 0, chord: 'G' }] },
     ]);
   });
 
-  it('leaves chords far from the next one unreserved', () => {
-    // G is 10 columns before D: more than 3 × ("G" + a space)
-    const units = toLyricUnits({
-      text: 'one two three four',
-      chords: [
-        { column: 4, chord: 'G' },
-        { column: 14, chord: 'D' },
-      ],
-    });
-    expect(units).toEqual([
-      { text: 'one' },
-      { text: ' ' },
-      { pieces: [{ chord: 'G', text: 'two' }] },
-      { text: ' ' },
-      { text: 'three' },
-      { text: ' ' },
-      { pieces: [{ chord: 'D', text: 'four' }] },
-    ]);
-  });
-
-  it('keeps leading text before the first chord in a space run as plain text', () => {
+  it('keeps the spaces before a chord over spaces as plain text', () => {
     expect(toLyricUnits({ text: 'a   b', chords: [{ column: 3, chord: 'C' }] })).toEqual([
       { text: 'a' },
       { text: '  ' },
-      { pieces: [{ chord: 'C', text: ' ' }] },
+      { text: ' ', chords: [{ offset: 0, chord: 'C' }] },
       { text: 'b' },
+    ]);
+  });
+
+  it('keeps chords on the spaces after a word apart from it', () => {
+    // "wonderwal{ch:Cadd9}l{ch:Em7}{ch:G}": each chord after the word gets a space to sit on
+    expect(
+      toLyricUnits({
+        text: 'wonderwall  ',
+        chords: [
+          { column: 9, chord: 'Cadd9' },
+          { column: 10, chord: 'Em7' },
+          { column: 11, chord: 'G' },
+        ],
+      }),
+    ).toEqual([
+      { text: 'wonderwall', chords: [{ offset: 9, chord: 'Cadd9' }] },
+      { text: ' ', chords: [{ offset: 0, chord: 'Em7' }] },
+      { text: ' ', chords: [{ offset: 0, chord: 'G' }] },
+    ]);
+  });
+
+  it('puts chords past the end of the text on the last unit', () => {
+    expect(toLyricUnits({ text: 'me', chords: [{ column: 2, chord: 'D' }] })).toEqual([
+      { text: 'me', chords: [{ offset: 2, chord: 'D' }] },
+    ]);
+    expect(toLyricUnits({ text: '', chords: [{ column: 0, chord: 'D' }] })).toEqual([
+      { text: '', chords: [{ offset: 0, chord: 'D' }] },
     ]);
   });
 });

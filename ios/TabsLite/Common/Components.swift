@@ -203,13 +203,24 @@ struct UserMessageModifier: ViewModifier {
                         .accessibilityAddTraits(.isStaticText)
                 }
             }
-            .task(id: message?.id) {
+            // a new message shows at once and is reported shown, which clears the ViewModel's message; the
+            // banner keeps its own copy, so clearing it doesn't hide the banner
+            .onChange(of: message?.id, initial: true) {
                 guard let message else { return }
                 withAnimation { shown = message }
                 UIAccessibility.post(notification: .announcement, argument: L.message(message))
                 onShown()
-                try? await Task.sleep(nanoseconds: 3_500_000_000)
-                if shown?.id == message.id { withAnimation { shown = nil } }
+            }
+            // hides it after a few seconds, unless a newer message replaced it or it was tapped away (which
+            // cancel this)
+            .task(id: shown?.id) {
+                guard let current = shown else { return }
+                do {
+                    try await Task.sleep(nanoseconds: 3_500_000_000)
+                } catch {
+                    return
+                }
+                if shown?.id == current.id { withAnimation { shown = nil } }
             }
     }
 }
@@ -317,7 +328,8 @@ struct CreatePlaylistSheet: View {
 
 // MARK: - Layout
 
-/// Lays children out left to right, wrapping onto new lines, with the first baseline of each line aligned
+/// Lays children out left to right, wrapping onto new lines, with the first baseline of each line aligned. A child
+/// wider than a line gets the line's width, so it wraps inside itself rather than running off the edge.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 0
     var lineSpacing: CGFloat = 4
@@ -333,17 +345,22 @@ struct FlowLayout: Layout {
         var y = bounds.minY
         for row in arrange(width: bounds.width, subviews: subviews) {
             var x = bounds.minX
-            for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y + row.height - size.height), proposal: .unspecified)
-                x += size.width + spacing
+            for item in row.items {
+                subviews[item.index].place(at: CGPoint(x: x, y: y + row.height - item.size.height), proposal: item.proposal)
+                x += item.size.width + spacing
             }
             y += row.height + lineSpacing
         }
     }
 
+    private struct Item {
+        var index: Int
+        var proposal: ProposedViewSize
+        var size: CGSize
+    }
+
     private struct Row {
-        var indices: [Int] = []
+        var items: [Item] = []
         var width: CGFloat = 0
         var height: CGFloat = 0
     }
@@ -352,16 +369,21 @@ struct FlowLayout: Layout {
         var rows: [Row] = []
         var row = Row()
         for (index, subview) in subviews.enumerated() {
-            let size = subview.sizeThatFits(.unspecified)
-            if !row.indices.isEmpty && row.width + spacing + size.width > width {
+            var proposal = ProposedViewSize.unspecified
+            var size = subview.sizeThatFits(proposal)
+            if size.width > width {
+                proposal = ProposedViewSize(width: width, height: nil)
+                size = subview.sizeThatFits(proposal)
+            }
+            if !row.items.isEmpty && row.width + spacing + size.width > width {
                 rows.append(row)
                 row = Row()
             }
-            row.width += (row.indices.isEmpty ? 0 : spacing) + size.width
+            row.width += (row.items.isEmpty ? 0 : spacing) + size.width
             row.height = max(row.height, size.height)
-            row.indices.append(index)
+            row.items.append(Item(index: index, proposal: proposal, size: size))
         }
-        if !row.indices.isEmpty { rows.append(row) }
+        if !row.items.isEmpty { rows.append(row) }
         return rows
     }
 }

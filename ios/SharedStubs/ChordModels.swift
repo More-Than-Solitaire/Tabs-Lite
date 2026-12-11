@@ -111,11 +111,15 @@ public struct ChordTuning: Hashable, Sendable {
     /// String 1 (the highest course) first
     public var stringNames: [String] { notes.split(separator: " ").map(String.init).reversed() }
 
-    /// `ChordTuning.stringLabels`: the highest string in lowercase when its name is also another string's
+    /// `ChordTuning.stringLabels`: the highest string in lowercase when its name is also another string's. The
+    /// 5-string banjo's short 5th string is its highest; on the others it's string 1.
     public var stringLabels: [String] {
         var names = stringNames
-        guard let first = names.first else { return names }
-        if names.dropFirst().contains(first) { names[0] = first.lowercased() }
+        guard !names.isEmpty else { return names }
+        let highest = instrument == .banjo ? names.count - 1 : 0
+        if names.indices.contains(where: { $0 != highest && names[$0] == names[highest] }) {
+            names[highest] = names[highest].lowercased()
+        }
         return names
     }
 

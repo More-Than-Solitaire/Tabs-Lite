@@ -26,6 +26,11 @@ struct TabScreen: View {
     @FocusState private var focused: Bool
     /// Whether this screen is the one showing, so only it takes the Tab menu's keyboard shortcuts
     @State private var showing = false
+    /// Whether this screen has asked `KeepScreenOn` to keep the screen on
+    @State private var keepingScreenOn = false
+    /// The pinch in progress, reset when it ends or is cancelled
+    @GestureState private var pinch = PinchZoom()
+    @Environment(\.scenePhase) private var scenePhase
 
     private var state: TabUiState { viewModel.state }
 
@@ -57,19 +62,40 @@ struct TabScreen: View {
         .focusedSceneValue(\.tabCommands, showing && state.tab != nil ? keyboardCommands : nil)
         .onAppear {
             showing = true
-            UIApplication.shared.isIdleTimerDisabled = true
+            if !keepingScreenOn {
+                keepingScreenOn = true
+                KeepScreenOn.acquire()
+            }
             if let chord = LaunchOptions.openChord { viewModel.onChordClick(chord: chord) }
             if ScreenshotOptions.sheet == .simplify { showingSimplify = true }
             if ScreenshotOptions.sheet == .shareTab && state.sharesPrivateTab { showingShare = true }
         }
         .onDisappear {
             showing = false
-            UIApplication.shared.isIdleTimerDisabled = false
+            if keepingScreenOn {
+                keepingScreenOn = false
+                KeepScreenOn.release()
+            }
             autoscroll.stop()
             viewModel.stopListening()
             viewModel.onScreenHidden()
         }
-        .onChange(of: state.autoscroll.paused, initial: true) { _, paused in updateAutoscroll(paused: paused) }
+        // in the background, pause as Android does on ON_STOP; timed autoscroll stays paused on coming back
+        .onChange(of: scenePhase) { old, phase in
+            guard showing else { return }
+            if phase == .background {
+                autoscroll.stop()
+                viewModel.stopListening()
+                viewModel.onScreenHidden()
+            } else if phase == .active, old == .background {
+                // the microphone may have been allowed in Settings meanwhile
+                if state.wantsMicrophone, AVAudioApplication.shared.recordPermission == .granted { viewModel.startListening() }
+            }
+        }
+        .onChange(of: state.autoscroll.paused, initial: true) { _, _ in updateAutoscroll() }
+        // switching to following chords stops timed scrolling, and refusing the microphone falls back to timed
+        // scrolling while still playing
+        .onChange(of: state.autoscroll.mode) { _, _ in updateAutoscroll() }
         .onChange(of: state.autoscroll.sliderPosition) { _, position in
             autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(sliderPosition: position)
         }
@@ -142,7 +168,8 @@ struct TabScreen: View {
         .focusEffectDisabled()
         .onKeyPress(keys: [.downArrow, .rightArrow, .pageDown, .space]) { pageTurner(forward: true, press: $0) }
         .onKeyPress(keys: [.upArrow, .leftArrow, .pageUp]) { pageTurner(forward: false, press: $0) }
-        .onAppear { focused = state.pageTurnerMode != .off }
+        // the page turner mode is loaded after the screen appears, and can change in settings
+        .onChange(of: state.pageTurnerMode, initial: true) { _, mode in focused = mode != .off }
     }
 
     private func content(_ tab: Tab) -> some View {
@@ -186,7 +213,9 @@ struct TabScreen: View {
         }
         .simultaneousGesture(
             MagnifyGesture()
-                .onChanged { viewModel.onZoom(zoomFactor: $0.magnification) }
+                .updating($pinch) { value, pinch, _ in
+                    viewModel.onZoom(zoomFactor: pinch.factor(magnification: Double(value.magnification)))
+                }
                 .onEnded { _ in viewModel.onZoomFinished() }
         )
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -296,7 +325,8 @@ struct TabScreen: View {
         return name + "." + (exportFormat?.fileExtension ?? "txt")
     }
 
-    private func updateAutoscroll(paused: Bool) {
+    private func updateAutoscroll() {
+        let paused = state.autoscroll.paused
         autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(sliderPosition: state.autoscroll.sliderPosition)
         autoscroll.onReachedEnd = { [viewModel] in
             if !viewModel.state.autoscroll.paused { viewModel.onAutoscrollButtonClick() }
@@ -348,6 +378,18 @@ struct TabScreen: View {
             autoscroll.scroll(by: forward ? state.fontSizeSp * 2.4 : -state.fontSizeSp * 2.4)
         }
         return .handled
+    }
+}
+
+/// Turns `MagnifyGesture`'s magnification, which is since the pinch started, into each event's change, since
+/// `onZoom` multiplies the current font size (`TabViewModel.onZoom`). Each pinch starts with a new one.
+struct PinchZoom {
+    private var last: Double = 1
+
+    mutating func factor(magnification: Double) -> Double {
+        guard magnification > 0 else { return 1 }
+        defer { last = magnification }
+        return magnification / last
     }
 }
 
