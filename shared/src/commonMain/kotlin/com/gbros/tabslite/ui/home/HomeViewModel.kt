@@ -141,6 +141,12 @@ data class HomeUiState(
      * Whether Send feedback is an email to support (without accounts) rather than the feedback form
      */
     val sendsFeedbackByEmail: Boolean get() = !accountsAvailable
+
+    /**
+     * Whether the menu links to the app's Google Play page to leave a review. The edition without
+     * accounts is the free software one (F-Droid, GitHub Releases), which isn't on Google Play.
+     */
+    val showLeaveReview: Boolean get() = accountsAvailable
 }
 
 /**

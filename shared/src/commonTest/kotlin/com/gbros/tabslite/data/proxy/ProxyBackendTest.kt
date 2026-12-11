@@ -44,12 +44,15 @@ class ProxyBackendTest {
     /** Thrown instead of answering, if set */
     private var networkError: Exception? = null
 
+    /** The answers' Content-Type */
+    private var contentType = "application/json; charset=utf-8"
+
     private val client = HttpClient(
         MockEngine { request ->
             requests += request.url
             networkError?.let { throw it }
             val (status, body) = answer(request.url)
-            respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
+            respond(body, status, headersOf(HttpHeaders.ContentType, contentType))
         },
     ) {
         install(HttpTimeout)
@@ -146,6 +149,18 @@ class ProxyBackendTest {
         networkError = null
         answer = { ok("<html>not json</html>") }
         assertFailsWith<SerializationException> { playlists.read("0123456789abcdef0123456789abcdef") }
+    }
+
+    @Test
+    fun aWebPageInsteadOfJsonIsAnApiError() = runTest {
+        // what tabslite.com answers for /api/... when the API isn't deployed behind it: its web app
+        contentType = "text/html; charset=utf-8"
+        answer = { ok("<!doctype html><html lang=\"en\"><head></head></html>") }
+
+        val tabsError = assertFailsWith<TabsLiteApiException> { backend.fetchTabs(listOf("t1")) }
+        assertEquals(200, tabsError.status)
+        assertEquals("tabslite.com answered HTTP 200 with text/html instead of JSON", tabsError.message)
+        assertEquals(200, assertFailsWith<TabsLiteApiException> { playlists.read("0123456789abcdef0123456789abcdef") }.status)
     }
 
     @Test

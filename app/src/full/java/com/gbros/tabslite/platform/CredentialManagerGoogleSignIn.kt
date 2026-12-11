@@ -20,8 +20,8 @@ class CredentialManagerGoogleSignIn(context: Context) : GoogleSignIn {
     private val context = context.applicationContext
 
     /**
-     * Google sign-in needs an OAuth client in google-services.json, which generates the
-     * `default_web_client_id` string
+     * Google sign-in needs the web OAuth client ID in the `default_web_client_id` string
+     * (`app/src/full/res/values/firebase.xml`)
      */
     override val isAvailable: Boolean get() = webClientId() != null
 
@@ -53,8 +53,9 @@ class CredentialManagerGoogleSignIn(context: Context) : GoogleSignIn {
     }
 
     /**
-     * The Google web client ID generated from google-services.json. Looked up by name so the app
-     * still builds before an OAuth client has been added to the Firebase project.
+     * The Google web client ID, from `app/src/full/res/values/firebase.xml` (kept from resource
+     * shrinking by `res/raw/firebase_keep.xml`). Looked up by name so the app
+     * still builds without one.
      */
     @SuppressLint("DiscouragedApi")
     private fun webClientId(): String? {

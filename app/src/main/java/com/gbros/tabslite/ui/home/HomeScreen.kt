@@ -273,6 +273,7 @@ fun HomeScreen(
                     onNavigateToAccount()
                 }
             } else null,
+            showLeaveReview = state.showLeaveReview,
             onExportPlaylistsClicked = {
                 showAboutDialog = false
 

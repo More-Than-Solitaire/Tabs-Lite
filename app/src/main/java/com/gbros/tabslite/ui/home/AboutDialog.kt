@@ -87,6 +87,11 @@ fun AboutDialog(
      * Opens the account screen (Tabs Lite Pro), or null to hide it, in an edition without accounts
      */
     onNavigateToAccount: (() -> Unit)?,
+    /**
+     * Whether to link to the app's Google Play page to leave a review (not in the free software
+     * edition, which isn't on Google Play)
+     */
+    showLeaveReview: Boolean = true,
     onCreateTabClicked: () -> Unit,
     /**
      * Picks a tab file to import, or null to hide Import, in an edition without accounts (an
@@ -117,7 +122,7 @@ fun AboutDialog(
                 shape = MaterialTheme.shapes.extraLarge
             ) {
                 Column(modifier = Modifier.heightIn(max = dialogMaxHeight)) {
-                    MenuHeader(isLandscape = isLandscape, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount)
+                    MenuHeader(isLandscape = isLandscape, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount, showLeaveReview = showLeaveReview)
 
                     // creating and importing tabs, the tuner, and backups
                     val actions = @Composable { shapeOf: @Composable (Int) -> Shape ->
@@ -208,7 +213,7 @@ fun AboutDialog(
                             settings(groupedShape(3, count = 5))
                             feedback(groupedShape(4, count = 5))
                         }
-                        ReviewDonateButtons(onNavigateToAccount)
+                        ReviewDonateButtons(onNavigateToAccount, showLeaveReview)
                     }
 
                     AboutCredit()
@@ -235,7 +240,7 @@ private fun groupedShape(index: Int, count: Int): Shape {
 }
 
 @Composable
-private fun MenuHeader(isLandscape: Boolean, onDismissRequest: () -> Unit, onNavigateToAccount: (() -> Unit)?) {
+private fun MenuHeader(isLandscape: Boolean, onDismissRequest: () -> Unit, onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
     if (isLandscape) {
         val uriHandler = LocalUriHandler.current
         Row(
@@ -259,8 +264,10 @@ private fun MenuHeader(isLandscape: Boolean, onDismissRequest: () -> Unit, onNav
                     Text(text = stringResource(id = R.string.plus_title))
                 }
             }
-            TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
-                Text(text = stringResource(id = R.string.app_action_leave_review))
+            if (showLeaveReview) {
+                TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
+                    Text(text = stringResource(id = R.string.app_action_leave_review))
+                }
             }
             TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
                 Text(text = stringResource(id = R.string.app_action_donate))
@@ -494,7 +501,7 @@ private fun AboutCredit() {
 }
 
 @Composable
-private fun ReviewDonateButtons(onNavigateToAccount: (() -> Unit)?) {
+private fun ReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -506,8 +513,10 @@ private fun ReviewDonateButtons(onNavigateToAccount: (() -> Unit)?) {
                 Text(text = stringResource(id = R.string.plus_title))
             }
         }
-        TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
-            Text(text = stringResource(id = R.string.app_action_leave_review))
+        if (showLeaveReview) {
+            TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
+                Text(text = stringResource(id = R.string.app_action_leave_review))
+            }
         }
         TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
             Text(text = stringResource(id = R.string.app_action_donate))
@@ -547,6 +556,7 @@ private fun AboutDialogWithoutAccountsPreview() {
             selectedAutoscrollMode = AutoscrollMode.Timed,
             onDismissRequest = {},
             onNavigateToAccount = null,
+            showLeaveReview = false,
             onCreateTabClicked = {},
             onImportTabClicked = null,
             onExportPlaylistsClicked = {},

@@ -15,7 +15,9 @@ kotlin {
 }
 
 // Release signing comes from the environment (set by .github/workflows/release.yml, or by hand
-// locally). Without it, release builds fall back to the debug key so PR/local builds need no secrets.
+// locally). Without it, the full release build falls back to the debug key so PR/local builds need
+// no secrets, and the foss release build is left unsigned, so F-Droid (which builds it without
+// these variables and signs it itself) never gets a debug-signed APK. See the flavors below.
 val releaseKeystorePath: String? = providers.environmentVariable("TABSLITE_KEYSTORE_FILE").orNull
 // Sentry uploads (mapping files, source context) only run when credentials are available:
 // SENTRY_AUTH_TOKEN in CI, or a developer-local (gitignored) sentry.properties.
@@ -62,9 +64,13 @@ android {
     productFlavors {
         create("full") {
             dimension = "edition"
+            // the debug key when the release keystore isn't set (PR and local builds)
+            signingConfig = signingConfigs.getByName(if (releaseKeystorePath != null) "release" else "debug")
         }
         create("foss") {
             dimension = "edition"
+            // unsigned when the release keystore isn't set: F-Droid signs it with its own key
+            signingConfig = if (releaseKeystorePath != null) signingConfigs.getByName("release") else null
         }
     }
 
@@ -79,7 +85,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName(if (releaseKeystorePath != null) "release" else "debug")
+            // signed by each flavor's signingConfig (debug builds keep the debug key)
             ndk.debugSymbolLevel = "FULL"
         }
     }
@@ -90,7 +96,7 @@ android {
     }
 
     lint {
-        // Existing issues are recorded in the baseline; CI (lintDebug) fails only on new ones.
+        // Existing issues are recorded in the baseline; CI (lintFullDebug, lintFossDebug) fails only on new ones.
         // Regenerate with `./gradlew updateLintBaseline` after fixing baselined issues.
         baseline = file("lint-baseline.xml")
         abortOnError = true
@@ -179,6 +185,9 @@ sentry {
     autoInstallation {
         enabled.set(false)
     }
+    // no build telemetry to sentry.io, from any build (F-Droid builds only the foss flavor, on its
+    // own servers)
+    telemetry.set(false)
 
     // this will upload your source code to Sentry to show it as part of the stack traces
     // disable if you don't want to expose your sources

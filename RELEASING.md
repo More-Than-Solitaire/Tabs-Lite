@@ -100,7 +100,11 @@ Settings → Actions → General:
 
 ## F-Droid
 
-F-Droid builds the `foss` flavor from source and signs it with its own key, so its APK can't update the Play or GitHub Releases installs (or the other way round) even though they share the application ID `com.gbros.tabslite`. It reads the store listing from `fastlane/metadata/android` (`title.txt`, the descriptions, `changelogs/<versionCode>.txt` and the images).
+F-Droid builds the `foss` flavor from source and signs it with its own key, so its APK can't update the Play or GitHub Releases installs (or the other way round) even though they share the application ID `com.gbros.tabslite`.
+
+**Signing.** F-Droid builds without the `TABSLITE_*` keystore variables, and then the foss release build is left unsigned (`app-foss-release-unsigned.apk`) for F-Droid to sign, rather than falling back to the debug key as the full release build does. The release workflow sets the variables, so the `tabslite-foss-<version>.apk` on GitHub Releases is signed with the upload key.
+
+**Store listing.** fdroidserver reads the listing from the repository's `fastlane/metadata/android/<locale>/` (`title.txt`, `short_description.txt`, `changelogs/<versionCode>.txt`, the images; the same files as the Play listing), and then from `src/<flavor>/fastlane/metadata/android/<locale>/` for the flavors in the build's `gradle` list, which replaces any file of the same name. So `src/foss/fastlane/metadata/android/en-US/full_description.txt`, at the repository root, is the F-Droid description, without Pro, accounts or sync. It has to be at the root: fdroidserver only takes `src/<flavor>/fastlane` directly under the checkout (`app/src/foss/fastlane` isn't read; besides the root, only `<subdir>/fastlane` is). See "Where to put the metadata" in [All About Descriptions, Graphics, and Screenshots](https://f-droid.org/docs/All_About_Descriptions_Graphics_and_Screenshots/) and `insert_localized_app_metadata` in [`fdroidserver/update.py`](https://gitlab.com/fdroid/fdroidserver/-/blob/master/fdroidserver/update.py) (the `found_in_flavor` test, and `sorted(sourcedirs)` for the order).
 
 To add the app, open a merge request on [fdroiddata](https://gitlab.com/fdroid/fdroiddata) that adds `metadata/com.gbros.tabslite.yml` (the maintainer's step). A starting point, to check with `fdroid lint` and `fdroid build` there:
 
@@ -115,7 +119,7 @@ Changelog: https://github.com/More-Than-Solitaire/Tabs-Lite/releases
 
 AntiFeatures:
   NonFreeNet:
-    en-US: Searches and downloads tabs from ultimate-guitar.com.
+    en-US: Searches ultimate-guitar.com, and reads tabs, chord shapes and shared playlists from the tabslite.com API, whose server code isn't public.
 
 RepoType: git
 Repo: https://github.com/More-Than-Solitaire/Tabs-Lite.git
@@ -137,4 +141,4 @@ CurrentVersionCode: 4200
 Use the first release that has the `foss` flavor for the build entry (4.2.0 above is a placeholder). With `UpdateCheckMode: Tags`, F-Droid adds a build for each new `v*` tag by reading `versionName`/`versionCode` from `app/build.gradle.kts`, so releases need nothing else. `scripts/check-foss-deps.sh` runs the same kind of check as F-Droid's scanner for the libraries it rejects, so a PR that would break the F-Droid build fails CI first.
 
 ## Dependency updates
-[`.github/dependabot.yml`](.github/dependabot.yml) opens weekly grouped PRs for GitHub Actions (which keeps the SHA-pinned actions current) and for Gradle dependencies in `gradle/libs.versions.toml`.
+[`.github/dependabot.yml`](.github/dependabot.yml) opens weekly grouped PRs for GitHub Actions (which keeps the SHA-pinned actions current) and for Gradle dependencies in `gradle/libs.versions.toml`. The Sentry SDK and the Sentry Gradle plugin have a group of their own, so they're updated together.

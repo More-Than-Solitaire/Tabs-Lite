@@ -8,6 +8,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.json.Json
@@ -96,19 +98,21 @@ internal class TabsLiteApi(
      * @throws NotFoundException if the server answers 404
      * @throws NoInternetException if the server couldn't be reached, or answered that it's busy or
      * failing for now (429 or 5xx), so callers such as the playlist tab downloader try again later
-     * @throws TabsLiteApiException if the server answers with any other error
-     * @throws kotlinx.serialization.SerializationException if the response isn't JSON
+     * @throws TabsLiteApiException if the server answers with any other error, or with something
+     * other than JSON (as when the website answers `/api` itself with its HTML page, because the
+     * API isn't deployed behind it)
+     * @throws kotlinx.serialization.SerializationException if a JSON response can't be parsed
      * @throws IllegalArgumentException if the response isn't a JSON object
      */
     private suspend fun get(url: String): Map<String, Any?> {
-        val (status, body) = try {
+        val (status, contentType, body) = try {
             val response = client.get(url) {
                 timeout {
                     connectTimeoutMillis = CONNECT_TIMEOUT_MS
                     requestTimeoutMillis = REQUEST_TIMEOUT_MS
                 }
             }
-            response.status.value to response.bodyAsText()
+            Triple(response.status.value, response.contentType(), response.bodyAsText())
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -120,6 +124,9 @@ internal class TabsLiteApi(
         if (status == 404) throw NotFoundException("tabslite.com has no ${url.removePrefix(baseUrl).substringBefore('?')}")
         if (status == 429 || status in 500..599) throw NoInternetException("tabslite.com is unavailable for now", TabsLiteApiException(status))
         if (status !in 200..299) throw TabsLiteApiException(status)
+        if (contentType != null && !contentType.match(ContentType.Application.Json)) {
+            throw TabsLiteApiException(status, "${contentType.withoutParameters()} instead of JSON")
+        }
         val element = Json.parseToJsonElement(body)
         require(element is JsonObject) { "Expected a JSON object from tabslite.com" }
         return element.toPlain()
@@ -164,6 +171,9 @@ internal class TabsLiteApi(
 }
 
 /**
- * tabslite.com answered a request with an error other than 404
+ * tabslite.com answered a request with an error other than 404, or with something other than JSON
+ *
+ * @param detail what was wrong with an answer whose [status] was fine, or null
  */
-class TabsLiteApiException(val status: Int) : Exception("tabslite.com answered HTTP $status")
+class TabsLiteApiException(val status: Int, detail: String? = null) :
+    Exception("tabslite.com answered HTTP $status" + (detail?.let { " with $it" } ?: ""))
