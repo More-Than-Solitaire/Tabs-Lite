@@ -119,16 +119,6 @@ extension PageTurnerMode {
     }
 }
 
-extension TabColumns {
-    var label: String {
-        switch self {
-        case .auto: L.s("tab_columns_selection_auto")
-        case .one: L.s("tab_columns_selection_one")
-        case .two: L.s("tab_columns_selection_two")
-        }
-    }
-}
-
 extension ChordNotation {
     var label: String {
         switch self {

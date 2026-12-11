@@ -81,7 +81,6 @@ public final class FakeTabViewModel: TabViewModeling {
         state.canEditNote = store.isSignedIn
         state.fontSizeSp = fontSize
         state.fontStyle = settings.fontStyle
-        state.tabColumns = settings.tabColumns
         state.pageTurnerMode = store.isPlus ? settings.pageTurnerMode : .off
 
         var autoscroll = self.autoscroll

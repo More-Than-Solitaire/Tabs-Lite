@@ -12,10 +12,8 @@ struct TabsLiteApp: App {
     init() {
         // the fakes start with a free account; screenshots of the Pro states launch with `-pro`
         if ScreenshotOptions.pro { FakeStore.shared.isPlus = true }
-        // iPad screenshots of a tab in columns, with its chords pinned
-        if let columns = ScreenshotOptions.tabColumns { FakeStore.shared.settings.tabColumns = columns }
+        // screenshots of a tab with its chords pinned
         if ScreenshotOptions.pinChords { FakeStore.shared.settings.pinChords = true }
-        if let size = ScreenshotOptions.fontSize { FakeStore.shared.settings.fontSizeSp = size }
         #if FOSS
         // the edition without accounts, on the fakes too
         FakeStore.shared.accountsAvailable = false

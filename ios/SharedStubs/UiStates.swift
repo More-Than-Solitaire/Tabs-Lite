@@ -248,8 +248,6 @@ public struct TabUiState: Hashable, Sendable {
     public var canEditNote = false
     public var fontSizeSp: Double = 14
     public var fontStyle: FontStyle = .modern
-    /// How many columns the tab is shown in on wide screens
-    public var tabColumns: TabColumns = .auto
     public var pageTurnerMode: PageTurnerMode = .off
     public var autoscroll = AutoscrollUiState()
     public var chords = TabChordsUiState()
@@ -527,8 +525,6 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     /// Whether Pro features are shown at all; without Pro in this edition, the Pro settings are hidden
     public var proAvailable = true
     public var chordNotation: ChordNotation = .english
-    /// How many columns tabs are shown in on wide screens. The screen only shows it on an iPad.
-    public var tabColumns: TabColumns = .auto
     public init() {}
 
     /// Whether the Pro settings (autoscroll button opacity, hiding the system bars, page turner) are shown, locked or not

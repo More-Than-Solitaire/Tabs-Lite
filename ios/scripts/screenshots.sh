@@ -5,8 +5,8 @@
 # screen on the fake ViewModels and sample data (-fakes).
 # With `foss`, it screenshots the free software edition (the TabsLiteFoss target) instead: the screens that
 # differ without accounts or Pro, mostly on the fakes, since its tabs come from the tabslite.com API.
-# With `ipad` (on an iPad simulator), it screenshots what's different on an iPad, on the fakes: bigger text, a
-# tab in columns with the chords in a rail, the chord popover and the Columns on tablets setting.
+# With `ipad` (on an iPad simulator), it screenshots what's different on an iPad, on the fakes: bigger text, the
+# pinned chords as a strip in portrait and a rail in landscape, and the chord popover.
 #   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder> [foss|ipad]
 set -euo pipefail
 DEVICE="$1"
@@ -48,12 +48,11 @@ foss_shots() {
 }
 
 ipad_shots() {
-  # the simulator starts in portrait, where Auto shows one column and Two shows two
   shoot ipad-01-tab -fakes -route tabslite://tab/sample-amazing-grace
-  shoot ipad-02-tab-two-columns -fakes -route tabslite://tab/sample-amazing-grace -tabColumns two -pinChords -fontSize 24
-  shoot ipad-03-tablature-two-columns -fakes -route tabslite://tab/sample-greensleeves -tabColumns two -fontSize 24
+  shoot ipad-02-pinned-chords -fakes -route tabslite://tab/sample-amazing-grace -pinChords
+  shoot ipad-03-pinned-chords-landscape -fakes -route tabslite://tab/sample-amazing-grace -pinChords -landscape
   shoot ipad-04-chord-popover -fakes -route tabslite://tab/sample-amazing-grace -openChord G
-  shoot ipad-05-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
+  shoot ipad-05-tablature-landscape -fakes -route tabslite://tab/sample-greensleeves -landscape
 }
 
 for APPEARANCE in light dark; do

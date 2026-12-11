@@ -326,7 +326,6 @@ extension SharedStubs.TabUiState {
         canEditNote = state.canEditNote
         fontSizeSp = Double(state.fontSizeSp)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
-        tabColumns = state.tabColumns.sameCase(in: SharedStubs.TabColumns.self)
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
 
         var autoscroll = SharedStubs.AutoscrollUiState()

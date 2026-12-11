@@ -320,21 +320,26 @@ struct PinnedChordsStrip: View {
     }
 }
 
-/// The tab's chords pinned in a rail down the trailing edge, on a wide iPad screen where the tab has room beside
-/// it but not to spare above it (`ChordRail` in `PinnedChords.kt`)
+/// The tab's chords pinned in a rail down the trailing edge, in landscape, where the tab has room beside it but not
+/// to spare above it (`ChordRail` in `PinnedChords.kt`). A tablet-sized screen's rail is two chords wide.
 struct PinnedChordsRail: View {
     let chords: TabChordsUiState
+    var columns = 1
     let onChordClick: (String) -> Void
+
+    private var isPiano: Bool { chords.instrument == .piano }
+    /// The width of each chord in the rail
+    private var itemWidth: CGFloat { isPiano ? 96 : 56 }
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: 14) {
-                if chords.instrument == .piano {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(itemWidth), spacing: 10), count: max(columns, 1)), spacing: 12) {
+                if isPiano {
                     ForEach(chords.pinnedPianoChords, id: \.self) { voicing in
                         Button { onChordClick(voicing.chordId) } label: {
                             VStack(spacing: 2) {
-                                Text(chords.chordNotation.display(voicing.chordId)).font(.callout.bold())
-                                PianoKeyboardView(voicing: voicing).frame(width: 120)
+                                Text(chords.chordNotation.display(voicing.chordId)).font(.caption.bold())
+                                PianoKeyboardView(voicing: voicing).frame(width: itemWidth)
                             }
                         }
                         .buttonStyle(.plain)
@@ -343,18 +348,18 @@ struct PinnedChordsRail: View {
                     ForEach(chords.pinnedVariations) { variation in
                         Button { onChordClick(variation.chordId) } label: {
                             VStack(spacing: 2) {
-                                Text(chords.chordNotation.display(variation.chordId)).font(.callout.bold())
-                                ChordDiagramView(variation: variation, showStringLabels: false, labelSize: 12).frame(width: 80)
+                                Text(chords.chordNotation.display(variation.chordId)).font(.caption.bold())
+                                ChordDiagramView(variation: variation, showStringLabels: false, labelSize: 10).frame(width: itemWidth)
                             }
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
-            .padding(.vertical)
+            .padding(.vertical, 8)
             .padding(.horizontal, 10)
         }
-        .frame(width: chords.instrument == .piano ? 140 : 100)
+        .fixedSize(horizontal: true, vertical: false)
         .background(.bar)
     }
 }

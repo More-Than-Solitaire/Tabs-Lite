@@ -132,7 +132,6 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         state.isPlus = store.isPlus
         state.proAvailable = store.accountsAvailable
         state.chordNotation = store.settings.chordNotation
-        state.tabColumns = store.settings.tabColumns
         return state
     }
 
@@ -140,7 +139,6 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
     public func setAutoscrollHideSystemBars(hide: Bool) { store.settings.autoscrollHideSystemBars = hide }
     public func setPageTurnerMode(mode: PageTurnerMode) { if store.isPlus { store.settings.pageTurnerMode = mode } }
     public func setChordNotation(notation: ChordNotation) { store.settings.chordNotation = notation }
-    public func setTabColumns(columns: TabColumns) { store.settings.tabColumns = columns }
 }
 
 @Observable

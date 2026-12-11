@@ -4,41 +4,19 @@ import SwiftUI
 /// Tab content (`TabContentBlockView.kt`): tablature and chord charts in monospaced lines that scroll sideways
 /// instead of wrapping, lyric lines with chords above their letters that wrap between words, and plain text
 /// with inline chords. Chords are links that open the chord sheet; other links open with `openURL`.
-///
-/// On an iPad it can show the blocks in pages of columns (`TabColumnsLayout`), like a songbook.
 struct TabContentView: View {
     let blocks: [TabContentBlock]
     let fontSize: Double
     let fontStyle: FontStyle
     let notation: ChordNotation
-    /// How many columns to show the tab in: more than one shows it in pages `pageHeight` tall
-    var columns = 1
-    var pageHeight: CGFloat = 0
-    /// Set to where the pages are, in columns
-    var pages: TabPagePositions? = nil
     let onChordClick: (String) -> Void
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Group {
-            if columns > 1, let pages {
-                TabColumnsLayout(columns: columns, pageHeight: pageHeight, keepWithNext: blocks.map(TabPageLayout.isHeading), positions: pages) {
-                    ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                        // one subview a block, so a block is never split between columns
-                        VStack(alignment: .leading, spacing: 4) {
-                            blockView(block)
-                        }
-                        .padding(.top, block.spaceBefore ? fontSize * 0.8 : 0)
-                    }
-                }
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { pages.top = $0 }
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                        blockView(block)
-                            .padding(.top, block.spaceBefore ? fontSize * 0.8 : 0)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+                blockView(block)
+                    .padding(.top, block.spaceBefore ? fontSize * 0.8 : 0)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

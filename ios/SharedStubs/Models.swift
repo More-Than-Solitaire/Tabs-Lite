@@ -379,35 +379,6 @@ public enum AutoscrollMode: String, CaseIterable, Hashable, Sendable { case time
 /// `com.gbros.tabslite.data.PageTurnerMode`
 public enum PageTurnerMode: String, CaseIterable, Hashable, Sendable { case off, autoscroll, pageDown, lineDown }
 
-/// `com.gbros.tabslite.data.TabColumns`: how many columns a tab is shown in on a wide screen, such as an iPad
-/// on a music stand
-public enum TabColumns: String, CaseIterable, Hashable, Sendable {
-    /// Two columns on a wide landscape screen, one otherwise
-    case auto
-    /// Always one column
-    case one
-    /// Two columns whenever the screen is wide enough for them
-    case two
-
-    /// The narrowest window two columns are shown in when the user asks for them (a small tablet)
-    public static let minTwoColumnWidth: Double = 600
-    /// The narrowest landscape window `auto` shows two columns in (a tablet in landscape)
-    public static let autoTwoColumnWidth: Double = 840
-    /// The shortest window two columns are shown in: shorter is a phone in landscape
-    public static let minTwoColumnHeight: Double = 480
-
-    /// How many columns to show a tab in, in a window `width` wide and `height` tall (in points). Phone-sized
-    /// windows, including a phone in landscape, always get one column, whatever the setting.
-    public func count(width: Double, height: Double) -> Int {
-        if height < Self.minTwoColumnHeight { return 1 }
-        switch self {
-        case .one: return 1
-        case .two: return width >= Self.minTwoColumnWidth ? 2 : 1
-        case .auto: return width >= Self.autoTwoColumnWidth && width > height ? 2 : 1
-        }
-    }
-}
-
 /// `com.gbros.tabslite.data.chord.ChordNotation`
 public enum ChordNotation: String, CaseIterable, Hashable, Sendable {
     case english, german, solfege
