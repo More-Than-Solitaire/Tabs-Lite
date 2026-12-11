@@ -5,7 +5,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.sync.SharingRules
-import com.gbros.tabslite.utilities.AccountsUnavailableException
+import com.gbros.tabslite.data.AccountsUnavailableException
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.utilities
 
+import com.gbros.tabslite.data.AccountsUnavailableException
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException

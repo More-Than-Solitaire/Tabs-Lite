@@ -11,7 +11,7 @@ import com.gbros.tabslite.data.servertypes.TabRequestTypeFields
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.utilities.AccountsUnavailableException
+import com.gbros.tabslite.data.AccountsUnavailableException
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ChordFetchReports
 import com.gbros.tabslite.utilities.ErrorReports

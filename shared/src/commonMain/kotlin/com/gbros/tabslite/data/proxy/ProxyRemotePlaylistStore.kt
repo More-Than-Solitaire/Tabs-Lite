@@ -2,7 +2,7 @@ package com.gbros.tabslite.data.proxy
 
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.SharingRules
-import com.gbros.tabslite.utilities.AccountsUnavailableException
+import com.gbros.tabslite.data.AccountsUnavailableException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
