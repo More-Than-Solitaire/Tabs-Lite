@@ -390,6 +390,9 @@ final class SharingTests: XCTestCase {
         playlist.removeMember(uid: "uid-ben")
         XCTAssertEqual(playlist.state.people?.map(\.uid), ["uid-grace"])
         XCTAssertEqual(playlist.state.memberCount, 1)
+    }
+}
+
 /// What the edition without accounts (the `TabsLiteFoss` target, `Edition.FOSS`) shows, on the fakes with
 /// `accountsAvailable` off, against the full edition's (`FossEditionTest.kt`)
 final class EditionTests: XCTestCase {
