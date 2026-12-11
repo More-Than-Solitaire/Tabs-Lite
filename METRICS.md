@@ -46,7 +46,7 @@ Engagement:
 - `search.submitted` (count, `via`), `search.performed` (count, `kind`), `search.tab_suggestion.opened` (count, Android, `in_playlist`, `in_favorites`).
 - `playlist.created` (`from`, `has_description`), `playlist.tabs_added` (`from`, `tab_count`), `playlist.description_changed` (`has_description`), `favorite.toggled` (`added`): counts, Android.
 
-Display settings: `tab.zoom.font_size_sp`, `tab.autoscroll.delay_ms`, `tab.autoscroll.started`, `tab.autoscroll.mode_changed`, `tab.use_flats.toggled`, `tab.chord_follow.seconds`, `tab.session.font_size_sp`, `tab.session.autoscroll_delay_ms`.
+Display settings: `tab.zoom.font_size_sp`, `tab.autoscroll.delay_ms` (left out with the slider at the bottom, which stops scrolling: `tab.autoscroll.stopped` instead), `tab.autoscroll.started`, `tab.autoscroll.mode_changed`, `tab.use_flats.toggled`, `tab.chord_follow.seconds`, `tab.session.font_size_sp`, `tab.session.autoscroll_delay_ms`.
 
 Tuner: `tuner.session.started`, `tuner.session.duration_ms`, `tuner.session.strings_tuned`, `tuner.permission`, `tuner.custom_tuning.saved`, `tuner.reference_tone.played`.
 

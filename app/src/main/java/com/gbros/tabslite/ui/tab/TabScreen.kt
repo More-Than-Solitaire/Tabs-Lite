@@ -853,8 +853,9 @@ fun TabScreen(
             val pacer = AutoscrollPacer()
             while (isActive) {
                 val frameTimeNanos = withFrameNanos { it }
-                if (!scrollState.isScrollInProgress && scrollState.canScrollForward) {  // pause autoscroll while user is manually scrolling
-                    val px = pacer.pixelsFor(frameTimeNanos, autoscrollDelay)
+                val delayMs = autoscrollDelay  // null with the slider at the bottom: stay on, but don't move
+                if (delayMs != null && !scrollState.isScrollInProgress && scrollState.canScrollForward) {  // pause autoscroll while user is manually scrolling
+                    val px = pacer.pixelsFor(frameTimeNanos, delayMs)
                     if (px > 0) scrollState.scrollBy(px.toFloat())
                 } else {
                     pacer.skip(frameTimeNanos)

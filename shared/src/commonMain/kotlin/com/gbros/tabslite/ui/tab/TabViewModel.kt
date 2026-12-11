@@ -139,9 +139,10 @@ data class AutoscrollUiState(
     val systemBarsHidden: Boolean get() = hideSystemBars && !paused
 
     /**
-     * The delay between 1px scrolls for [sliderPosition]
+     * The delay between 1px scrolls for [sliderPosition], or null with the slider at the bottom,
+     * which stops scrolling without pausing autoscroll
      */
-    val delayMs: Float get() = autoscrollDelayMs(sliderPosition)
+    val delayMs: Float? get() = autoscrollDelayMs(sliderPosition)
 }
 
 /**
