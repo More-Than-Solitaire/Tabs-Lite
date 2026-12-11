@@ -58,7 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import io.sentry.Sentry
+import com.gbros.tabslite.platform.EditionServices
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
@@ -130,7 +130,7 @@ fun NavGraphBuilder.homeScreen(
         LaunchedEffect(viewModel) {
             // the first state after the placeholder is the saved data: the app's start is done
             viewModel.state.drop(1).first()
-            Sentry.reportFullyDisplayed()
+            EditionServices.reportFullyDisplayed()
         }
         // what the search field shows is kept here, so typing never waits on the ViewModel
         var searchBarQuery by remember { mutableStateOf(viewModel.tabSearchBarViewModel.query) }

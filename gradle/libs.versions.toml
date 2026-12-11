@@ -29,9 +29,9 @@ room = "2.8.5"
 spotless = "8.12.0"
 workRuntime = "2.12.0"
 composeExtendedGestures = "3.1"
-googleServices = "4.6.0"
 uiText = "1.13.1"
 sentry = "6.28.0"
+sentrySdk = "8.66.0"
 skie = "0.10.16"
 sqlite = "2.6.2"
 
@@ -71,6 +71,15 @@ androidx-credentials-play-services-auth = { group = "androidx.credentials", name
 google-identity-googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleId" }
 android-billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "billing" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+# the Sentry SDK and the integrations the Sentry Gradle plugin used to add by itself (its
+# auto-installation is off, so they're only in the full flavor)
+sentry-bom = { module = "io.sentry:sentry-bom", version.ref = "sentrySdk" }
+sentry-android = { module = "io.sentry:sentry-android" }
+sentry-android-fragment = { module = "io.sentry:sentry-android-fragment" }
+sentry-android-sqlite = { module = "io.sentry:sentry-android-sqlite" }
+sentry-compose-android = { module = "io.sentry:sentry-compose-android" }
+sentry-kotlin-extensions = { module = "io.sentry:sentry-kotlin-extensions" }
+sentry-okhttp = { module = "io.sentry:sentry-okhttp" }
 google-android-material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 org-jetbrains-kotlin-stdlib-jdk8 = { group = "org.jetbrains.kotlin", name = "kotlin-stdlib-jdk8", version.ref = "kotlinStdlibJdk8" }
 org-jetbrains-kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinCoroutines" }
@@ -93,6 +102,5 @@ compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
-google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 sentry = { id = "io.sentry.android.gradle", version.ref = "sentry" }
 skie = { id = "co.touchlab.skie", version.ref = "skie" }

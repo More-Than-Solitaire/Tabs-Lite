@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Firebase client configuration, which the google-services Gradle plugin used to generate
+     from app/google-services.json. Committed by hand so that plugin isn't part of the build (the
+     foss flavor has no Firebase). These are public client identifiers, not secrets. Firebase
+     looks them up by name, so lint can't see them used. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <string name="default_web_client_id" translatable="false">442430777802-js1jnsaiftd0elplor1tb1k7n7d5f1qm.apps.googleusercontent.com</string>
+    <string name="gcm_defaultSenderId" translatable="false">442430777802</string>
+    <string name="google_api_key" translatable="false">AIzaSyDkBy5ak-LT_8dXZdYs-MrKJNRWKQVhGLg</string>
+    <string name="google_app_id" translatable="false">1:442430777802:android:31336e7104a08c0855c733</string>
+    <string name="google_crash_reporting_api_key" translatable="false">AIzaSyDkBy5ak-LT_8dXZdYs-MrKJNRWKQVhGLg</string>
+    <string name="google_storage_bucket" translatable="false">tabslite.firebasestorage.app</string>
+    <string name="project_id" translatable="false">tabslite</string>
+</resources>

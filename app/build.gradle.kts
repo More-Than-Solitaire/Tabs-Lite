@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
-    alias(libs.plugins.google.services)
 
     alias(libs.plugins.sentry)
 }
@@ -54,9 +53,25 @@ android {
         versionCode = 4200
         versionName = "4.2.0"
     }
+
+    // Two editions with the same application ID (see Edition in :shared). `full` is the Google
+    // Play build, with Firebase, accounts, Tabs Lite Pro and Sentry; `foss` (F-Droid, GitHub
+    // Releases) has none of them and reads public data through https://tabslite.com/api.
+    // Each flavor's source set has its own platform/EditionServices.kt.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") {
+            dimension = "edition"
+        }
+        create("foss") {
+            dimension = "edition"
+        }
+    }
+
     buildTypes {
         debug {
-            // keep debug data separate in Sentry so it doesn't skew usage statistics
+            // keep debug data separate in Sentry so it doesn't skew usage statistics (the full
+            // flavor's manifest reads it)
             manifestPlaceholders["sentryEnvironment"] = "debug"
         }
         release {
@@ -122,14 +137,24 @@ dependencies {
     implementation(libs.org.jetbrains.kotlinx.datetime)
     implementation(libs.ktor.client.core)
     implementation(libs.compose.reorderable)
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.firestore)
-    implementation(libs.firebase.auth)
-    implementation(libs.firebase.functions)
-    implementation(libs.androidx.credentials)
-    implementation(libs.androidx.credentials.play.services.auth)
-    implementation(libs.google.identity.googleid)
-    implementation(libs.android.billing.ktx)
+
+    // Only the full (Google Play) edition has Firebase, Google sign-in, Play Billing and Sentry.
+    // scripts/check-foss-deps.sh checks none of them reach the foss build.
+    "fullImplementation"(platform(libs.firebase.bom))
+    "fullImplementation"(libs.firebase.firestore)
+    "fullImplementation"(libs.firebase.auth)
+    "fullImplementation"(libs.firebase.functions)
+    "fullImplementation"(libs.androidx.credentials)
+    "fullImplementation"(libs.androidx.credentials.play.services.auth)
+    "fullImplementation"(libs.google.identity.googleid)
+    "fullImplementation"(libs.android.billing.ktx)
+    "fullImplementation"(platform(libs.sentry.bom))
+    "fullImplementation"(libs.sentry.android)
+    "fullImplementation"(libs.sentry.android.fragment)
+    "fullImplementation"(libs.sentry.android.sqlite)
+    "fullImplementation"(libs.sentry.compose.android)
+    "fullImplementation"(libs.sentry.kotlin.extensions)
+    "fullImplementation"(libs.sentry.okhttp)
 
     testImplementation(project(":testing"))
     testImplementation(libs.junit)
@@ -147,6 +172,13 @@ dependencies {
 sentry {
     org.set("more-than-solitaire")
     projectName.set("android")
+
+    // The foss flavor has no Sentry: no uploads or bytecode instrumentation for it, and the SDK
+    // is added by hand to the full flavor (above) rather than to every variant
+    ignoredFlavors.set(setOf("foss"))
+    autoInstallation {
+        enabled.set(false)
+    }
 
     // this will upload your source code to Sentry to show it as part of the stack traces
     // disable if you don't want to expose your sources

@@ -29,7 +29,7 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_21)
         }
 
-        // JVM unit tests (commonTest and androidHostTest), run by testDebugUnitTest below
+        // JVM unit tests (commonTest and androidHostTest), run by testFullDebugUnitTest and testFossDebugUnitTest below
         withHostTest {
             isReturnDefaultValues = true
         }
@@ -100,11 +100,14 @@ dependencies {
     add("kspIosSimulatorArm64", libs.room.compiler)
 }
 
-// PR CI runs `testDebugUnitTest` across the build; the multiplatform Android library has a single
-// variant whose test task is named differently, so this runs it too. Lint checks this module as part
-// of :app's lintDebug (checkDependencies there).
-tasks.register("testDebugUnitTest") {
-    group = "verification"
-    description = "Runs the shared module's JVM tests (the same as testAndroidHostTest)"
-    dependsOn("testAndroidHostTest")
+// PR CI runs `testFullDebugUnitTest testFossDebugUnitTest` across the build (the app's two
+// editions); the multiplatform Android library has a single variant whose test task is named
+// differently, so these run it too (once, however many are asked for). Lint checks this module as
+// part of :app's lintFullDebug and lintFossDebug (checkDependencies there).
+listOf("testFullDebugUnitTest", "testFossDebugUnitTest").forEach { name ->
+    tasks.register(name) {
+        group = "verification"
+        description = "Runs the shared module's JVM tests (the same as testAndroidHostTest)"
+        dependsOn("testAndroidHostTest")
+    }
 }
