@@ -295,7 +295,7 @@ class TabRepository(
                 // store every version, so the song's versions can be shown without loading each one
                 dataAccess.insertTabsIfMissing(searchResult.getAllTabs())
 
-                AppLog.d(TAG, "Successful search for $query page $page.  Results: ${searchResult.getSongs().size}")
+                AppLog.d(TAG, "Successful search, page $page.  Results: ${searchResult.getSongs().size}")
                 searchResult.getTabsInOrder()
             }
         }

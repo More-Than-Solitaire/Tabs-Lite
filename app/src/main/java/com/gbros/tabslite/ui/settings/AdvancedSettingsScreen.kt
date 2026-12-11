@@ -60,6 +60,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.TabColumns
@@ -139,6 +140,8 @@ fun AdvancedSettingsScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.navigationBars)
+                // in the middle of a tablet's screen, still scrolling with a drag anywhere across it
+                .readableWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             // Pro settings, left out without Pro in this edition

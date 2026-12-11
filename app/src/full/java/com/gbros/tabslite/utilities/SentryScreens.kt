@@ -23,7 +23,11 @@ object SentryScreens {
         ?.substringAfterLast('.')
         ?.takeIf { it.isNotBlank() }
 
-    fun isPrivate(screen: String?): Boolean = screen in PRIVATE_SCREENS
+    /**
+     * Whether a report's screenshot and layout must be left out: on a [private screen][PRIVATE_SCREENS],
+     * or while a dialog or sheet showing personal data is open over any screen ([PrivateContent])
+     */
+    fun isPrivate(screen: String?): Boolean = screen in PRIVATE_SCREENS || PrivateContent.isShown
 
     /**
      * Report [navController]'s screen changes, until the returned listener is removed
