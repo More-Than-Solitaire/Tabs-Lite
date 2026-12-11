@@ -124,6 +124,14 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID" || true
 
+      # an iPad too, for the tablet layouts: booted now so it's ready once the build is
+      - name: Pick an iPad simulator
+        id: ipad
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py ipad)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+
       - name: Build
         run: |
           # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
@@ -157,6 +165,17 @@ jobs:
             -resultBundlePath build/TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
 
+      # the same build (the app runs on iPhone and iPad), so this only adds the UI tests' run time
+      - name: UI tests on an iPad
+        run: |
+          xcodebuild test-without-building \
+            -project TabsLite.xcodeproj -scheme TabsLite \
+            -destination "id=${{ steps.ipad.outputs.udid }}" \
+            -only-testing:TabsLiteUITests \
+            -derivedDataPath build \
+            -resultBundlePath build/TestResults-iPad.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
       - name: Add the sample data to the Firebase emulators
         if: steps.shots.outputs.take == 'true'
         working-directory: .
@@ -168,6 +187,10 @@ jobs:
       - name: Screenshots
         if: steps.shots.outputs.take == 'true'
         run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots
+
+      - name: iPad screenshots
+        if: steps.shots.outputs.take == 'true'
+        run: bash scripts/screenshots.sh "${{ steps.ipad.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots/ipad tablet
 
       # The free software edition (the TabsLiteFoss target): the same sources without Firebase, Google
       # sign-in, Sentry or StoreKit
@@ -221,5 +244,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ios-test-results
-          path: ios/build/TestResults.xcresult
+          path: ios/build/TestResults*.xcresult
           if-no-files-found: ignore
