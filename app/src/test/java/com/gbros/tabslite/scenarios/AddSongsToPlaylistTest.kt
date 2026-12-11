@@ -48,13 +48,13 @@ class AddSongsToPlaylistTest {
     fun songsPickedFromPopularStayPickedWhenItRefreshes() = app.scenario {
         backend.addTab(songName = "Creep", artistName = "Radiohead", votes = 20)
         backend.addTab(songName = "Hallelujah", artistName = "Jeff Buckley", votes = 10)
-        startBackgroundWork()
+        refreshPopular()
         val gig = playlistOf("Gig")
         val home = newHome()
         home.pickSong("Creep")
 
-        // Popular refreshes just after launch, replacing every entry in it
-        startBackgroundWork()
+        // Popular refreshes again (as just after launch), replacing every entry in it
+        refreshPopular()
 
         assertEquals(listOf("Creep"), pickedSongs(home))
         home.addPickedSongsTo(home.state.shown().playlists.single())
@@ -67,13 +67,13 @@ class AddSongsToPlaylistTest {
     fun aPickedSongThatLeavesPopularIsUnpicked() = app.scenario {
         backend.addTab(songName = "Creep", artistName = "Radiohead", votes = 20)
         val hallelujah = backend.addTab(songName = "Hallelujah", artistName = "Jeff Buckley", votes = 10)
-        startBackgroundWork()
+        refreshPopular()
         val gig = playlistOf("Gig")
         val home = newHome()
         home.pickSong("Creep")
 
         backend.topTabIds = listOf(hallelujah.tabId)
-        startBackgroundWork()
+        refreshPopular()
 
         assertEquals(emptyList<String>(), pickedSongs(home))
         // nothing is added, so the screen doesn't say anything was

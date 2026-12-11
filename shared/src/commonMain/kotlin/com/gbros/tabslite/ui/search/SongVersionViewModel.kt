@@ -113,11 +113,12 @@ class SongVersionViewModel(
             }
         }
 
-        // show the song's name in the search bar once it's known, unless the user has typed something
+        // show the song's name in the search bar once it's known, unless the user has already
+        // changed the search bar (even if they cleared it again)
         viewModelScope.launch {
             val songName = versions.first { it.isNotEmpty() }.first().songName
-            if (tabSearchBarViewModel.query.isEmpty()) {
-                tabSearchBarViewModel.onQueryChange(songName)
+            if (!tabSearchBarViewModel.userEdited) {
+                tabSearchBarViewModel.showQuery(songName)
                 searchQueryRevision.value++
             }
         }

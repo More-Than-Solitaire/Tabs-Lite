@@ -351,7 +351,7 @@ class TestSearchScreen internal constructor(
  * Every version of one song
  */
 class TestSongVersionScreen internal constructor(
-    private val viewModel: SongVersionViewModel,
+    internal val viewModel: SongVersionViewModel,
 ) : OpenScreen() {
 
     /**

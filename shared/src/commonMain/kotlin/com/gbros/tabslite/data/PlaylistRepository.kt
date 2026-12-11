@@ -110,7 +110,7 @@ class PlaylistRepository(
     /**
      * Replace the Popular playlist with the current most popular tabs
      */
-    private suspend fun refreshTopTabs() {
+    suspend fun refreshTopTabs() {
         try {
             val topTabs = backend.fetchTopTabs()
             if (topTabs.isEmpty()) {

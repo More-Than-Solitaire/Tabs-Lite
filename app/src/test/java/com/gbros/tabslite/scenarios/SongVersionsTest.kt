@@ -1,10 +1,16 @@
 package com.gbros.tabslite.scenarios
 
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.ui.search.SongVersionDestination
+import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,6 +20,9 @@ import org.robolectric.RobolectricTestRunner
 class SongVersionsTest {
     @get:Rule
     val app = TestApp()
+
+    @get:Rule
+    val compose = createComposeRule()
 
     @Test
     fun aSongShowsEveryVersionMostVotedFirst() = app.scenario {
@@ -36,15 +45,49 @@ class SongVersionsTest {
     }
 
     @Test
-    fun theSearchFieldTakesTheSongNameOnceItsKnown() = app.scenario {
+    fun theSearchFieldShowsTheSongNameOnceItsKnown() = app.scenario {
         val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
-
+        // offline, so the screen is drawn before the song's name is known
+        backend.failure = FakeTabsBackend.Failure.Offline
         val screen = newSongVersions(tab.songId)
+        compose.setContent {
+            AppTheme {
+                SongVersionDestination(
+                    viewModel = screen.viewModel,
+                    tabPane = null,
+                    onNavigateToTabByTabId = {},
+                    onNavigateToTabByPlaylistEntryId = {},
+                    onNavigateToSearch = {},
+                    onNavigateBack = {},
+                )
+            }
+        }
+        settle()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).assert(hasText("Creep").not())
 
-        // the field seeds itself from the search bar when it's first drawn, before the name is
-        // known, and takes its text again only when the revision goes up
-        assertTrue(screen.state.shown().searchQueryRevision > 0)
-        assertEquals("Creep", screen.searchBar.query)
+        // the song's name becomes known once one of its tabs is opened
+        backend.failure = null
+        newTabScreen(tab.tabId).state.shown()
+        settle()
+        compose.waitForIdle()
+
+        compose.onNode(hasSetTextAction()).assertTextContains("Creep")
+    }
+
+    @Test
+    fun theSongNameDoesntFillASearchBarTheUserCleared() = app.scenario {
+        val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
+        backend.failure = FakeTabsBackend.Failure.Offline
+        val screen = newSongVersions(tab.songId)
+        screen.searchBar.type("h")
+        screen.searchBar.type("")
+
+        backend.failure = null
+        newTabScreen(tab.tabId).state.shown()
+
+        assertEquals("", screen.searchBar.query)
+        assertEquals(0, screen.state.shown().searchQueryRevision)
     }
 
     @Test
