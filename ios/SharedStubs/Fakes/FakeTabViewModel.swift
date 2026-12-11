@@ -72,6 +72,8 @@ public final class FakeTabViewModel: TabViewModeling {
         state.canRate = store.isSignedIn
         state.myNote = store.notes[tab.tabId]
         state.canEditNote = store.isSignedIn
+        // the fake's user writes tabs as "you"
+        state.canEditOwn = store.isSignedIn && tab.contributorUserName == "you" && (tab.status == "private" || tab.status == "pending")
         state.fontSizeSp = fontSize
         state.fontStyle = settings.fontStyle
         state.pageTurnerMode = store.isPlus ? settings.pageTurnerMode : .off

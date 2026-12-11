@@ -95,8 +95,8 @@ final class SharedViewModelFactory: ViewModelFactory {
     func playlistEntry(entryId: Int) -> any TabViewModeling { TabAdapter(kotlin.playlistEntry(entryId: Int32(entryId))) }
     func playlist(playlistId: Int) -> any PlaylistViewModeling { PlaylistAdapter(kotlin.playlist(playlistId: Int32(playlistId))) }
     func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { SharedPlaylistAdapter(kotlin.sharedPlaylist(shareId: shareId)) }
-    func createTab(songId: String?, tabId: String?, editTabId: String?, importFile: URL?, songQuery: String?) -> any CreateTabViewModeling {
-        CreateTabAdapter(kotlin.createTab(songId: songId, tabId: tabId, editTabId: editTabId, importFile: importFile?.absoluteString, editOwn: false, songQuery: songQuery))
+    func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?) -> any CreateTabViewModeling {
+        CreateTabAdapter(kotlin.createTab(songId: songId, tabId: tabId, editTabId: editTabId, importFile: importFile?.absoluteString, editOwn: editOwn, songQuery: songQuery))
     }
     func tuner() -> any TunerViewModeling { TunerAdapter(kotlin.tuner()) }
     func tuningPicker(instrument: SharedStubs.TunerInstrument?) -> any TuningPickerViewModeling {

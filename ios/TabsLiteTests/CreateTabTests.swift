@@ -1,0 +1,125 @@
+import Shared
+import SharedStubs
+import XCTest
+@testable import TabsLite
+
+/// The create tab screen's Swift parts that have to agree with the Kotlin `CreateTabViewModel` they drive
+final class CreateTabKotlinAgreementTests: XCTestCase {
+    /// Documents with text, staves, gaps between staves, and text after a staff
+    private let documents = [
+        "",
+        "Just a line",
+        "[Verse]\n{ch:G}Amazing {ch:C}grace\n\n[Chorus]\nHow sweet",
+        "[tab]e|---0---|\nB|---1---|[/tab]",
+        "Intro\n[tab]e|---0---|\nB|---1---|\n\ne|---2---|\nB|---3---|[/tab]\nAfter the staves",
+        "[tab]e|-0-|\nB|-1-|[/tab]\n\n\nSome words\n[tab]G|-2-|\nD|-2-|[/tab]",
+        "[tab]{ch:Am}Words under a chord[/tab]\ne|--0--|\nB|--1--|",
+    ]
+
+    /// `sectionTextChanged(sectionIndex:)` sends the indices of the sections Swift built (from the lines the adapter
+    /// converted) to Kotlin, so both have to split a document into the same sections
+    func testSwiftBuildsTheSectionsKotlinDoes() {
+        for markup in documents {
+            let kotlin = Shared.EditorContent.companion.fromMarkup(content: markup)
+            let swift = SharedStubs.EditorContent(kotlin)
+            let expected = kotlin.sections.map { section in
+                SharedStubs.EditorSection(kind: section.kind == .staff ? .staff : .text, start: Int(section.start), end: Int(section.end))
+            }
+            XCTAssertEqual(swift.sections, expected, markup)
+        }
+    }
+
+    /// The chord menu stays open after moving a chord unless that re-sorts the line's chords, which it works out
+    /// as `EditorContent.moveChord` does
+    func testAMovedChordEndsUpWhereKotlinPutsIt() {
+        for markup in ["{ch:G}A{ch:C}m{ch:D}azing", "{ch:G}Amaz{ch:C}ing g{ch:D}race", "{ch:Em}A{ch:G}mazing"] {
+            let kotlin = Shared.EditorContent.companion.fromMarkup(content: markup)
+            let swift = SharedStubs.EditorContent(kotlin)
+            let marks = ChordMark.marks(swift, swift.sections[0])
+            XCTAssertFalse(marks.isEmpty, markup)
+            for mark in marks {
+                let offsets = marks.filter { $0.line == mark.line }.sorted { $0.chordIndex < $1.chordIndex }.map(\.offset)
+                for delta in [-3, -1, 1, 2, 5] {
+                    let moved = kotlin.moveChord(line: Int32(mark.line), chordIndex: Int32(mark.chordIndex), delta: Int32(delta))
+                    let names = ((moved.lines[mark.line].line as? Shared.ChordLine)?.chords ?? []).map(\.name)
+                    XCTAssertEqual(
+                        ChordMark.indexAfterMove(offsets: offsets, chordIndex: mark.chordIndex, delta: delta),
+                        names.firstIndex(of: mark.name),
+                        "\(markup): \(mark.name) by \(delta)"
+                    )
+                }
+            }
+        }
+    }
+
+    func testTheCapoRangeIsKotlins() {
+        let range = Shared.CreateTabViewModel.companion.CAPO_RANGE
+        XCTAssertEqual(SharedStubs.CreateTabUiState.capoRange, Int(range.first)...Int(range.last))
+    }
+}
+
+/// `ChordMark`'s offsets and where a moved chord goes, without the Kotlin side
+final class ChordMarkTests: XCTestCase {
+    func testMarksKnowTheirColumnPastTheEndOfTheLine() {
+        let content = SharedStubs.EditorContent(lines: [
+            SharedStubs.DocLine(
+                line: .chord(SharedStubs.ChordLine("Hi", chords: [SharedStubs.PlacedChord(offset: 0, name: "G"), SharedStubs.PlacedChord(offset: 5, name: "C")])),
+                origin: SharedStubs.LineOrigin(block: 0, inTab: false)
+            ),
+        ])
+        let marks = ChordMark.marks(content, content.sections[0])
+        XCTAssertEqual(marks.map(\.offset), [0, 5])
+        XCTAssertEqual(marks.map(\.anchor), [0, 2])
+        XCTAssertEqual(marks.map(\.extraColumns), [0, 3])
+    }
+
+    func testMovingAChordPastAnotherChangesItsIndex() {
+        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 4, 8], chordIndex: 0, delta: 1), 0)
+        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 4, 8], chordIndex: 0, delta: 5), 1)
+        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 4, 8], chordIndex: 2, delta: -9), 0)
+        // onto another chord's column: the sort is stable, so it stays on its side
+        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 1], chordIndex: 0, delta: 1), 0)
+        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 1], chordIndex: 1, delta: -1), 1)
+        // never before the start of the line
+        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 1], chordIndex: 0, delta: -1), 0)
+    }
+}
+
+/// The fake ViewModel's private tabs and editing the user's own tab, as the Kotlin ViewModel does them
+final class FakeCreateTabTests: XCTestCase {
+    private func ready(_ create: FakeCreateTabViewModel) {
+        create.difficultyUpdated(difficulty: .novice)
+        create.tuningUpdated(tuning: .standard)
+    }
+
+    func testANewTabIsKeptPrivateUnlessTheUserSubmitsItForReview() throws {
+        let store = FakeStore()
+        let kept = FakeCreateTabViewModel(store: store, songId: "song-amazing-grace", tabId: "sample-amazing-grace")
+        ready(kept)
+        XCTAssertTrue(kept.state.keepPrivate)
+        kept.submitTab()
+        XCTAssertEqual(kept.state.submissionStatus, .success)
+        XCTAssertEqual(store.tabs[try XCTUnwrap(kept.state.createdTabId)]?.status, "private")
+
+        let submitted = FakeCreateTabViewModel(store: store, songId: "song-amazing-grace", tabId: "sample-amazing-grace")
+        ready(submitted)
+        submitted.keepPrivateUpdated(keepPrivate: false)
+        XCTAssertFalse(submitted.state.keepPrivate)
+        submitted.submitTab()
+        XCTAssertEqual(store.tabs[try XCTUnwrap(submitted.state.createdTabId)]?.status, "pending")
+    }
+
+    func testTheUsersOwnTabIsChangedInPlace() {
+        let store = FakeStore()
+        let edit = FakeCreateTabViewModel(store: store, songId: "song-amazing-grace", editTabId: "sample-amazing-grace", editOwn: true)
+        ready(edit)
+        XCTAssertEqual(edit.state.mode, .editOwn)
+        XCTAssertTrue(edit.state.problems.contains(.nothingChanged))
+        let tabCount = store.tabs.count
+        edit.contentUpdated(content: "{ch:G}Changed", selectionStart: 0, selectionEnd: 0)
+        edit.submitTab()
+        XCTAssertEqual(edit.state.submissionStatus, .success)
+        XCTAssertEqual(store.tabs["sample-amazing-grace"]?.content, "{ch:G}Changed")
+        XCTAssertEqual(store.tabs.count, tabCount)
+    }
+}
