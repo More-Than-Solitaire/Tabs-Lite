@@ -6,7 +6,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,7 +58,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -81,6 +79,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.common.nameRes
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.audio.TunerReading
@@ -300,7 +299,7 @@ fun TunerScreen(
             }
         }
 
-        if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        if (currentWindowSize().isWide) {
             Row(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
                 trailArea(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp))
                 controls(Modifier.weight(1f).fillMaxHeight().padding(top = 8.dp))
