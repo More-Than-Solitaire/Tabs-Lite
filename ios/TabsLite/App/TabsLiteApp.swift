@@ -42,6 +42,7 @@ struct WindowRoot: View {
 
     var body: some View {
         RootView(factory: factory)
+            .modifier(SignInNoticeModifier())
             .environment(router)
             .onOpenURL { url in
                 if !SignInLinks.handle(url, router: router) { router.open(url) }

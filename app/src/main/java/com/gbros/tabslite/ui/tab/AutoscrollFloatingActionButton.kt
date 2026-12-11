@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -213,7 +214,7 @@ fun AutoscrollFloatingActionButton(
                                 placeable.place(-placeable.width, 0)
                             }
                         }
-                        .width(200.dp)
+                        .width(if (LocalConfiguration.current.smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP) TABLET_SLIDER_LENGTH else SLIDER_LENGTH)
                         .height(54.dp)
 
                 )
@@ -251,6 +252,16 @@ private const val REVEALED_MIN_OPACITY = 0.5f
 private const val REVEAL_AFTER_SCROLL_MS = 1_000L
 private const val FADE_IN_MS = 150
 private const val FADE_OUT_MS = 400
+
+/**
+ * How long the autoscroll speed slider is on a phone
+ */
+private val SLIDER_LENGTH = 200.dp
+
+/**
+ * How long the autoscroll speed slider is on a tablet, for finer control of the speed
+ */
+private val TABLET_SLIDER_LENGTH = 320.dp
 
 /**
  * Whether the user is scrolling [scrollState] by hand, or stopped less than a second ago, while

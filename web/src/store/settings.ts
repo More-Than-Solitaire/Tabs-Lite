@@ -5,7 +5,8 @@ import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, type ChordCustomization } from '../mo
 /** Settings remembered per tab, like the app does (#209). */
 export interface TabSettings {
   transpose: number;
-  fontSize: number;
+  /** The text size chosen for this tab; missing means the default for the screen (`defaultFontSize`). */
+  fontSize?: number;
   scrollSpeed: number;
 }
 
@@ -38,7 +39,9 @@ export interface Preferences {
   chordCustomization: ChordCustomization;
 }
 
-export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, fontSize: 15, scrollSpeed: 5 };
+export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, scrollSpeed: 5 };
+/** The tab text size on phones; tablets show it bigger unless the tab has its own size (`defaultFontSize`). */
+export const DEFAULT_FONT_SIZE = 15;
 const DEFAULT_PREFERENCES: Preferences = {
   useFlats: false,
   chordNotation: 'english',

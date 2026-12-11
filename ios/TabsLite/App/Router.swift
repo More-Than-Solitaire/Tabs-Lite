@@ -224,9 +224,19 @@ final class Router {
     /// Open a Universal Link (`https://tabslite.com/...`) or `tabslite://` link on the current tab
     func open(_ url: URL) {
         guard let route = Router.route(for: url) else { return }
-        if case .account = route { selectedTab = .settings }
+        if case .account = route { return openAccount() }
         push(route)
     }
+
+    /// Open the account screen on the Settings tab, unless it's showing there already
+    func openAccount() {
+        selectedTab = .settings
+        if case .account = current.last { return }
+        push(.account)
+    }
+
+    /// How an email sign-in link went, shown over the window (`SignInLinks`)
+    var signInNotice: SignInNotice?
 
     /// The route a link opens: the deep links Android registers, plus the launch routes CI uses
     static func route(for url: URL) -> Route? {
