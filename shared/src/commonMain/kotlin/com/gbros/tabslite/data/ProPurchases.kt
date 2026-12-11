@@ -22,9 +22,16 @@ interface ProPurchases {
     /**
      * A completed Pro purchase
      *
-     * @property purchaseToken What the backend verifies the purchase with
+     * @property purchaseToken What the backend verifies the purchase with: Play's purchase token, or the
+     * App Store's signed transaction (JWS)
+     * @property store Which store it was bought from, which decides the backend function that links it
      */
-    data class Purchase(val purchaseToken: String)
+    data class Purchase(val purchaseToken: String, val store: Store = Store.GooglePlay)
+
+    enum class Store {
+        GooglePlay,
+        AppStore,
+    }
 
     /**
      * The Pro subscription's listing. Null until it loads, or if the store isn't available.

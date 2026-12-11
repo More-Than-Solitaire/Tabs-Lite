@@ -1,6 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -183,6 +184,19 @@ class AccountTest {
         val state = screen.state.shown()
         assertFalse(state.isPlus)
         assertTrue(state.purchaseFailed)
+    }
+
+    @Test
+    fun anAppStorePurchaseIsLinkedAsOne() = app.scenario {
+        playStore.alreadyBought("signed-transaction", ProPurchases.Store.AppStore)
+        val screen = newAccountScreen()
+
+        signIn("buyer")
+
+        val state = screen.state.shown()
+        assertTrue(state.isPlus)
+        assertTrue(state.hasAppStoreSubscription)
+        assertFalse(state.hasPlaySubscription)
     }
 
     @Test

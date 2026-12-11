@@ -182,6 +182,10 @@ class BridgedAccountFunctions(private val functions: FunctionsBridge) : AccountF
         call("linkPlayPurchase", mapOf("purchaseToken" to purchaseToken, "productId" to productId))
     }
 
+    override suspend fun linkAppStorePurchase(signedTransaction: String) {
+        call("linkAppStorePurchase", mapOf("signedTransaction" to signedTransaction))
+    }
+
     override suspend fun deleteAccount() {
         call("deleteAccount", null)
     }

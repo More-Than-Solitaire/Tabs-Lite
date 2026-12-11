@@ -147,6 +147,9 @@ targets:
     platform: iOS
     sources:
       - path: TabsLiteTests
+      # the App Store products for StoreKitTest (SKTestSession)
+      - path: StoreKit/TabsLitePro.storekit
+        buildPhase: resources
     dependencies:
       - target: TabsLite
       - target: SharedStubs
@@ -154,6 +157,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite.tests
         GENERATE_INFOPLIST_FILE: YES
+        # the tests use the shared Kotlin types; the code itself is in the app they're hosted in
+        FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
 
   # The main flows, on the fakes (-fakes)
   TabsLiteUITests:
@@ -176,6 +181,9 @@ schemes:
         TabsLite: all
         TabsLiteTests: [test]
         TabsLiteUITests: [test]
+    run:
+      # the App Store products, for running in the simulator without App Store Connect
+      storeKitConfiguration: StoreKit/TabsLitePro.storekit
     test:
       targets:
         - TabsLiteTests

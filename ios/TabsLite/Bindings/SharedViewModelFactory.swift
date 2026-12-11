@@ -25,7 +25,7 @@ final class SharedApp {
             googleSignIn: BridgedGoogleSignIn(bridge: GoogleSignInService.shared),
             entitlements: BridgedEntitlementSource(firestore: firestore),
             accountFunctions: BridgedAccountFunctions(functions: functions),
-            purchases: { _ in NoProPurchases.shared },
+            purchases: { _ in BridgedProPurchases(bridge: StoreKitService()) },
             remotePlaylists: BridgedRemotePlaylistStore(firestore: firestore),
             documents: NoDocumentFiles.shared,
             tabPdfWriter: NoTabPdfWriter.shared,

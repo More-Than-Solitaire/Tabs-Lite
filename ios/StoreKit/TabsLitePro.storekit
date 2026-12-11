@@ -1,0 +1,58 @@
+{
+  "identifier" : "6F3A2C1B",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6745100001",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21800001",
+      "localizations" : [
+
+      ],
+      "name" : "Tabs Lite Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "8.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "21800002",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Sync, sharing, the page turner pedal and more, for a year",
+              "displayName" : "Tabs Lite Pro",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "tabslite_pro_yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Tabs Lite Pro (yearly)",
+          "subscriptionGroupID" : "21800001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}
