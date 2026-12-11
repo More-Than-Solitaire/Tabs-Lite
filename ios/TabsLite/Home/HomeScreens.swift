@@ -11,6 +11,7 @@ struct SongListScreen: View {
     let list: HomeList
     let viewModel: any HomeViewModeling
     @Environment(Router.self) private var router
+    @Environment(\.openURL) private var openURL
     @State private var editMode: EditMode = .inactive
     @State private var addingToPlaylist = false
     @State private var importingTab = false
@@ -49,7 +50,13 @@ struct SongListScreen: View {
         .tabSearch(viewModel.tabSearchBarViewModel) { router.push(.search(query: $0)) }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                CreateTabMenu(onCreate: { router.push(.createTab(importUri: nil)) }, onImport: { importingTab = true })
+                CreateTabMenu(
+                    onCreate: {
+                        // without accounts, tabs are created on tabslite.com
+                        if let web = state.createTabOnWebUrl, let url = URL(string: web) { openURL(url) } else { router.push(.createTab(importUri: nil)) }
+                    },
+                    onImport: state.showImportTab ? { importingTab = true } : nil
+                )
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 SortMenu(options: SortBy.allCases, selected: songList.sortBy, label: \.label) { sort in
@@ -105,13 +112,18 @@ struct SongListScreen: View {
 /// Creating or importing a tab, from the home screens' toolbar
 struct CreateTabMenu: View {
     let onCreate: () -> Void
-    let onImport: () -> Void
+    /// Picks a tab file to import, or nil to only offer creating one (an edition without accounts)
+    let onImport: (() -> Void)?
     var body: some View {
-        Menu {
-            Button(action: onCreate) { Label(L.s("menu_action_create_tab"), systemImage: "square.and.pencil") }
-            Button(action: onImport) { Label(L.s("menu_action_import_tab"), systemImage: "square.and.arrow.down") }
-        } label: {
-            Label(L.s("action_create_tab"), systemImage: "plus")
+        if let onImport {
+            Menu {
+                Button(action: onCreate) { Label(L.s("menu_action_create_tab"), systemImage: "square.and.pencil") }
+                Button(action: onImport) { Label(L.s("menu_action_import_tab"), systemImage: "square.and.arrow.down") }
+            } label: {
+                Label(L.s("action_create_tab"), systemImage: "plus")
+            }
+        } else {
+            Button(action: onCreate) { Label(L.s("action_create_tab"), systemImage: "plus") }
         }
     }
 }
@@ -187,6 +199,7 @@ struct PlaylistsScreen: View {
 struct SettingsScreen: View {
     let viewModel: any HomeViewModeling
     @Environment(Router.self) private var router
+    @Environment(\.openURL) private var openURL
     @State private var exporting = false
     @State private var importing: ImportKind?
     @State private var sendingFeedback = false
@@ -198,12 +211,14 @@ struct SettingsScreen: View {
 
     var body: some View {
         Form {
-            Section {
-                NavigationLink(value: Route.account) {
-                    HStack {
-                        Label(L.s("plus_title"), systemImage: "person.crop.circle")
-                        Spacer()
-                        if state.isPlus { ProBadge(isPlus: true) }
+            if state.showAccount {
+                Section {
+                    NavigationLink(value: Route.account) {
+                        HStack {
+                            Label(L.s("plus_title"), systemImage: "person.crop.circle")
+                            Spacer()
+                            if state.isPlus { ProBadge(isPlus: true) }
+                        }
                     }
                 }
             }
@@ -229,16 +244,21 @@ struct SettingsScreen: View {
             }
 
             Section(L.s("action_create_tab")) {
-                Button { router.push(.createTab(importUri: nil)) } label: {
+                Button {
+                    // without accounts, tabs are created on tabslite.com
+                    if let web = state.createTabOnWebUrl, let url = URL(string: web) { openURL(url) } else { router.push(.createTab(importUri: nil)) }
+                } label: {
                     Label(L.s("menu_action_create_tab"), systemImage: "square.and.pencil")
                 }
-                Button { importing = .tab } label: {
-                    Label {
-                        VStack(alignment: .leading) {
-                            Text(L.s("menu_action_import_tab"))
-                            Text(L.s("menu_description_import_tab")).font(.caption).foregroundStyle(.secondary)
-                        }
-                    } icon: { Image(systemName: "square.and.arrow.down") }
+                if state.showImportTab {
+                    Button { importing = .tab } label: {
+                        Label {
+                            VStack(alignment: .leading) {
+                                Text(L.s("menu_action_import_tab"))
+                                Text(L.s("menu_description_import_tab")).font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: "square.and.arrow.down") }
+                    }
                 }
             }
 
@@ -258,7 +278,14 @@ struct SettingsScreen: View {
             }
 
             Section {
-                Button { sendingFeedback = true } label: {
+                Button {
+                    // without accounts (or Sentry), feedback is an email to support
+                    if state.sendsFeedbackByEmail {
+                        if let url = SupportEmail.url(subject: "Tabs Lite feedback") { openURL(url) }
+                    } else {
+                        sendingFeedback = true
+                    }
+                } label: {
                     Label(L.s("menu_action_send_feedback"), systemImage: "envelope")
                 }
                 Link(destination: URL(string: "https://tabslite.com/privacy")!) {

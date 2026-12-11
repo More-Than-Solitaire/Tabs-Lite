@@ -236,7 +236,7 @@ private struct StringChips: View {
 }
 
 /// The reference pitch and haptics (`TunerSettingsSheet.kt`). The reference pitch is a Pro setting: without
-/// Pro it's locked at 440 Hz, with a button to get Pro.
+/// Pro it's locked at 440 Hz, with a button to get Pro, and an edition without Pro leaves it out.
 private struct TunerSettingsSheet: View {
     let state: TunerUiState
     let viewModel: any TunerViewModeling
@@ -246,25 +246,8 @@ private struct TunerSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Stepper(value: Binding(get: { state.a4Hz }, set: { viewModel.setA4(hz: $0) }), in: 430...450, step: 1) {
-                        LabeledContent {
-                            Text(L.s("tuner_hz", state.a4Hz.formatted(.number.precision(.fractionLength(0)))))
-                        } label: {
-                            HStack {
-                                Text(L.s("tuner_settings_a4"))
-                                if !state.isPlus { ProLock() }
-                            }
-                        }
-                    }
-                    .disabled(!state.isPlus)
-                    if state.isPlus {
-                        Button(L.s("tuner_settings_a4_reset")) { viewModel.setA4(hz: Note.defaultA4Hz) }
-                            .disabled(state.a4Hz == Note.defaultA4Hz)
-                    } else {
-                        Button(L.s("plus_action_get"), action: onGetPro)
-                    }
-                }
+                // an edition without Pro leaves the reference pitch out
+                if state.showA4 { a4Section }
                 Section {
                     Toggle(L.s("tuner_settings_haptics"), isOn: Binding(get: { state.hapticsEnabled }, set: { viewModel.setHapticsEnabled(enabled: $0) }))
                 }
@@ -276,6 +259,29 @@ private struct TunerSettingsSheet: View {
             }
         }
         .presentationDetents([.medium])
+    }
+
+    /// The reference pitch (Pro)
+    private var a4Section: some View {
+        Section {
+            Stepper(value: Binding(get: { state.a4Hz }, set: { viewModel.setA4(hz: $0) }), in: 430...450, step: 1) {
+                LabeledContent {
+                    Text(L.s("tuner_hz", state.a4Hz.formatted(.number.precision(.fractionLength(0)))))
+                } label: {
+                    HStack {
+                        Text(L.s("tuner_settings_a4"))
+                        if !state.isPlus { ProLock() }
+                    }
+                }
+            }
+            .disabled(!state.isPlus)
+            if state.isPlus {
+                Button(L.s("tuner_settings_a4_reset")) { viewModel.setA4(hz: Note.defaultA4Hz) }
+                    .disabled(state.a4Hz == Note.defaultA4Hz)
+            } else {
+                Button(L.s("plus_action_get"), action: onGetPro)
+            }
+        }
     }
 }
 
@@ -289,11 +295,21 @@ struct TuningPickerScreen: View {
     private var state: TuningPickerUiState { viewModel.state }
     private var instrument: TunerInstrument { state.instrument ?? state.selected.instrument }
 
+    /// The instrument groups and the instruments listed in each (`TuningPickerUiState.shows`), leaving out
+    /// groups left empty
+    private var instrumentGroups: [(key: String, instruments: [TunerInstrument])] {
+        let state = state
+        return TunerInstrument.groups
+            .map { group -> (key: String, instruments: [TunerInstrument]) in (key: group.key, instruments: group.instruments.filter { state.shows($0) }) }
+            .filter { !$0.instruments.isEmpty }
+    }
+
     var body: some View {
         List {
             Section {
                 Picker(L.s("ios_tuner_instrument"), selection: Binding(get: { instrument }, set: { viewModel.showInstrument(instrument: $0) })) {
-                    ForEach(TunerInstrument.groups, id: \.key) { group in
+                    // an edition without Pro leaves out the Pro instruments
+                    ForEach(instrumentGroups, id: \.key) { group in
                         Section(L.s(group.key)) {
                             ForEach(group.instruments, id: \.self) { instrument in
                                 // an instrument that needs Pro gets a lock, as on Android; its tunings are locked
@@ -312,40 +328,47 @@ struct TuningPickerScreen: View {
             }
 
             Section {
-                ForEach(TuningPresets.all.filter { $0.instrument == instrument }) { tuning in
+                ForEach(state.presetsFor(instrument)) { tuning in
                     tuningRow(tuning)
                 }
             }
 
-            Section(L.s("tuner_custom_tunings")) {
-                ForEach(state.customTunings.filter { $0.instrument == instrument }) { tuning in
-                    // custom tunings need Pro to use or edit; deleting one doesn't
-                    tuningRow(tuning)
-                        .swipeActions {
-                            Button(L.s("generic_action_delete"), role: .destructive) { viewModel.deleteCustomTuning(tuning: tuning) }
-                            if state.isPlus {
-                                Button(L.s("tuner_action_edit_custom")) { editing = tuning }
-                            }
-                        }
-                }
-                Button {
-                    if state.isPlus {
-                        editing = Tuning(id: UUID().uuidString, instrument: instrument, strings: TuningPresets.all.first { $0.instrument == instrument }?.strings ?? [40, 45, 50, 55, 59, 64], isPlus: true, customName: L.s("tuner_custom_default_name"))
-                    } else {
-                        router.push(.account)
-                    }
-                } label: {
-                    Label(L.s("tuner_action_create_custom"), systemImage: "plus")
-                }
-                if !state.isPlus {
-                    Button(L.s("plus_action_get")) { router.push(.account) }
-                }
+            // custom tunings are Pro, so an edition without Pro leaves them out
+            if state.showCustomTunings {
+                customTuningsSection
             }
         }
         .navigationTitle(L.s("tuner_action_choose_tuning"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { tuning in
             CustomTuningEditor(tuning: tuning, useFlats: state.useFlats) { viewModel.saveCustomTuning(tuning: $0) }
+        }
+    }
+
+    private var customTuningsSection: some View {
+        Section(L.s("tuner_custom_tunings")) {
+            ForEach(state.customTuningsFor(instrument)) { tuning in
+                // custom tunings need Pro to use or edit; deleting one doesn't
+                tuningRow(tuning)
+                    .swipeActions {
+                        Button(L.s("generic_action_delete"), role: .destructive) { viewModel.deleteCustomTuning(tuning: tuning) }
+                        if state.isPlus {
+                            Button(L.s("tuner_action_edit_custom")) { editing = tuning }
+                        }
+                    }
+            }
+            Button {
+                if state.isPlus {
+                    editing = Tuning(id: UUID().uuidString, instrument: instrument, strings: TuningPresets.all.first { $0.instrument == instrument }?.strings ?? [40, 45, 50, 55, 59, 64], isPlus: true, customName: L.s("tuner_custom_default_name"))
+                } else {
+                    router.push(.account)
+                }
+            } label: {
+                Label(L.s("tuner_action_create_custom"), systemImage: "plus")
+            }
+            if !state.isPlus {
+                Button(L.s("plus_action_get")) { router.push(.account) }
+            }
         }
     }
 

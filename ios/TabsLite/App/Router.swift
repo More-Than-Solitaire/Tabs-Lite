@@ -115,6 +115,18 @@ final class Router {
 
     /// The route a link opens: the deep links Android registers, plus the launch routes CI uses
     static func route(for url: URL) -> Route? {
+        guard let route = linkRoute(for: url) else { return nil }
+        #if FOSS
+        // the edition without accounts has no account or create screens: tabs are created on tabslite.com
+        switch route {
+        case .account, .createTab, .createTabContent, .createSong, .songSelection: return nil
+        default: break
+        }
+        #endif
+        return route
+    }
+
+    private static func linkRoute(for url: URL) -> Route? {
         let parts = url.pathComponents.filter { $0 != "/" }
         let host = url.host?.lowercased() ?? ""
         // https://tabslite.com/tab/{id} -> ["tab", id]; tabslite://tab/{id} -> host "tab", [id]
