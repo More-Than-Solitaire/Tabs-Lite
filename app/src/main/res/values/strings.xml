@@ -101,6 +101,9 @@
     <string name="generic_action_confirm">Confirm</string>
     <string name="generic_action_dismiss">Dismiss</string>
     <string name="generic_action_back">Back</string>
+    <string name="list_detail_no_tab_picked">Pick a song to see its tab here</string>
+    <string name="list_detail_hide_list">Hide the list</string>
+    <string name="list_detail_show_list">Show the list</string>
     <string name="generic_action_next">Next</string>
     <string name="generic_action_delete">Delete</string>
     <string name="generic_action_save">Save</string>
