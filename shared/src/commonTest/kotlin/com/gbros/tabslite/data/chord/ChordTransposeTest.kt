@@ -25,6 +25,19 @@ class ChordTransposeTest {
     }
 
     @Test
+    fun enharmonicRootsMoveFromTheirPitch() {
+        assertEquals("C", up("Cb", 1))
+        assertEquals("A#m", up("Cbm", -1))
+        assertEquals("F", up("Fb", 1))
+        assertEquals("Eb7", up("Fb7", -1, flats = true))
+        assertEquals("F#", up("E#", 1))
+        assertEquals("E", up("E#", -1))
+        assertEquals("C#", up("B#", 1))
+        assertEquals("G/B", up("G#/B#", -1))
+        assertEquals("D", up("B#", 2))
+    }
+
+    @Test
     fun aGermanHIsReadAsB() {
         assertEquals("B", up("H", 0))
         assertEquals("Bm7", up("Hm7", 0))
