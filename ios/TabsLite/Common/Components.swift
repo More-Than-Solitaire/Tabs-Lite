@@ -375,6 +375,19 @@ struct ShareLinkField: View {
     }
 }
 
+extension UIApplication {
+    /// The view controller to present sheets over: the frontmost one in the key window
+    var topViewController: UIViewController? {
+        let window = connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first { $0.isKeyWindow }
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController { top = presented }
+        return top
+    }
+}
+
 /// Opens the system share sheet for a link, over whatever is showing (`sendLink` on Android). For links
 /// that only exist once an action finishes, where a `ShareLink` button can't be used.
 @MainActor
