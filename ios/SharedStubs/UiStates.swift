@@ -176,6 +176,10 @@ public struct SimplifyChordsUiState: Hashable, Sendable {
     public var notation: ChordNotation = .english
     public init() {}
     public static let originalLevel = 4
+    /// Whether the user's changes apply and change what the level keeps, so the level is shown as custom
+    public var isCustom: Bool {
+        customize && isPlus && (!customization.added.isEmpty || !customization.removed.isEmpty || customization.keepBass != nil || (customization.keepRepeats && level < Self.originalLevel))
+    }
     /// Whether the chords shown are simplified at all
     public var active: Bool { level < Self.originalLevel || (customize && isPlus && !customization.removed.isEmpty) }
     /// Whether customizing the level's chords (a Pro feature) is shown, locked or not

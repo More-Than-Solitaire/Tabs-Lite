@@ -16,6 +16,18 @@ enum L {
         String(format: s(key), locale: Locale.current, arguments: args)
     }
 
+    /// A string with bold text: `generate-strings.mjs` turns the Android string's `<b>` tags into `**`, which this
+    /// reads itself (Markdown wouldn't bold a part that starts with punctuation right after a letter, like D**/F#**)
+    static func styled(_ key: String) -> AttributedString {
+        var result = AttributedString()
+        for (index, part) in s(key).components(separatedBy: "**").enumerated() {
+            var piece = AttributedString(part)
+            if index % 2 == 1 { piece.inlinePresentationIntent = .stronglyEmphasized }
+            result.append(piece)
+        }
+        return result
+    }
+
     /// `capo_*`: "2nd Fret"
     static func capo(_ capo: Int) -> String {
         if capo == 0 { return s("capo_zero") }

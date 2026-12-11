@@ -183,6 +183,21 @@ public enum ChordQuality: String, CaseIterable, Hashable, Sendable {
         case .halfDim: "m7b5"
         }
     }
+
+    /// How often this kind of chord shows up in songs
+    public var commonness: ChordCommonness {
+        switch self {
+        case .major, .minor, .dom7: .veryCommon
+        case .min7, .maj7, .sus4, .sus2, .power, .add9: .common
+        case .dim, .six, .sevenSus4, .dim7, .halfDim: .uncommon
+        case .aug, .minorSix, .minMaj7: .rare
+        }
+    }
+}
+
+/// `ChordCommonness`: how often a kind of chord shows up in songs, roughly
+public enum ChordCommonness: String, CaseIterable, Hashable, Sendable {
+    case veryCommon, common, uncommon, rare
 }
 
 /// `ChordCustomization`: a Pro user's changes to what a simplify level keeps

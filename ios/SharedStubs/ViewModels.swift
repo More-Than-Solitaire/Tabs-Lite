@@ -89,6 +89,7 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation)
     func onChordNotationChange(notation: ChordNotation)
     func onChordsPinnedToggled(pinChords: Bool)
+    func onSimplifyOpened()
     func onSimplifyLevelChange(level: Int)
     func onSimplifyCustomizeToggled(customize: Bool)
     func onSimplifyQualityToggled(quality: ChordQuality, keep: Bool)

@@ -126,4 +126,45 @@ class ChordSimplifierTest {
         val profile = ChordProfile.effective(ChordProfile.ORIGINAL_LEVEL, ChordCustomization(keepBass = false))!!
         assertEquals("G9", ChordSimplifier.simplify("G9/B", profile))
     }
+
+    @Test
+    fun addingMinorsToMajorsOnlyIsMajorsAndMinors() {
+        val (level, changes) = ChordCustomization(added = setOf(ChordQuality.MINOR)).normalize(0)
+        assertEquals(1, level)
+        assertEquals(ChordCustomization(), changes)
+    }
+
+    @Test
+    fun removingMinorsMovesDownWithTheRestAdded() {
+        val (level, changes) = ChordCustomization(removed = setOf(ChordQuality.MINOR)).normalize(2)
+        assertEquals(0, level)
+        assertEquals(ChordCustomization(added = setOf(ChordQuality.DOM7, ChordQuality.MIN7, ChordQuality.SUS4)), changes)
+        assertEquals(ChordProfile.forLevel(2).kept - ChordQuality.MINOR, changes.applyTo(ChordProfile.forLevel(level)).kept)
+    }
+
+    @Test
+    fun keepingBassNotesAtSeventhsIsAllButRareChords() {
+        assertEquals(3 to ChordCustomization(), ChordCustomization(keepBass = true).normalize(2))
+    }
+
+    @Test
+    fun removingAChordFromEveryChordKeepsExtensions() {
+        val (level, changes) = ChordCustomization(removed = setOf(ChordQuality.MAJ7)).normalize(ChordProfile.ORIGINAL_LEVEL)
+        assertEquals(3, level)
+        val profile = changes.applyTo(ChordProfile.forLevel(level))
+        assertEquals(ChordQuality.entries.toSet() - ChordQuality.MAJ7, profile.kept)
+        assertEquals(true, profile.keepExtras)
+        assertEquals("G9", ChordSimplifier.simplify("G9", profile))
+
+        // putting it back is every chord again
+        assertEquals(ChordProfile.ORIGINAL_LEVEL to ChordCustomization(), changes.withQuality(ChordQuality.MAJ7, keep = true).normalize(level))
+    }
+
+    @Test
+    fun changesThatMatchTheLevelArentCustom() {
+        assertEquals(false, ChordCustomization().changes(1))
+        assertEquals(true, ChordCustomization(added = setOf(ChordQuality.DOM7)).changes(1))
+        assertEquals(true, ChordCustomization(keepRepeats = true).changes(1))
+        assertEquals(false, ChordCustomization(keepRepeats = true).changes(ChordProfile.ORIGINAL_LEVEL))
+    }
 }

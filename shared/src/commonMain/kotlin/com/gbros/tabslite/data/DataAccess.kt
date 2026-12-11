@@ -573,6 +573,10 @@ interface DataAccess {
     @Upsert
     suspend fun upsert(preference: Preference)
 
+    /** Saves [preferences] in one write, so nothing sees some of them changed and not others */
+    @Upsert
+    suspend fun upsertPreferences(preferences: List<Preference>)
+
     //#endregion
 
     //#region search suggestions table
