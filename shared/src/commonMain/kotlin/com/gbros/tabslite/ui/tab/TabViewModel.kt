@@ -6,6 +6,7 @@ import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.ChordFollowListener
@@ -200,7 +201,18 @@ data class TabChordsUiState(
      */
     val pinnedPianoChords: List<PianoChordVoicing> = emptyList(),
     val simplify: SimplifyChordsUiState = SimplifyChordsUiState(),
-)
+) {
+    /**
+     * The instruments the chord sheet offers: Pro ones are marked (and locked without Pro), or left
+     * out without Pro in this edition
+     */
+    val instrumentOptions: List<Instrument> get() = Instrument.entries.filter { proAvailable || !it.isPlus }
+
+    /**
+     * The tunings the chord sheet offers for [instrument], with Pro ones left out as for [instrumentOptions]
+     */
+    val tuningOptions: List<ChordTuning> get() = ChordTuning.forInstrument(instrument).filter { proAvailable || !it.isPlus }
+}
 
 /**
  * How far chords are simplified
@@ -239,6 +251,11 @@ data class SimplifyChordsUiState(
      * Whether chords are shown other than as written
      */
     val active: Boolean get() = ChordProfile.effective(level, customization.takeIf { customize && isPlus }) != null
+
+    /**
+     * Whether customizing the level's chords (a Pro feature) is shown, locked or not
+     */
+    val showCustomize: Boolean get() = proAvailable
 }
 
 /**
@@ -321,10 +338,10 @@ data class TabUiState(
     val canEditOwn: Boolean = false,
 
     /**
-     * Whether this edition has accounts. Without them the screen hides rating (the stars show but
-     * can't be tapped, with no sign-in prompt), notes, sharing a private tab with people and
-     * editing the user's own tab, and the Edit menu opens [com.gbros.tabslite.ui.common.CreateOnWeb]
-     * (a new version or a suggested fix) instead of the create screen.
+     * Whether this edition has accounts. Without them the screen hides the rating row, notes,
+     * importing a file, sharing a private tab with people and editing the user's own tab; Edit tab
+     * opens the website ([newVersionOnWebUrl], [suggestFixOnWebUrl]) instead of the create screen,
+     * and problems are reported by email. The getters below say what to show.
      */
     val accountsAvailable: Boolean = true,
 
@@ -370,6 +387,46 @@ data class TabUiState(
      * Whether the screen should be listening to the microphone: chord following is on and playing
      */
     val wantsMicrophone: Boolean get() = autoscroll.mode == AutoscrollMode.FollowChords && !autoscroll.paused
+
+    /**
+     * Whether the "your rating" row is shown under the tab: not for private tabs, and not without
+     * accounts, where nothing is rated
+     */
+    val showRating: Boolean get() = accountsAvailable && tab?.isPrivate != true
+
+    /**
+     * Whether the menu offers a note (or signing in to write one); there are none without accounts
+     */
+    val showNote: Boolean get() = accountsAvailable
+
+    /**
+     * Whether importing a file as a fix or a new version is offered; it needs the create screen,
+     * which an edition without accounts doesn't have
+     */
+    val showImport: Boolean get() = accountsAvailable
+
+    /**
+     * Whether the share button opens the private tab's share dialog (inviting people) rather than
+     * sharing its link
+     */
+    val sharesPrivateTab: Boolean get() = accountsAvailable && tab?.isPrivate == true
+
+    /**
+     * Where Edit tab's "Add a new version" goes without accounts (the website), or null for the
+     * app's own create screen
+     */
+    val newVersionOnWebUrl: String? get() = tab?.takeIf { !accountsAvailable }?.let { CreateOnWeb.newVersion(it.songId, it.tabId) }
+
+    /**
+     * Where Edit tab's "Suggest a fix" goes without accounts (the website), or null for the app's
+     * own create screen
+     */
+    val suggestFixOnWebUrl: String? get() = tab?.takeIf { !accountsAvailable }?.let { CreateOnWeb.suggestFix(it.songId, it.tabId) }
+
+    /**
+     * Whether Report a problem is an email to support (without accounts) rather than the feedback form
+     */
+    val reportsProblemsByEmail: Boolean get() = !accountsAvailable
 }
 
 /**

@@ -380,6 +380,17 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
+     * The sheet to join that opening the invite [link] shows, decided as the tab and shared playlist
+     * screens do with [SharingRules.inviteToJoin]: null where this edition has no accounts, so the
+     * link opens like one without an invite
+     */
+    fun joinSheetFor(link: String): TestJoinSheet? {
+        val invite = requireNotNull(SharingRules.parseInviteLink(link)) { "Not an invite link: $link" }
+        SharingRules.inviteToJoin(invite.secret, edition.accountsAvailable) ?: return null
+        return newJoin(link)
+    }
+
+    /**
      * Open the share dialog of the private tab with [tabId], from the tab screen's share button
      */
     fun newTabShareDialog(tabId: String): TestTabShareDialog {
@@ -576,8 +587,11 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             )
         }
         account.start()
-        // the tab servers see whoever is signed in, as BackendConnection does
-        TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }
+        // the tab servers see whoever is signed in, as BackendConnection does. Without accounts the
+        // app never signs in, so they always see a signed-out reader.
+        if (edition.accountsAvailable) {
+            TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }
+        }
         // the servers check invites and Pro as the Firestore rules do, on the app's clock
         backend.now = { nowMs }
         backend.isEntitled = accountServer::hasPro

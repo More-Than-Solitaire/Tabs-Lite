@@ -77,7 +77,12 @@ data class TunerUiState(
      * Whether the microphone stopped working
      */
     val microphoneError: Boolean = false,
-)
+) {
+    /**
+     * Whether the tuner settings show the reference pitch (A4, a Pro setting), locked or not
+     */
+    val showA4: Boolean get() = proAvailable
+}
 
 /**
  * The instrument tuner: listens to the microphone and shows how far the played note is from the

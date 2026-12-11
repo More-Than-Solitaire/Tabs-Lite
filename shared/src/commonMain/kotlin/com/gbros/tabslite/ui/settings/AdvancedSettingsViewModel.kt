@@ -60,7 +60,12 @@ data class AdvancedSettingsUiState(
      * How chord and note names are shown
      */
     val chordNotation: ChordNotation = Settings().chordNotation,
-)
+) {
+    /**
+     * Whether the page turner and Now Playing settings (Pro) are shown, locked or not
+     */
+    val showProSettings: Boolean get() = proAvailable
+}
 
 /**
  * Settings most people won't need to change

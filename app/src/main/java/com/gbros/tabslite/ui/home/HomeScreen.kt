@@ -75,7 +75,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.ui.common.CreateOnWeb
+
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongListView
@@ -89,6 +89,7 @@ import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
+import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 
 /**
@@ -248,7 +249,6 @@ fun HomeScreen(
 
     if (showAboutDialog) {
         // without accounts, tabs are created on the website, and feedback is an email
-        val accounts = state.accountsAvailable
         val uriHandler = LocalUriHandler.current
         val context = LocalContext.current
         AboutDialog(
@@ -258,15 +258,16 @@ fun HomeScreen(
             onDismissRequest = { showAboutDialog = false },
             onCreateTabClicked = {
                 showAboutDialog = false
-                if (accounts) onNavigateToCreateTab(null) else uriHandler.tryOpenUri(CreateOnWeb.CREATE)
+                val onWeb = state.createTabOnWebUrl
+                if (onWeb == null) onNavigateToCreateTab(null) else context.openWebPage(onWeb)
             },
-            onImportTabClicked = if (accounts) {
+            onImportTabClicked = if (state.showImportTab) {
                 {
                     showAboutDialog = false
                     importTabPickerLauncher.launch(arrayOf("*/*"))
                 }
             } else null,
-            onNavigateToAccount = if (accounts) {
+            onNavigateToAccount = if (state.showAccount) {
                 {
                     showAboutDialog = false
                     onNavigateToAccount()
@@ -302,7 +303,7 @@ fun HomeScreen(
             },
             onSendFeedbackClicked = {
                 showAboutDialog = false
-                if (accounts) {
+                if (!state.sendsFeedbackByEmail) {
                     showFeedbackSheet = true
                 } else {
                     uriHandler.tryOpenUri(supportEmailUri(context, subject = "Tabs Lite feedback"))

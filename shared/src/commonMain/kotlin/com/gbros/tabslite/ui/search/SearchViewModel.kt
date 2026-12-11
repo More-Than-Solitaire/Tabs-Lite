@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.search
 
+import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -65,7 +66,12 @@ data class SearchUiState(
      * ([com.gbros.tabslite.ui.common.CreateOnWeb.newSong]) instead of the create screen.
      */
     val accountsAvailable: Boolean = true,
-)
+) {
+    /**
+     * Where "Create a new song" goes without accounts (the website), or null for the app's own create screen
+     */
+    val createSongOnWebUrl: String? get() = if (accountsAvailable) null else CreateOnWeb.newSong(query)
+}
 
 /**
  * Search results for a query, or every song by an artist, fetched a page at a time

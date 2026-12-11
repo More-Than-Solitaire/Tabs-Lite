@@ -102,7 +102,12 @@ data class PlaylistUiState(
      * A message to show the user (cleared once shown)
      */
     val userMessage: UserMessage? = null,
-)
+) {
+    /**
+     * Whether the playlist has a Share button; playlists can't be shared without accounts
+     */
+    val canShare: Boolean get() = accountsAvailable
+}
 
 /**
  * One of the user's playlists: its songs, title and description, and sharing it

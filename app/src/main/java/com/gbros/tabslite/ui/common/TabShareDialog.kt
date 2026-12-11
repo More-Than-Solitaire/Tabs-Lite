@@ -97,7 +97,7 @@ fun TabShareDialog(
                 Text(stringResource(R.string.share_tab_invite_description))
                 InviteSection(
                     isPro = state.isPro,
-                    showProBadge = state.proAvailable,
+                    showProBadge = state.showProBadge,
                     inviteLink = state.inviteLink,
                     isCreatingInvite = state.isCreatingInvite,
                     onCreateInvite = onCreateInvite,

@@ -80,7 +80,7 @@ fun NavGraphBuilder.sharedPlaylistScreen(
         val shareId = route.shareId
         val app = LocalContext.current.appContainer
         // without accounts nobody can join, so an invite link opens like any other link
-        val invite = route.invite?.takeIf(SharingRules::isSecret)?.takeIf { app.edition.accountsAvailable }
+        val invite = SharingRules.inviteToJoin(route.invite, app.edition.accountsAvailable)
         val viewModel = viewModel { SharedPlaylistViewModel(shareId, app.playlists, app.edition) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         // the sheet to join a playlist opened from an invite link, which the user can close and reopen
@@ -154,7 +154,7 @@ fun SharedPlaylistScreen(
                 )
             } else {
                 // without accounts, a playlist shared with people (not with a link) can't be opened
-                Message(text = stringResource(if (state.accountsAvailable) R.string.shared_playlist_not_found else R.string.shared_playlist_not_found_or_private))
+                Message(text = stringResource(if (state.notFoundMayBePrivate) R.string.shared_playlist_not_found_or_private else R.string.shared_playlist_not_found))
             }
             SharedPlaylistUiState.Status.Error -> Message(
                 text = stringResource(R.string.shared_playlist_load_failed),
@@ -162,7 +162,7 @@ fun SharedPlaylistScreen(
                 actionLabel = stringResource(R.string.generic_action_try_again),
                 onAction = onRetry,
             )
-            is SharedPlaylistUiState.Status.Loaded -> LoadedPlaylist(status, state.isSaving, onTabClick, onSaveCopy)
+            is SharedPlaylistUiState.Status.Loaded -> LoadedPlaylist(status, state.isSaving, state.showSharedByPro, onTabClick, onSaveCopy)
         }
     }
 
@@ -195,6 +195,7 @@ private fun Message(
 private fun LoadedPlaylist(
     loaded: SharedPlaylistUiState.Status.Loaded,
     isSaving: Boolean,
+    showSharedByPro: Boolean,
     onTabClick: (tabId: String) -> Unit,
     onSaveCopy: () -> Unit,
 ) {
@@ -208,8 +209,10 @@ private fun LoadedPlaylist(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // only Pro subscribers can share playlists
-                Text(text = stringResource(R.string.shared_playlist_shared_by_pro), style = MaterialTheme.typography.bodyLarge)
+                // only Pro subscribers can share playlists (an edition without accounts has no Pro to mention)
+                if (showSharedByPro) {
+                    Text(text = stringResource(R.string.shared_playlist_shared_by_pro), style = MaterialTheme.typography.bodyLarge)
+                }
                 Text(
                     text = stringResource(if (playlist.isMember) R.string.shared_playlist_member_description else R.string.shared_playlist_read_only),
                     style = MaterialTheme.typography.bodyMedium,

@@ -51,6 +51,27 @@ data class TuningPickerUiState(
      * Whether [tuning] is listed: Pro and custom tunings are left out without Pro in this edition
      */
     fun shows(tuning: Tuning): Boolean = proAvailable || tuning.isAvailable(isPlus)
+
+    /**
+     * Whether custom tunings (a Pro feature) are listed, with the button to create one
+     */
+    val showCustomTunings: Boolean get() = proAvailable
+
+    /**
+     * The built-in tunings listed for [instrument]
+     */
+    fun presetsFor(instrument: TunerInstrument): List<Tuning> = TuningPresets.forInstrument(instrument).filter(::shows)
+
+    /**
+     * The custom tunings listed for [instrument]
+     */
+    fun customTuningsFor(instrument: TunerInstrument): List<Tuning> =
+        if (showCustomTunings) customTunings.filter { it.instrument == instrument } else emptyList()
+
+    /**
+     * How many tunings are listed for [instrument]
+     */
+    fun tuningCount(instrument: TunerInstrument): Int = presetsFor(instrument).size + customTuningsFor(instrument).size
 }
 
 /**

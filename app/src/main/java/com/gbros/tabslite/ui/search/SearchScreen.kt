@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -59,8 +58,7 @@ import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.TAG
-import com.gbros.tabslite.utilities.tryOpenUri
-import com.gbros.tabslite.ui.common.CreateOnWeb
+import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.label
@@ -266,8 +264,11 @@ fun SearchScreen(
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 // without accounts, songs are added on the website
-                val uriHandler = LocalUriHandler.current
-                TextButton(onClick = { if (state.accountsAvailable) onNavigateToCreateNewSong(state.query) else uriHandler.tryOpenUri(CreateOnWeb.newSong(state.query)) }) { Text(text = "Create a new song") }
+                val context = LocalContext.current
+                TextButton(onClick = {
+                    val onWeb = state.createSongOnWebUrl
+                    if (onWeb == null) onNavigateToCreateNewSong(state.query) else context.openWebPage(onWeb)
+                }) { Text(text = "Create a new song") }
             }
         }
 

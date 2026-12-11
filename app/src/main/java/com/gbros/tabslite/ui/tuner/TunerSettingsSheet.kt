@@ -34,7 +34,7 @@ import com.gbros.tabslite.data.tuner.Note
 import kotlin.math.roundToInt
 
 /**
- * Tuner settings: reference pitch (Pro, left out if not [proAvailable] in this edition) and vibration
+ * Tuner settings: reference pitch (Pro, left out if not [showA4], without Pro in this edition) and vibration
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,7 +46,7 @@ fun TunerSettingsSheet(
     onHapticsChange: (Boolean) -> Unit,
     onNavigateToAccount: () -> Unit,
     onDismiss: () -> Unit,
-    proAvailable: Boolean = true,
+    showA4: Boolean = true,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var sliderValue by remember { mutableFloatStateOf(a4Hz.toFloat()) }
@@ -57,7 +57,7 @@ fun TunerSettingsSheet(
             Text(stringResource(R.string.tuner_action_settings), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(16.dp))
 
-            if (proAvailable) {
+            if (showA4) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.tuner_settings_a4), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     if (!isPlus) {

@@ -130,7 +130,7 @@ fun PlaylistScreen(
                     deletePlaylistConfirmationDialogShowing = true
                 },
                 // playlists can't be shared without accounts
-                sharePlaylist = if (state.accountsAvailable) {
+                sharePlaylist = if (state.canShare) {
                     {
                         focusManager.clearFocus()  // saves an edited title or description first
                         // without Pro, the owner can still see and remove the people it's shared with

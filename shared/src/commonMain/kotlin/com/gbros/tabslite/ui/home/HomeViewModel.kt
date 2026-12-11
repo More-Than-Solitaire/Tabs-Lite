@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
@@ -120,7 +121,27 @@ data class HomeUiState(
      * the saved playlists and nothing the user changes is saved
      */
     val storageFull: Boolean = false,
-)
+) {
+    /**
+     * Whether the menu has the account entry (Tabs Lite Pro); there are no accounts in an edition without them
+     */
+    val showAccount: Boolean get() = accountsAvailable
+
+    /**
+     * Whether the menu offers importing a tab file, which needs sign-in to submit
+     */
+    val showImportTab: Boolean get() = accountsAvailable
+
+    /**
+     * Where Create tab goes without accounts (the website), or null for the app's own create screen
+     */
+    val createTabOnWebUrl: String? get() = if (accountsAvailable) null else CreateOnWeb.CREATE
+
+    /**
+     * Whether Send feedback is an email to support (without accounts) rather than the feedback form
+     */
+    val sendsFeedbackByEmail: Boolean get() = !accountsAvailable
+}
 
 /**
  * The device storage, as the home screen's storage full banner needs it

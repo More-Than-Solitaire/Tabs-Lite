@@ -147,7 +147,7 @@ fun AdvancedSettingsScreen(
                 modifier = Modifier.padding(top = 24.dp)
             )
             // Pro settings, left out without Pro in this edition
-            if (state.proAvailable) {
+            if (state.showProSettings) {
                 PageTurnerSetting(
                     mode = state.pageTurnerMode,
                     isPlus = state.isPlus,

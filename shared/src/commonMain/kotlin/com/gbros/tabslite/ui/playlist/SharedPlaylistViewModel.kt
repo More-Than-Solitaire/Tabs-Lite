@@ -32,10 +32,22 @@ data class SharedPlaylistUiState(
     /**
      * Whether this edition has accounts. Without them only playlists shared with a link open: an
      * invite link's `?invite=` is ignored (no sheet to join), and a playlist shared with people
-     * shows [Status.NotFound], whose text says it may be private.
+     * shows [Status.NotFound] (the backend doesn't let a signed-out reader load it), whose text says
+     * it may be private.
      */
     val accountsAvailable: Boolean = true,
 ) {
+    /**
+     * Whether the playlist says a Pro user shared it; without accounts there's no Pro to mention
+     */
+    val showSharedByPro: Boolean get() = accountsAvailable
+
+    /**
+     * The not found message says the playlist may be private (shared with people, which an edition
+     * without accounts can't open)
+     */
+    val notFoundMayBePrivate: Boolean get() = !accountsAvailable
+
     sealed interface Status {
         data object Loading : Status
 
@@ -114,11 +126,7 @@ class SharedPlaylistViewModel(
     }
 
     private suspend fun load(): SharedPlaylistUiState.Status = try {
-        playlists.loadShared(shareId)
-            // without accounts, only playlists shared with a link open
-            ?.takeIf { edition.accountsAvailable || !it.isMember }
-            ?.let { SharedPlaylistUiState.Status.Loaded(it) }
-            ?: SharedPlaylistUiState.Status.NotFound
+        playlists.loadShared(shareId)?.let { SharedPlaylistUiState.Status.Loaded(it) } ?: SharedPlaylistUiState.Status.NotFound
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: Exception) {

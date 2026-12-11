@@ -45,7 +45,12 @@ data class TabSharingUiState(
     val isLeaving: Boolean = false,
     val hasLeft: Boolean = false,
     val message: UserMessage? = null,
-)
+) {
+    /**
+     * Whether inviting people is marked as a Pro feature
+     */
+    val showProBadge: Boolean get() = proAvailable
+}
 
 /**
  * Sharing a private tab with people: an invite link (Pro; its author and anyone it's shared with

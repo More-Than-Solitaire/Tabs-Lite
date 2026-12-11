@@ -288,7 +288,7 @@ private fun InstrumentList(
             item(key = group.name) { SectionHeading(stringResource(group.nameRes)) }
             items(instruments, key = { it.name }) { instrument ->
                 val isCurrent = instrument == state.selected.instrument
-                val tuningCount = TuningPresets.forInstrument(instrument).size + state.customTunings.count { it.instrument == instrument }
+                val tuningCount = state.tuningCount(instrument)
                 ListItem(
                     modifier = Modifier.clickable { onShowInstrument(instrument) },
                     headlineContent = { Text(stringResource(instrument.nameRes)) },
@@ -338,7 +338,7 @@ private fun TuningList(
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier = modifier) {
-        items(TuningPresets.forInstrument(instrument).filter(state::shows), key = { it.id }) { tuning ->
+        items(state.presetsFor(instrument), key = { it.id }) { tuning ->
             TuningRow(
                 tuning = tuning,
                 isSelected = tuning.id == state.selected.id,
@@ -350,7 +350,7 @@ private fun TuningList(
         }
 
         // custom tunings are a Pro feature, left out without Pro in this edition
-        if (!state.proAvailable) {
+        if (!state.showCustomTunings) {
             bottomInsetSpacer()
             return@LazyColumn
         }
@@ -358,7 +358,7 @@ private fun TuningList(
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             SectionHeading(stringResource(R.string.tuner_custom_tunings))
         }
-        items(state.customTunings.filter { it.instrument == instrument }, key = { it.id }) { tuning ->
+        items(state.customTuningsFor(instrument), key = { it.id }) { tuning ->
             TuningRow(
                 tuning = tuning,
                 isSelected = tuning.id == state.selected.id,
