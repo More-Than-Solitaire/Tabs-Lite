@@ -21,5 +21,19 @@ class SentryScreensTest {
         assertTrue(SentryScreens.isPrivate("AccountRoute"))
         assertFalse(SentryScreens.isPrivate("TabRoute"))
         assertFalse(SentryScreens.isPrivate(null))
+        // what someone searches for isn't personal data
+        assertFalse(SentryScreens.isPrivate("SearchRoute"))
+    }
+
+    @Test
+    fun anyScreenIsPrivateWhileADialogWithPersonalDataIsShown() {
+        PrivateContent.add()
+        try {
+            assertTrue(SentryScreens.isPrivate("TabRoute"))
+            assertTrue(SentryScreens.isPrivate(null))
+        } finally {
+            PrivateContent.remove()
+        }
+        assertFalse(SentryScreens.isPrivate("TabRoute"))
     }
 }

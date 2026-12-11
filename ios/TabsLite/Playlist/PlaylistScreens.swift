@@ -56,6 +56,7 @@ struct PlaylistScreen: View {
                 }
             }
         }
+        .readableWidth(listMaxWidth)
         .overlay {
             if state.songs.isEmpty {
                 ContentUnavailableView(L.s("message_empty_list"), systemImage: "music.note.list", description: Text(L.s("playlist_empty_description")))

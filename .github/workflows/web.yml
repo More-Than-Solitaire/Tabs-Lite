@@ -115,7 +115,7 @@ jobs:
         run: |
           # --json writes errors to deploy.json too, so show it when the deploy fails
           if ! npx -y firebase-tools@${FIREBASE_TOOLS_VERSION} hosting:channel:deploy "pr-${PR_NUMBER}" \
-            --project tabslite --expires 7d --json > deploy.json; then
+            --project tabslite --expires 2d --json > deploy.json; then
             cat deploy.json
             exit 1
           fi
@@ -127,7 +127,7 @@ jobs:
         run: |
           marker='<!-- web-preview -->'
           body="$marker
-          Web preview: ${URL} (expires in 7 days, updated for ${SHA})"
+          Web preview: ${URL} (expires in 2 days, updated for ${SHA})"
           existing=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --paginate \
             --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
           if [ -n "$existing" ]; then

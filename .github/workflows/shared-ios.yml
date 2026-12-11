@@ -1,7 +1,8 @@
 name: Shared module (iOS)
 
 # Kotlin/Native iOS targets only build on macOS, so the :shared module's iOS side is checked here:
-# its common tests run on the iOS simulator, and the Shared XCFramework the iOS app will use is built.
+# its common tests run on the iOS simulator, and the Shared XCFramework is built for the simulator and devices.
+# Only the debug one: the optimized release link is the slowest part, and ios.yml links the app's own framework.
 on:
   pull_request:
     paths:
@@ -58,8 +59,8 @@ jobs:
       - name: Show Xcode
         run: xcodebuild -version
 
-      - name: Test on the iOS simulator and build the XCFramework
-        run: ./gradlew :shared:iosSimulatorArm64Test :shared:assembleSharedXCFramework --console=plain
+      - name: Test on the iOS simulator and build the debug XCFramework
+        run: ./gradlew :shared:iosSimulatorArm64Test :shared:assembleSharedDebugXCFramework --console=plain
 
       - name: Upload test reports
         if: failure()
@@ -74,5 +75,5 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Shared.xcframework
-          path: shared/build/XCFrameworks/release/Shared.xcframework
+          path: shared/build/XCFrameworks/debug/Shared.xcframework
           retention-days: 7

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.MarkPrivateWhileShown
 
 /**
  * Who a private tab or playlist is shared with, by the name each person chose, for its owner, with
@@ -41,6 +42,8 @@ fun PeopleWithAccess(
     onRemove: (uid: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // names and email addresses aren't sent in error reports' screenshots
+    MarkPrivateWhileShown()
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text = stringResource(R.string.label_people_with_access), style = MaterialTheme.typography.titleSmall)
         when {

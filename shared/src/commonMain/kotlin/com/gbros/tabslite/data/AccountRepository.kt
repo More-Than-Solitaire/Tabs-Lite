@@ -278,6 +278,8 @@ class AccountRepository(
                     "No Google account found on this device. Add one in system settings, or sign in with an email link."
                 }
             }
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Google sign-in failed", ex, "account.sign_in.google")
             UsageMetrics.signInFinished("google", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
@@ -315,6 +317,8 @@ class AccountRepository(
             // remember the address so the link can complete sign-in when it opens the app
             dataAccess.upsert(Preference(Preference.PENDING_SIGN_IN_EMAIL, email.trim()))
             null
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             AppLog.w(TAG, "Couldn't send the sign-in email", ex)
             ex.message ?: ex.toString()
@@ -387,6 +391,8 @@ class AccountRepository(
             _pendingEmailLink.value = null
             UsageMetrics.signInFinished("email_link", UsageMetrics.Outcome.SUCCESS)
             null
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             // usually an expired or already used link
             AppLog.w(TAG, "Email link sign-in failed", ex)
@@ -410,7 +416,10 @@ class AccountRepository(
         } catch (ex: AccountFunctions.FunctionException) {
             // report the platform's own exception, as before it was wrapped
             val reported = ex.cause ?: ex
-            _linkState.value = if (ex.code == AccountFunctions.FunctionException.ALREADY_EXISTS) {
+            // already linked to another account, or bought while signed in to another one
+            val belongsToAnother = ex.code == AccountFunctions.FunctionException.ALREADY_EXISTS ||
+                ex.code == AccountFunctions.FunctionException.PERMISSION_DENIED
+            _linkState.value = if (belongsToAnother) {
                 AppLog.w(TAG, "Couldn't link the ${purchase.store} purchase: ${ex.code}", reported)
                 LinkState.BelongsToAnotherAccount
             } else {
@@ -418,6 +427,8 @@ class AccountRepository(
                 attemptedPurchaseTokens.remove(purchaseToken)
                 LinkState.Failed(ex.message)
             }
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Couldn't link the ${purchase.store} purchase", ex, "pro.link_purchase")
             attemptedPurchaseTokens.remove(purchaseToken)
@@ -466,6 +477,8 @@ class AccountRepository(
         _linkState.value = LinkState.Idle
         try {
             googleSignIn.clearCredentials()
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             AppLog.i(TAG, "Couldn't clear saved credentials", ex)
         }
@@ -482,6 +495,8 @@ class AccountRepository(
             functions.deleteAccount()
             signOut()
             null
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             AppLog.w(TAG, "Couldn't delete the account", ex)
             ex.message ?: ex.toString()

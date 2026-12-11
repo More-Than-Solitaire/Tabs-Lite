@@ -5,8 +5,8 @@
 # screen on the fake ViewModels and sample data (-fakes).
 # With `foss`, it screenshots the free software edition (the TabsLiteFoss target) instead: the screens that
 # differ without accounts or Pro, mostly on the fakes, since its tabs come from the tabslite.com API.
-# With `tablet` (on an iPad simulator), it takes a few shots of the main screens on the fakes, in light mode
-# only, to show the tablet layouts without doubling the time CI spends on screenshots.
+# With `tablet` (on an iPad simulator), it takes a few shots of the main screens on the fakes, to show the
+# tablet layouts without doubling the time CI spends on screenshots.
 #   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder> [foss|tablet]
 set -euo pipefail
 DEVICE="$1"
@@ -22,13 +22,19 @@ xcrun simctl install "$DEVICE" "$APP"
 xcrun simctl privacy "$DEVICE" grant microphone "$BUNDLE" || true
 xcrun simctl status_bar "$DEVICE" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
 
+# Open a screen in light mode and screenshot it, then switch the simulator to dark mode and screenshot it again.
+# The running app follows the change, so each screen is launched and waited for once for both appearances.
 shoot() {
   local name="$1"; shift
   xcrun simctl terminate "$DEVICE" "$BUNDLE" >/dev/null 2>&1 || true
+  xcrun simctl ui "$DEVICE" appearance light
   xcrun simctl launch "$DEVICE" "$BUNDLE" "$@" >/dev/null
-  sleep "${WAIT:-5}"
-  xcrun simctl io "$DEVICE" screenshot "$OUT/$APPEARANCE-$name.png" >/dev/null
-  echo "$APPEARANCE-$name.png"
+  sleep "${WAIT:-4}"
+  xcrun simctl io "$DEVICE" screenshot "$OUT/light-$name.png" >/dev/null
+  xcrun simctl ui "$DEVICE" appearance dark
+  sleep 2
+  xcrun simctl io "$DEVICE" screenshot "$OUT/dark-$name.png" >/dev/null
+  echo "$name"
 }
 
 foss_shots() {
@@ -56,66 +62,62 @@ tablet_shots() {
   shoot tablet-06-settings -fakes -tab settings
 }
 
-APPEARANCES="light dark"
-if [ "$EDITION" = tablet ]; then APPEARANCES=light; fi
-for APPEARANCE in $APPEARANCES; do
-  xcrun simctl ui "$DEVICE" appearance "$APPEARANCE"
-  if [ "$EDITION" = tablet ]; then
-    tablet_shots
-    continue
-  fi
-  if [ "$EDITION" = foss ]; then
-    foss_shots
-    continue
-  fi
-  # real data: give the network time to answer
-  WAIT=12 shoot live-01-popular -tab popular
-  WAIT=12 shoot live-02-search -route tabslite://search/wonderwall
-  WAIT=12 shoot live-03-song-versions -route tabslite://song/emulator-song-amazing-grace
-  WAIT=12 shoot live-04-tab -route tabslite://tab/emulator-amazing-grace
-  WAIT=8 shoot live-05-playlists -tab playlists
-  WAIT=8 shoot live-06-account -route tabslite://account
-  WAIT=8 shoot live-07-tuner -tab tuner
-  WAIT=8 shoot live-08-tuning-picker -tab tuner -route tabslite://tunings/guitar
-  WAIT=8 shoot live-09-advanced-settings -tab settings -route tabslite://settings/advanced
-  # sample data
-  shoot 01-favorites -fakes -tab favorites
-  shoot 02-popular -fakes -tab popular
-  shoot 03-playlists -fakes -tab playlists
-  shoot 04-tab -fakes -route tabslite://tab/sample-amazing-grace
-  shoot 05-chord-sheet -fakes -route tabslite://tab/sample-amazing-grace -openChord G
-  shoot 05b-chord-sheet-up-the-neck -fakes -route tabslite://tab/sample-amazing-grace -openChord Bm
-  shoot 06-tablature -fakes -route tabslite://tab/sample-greensleeves
-  shoot 07-playlist -fakes -tab playlists -route tabslite://myplaylist/1
-  shoot 08-shared-playlist -fakes -tab playlists -route tabslite://playlist/folk-night
-  shoot 09-search -fakes -route tabslite://search/amazing%20grace
-  shoot 10-song-versions -fakes -route tabslite://song/song-amazing-grace
-  shoot 11-tuner -fakes -tab tuner
-  shoot 12-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
-  shoot 13-settings -fakes -tab settings
-  shoot 14-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
-  shoot 15-account -fakes -route tabslite://account
-  shoot 16-visual-editor -fakes -route tabslite://create/song-amazing-grace/sample-amazing-grace
-  shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
-  shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
-  shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
-  # a new tab: the editor opens at once, and its song is picked in a sheet
-  shoot 24-new-tab -fakes -route "tabslite://create?q=amazing"
-  shoot 25-song-picker -fakes -route "tabslite://create?q=amazing" -openSheet songPicker
-  # sharing private tabs and playlists with people (the fakes' invite secret is SampleData.inviteSecret)
-  INVITE=fakeInviteSecret0123456789abcdefghijklmnopq
-  shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
-  shoot 21-join-playlist -fakes -tab playlists -route "tabslite://playlist/choir-practice?invite=$INVITE"
-  shoot 22-private-tab -fakes -route tabslite://tab/sample-wayfaring-stranger
-  shoot 23-playlist-shared-with-you -fakes -tab playlists -route tabslite://playlist/band-setlist
-  # the Tabs Lite Pro gates with a Pro account (the shots above have a free one)
-  shoot 12-tuning-picker-pro -fakes -pro -tab tuner -route tabslite://tunings/guitar
-  shoot 14-advanced-settings-pro -fakes -pro -tab settings -route tabslite://settings/advanced
-  shoot 15-account-pro -fakes -pro -route tabslite://account
-  shoot 18-simplify-pro -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet simplify
-  shoot 19-tuner-settings-pro -fakes -pro -tab tuner -openSheet tunerSettings
-  shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
-  shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
-  shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
-  shoot 26-private-tab-share-free -fakes -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
-done
+if [ "$EDITION" = tablet ]; then
+  tablet_shots
+  exit 0
+fi
+if [ "$EDITION" = foss ]; then
+  foss_shots
+  exit 0
+fi
+
+# real data: give the network time to answer
+WAIT=12 shoot live-01-popular -tab popular
+WAIT=12 shoot live-02-search -route tabslite://search/wonderwall
+WAIT=12 shoot live-03-song-versions -route tabslite://song/emulator-song-amazing-grace
+WAIT=12 shoot live-04-tab -route tabslite://tab/emulator-amazing-grace
+WAIT=8 shoot live-05-playlists -tab playlists
+WAIT=8 shoot live-06-account -route tabslite://account
+WAIT=8 shoot live-07-tuner -tab tuner
+WAIT=8 shoot live-08-tuning-picker -tab tuner -route tabslite://tunings/guitar
+WAIT=8 shoot live-09-advanced-settings -tab settings -route tabslite://settings/advanced
+# sample data
+shoot 01-favorites -fakes -tab favorites
+shoot 02-popular -fakes -tab popular
+shoot 03-playlists -fakes -tab playlists
+shoot 04-tab -fakes -route tabslite://tab/sample-amazing-grace
+shoot 05-chord-sheet -fakes -route tabslite://tab/sample-amazing-grace -openChord G
+shoot 05b-chord-sheet-up-the-neck -fakes -route tabslite://tab/sample-amazing-grace -openChord Bm
+shoot 06-tablature -fakes -route tabslite://tab/sample-greensleeves
+shoot 07-playlist -fakes -tab playlists -route tabslite://myplaylist/1
+shoot 08-shared-playlist -fakes -tab playlists -route tabslite://playlist/folk-night
+shoot 09-search -fakes -route tabslite://search/amazing%20grace
+shoot 10-song-versions -fakes -route tabslite://song/song-amazing-grace
+shoot 11-tuner -fakes -tab tuner
+shoot 12-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
+shoot 13-settings -fakes -tab settings
+shoot 14-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
+shoot 15-account -fakes -route tabslite://account
+shoot 16-visual-editor -fakes -route tabslite://create/song-amazing-grace/sample-amazing-grace
+shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
+shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
+shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
+# a new tab: the editor opens at once, and its song is picked in a sheet
+shoot 24-new-tab -fakes -route "tabslite://create?q=amazing"
+shoot 25-song-picker -fakes -route "tabslite://create?q=amazing" -openSheet songPicker
+# sharing private tabs and playlists with people (the fakes' invite secret is SampleData.inviteSecret)
+INVITE=fakeInviteSecret0123456789abcdefghijklmnopq
+shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
+shoot 21-join-playlist -fakes -tab playlists -route "tabslite://playlist/choir-practice?invite=$INVITE"
+shoot 22-private-tab -fakes -route tabslite://tab/sample-wayfaring-stranger
+shoot 23-playlist-shared-with-you -fakes -tab playlists -route tabslite://playlist/band-setlist
+# the Tabs Lite Pro gates with a Pro account (the shots above have a free one)
+shoot 12-tuning-picker-pro -fakes -pro -tab tuner -route tabslite://tunings/guitar
+shoot 14-advanced-settings-pro -fakes -pro -tab settings -route tabslite://settings/advanced
+shoot 15-account-pro -fakes -pro -route tabslite://account
+shoot 18-simplify-pro -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet simplify
+shoot 19-tuner-settings-pro -fakes -pro -tab tuner -openSheet tunerSettings
+shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
+shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
+shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
+shoot 26-private-tab-share-free -fakes -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab

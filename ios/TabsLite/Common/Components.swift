@@ -26,6 +26,28 @@ struct SongRow: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+        .openInNewWindow(tabId: tab.tabId)
+    }
+}
+
+extension View {
+    /// On an iPad, an "Open in New Window" item in the long-press menu, which opens the tab in a window of its own
+    func openInNewWindow(tabId: String) -> some View { modifier(OpenInNewWindow(tabId: tabId)) }
+}
+
+private struct OpenInNewWindow: ViewModifier {
+    let tabId: String
+    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
+    @Environment(\.openWindow) private var openWindow
+
+    func body(content: Content) -> some View {
+        if supportsMultipleWindows, let link = URL(string: "tabslite://tab/\(tabId)") {
+            content.contextMenu {
+                Button(L.s("ios_open_in_new_window"), systemImage: "macwindow.badge.plus") { openWindow(value: link) }
+            }
+        } else {
+            content
+        }
     }
 }
 
@@ -389,7 +411,73 @@ func presentShareSheet(for link: String) {
     presenter.present(controller, animated: true)
 }
 
+/// The window the user last used, which is the one an action they started (signing in, sharing) acts for when
+/// the iPad has several windows open
+enum KeyWindow {
+    private static weak var last: UIWindow?
+    private static var observer: NSObjectProtocol?
+
+    /// Starts following which window becomes key; called once, when the app starts
+    static func startTracking() {
+        guard observer == nil else { return }
+        observer = NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
+            KeyWindow.last = note.object as? UIWindow
+        }
+    }
+
+    /// The last window that became key while its scene is still in front, or else the key window of a scene in front
+    static var current: UIWindow? {
+        if let last, last.windowScene?.activationState == .foregroundActive { return last }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.first { $0.activationState == .foregroundActive && $0.keyWindow != nil }?.keyWindow
+            ?? scenes.flatMap(\.windows).first { $0.isKeyWindow }
+    }
+}
+
+extension UIApplication {
+    /// The view controller to present sheets over: the frontmost one in the window the user is using
+    var topViewController: UIViewController? {
+        var top = KeyWindow.current?.rootViewController
+        while let presented = top?.presentedViewController { top = presented }
+        return top
+    }
+}
+
 #Preview("Share link field") {
     ShareLinkField(link: "https://tabslite.com/playlist/5428c7afd9404b238dec4c58e9dff31c?invite=P6opipnIURW3HVKGPei60cpgFixQ026XdqznxPkv1vw")
         .padding()
+}
+
+/// The widest a form (settings, the account) gets in the middle of an iPad's screen
+let formMaxWidth: CGFloat = 600
+/// The widest a list of songs or playlists gets in the middle of an iPad's screen
+let listMaxWidth: CGFloat = 720
+
+/// Keeps a `List` or `Form` at most `maxWidth` wide in the middle of a regular-width screen (an iPad's),
+/// with margins on its scroll content rather than a narrower frame, so it still scrolls with a drag
+/// anywhere across the screen. In compact width (iPhones) the margins stay the system's.
+private struct ReadableWidth: ViewModifier {
+    let maxWidth: CGFloat
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var width: CGFloat = 0
+
+    /// nil leaves the system's margins
+    private var margin: CGFloat? {
+        guard sizeClass == .regular else { return nil }
+        let side = (width - maxWidth) / 2
+        return side > 20 ? side : nil
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.horizontal, margin, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+extension View {
+    /// See `ReadableWidth`
+    func readableWidth(_ maxWidth: CGFloat = formMaxWidth) -> some View {
+        modifier(ReadableWidth(maxWidth: maxWidth))
+    }
 }

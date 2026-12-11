@@ -37,6 +37,7 @@ struct SongListScreen: View {
             }
         }
         .listStyle(.plain)
+        .readableWidth(listMaxWidth)
         .overlay {
             if songList.songs.isEmpty {
                 ContentUnavailableView(
@@ -177,6 +178,7 @@ struct PlaylistsScreen: View {
             }
         }
         .listStyle(.plain)
+        .readableWidth(listMaxWidth)
         .overlay {
             if state.playlists.isEmpty {
                 ContentUnavailableView(L.s("title_playlists_page"), systemImage: "music.note.list", description: Text(L.s("playlist_empty_description")))
@@ -303,6 +305,7 @@ struct SettingsScreen: View {
                 Text(L.s("ios_settings_version", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""))
             }
         }
+        .readableWidth()
         .navigationTitle(L.s("menu_section_settings"))
         .fileExporter(isPresented: $exporting, document: JSONPlaceholderDocument(), contentType: .json, defaultFilename: "tabslite_backup.json") { result in
             if case .success(let url) = result { viewModel.exportPlaylists(destinationFile: url) }

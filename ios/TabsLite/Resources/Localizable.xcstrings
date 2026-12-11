@@ -3056,6 +3056,18 @@
         }
       }
     },
+    "ios_open_in_new_window": {
+      "comment": "Long-press menu item on a song in a list, on an iPad: opens the tab in a window of its own",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in New Window"
+          }
+        }
+      }
+    },
     "ios_pin_chords": {
       "comment": "Menu toggle that shows the tab's chord diagrams in a strip above it",
       "extractionState": "manual",

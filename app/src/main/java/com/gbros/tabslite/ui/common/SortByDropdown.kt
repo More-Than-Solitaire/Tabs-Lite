@@ -25,7 +25,7 @@ import com.gbros.tabslite.R
 fun SortByDropdown(selectedSort: SortBy?, onOptionSelected: (SortBy) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = {  }, modifier = Modifier
-        .fillMaxWidth()
+        .readableWidth(ListMaxWidth)  // above the list, as wide as it
     ) {
         Button(
             onClick = { expanded = !expanded},
@@ -55,7 +55,7 @@ fun SortByDropdown(selectedSort: SortBy?, onOptionSelected: (SortBy) -> Unit) {
 fun SortByDropdown(selectedSort: PlaylistsSortBy?, onOptionSelected: (PlaylistsSortBy) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = {  }, modifier = Modifier
-        .fillMaxWidth()
+        .readableWidth(ListMaxWidth)  // above the list, as wide as it
     ) {
         Button(
             onClick = { expanded = !expanded},
