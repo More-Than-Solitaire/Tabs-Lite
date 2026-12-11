@@ -87,6 +87,7 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            TABSLITE_FIREBASE_USE_PLIST=NO \
             > build.log 2>&1 || { grep -E "error:|^e: " build.log | sort -u; tail -n 40 build.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build.log | sort -u || true
 
@@ -99,6 +100,14 @@ jobs:
             -derivedDataPath build \
             -resultBundlePath build/TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+      # the app built above uses the demo-tabslite project on the local emulators, never production
+      - name: Start the Firebase emulators with sample data
+        working-directory: .
+        run: |
+          npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
+          for i in $(seq 1 90); do curl -s localhost:8080 > /dev/null && break; sleep 2; done
+          node ios/scripts/seed-emulator.mjs
 
       - name: Screenshots
         run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots

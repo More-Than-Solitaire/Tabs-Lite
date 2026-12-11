@@ -18,10 +18,15 @@ struct TabsLiteApp: App {
         WindowGroup {
             RootView(factory: factory)
                 .environment(router)
-                .onOpenURL { url in router.open(url) }
-                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                    if let url = activity.webpageURL { router.open(url) }
+                .onOpenURL { url in
+                    if !SignInLinks.handle(url, router: router) { router.open(url) }
                 }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL, !SignInLinks.handle(url, router: router) { router.open(url) }
+                }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, !ViewModelSource.useFakes { SharedApp.shared.onForeground() }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, !ViewModelSource.useFakes { SharedApp.shared.onForeground() }
