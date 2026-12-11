@@ -15,10 +15,6 @@
     "value": "Pin chords",
     "comment": "Menu toggle that shows the tab's chord diagrams in a strip above it"
   },
-  "ios_create_tab_search_hint": {
-    "value": "Search for the song your tab is for",
-    "comment": "Hint on the first screen of creating a tab"
-  },
   "ios_tab_details": {
     "value": "Tab details",
     "comment": "Button that shows or hides the difficulty, tuning and capo fields while writing a tab"

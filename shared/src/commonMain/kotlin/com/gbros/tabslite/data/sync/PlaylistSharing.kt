@@ -14,6 +14,7 @@ import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -138,18 +139,13 @@ class PlaylistSharing(
         // the rules don't allow both
         if (members.value[playlist.syncId].orEmpty().isNotEmpty()) throw SharedWithPeopleException()
 
-        try {
-            withTimeout(WRITE_TIMEOUT_MS) {
-                if (store.existsOnServer(playlist.syncId)) {
-                    store.update(playlist.syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.LINK)
-                } else {
-                    // not synced to the account yet: upload it now, shared
-                    store.mergeAndWait(playlist.syncId, documentOf(uid, playlistId) + (RemotePlaylists.VISIBILITY_FIELD to RemotePlaylists.LINK))
-                }
+        shareWrite(WRITE_TIMEOUT_MS, "Couldn't share playlist ${playlist.syncId}", "Couldn't share the playlist. Check your internet connection and try again.") {
+            if (store.existsOnServer(playlist.syncId)) {
+                store.update(playlist.syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.LINK)
+            } else {
+                // not synced to the account yet: upload it now, shared
+                store.mergeAndWait(playlist.syncId, documentOf(uid, playlistId) + (RemotePlaylists.VISIBILITY_FIELD to RemotePlaylists.LINK))
             }
-        } catch (ex: Exception) {
-            AppLog.w(TAG, "Couldn't share playlist ${playlist.syncId}", ex)
-            throw ShareException("Couldn't share the playlist. Check your internet connection and try again.", ex)
         }
         return link
     }
@@ -172,13 +168,8 @@ class PlaylistSharing(
      */
     suspend fun stopSharing(syncId: String) {
         if (syncId !in shared.value) return
-        try {
-            withTimeout(WRITE_TIMEOUT_MS) {
-                store.update(syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.PRIVATE)
-            }
-        } catch (ex: Exception) {
-            AppLog.w(TAG, "Couldn't stop sharing playlist $syncId", ex)
-            throw ShareException("Couldn't stop sharing the playlist. Check your internet connection and try again.", ex)
+        shareWrite(WRITE_TIMEOUT_MS, "Couldn't stop sharing playlist $syncId", "Couldn't stop sharing the playlist. Check your internet connection and try again.") {
+            store.update(syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.PRIVATE)
         }
     }
 
@@ -326,6 +317,20 @@ class PlaylistSharing(
         private const val WRITE_TIMEOUT_MS = 15_000L
     }
 }
+
+/**
+ * Run [write], giving up after [timeoutMs]. If it fails or times out, [logMessage] is logged and a
+ * [ShareException] with [failureMessage] (shown to the user) is thrown. The coroutine being
+ * cancelled isn't a failure: that cancellation is passed on as it is.
+ */
+internal suspend fun <T> shareWrite(timeoutMs: Long, logMessage: String, failureMessage: String, write: suspend () -> T): T =
+    try {
+        withTimeout(timeoutMs) { write() }
+    } catch (ex: Exception) {
+        if (ex is CancellationException && ex !is TimeoutCancellationException) throw ex
+        AppLog.w("PlaylistSharing", logMessage, ex)
+        throw ShareException(failureMessage, ex)
+    }
 
 /**
  * The song and artist name of each of these tabs that's on the device, by tab ID
