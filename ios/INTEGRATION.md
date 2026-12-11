@@ -8,19 +8,27 @@ ViewModel, and the screens don't change.
 **Status.** The app runs on `:shared`: `SharedApp` (ios/TabsLite/Bindings/SharedViewModelFactory.swift) calls
 `createIosAppContainer` at launch, and `SharedViewModelFactory` wraps the Kotlin ViewModels (built by
 `IosViewModels` in `shared/src/iosMain`, which fills in the Kotlin default arguments) in the adapters in
-`ios/TabsLite/Bindings`. The fakes in `SharedStubs` stay for SwiftUI previews, unit tests and the UI tests
-(`-fakes` on the command line, see `ViewModelSource`); screens not bound yet get their fake from
-`SharedViewModelFactory`, one line each.
+`ios/TabsLite/Bindings`. Every screen is bound. The fakes in `SharedStubs` stay for SwiftUI previews, unit tests
+and the UI tests (`-fakes` on the command line, see `ViewModelSource`).
 
 | Screens | ViewModels |
 | --- | --- |
-| Home (Favorites, Popular, Playlists, settings), Search, Song versions, Tab, Playlist | Kotlin |
-| Shared playlist, Account, Create song/tab, Tuner, Tuning picker, Advanced settings | fakes, until they're bound |
+| All of them | Kotlin |
 
 | Platform interface | iOS implementation |
 | --- | --- |
 | `TabsBackend` | `BridgedTabsBackend` (Kotlin, `commonMain/.../data/firebase`) over `FirestoreBridge` and `FunctionsBridge` (Swift, `Platform/FirebaseBridges.swift`); search, suggestions and Popular from `UltimateGuitarApi` |
-| the others | the stand-ins in `shared/src/iosMain/.../IosStandIns.kt`: signed out, no Pro, no microphone, files or PDF |
+| `AccountAuth` | `BridgedAccountAuth` over `AuthBridge` (Swift `FirebaseAuthBridge`, Firebase Auth): Google, Apple and email-link sign-in |
+| `GoogleSignIn` | `BridgedGoogleSignIn` over `GoogleSignInBridge` (Swift `GoogleSignInService`, GoogleSignIn-iOS) |
+| `EntitlementSource` | `BridgedEntitlementSource`: a listener on `entitlements/{uid}` through `FirestoreBridge` |
+| `AccountFunctions` | `BridgedAccountFunctions` over `FunctionsBridge` (`deleteAccount`) |
+| `ProPurchases` | `BridgedProPurchases` over `StoreBridge` (Swift `StoreKitService`, StoreKit 2), section 8 |
+| `RemotePlaylistStore` | `BridgedRemotePlaylistStore` over `FirestoreBridge`: playlist sync and shared playlists |
+| `AudioInput` | `BridgedAudioInput` (Kotlin: windows like Android's `MicrophoneAudioInput`) over `MicrophoneBridge` (Swift `MicrophoneService`, `AVAudioEngine` in measurement mode) |
+| `AudioOutput` | Swift `SpeakerOutput` (`AVAudioPlayerNode`), implementing the Kotlin interface directly |
+| `DocumentFiles` | Swift `PickedDocumentFiles`: files from `fileImporter`/`fileExporter`, by URL, inside security-scoped access |
+| `TabPdfWriter` | Swift `IosTabPdfWriter`: Kotlin's `TabContent` blocks drawn by `UIKitTabPdfRenderer` |
+| `FeedbackSender`, `ErrorReporter`, `MetricsSink` | Sentry Cocoa (`Platform/SentryServices.swift`), off without `SENTRY_DSN`; no PII, no screenshots |
 
 Where this plan and the built module differ:
 
@@ -233,7 +241,8 @@ each Kotlin interface (from sessions (b) and (c)) is implemented in Swift and pa
 The app has the Associated Domains entitlement `applinks:tabslite.com` (in `project.yml`) and handles links in
 `Router.route(for:)`. The website needs this file at `https://tabslite.com/.well-known/apple-app-site-association`
 (no extension, served as `application/json`, no redirects), next to the existing `assetlinks.json` in
-`web/public/.well-known/`. It isn't added in this PR; `<TEAMID>` is the Apple developer team ID:
+`web/public/.well-known/`, where it now is with `TEAMID` as a placeholder for the Apple developer team ID
+(ios/RELEASING.md); `firebase.json` serves it as JSON:
 
 ```json
 {
@@ -292,11 +301,11 @@ the bridge code is only used by iOS.
 Swift can't implement Kotlin `suspend` functions or return `Flow`s, which is why the bridges are callbacks and the
 Kotlin classes over them (`BridgedTabsBackend`, ...) turn them into the suspend and Flow interfaces.
 
-**Firebase configuration.** `FirebaseSetup` uses `GoogleService-Info.plist` when the app has one (release builds,
-ios/RELEASING.md). Without it (CI, and builds before the iOS app is registered) it uses the `TABSLITE_FIREBASE_*`
-build settings in `project.yml`: the production project with the public web API key and a placeholder iOS app ID,
-which is enough to read what Firestore's rules let anyone read (tabs, songs, chords), so the CI screenshots show
-real data. `TABSLITE_FIREBASE_EMULATOR_HOST` points the app at the local emulators instead.
+**Firebase configuration.** The iOS app is registered in the `tabslite` project, and its
+`GoogleService-Info.plist` is committed in `ios/TabsLite` (public client config, like `app/google-services.json`).
+CI builds with `TABSLITE_FIREBASE_USE_PLIST=NO`, which makes `FirebaseSetup` use the `TABSLITE_FIREBASE_*` build
+settings instead: the `demo-tabslite` project on the local Firestore and Auth emulators, which `ios.yml` starts and
+seeds (`ios/scripts/seed-emulator.mjs`), so CI never touches production.
 
 ### Firestore calls the iOS app makes
 
@@ -316,3 +325,59 @@ should already decide them the same way; add them there as iOS operations:
 - `ratings/{uid}/tabs/{tabId}`: get; the `rateTab` callable
 - `notes/{uid}/tabs/{tabId}`: get, set, delete
 - `tabs/{tabId}/edits/{uid}`: get, set
+- `entitlements/{uid}`: listen
+- `playlists`: listen where `ownerUid == uid` (with metadata changes); `playlists/{id}`: set with merge (plus `updatedAt`, server time), update one field, get from
+  the server
+- `playlists/{id}/invites/{secret}`: set (`by`, `expiresAt` timestamp), server get; a batch of
+  `playlists/{id}/access/{uid}` set (with `joinedAt`) and `members` array union; a batch of `members` array remove and
+  deleting `playlists/{id}/access/{uid}`; `playlists/{id}/access`: server query and doc get
+- the same for private tabs: `tabs/{id}/invites/{secret}`, `tabs/{id}/access/{uid}` with `readers`, and `shared_via` array union
+- `users/{uid}`: in a transaction, get, and set `favoritesPlaylistId` with merge if it's missing
+- the `deleteAccount` and `linkAppStorePurchase` callables
+
+### Sign in with Apple
+
+The App Store requires it of apps that offer Google sign-in. `AccountAuth.signInWithAppleIdToken(idToken, rawNonce)`
+has a default that throws, so Android ignores it; `AccountRepository.signInWithApple` and
+`AccountViewModel.signInWithApple` call it. On iOS the account screen's `SignInWithAppleButton` makes the nonce
+(`AppleNonce`), and `FirebaseAuthBridge` signs in with `OAuthProvider.appleCredential`. Firebase needs the Apple
+provider turned on (ios/RELEASING.md).
+
+Email sign-in links open the app through `applinks:tabslite.firebaseapp.com`; `SignInLinks` finishes them with
+`AccountRepository.completeEmailSignIn`, as `HomeActivity` does, and handles Google's sign-in redirect.
+
+## 8. App Store purchases
+
+`ProPurchases` on iOS is `BridgedProPurchases` (`commonMain/.../data/BridgedProPurchases.kt`) over `StoreBridge`,
+which Swift implements with StoreKit 2 (`Platform/StoreKitService.swift`): it loads the `tabslite_pro_yearly`
+product, buys it with `appAccountToken` set, finishes transactions, listens to `Transaction.updates` from launch,
+and reports the current subscription from `Transaction.currentEntitlements` as its signed transaction (JWS). As on
+Android, the store never grants Pro: `AccountRepository` links the purchase (now `ProPurchases.Purchase` says which
+store it came from) by calling `AccountFunctions.linkAppStorePurchase`, and Pro follows the account's entitlement,
+so the Pro gates are the same as Android's. In the simulator and the unit tests the products come from
+`ios/StoreKit/TabsLitePro.storekit` (the scheme's StoreKit configuration, and `SKTestSession` in
+`StoreKitServiceTests`).
+
+### Backend contract
+
+Agreed with tabslite-backend, which implements it; its functions must be deployed before Pro works on iOS.
+
+1. **`appAccountToken`.** Every purchase sets StoreKit's `appAccountToken` to a UUID derived from the Firebase uid:
+   the first 16 bytes of SHA-256 of the uid's UTF-8 bytes, with byte 6 = `(b6 & 0x0F) | 0x80` and byte 8 =
+   `(b8 & 0x3F) | 0x80` (an RFC 9562 UUIDv8), as a lowercase hyphenated UUID. It's computed in Kotlin
+   (`BridgedProPurchases.appAccountToken`, from the same hash as Play's `obfuscatedAccountId`;
+   `appAccountTokenForUid` for Swift and tests). Add the backend README's test vectors to `BridgedProPurchasesTest`
+   once they're published.
+2. **`linkAppStorePurchase` callable**, signed in, with `{ signedTransaction: transaction.jwsRepresentation }`. The
+   app calls it (through `AccountFunctions`) whenever StoreKit reports a verified Pro transaction this account
+   doesn't have Pro from yet: after a purchase, at launch from `Transaction.currentEntitlements` (restores), and
+   on `Transaction.updates`. It returns `{ active, expiresAt }`, which the app doesn't use: Pro status comes only
+   from `entitlements/{uid}` through `EntitlementSource`, as with Play, never from StoreKit alone.
+3. **Renewals, expiry and refunds** reach the backend through App Store Server Notifications V2
+   (`onAppStoreNotification`), so the app doesn't report them. Sandbox and Production transactions are both
+   accepted.
+4. **A transaction linked to another account** fails the callable the same way `linkPlayPurchase` does
+   (`ALREADY_EXISTS`), and the app shows the same message as Android (`LinkState.BelongsToAnotherAccount`).
+
+The entitlement's store entry is `sources.app_store`, whose presence the app reads as
+`Entitlement.hasAppStoreSubscription` (to offer Manage subscription).

@@ -339,13 +339,13 @@ class TabRepository(
 
     /**
      * Make sure the shapes for each of [chords] are stored for [tuning], downloading the ones that
-     * aren't
+     * aren't. [tabId] is the tab they're on, if any, which reports of missing shapes name.
      */
-    suspend fun downloadChords(chords: List<String>, tuning: ChordTuning) {
+    suspend fun downloadChords(chords: List<String>, tuning: ChordTuning, tabId: String? = null) {
         val alreadyDownloaded = dataAccess.findAll(chords, tuning.instrument, tuning.notes)
         val missing = chords.filter { it !in alreadyDownloaded }
         if (missing.isNotEmpty()) {
-            dataAccess.insertAll(backend.fetchChordVariations(missing, tuning).values.flatten())
+            dataAccess.insertAll(backend.fetchChordVariations(missing, tuning, tabId).values.flatten())
         }
     }
 

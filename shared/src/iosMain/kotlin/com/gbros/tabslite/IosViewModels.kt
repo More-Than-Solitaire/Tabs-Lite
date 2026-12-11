@@ -17,6 +17,10 @@ import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.StateFlow
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 
 /**
  * Builds each screen's ViewModel for the iOS app, from the route's arguments and [app]'s
@@ -98,8 +102,20 @@ class IosViewModels(private val app: AppContainer) {
 
     fun account(): AccountViewModel = AccountViewModel(app.account)
 
+    fun createTabStart(): CreateTabStartViewModel = CreateTabStartViewModel(app)
+
     private companion object {
         /** The tab text size before the user zooms, in points: Android's body text size (16sp) */
         const val DEFAULT_FONT_SIZE = 16f
     }
+}
+
+/**
+ * The start of creating a tab (`CreateTabRoute`): a search for the tab's song, which needs an account
+ * to submit. The Android destination builds this from a [TabSearchBarViewModel] and the account.
+ */
+class CreateTabStartViewModel(app: AppContainer) : ViewModel() {
+    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = app.tabs, nowPlaying = app.nowPlaying, scope = viewModelScope)
+
+    val signedInUid: StateFlow<String?> = app.account.signedInUid
 }

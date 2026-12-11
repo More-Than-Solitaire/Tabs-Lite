@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.kotlincrypto.hash.sha2.SHA256
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -53,6 +54,10 @@ class AccountRepository(
          * Whether the account has a Google Play subscription, current or lapsed, that Play can manage
          */
         val hasPlaySubscription: Boolean = false,
+        /**
+         * Whether the account has an App Store subscription, current or lapsed, that the App Store can manage
+         */
+        val hasAppStoreSubscription: Boolean = false,
     ) {
         /**
          * Whether this entitlement grants Pro right now
@@ -71,13 +76,14 @@ class AccountRepository(
                     expiresAt = (fields["expiresAt"] as? Number)?.toLong()?.let(Instant::fromEpochMilliseconds),
                     hasNoEndDate = manual?.get("active") == true && manual["unlimited"] == true,
                     hasPlaySubscription = sources?.containsKey("google_play") == true,
+                    hasAppStoreSubscription = sources?.containsKey("app_store") == true,
                 )
             }
         }
     }
 
     /**
-     * Progress of linking this device's Play purchase to the signed in account
+     * Progress of linking this device's store purchase to the signed in account
      */
     sealed class LinkState {
         data object Idle : LinkState()
@@ -139,7 +145,7 @@ class AccountRepository(
     private val _linkState = MutableStateFlow<LinkState>(LinkState.Idle)
 
     /**
-     * Progress of linking this device's Play purchase to the signed in account
+     * Progress of linking this device's store purchase to the signed in account
      */
     val linkState: StateFlow<LinkState> = _linkState.asStateFlow()
 
@@ -167,7 +173,7 @@ class AccountRepository(
     val isGoogleSignInAvailable: Boolean get() = googleSignIn.isAvailable
 
     /**
-     * Start watching the signed in user and their entitlement, and link any unlinked Play purchase
+     * Start watching the signed in user and their entitlement, and link any unlinked store purchase
      * once someone is signed in. Safe to call more than once.
      */
     fun start() {
@@ -224,7 +230,7 @@ class AccountRepository(
                 // wait for the entitlement to load so already-linked accounts aren't re-linked on every start
                 if (purchase != null && purchase.purchaseToken !in attemptedPurchaseTokens) {
                     attemptedPurchaseTokens.add(purchase.purchaseToken)
-                    linkPlayPurchase(purchase.purchaseToken)
+                    linkPurchase(purchase)
                 }
             }
         }
@@ -263,6 +269,25 @@ class AccountRepository(
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Google sign-in failed", ex, "account.sign_in.google")
             UsageMetrics.signInFinished("google", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
+            ex.message ?: ex.toString()
+        }
+    }
+
+    /**
+     * Sign in with Apple (iOS): the ID token and the raw nonce from `SignInWithAppleButton`
+     *
+     * @return null on success, otherwise an error message
+     */
+    suspend fun signInWithApple(idToken: String, rawNonce: String): String? {
+        return try {
+            auth.signInWithAppleIdToken(idToken, rawNonce)
+            UsageMetrics.signInFinished("apple", UsageMetrics.Outcome.SUCCESS)
+            null
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            ErrorReports.unexpected(TAG, "Apple sign-in failed", ex, "account.sign_in.apple")
+            UsageMetrics.signInFinished("apple", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
             ex.message ?: ex.toString()
         }
     }
@@ -359,26 +384,30 @@ class AccountRepository(
     }
 
     /**
-     * Ask the backend to verify this device's Play purchase and grant Pro to the signed in account
+     * Ask the backend to verify this device's store purchase and grant Pro to the signed in account
      */
-    private suspend fun linkPlayPurchase(purchaseToken: String) {
+    private suspend fun linkPurchase(purchase: ProPurchases.Purchase) {
+        val purchaseToken = purchase.purchaseToken
         _linkState.value = LinkState.Linking
         try {
-            functions.linkPlayPurchase(purchaseToken, PLUS_PRODUCT_ID)
+            when (purchase.store) {
+                ProPurchases.Store.GooglePlay -> functions.linkPlayPurchase(purchaseToken, PLUS_PRODUCT_ID)
+                ProPurchases.Store.AppStore -> functions.linkAppStorePurchase(purchaseToken)
+            }
             _linkState.value = LinkState.Linked
         } catch (ex: AccountFunctions.FunctionException) {
             // report the platform's own exception, as before it was wrapped
             val reported = ex.cause ?: ex
             _linkState.value = if (ex.code == AccountFunctions.FunctionException.ALREADY_EXISTS) {
-                AppLog.w(TAG, "Couldn't link the Play purchase: ${ex.code}", reported)
+                AppLog.w(TAG, "Couldn't link the ${purchase.store} purchase: ${ex.code}", reported)
                 LinkState.BelongsToAnotherAccount
             } else {
-                ErrorReports.unexpected(TAG, "Couldn't link the Play purchase: ${ex.code}", reported, "pro.link_purchase", ErrorReports.tags("code" to ex.code))
+                ErrorReports.unexpected(TAG, "Couldn't link the ${purchase.store} purchase: ${ex.code}", reported, "pro.link_purchase", ErrorReports.tags("code" to ex.code))
                 attemptedPurchaseTokens.remove(purchaseToken)
                 LinkState.Failed(ex.message)
             }
         } catch (ex: Exception) {
-            ErrorReports.unexpected(TAG, "Couldn't link the Play purchase", ex, "pro.link_purchase")
+            ErrorReports.unexpected(TAG, "Couldn't link the ${purchase.store} purchase", ex, "pro.link_purchase")
             attemptedPurchaseTokens.remove(purchaseToken)
             _linkState.value = LinkState.Failed(ex.message)
         }
@@ -412,7 +441,7 @@ class AccountRepository(
         if (currentUser.value == null) return
         scope.launch {
             attemptedPurchaseTokens.add(purchase.purchaseToken)
-            linkPlayPurchase(purchase.purchaseToken)
+            linkPurchase(purchase)
         }
     }
 

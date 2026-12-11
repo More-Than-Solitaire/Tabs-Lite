@@ -81,7 +81,7 @@ public enum Note {
 }
 
 /// `com.gbros.tabslite.data.tuner.TunerMode`
-public enum TunerMode: String, CaseIterable, Hashable, Sendable { case auto, manual }
+public enum TunerMode: String, CaseIterable, Hashable, Sendable { case auto, manual, chromatic }
 
 /// `com.gbros.tabslite.audio.TunerReading`: one pitch the tuner heard
 public struct TunerReading: Hashable, Sendable {
@@ -186,6 +186,7 @@ public enum TabFileFormat: String, CaseIterable, Hashable, Sendable {
 /// The messages ViewModels show, replacing Android string resource IDs (`R.string.*`) in UI state. Each raw
 /// value is the Android string's name, which is also its key in `Localizable.xcstrings`.
 public enum MessageKey: String, CaseIterable, Hashable, Sendable {
+    case messageAccessRemoveFailed = "message_access_remove_failed"
     case messageArtistNameNotFound = "message_artist_name_not_found"
     case messageChordFollowMicrophoneError = "message_chord_follow_microphone_error"
     case messageChordFollowNeedsMicrophone = "message_chord_follow_needs_microphone"
@@ -198,9 +199,16 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageFeedbackSent = "message_feedback_sent"
     case messageFixFailed = "message_fix_failed"
     case messageImportFailed = "message_import_failed"
+    case messageInviteExpired = "message_invite_expired"
+    case messageInviteFailed = "message_invite_failed"
+    case messageInviteNotShareable = "message_invite_not_shareable"
+    case messageInviteNotWorking = "message_invite_not_working"
+    case messageInviteProNeeded = "message_invite_pro_needed"
+    case messageJoinFailed = "message_join_failed"
     case messageNoteFailed = "message_note_failed"
     case messagePdfExportFailed = "message_pdf_export_failed"
     case messagePdfExportSuccess = "message_pdf_export_success"
+    case messagePeopleLoadFailed = "message_people_load_failed"
     case messagePlaylistExportSuccess = "message_playlist_export_success"
     case messagePlaylistImportDelayedInternetAccess = "message_playlist_import_delayed_internet_access"
     case messagePlaylistImportEmptyFile = "message_playlist_import_empty_file"
@@ -210,17 +218,21 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messagePlaylistImportPartialFailure = "message_playlist_import_partial_failure"
     case messagePlaylistImportSuccess = "message_playlist_import_success"
     case messagePlaylistImportUnreadable = "message_playlist_import_unreadable"
+    case messagePlaylistSharedWithLink = "message_playlist_shared_with_link"
+    case messagePlaylistSharedWithPeople = "message_playlist_shared_with_people"
     case messagePrefillingTabFailed = "message_prefilling_tab_failed"
     case messagePrivateTabInSharedPlaylist = "message_private_tab_in_shared_playlist"
     case messageRatingFailed = "message_rating_failed"
     case messageSearchNoInternet = "message_search_no_internet"
     case messageSearchTimeout = "message_search_timeout"
     case messageSearchUnexpectedError = "message_search_unexpected_error"
+    case messageSharingNoInternet = "message_sharing_no_internet"
     case messageSongsAddedToPlaylist = "message_songs_added_to_playlist"
     case messageStorageStillFull = "message_storage_still_full"
     case messageTabAccessLost = "message_tab_access_lost"
     case messageTabCreationFailed = "message_tab_creation_failed"
     case messageTabCreationFailedMissingArguments = "message_tab_creation_failed_missing_arguments"
+    case messageTabJoinToOpen = "message_tab_join_to_open"
     case messageTabLoadFromPlaylistUnexpectedError = "message_tab_load_from_playlist_unexpected_error"
     case messageTabLoadNoInternet = "message_tab_load_no_internet"
     case messageTabLoadUnexpectedError = "message_tab_load_unexpected_error"

@@ -72,6 +72,9 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onScreenHidden()
     func onAutoscrollModeChange(mode: AutoscrollMode)
     func onMicrophonePermissionResult(granted: Bool)
+    /// Follow the chords through the microphone (only once its permission is granted); restarts if it's listening
+    func startListening()
+    func stopListening()
     func onFollowPositionSet(eventIndex: Int)
     func onFavoriteButtonClick()
     func onRate(stars: Int)

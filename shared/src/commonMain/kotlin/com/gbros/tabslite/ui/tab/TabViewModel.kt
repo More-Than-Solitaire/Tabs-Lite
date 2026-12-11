@@ -772,9 +772,10 @@ class TabViewModel(
      */
     private fun downloadChords(chords: List<String>, tuning: ChordTuning) {
         if (chords.isEmpty()) return
+        val onTab = source.value?.tab?.tabId ?: resolvedTabId
         viewModelScope.launch(ioDispatcher) {
             try {
-                tabs.downloadChords(chords, tuning)
+                tabs.downloadChords(chords, tuning, onTab)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {

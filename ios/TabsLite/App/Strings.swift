@@ -151,7 +151,7 @@ extension SongGenre {
 }
 
 extension TunerMode {
-    var label: String { self == .auto ? L.s("tuner_mode_auto") : L.s("tuner_mode_manual") }
+    var label: String { L.s("tuner_mode_" + rawValue) }
 }
 
 extension ChordFollowStatus {

@@ -72,12 +72,14 @@ public struct PlacedChord: Hashable, Sendable {
 public struct LineOrigin: Hashable, Sendable {
     public var block: Int
     public var inTab: Bool
+    public init(block: Int, inTab: Bool) { self.block = block; self.inTab = inTab }
 }
 
 /// `DocLine`
 public struct DocLine: Hashable, Sendable {
     public var line: EditorLine
     public var origin: LineOrigin
+    public init(line: EditorLine, origin: LineOrigin) { self.line = line; self.origin = origin }
 }
 
 /// `DocPosition`: a line, and a character in it

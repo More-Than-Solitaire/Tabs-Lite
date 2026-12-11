@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAMID.com.gbros.tabslite"],
+        "components": [
+          { "/": "/tab/*", "comment": "A tab (TabLink)" },
+          { "/": "/playlist/*", "comment": "A shared playlist (SharedPlaylist.LINK_PATTERN)" }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["TEAMID.com.gbros.tabslite"]
+  }
+}

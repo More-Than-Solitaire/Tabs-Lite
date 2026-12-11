@@ -1,11 +1,16 @@
 package com.gbros.tabslite.data.firebase
 
+import com.gbros.tabslite.data.chord.ChordTuning
+import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.utilities.AccessDeniedException
+import com.gbros.tabslite.utilities.ErrorReporter
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -39,6 +44,33 @@ class BridgedTabsBackendTest {
         "contributor" to mapOf("user_id" to "0", "username" to ""),
         "content" to "[ch]G[/ch] Amazing grace",
     )
+
+    @AfterTest
+    fun stopReporting() {
+        ErrorReports.reporter = ErrorReporter.None
+    }
+
+    @Test
+    fun chordsWithNoShapesAreReportedWithTheTabTheyreOn() = runTest {
+        val warnings = mutableListOf<Map<String, String>>()
+        ErrorReports.reporter = object : ErrorReporter {
+            override fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>) = Unit
+
+            override fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>) {
+                warnings += tags
+            }
+        }
+        val standard = ChordTuning.standard(Instrument.Guitar)!!
+        val shapes = mapOf("chord" to "G", "variations" to listOf<Any>())
+        firestore.queryResult = { FirestoreQuerySnapshot(listOf(FirestoreDocument("G", shapes)), isFromCache = false) }
+
+        backend.fetchChordVariations(listOf("G", "Gadd9/F#"), standard, tabId = "t1")
+
+        assertEquals(
+            listOf(mapOf("instrument" to "guitar", "tuning" to "E A D G B E", "tab_id" to "t1", "chord" to "Gadd9/F#")),
+            warnings,
+        )
+    }
 
     @Test
     fun signedOutTabFetchAsksTheServerForPublicTabs() = runTest {
@@ -148,59 +180,4 @@ class BridgedTabsBackendTest {
         assertEquals(4.5, result.rating)
         assertEquals(2, result.votes)
     }
-}
-
-/**
- * Answers right away from [documents], [queryResult] and [queryError], and records what was asked
- */
-private class FakeFirestoreBridge : FirestoreBridge {
-    val documents = mutableMapOf<String, Map<String, Any?>>()
-    var queryResult: (FirestoreQuery) -> FirestoreQuerySnapshot = { FirestoreQuerySnapshot(emptyList(), isFromCache = false) }
-    var queryError: FirebaseBridgeError? = null
-    val queries = mutableListOf<Pair<FirestoreQuery, Boolean>>()
-    val sets = mutableListOf<Pair<String, Map<String, Any?>>>()
-    val updates = mutableListOf<Pair<String, Map<String, Any?>>>()
-    val deletes = mutableListOf<String>()
-    private var nextId = 0
-
-    override fun autoId(collectionPath: String): String = "id${nextId++}"
-
-    var documentError: FirebaseBridgeError? = null
-
-    override fun getDocument(path: String, serverOnly: Boolean, callback: FirestoreDocumentCallback) =
-        documentError?.let { callback.onError(it) } ?: callback.onDocument(documents[path]?.let { FirestoreDocument(path.substringAfterLast('/'), it) })
-
-    override fun getQuery(query: FirestoreQuery, serverOnly: Boolean, callback: FirestoreQueryCallback) {
-        queries += query to serverOnly
-        queryError?.let { return callback.onError(it) }
-        callback.onSnapshot(queryResult(query))
-    }
-
-    override fun setDocument(path: String, fields: Map<String, Any?>, merge: Boolean, callback: FirestoreWriteCallback) {
-        sets += path to fields
-        callback.onDone()
-    }
-
-    override fun updateDocument(path: String, fields: Map<String, Any?>, callback: FirestoreWriteCallback) {
-        updates += path to fields
-        callback.onDone()
-    }
-
-    override fun deleteDocument(path: String, callback: FirestoreWriteCallback) {
-        deletes += path
-        callback.onDone()
-    }
-
-    val batches = mutableListOf<List<FirestoreWrite>>()
-
-    override fun commitBatch(writes: List<FirestoreWrite>, callback: FirestoreWriteCallback) {
-        batches += writes
-        callback.onDone()
-    }
-
-    override fun listenDocument(path: String, callback: FirestoreDocumentCallback): FirestoreListener = throw UnsupportedOperationException()
-
-    override fun listenQuery(query: FirestoreQuery, includeMetadataChanges: Boolean, callback: FirestoreQueryCallback): FirestoreListener = throw UnsupportedOperationException()
-
-    override fun runTransaction(path: String, update: FirestoreTransactionUpdate, callback: FirestoreTransactionCallback) = throw UnsupportedOperationException()
 }
