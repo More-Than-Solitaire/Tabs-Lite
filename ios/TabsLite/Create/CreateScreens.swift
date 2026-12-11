@@ -22,9 +22,16 @@ struct CreateTabContentScreen: View {
     @State private var pickingChord = false
     @State private var reviewing = false
     @State private var pickingSong = false
-    /// The review sheet's Fix for a missing song: the song picker opens once the review sheet has closed
-    @State private var pickSongAfterReview = false
+    /// The problem the review sheet's Fix was tapped for, fixed once the review sheet has closed
+    @State private var fixAfterReview: SubmitProblem?
     @State private var detailsExpanded = true
+    // what the details' text fields show is kept here, so typing shows at once; taken from the state again when
+    // the ViewModel fills them in (a new `detailsRevision`)
+    @State private var versionDescription = ""
+    @State private var summary = ""
+    @FocusState private var detailsFocus: DetailsField?
+
+    private enum DetailsField: Hashable { case versionDescription, summary }
 
     private var state: CreateTabUiState { viewModel.state }
 
@@ -60,6 +67,7 @@ struct CreateTabContentScreen: View {
                 MarkupTextView(
                     text: state.content,
                     selection: state.selectionStart..<max(state.selectionEnd, state.selectionStart),
+                    revision: state.contentRevision,
                     onChange: { text, range in viewModel.contentUpdated(content: text, selectionStart: range.lowerBound, selectionEnd: range.upperBound) }
                 )
                 .accessibilityLabel(L.s("label_create_tab_content"))
@@ -85,15 +93,31 @@ struct CreateTabContentScreen: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(L.s("action_review_and_submit")) { reviewing = true }
+                Button(state.mode == .editOwn ? L.s("action_review_and_save") : L.s("action_review_and_submit")) { reviewing = true }
             }
         }
         .sheet(isPresented: $pickingChord) {
             ChordPickerSheet(title: L.s("title_add_chord"), usedChords: EditorContent.fromMarkup(state.content).usedChords) { viewModel.insertChord(chord: $0) }
         }
-        // the keyboard and the fret pad need the room while writing
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            withAnimation { detailsExpanded = false }
+        // the keyboard and the fret pad need the room while writing the content, but not while typing in the details
+        // (whose fields would go with them)
+        .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { note in
+            if note.object is ContentTextInput { withAnimation { detailsExpanded = false } }
+        }
+        .onAppear(perform: takeDetailsFromState)
+        .onChange(of: state.detailsRevision) { takeDetailsFromState() }
+        .onChange(of: versionDescription) { _, text in
+            if text != state.versionDescription { viewModel.versionDescriptionUpdated(versionDescription: text) }
+        }
+        .onChange(of: summary) { _, text in
+            if text != state.summary { viewModel.summaryUpdated(summary: text) }
+        }
+        .onChange(of: state.submissionStatus) {
+            // the user's own tab shows the changes as soon as they're saved (`CreateTabContentScreen.kt`)
+            if state.submissionStatus == .success && state.mode == .editOwn {
+                reviewing = false
+                router.pop()
+            }
         }
         .onChange(of: state.editor.fretPadOpen) {
             if state.editor.fretPadOpen { withAnimation { detailsExpanded = false } }
@@ -112,9 +136,9 @@ struct CreateTabContentScreen: View {
             SongPickerSheet(state: state, viewModel: viewModel)
         }
         .sheet(isPresented: $reviewing, onDismiss: {
-            if pickSongAfterReview {
-                pickSongAfterReview = false
-                pickingSong = true
+            if let problem = fixAfterReview {
+                fixAfterReview = nil
+                fix(problem)
             }
         }) {
             ReviewSheet(state: state, viewModel: viewModel, onOpenTab: { tabId in
@@ -123,11 +147,34 @@ struct CreateTabContentScreen: View {
             }, onSignIn: {
                 reviewing = false
                 router.push(.account)
-            }, onPickSong: {
-                pickSongAfterReview = true
+            }, onFix: { problem in
+                fixAfterReview = problem
                 reviewing = false
             })
         }
+    }
+
+    /// Show where to fix `problem` (`SubmitProblem.detail()`): the song picker, or the field in the details
+    private func fix(_ problem: SubmitProblem) {
+        switch problem {
+        case .noSong:
+            if state.canChangeSong { pickingSong = true }
+        case .noDifficulty, .noTuning, .capoOutOfRange:
+            withAnimation { detailsExpanded = true }
+        case .descriptionTooLong:
+            withAnimation { detailsExpanded = true }
+            detailsFocus = .versionDescription
+        case .summaryTooLong:
+            withAnimation { detailsExpanded = true }
+            detailsFocus = .summary
+        case .songNotLoaded, .noContent, .nothingChanged:
+            break
+        }
+    }
+
+    private func takeDetailsFromState() {
+        versionDescription = state.versionDescription
+        summary = state.summary
     }
 
     /// The segmented control: the editor mode (kept by the ViewModel) or the preview (kept here, as on Android)
@@ -150,6 +197,7 @@ struct CreateTabContentScreen: View {
         case .newTab: L.s("title_create_tab")
         case .newVersion: L.s("title_new_version")
         case .suggestFix: L.s("action_suggest_fix")
+        case .editOwn: L.s("action_edit_own_tab")
         }
     }
 
@@ -169,13 +217,15 @@ struct CreateTabContentScreen: View {
                     if state.tuning == nil { Text(L.s("action_set_tuning")).tag(TabTuning?.none) }
                     ForEach(TabTuning.allCases, id: \.self) { Text($0.label).tag(TabTuning?.some($0)) }
                 }
-                Stepper(value: Binding(get: { state.capo }, set: { viewModel.capoUpdated(capo: $0) }), in: 0...24) {
+                Stepper(value: Binding(get: { state.capo }, set: { viewModel.capoUpdated(capo: $0) }), in: CreateTabUiState.capoRange) {
                     LabeledContent(L.s("label_create_tab_capo"), value: L.capo(state.capo))
                 }
-                TextField(L.s("label_create_tab_version_description"), text: Binding(get: { state.versionDescription }, set: { viewModel.versionDescriptionUpdated(versionDescription: $0) }), prompt: Text(L.s("hint_create_tab_version_description")), axis: .vertical)
+                TextField(L.s("label_create_tab_version_description"), text: $versionDescription, prompt: Text(L.s("hint_create_tab_version_description")), axis: .vertical)
                     .lineLimit(1...4)
+                    .focused($detailsFocus, equals: .versionDescription)
                 if state.mode == .suggestFix {
-                    TextField(L.s("label_edit_summary"), text: Binding(get: { state.summary }, set: { viewModel.summaryUpdated(summary: $0) }), prompt: Text(L.s("hint_edit_summary")))
+                    TextField(L.s("label_edit_summary"), text: $summary, prompt: Text(L.s("hint_edit_summary")))
+                        .focused($detailsFocus, equals: .summary)
                 }
             }
         }
@@ -311,25 +361,31 @@ private struct TuningChoiceSheet: View {
     }
 }
 
-/// What's left to fix before submitting, the rights notice, and submitting (`CreateTabReviewSheet.kt`)
+/// What's left to fix before submitting, whether a new tab is kept private, the rights notice, and submitting
+/// (`CreateTabReviewSheet.kt`)
 private struct ReviewSheet: View {
     let state: CreateTabUiState
     let viewModel: any CreateTabViewModeling
     let onOpenTab: (String) -> Void
     let onSignIn: () -> Void
-    /// Open the song picker, to fix `SubmitProblem.noSong`
-    let onPickSong: () -> Void
+    /// Show where to fix a problem (the song picker or a detail), once this sheet has closed
+    let onFix: (SubmitProblem) -> Void
     @Environment(\.dismiss) private var dismiss
+    /// Set on tapping submit, until the state shows it's submitting, so a double tap can't submit twice
+    @State private var submitTapped = false
+
+    private var isFix: Bool { state.mode == .suggestFix }
+    private var submitting: Bool { submitTapped || state.submissionStatus == .loading }
 
     var body: some View {
         NavigationStack {
             Form {
-                if state.submissionStatus == .success {
+                if state.submissionStatus == .success && state.mode != .editOwn {
                     Section {
-                        Label(state.mode == .suggestFix ? L.s("message_fix_submitted_title") : L.s("message_tab_creation_success_title"), systemImage: "checkmark.seal.fill")
+                        Label(isFix ? L.s("message_fix_submitted_title") : L.s("message_tab_creation_success_title"), systemImage: "checkmark.seal.fill")
                             .font(.headline)
                             .foregroundStyle(.green)
-                        Text(state.mode == .suggestFix ? L.s("message_fix_submitted_description") : L.s("message_tab_creation_success_description"))
+                        Text(isFix ? L.s("message_fix_submitted_description") : state.keepPrivate ? L.s("message_private_tab_creation_success_description") : L.s("message_tab_creation_success_description"))
                         if let tabId = state.createdTabId {
                             Button(L.s("action_navigate_to_new_tab")) { onOpenTab(tabId) }
                         }
@@ -351,15 +407,32 @@ private struct ReviewSheet: View {
                             Label(L.s("message_review_ready"), systemImage: "checkmark.circle").foregroundStyle(.green)
                         }
                         ForEach(state.problems, id: \.self) { problem in
-                            if problem == .noSong {
+                            if problem.canBeFixed {
                                 LabeledContent {
-                                    Button(L.s("action_fix_problem"), action: onPickSong)
+                                    Button(L.s("action_fix_problem")) { onFix(problem) }
                                 } label: {
                                     Label(L.s(problem.messageKey), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
                                 }
                             } else {
                                 Label(L.s(problem.messageKey), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
                             }
+                        }
+                    }
+                    if state.mode == .newTab || state.mode == .newVersion {
+                        Section {
+                            Toggle(isOn: Binding(get: { state.keepPrivate }, set: { viewModel.keepPrivateUpdated(keepPrivate: $0) })) {
+                                Label {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(L.s("label_keep_private"))
+                                        Text(state.keepPrivate ? L.s("description_keep_private_on") : L.s("description_keep_private_off"))
+                                            .font(.footnote)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                } icon: {
+                                    Image(systemName: "lock")
+                                }
+                            }
+                            .disabled(submitting)
                         }
                     }
                     Section {
@@ -371,15 +444,13 @@ private struct ReviewSheet: View {
                     }
                     Section {
                         if state.isSignedIn {
-                            Button {
-                                viewModel.submitTab()
-                            } label: {
+                            Button(action: submit) {
                                 HStack {
-                                    Text(state.mode == .suggestFix ? L.s("action_submit_fix") : L.s("action_create_tab"))
-                                    if state.submissionStatus == .loading { Spacer(); ProgressView() }
+                                    Text(submitLabel)
+                                    if submitting { Spacer(); ProgressView() }
                                 }
                             }
-                            .disabled(!state.canSubmit || state.submissionStatus == .loading)
+                            .disabled(!state.canSubmit || submitting || state.submissionStatus == .success)
                         } else {
                             Button(L.s("action_sign_in_to_submit"), action: onSignIn)
                         }
@@ -393,6 +464,35 @@ private struct ReviewSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private var submitLabel: String {
+        switch state.mode {
+        case .suggestFix: L.s("action_submit_fix")
+        case .editOwn: L.s("action_save_changes")
+        case .newTab, .newVersion: state.keepPrivate ? L.s("action_save_private_tab") : L.s("action_create_tab")
+        }
+    }
+
+    private func submit() {
+        guard !submitting else { return }
+        submitTapped = true
+        viewModel.submitTab()
+        // the state shows it's submitting (or has failed) by then; the ViewModel ignores a second submit meanwhile too
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            submitTapped = false
+        }
+    }
+}
+
+private extension SubmitProblem {
+    /// Whether the review sheet offers to show where to fix it (`SubmitProblem.detail()` isn't null)
+    var canBeFixed: Bool {
+        switch self {
+        case .noSong, .noDifficulty, .noTuning, .capoOutOfRange, .descriptionTooLong, .summaryTooLong: true
+        case .songNotLoaded, .noContent, .nothingChanged: false
+        }
     }
 }
 
@@ -537,14 +637,19 @@ struct SongPickerSheet: View {
 
 /// A monospaced text editor that reports its selection, so chords and sections go in at the cursor. SwiftUI's
 /// `TextEditor` only exposes the selection from iOS 18.
+///
+/// The view keeps what it shows itself, so typing shows at once: it takes `text` and `selection` only when
+/// `revision` goes up (`CreateTabUiState.contentRevision`, when the ViewModel changed the content itself), since
+/// what it reported comes back from the ViewModel a moment later, by which time more may have been typed.
 struct MarkupTextView: UIViewRepresentable {
     let text: String
     /// UTF-16 offsets, as `CreateTabUiState.selectionStart` / `selectionEnd` are
     let selection: Range<Int>
+    let revision: Int
     let onChange: (_ text: String, _ selection: Range<Int>) -> Void
 
-    func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+    func makeUIView(context: Context) -> ContentTextView {
+        let view = ContentTextView()
         view.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: 15, weight: .regular))
         view.adjustsFontForContentSizeCategory = true
         view.autocapitalizationType = .none
@@ -557,15 +662,22 @@ struct MarkupTextView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: UITextView, context: Context) {
-        context.coordinator.onChange = onChange
-        context.coordinator.isUpdating = true
-        defer { context.coordinator.isUpdating = false }
+    func updateUIView(_ view: ContentTextView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.onChange = onChange
+        // the same revision: the view already shows the newest text; and while the keyboard is composing, it has it
+        guard coordinator.shownRevision != revision, view.markedTextRange == nil else { return }
+        coordinator.shownRevision = revision
+        coordinator.isUpdating = true
+        defer { coordinator.isUpdating = false }
         if view.text != text {
             view.text = text
+            // the undo stack's ranges are in the old text
+            view.undoManager?.removeAllActions()
         }
         let length = (text as NSString).length
-        let range = NSRange(location: min(selection.lowerBound, length), length: min(selection.count, max(length - selection.lowerBound, 0)))
+        let start = min(selection.lowerBound, length)
+        let range = NSRange(location: start, length: min(selection.upperBound, length) - start)
         if view.selectedRange != range { view.selectedRange = range }
     }
 
@@ -574,6 +686,8 @@ struct MarkupTextView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate {
         var onChange: (_ text: String, _ selection: Range<Int>) -> Void
         var isUpdating = false
+        /// The revision the view last took the text of, nil until it has
+        var shownRevision: Int?
         init(onChange: @escaping (_ text: String, _ selection: Range<Int>) -> Void) { self.onChange = onChange }
 
         func textViewDidChange(_ textView: UITextView) { report(textView) }

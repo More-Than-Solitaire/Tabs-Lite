@@ -274,14 +274,23 @@ struct TabScreen: View {
                     }
                     Menu {
                         // without accounts, both open the tab on tabslite.com's create page
-                        Button {
-                            if let web = state.suggestFixOnWebUrl, let url = URL(string: web) {
-                                openURL(url)
-                            } else {
-                                router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil))
+                        if state.canEditOwn {
+                            // the user's own private or pending tab is changed in place (`navigateToEditOwnTab`)
+                            Button {
+                                router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil, editOwn: true))
+                            } label: {
+                                Label(L.s("action_edit_own_tab"), systemImage: "square.and.pencil")
                             }
-                        } label: {
-                            Label(L.s("action_suggest_fix"), systemImage: "pencil")
+                        } else {
+                            Button {
+                                if let web = state.suggestFixOnWebUrl, let url = URL(string: web) {
+                                    openURL(url)
+                                } else {
+                                    router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil))
+                                }
+                            } label: {
+                                Label(L.s("action_suggest_fix"), systemImage: "pencil")
+                            }
                         }
                         Button {
                             if let web = state.newVersionOnWebUrl, let url = URL(string: web) {

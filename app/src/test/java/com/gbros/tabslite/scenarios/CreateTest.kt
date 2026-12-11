@@ -48,6 +48,22 @@ class CreateTest {
     }
 
     @Test
+    fun aDoubleTapOnSubmitAddsTheTabOnce() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
+
+        // the second tap comes before the first submission has finished
+        screen.submitTab()
+        screen.submitTab()
+        assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
+        assertEquals(2, backend.tabsOf("Wonderwall").size)
+    }
+
+    @Test
     fun aSubmittedTabIsSavedToFavorites() = app.scenario {
         signIn("alice")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
