@@ -242,4 +242,11 @@ final class PlaylistAdapter: PlaylistViewModeling {
     func createSelectionTargetPlaylist(title: String, description: String) { kotlin.createSelectionTargetPlaylist(title: title, description: description) }
     func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
+    func invite(onInvited: @escaping (String) -> Void) {
+        kotlin.invite { link in
+            DispatchQueue.main.async { onInvited(link) }
+        }
+    }
+    func loadPeople() { kotlin.loadPeople() }
+    func removeMember(uid: String) { kotlin.removeMember(uid: uid) }
 }

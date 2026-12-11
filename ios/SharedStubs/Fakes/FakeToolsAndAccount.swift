@@ -288,7 +288,7 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func artistSongs(artistId: String) -> any SearchViewModeling { FakeSearchViewModel(store: store, query: "", artistId: artistId, letUserChooseTypes: false) }
     public func songSelection(query: String) -> any SearchViewModeling { FakeSearchViewModel(store: store, query: query, letUserChooseTypes: false) }
     public func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling { FakeSongVersionViewModel(store: store, songId: songId, initialType: type) }
-    public func tab(tabId: String) -> any TabViewModeling { FakeTabViewModel(store: store, tabId: tabId, pdf: services.pdf) }
+    public func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling { FakeTabViewModel(store: store, tabId: tabId, openedWithInvite: openedWithInvite, pdf: services.pdf) }
     public func playlistEntry(entryId: Int) -> any TabViewModeling { FakeTabViewModel(store: store, entryId: entryId, pdf: services.pdf) }
     public func playlist(playlistId: Int) -> any PlaylistViewModeling { FakePlaylistViewModel(store: store, playlistId: playlistId) }
     public func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { FakeSharedPlaylistViewModel(store: store, shareId: shareId) }
@@ -299,4 +299,6 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling { FakeTuningPickerViewModel(store: store, instrument: instrument) }
     public func advancedSettings() -> any AdvancedSettingsViewModeling { FakeAdvancedSettingsViewModel(store: store) }
     public func account() -> any AccountViewModeling { FakeAccountViewModel(store: store, billing: services.billing, googleSignIn: services.googleSignIn) }
+    public func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling { FakeJoinViewModel(store: store, target: target, id: id, secret: secret) }
+    public func tabSharing(tabId: String) -> any TabSharingViewModeling { FakeTabSharingViewModel(store: store, tabId: tabId) }
 }

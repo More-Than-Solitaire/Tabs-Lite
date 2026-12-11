@@ -72,6 +72,7 @@ extension SharedStubs.Tab {
         isVerified = tab.isVerified
         isTabMl = tab.isTabMl
         recommended = tab.recommended.compactMap { $0 as? String }
+        readers = tab.readers
     }
 }
 
@@ -259,6 +260,7 @@ extension SharedStubs.HomeUiState {
         playlists = state.playlists.map(SharedStubs.Playlist.init)
         playlistsSortBy = state.playlistsSortBy.sameCase(in: SharedStubs.PlaylistsSortBy.self)
         sharedPlaylistSyncIds = state.sharedPlaylistSyncIds
+        playlistsSharedWithPeople = state.playlistsSharedWithPeople
         appTheme = state.appTheme.sameCase(in: SharedStubs.ThemeSelection.self)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
         autoscrollMode = state.autoscrollMode.sameCase(in: SharedStubs.AutoscrollMode.self)
@@ -385,6 +387,12 @@ extension SharedStubs.PlaylistUiState {
         shareLink = state.shareLink
         isUpdatingShare = state.isUpdatingShare
         shareError = state.shareError
+        memberCount = Int(state.memberCount)
+        inviteLink = state.inviteLink
+        isCreatingInvite = state.isCreatingInvite
+        people = state.people?.map(SharedStubs.SharingRules.Access.init)
+        isLoadingPeople = state.isLoadingPeople
+        removingMembers = state.removingMembers
         selection = SharedStubs.SongSelectionUiState(state.selection)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         accountsAvailable = state.accountsAvailable

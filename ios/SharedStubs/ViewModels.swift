@@ -113,6 +113,32 @@ public protocol PlaylistViewModeling: AnyObject, Observable {
     func createSelectionTargetPlaylist(title: String, description: String)
     func addSelectedSongsToPlaylist()
     func onUserMessageShown()
+    /// Make a new invite link to the playlist (Pro); each call makes another
+    func invite(onInvited: @escaping (_ link: String) -> Void)
+    /// Load who the playlist is shared with
+    func loadPeople()
+    /// Stop sharing the playlist with the person with `uid`
+    func removeMember(uid: String)
+}
+
+/// `ui.common.JoinViewModel`: joining a private tab or playlist with the invite from its link
+public protocol JoinViewModeling: AnyObject, Observable {
+    var state: JoinUiState { get }
+    func onNameChange(name: String)
+    func join()
+}
+
+/// `ui.common.TabSharingViewModel`: a private tab's invite links, and who has access to it
+public protocol TabSharingViewModeling: AnyObject, Observable {
+    var state: TabSharingUiState { get }
+    /// Make a new invite link (Pro); each call makes another
+    func createInvite(onCreated: @escaping (_ link: String) -> Void)
+    /// Load who has access, for the tab's author
+    func loadPeople()
+    func removePerson(uid: String)
+    /// Stop having access to a tab someone else shared with the user
+    func leave()
+    func onMessageShown()
 }
 
 /// `ui.playlist.SharedPlaylistViewModel`
@@ -246,7 +272,8 @@ public protocol ViewModelFactory: AnyObject {
     func artistSongs(artistId: String) -> any SearchViewModeling
     func songSelection(query: String) -> any SearchViewModeling
     func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling
-    func tab(tabId: String) -> any TabViewModeling
+    /// `openedWithInvite`: opened from an invite link to a private tab, which the user can't read until they join
+    func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling
     func playlistEntry(entryId: Int) -> any TabViewModeling
     func playlist(playlistId: Int) -> any PlaylistViewModeling
     func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling
@@ -257,4 +284,12 @@ public protocol ViewModelFactory: AnyObject {
     func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling
     func advancedSettings() -> any AdvancedSettingsViewModeling
     func account() -> any AccountViewModeling
+    /// Joining `target` `id` with the invite `secret` from its link
+    func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling
+    /// The share sheet of the private tab `tabId`
+    func tabSharing(tabId: String) -> any TabSharingViewModeling
+}
+
+extension ViewModelFactory {
+    public func tab(tabId: String) -> any TabViewModeling { tab(tabId: tabId, openedWithInvite: false) }
 }
