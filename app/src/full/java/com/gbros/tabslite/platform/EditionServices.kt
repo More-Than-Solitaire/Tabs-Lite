@@ -110,7 +110,8 @@ object EditionServices {
                 breadcrumb.apply { message = message?.let(ErrorReports::scrub) }
             }
 
-            // the account screen shows the user's email address
+            // the account screen shows the user's email address, and the sharing dialogs and the
+            // feedback form show other people's names and email addresses
             options.setBeforeScreenshotCaptureCallback { event, _, _ -> !SentryScreens.isPrivate(event.getTag(SentryScreens.TAG)) }
             options.setBeforeViewHierarchyCaptureCallback { event, _, _ -> !SentryScreens.isPrivate(event.getTag(SentryScreens.TAG)) }
         }

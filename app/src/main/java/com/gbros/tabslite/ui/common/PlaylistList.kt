@@ -44,26 +44,29 @@ fun PlaylistList(
         }
     } else {
 
-        LazyColumn(
-            verticalArrangement = verticalArrangement,
-            modifier = modifier
-        ) {
-            item {
-                Spacer(modifier = Modifier.height(height = 6.dp))
-                Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets(
-                    top = WindowInsets.safeDrawing.getTop(LocalDensity.current)
-                )))
-            }
-            items(playlists) { playlist ->
-                PlaylistListItem(playlist = playlist, isShared = playlist.syncId in shared, isSharedWithPeople = playlist.syncId in sharedWithPeopleSyncIds) {
-                    navigateToPlaylistById(playlist.playlistId)
+        CenteredListWidth { padding ->
+            LazyColumn(
+                verticalArrangement = verticalArrangement,
+                contentPadding = padding,
+                modifier = modifier
+            ) {
+                item {
+                    Spacer(modifier = Modifier.height(height = 6.dp))
+                    Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets(
+                        top = WindowInsets.safeDrawing.getTop(LocalDensity.current)
+                    )))
                 }
-            }
-            item {
-                Spacer(modifier = Modifier.height(height = 24.dp))
-                Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets(
-                    bottom = WindowInsets.safeDrawing.getBottom(LocalDensity.current)
-                )))
+                items(playlists) { playlist ->
+                    PlaylistListItem(playlist = playlist, isShared = playlist.syncId in shared, isSharedWithPeople = playlist.syncId in sharedWithPeopleSyncIds) {
+                        navigateToPlaylistById(playlist.playlistId)
+                    }
+                }
+                item {
+                    Spacer(modifier = Modifier.height(height = 24.dp))
+                    Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets(
+                        bottom = WindowInsets.safeDrawing.getBottom(LocalDensity.current)
+                    )))
+                }
             }
         }
     }

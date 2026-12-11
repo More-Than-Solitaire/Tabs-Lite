@@ -4,9 +4,8 @@ import SwiftUI
 @main
 struct TabsLiteApp: App {
     /// The ViewModels' source: the shared Kotlin code, or fakes over sample data with `-fakes` (see
-    /// `ViewModelSource`)
+    /// `ViewModelSource`). One for the app; each window has its own `Router` (`WindowRoot`).
     @State private var factory: any ViewModelFactory = ViewModelSource.makeFactory()
-    @State private var router = Router(launchArguments: ProcessInfo.processInfo.arguments)
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -16,25 +15,43 @@ struct TabsLiteApp: App {
         // the edition without accounts, on the fakes too
         FakeStore.shared.accountsAvailable = false
         #endif
+        KeyWindow.startTracking()
     }
 
     var body: some Scene {
-        WindowGroup {
-            RootView(factory: factory)
-                .environment(router)
-                .onOpenURL { url in
-                    if !SignInLinks.handle(url, router: router) { router.open(url) }
-                }
-                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                    if let url = activity.webpageURL, !SignInLinks.handle(url, router: router) { router.open(url) }
-                }
+        // a window's value is the link it was opened with ("Open in New Window"), nil for the others
+        WindowGroup(for: URL.self) { $link in
+            WindowRoot(factory: factory, link: link)
         }
-        .commands { AppCommands(router: router) }
+        .commands { AppCommands() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, !ViewModelSource.useFakes { SharedApp.shared.onForeground() }
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active, !ViewModelSource.useFakes { SharedApp.shared.onForeground() }
-        }
+    }
+}
+
+/// One window: its own selected tab and navigation stacks, and the links it's sent
+struct WindowRoot: View {
+    let factory: any ViewModelFactory
+    @State private var router: Router
+
+    init(factory: any ViewModelFactory, link: URL?) {
+        self.factory = factory
+        _router = State(initialValue: Router.forNewWindow(opening: link))
+    }
+
+    var body: some View {
+        RootView(factory: factory)
+            .environment(router)
+            .onOpenURL { url in
+                if !SignInLinks.handle(url, router: router) { router.open(url) }
+            }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                if let url = activity.webpageURL, !SignInLinks.handle(url, router: router) { router.open(url) }
+            }
+            // the menu commands (keyboard shortcuts) act on the window in front
+            .focusedSceneValue(\.windowRouter, router)
+            // links go to a window that's already open (the one in front) rather than opening a new one
+            .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
     }
 }

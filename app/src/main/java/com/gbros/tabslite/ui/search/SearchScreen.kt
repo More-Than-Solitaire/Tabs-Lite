@@ -65,7 +65,10 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.CenteredListWidth
 import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.ListMaxWidth
+import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.ui.common.label
 import kotlinx.serialization.Serializable
 
@@ -271,32 +274,34 @@ fun SearchScreen(
                 }
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), state = lazyColumnState) {
-                items(items = state.results, key = { it.song.songId }) { result ->
-                    SearchResultCard(result) {
-                        onNavigateToSongVersionsBySongId(result.song.songId, result.firstType)
-                    }
-                }
-
-                // extra item at the end to display the circular progress indicator if we're still loading
-                item {
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.Top,
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
-                            .fillMaxWidth()
-                            .padding(top = 4.dp)
-                    ) {
-                        if (state.loadingState is LoadingState.Loading) {
-                            CircularProgressIndicator()
+            CenteredListWidth { sides ->
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), state = lazyColumnState, contentPadding = sides) {
+                    items(items = state.results, key = { it.song.songId }) { result ->
+                        SearchResultCard(result) {
+                            onNavigateToSongVersionsBySongId(result.song.songId, result.firstType)
                         }
                     }
-                }
 
-                // once the results so far have shown, for a song that isn't among them
-                if (writeTab != null && state.loadingState !is LoadingState.Loading) {
-                    item { WriteTabRow(query = state.query, onClick = writeTab) }
+                    // extra item at the end to display the circular progress indicator if we're still loading
+                    item {
+                        Row(
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.Top,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                        ) {
+                            if (state.loadingState is LoadingState.Loading) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    }
+
+                    // once the results so far have shown, for a song that isn't among them
+                    if (writeTab != null && state.loadingState !is LoadingState.Loading) {
+                        item { WriteTabRow(query = state.query, onClick = writeTab) }
+                    }
                 }
             }
         }
@@ -343,7 +348,7 @@ private fun WriteTabRow(query: String, onClick: () -> Unit) {
 private fun TabTypeFilter(selectedTypes: Set<TabType>, onTypeToggled: (TabType) -> Unit) {
     Row(
         modifier = Modifier
-            .fillMaxWidth()
+            .readableWidth(ListMaxWidth)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

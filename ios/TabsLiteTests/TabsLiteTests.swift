@@ -322,6 +322,19 @@ final class RouterTests: XCTestCase {
         router.push(.tab(tabId: "a"))
         XCTAssertEqual(router.paths[.tuner], [.tab(tabId: "a")])
     }
+
+    /// Each iPad window has its own router, so navigating in one doesn't move the others
+    @MainActor
+    func testWindowsNavigateIndependently() {
+        let first = Router.forNewWindow(opening: nil)
+        let second = Router.forNewWindow(opening: URL(string: "tabslite://tab/abc")!)
+        XCTAssertEqual(second.paths[.favorites], [.tab(tabId: "abc")])
+        first.showTab(.playlists)
+        first.push(.playlist(playlistId: 1))
+        XCTAssertEqual(second.selectedTab, .favorites)
+        XCTAssertEqual(second.paths[.favorites], [.tab(tabId: "abc")])
+        XCTAssertNil(second.paths[.playlists])
+    }
 }
 
 /// The fakes gate the same Tabs Lite Pro features as the Kotlin ViewModels: a free account gets the free value of
@@ -478,6 +491,9 @@ final class SharingTests: XCTestCase {
         playlist.removeMember(uid: "uid-ben")
         XCTAssertEqual(playlist.state.people?.map(\.uid), ["uid-grace"])
         XCTAssertEqual(playlist.state.memberCount, 1)
+    }
+}
+
 /// What the edition without accounts (the `TabsLiteFoss` target, `Edition.FOSS`) shows, on the fakes with
 /// `accountsAvailable` off, against the full edition's (`FossEditionTest.kt`)
 final class EditionTests: XCTestCase {

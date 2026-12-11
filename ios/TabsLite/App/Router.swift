@@ -101,6 +101,19 @@ final class Router {
         listHidden = false
     }
 
+    /// Whether a window has already taken the launch arguments, which only open a screen in the first one
+    @MainActor private static var launchArgumentsTaken = false
+
+    /// The router of a new window: each window (scene) has its own, so iPad windows navigate independently.
+    /// The first window opens the launch arguments' screen; a window opened with a link (`openWindow`) opens it.
+    @MainActor
+    static func forNewWindow(opening link: URL?) -> Router {
+        let router = launchArgumentsTaken ? Router() : Router(launchArguments: ProcessInfo.processInfo.arguments)
+        launchArgumentsTaken = true
+        if let link { router.open(link) }
+        return router
+    }
+
     /// Whether `route` shows a tab (the routes `TabListDetail` shows beside a list)
     static func isTabRoute(_ route: Route) -> Bool {
         switch route {
