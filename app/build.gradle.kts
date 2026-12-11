@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
-    alias(libs.plugins.google.services)
 
     alias(libs.plugins.sentry)
 }
@@ -16,7 +15,9 @@ kotlin {
 }
 
 // Release signing comes from the environment (set by .github/workflows/release.yml, or by hand
-// locally). Without it, release builds fall back to the debug key so PR/local builds need no secrets.
+// locally). Without it, the full release build falls back to the debug key so PR/local builds need
+// no secrets, and the foss release build is left unsigned, so F-Droid (which builds it without
+// these variables and signs it itself) never gets a debug-signed APK. See the flavors below.
 val releaseKeystorePath: String? = providers.environmentVariable("TABSLITE_KEYSTORE_FILE").orNull
 // Sentry uploads (mapping files, source context) only run when credentials are available:
 // SENTRY_AUTH_TOKEN in CI, or a developer-local (gitignored) sentry.properties.
@@ -54,9 +55,29 @@ android {
         versionCode = 4200
         versionName = "4.2.0"
     }
+
+    // Two editions with the same application ID (see Edition in :shared). `full` is the Google
+    // Play build, with Firebase, accounts, Tabs Lite Pro and Sentry; `foss` (F-Droid, GitHub
+    // Releases) has none of them and reads public data through https://tabslite.com/api.
+    // Each flavor's source set has its own platform/EditionServices.kt.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") {
+            dimension = "edition"
+            // the debug key when the release keystore isn't set (PR and local builds)
+            signingConfig = signingConfigs.getByName(if (releaseKeystorePath != null) "release" else "debug")
+        }
+        create("foss") {
+            dimension = "edition"
+            // unsigned when the release keystore isn't set: F-Droid signs it with its own key
+            signingConfig = if (releaseKeystorePath != null) signingConfigs.getByName("release") else null
+        }
+    }
+
     buildTypes {
         debug {
-            // keep debug data separate in Sentry so it doesn't skew usage statistics
+            // keep debug data separate in Sentry so it doesn't skew usage statistics (the full
+            // flavor's manifest reads it)
             manifestPlaceholders["sentryEnvironment"] = "debug"
         }
         release {
@@ -64,7 +85,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName(if (releaseKeystorePath != null) "release" else "debug")
+            // signed by each flavor's signingConfig (debug builds keep the debug key)
             ndk.debugSymbolLevel = "FULL"
         }
     }
@@ -75,7 +96,7 @@ android {
     }
 
     lint {
-        // Existing issues are recorded in the baseline; CI (lintDebug) fails only on new ones.
+        // Existing issues are recorded in the baseline; CI (lintFullDebug, lintFossDebug) fails only on new ones.
         // Regenerate with `./gradlew updateLintBaseline` after fixing baselined issues.
         baseline = file("lint-baseline.xml")
         abortOnError = true
@@ -122,14 +143,24 @@ dependencies {
     implementation(libs.org.jetbrains.kotlinx.datetime)
     implementation(libs.ktor.client.core)
     implementation(libs.compose.reorderable)
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.firestore)
-    implementation(libs.firebase.auth)
-    implementation(libs.firebase.functions)
-    implementation(libs.androidx.credentials)
-    implementation(libs.androidx.credentials.play.services.auth)
-    implementation(libs.google.identity.googleid)
-    implementation(libs.android.billing.ktx)
+
+    // Only the full (Google Play) edition has Firebase, Google sign-in, Play Billing and Sentry.
+    // scripts/check-foss-deps.sh checks none of them reach the foss build.
+    "fullImplementation"(platform(libs.firebase.bom))
+    "fullImplementation"(libs.firebase.firestore)
+    "fullImplementation"(libs.firebase.auth)
+    "fullImplementation"(libs.firebase.functions)
+    "fullImplementation"(libs.androidx.credentials)
+    "fullImplementation"(libs.androidx.credentials.play.services.auth)
+    "fullImplementation"(libs.google.identity.googleid)
+    "fullImplementation"(libs.android.billing.ktx)
+    "fullImplementation"(platform(libs.sentry.bom))
+    "fullImplementation"(libs.sentry.android)
+    "fullImplementation"(libs.sentry.android.fragment)
+    "fullImplementation"(libs.sentry.android.sqlite)
+    "fullImplementation"(libs.sentry.compose.android)
+    "fullImplementation"(libs.sentry.kotlin.extensions)
+    "fullImplementation"(libs.sentry.okhttp)
 
     testImplementation(project(":testing"))
     testImplementation(libs.junit)
@@ -147,6 +178,16 @@ dependencies {
 sentry {
     org.set("more-than-solitaire")
     projectName.set("android")
+
+    // The foss flavor has no Sentry: no uploads or bytecode instrumentation for it, and the SDK
+    // is added by hand to the full flavor (above) rather than to every variant
+    ignoredFlavors.set(setOf("foss"))
+    autoInstallation {
+        enabled.set(false)
+    }
+    // no build telemetry to sentry.io, from any build (F-Droid builds only the foss flavor, on its
+    // own servers)
+    telemetry.set(false)
 
     // this will upload your source code to Sentry to show it as part of the stack traces
     // disable if you don't want to expose your sources

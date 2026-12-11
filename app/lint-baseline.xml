@@ -128,7 +128,7 @@
         errorLine1="    private val db = Firebase.firestore"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/gbros/tabslite/utilities/BackendConnection.kt"
+            file="src/full/java/com/gbros/tabslite/utilities/BackendConnection.kt"
             line="57"
             column="5"/>
     </issue>

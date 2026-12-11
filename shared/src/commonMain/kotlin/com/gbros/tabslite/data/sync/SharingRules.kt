@@ -86,6 +86,13 @@ object SharingRules {
     fun isSecret(text: String): Boolean = SECRET_PATTERN.matches(text)
 
     /**
+     * The invite secret a tab or playlist link opened with ([invite], its `?invite=`) that the app
+     * should offer to join with, or null if there's none: not an invite secret, or an edition without
+     * accounts, where nobody can join, so the link opens like one without an invite
+     */
+    fun inviteToJoin(invite: String?, accountsAvailable: Boolean): String? = invite?.takeIf { accountsAvailable && isSecret(it) }
+
+    /**
      * When an invite made at [nowMs] expires (epoch milliseconds)
      */
     fun inviteExpiry(nowMs: Long): Long = nowMs + INVITE_LIFETIME.inWholeMilliseconds - EXPIRY_MARGIN.inWholeMilliseconds

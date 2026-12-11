@@ -4,7 +4,7 @@ import Foundation
 /// `LaunchOptions` read (`ios/scripts/screenshots.sh`)
 enum ScreenshotOptions {
     enum Sheet: String {
-        case simplify, tunerSettings
+        case simplify, tunerSettings, sharePlaylist
     }
 
     private static var arguments: [String] { ProcessInfo.processInfo.arguments }
@@ -13,7 +13,7 @@ enum ScreenshotOptions {
     static var pro: Bool { arguments.contains("-pro") }
 
     /// `-openSheet <name>`: open this sheet when its screen appears (the tab screen's simplify sheet, the
-    /// tuner's settings)
+    /// tuner's settings, a playlist's share sheet)
     static var sheet: Sheet? {
         guard let i = arguments.firstIndex(of: "-openSheet"), i + 1 < arguments.count else { return nil }
         return Sheet(rawValue: arguments[i + 1])

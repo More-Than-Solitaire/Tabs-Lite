@@ -17,17 +17,10 @@ import com.gbros.tabslite.data.media.MediaSessionNowPlayingSource
 import com.gbros.tabslite.platform.AndroidTabPdfWriter
 import com.gbros.tabslite.platform.AudioTrackOutput
 import com.gbros.tabslite.platform.ContentResolverDocumentFiles
-import com.gbros.tabslite.platform.CredentialManagerGoogleSignIn
-import com.gbros.tabslite.platform.FirebaseAccountAuth
-import com.gbros.tabslite.platform.FirebaseAccountFunctions
-import com.gbros.tabslite.platform.FirestoreEntitlementSource
-import com.gbros.tabslite.platform.FirestoreRemotePlaylistStore
+import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.platform.MicrophoneAudioInput
-import com.gbros.tabslite.platform.PlayBillingPurchases
 import com.gbros.tabslite.utilities.AppLog
-import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.ErrorReports
-import com.gbros.tabslite.utilities.SentryFeedback
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -40,24 +33,29 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * interfaces, and adds the Android-only background work (running on an in-memory copy of the
  * database when the storage is full, watching the network, clearing cached tabs when storage is
  * low). Created once by [TabsLiteApplication]; get it with [Context.appContainer].
+ *
+ * The backend and account services depend on the build's edition, and come from its flavor's
+ * [EditionServices]: Firestore, Firebase accounts and Play Billing in `full`; tabslite.com's API
+ * and no accounts in `foss`.
  */
 class AndroidAppContainer private constructor(
     private val context: Context,
     storageFull: Boolean,
     database: AppDatabase,
 ) : AppContainer(
+    edition = EditionServices.edition,
     database = database,
-    backend = BackendConnection,
-    auth = FirebaseAccountAuth(context),
-    googleSignIn = CredentialManagerGoogleSignIn(context),
-    entitlements = FirestoreEntitlementSource(),
-    accountFunctions = FirebaseAccountFunctions(),
-    purchases = { scope -> PlayBillingPurchases(context.applicationContext, scope) },
-    remotePlaylists = FirestoreRemotePlaylistStore(),
+    backend = EditionServices.backend,
+    auth = EditionServices.auth(context),
+    googleSignIn = EditionServices.googleSignIn(context),
+    entitlements = EditionServices.entitlements(),
+    accountFunctions = EditionServices.accountFunctions(),
+    purchases = { scope -> EditionServices.purchases(context, scope) },
+    remotePlaylists = EditionServices.remotePlaylists(),
     nowPlayingSource = MediaSessionNowPlayingSource(context),
     documents = ContentResolverDocumentFiles(context.contentResolver),
     tabPdfWriter = AndroidTabPdfWriter,
-    feedback = SentryFeedback,
+    feedback = EditionServices.feedback(context),
     newAudioInput = { MicrophoneAudioInput(context) },
     newAudioOutput = { AudioTrackOutput() },
     compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") },
@@ -86,7 +84,7 @@ class AndroidAppContainer private constructor(
         }
         if (!copyStarted.compareAndSet(false, true)) return
 
-        BackendConnection.keepCacheInMemory()  // before anything uses Firestore
+        EditionServices.keepCacheInMemory()  // before anything uses Firestore
         appScope.launch {
             try {
                 val rows = database.copySavedData(context.getDatabasePath(DATABASE_NAME))

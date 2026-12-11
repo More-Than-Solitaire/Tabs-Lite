@@ -1,5 +1,6 @@
 import SharedStubs
 import SwiftUI
+import UIKit
 
 /// A song in a list: name, artist, kind of tab and rating (`SongListItem.kt`)
 struct SongRow: View {
@@ -58,7 +59,12 @@ struct RatingStars: View {
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L.s("tab_rating_summary", rating.formatted(.number.precision(.fractionLength(1))), votes.formatted()))
+        .accessibilityLabel(summary)
+    }
+
+    /// The average and how many rated it, "4.3 (120)", as the tab's version menu shows them (`TabSummary.kt`)
+    private var summary: String {
+        rating.formatted(.number.precision(.fractionLength(1))) + " (" + votes.formatted() + ")"
     }
 
     private func symbol(for index: Int) -> String {
@@ -335,4 +341,54 @@ struct FlowLayout: Layout {
         if !row.indices.isEmpty { rows.append(row) }
         return rows
     }
+}
+
+/// A link to share (`ShareLinkField.kt`): one line in a bordered box that scrolls sideways when the link is
+/// too long, with a button inside it that copies the link
+struct ShareLinkField: View {
+    let link: String
+    @State private var copied = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                Text(link)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .textSelection(.enabled)
+            }
+            Button {
+                UIPasteboard.general.string = link
+                copied = true
+            } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(L.s("generic_action_copy"))
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .padding(.vertical, 10)
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(.secondary.opacity(0.5)))
+        .onChange(of: link) { copied = false }
+    }
+}
+
+/// Opens the system share sheet for a link, over whatever is showing (`sendLink` on Android). For links
+/// that only exist once an action finishes, where a `ShareLink` button can't be used.
+@MainActor
+func presentShareSheet(for link: String) {
+    guard let url = URL(string: link), let presenter = UIApplication.shared.topViewController else { return }
+    let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    // iPad shows the share sheet as a popover, which needs somewhere to point
+    controller.popoverPresentationController?.sourceView = presenter.view
+    controller.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 0, height: 0)
+    controller.popoverPresentationController?.permittedArrowDirections = []
+    presenter.present(controller, animated: true)
+}
+
+#Preview("Share link field") {
+    ShareLinkField(link: "https://tabslite.com/playlist/5428c7afd9404b238dec4c58e9dff31c?invite=P6opipnIURW3HVKGPei60cpgFixQ026XdqznxPkv1vw")
+        .padding()
 }

@@ -58,6 +58,7 @@ import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.label
@@ -180,7 +181,7 @@ private fun SearchDestination(
     onNavigateToCreateNewSong: ((String) -> Unit)? = null,
 ) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying) }
+    val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying, app.edition) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
 
@@ -262,7 +263,12 @@ fun SearchScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Spacer(modifier = Modifier.weight(1f))
-                TextButton(onClick = { onNavigateToCreateNewSong(state.query) }) { Text(text = "Create a new song") }
+                // without accounts, songs are added on the website
+                val context = LocalContext.current
+                TextButton(onClick = {
+                    val onWeb = state.createSongOnWebUrl
+                    if (onWeb == null) onNavigateToCreateNewSong(state.query) else context.openWebPage(onWeb)
+                }) { Text(text = "Create a new song") }
             }
         }
 

@@ -24,12 +24,12 @@ import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
  * Export this tab to a file (PDF, ChordPro, Ultimate Guitar or plain text), or import a file to
- * suggest as a fix or a new version
+ * suggest as a fix or a new version (left out if [onImport] is null)
  */
 @Composable
 fun TabImportExportDialog(
     onExport: (TabFileFormat) -> Unit,
-    onImport: () -> Unit,
+    onImport: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -62,13 +62,15 @@ fun TabImportExportDialog(
                     description = stringResource(id = R.string.description_export_plain_text),
                     onClick = { onExport(TabFileFormat.PlainText) },
                 )
-                SectionLabel(stringResource(id = R.string.label_import))
-                EditTabChoice(
-                    icon = Icons.Default.FileOpen,
-                    title = stringResource(id = R.string.action_import_from_file),
-                    description = stringResource(id = R.string.description_import_from_file),
-                    onClick = onImport,
-                )
+                if (onImport != null) {
+                    SectionLabel(stringResource(id = R.string.label_import))
+                    EditTabChoice(
+                        icon = Icons.Default.FileOpen,
+                        title = stringResource(id = R.string.action_import_from_file),
+                        description = stringResource(id = R.string.description_import_from_file),
+                        onClick = onImport,
+                    )
+                }
             }
         },
         confirmButton = {

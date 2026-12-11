@@ -534,12 +534,13 @@
     <string name="tuner_settings_haptics" translation_description="Setting to vibrate the phone when a string reaches the right pitch">Vibrate when in tune</string>
     <string name="playlist_action_share" translation_description="Screen reader label of the button that shares a playlist with a link">Share playlist</string>
     <string name="playlist_share_dialog_title" translation_description="Title of the dialog shown for a playlist that is already shared with a link">Shared playlist</string>
-    <string name="playlist_share_dialog_message" translation_description="Explains who can open a shared playlist link">Anyone with this link can view this playlist and save a copy. The link shows your latest changes.</string>
+    <string name="playlist_share_dialog_message" translation_description="Explains who can open a shared playlist link">Anyone with this link can view this playlist.</string>
     <string name="playlist_action_send_link" translation_description="Button that opens the system share sheet to send a shared playlist's link">Send link</string>
     <string name="playlist_shared_status" translation_description="Shown on a playlist (and read by screen readers on its icon in the playlist list) when the user has shared it with a link">Shared with a link</string>
     <string name="playlist_action_stop_sharing" translation_description="Button that stops sharing a playlist, so its link stops working">Stop sharing</string>
     <string name="shared_playlist_title" translation_description="Title of the screen showing a playlist someone shared, used until its own title is loaded">Shared playlist</string>
     <string name="shared_playlist_not_found" translation_description="Shown when a shared playlist link doesn't exist, for example because the owner stopped sharing it">This playlist isn\'t shared anymore, or the link is incorrect.</string>
+    <string name="shared_playlist_not_found_or_private" translation_description="Shown when a shared playlist link can't be opened in the edition of the app without accounts: the playlist may be shared only with specific people (private), the owner may have stopped sharing it, or the link may be wrong">This playlist is private, isn\'t shared anymore, or the link is incorrect.</string>
     <string name="shared_playlist_load_failed" translation_description="Shown when a shared playlist couldn't be loaded">Couldn\'t load this playlist. Check your internet connection and try again.</string>
     <string name="shared_playlist_read_only" translation_description="Explains that a shared playlist can be viewed but not edited, and can be copied to the user's own playlists">This playlist is read-only. Save a copy to add it to your playlists.</string>
     <string name="shared_playlist_action_save_copy" translation_description="Button that copies a shared playlist into the user's own playlists">Save a copy</string>
@@ -561,7 +562,7 @@
     <string name="share_tab_invite_description" translation_description="Explains inviting people to a private tab, in its share dialog">Only people you invite can see this tab. Create a link and send it to them. It works for 7 days, and they need to sign in to open it.</string>
     <string name="action_create_invite_link" translation_description="Button that creates a new invite link to a private tab or playlist and opens the share sheet to send it">Create invite link</string>
     <string name="action_create_another_invite_link" translation_description="Button that creates another invite link to a private tab or playlist, after one was made">Create another link</string>
-    <string name="invite_link_created" translation_description="Shown above an invite link that was just created, in a share dialog">Send this link to the people you want to share with. It works for 7 days.</string>
+    <string name="invite_link_created" translation_description="Shown above an invite link that was just created, in a share dialog">Send this link to the people you want to share with.</string>
     <string name="label_people_with_access" translation_description="Heading of the list of people a private tab or playlist is shared with">People with access</string>
     <string name="people_with_access_empty" translation_description="Shown in the list of people a private tab or playlist is shared with, when it isn't shared with anyone yet">Nobody else has access yet.</string>
     <string name="person_without_name" translation_description="Shown in the list of people with access for someone whose name isn't known">Someone</string>
@@ -576,7 +577,7 @@
     <string name="playlist_share_option_link" translation_description="Heading in the playlist share dialog for sharing the playlist with a link anyone can open">Anyone with the link</string>
     <string name="playlist_action_share_link" translation_description="Button in the playlist share dialog that shares the playlist with a link anyone can open">Share with a link</string>
     <string name="playlist_share_option_people" translation_description="Heading in the playlist share dialog for sharing the playlist with specific people">Invite people</string>
-    <string name="playlist_share_option_people_description" translation_description="Explains inviting people to a playlist, in its share dialog">Only people you invite can see this playlist, and your private tabs in it. Invite links work for 7 days, and people need to sign in to open them.</string>
+    <string name="playlist_share_option_people_description" translation_description="Explains inviting people to a playlist, in its share dialog">Only people you invite can see this playlist and your private tabs in it. Invite links work for 7 days.</string>
     <string name="shared_playlist_member_description" translation_description="On a playlist someone shared with the user by inviting them, explaining that it's read-only">This playlist was shared with you. It\'s read-only, and shows the owner\'s latest changes.</string>
     <string name="shared_playlist_locked_tab" translation_description="Shown on a tab in a playlist shared with the user that they can't open yet, because its owner hasn't shared it">Not shared with you</string>
     <string name="shared_playlist_join_to_open" translation_description="Shown instead of a playlist opened from an invite link, until the user joins it">This playlist is private. Join it to see it.</string>

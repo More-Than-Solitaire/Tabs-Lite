@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -57,7 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import io.sentry.Sentry
+import com.gbros.tabslite.platform.EditionServices
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
@@ -74,6 +75,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
+
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongListView
@@ -85,7 +87,10 @@ import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
 import com.gbros.tabslite.ui.search.TabsSearchBar
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
+import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
+import com.gbros.tabslite.utilities.openWebPage
+import com.gbros.tabslite.utilities.tryOpenUri
 
 /**
  * The home screen, where the app starts
@@ -125,7 +130,7 @@ fun NavGraphBuilder.homeScreen(
         LaunchedEffect(viewModel) {
             // the first state after the placeholder is the saved data: the app's start is done
             viewModel.state.drop(1).first()
-            Sentry.reportFullyDisplayed()
+            EditionServices.reportFullyDisplayed()
         }
         // what the search field shows is kept here, so typing never waits on the ViewModel
         var searchBarQuery by remember { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
@@ -243,6 +248,9 @@ fun HomeScreen(
     }
 
     if (showAboutDialog) {
+        // without accounts, tabs are created on the website, and feedback is an email
+        val uriHandler = LocalUriHandler.current
+        val context = LocalContext.current
         AboutDialog(
             selectedTheme = state.appTheme,
             selectedFontStyle = state.fontStyle,
@@ -250,16 +258,22 @@ fun HomeScreen(
             onDismissRequest = { showAboutDialog = false },
             onCreateTabClicked = {
                 showAboutDialog = false
-                onNavigateToCreateTab(null)
+                val onWeb = state.createTabOnWebUrl
+                if (onWeb == null) onNavigateToCreateTab(null) else context.openWebPage(onWeb)
             },
-            onImportTabClicked = {
-                showAboutDialog = false
-                importTabPickerLauncher.launch(arrayOf("*/*"))
-            },
-            onNavigateToAccount = {
-                showAboutDialog = false
-                onNavigateToAccount()
-            },
+            onImportTabClicked = if (state.showImportTab) {
+                {
+                    showAboutDialog = false
+                    importTabPickerLauncher.launch(arrayOf("*/*"))
+                }
+            } else null,
+            onNavigateToAccount = if (state.showAccount) {
+                {
+                    showAboutDialog = false
+                    onNavigateToAccount()
+                }
+            } else null,
+            showLeaveReview = state.showLeaveReview,
             onExportPlaylistsClicked = {
                 showAboutDialog = false
 
@@ -290,7 +304,11 @@ fun HomeScreen(
             },
             onSendFeedbackClicked = {
                 showAboutDialog = false
-                showFeedbackSheet = true
+                if (!state.sendsFeedbackByEmail) {
+                    showFeedbackSheet = true
+                } else {
+                    uriHandler.tryOpenUri(supportEmailUri(context, subject = "Tabs Lite feedback"))
+                }
             }
         )
     }
