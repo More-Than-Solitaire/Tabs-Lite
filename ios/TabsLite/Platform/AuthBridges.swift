@@ -25,7 +25,7 @@ final class FirebaseAuthBridge: NSObject, Shared.AuthBridge {
 
     func signInWithGoogle(idToken: String, callback: any Shared.AuthCallback) {
         // Firebase's iOS SDK takes the access token from the same sign-in too
-        let accessToken = GoogleSignInService.shared.accessToken(forIdToken: idToken) ?? ""
+        let accessToken = GoogleSignInService.shared.takeAccessToken(forIdToken: idToken) ?? ""
         signIn(GoogleAuthProvider.credential(withIDToken: idToken, accessToken: accessToken), callback)
     }
 
@@ -72,11 +72,20 @@ final class FirebaseAuthBridge: NSObject, Shared.AuthBridge {
 
     private static func finish(_ error: Error?, _ callback: any Shared.AuthCallback) {
         if let error {
-            let nsError = error as NSError
-            callback.onError(error: Shared.FirebaseBridgeError(code: "AUTH_\(nsError.code)", message: nsError.localizedDescription))
+            callback.onError(error: bridgeError(error))
         } else {
             callback.onDone()
         }
+    }
+
+    /// An Auth error as `AUTH_<code>`, except that not reaching the servers is `UNAVAILABLE`, which the shared
+    /// code treats as offline (not reported, and the sign-in's outcome is OFFLINE), as Android's
+    /// `SentryErrorReporter` treats `FirebaseNetworkException`
+    static func bridgeError(_ error: Error) -> Shared.FirebaseBridgeError {
+        let nsError = error as NSError
+        // AuthErrorCode.networkError (17020) in Auth's error domain
+        let offline = (nsError.domain == "FIRAuthErrorDomain" && nsError.code == 17020) || nsError.domain == NSURLErrorDomain
+        return Shared.FirebaseBridgeError(code: offline ? "UNAVAILABLE" : "AUTH_\(nsError.code)", message: nsError.localizedDescription)
     }
 }
 
@@ -85,7 +94,7 @@ final class FirebaseAuthBridge: NSObject, Shared.AuthBridge {
 final class GoogleSignInService: NSObject, Shared.GoogleSignInBridge {
     static let shared = GoogleSignInService()
 
-    /// Each sign-in's access token, by its ID token, for `FirebaseAuthBridge.signInWithGoogle`
+    /// Each sign-in's access token, by its ID token, until `FirebaseAuthBridge.signInWithGoogle` takes it
     private var accessTokens: [String: String] = [:]
     private let lock = NSLock()
 
@@ -96,8 +105,9 @@ final class GoogleSignInService: NSObject, Shared.GoogleSignInBridge {
 
     var isAvailable: Bool { clientID != nil }
 
-    func accessToken(forIdToken idToken: String) -> String? {
-        lock.withLock { accessTokens[idToken] }
+    /// The access token from the Google sign-in that returned `idToken`, which is forgotten once taken
+    func takeAccessToken(forIdToken idToken: String) -> String? {
+        lock.withLock { accessTokens.removeValue(forKey: idToken) }
     }
 
     func signIn(callback: any Shared.GoogleSignInCallback) {
@@ -123,6 +133,7 @@ final class GoogleSignInService: NSObject, Shared.GoogleSignInBridge {
     }
 
     func signOut() {
+        lock.withLock { accessTokens.removeAll() }
         DispatchQueue.main.async { GIDSignIn.sharedInstance.signOut() }
     }
 
