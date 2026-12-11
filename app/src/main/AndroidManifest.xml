@@ -21,9 +21,13 @@
         android:supportsRtl="true"
         android:allowBackup="true"
         android:fullBackupOnly="true">
+        <!-- singleTask: a link opened from another app (a browser, email) goes to onNewIntent of
+             the running activity, which opens it over what's open, instead of a new activity
+             restarting the app's task -->
         <activity
             android:name=".HomeActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Design.NoActionBar">
 

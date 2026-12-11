@@ -78,6 +78,11 @@ object Chord {
      */
     private fun transposeUp(text: String): String {
         return when {
+            // the enharmonic spellings of B, E, F and C
+            text.startsWith("Cb", true) -> "C" + text.substring(2)
+            text.startsWith("Fb", true) -> "F" + text.substring(2)
+            text.startsWith("E#", true) -> "F#" + text.substring(2)
+            text.startsWith("B#", true) -> "C#" + text.substring(2)
             text.startsWith("A#", true) -> "B" + text.substring(2)
             text.startsWith("Ab", true) -> "A" + text.substring(2)
             text.startsWith("A", true) -> "A#" + text.substring(1)
@@ -109,6 +114,11 @@ object Chord {
      */
     private fun transposeDown(text: String): String {
         return when {
+            // the enharmonic spellings of B, E, F and C
+            text.startsWith("Cb", true) -> "A#" + text.substring(2)
+            text.startsWith("Fb", true) -> "D#" + text.substring(2)
+            text.startsWith("E#", true) -> "E" + text.substring(2)
+            text.startsWith("B#", true) -> "B" + text.substring(2)
             text.startsWith("A#", true) -> "A" + text.substring(2)
             text.startsWith("Ab", true) -> "G" + text.substring(2)
             text.startsWith("A", true) -> "G#" + text.substring(1)

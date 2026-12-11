@@ -6,7 +6,6 @@ import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.common.JoinViewModel
 import com.gbros.tabslite.ui.common.TabSharingViewModel
-import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.home.StorageStatus
@@ -21,10 +20,6 @@ import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.flow.StateFlow
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 
 /**
  * Builds each screen's ViewModel for the iOS app, from the route's arguments and [app]'s
@@ -48,11 +43,6 @@ class IosViewModels(private val app: AppContainer) {
 
     fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, allowPending = false, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying, app.edition)
 
-    /**
-     * The search for the song a new tab is a version of: tabs waiting for review count, and every
-     * kind of tab is searched for
-     */
-    fun songSelection(query: String): SearchViewModel = SearchViewModel(query, artistId = null, allowPending = true, letUserChooseTypes = false, app.tabs, app.settings, app.nowPlaying, app.edition)
 
     fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, app.nowPlaying, type)
 
@@ -88,14 +78,14 @@ class IosViewModels(private val app: AppContainer) {
 
     fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.edition)
 
-    fun createSong(songName: String): CreateSongViewModel = CreateSongViewModel(songName, app.tabs, app.account)
-
     /**
+     * @param songId the song the tab is for, or null for a new tab whose song is picked in the editor
      * @param importFile a document ([com.gbros.tabslite.utilities.DocumentFiles]) whose text starts
      * the tab's content, or null
      * @param editOwn whether [editTabId] is the user's own private or pending tab, edited in place
+     * @param songQuery what the song picker searches for to start with, when [songId] is null
      */
-    fun createTab(songId: String, tabId: String?, editTabId: String?, importFile: String?, editOwn: Boolean): CreateTabViewModel = CreateTabViewModel(
+    fun createTab(songId: String?, tabId: String?, editTabId: String?, importFile: String?, editOwn: Boolean, songQuery: String?): CreateTabViewModel = CreateTabViewModel(
         selectedSongId = songId,
         startingContentTabId = tabId,
         editTabId = editTabId,
@@ -105,6 +95,7 @@ class IosViewModels(private val app: AppContainer) {
         account = app.account,
         importFile = importFile?.let { document -> { app.documents.readText(document) ?: throw IllegalStateException("Couldn't read the file to import") } },
         editOwn = editOwn,
+        initialSongQuery = songQuery,
     )
 
     fun tuner(): TunerViewModel = TunerViewModel(app.settings, app.account, app.newAudioInput(), app.newAudioOutput())
@@ -130,7 +121,6 @@ class IosViewModels(private val app: AppContainer) {
      */
     fun tabSharing(tabId: String): TabSharingViewModel = TabSharingViewModel(tabId, app.tabs, app.playlists, app.account)
 
-    fun createTabStart(): CreateTabStartViewModel = CreateTabStartViewModel(app)
 
     private companion object {
         /**
@@ -139,14 +129,4 @@ class IosViewModels(private val app: AppContainer) {
          */
         const val DEFAULT_FONT_SIZE = 16f
     }
-}
-
-/**
- * The start of creating a tab (`CreateTabRoute`): a search for the tab's song, which needs an account
- * to submit. The Android destination builds this from a [TabSearchBarViewModel] and the account.
- */
-class CreateTabStartViewModel(app: AppContainer) : ViewModel() {
-    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = app.tabs, nowPlaying = app.nowPlaying, scope = viewModelScope)
-
-    val signedInUid: StateFlow<String?> = app.account.signedInUid
 }

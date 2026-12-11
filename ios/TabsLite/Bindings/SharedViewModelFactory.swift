@@ -87,7 +87,7 @@ final class SharedViewModelFactory: ViewModelFactory {
     func home() -> any HomeViewModeling { HomeAdapter(kotlin.home()) }
     func search(query: String) -> any SearchViewModeling { SearchAdapter(kotlin.search(query: query)) }
     func artistSongs(artistId: String) -> any SearchViewModeling { SearchAdapter(kotlin.artistSongs(artistId: artistId)) }
-    func songSelection(query: String) -> any SearchViewModeling { SearchAdapter(kotlin.songSelection(query: query)) }
+
     func songVersions(songId: String, type: SharedStubs.TabType?) -> any SongVersionViewModeling {
         SongVersionAdapter(kotlin.songVersions(songId: songId, type: type?.sameCase(in: Shared.TabType.self)))
     }
@@ -99,10 +99,8 @@ final class SharedViewModelFactory: ViewModelFactory {
     }
     func playlist(playlistId: Int) -> any PlaylistViewModeling { PlaylistAdapter(kotlin.playlist(playlistId: Int32(playlistId))) }
     func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { SharedPlaylistAdapter(kotlin.sharedPlaylist(shareId: shareId)) }
-    func createTabStart() -> any CreateTabStartViewModeling { CreateTabStartAdapter(kotlin.createTabStart()) }
-    func createSong(songName: String) -> any CreateSongViewModeling { CreateSongAdapter(kotlin.createSong(songName: songName)) }
-    func createTab(songId: String, tabId: String?, editTabId: String?, importFile: URL?) -> any CreateTabViewModeling {
-        CreateTabAdapter(kotlin.createTab(songId: songId, tabId: tabId, editTabId: editTabId, importFile: importFile?.absoluteString, editOwn: false))
+    func createTab(songId: String?, tabId: String?, editTabId: String?, importFile: URL?, songQuery: String?) -> any CreateTabViewModeling {
+        CreateTabAdapter(kotlin.createTab(songId: songId, tabId: tabId, editTabId: editTabId, importFile: importFile?.absoluteString, editOwn: false, songQuery: songQuery))
     }
     func tuner() -> any TunerViewModeling { TunerAdapter(kotlin.tuner()) }
     func tuningPicker(instrument: SharedStubs.TunerInstrument?) -> any TuningPickerViewModeling {

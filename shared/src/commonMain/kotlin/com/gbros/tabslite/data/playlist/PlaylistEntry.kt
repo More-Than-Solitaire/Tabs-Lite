@@ -5,6 +5,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import androidx.room.Relation
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
@@ -99,6 +100,14 @@ data class PlaylistEntry(
 data class PlaylistTab(
     @Embedded val tab: Tab,
     @Embedded val entry: PlaylistEntry,
+)
+
+/**
+ * A playlist entry with its tab, or null if the tab isn't stored yet
+ */
+data class PlaylistEntryWithTab(
+    @Embedded val entry: PlaylistEntry,
+    @Relation(parentColumn = "tab_id", entityColumn = "id") val tab: Tab?,
 )
 
 /**
