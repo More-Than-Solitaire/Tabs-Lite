@@ -84,13 +84,32 @@ class PlaylistSyncTest {
         val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
         val shareId = remotePlaylists.shareFromAnotherAccount("friend", "Gig set", mapOf(tab.tabId to ("Creep" to "Radiohead")))
 
-        newSharedPlaylist(shareId).apply {
+        val screen = newSharedPlaylist(shareId).apply {
             state.shown()
             saveCopy()
         }
         settle()
 
-        assertEquals(listOf("Gig set"), newHome().state.shown().playlists.map { it.title })
+        val saved = newHome().state.shown().playlists.single()
+        assertEquals("Gig set", saved.title)
+        // the screen opens the copy once
+        assertEquals(saved.playlistId, screen.state.shown().savedCopyPlaylistId)
+        screen.openedSavedCopy()
+        assertEquals(null, screen.state.shown().savedCopyPlaylistId)
+    }
+
+    @Test
+    fun returningToASharedPlaylistDoesNotLoadItAgain() = app.scenario {
+        val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
+        val shareId = remotePlaylists.shareFromAnotherAccount("friend", "Gig set", mapOf(tab.tabId to ("Creep" to "Radiohead")))
+        val screen = newSharedPlaylist(shareId)
+        assertTrue(screen.state.shown().status is SharedPlaylistUiState.Status.Loaded)
+
+        // what the user opened stays, even if it changed meanwhile (or the phone went offline)
+        remotePlaylists.stopSharingFromAnotherAccount(shareId)
+        leaveAndReturn(screen)
+
+        assertTrue(screen.state.shown().status is SharedPlaylistUiState.Status.Loaded)
     }
 
     @Test

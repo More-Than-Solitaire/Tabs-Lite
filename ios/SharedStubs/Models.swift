@@ -336,13 +336,10 @@ public enum TabLink {
 public enum CreateOnWeb {
     private static let origin = "https://tabslite.com"
 
-    /// Creating a tab, starting with picking its song
-    public static let create = origin + "/create"
-
-    /// Adding a song named `songName` (empty to type its name there)
-    public static func newSong(songName: String = "") -> String {
-        let name = songName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty ? origin + "/create/song" : origin + "/create/song?name=" + encode(name)
+    /// Creating a tab, starting with a search for its song named `songQuery` (empty to pick it there)
+    public static func create(songQuery: String = "") -> String {
+        let query = songQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        return query.isEmpty ? origin + "/create" : origin + "/create?q=" + encode(query)
     }
 
     /// Writing a new version of the song with `songId`, starting from the content of the tab with `tabId`
