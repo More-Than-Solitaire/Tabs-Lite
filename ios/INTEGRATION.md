@@ -24,6 +24,7 @@ ViewModel, and the screens don't change.
 | `GoogleSignIn` | `BridgedGoogleSignIn` over `GoogleSignInBridge` (Swift `GoogleSignInService`, GoogleSignIn-iOS) |
 | `EntitlementSource` | `BridgedEntitlementSource`: a listener on `entitlements/{uid}` through `FirestoreBridge` |
 | `AccountFunctions` | `BridgedAccountFunctions` over `FunctionsBridge` (`deleteAccount`) |
+| `ProPurchases` | `BridgedProPurchases` over `StoreBridge` (Swift `StoreKitService`, StoreKit 2), section 8 |
 | `RemotePlaylistStore` | `BridgedRemotePlaylistStore` over `FirestoreBridge`: playlist sync and shared playlists |
 | the others | the stand-ins in `shared/src/iosMain/.../IosStandIns.kt`: signed out, no Pro, no microphone, files or PDF |
 
@@ -329,7 +330,7 @@ should already decide them the same way; add them there as iOS operations:
   deleting `playlists/{id}/access/{uid}`; `playlists/{id}/access`: server query and doc get
 - the same for private tabs: `tabs/{id}/invites/{secret}`, `tabs/{id}/access/{uid}` with `readers`, and `shared_via` array union
 - `users/{uid}`: in a transaction, get, and set `favoritesPlaylistId` with merge if it's missing
-- the `deleteAccount` callable
+- the `deleteAccount` and `linkAppStorePurchase` callables
 
 ### Sign in with Apple
 
@@ -341,3 +342,39 @@ provider turned on (ios/RELEASING.md).
 
 Email sign-in links open the app through `applinks:tabslite.firebaseapp.com`; `SignInLinks` finishes them with
 `AccountRepository.completeEmailSignIn`, as `HomeActivity` does, and handles Google's sign-in redirect.
+
+## 8. App Store purchases
+
+`ProPurchases` on iOS is `BridgedProPurchases` (`commonMain/.../data/BridgedProPurchases.kt`) over `StoreBridge`,
+which Swift implements with StoreKit 2 (`Platform/StoreKitService.swift`): it loads the `tabslite_pro_yearly`
+product, buys it with `appAccountToken` set, finishes transactions, listens to `Transaction.updates` from launch,
+and reports the current subscription from `Transaction.currentEntitlements` as its signed transaction (JWS). As on
+Android, the store never grants Pro: `AccountRepository` links the purchase (now `ProPurchases.Purchase` says which
+store it came from) by calling `AccountFunctions.linkAppStorePurchase`, and Pro follows the account's entitlement,
+so the Pro gates are the same as Android's. In the simulator and the unit tests the products come from
+`ios/StoreKit/TabsLitePro.storekit` (the scheme's StoreKit configuration, and `SKTestSession` in
+`StoreKitServiceTests`).
+
+### Backend contract
+
+Agreed with tabslite-backend, which implements it; its functions must be deployed before Pro works on iOS.
+
+1. **`appAccountToken`.** Every purchase sets StoreKit's `appAccountToken` to a UUID derived from the Firebase uid:
+   the first 16 bytes of SHA-256 of the uid's UTF-8 bytes, with byte 6 = `(b6 & 0x0F) | 0x80` and byte 8 =
+   `(b8 & 0x3F) | 0x80` (an RFC 9562 UUIDv8), as a lowercase hyphenated UUID. It's computed in Kotlin
+   (`BridgedProPurchases.appAccountToken`, from the same hash as Play's `obfuscatedAccountId`;
+   `appAccountTokenForUid` for Swift and tests). Add the backend README's test vectors to `BridgedProPurchasesTest`
+   once they're published.
+2. **`linkAppStorePurchase` callable**, signed in, with `{ signedTransaction: transaction.jwsRepresentation }`. The
+   app calls it (through `AccountFunctions`) whenever StoreKit reports a verified Pro transaction this account
+   doesn't have Pro from yet: after a purchase, at launch from `Transaction.currentEntitlements` (restores), and
+   on `Transaction.updates`. It returns `{ active, expiresAt }`, which the app doesn't use: Pro status comes only
+   from `entitlements/{uid}` through `EntitlementSource`, as with Play, never from StoreKit alone.
+3. **Renewals, expiry and refunds** reach the backend through App Store Server Notifications V2
+   (`onAppStoreNotification`), so the app doesn't report them. Sandbox and Production transactions are both
+   accepted.
+4. **A transaction linked to another account** fails the callable the same way `linkPlayPurchase` does
+   (`ALREADY_EXISTS`), and the app shows the same message as Android (`LinkState.BelongsToAnotherAccount`).
+
+The entitlement's store entry is `sources.app_store`, whose presence the app reads as
+`Entitlement.hasAppStoreSubscription` (to offer Manage subscription).

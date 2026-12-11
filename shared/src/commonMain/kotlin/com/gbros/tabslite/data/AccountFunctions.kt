@@ -26,6 +26,17 @@ interface AccountFunctions {
     suspend fun linkPlayPurchase(purchaseToken: String, productId: String)
 
     /**
+     * Ask the backend to verify an App Store purchase and grant Pro to the signed in account
+     * (`linkAppStorePurchase`, see ios/INTEGRATION.md). Only the iOS app calls it.
+     *
+     * @param signedTransaction The purchase's transaction as StoreKit signed it (JWS)
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun linkAppStorePurchase(signedTransaction: String) {
+        throw UnsupportedOperationException("App Store purchases can't be linked on this platform")
+    }
+
+    /**
      * Permanently delete the signed in account and everything stored for it (`deleteAccount`)
      *
      * @throws FunctionException if the backend refused it

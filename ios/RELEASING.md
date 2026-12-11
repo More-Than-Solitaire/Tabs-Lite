@@ -26,9 +26,9 @@ section 7), and the services below stay off or unavailable until they're set up.
   subscription with product ID `tabslite_pro_yearly`, one year, at $8.99 (the price the Android listing and
   `ios/StoreKit/TabsLitePro.storekit` use). Turn on App Store Server Notifications V2 to the backend's endpoint
   once it exists (INTEGRATION.md, "App Store purchases").
-- [ ] **Backend.** Deploy `linkAppStorePurchase` and the App Store notifications endpoint (the contract is in
-  INTEGRATION.md, "App Store purchases"), and add the iOS Firestore calls (INTEGRATION.md, section 7) to
-  `CLIENT_OPERATIONS` in tabslite-backend.
+- [ ] **Backend.** Deploy the App Store functions tabslite-backend is building (`linkAppStorePurchase`,
+  `onAppStoreNotification`; INTEGRATION.md, "App Store purchases"); Pro can't be bought on iOS before that. Add the
+  iOS Firestore calls (INTEGRATION.md, section 7) to `CLIENT_OPERATIONS` in tabslite-backend.
 - [ ] **Sentry.** Create a Sentry project for the iOS app (Cocoa), and set `SENTRY_DSN` in `project.yml` (or as a
   CI build setting) to its DSN. Sentry is off while it's empty. Upload dSYMs for symbolicated crashes (Sentry's
   `sentry-cli debug-files upload`, with a `SENTRY_AUTH_TOKEN`), and list the iOS app in the privacy policy
