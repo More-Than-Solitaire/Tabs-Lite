@@ -126,12 +126,24 @@ jobs:
 
       - name: Check the FOSS edition has no Firebase, Google sign-in, Sentry or StoreKit
         run: |
-          APP=build/Build/Products/Debug-iphonesimulator/TabsLiteFoss.app
-          # the SDKs' classes, linked in statically, and the StoreKit framework, linked dynamically
-          if grep -rlaE "FIRFirestore|FIRAuth|GIDSignIn|SentrySDK" "$APP"; then
+          PRODUCTS=build/Build/Products/Debug-iphonesimulator
+          APP=$PRODUCTS/TabsLiteFoss.app
+          FULL=$PRODUCTS/TabsLite.app
+          test -d "$APP" || { echo "::error::$APP wasn't built"; exit 1; }
+          test -d "$FULL" || { echo "::error::$FULL wasn't built"; exit 1; }
+          # the SDKs' classes, linked in statically, and the StoreKit framework, linked dynamically. The full
+          # app must match both checks, which shows they find what they look for.
+          SDKS="FIRFirestore|FIRAuth|GIDSignIn|SentrySDK"
+          links_storekit() {
+            # grep reads all of otool's output (no -q), so pipefail doesn't see otool cut off
+            find "$1" -type f \( -name "$2" -o -name '*.dylib' \) -exec otool -L {} \; | grep StoreKit > /dev/null
+          }
+          grep -rlaqE "$SDKS" "$FULL" || { echo "::error::The check found no SDK classes in the full app"; exit 1; }
+          links_storekit "$FULL" TabsLite || { echo "::error::The check found no StoreKit in the full app"; exit 1; }
+          if grep -rlaE "$SDKS" "$APP"; then
             echo "::error::The FOSS app contains Firebase, Google sign-in or Sentry code"; exit 1
           fi
-          if find "$APP" -type f \( -name TabsLiteFoss -o -name '*.dylib' \) -exec otool -L {} \; | grep StoreKit; then
+          if links_storekit "$APP" TabsLiteFoss; then
             echo "::error::The FOSS app links StoreKit"; exit 1
           fi
 

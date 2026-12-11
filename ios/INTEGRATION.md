@@ -44,14 +44,19 @@ and the UI tests (`-fakes` on the command line, see `ViewModelSource`).
 | Search, suggestions, Popular | ultimate-guitar.com | ultimate-guitar.com |
 | Accounts, Pro | Firebase Auth, Google and Apple sign-in, StoreKit | none: the `No*` stand-ins (`data/NoAccounts.kt`) |
 | Error reports, metrics, feedback | Sentry | none; feedback and problem reports are an email to support@tabslite.com (`SupportEmail`) |
-| Swift packages | Firebase, GoogleSignIn, Sentry | none |
-| Universal Links | `applinks:tabslite.com` | none (only `tabslite://` links) |
+| Swift packages | Firebase, GoogleSignIn, Sentry | none linked (see below) |
+| Links | `applinks:tabslite.com` and `tabslite://` | `tabslite://` only |
+
+The `packages:` in `project.yml` are declared for the whole project, so Xcode still resolves (downloads) Firebase,
+GoogleSignIn and Sentry when it builds the `TabsLite FOSS` scheme, though `TabsLiteFoss` doesn't link any of
+them; the iOS workflow checks the built app has none of their classes. Both targets register the `tabslite://`
+URL scheme, so with both installed on one device, iOS picks which one opens a `tabslite://` link.
 
 `TabsLiteFoss` leaves out `Platform/FirebaseBridges.swift`, `Platform/AuthBridges.swift`,
 `Platform/SentryServices.swift`, `Platform/StoreKitService.swift` and `GoogleService-Info.plist`, and compiles with
 `SWIFT_ACTIVE_COMPILATION_CONDITIONS` `FOSS`. Swift uses `#if FOSS` only where code needs those files or has no
-state to ask: `SharedApp` (which container), `SignInLinks` (no sign-in links), `Router.route(for:)` (no account or
-create routes) and `TabsLiteApp` (the fakes' `FakeStore.accountsAvailable`, so `-fakes` screenshots look like this
+state to ask: `SharedApp` (which container), `SignInLinks` (no sign-in links), `Router.isInEdition` (no account or
+create routes: links, `push` and NavigationLinks never open them, even if a button for one slipped through) and `TabsLiteApp` (the fakes' `FakeStore.accountsAvailable`, so `-fakes` screenshots look like this
 edition). Everything else the screens hide comes from the UI states, mirrored in `SharedStubs/UiStates.swift`
 with the Kotlin getters: `HomeUiState.showAccount`/`showImportTab`/`createTabOnWebUrl`/`sendsFeedbackByEmail`,
 `TabUiState.showRating`/`showNote`/`newVersionOnWebUrl`/`suggestFixOnWebUrl`/`reportsProblemsByEmail`,
