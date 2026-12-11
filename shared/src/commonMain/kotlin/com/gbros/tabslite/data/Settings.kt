@@ -47,12 +47,13 @@ data class Settings(
 
     /**
      * How opaque the autoscroll button is while autoscroll runs, from 0 (hidden, and taps pass
-     * through it) to 1
+     * through it) to 1. A Tabs Lite Pro setting, so read it with [autoscrollButtonOpacity] (isPlus).
      */
-    val autoscrollButtonOpacity: Float = 0.5f,
+    val autoscrollButtonOpacity: Float = DEFAULT_AUTOSCROLL_BUTTON_OPACITY,
 
     /**
-     * Whether the status and navigation bars are hidden on the tab screen while autoscroll runs
+     * Whether the status and navigation bars are hidden on the tab screen while autoscroll runs. A
+     * Tabs Lite Pro setting, so read it with [autoscrollHideSystemBars] (isPlus).
      */
     val autoscrollHideSystemBars: Boolean = false,
 
@@ -115,7 +116,22 @@ data class Settings(
         ChordTuning.find(instrument, chordTunings[instrument])?.takeIf { !it.isPlus || isPlus }
             ?: ChordTuning.standard(instrument)
 
+    /**
+     * How opaque the autoscroll button is while autoscroll runs: as chosen with Tabs Lite Pro, or
+     * the default without it. The chosen opacity is kept, so it's back if Pro is.
+     */
+    fun autoscrollButtonOpacity(isPlus: Boolean): Float =
+        if (isPlus) autoscrollButtonOpacity else DEFAULT_AUTOSCROLL_BUTTON_OPACITY
+
+    /**
+     * Whether the system bars are hidden while autoscroll runs: as chosen with Tabs Lite Pro, and
+     * never without it
+     */
+    fun autoscrollHideSystemBars(isPlus: Boolean): Boolean = isPlus && autoscrollHideSystemBars
+
     companion object {
+        private const val DEFAULT_AUTOSCROLL_BUTTON_OPACITY = 0.5f
+
         /**
          * Read settings from the stored preference values, keyed by [Preference] name
          */

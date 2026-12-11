@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -22,6 +23,32 @@ class FavoritesTest {
 
         assertEquals(true, tabScreen.state.shown().isFavorite)
         assertEquals(listOf("Wonderwall"), newHome().state.shown().favorites.songs.map { it.tab.songName })
+    }
+
+    @Test
+    fun unfavoritingATabKeepsTheOtherFavoritesInOrder() = app.scenario {
+        val songs = listOf("Creep", "Hallelujah", "Wonderwall", "Yesterday").map { backend.addTab(songName = it, artistName = "Artist") }
+        for (song in songs) {
+            newTabScreen(song.tabId).tapFavorite()
+            settle()
+        }
+        // reversed, so the order differs from the order they were added in
+        newPlaylistScreen(Playlist.FAVORITES_PLAYLIST_ID).apply {
+            val (creep, hallelujah, wonderwall, yesterday) = state.shown().songs.map { it.entry.entryId }
+            drop(yesterday, creep, after = false)
+            drop(wonderwall, yesterday)
+            drop(hallelujah, wonderwall)
+        }
+        settle()
+        assertEquals(listOf("Yesterday", "Wonderwall", "Hallelujah", "Creep"), newHome().state.shown().favorites.songs.map { it.tab.songName })
+
+        // the first and a middle one
+        newTabScreen(songs[3].tabId).tapFavorite()
+        settle()
+        newTabScreen(songs[1].tabId).tapFavorite()
+        settle()
+
+        assertEquals(listOf("Wonderwall", "Creep"), newHome().state.shown().favorites.songs.map { it.tab.songName })
     }
 
     @Test

@@ -278,9 +278,10 @@ class PlaylistViewModel(
     //#region editing
 
     /**
-     * Move the song at [fromIndex] to [toIndex]
+     * Move the song at [fromIndex] to [toIndex], as indexes in the songs the state shows now
      */
     fun reorderPlaylistEntry(fromIndex: Int, toIndex: Int) {
+        if (fromIndex == toIndex) return
         val songs = state.value.songs
         val moving = songs.getOrNull(fromIndex)
         val target = songs.getOrNull(toIndex)
@@ -288,8 +289,17 @@ class PlaylistViewModel(
             ErrorReports.problem(TAG, "Can't move song $fromIndex to $toIndex in a playlist of ${songs.size}", "playlist.move")
             return
         }
-        AppLog.d(TAG, "Moving ${moving.tab.songName} to ${if (toIndex > fromIndex) "after" else "before"} ${target.tab.songName}")
-        playlists.edit { moveEntry(moving.entry, target.entry, after = toIndex > fromIndex) }
+        moveEntry(moving.entry.entryId, target.entry.entryId, after = toIndex > fromIndex)
+    }
+
+    /**
+     * Move the song in the entry with [entryId] to just after the one in [targetEntryId] if
+     * [after], otherwise to just before it. By entry IDs, so it's right even before the state shows
+     * an earlier move.
+     */
+    fun moveEntry(entryId: Int, targetEntryId: Int, after: Boolean) {
+        AppLog.d(TAG, "Moving entry $entryId to ${if (after) "after" else "before"} entry $targetEntryId")
+        playlists.edit { moveEntry(entryId, targetEntryId, after) }
     }
 
     fun entryRemoved(entry: PlaylistEntry) {

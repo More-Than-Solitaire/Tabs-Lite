@@ -189,6 +189,13 @@ class TestPlaylistScreen internal constructor(
     fun drag(fromIndex: Int, toIndex: Int) = viewModel.reorderPlaylistEntry(fromIndex, toIndex)
 
     /**
+     * Drop the song in the entry with [entryId] just after the one in [targetEntryId] (or just
+     * before it, if not [after]), as the Android screen does when a drag ends. Entry IDs are fixed,
+     * so several drops can be made before the screen shows the first.
+     */
+    fun drop(entryId: Int, targetEntryId: Int, after: Boolean = true) = viewModel.moveEntry(entryId, targetEntryId, after)
+
+    /**
      * Remove the song at [index] from the playlist
      */
     fun remove(index: Int) = viewModel.entryRemoved(state.value.songs[index].entry)

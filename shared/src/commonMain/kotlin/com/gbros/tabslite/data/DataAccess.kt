@@ -184,7 +184,9 @@ interface DataAccess {
 
     /**
      * Move entry [src] to between [destPrv] and [destNxt], relinking its old and new neighbours in
-     * one statement. [srcPrv] and [srcNxt] are its current links.
+     * one statement. [srcPrv] and [srcNxt] are its current links. [src] must not be [destPrv] or
+     * [destNxt]; use [moveEntry] (by IDs), which reads the current links and skips moves that change
+     * nothing.
      */
     @Query("""
             UPDATE playlist_entry SET next_entry_id = (CASE entry_id
@@ -200,10 +202,56 @@ interface DataAccess {
                     else prev_entry_id
                     END)
             """)
-    suspend fun moveEntry(srcPrv: Int?, srcNxt: Int?, src: Int, destPrv: Int?, destNxt: Int?)
+    suspend fun relinkMovedEntry(srcPrv: Int?, srcNxt: Int?, src: Int, destPrv: Int?, destNxt: Int?)
 
+    /**
+     * Move the entry with [entryId] to just after the entry with [targetEntryId] if [after],
+     * otherwise to just before it. The links are read here rather than taken from the caller, whose
+     * copies may be from before an earlier move. Does nothing if either entry is gone, they're in
+     * different playlists, or the entry is already there.
+     */
+    @Transaction
+    suspend fun moveEntry(entryId: Int, targetEntryId: Int, after: Boolean) {
+        if (entryId == targetEntryId) return
+        val entry = getEntryById(entryId) ?: return
+        val target = getEntryById(targetEntryId) ?: return
+        if (entry.playlistId != target.playlistId) return
+        if (after) {
+            if (target.nextEntryId == entryId) return
+            relinkMovedEntry(entry.prevEntryId, entry.nextEntryId, entryId, destPrv = targetEntryId, destNxt = target.nextEntryId)
+        } else {
+            if (target.prevEntryId == entryId) return
+            relinkMovedEntry(entry.prevEntryId, entry.nextEntryId, entryId, destPrv = target.prevEntryId, destNxt = targetEntryId)
+        }
+    }
+
+    /**
+     * Remove [entry] from its playlist, linking its neighbours to each other. Its current links are
+     * read here, since the caller's copy may be from before a move.
+     */
     @Transaction
     suspend fun removeEntryFromPlaylist(entry: PlaylistEntry) {
+        unlinkAndDelete(getEntryById(entry.entryId) ?: return)
+    }
+
+    /**
+     * Remove every entry of the tab with [tabId] from the playlist with [playlistId], linking the
+     * neighbours of each to each other
+     */
+    @Transaction
+    suspend fun removeTabFromPlaylist(tabId: String, playlistId: Int) {
+        for (entryId in getEntryIdsOfTab(playlistId, tabId)) {
+            unlinkAndDelete(getEntryById(entryId) ?: continue)
+        }
+    }
+
+    @Query("SELECT entry_id FROM playlist_entry WHERE playlist_id = :playlistId AND tab_id = :tabId")
+    suspend fun getEntryIdsOfTab(playlistId: Int, tabId: String): List<Int>
+
+    /**
+     * Link [entry]'s neighbours to each other and delete it. [entry] must have its current links.
+     */
+    suspend fun unlinkAndDelete(entry: PlaylistEntry) {
         if (entry.prevEntryId != null) {
             // Update the next entry ID of the previous entry to skip the removed entry
             setNextEntryId(entry.prevEntryId, entry.nextEntryId)
@@ -241,9 +289,6 @@ interface DataAccess {
 
     @Query("DELETE FROM playlist_entry WHERE entry_id = :entryId")
     suspend fun deleteEntry(entryId: Int)
-
-    @Query("DELETE FROM playlist_entry WHERE playlist_id = :playlistId AND tab_id = :tabId")
-    suspend fun deleteTabFromPlaylist(tabId: String, playlistId: Int)
 
     @Query("DELETE FROM playlist_entry WHERE playlist_id = :playlistId")
     suspend fun clearPlaylist(playlistId: Int)
