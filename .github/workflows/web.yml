@@ -51,6 +51,41 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
+  # The built site at phone and tablet sizes (scripts/viewports.mjs): no page scrolls sideways or throws.
+  # Firebase and Sentry are blocked, so it never reads production. The screenshots are an artifact.
+  viewports:
+    name: web viewports
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: web/dist
+      - run: npx playwright install --with-deps chromium
+      - run: npm run viewports
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: web-viewport-screenshots
+          path: web/viewport-screenshots
+          retention-days: 7
+          if-no-files-found: ignore
+
   # Deploys sign in to Google Cloud with Workload Identity Federation: GitHub's OIDC token is
   # exchanged for a short-lived token of the web-deploy service account (Firebase Hosting Admin
   # and API Keys Viewer only), so no key is stored anywhere. Only workflows in this repository can use it (fork PRs

@@ -12,14 +12,26 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
     private var userMessage: UserMessage?
     private var inviteLink: String?
     private var peopleLoaded = false
+    private var loaded: Bool
 
-    public init(store: FakeStore = .shared, playlistId: Int) {
+    /// - Parameter loadDelay: how long the state stays empty before the playlist arrives, as the real ViewModel's
+    ///   does: its state starts as an empty `PlaylistUiState` and the playlist comes from the database a moment
+    ///   later. nil (for unit tests) has the playlist from the start.
+    public init(store: FakeStore = .shared, playlistId: Int, loadDelay: Duration? = nil) {
         self.store = store
         self.playlistId = playlistId
+        loaded = loadDelay == nil
+        if let loadDelay {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: loadDelay)
+                self?.loaded = true
+            }
+        }
     }
 
     public var state: PlaylistUiState {
         var state = PlaylistUiState()
+        guard loaded else { return state }
         let playlist = store.playlist(playlistId)
         state.title = playlist?.title ?? ""
         state.description = playlist?.description ?? ""

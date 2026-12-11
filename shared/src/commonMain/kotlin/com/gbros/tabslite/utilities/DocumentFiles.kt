@@ -16,6 +16,7 @@ interface DocumentFiles {
      *
      * @throws Exception if it couldn't be written
      */
+    @Throws(Exception::class)
     fun write(document: String, bytes: ByteArray)
 
     /**
@@ -23,5 +24,6 @@ interface DocumentFiles {
      *
      * @throws Exception if it couldn't be deleted
      */
+    @Throws(Exception::class)
     fun delete(document: String)
 }

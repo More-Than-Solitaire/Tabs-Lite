@@ -217,7 +217,8 @@ class TunerViewModel(
         val currentTuning = config.value.tuning
         val windowSize = windowSizeFor(currentTuning)
         listeningWindowSize = windowSize
-        val detector = PitchDetector(audioInput.sampleRate, windowSize)
+        // the sample rate is only known once recording has started, so the detector is made with the first window
+        var detector: PitchDetector? = null
 
         if (sessionStartMs == null) {
             sessionStartMs = nowMs()
@@ -226,7 +227,10 @@ class TunerViewModel(
 
         listenJob = viewModelScope.launch {
             audioInput.windows(windowSize, HOP_SIZE)
-                .map { window -> detector.detect(window) }
+                .map { window ->
+                    val pitch = detector ?: PitchDetector(audioInput.sampleRate, windowSize).also { detector = it }
+                    pitch.detect(window)
+                }
                 .flowOn(audioDispatcher)
                 .catch { ex ->
                     if (ex is CancellationException) throw ex

@@ -203,13 +203,24 @@ struct UserMessageModifier: ViewModifier {
                         .accessibilityAddTraits(.isStaticText)
                 }
             }
-            .task(id: message?.id) {
+            // a new message shows at once and is reported shown, which clears the ViewModel's message; the
+            // banner keeps its own copy, so clearing it doesn't hide the banner
+            .onChange(of: message?.id, initial: true) {
                 guard let message else { return }
                 withAnimation { shown = message }
                 UIAccessibility.post(notification: .announcement, argument: L.message(message))
                 onShown()
-                try? await Task.sleep(nanoseconds: 3_500_000_000)
-                if shown?.id == message.id { withAnimation { shown = nil } }
+            }
+            // hides it after a few seconds, unless a newer message replaced it or it was tapped away (which
+            // cancel this)
+            .task(id: shown?.id) {
+                guard let current = shown else { return }
+                do {
+                    try await Task.sleep(nanoseconds: 3_500_000_000)
+                } catch {
+                    return
+                }
+                if shown?.id == current.id { withAnimation { shown = nil } }
             }
     }
 }

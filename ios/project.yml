@@ -55,6 +55,9 @@ targets:
         excludes:
           # the TabsLiteFoss target's
           - Info-FOSS.plist
+      # the App Store privacy manifest: required-reason APIs and the data this edition collects (RELEASING.md)
+      - path: PrivacyManifests/Full/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - target: SharedStubs
       - package: Firebase
@@ -176,6 +179,9 @@ targets:
           - Info.plist
           - TabsLite.entitlements
           - Info-FOSS.plist
+      # its privacy manifest, which collects nothing
+      - path: PrivacyManifests/FOSS/PrivacyInfo.xcprivacy
+        buildPhase: resources
     # no Swift packages
     dependencies:
       - target: SharedStubs

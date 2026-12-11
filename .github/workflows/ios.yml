@@ -79,6 +79,14 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID" || true
 
+      # an iPad too, for the tablet layouts: booted now so it's ready once the build is
+      - name: Pick an iPad simulator
+        id: ipad
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py ipad)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+
       - name: Build
         run: |
           # the full log is long; on failure, print the errors and the end of the log
@@ -101,6 +109,17 @@ jobs:
             -resultBundlePath build/TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
 
+      # the same build (the app runs on iPhone and iPad), so this only adds the UI tests' run time
+      - name: UI tests on an iPad
+        run: |
+          xcodebuild test-without-building \
+            -project TabsLite.xcodeproj -scheme TabsLite \
+            -destination "id=${{ steps.ipad.outputs.udid }}" \
+            -only-testing:TabsLiteUITests \
+            -derivedDataPath build \
+            -resultBundlePath build/TestResults-iPad.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
       # the app built above uses the demo-tabslite project on the local emulators, never production
       - name: Start the Firebase emulators with sample data
         working-directory: .
@@ -111,6 +130,9 @@ jobs:
 
       - name: Screenshots
         run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots
+
+      - name: iPad screenshots
+        run: bash scripts/screenshots.sh "${{ steps.ipad.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots/ipad tablet
 
       # The free software edition (the TabsLiteFoss target): the same sources without Firebase, Google
       # sign-in, Sentry or StoreKit
@@ -140,6 +162,12 @@ jobs:
           }
           grep -rlaqE "$SDKS" "$FULL" || { echo "::error::The check found no SDK classes in the full app"; exit 1; }
           links_storekit "$FULL" TabsLite || { echo "::error::The check found no StoreKit in the full app"; exit 1; }
+          # each edition's own privacy manifest (ios/PrivacyManifests): the full one declares data, FOSS none
+          plutil -lint "$FULL/PrivacyInfo.xcprivacy" "$APP/PrivacyInfo.xcprivacy"
+          grep -q NSPrivacyCollectedDataTypeCrashData "$FULL/PrivacyInfo.xcprivacy" || { echo "::error::The full app has the wrong privacy manifest"; exit 1; }
+          if grep -q NSPrivacyCollectedDataTypeCrashData "$APP/PrivacyInfo.xcprivacy"; then
+            echo "::error::The FOSS app has the full edition's privacy manifest"; exit 1
+          fi
           if grep -rlaE "$SDKS" "$APP"; then
             echo "::error::The FOSS app contains Firebase, Google sign-in or Sentry code"; exit 1
           fi
@@ -163,5 +191,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ios-test-results
-          path: ios/build/TestResults.xcresult
+          path: ios/build/TestResults*.xcresult
           if-no-files-found: ignore
