@@ -86,6 +86,11 @@ private const val MAX_FONT_SIZE_SP = 42f
 private const val MIN_CHORDS_TO_FOLLOW = 4
 
 /**
+ * The simplify level chords start at when the user first opens Simplify: majors and minors
+ */
+private const val SIMPLIFY_START_LEVEL = 1
+
+/**
  * The start of the ID of every tab that came from ultimate-guitar.com
  */
 private const val UG_TAB_ID_PREFIX = "7567-"
@@ -247,6 +252,12 @@ data class SimplifyChordsUiState(
      * The chords the checkboxes show: the level's chords with the user's changes on top
      */
     val customProfile: ChordProfile get() = customization.applyTo(ChordProfile.forLevel(level))
+
+    /**
+     * Whether the user's changes apply and change what the slider's level keeps, so the level is
+     * shown as custom
+     */
+    val isCustom: Boolean get() = customize && isPlus && customization.changes(level)
 
     /**
      * Whether chords are shown other than as written
@@ -623,15 +634,28 @@ class TabViewModel(
             pinned = settings.pinChords,
             pinnedVariations = pinned.first,
             pinnedPianoChords = pinned.second,
-            simplify = SimplifyChordsUiState(
-                level = settings.chordSimplifyLevel,
-                customize = settings.chordSimplifyCustom,
-                customization = settings.chordCustomization,
-                isPlus = isPlus,
-                proAvailable = account.proAvailable,
-                notation = settings.chordNotation,
-            ),
+            simplify = simplifyUiState(settings, isPlus),
         ) to details
+    }
+
+    /**
+     * The simplify sheet's state. Custom changes saved before the slider followed them (or by an
+     * older version) are shown at the level they amount to.
+     */
+    private fun simplifyUiState(settings: Settings, isPlus: Boolean): SimplifyChordsUiState {
+        val (level, customization) = if (settings.chordSimplifyCustom && isPlus) {
+            settings.chordCustomization.normalize(settings.chordSimplifyLevel)
+        } else {
+            settings.chordSimplifyLevel to settings.chordCustomization
+        }
+        return SimplifyChordsUiState(
+            level = level,
+            customize = settings.chordSimplifyCustom,
+            customization = customization,
+            isPlus = isPlus,
+            proAvailable = account.proAvailable,
+            notation = settings.chordNotation,
+        )
     }
 
     private val playlist: Flow<TabPlaylistUiState?> = source
@@ -1378,10 +1402,26 @@ class TabViewModel(
 
     /**
      * Simplify chords to a level of the slider, from 0 (majors only) to
-     * [ChordProfile.ORIGINAL_LEVEL] (every chord as written), here and in other tabs
+     * [ChordProfile.ORIGINAL_LEVEL] (every chord as written), here and in other tabs. Any custom
+     * changes are cleared, so the Customize section shows the level's chords.
      */
     fun onSimplifyLevelChange(level: Int) {
-        viewModelScope.launch(ioDispatcher) { settings.setChordSimplifyLevel(level) }
+        viewModelScope.launch(ioDispatcher) { settings.setChordSimplify(level, ChordCustomization()) }
+    }
+
+    /**
+     * The simplify chords sheet was opened. If the slider is at every chord as written and the user
+     * hasn't customized it, chords are simplified to majors and minors (level 1) straight away, so
+     * tapping Simplify simplifies. Otherwise the user's choice stays. (It doesn't check Pro, which
+     * may not have loaded yet, so customized chords are never reset.)
+     */
+    fun onSimplifyOpened() {
+        viewModelScope.launch(ioDispatcher) {
+            val current = settings.current()
+            if (current.chordSimplifyLevel == ChordProfile.ORIGINAL_LEVEL && !current.chordSimplifyCustom) {
+                settings.setChordSimplifyLevel(SIMPLIFY_START_LEVEL)
+            }
+        }
     }
 
     /**
@@ -1407,10 +1447,16 @@ class TabViewModel(
      */
     fun onSimplifyKeepRepeatsToggled(keep: Boolean) = customize { it.copy(keepRepeats = keep) }
 
+    /**
+     * Changes what the slider's level keeps, moving the slider to the level the changes amount to
+     * (see [ChordCustomization.normalize])
+     */
     private fun customize(change: (ChordCustomization) -> ChordCustomization) {
         if (!account.isPlus.value) return
         viewModelScope.launch(ioDispatcher) {
-            settings.setChordCustomization(change(settings.current().chordCustomization))
+            val current = settings.current()
+            val (level, customization) = change(current.chordCustomization).normalize(current.chordSimplifyLevel)
+            settings.setChordSimplify(level, customization)
         }
     }
 

@@ -1427,6 +1427,54 @@
         }
       }
     },
+    "chord_commonness_common": {
+      "comment": "How often a kind of chord shows up in songs, shown under its explanation in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Common: in many songs."
+          }
+        }
+      }
+    },
+    "chord_commonness_rare": {
+      "comment": "How often a kind of chord shows up in songs, shown under its explanation in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rare: in few songs."
+          }
+        }
+      }
+    },
+    "chord_commonness_uncommon": {
+      "comment": "How often a kind of chord shows up in songs, shown under its explanation in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uncommon: in some songs."
+          }
+        }
+      }
+    },
+    "chord_commonness_very_common": {
+      "comment": "How often a kind of chord shows up in songs, shown under its explanation in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Very common: in most songs."
+          }
+        }
+      }
+    },
     "chord_follow_permission_body": {
       "comment": "Shown after the user refused the microphone once and picks follow chords autoscroll again, before Android asks for the permission",
       "extractionState": "manual",
@@ -1579,6 +1627,414 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selected"
+          }
+        }
+      }
+    },
+    "chord_quality_add9": {
+      "comment": "Name of the added ninth chord kind (like Cadd9)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added ninth"
+          }
+        }
+      }
+    },
+    "chord_quality_add9_description": {
+      "comment": "Explains the added ninth chord kind (like Cadd9), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A major chord with a ninth added. A richer, shimmering major, heard in pop, rock and worship music."
+          }
+        }
+      }
+    },
+    "chord_quality_aug": {
+      "comment": "Name of the augmented chord kind (like Caug)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Augmented"
+          }
+        }
+      }
+    },
+    "chord_quality_aug_description": {
+      "comment": "Explains the augmented chord kind (like Caug), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The root, a major third and a sharp fifth. Tense and dreamlike, mostly a short passing chord."
+          }
+        }
+      }
+    },
+    "chord_quality_dim": {
+      "comment": "Name of the diminished chord kind (like Cdim)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diminished"
+          }
+        }
+      }
+    },
+    "chord_quality_dim7": {
+      "comment": "Name of the diminished seventh chord kind (like Cdim7)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diminished seventh"
+          }
+        }
+      }
+    },
+    "chord_quality_dim7_description": {
+      "comment": "Explains the diminished seventh chord kind (like Cdim7), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A diminished chord with a diminished seventh added. Very tense, used as a passing chord in classical music, jazz and ragtime."
+          }
+        }
+      }
+    },
+    "chord_quality_dim_description": {
+      "comment": "Explains the diminished chord kind (like Cdim), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The root, a minor third and a flat fifth. Tense and unstable, usually played briefly on the way to another chord."
+          }
+        }
+      }
+    },
+    "chord_quality_dom7": {
+      "comment": "Name of the seventh (dominant seventh) chord kind (like C7)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seventh"
+          }
+        }
+      }
+    },
+    "chord_quality_dom7_description": {
+      "comment": "Explains the seventh chord kind (like C7), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A major chord with a minor seventh added. It pulls toward the next chord, and is at home in blues, rock and country."
+          }
+        }
+      }
+    },
+    "chord_quality_half_dim": {
+      "comment": "Name of the half-diminished chord kind (like Cm7b5)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Half-diminished"
+          }
+        }
+      }
+    },
+    "chord_quality_half_dim_description": {
+      "comment": "Explains the half-diminished chord kind (like Cm7b5), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A diminished chord with a minor seventh added. Mostly in jazz, on the way to a seventh chord."
+          }
+        }
+      }
+    },
+    "chord_quality_maj7": {
+      "comment": "Name of the major seventh chord kind (like Cmaj7)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Major seventh"
+          }
+        }
+      }
+    },
+    "chord_quality_maj7_description": {
+      "comment": "Explains the major seventh chord kind (like Cmaj7), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A major chord with a major seventh added. Dreamy and smooth, heard in jazz, bossa nova and soft pop."
+          }
+        }
+      }
+    },
+    "chord_quality_major": {
+      "comment": "Name of the major chord kind (like C), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Major"
+          }
+        }
+      }
+    },
+    "chord_quality_major_description": {
+      "comment": "Explains the major chord kind, shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The root, a major third and a fifth. The bright, settled sound most songs are built on. Simplified chords always keep it."
+          }
+        }
+      }
+    },
+    "chord_quality_min7": {
+      "comment": "Name of the minor seventh chord kind (like Cm7)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minor seventh"
+          }
+        }
+      }
+    },
+    "chord_quality_min7_description": {
+      "comment": "Explains the minor seventh chord kind (like Cm7), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A minor chord with a minor seventh added. A softer, mellow minor, heard in pop, soul and jazz."
+          }
+        }
+      }
+    },
+    "chord_quality_min_maj7": {
+      "comment": "Name of the minor major seventh chord kind (like Cm(maj7))",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minor major seventh"
+          }
+        }
+      }
+    },
+    "chord_quality_min_maj7_description": {
+      "comment": "Explains the minor major seventh chord kind (like Cm(maj7)), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A minor chord with a major seventh added. Dark and dramatic, like a spy film theme, and seldom heard outside jazz."
+          }
+        }
+      }
+    },
+    "chord_quality_minor": {
+      "comment": "Name of the minor chord kind (like Cm)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minor"
+          }
+        }
+      }
+    },
+    "chord_quality_minor_description": {
+      "comment": "Explains the minor chord kind (like Cm), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The root, a minor third and a fifth. Darker or sadder than a major chord."
+          }
+        }
+      }
+    },
+    "chord_quality_minor_six": {
+      "comment": "Name of the minor sixth chord kind (like Cm6)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minor sixth"
+          }
+        }
+      }
+    },
+    "chord_quality_minor_six_description": {
+      "comment": "Explains the minor sixth chord kind (like Cm6), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A minor chord with a major sixth added. Moody and mysterious, mostly in jazz and film music."
+          }
+        }
+      }
+    },
+    "chord_quality_power": {
+      "comment": "Name of the power chord kind (like C5)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Power chord"
+          }
+        }
+      }
+    },
+    "chord_quality_power_description": {
+      "comment": "Explains the power chord kind (like C5), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just the root and the fifth, with no third, so it's neither major nor minor. A staple of rock and metal guitar."
+          }
+        }
+      }
+    },
+    "chord_quality_seven_sus4": {
+      "comment": "Name of the seventh suspended fourth chord kind (like C7sus4)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seventh suspended fourth"
+          }
+        }
+      }
+    },
+    "chord_quality_seven_sus4_description": {
+      "comment": "Explains the seventh suspended fourth chord kind (like C7sus4), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A seventh chord with the third swapped for a fourth. Usually leads into the seventh or major chord, in rock, funk and gospel."
+          }
+        }
+      }
+    },
+    "chord_quality_six": {
+      "comment": "Name of the sixth chord kind (like C6)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sixth"
+          }
+        }
+      }
+    },
+    "chord_quality_six_description": {
+      "comment": "Explains the sixth chord kind (like C6), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A major chord with a sixth added. Sweet and a little old-fashioned, heard in jazz, swing and 50s pop."
+          }
+        }
+      }
+    },
+    "chord_quality_sus2": {
+      "comment": "Name of the suspended second chord kind (like Csus2)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suspended second"
+          }
+        }
+      }
+    },
+    "chord_quality_sus2_description": {
+      "comment": "Explains the suspended second chord kind (like Csus2), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The third is swapped for a second. Open and airy, neither major nor minor, and popular in pop and worship music."
+          }
+        }
+      }
+    },
+    "chord_quality_sus4": {
+      "comment": "Name of the suspended fourth chord kind (like Csus4)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suspended fourth"
+          }
+        }
+      }
+    },
+    "chord_quality_sus4_description": {
+      "comment": "Explains the suspended fourth chord kind (like Csus4), shown when the user long-presses it in the simplify chords sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The third is swapped for a fourth. Sounds open and unfinished, and usually moves back to the major chord."
           }
         }
       }
@@ -5030,13 +5486,13 @@
       }
     },
     "simplify_keep_bass": {
-      "comment": "Checkbox: keep the bass notes of slash chords like D/F#",
+      "comment": "Checkbox: keep the bass notes of slash chords like D/F#. The bold part is the bass note",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep bass notes (D/F#)"
+            "value": "Keep bass notes (D**/F#**)"
           }
         }
       }
@@ -5072,7 +5528,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every chord is played as a major chord: Am7 and D7/G become A and D."
+            "value": "Major chords only, like A and D."
           }
         }
       }
@@ -5090,61 +5546,61 @@
       }
     },
     "simplify_level_1_description": {
-      "comment": "Explains the Majors and minors level of simplifying chords",
+      "comment": "Explains the Majors and minors level of simplifying chords. The bold text is what this level adds to the one before it",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chords become major or minor: Am7 becomes Am, and D7/G becomes D."
+            "value": "Major and **minor** chords, like A and **Am**."
           }
         }
       }
     },
     "simplify_level_2": {
-      "comment": "Simplify chords level that also keeps seventh and suspended chords",
+      "comment": "Simplify chords level that keeps major, minor, seventh and suspended chords",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sevenths and sus"
+            "value": "Sevenths and suspended"
           }
         }
       }
     },
     "simplify_level_2_description": {
-      "comment": "Explains the Sevenths and sus level of simplifying chords",
+      "comment": "Explains the Sevenths and suspended level of simplifying chords: the kinds of chord it keeps. The bold text is what this level adds to the one before it",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Also keeps 7, m7 and sus chords. Bigger chords are cut down (G9 becomes G7) and bass notes are dropped (D7/G becomes D7)."
+            "value": "Majors, minors, **7ths and suspended (sus) chords**."
           }
         }
       }
     },
     "simplify_level_3": {
-      "comment": "Simplify chords level that also keeps the bass notes of slash chords like D/F#",
+      "comment": "Simplify chords level that keeps every chord except rare chord types: major, minor, seventh, sus and slash chords are kept",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bass notes"
+            "value": "All but rare chords"
           }
         }
       }
     },
     "simplify_level_3_description": {
-      "comment": "Explains the Bass notes level of simplifying chords",
+      "comment": "Explains the All but rare chords level of simplifying chords: the kinds of chord it keeps. The bold text is what this level adds to the one before it",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Also keeps the bass notes of slash chords like D/F#."
+            "value": "Majors, minors, 7ths, sus chords and **slash chords like D/F#**."
           }
         }
       }
@@ -5162,13 +5618,25 @@
       }
     },
     "simplify_level_4_description": {
-      "comment": "Explains the top level of simplifying chords, where nothing is simplified",
+      "comment": "Explains the top level of simplifying chords, where nothing is simplified. The chord names (maj7, sus2, G9 and so on) are not translated. The bold text is what this level adds to the one before it",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chords are shown as written."
+            "value": "Chords as written, including **rare ones like maj7, sus2, dim, aug, 5, 6, m6, add9, 7sus4, m(maj7), dim7 and m7b5**, plus **extensions like G9**."
+          }
+        }
+      }
+    },
+    "simplify_level_custom": {
+      "comment": "Title of the simplify chords sheet when the user has changed which chords the slider level keeps. %1$@ is the level, like Majors and minors",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (custom)"
           }
         }
       }
@@ -5181,6 +5649,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Customizing needs Tabs Lite Pro. Until then, the slider's level is used."
+          }
+        }
+      }
+    },
+    "simplify_quality_info_action": {
+      "comment": "Accessibility action on a chord kind in the simplify chords sheet (long press): opens a short explanation of that kind of chord",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About this chord"
           }
         }
       }
@@ -5222,13 +5702,13 @@
       }
     },
     "simplify_short_3": {
-      "comment": "Very short label on the simplify button while chords are simplified but slash chords keep their bass notes",
+      "comment": "Very short label on the simplify button while chords are simplified to everything except rare chord types (major, minor, seventh, sus and slash chords are kept)",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "With bass notes"
+            "value": "All but rare"
           }
         }
       }

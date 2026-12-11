@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -42,6 +41,7 @@ import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.ui.common.ProBadge
+import com.gbros.tabslite.ui.common.styledStringResource
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.roundToInt
 
@@ -49,6 +49,8 @@ import kotlin.math.roundToInt
  * What the user can do in the simplify chords sheet
  */
 data class SimplifyChordsActions(
+    /** The sheet was opened from the Simplify button or the chord settings menu */
+    val onOpened: () -> Unit = {},
     val onLevelChange: (level: Int) -> Unit = {},
     val onCustomizeToggled: (customize: Boolean) -> Unit = {},
     val onQualityToggled: (quality: ChordQuality, keep: Boolean) -> Unit = { _, _ -> },
@@ -96,7 +98,7 @@ fun SimplifyChordsButton(state: SimplifyChordsUiState, onClick: () -> Unit, modi
  * A couple of words saying how chords are simplified, for while they are
  */
 fun SimplifyChordsUiState.shortLabelResId(): Int = when {
-    customize && isPlus -> R.string.simplify_custom
+    isCustom -> R.string.simplify_custom
     level == 0 -> R.string.simplify_short_0
     level == 1 -> R.string.simplify_short_1
     level == 2 -> R.string.simplify_short_2
@@ -132,7 +134,12 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
         Text(stringResource(R.string.simplify_title), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(16.dp))
 
-        Text(stringResource(levelName(sliderLevel)), style = MaterialTheme.typography.titleMedium)
+        // while the slider is dragged, the level it's on (moving it clears custom changes)
+        val levelTitle = stringResource(levelName(sliderLevel))
+        Text(
+            if (state.isCustom && sliderLevel == state.level) stringResource(R.string.simplify_level_custom, levelTitle) else levelTitle,
+            style = MaterialTheme.typography.titleMedium,
+        )
         Slider(
             value = sliderLevel.toFloat(),
             onValueChange = { sliderLevel = it.roundToInt() },
@@ -145,7 +152,7 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
             Text(stringResource(R.string.simplify_advanced), style = MaterialTheme.typography.labelMedium)
         }
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(levelDescription(sliderLevel)), style = MaterialTheme.typography.bodyMedium)
+        Text(styledStringResource(levelDescription(sliderLevel)), style = MaterialTheme.typography.bodyMedium)
 
         // customizing is a Pro feature, left out without Pro in this edition
         if (state.showCustomize) {
@@ -159,19 +166,21 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
         }
 
         if (state.customize && state.showCustomize) {
-            // without Pro, the checkboxes show what the slider's level keeps, which is what applies
-            val profile = if (state.isPlus) state.copy(level = sliderLevel).customProfile else ChordProfile.forLevel(sliderLevel)
+            // without Pro, the checkboxes show what the slider's level keeps, which is what applies; so
+            // do they while the slider is dragged, since moving it clears the changes
+            val profile = if (state.isPlus && sliderLevel == state.level) state.customProfile else ChordProfile.forLevel(sliderLevel)
             Text(stringResource(R.string.simplify_customize_description), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChordQuality.entries.forEach { quality ->
                     val kept = quality in profile.kept
-                    FilterChip(
-                        selected = kept,
+                    ChordQualityChip(
+                        quality = quality,
+                        notation = state.notation,
+                        kept = kept,
+                        enabled = state.isPlus,
                         // major chords are always kept, so that chip stays on
                         onClick = { if (quality != ChordQuality.MAJOR) actions.onQualityToggled(quality, !kept) },
-                        label = { Text(state.notation.display("C" + quality.suffix)) },
-                        enabled = state.isPlus,
                     )
                 }
             }
@@ -192,7 +201,7 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
 private fun CheckboxRow(@StringRes label: Int, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
-        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+        Text(styledStringResource(label), style = MaterialTheme.typography.bodyLarge)
     }
 }
 

@@ -10,8 +10,9 @@
 //   ios/scripts/ios-strings.json                   strings only the iOS app has (keys start with ios_)
 //
 // Android format specifiers are converted to Apple ones (%s -> %@, %d -> %lld, positional ones keep their
-// position), escaped quotes are unescaped, and <annotation> tags are dropped (their text is kept). <plurals>
-// become plural variations, which `String.localizedStringWithFormat` picks from (`L.plural` in the app).
+// position), escaped quotes are unescaped, <b> becomes ** (shown bold with L.styled), and <annotation> tags are
+// dropped (their text is kept). <plurals> become plural variations, which `String.localizedStringWithFormat`
+// picks from (`L.plural` in the app).
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +27,7 @@ function decode(raw) {
     .replace(/<\/annotation>/g, '')
     .replace(/<xliff:g[^>]*>/g, '')
     .replace(/<\/xliff:g>/g, '')
+    .replace(/<\/?b>/g, '**')
     .replace(/<[^>]+>/g, '');
   if (s.startsWith('"') && s.endsWith('"') && s.length >= 2) s = s.slice(1, -1);
   s = s
