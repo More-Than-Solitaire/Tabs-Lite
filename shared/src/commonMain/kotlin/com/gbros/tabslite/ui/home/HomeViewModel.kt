@@ -89,6 +89,12 @@ data class HomeUiState(
     val autoscrollMode: AutoscrollMode = Settings().autoscrollMode,
 
     /**
+     * Whether Import tab first says which files it reads, before opening the file picker; false once
+     * the user asked not to be told again
+     */
+    val showImportTabFormats: Boolean = !Settings().importTabFormatsDismissed,
+
+    /**
      * Whether the signed in account has Tabs Lite Pro, which page turner / foot pedal support needs
      */
     val isPlus: Boolean = false,
@@ -220,6 +226,7 @@ class HomeViewModel(
             appTheme = settings.appTheme,
             fontStyle = settings.fontStyle,
             autoscrollMode = settings.autoscrollMode,
+            showImportTabFormats = !settings.importTabFormatsDismissed,
             selection = selection,
         )
     }
@@ -286,6 +293,13 @@ class HomeViewModel(
     fun setAutoscrollMode(mode: AutoscrollMode) {
         viewModelScope.launch { settings.setAutoscrollMode(mode) }
         UsageMetrics.tabAutoscrollModeChanged(mode)
+    }
+
+    /**
+     * Import tab opens the file picker straight away from now on, without saying which files it reads
+     */
+    fun dismissImportTabFormats() {
+        viewModelScope.launch { settings.setImportTabFormatsDismissed(true) }
     }
 
     fun sortFavorites(sortBy: SortBy) {

@@ -100,6 +100,12 @@ data class Settings(
      * never shown again
      */
     val nowPlayingBannerDismissed: Boolean = false,
+
+    /**
+     * Whether the user asked not to see which files Import tab reads again, so the menu's Import
+     * tab opens the file picker straight away
+     */
+    val importTabFormatsDismissed: Boolean = false,
 ) {
     /**
      * The chords to show with these settings, or null for every chord as written
@@ -168,6 +174,8 @@ data class Settings(
                 suggestNowPlaying = values[Preference.SEARCH_SUGGEST_NOW_PLAYING]?.toBooleanStrictOrNull() ?: defaults.suggestNowPlaying,
                 nowPlayingBannerDismissed = values[Preference.NOW_PLAYING_BANNER_DISMISSED]?.toBooleanStrictOrNull()
                     ?: defaults.nowPlayingBannerDismissed,
+                importTabFormatsDismissed = values[Preference.IMPORT_TAB_FORMATS_DISMISSED]?.toBooleanStrictOrNull()
+                    ?: defaults.importTabFormatsDismissed,
             )
         }
 
@@ -281,6 +289,7 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     )
     suspend fun setSuggestNowPlaying(enabled: Boolean) = save(Preference.SEARCH_SUGGEST_NOW_PLAYING, enabled.toString())
     suspend fun setNowPlayingBannerDismissed(dismissed: Boolean) = save(Preference.NOW_PLAYING_BANNER_DISMISSED, dismissed.toString())
+    suspend fun setImportTabFormatsDismissed(dismissed: Boolean) = save(Preference.IMPORT_TAB_FORMATS_DISMISSED, dismissed.toString())
 
     /**
      * Show [tuning]'s instrument's chords in [tuning] from now on
