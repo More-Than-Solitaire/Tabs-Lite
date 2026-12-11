@@ -148,7 +148,7 @@ public enum LinkState: Hashable, Sendable { case idle, linking, linked, failed, 
 // MARK: - Creating tabs
 
 /// `com.gbros.tabslite.ui.create.CreateTabMode`
-public enum CreateTabMode: String, Hashable, Sendable { case newTab, newVersion, suggestFix }
+public enum CreateTabMode: String, Hashable, Sendable { case newTab, newVersion, suggestFix, editOwn }
 
 /// `com.gbros.tabslite.ui.create.SubmitProblem`
 public enum SubmitProblem: String, CaseIterable, Hashable, Sendable {
