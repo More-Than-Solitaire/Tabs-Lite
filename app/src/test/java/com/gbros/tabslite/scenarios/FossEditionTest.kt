@@ -37,6 +37,7 @@ class FossEditionTest {
         assertFalse(home.showImportTab)
         assertEquals("https://tabslite.com/create", home.createTabOnWebUrl)
         assertTrue(home.sendsFeedbackByEmail)
+        assertFalse(home.showLeaveReview)
     }
 
     @Test
@@ -157,6 +158,7 @@ class FullEditionTest {
         assertTrue(home.showImportTab)
         assertNull(home.createTabOnWebUrl)
         assertFalse(home.sendsFeedbackByEmail)
+        assertTrue(home.showLeaveReview)
     }
 
     @Test

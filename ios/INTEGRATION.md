@@ -340,7 +340,7 @@ Swift can't implement Kotlin `suspend` functions or return `Flow`s, which is why
 Kotlin classes over them (`BridgedTabsBackend`, ...) turn them into the suspend and Flow interfaces.
 
 **Firebase configuration.** The iOS app is registered in the `tabslite` project, and its
-`GoogleService-Info.plist` is committed in `ios/TabsLite` (public client config, like `app/google-services.json`).
+`GoogleService-Info.plist` is committed in `ios/TabsLite` (public client config, like `app/src/full/res/values/firebase.xml`).
 CI builds with `TABSLITE_FIREBASE_USE_PLIST=NO`, which makes `FirebaseSetup` use the `TABSLITE_FIREBASE_*` build
 settings instead: the `demo-tabslite` project on the local Firestore and Auth emulators, which `ios.yml` starts and
 seeds (`ios/scripts/seed-emulator.mjs`), so CI never touches production.

@@ -17,14 +17,16 @@ const val SUPPORT_EMAIL = "support@tabslite.com"
  * @param accountReference a short reference to the signed in account (never its full ID or email),
  * or null to leave it out
  * @param about what the email is about (e.g. "Tab: 123"), added to the details, or null
+ * @param message what the user already wrote, put above the details, or null to leave it empty
  */
-fun supportEmailUri(context: Context, subject: String, accountReference: String? = null, about: String? = null): String {
+fun supportEmailUri(context: Context, subject: String, accountReference: String? = null, about: String? = null, message: String? = null): String {
     val appVersion = try {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
     } catch (_: Exception) {
         null
     }
     val details = buildString {
+        if (message != null) append(message)
         append("\n\n---\n")
         if (about != null) append("$about\n")
         append("App version: ${appVersion ?: "unknown"}\n")

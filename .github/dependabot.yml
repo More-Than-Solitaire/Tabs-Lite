@@ -20,5 +20,10 @@ updates:
       - dependency-name: "org.jetbrains.kotlin*"
         versions: [">= 2.5.0"]
     groups:
+      # The Sentry SDK (sentrySdk, added by hand since the plugin's auto-installation is off) and
+      # the Sentry Gradle plugin (sentry) in one PR, so they stay versions that work together. A
+      # dependency goes in the first group it matches, so this one comes before gradle.
+      sentry:
+        patterns: ['io.sentry*']
       gradle:
         patterns: ['*']
