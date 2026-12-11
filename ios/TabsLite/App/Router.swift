@@ -71,10 +71,66 @@ final class Router {
         }
     }
 
-    func path(_ tab: AppTab) -> Binding<[Route]> {
-        // NavigationLinks append here rather than through `push`, so they're kept to this edition's screens too
-        Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0.filter(Router.isInEdition) })
+    /// The tabs that show the tab picked beside their list on a wide (regular width) window, as
+    /// `TabListDetail` does on Android
+    static let splitTabs: Set<AppTab> = [.favorites, .popular, .playlists]
+
+    /// Whether the window is wide enough to show a tab beside the list (set by `RootView` from the horizontal
+    /// size class). Tabs opened from the lists of `splitTabs` then go to `details` instead of their stack.
+    private(set) var isSplit = false
+
+    /// The tab shown beside each of `splitTabs`' lists on a wide window
+    var details: [AppTab: Route] = [:]
+
+    /// Whether the user hid the list beside the tab, to play
+    var listHidden = false
+
+    func setSplit(_ split: Bool) {
+        guard split != isSplit else { return }
+        isSplit = split
+        for tab in Router.splitTabs {
+            if split {
+                // the tab open on top of a list moves beside it
+                if let last = paths[tab]?.last, Router.isTabRoute(last) {
+                    paths[tab]?.removeLast()
+                    details[tab] = last
+                }
+            } else if let detail = details.removeValue(forKey: tab) {
+                // and back on top of it when the window gets narrow
+                paths[tab, default: []].append(detail)
+            }
+        }
+        listHidden = false
     }
+
+    /// Whether `route` shows a tab (the routes `TabListDetail` shows beside a list)
+    static func isTabRoute(_ route: Route) -> Bool {
+        switch route {
+        case .tab, .playlistEntry: return true
+        default: return false
+        }
+    }
+
+    /// Whether `route` opens beside the list of the selected tab rather than on top of it
+    private func opensBeside(_ route: Route, in tab: AppTab) -> Bool {
+        isSplit && Router.splitTabs.contains(tab) && Router.isTabRoute(route)
+    }
+
+    func path(_ tab: AppTab) -> Binding<[Route]> {
+        // NavigationLinks append here rather than through `push`, so they're kept to this edition's screens too,
+        // and a tab they open on a wide window goes beside the list
+        Binding(get: { self.paths[tab] ?? [] }, set: { newValue in
+            var routes = newValue.filter(Router.isInEdition)
+            if let last = routes.last, self.opensBeside(last, in: tab) {
+                routes.removeLast()
+                self.details[tab] = last
+            }
+            self.paths[tab] = routes
+        })
+    }
+
+    /// The tab beside the list of `tab`, on a wide window
+    func detail(_ tab: AppTab) -> Route? { details[tab] }
 
     private var current: [Route] {
         get { paths[selectedTab] ?? [] }
@@ -84,6 +140,10 @@ final class Router {
     func push(_ route: Route) {
         // a screen this edition doesn't have isn't opened, even if a button for it slipped through
         guard Router.isInEdition(route) else { return }
+        if opensBeside(route, in: selectedTab) {
+            details[selectedTab] = route
+            return
+        }
         current.append(route)
     }
 
@@ -117,13 +177,14 @@ final class Router {
 
     /// `swapToTab`: open another version of the tab in place of this one, so Back skips it
     func swapToTab(tabId: String) {
-        if case .tab = current.last { current.removeLast() }
+        // beside a list, `push` replaces the tab there
+        if !opensBeside(.tab(tabId: tabId), in: selectedTab), case .tab = current.last { current.removeLast() }
         push(.tab(tabId: tabId))
     }
 
     /// `navigateToPlaylistEntry`: the next or previous song in a playlist replaces the current one
     func openPlaylistEntry(entryId: Int) {
-        if case .playlistEntry = current.last { current.removeLast() }
+        if !opensBeside(.playlistEntry(entryId: entryId), in: selectedTab), case .playlistEntry = current.last { current.removeLast() }
         push(.playlistEntry(entryId: entryId))
     }
 
