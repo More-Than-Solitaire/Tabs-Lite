@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Auto Backup copies on Android 11 and below; see data_extraction_rules.xml (keep the two in
+     step). Only the app's own database. -->
+<full-backup-content>
+    <include domain="database" path="local-tabs-db" />
+    <include domain="database" path="local-tabs-db-wal" />
+</full-backup-content>

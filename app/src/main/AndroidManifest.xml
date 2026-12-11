@@ -20,7 +20,10 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:allowBackup="true"
-        android:fullBackupOnly="true">
+        android:fullBackupOnly="true"
+        android:backupAgent=".TabsLiteBackupAgent"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules">
         <!-- singleTask: a link opened from another app (a browser, email) goes to onNewIntent of
              the running activity, which opens it over what's open, instead of a new activity
              restarting the app's task -->

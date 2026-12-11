@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Auto Backup and device-to-device transfer copy on Android 12 and up (backup_rules.xml is
+     the same for Android 11 and below; keep the two in step). Only the app's own database, which
+     holds the playlists, favorites, settings and downloaded tabs: everything else is a cache or
+     belongs to this install (Firestore's cache, Firebase Auth's session, Sentry's and Firebase's
+     install IDs, the microphone permission state), and leaving it out keeps the backup under Auto
+     Backup's 25 MB limit. The database is backed up while the app isn't running, so its write-ahead
+     log is consistent with it; the -shm index is rebuilt from the log when the database opens.
+     TabsLiteBackupAgent forgets this install's own rows (the device ID, a pending sign-in email)
+     after a restore. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="local-tabs-db" />
+        <include domain="database" path="local-tabs-db-wal" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="local-tabs-db" />
+        <include domain="database" path="local-tabs-db-wal" />
+    </device-transfer>
+</data-extraction-rules>
