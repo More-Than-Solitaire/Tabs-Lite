@@ -26,6 +26,28 @@ struct SongRow: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+        .openInNewWindow(tabId: tab.tabId)
+    }
+}
+
+extension View {
+    /// On an iPad, an "Open in New Window" item in the long-press menu, which opens the tab in a window of its own
+    func openInNewWindow(tabId: String) -> some View { modifier(OpenInNewWindow(tabId: tabId)) }
+}
+
+private struct OpenInNewWindow: ViewModifier {
+    let tabId: String
+    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
+    @Environment(\.openWindow) private var openWindow
+
+    func body(content: Content) -> some View {
+        if supportsMultipleWindows, let link = URL(string: "tabslite://tab/\(tabId)") {
+            content.contextMenu {
+                Button(L.s("ios_open_in_new_window"), systemImage: "macwindow.badge.plus") { openWindow(value: link) }
+            }
+        } else {
+            content
+        }
     }
 }
 
@@ -386,6 +408,38 @@ func presentShareSheet(for link: String) {
     controller.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 0, height: 0)
     controller.popoverPresentationController?.permittedArrowDirections = []
     presenter.present(controller, animated: true)
+}
+
+/// The window the user last used, which is the one an action they started (signing in, sharing) acts for when
+/// the iPad has several windows open
+enum KeyWindow {
+    private static weak var last: UIWindow?
+    private static var observer: NSObjectProtocol?
+
+    /// Starts following which window becomes key; called once, when the app starts
+    static func startTracking() {
+        guard observer == nil else { return }
+        observer = NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
+            KeyWindow.last = note.object as? UIWindow
+        }
+    }
+
+    /// The last window that became key while its scene is still in front, or else the key window of a scene in front
+    static var current: UIWindow? {
+        if let last, last.windowScene?.activationState == .foregroundActive { return last }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.first { $0.activationState == .foregroundActive && $0.keyWindow != nil }?.keyWindow
+            ?? scenes.flatMap(\.windows).first { $0.isKeyWindow }
+    }
+}
+
+extension UIApplication {
+    /// The view controller to present sheets over: the frontmost one in the window the user is using
+    var topViewController: UIViewController? {
+        var top = KeyWindow.current?.rootViewController
+        while let presented = top?.presentedViewController { top = presented }
+        return top
+    }
 }
 
 #Preview("Share link field") {

@@ -325,6 +325,30 @@
         }
       }
     },
+    "action_add_named_new_song": {
+      "comment": "Row in the song picker that opens the fields for adding a song that isn't on Tabs Lite yet, named after what the user searched for. %1$@ is the search.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add “%1$@” as a new song"
+          }
+        }
+      }
+    },
+    "action_add_new_song": {
+      "comment": "Row in the song picker that opens the fields for adding a song that isn't on Tabs Lite yet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a new song"
+          }
+        }
+      }
+    },
     "action_add_new_version": {
       "comment": "Option in the Edit this tab dialog for writing a different version of the song, starting from the tab the user is viewing",
       "extractionState": "manual",
@@ -488,6 +512,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete tablature"
+          }
+        }
+      }
+    },
+    "action_dont_show_again": {
+      "comment": "Button in a popup that closes it and carries on, and stops the popup from being shown again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't show again"
           }
         }
       }
@@ -743,6 +779,18 @@
         }
       }
     },
+    "action_pick_song": {
+      "comment": "Chip above the tab editor that opens the song picker, while no song has been picked for the new tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick song"
+          }
+        }
+      }
+    },
     "action_previous_column": {
       "comment": "Description of the key on the tablature fret pad that moves the cursor one column left",
       "extractionState": "manual",
@@ -931,6 +979,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suggest a fix"
+          }
+        }
+      }
+    },
+    "action_use_new_song": {
+      "comment": "Button in the song picker that picks the new song the user described",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this song"
+          }
+        }
+      }
+    },
+    "action_write_tab_for": {
+      "comment": "Button under search results that starts a new tab for the song that was searched for. %1$@ is the search.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write a tab for “%1$@”"
           }
         }
       }
@@ -2702,6 +2774,17 @@
         }
       }
     },
+    "generic_action_ok": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
     "generic_action_pause": {
       "extractionState": "manual",
       "localizations": {
@@ -2840,6 +2923,18 @@
         }
       }
     },
+    "hint_song_picker": {
+      "comment": "Explanation at the top of the song picker sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search for the song this is a tab of, or add it if it isn't on Tabs Lite yet."
+          }
+        }
+      }
+    },
     "hint_visual_editor_line": {
       "comment": "Placeholder shown in an empty line of the visual tab editor",
       "extractionState": "manual",
@@ -2848,6 +2943,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Type lyrics or text"
+          }
+        }
+      }
+    },
+    "import_tab_format_chordpro": {
+      "comment": "Item in the list of file formats Import tab reads. ChordPro is a name; don't translate it. The file name endings in brackets stay as they are.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChordPro (.cho, .chordpro, .crd, .pro)"
+          }
+        }
+      }
+    },
+    "import_tab_format_plain_text": {
+      "comment": "Item in the list of file formats Import tab reads: an ordinary text file where each line of chords is written above its line of lyrics",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plain text, with chords written above the lyrics"
+          }
+        }
+      }
+    },
+    "import_tab_format_ultimate_guitar": {
+      "comment": "Item in the list of file formats Import tab reads: Ultimate Guitar's text format, which marks chords with [ch] tags. Ultimate Guitar is a name, and [ch] and [tab] are code; don't translate them.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultimate Guitar text, with [ch] and [tab] tags"
           }
         }
       }
@@ -2956,6 +3087,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search for the song your tab is for"
+          }
+        }
+      }
+    },
+    "ios_open_in_new_window": {
+      "comment": "Long-press menu item on a song in a list, on an iPad: opens the tab in a window of its own",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in New Window"
           }
         }
       }
@@ -3320,6 +3463,18 @@
         }
       }
     },
+    "label_picked_song": {
+      "comment": "Accessibility description of the check mark next to the song already picked in the song picker",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picked"
+          }
+        }
+      }
+    },
     "label_private_tab": {
       "comment": "Badge on a tab that only the user (and anyone they share it with) can see",
       "extractionState": "manual",
@@ -3328,6 +3483,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Private"
+          }
+        }
+      }
+    },
+    "label_search_songs": {
+      "comment": "Label of the search field in the song picker sheet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search songs"
           }
         }
       }
@@ -3363,6 +3530,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Song Genre"
+          }
+        }
+      }
+    },
+    "label_song_genre_not_set": {
+      "comment": "The genre field when adding a new song, while no genre is chosen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set"
+          }
+        }
+      }
+    },
+    "label_song_genre_optional": {
+      "comment": "Label of the optional genre field when adding a new song",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genre (optional)"
           }
         }
       }
@@ -3487,6 +3678,30 @@
         }
       }
     },
+    "message_artist_checking": {
+      "comment": "Under the artist field when adding a new song, while checking whether the artist is on Tabs Lite",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking up the artist…"
+          }
+        }
+      }
+    },
+    "message_artist_existing": {
+      "comment": "Under the artist field when adding a new song, when the artist is already on Tabs Lite",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artist found on Tabs Lite"
+          }
+        }
+      }
+    },
     "message_artist_name_not_found": {
       "comment": "Warning message displayed when creating a new song and the user enters an artist name that doesn't exist yet",
       "extractionState": "manual",
@@ -3495,6 +3710,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Are you sure about that? We couldn't find a matching artist. This field is case sensitive!"
+          }
+        }
+      }
+    },
+    "message_artist_new": {
+      "comment": "Under the artist field when adding a new song, when the artist isn't on Tabs Lite yet. Nothing is added until the tab is submitted.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New artist: added along with your tab"
           }
         }
       }
@@ -3703,6 +3930,30 @@
         }
       }
     },
+    "message_import_tab_formats": {
+      "comment": "First line of the popup shown before the file picker opens for Import tab, above the list of file formats",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a text file with a tab in one of these formats:"
+          }
+        }
+      }
+    },
+    "message_import_tab_formats_not_supported": {
+      "comment": "Last line of the popup listing the file formats Import tab reads, saying which common files it can't read. Guitar Pro is a name; don't translate it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDFs, images and Guitar Pro files can't be imported. You can check the tab in the editor before submitting it."
+          }
+        }
+      }
+    },
     "message_invite_expired": {
       "comment": "Shown when the user opens an invite link to a private tab or playlist more than 7 days after it was made",
       "extractionState": "manual",
@@ -3771,6 +4022,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't open what was shared with you. Try again."
+          }
+        }
+      }
+    },
+    "message_new_song_added_with_tab": {
+      "comment": "On the review sheet before submitting a tab for a song that isn't on Tabs Lite yet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New song: it's added along with your tab, and shows in search once it's reviewed."
           }
         }
       }
@@ -4161,6 +4424,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Song created!"
+          }
+        }
+      }
+    },
+    "message_song_not_found": {
+      "comment": "Under search results, before the button for writing a tab for the song that was searched for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't find the song?"
+          }
+        }
+      }
+    },
+    "message_song_picker_no_results": {
+      "comment": "Shown in the song picker when the search found no songs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No songs found. Add it as a new song."
           }
         }
       }
@@ -6443,6 +6730,30 @@
         }
       }
     },
+    "title_import_tab_formats": {
+      "comment": "Title of the popup shown when the user taps Import tab in the main menu, before the file picker opens, listing the kinds of files that can be imported",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files you can import"
+          }
+        }
+      }
+    },
+    "title_new_song": {
+      "comment": "Heading of the fields for adding a new song in the song picker",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New song"
+          }
+        }
+      }
+    },
     "title_new_version": {
       "comment": "The title of the create-tab page when it was opened with Add a new version from another tab of the song",
       "extractionState": "manual",
@@ -6499,6 +6810,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ready to submit?"
+          }
+        }
+      }
+    },
+    "title_song_picker": {
+      "comment": "Title of the bottom sheet for picking the song a new tab is for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Song"
           }
         }
       }

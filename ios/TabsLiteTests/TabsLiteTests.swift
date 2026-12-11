@@ -234,6 +234,19 @@ final class RouterTests: XCTestCase {
         router.swapToTab(tabId: "b")
         XCTAssertEqual(router.paths[.favorites], [.tab(tabId: "b")])
     }
+
+    /// Each iPad window has its own router, so navigating in one doesn't move the others
+    @MainActor
+    func testWindowsNavigateIndependently() {
+        let first = Router.forNewWindow(opening: nil)
+        let second = Router.forNewWindow(opening: URL(string: "tabslite://tab/abc")!)
+        XCTAssertEqual(second.paths[.favorites], [.tab(tabId: "abc")])
+        first.showTab(.playlists)
+        first.push(.playlist(playlistId: 1))
+        XCTAssertEqual(second.selectedTab, .favorites)
+        XCTAssertEqual(second.paths[.favorites], [.tab(tabId: "abc")])
+        XCTAssertNil(second.paths[.playlists])
+    }
 }
 
 /// The fakes gate the same Tabs Lite Pro features as the Kotlin ViewModels: a free account gets the free value of

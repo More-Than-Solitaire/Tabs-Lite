@@ -130,16 +130,3 @@ final class GoogleSignInService: NSObject, Shared.GoogleSignInBridge {
     @discardableResult
     func handle(_ url: URL) -> Bool { GIDSignIn.sharedInstance.handle(url) }
 }
-
-extension UIApplication {
-    /// The view controller to present sheets over: the frontmost one in the key window
-    var topViewController: UIViewController? {
-        let window = connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first { $0.isKeyWindow }
-        var top = window?.rootViewController
-        while let presented = top?.presentedViewController { top = presented }
-        return top
-    }
-}
