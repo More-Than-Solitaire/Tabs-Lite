@@ -10,6 +10,8 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
     private var selectedEntryIds: Set<Int> = []
     private var targetPlaylistId: Int?
     private var userMessage: UserMessage?
+    private var inviteLink: String?
+    private var peopleLoaded = false
 
     public init(store: FakeStore = .shared, playlistId: Int) {
         self.store = store
@@ -29,6 +31,10 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
         }
         state.isUpdatingShare = isUpdatingShare
         state.shareError = shareError
+        let members = playlist.flatMap { store.playlistMembers[$0.syncId] } ?? []
+        state.memberCount = members.count
+        state.inviteLink = inviteLink
+        state.people = peopleLoaded ? members : nil
         let targets = store.playlists.filter { $0.playlistId != playlistId }
         state.selection = SongSelectionUiState(selectedEntryIds: selectedEntryIds, playlists: targets, targetPlaylist: targets.first { $0.playlistId == targetPlaylistId } ?? targets.first)
         state.userMessage = userMessage
@@ -39,8 +45,30 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
         // sharing needs Pro (`PlaylistSharing.share` refuses without it); the screen opens the Pro screen instead
         guard store.isPlus else { return }
         guard let syncId = store.playlist(playlistId)?.syncId else { return }
+        // a playlist is shared one way at a time
+        if !(store.playlistMembers[syncId] ?? []).isEmpty {
+            userMessage = UserMessage(.messagePlaylistSharedWithPeople, isError: true)
+            return
+        }
         store.sharedSyncIds.insert(syncId)
         onShared(SharedPlaylist.link(shareId: syncId))
+    }
+    public func invite(onInvited: @escaping (_ link: String) -> Void) {
+        guard let syncId = store.playlist(playlistId)?.syncId else { return }
+        if !store.isPlus {
+            userMessage = UserMessage(.messageInviteProNeeded, isError: true)
+        } else if store.sharedSyncIds.contains(syncId) {
+            userMessage = UserMessage(.messagePlaylistSharedWithLink, isError: true)
+        } else {
+            let link = SharingRules.inviteLink(target: .playlist, id: syncId, secret: SampleData.inviteSecret)
+            inviteLink = link
+            onInvited(link)
+        }
+    }
+    public func loadPeople() { peopleLoaded = true }
+    public func removeMember(uid: String) {
+        guard let syncId = store.playlist(playlistId)?.syncId else { return }
+        store.playlistMembers[syncId]?.removeAll { $0.uid == uid }
     }
     public func stopSharing() {
         guard let syncId = store.playlist(playlistId)?.syncId else { return }
@@ -83,15 +111,24 @@ public final class FakeSharedPlaylistViewModel: SharedPlaylistViewModeling {
     public init(store: FakeStore = .shared, shareId: String) {
         self.store = store
         self.shareId = shareId
-        state = SharedPlaylistUiState(status: shareId == "missing" ? .notFound : .loaded(playlist: SampleData.sharedPlaylist), accountsAvailable: store.accountsAvailable)
+        state = SharedPlaylistUiState(accountsAvailable: store.accountsAvailable)
+        retry()
     }
 
+    /// `missing` isn't shared; `SampleData.memberPlaylists` are shared with people, and open once joined; any
+    /// other ID is shared with a link
     public func retry() {
-        state.status = shareId == "missing" ? .notFound : .loaded(playlist: SampleData.sharedPlaylist)
+        if let snapshot = SampleData.memberPlaylists[shareId] {
+            state.status = store.joinedPlaylists.contains(shareId)
+                ? .loaded(playlist: snapshot, lockedTabIds: store.lockedTabIds(snapshot))
+                : .notFound
+        } else {
+            state.status = shareId == "missing" ? .notFound : .loaded(playlist: SampleData.sharedPlaylist)
+        }
     }
 
     public func saveCopy(onSaved: @escaping (_ playlistId: Int) -> Void) {
-        guard case .loaded(let snapshot) = state.status else { return }
+        guard case .loaded(let snapshot, _, _) = state.status else { return }
         state.isSaving = true
         let playlist = store.createPlaylist(title: snapshot.title, description: snapshot.description)
         for entry in snapshot.entries where store.tabs[entry.tabId] != nil {

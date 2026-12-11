@@ -19,9 +19,13 @@ public final class FakeTabViewModel: TabViewModeling {
     private var zoomStart: Double?
     private var currentChordIndex: Int?
 
+    /// Whether the tab was opened from an invite link, so a private tab the account can't read says to join it
+    private var openedWithInvite = false
+
     /// Open a tab by ID
-    public convenience init(store: FakeStore = .shared, tabId: String, pdf: TabPdfRenderer? = nil) {
+    public convenience init(store: FakeStore = .shared, tabId: String, openedWithInvite: Bool = false, pdf: TabPdfRenderer? = nil) {
         self.init(store: store, tabId: TabLink.normalizeTabId(tabId), entryId: nil, transpose: 0, pdf: pdf)
+        self.openedWithInvite = openedWithInvite
     }
 
     /// Open a playlist entry
@@ -48,6 +52,11 @@ public final class FakeTabViewModel: TabViewModeling {
         let settings = store.settings
         guard let tab else {
             state.loadingState = .error(message: entryId == nil ? .messageTabNotFound : .messageTabPlaylistEntryNotFound)
+            return state
+        }
+        guard store.canRead(tab) else {
+            // a private tab the account hasn't joined
+            state.loadingState = .error(message: openedWithInvite ? .messageTabJoinToOpen : .messageTabNotFound)
             return state
         }
         state.loadingState = .success

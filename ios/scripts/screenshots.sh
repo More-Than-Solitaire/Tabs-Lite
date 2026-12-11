@@ -82,6 +82,12 @@ for APPEARANCE in light dark; do
   shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
   shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
   shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
+  # sharing private tabs and playlists with people (the fakes' invite secret is SampleData.inviteSecret)
+  INVITE=fakeInviteSecret0123456789abcdefghijklmnopq
+  shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
+  shoot 21-join-playlist -fakes -tab playlists -route "tabslite://playlist/choir-practice?invite=$INVITE"
+  shoot 22-private-tab -fakes -route tabslite://tab/sample-wayfaring-stranger
+  shoot 23-playlist-shared-with-you -fakes -tab playlists -route tabslite://playlist/band-setlist
   # the Tabs Lite Pro gates with a Pro account (the shots above have a free one)
   shoot 12-tuning-picker-pro -fakes -pro -tab tuner -route tabslite://tunings/guitar
   shoot 14-advanced-settings-pro -fakes -pro -tab settings -route tabslite://settings/advanced
@@ -89,4 +95,7 @@ for APPEARANCE in light dark; do
   shoot 18-simplify-pro -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet simplify
   shoot 19-tuner-settings-pro -fakes -pro -tab tuner -openSheet tunerSettings
   shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
+  shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
+  shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
+  shoot 26-private-tab-share-free -fakes -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
 done
