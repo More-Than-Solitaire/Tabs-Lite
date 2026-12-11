@@ -33,7 +33,7 @@ uiText = "1.13.1"
 # Bump these two together (Dependabot's sentry group does): the plugin no longer adds the SDK by
 # itself, so sentrySdk is the version it used to pick
 sentry = "6.28.0"
-sentrySdk = "8.66.0"
+sentrySdk = "8.67.0"
 skie = "0.10.16"
 sqlite = "2.6.2"
 
