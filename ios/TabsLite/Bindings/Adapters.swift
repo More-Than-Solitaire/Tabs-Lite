@@ -19,6 +19,14 @@ final class StateCollector {
         }
     }
 
+    init<T>(_ flow: SkieSwiftOptionalStateFlow<T>, _ onValue: @escaping @MainActor (T?) -> Void) {
+        task = Task { @MainActor in
+            for await value in flow {
+                onValue(value)
+            }
+        }
+    }
+
     deinit { task?.cancel() }
 }
 
@@ -173,6 +181,8 @@ final class TabAdapter: TabViewModeling {
     func onScreenHidden() { kotlin.onScreenHidden() }
     func onAutoscrollModeChange(mode: SharedStubs.AutoscrollMode) { kotlin.onAutoscrollModeChange(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
     func onMicrophonePermissionResult(granted: Bool) { kotlin.onMicrophonePermissionResult(granted: granted) }
+    func startListening() { kotlin.startListening() }
+    func stopListening() { kotlin.stopListening() }
     func onFollowPositionSet(eventIndex: Int) { kotlin.onFollowPositionSet(eventIndex: Int32(eventIndex)) }
     func onFavoriteButtonClick() { kotlin.onFavoriteButtonClick() }
     func onRate(stars: Int) { kotlin.onRate(stars: Int32(stars)) }

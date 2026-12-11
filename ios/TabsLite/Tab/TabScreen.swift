@@ -47,6 +47,7 @@ struct TabScreen: View {
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             autoscroll.stop()
+            viewModel.stopListening()
             viewModel.onScreenHidden()
         }
         .onChange(of: state.autoscroll.paused, initial: true) { _, paused in updateAutoscroll(paused: paused) }
@@ -54,7 +55,11 @@ struct TabScreen: View {
             autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(sliderPosition: position)
         }
         .onChange(of: state.wantsMicrophone) { _, wants in
-            if wants { requestMicrophone() }
+            if wants { requestMicrophone() } else { viewModel.stopListening() }
+        }
+        // listening restarts when the chords change (e.g. transposing), as ChordFollowMicrophone.kt does
+        .onChange(of: state.chordSequence) { _, _ in
+            if state.wantsMicrophone, AVAudioApplication.shared.recordPermission == .granted { viewModel.startListening() }
         }
         .sheet(isPresented: Binding(get: { state.chordDetails != nil }, set: { if !$0 { viewModel.onChordDetailsDismiss() } })) {
             if let details = state.chordDetails {
@@ -231,7 +236,10 @@ struct TabScreen: View {
 
     private func requestMicrophone() {
         AVAudioApplication.requestRecordPermission { granted in
-            DispatchQueue.main.async { viewModel.onMicrophonePermissionResult(granted: granted) }
+            DispatchQueue.main.async {
+                viewModel.onMicrophonePermissionResult(granted: granted)
+                if granted { viewModel.startListening() }
+            }
         }
     }
 

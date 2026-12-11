@@ -87,7 +87,7 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            TABSLITE_FIREBASE_USE_PLIST=NO \
+            TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
             > build.log 2>&1 || { grep -E "error:|^e: " build.log | sort -u; tail -n 40 build.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build.log | sort -u || true
 

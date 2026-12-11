@@ -8,14 +8,12 @@ ViewModel, and the screens don't change.
 **Status.** The app runs on `:shared`: `SharedApp` (ios/TabsLite/Bindings/SharedViewModelFactory.swift) calls
 `createIosAppContainer` at launch, and `SharedViewModelFactory` wraps the Kotlin ViewModels (built by
 `IosViewModels` in `shared/src/iosMain`, which fills in the Kotlin default arguments) in the adapters in
-`ios/TabsLite/Bindings`. The fakes in `SharedStubs` stay for SwiftUI previews, unit tests and the UI tests
-(`-fakes` on the command line, see `ViewModelSource`); screens not bound yet get their fake from
-`SharedViewModelFactory`, one line each.
+`ios/TabsLite/Bindings`. Every screen is bound. The fakes in `SharedStubs` stay for SwiftUI previews, unit tests
+and the UI tests (`-fakes` on the command line, see `ViewModelSource`).
 
 | Screens | ViewModels |
 | --- | --- |
-| Home (Favorites, Popular, Playlists, settings), Search, Song versions, Tab, Playlist, Shared playlist, Account | Kotlin |
-| Create song/tab, Tuner, Tuning picker, Advanced settings | fakes, until they're bound |
+| All of them | Kotlin |
 
 | Platform interface | iOS implementation |
 | --- | --- |
@@ -26,7 +24,11 @@ ViewModel, and the screens don't change.
 | `AccountFunctions` | `BridgedAccountFunctions` over `FunctionsBridge` (`deleteAccount`) |
 | `ProPurchases` | `BridgedProPurchases` over `StoreBridge` (Swift `StoreKitService`, StoreKit 2), section 8 |
 | `RemotePlaylistStore` | `BridgedRemotePlaylistStore` over `FirestoreBridge`: playlist sync and shared playlists |
-| the others | the stand-ins in `shared/src/iosMain/.../IosStandIns.kt`: signed out, no Pro, no microphone, files or PDF |
+| `AudioInput` | `BridgedAudioInput` (Kotlin: windows like Android's `MicrophoneAudioInput`) over `MicrophoneBridge` (Swift `MicrophoneService`, `AVAudioEngine` in measurement mode) |
+| `AudioOutput` | Swift `SpeakerOutput` (`AVAudioPlayerNode`), implementing the Kotlin interface directly |
+| `DocumentFiles` | Swift `PickedDocumentFiles`: files from `fileImporter`/`fileExporter`, by URL, inside security-scoped access |
+| `TabPdfWriter` | Swift `IosTabPdfWriter`: Kotlin's `TabContent` blocks drawn by `UIKitTabPdfRenderer` |
+| `FeedbackSender`, `ErrorReporter`, `MetricsSink` | Sentry Cocoa (`Platform/SentryServices.swift`), off without `SENTRY_DSN`; no PII, no screenshots |
 
 Where this plan and the built module differ:
 
@@ -239,7 +241,8 @@ each Kotlin interface (from sessions (b) and (c)) is implemented in Swift and pa
 The app has the Associated Domains entitlement `applinks:tabslite.com` (in `project.yml`) and handles links in
 `Router.route(for:)`. The website needs this file at `https://tabslite.com/.well-known/apple-app-site-association`
 (no extension, served as `application/json`, no redirects), next to the existing `assetlinks.json` in
-`web/public/.well-known/`. It isn't added in this PR; `<TEAMID>` is the Apple developer team ID:
+`web/public/.well-known/`, where it now is with `TEAMID` as a placeholder for the Apple developer team ID
+(ios/RELEASING.md); `firebase.json` serves it as JSON:
 
 ```json
 {

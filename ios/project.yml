@@ -26,6 +26,10 @@ packages:
   GoogleSignIn:
     url: https://github.com/google/GoogleSignIn-iOS
     from: "8.0.0"
+  # error reports, metrics and feedback (ios/TabsLite/Platform/SentryServices.swift)
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa
+    from: "9.0.0"
 
 targets:
   # The Swift stand-in for the Kotlin `:shared` module: UI state types, ViewModel protocols and fakes with
@@ -57,6 +61,8 @@ targets:
         product: FirebaseAuth
       - package: GoogleSignIn
         product: GoogleSignIn
+      - package: Sentry
+        product: Sentry
     # The shared Kotlin code (:shared) as the static Shared.framework, built by Gradle for this build's
     # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 21.
     preBuildScripts:
@@ -102,6 +108,8 @@ targets:
         TabsLiteFirebaseAPIKey: $(TABSLITE_FIREBASE_API_KEY)
         TabsLiteFirebaseSenderID: $(TABSLITE_FIREBASE_SENDER_ID)
         TabsLiteFirebaseEmulatorHost: $(TABSLITE_FIREBASE_EMULATOR_HOST)
+        # Sentry is off when this is empty (ios/RELEASING.md)
+        SentryDSN: $(SENTRY_DSN)
         CFBundleURLTypes:
           - CFBundleURLName: com.gbros.tabslite
             CFBundleURLSchemes:
@@ -141,6 +149,8 @@ targets:
         TABSLITE_FIREBASE_EMULATOR_HOST: localhost
         # REVERSED_CLIENT_ID from GoogleService-Info.plist
         TABSLITE_GOOGLE_REVERSED_CLIENT_ID: com.googleusercontent.apps.442430777802-2vkbp8g27irf36u8bbhjob182aue3ivs
+        # the ios project in Sentry (a DSN isn't a secret); CI builds with it empty, which turns Sentry off
+        SENTRY_DSN: https://d8f348e63f6e19f653200736de440123@o4510925368393728.ingest.us.sentry.io/4512579095822336
 
   TabsLiteTests:
     type: bundle.unit-test

@@ -29,9 +29,11 @@ section 7), and the services below stay off or unavailable until they're set up.
 - [ ] **Backend.** Deploy the App Store functions tabslite-backend is building (`linkAppStorePurchase`,
   `onAppStoreNotification`; INTEGRATION.md, "App Store purchases"); Pro can't be bought on iOS before that. Add the
   iOS Firestore calls (INTEGRATION.md, section 7) to `CLIENT_OPERATIONS` in tabslite-backend.
-- [ ] **Sentry.** Create a Sentry project for the iOS app (Cocoa), and set `SENTRY_DSN` in `project.yml` (or as a
-  CI build setting) to its DSN. Sentry is off while it's empty. Upload dSYMs for symbolicated crashes (Sentry's
-  `sentry-cli debug-files upload`, with a `SENTRY_AUTH_TOKEN`), and list the iOS app in the privacy policy
-  (`web/src/content/privacy.md` and `docs/Privacy.md`) if what it sends differs from Android.
+- [x] **Sentry.** Done: project `ios` in org `more-than-solitaire`; its DSN is `SENTRY_DSN` in `project.yml` (CI builds
+  with it empty, so Sentry is off there).
+- [ ] **dSYM uploads** for symbolicated crashes, once there's an iOS release workflow: `sentry-cli debug-files upload`
+  (org `more-than-solitaire`, project `ios`) with the `SENTRY_AUTH_TOKEN` secret, which exists only in the GitHub
+  environments `release` and `web-production`. Run the upload job in the `release` environment (or add the secret to
+  a new iOS environment); never expose it to PR workflows.
 - [ ] **App Store listing**: screenshots, privacy details (the same data as the Android Data safety form), and the
   microphone usage text in `project.yml` (`NSMicrophoneUsageDescription`).
