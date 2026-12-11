@@ -60,6 +60,7 @@ import com.gbros.tabslite.ui.common.TabPane
 import com.gbros.tabslite.ui.common.TabTarget
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.TAG
@@ -378,7 +379,7 @@ private val resultsForPreview = listOf(
 )
 
 @Composable
-@Preview
+@PhoneAndTabletPreviews
 private fun SearchScreenPreview() {
     AppTheme {
         SearchScreen(
