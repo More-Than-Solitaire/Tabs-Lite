@@ -130,9 +130,11 @@ final class ChordTests: XCTestCase {
     }
 
     func testAutoscrollCurve() {
-        XCTAssertEqual(Autoscroll.delayMs(sliderPosition: 0), 74, accuracy: 0.001)
-        XCTAssertEqual(Autoscroll.delayMs(sliderPosition: 0.5), 15, accuracy: 0.001)
-        XCTAssertEqual(Autoscroll.delayMs(sliderPosition: 1), 1, accuracy: 0.001)
+        XCTAssertNil(Autoscroll.delayMs(sliderPosition: 0))
+        XCTAssertEqual(Autoscroll.pointsPerSecond(sliderPosition: 0), 0)
+        XCTAssertEqual(Autoscroll.delayMs(sliderPosition: 0.0001)!, 74, accuracy: 0.05)
+        XCTAssertEqual(Autoscroll.delayMs(sliderPosition: 0.5)!, 15, accuracy: 0.001)
+        XCTAssertEqual(Autoscroll.delayMs(sliderPosition: 1)!, 1, accuracy: 0.001)
     }
 }
 

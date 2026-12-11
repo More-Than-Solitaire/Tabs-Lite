@@ -297,7 +297,8 @@ private fun SuggestNowPlayingSetting(
 
 /**
  * What a Bluetooth page turner or foot pedal press does on the tab screen. A Tabs Lite Pro setting:
- * without Pro the dropdown shows Off, disabled, with a button to get Pro.
+ * without Pro the dropdown shows Off, its other modes are marked Pro and disabled, and a button
+ * gets Pro.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -323,31 +324,36 @@ private fun PageTurnerSetting(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp)
         )
-        // without Pro the dropdown shows Off and can't be opened
+        // without Pro the dropdown shows Off, and opens to show the modes, marked Pro and disabled
         var expanded by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(
-            expanded = expanded && isPlus,
-            onExpandedChange = { if (isPlus) expanded = !expanded },
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
             modifier = Modifier.padding(top = 8.dp)
         ) {
             TextField(
                 value = stringResource(id = (if (isPlus) mode else PageTurnerMode.Off).labelResId()),
                 onValueChange = {},
                 readOnly = true,
-                enabled = isPlus,
                 singleLine = true,
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && isPlus) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                 colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = isPlus)
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
             )
-            ExposedDropdownMenu(expanded = expanded && isPlus, onDismissRequest = { expanded = false }) {
+            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 PageTurnerMode.entries.forEach { option ->
+                    // Off is what free accounts have, so only the other modes need Pro
+                    val locked = !isPlus && option != PageTurnerMode.Off
                     DropdownMenuItem(
                         text = { Text(stringResource(id = option.labelResId())) },
                         onClick = {
                             onModeChange(option)
                             expanded = false
-                        }
+                        },
+                        enabled = !locked,
+                        trailingIcon = if (locked) {
+                            { ProBadge(isPlus = false) }
+                        } else null
                     )
                 }
             }

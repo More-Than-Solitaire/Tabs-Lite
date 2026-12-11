@@ -51,7 +51,9 @@ export function SettingsPage() {
         <p class="hint">What Page Down, Space and the arrow keys do in a tab. Most Bluetooth page-turner pedals send these keys.</p>
         <Choice
           name="pageTurner"
-          value={prefs.pageTurnerMode}
+          // without Pro it's off, and the other modes are shown marked Pro but can't be chosen
+          value={isPlus ? prefs.pageTurnerMode : 'off'}
+          locked={(mode) => !isPlus && mode !== 'off'}
           options={[
             ['autoscroll', 'Start and stop autoscroll, adjust speed'],
             ['pageDown', 'Scroll a screen at a time'],
@@ -150,19 +152,26 @@ function Choice<T extends string>({
   value,
   options,
   onChange,
+  locked,
 }: {
   name: string;
   value: T;
   options: [T, string][];
   onChange: (value: T) => void;
+  /** Options that need Pro: marked with the Pro badge and disabled */
+  locked?: (value: T) => boolean;
 }) {
   return (
     <>
-      {options.map(([v, label]) => (
-        <label key={v} class="check">
-          <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} /> {label}
-        </label>
-      ))}
+      {options.map(([v, label]) => {
+        const isLocked = locked?.(v) ?? false;
+        return (
+          <label key={v} class={isLocked ? 'check locked' : 'check'}>
+            <input type="radio" name={name} value={v} checked={value === v} disabled={isLocked} onChange={() => onChange(v)} /> {label}
+            {isLocked && <ProBadge isPro={false} />}
+          </label>
+        );
+      })}
     </>
   );
 }

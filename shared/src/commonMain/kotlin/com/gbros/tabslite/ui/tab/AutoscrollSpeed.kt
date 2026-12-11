@@ -14,7 +14,8 @@ private const val MIN_AUTOSCROLL_DELAY_MS = 1f
 private const val MIDDLE_AUTOSCROLL_DELAY_MS = 15f
 
 /**
- * Longest delay between 1px autoscrolls (slowest speed), in milliseconds
+ * Longest delay between 1px autoscrolls (slowest speed), in milliseconds, just above the bottom of
+ * the slider
  */
 private const val MAX_AUTOSCROLL_DELAY_MS = 74f
 
@@ -26,12 +27,17 @@ private val AUTOSCROLL_CURVE_EXPONENT =
 
 /**
  * The delay between 1px autoscrolls, in milliseconds, for the autoscroll speed slider at
- * [sliderPosition] (0 to 1, where 1 is fastest). It's a power curve through (0, [MAX_AUTOSCROLL_DELAY_MS]),
- * (0.5, [MIDDLE_AUTOSCROLL_DELAY_MS]) and (1, [MIN_AUTOSCROLL_DELAY_MS]). It only reaches the fastest
- * speed at the very top, so every slider position is a different speed.
+ * [sliderPosition] (0 to 1, where 1 is fastest), or null at the very bottom of the slider, which
+ * stops scrolling (autoscroll stays on, so moving the slider up starts it again).
+ *
+ * Above the bottom it's a power curve from [MAX_AUTOSCROLL_DELAY_MS] near 0, through
+ * (0.5, [MIDDLE_AUTOSCROLL_DELAY_MS]), to (1, [MIN_AUTOSCROLL_DELAY_MS]), so the speed jumps from the
+ * slowest to stopped right at the bottom. It only reaches the fastest speed at the very top, so every
+ * slider position is a different speed.
  */
-fun autoscrollDelayMs(sliderPosition: Float): Float {
-    val distanceFromFastest = 1f - sliderPosition.coerceIn(0f, 1f)
+fun autoscrollDelayMs(sliderPosition: Float): Float? {
+    if (sliderPosition <= 0f) return null
+    val distanceFromFastest = 1f - sliderPosition.coerceAtMost(1f)
     return MIN_AUTOSCROLL_DELAY_MS +
         (MAX_AUTOSCROLL_DELAY_MS - MIN_AUTOSCROLL_DELAY_MS) * distanceFromFastest.pow(AUTOSCROLL_CURVE_EXPONENT)
 }

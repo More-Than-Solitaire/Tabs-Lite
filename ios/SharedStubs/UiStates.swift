@@ -119,26 +119,28 @@ public struct AutoscrollUiState: Hashable, Sendable {
     public init() {}
 
     public var systemBarsHidden: Bool { hideSystemBars && !paused }
-    /// The delay between 1px autoscrolls (`autoscrollDelayMs(sliderPosition)`)
-    public var delayMs: Double { Autoscroll.delayMs(sliderPosition: sliderPosition) }
+    /// The delay between 1px autoscrolls (`autoscrollDelayMs(sliderPosition)`), or nil at the bottom of the slider, which stops scrolling
+    public var delayMs: Double? { Autoscroll.delayMs(sliderPosition: sliderPosition) }
 }
 
-/// `autoscrollDelayMs()`: the autoscroll speed curve, a power curve through (0, 74), (0.5, 15) and (1, 1)
+/// `autoscrollDelayMs()`: the autoscroll speed curve, a power curve from 74 just above 0, through (0.5, 15), to (1, 1); nil (stopped) at 0
 public enum Autoscroll {
     public static let minDelayMs = 1.0
     public static let middleDelayMs = 15.0
     public static let maxDelayMs = 74.0
     static let curveExponent = log2((maxDelayMs - minDelayMs) / (middleDelayMs - minDelayMs))
 
-    public static func delayMs(sliderPosition: Double) -> Double {
-        let distanceFromFastest = 1 - min(max(sliderPosition, 0), 1)
+    public static func delayMs(sliderPosition: Double) -> Double? {
+        if sliderPosition <= 0 { return nil }
+        let distanceFromFastest = 1 - min(sliderPosition, 1)
         return minDelayMs + (maxDelayMs - minDelayMs) * pow(distanceFromFastest, curveExponent)
     }
 
     /// How fast to scroll in points per second. The Android curve is in pixels; a typical Android phone has
     /// about 2.75 pixels per dp, so one Android pixel is roughly 0.36 iOS points.
     public static func pointsPerSecond(sliderPosition: Double) -> Double {
-        1000 / delayMs(sliderPosition: sliderPosition) / 2.75
+        guard let delay = delayMs(sliderPosition: sliderPosition) else { return 0 }
+        return 1000 / delay / 2.75
     }
 }
 
