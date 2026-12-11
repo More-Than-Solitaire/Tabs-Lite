@@ -17,12 +17,15 @@ interface Props {
   pinned: boolean;
   onPinnedChange: (pinned: boolean) => void;
   onChord: (chord: string) => void;
+  /** Shown as a column at the side of the tab (pinned, in landscape) instead of a row above it. */
+  rail?: boolean;
 }
 
-/** A row with a diagram of every chord in the tab; tapping one opens its dialog. */
-export function ChordStrip({ chords, choice, useFlats, notation = 'english', pinned, onPinnedChange, onChord }: Props) {
+/** A row (or, pinned in landscape, a rail at the side) with a diagram of every chord in the tab; tapping one opens its dialog. */
+export function ChordStrip({ chords, choice, useFlats, notation = 'english', pinned, onPinnedChange, onChord, rail = false }: Props) {
+  const pinLabel = pinned ? 'Unpin chord diagrams' : 'Pin chord diagrams to the top';
   return (
-    <div class="chord-strip">
+    <div class={rail ? 'chord-strip chord-rail' : 'chord-strip'}>
       <ul class="chord-strip-list" aria-label="Chords in this tab">
         {chords.map((chord) => (
           <li key={chord}>
@@ -37,8 +40,8 @@ export function ChordStrip({ chords, choice, useFlats, notation = 'english', pin
         type="button"
         class="icon-button pin-button"
         aria-pressed={pinned}
-        aria-label={pinned ? 'Unpin chord diagrams' : 'Pin chord diagrams to the top'}
-        title={pinned ? 'Unpin chord diagrams' : 'Pin chord diagrams to the top'}
+        aria-label={pinLabel}
+        title={pinLabel}
         onClick={() => onPinnedChange(!pinned)}
       >
         <PinIcon filled={pinned} />
