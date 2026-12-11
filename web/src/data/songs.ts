@@ -12,7 +12,9 @@ import {
 } from 'firebase/firestore/lite';
 import { db } from '../firebase';
 import { prefixEnd, queryVariants, rankSongs, songArtistSplits, type SongHit } from '../model/search';
-import { READABLE_STATUSES, toTab, type Tab } from './tabs';
+import { toTab, type Tab } from './tabs';
+
+const APPROVED = 'approved';
 
 export type Song = SongHit;
 
@@ -23,11 +25,14 @@ export async function fetchSong(songId: string): Promise<Song | null> {
   return snapshot.exists() ? toSong(snapshot.id, snapshot.data()) : null;
 }
 
-/** All readable versions of a song, best first. Includes content, which the version list doesn't show. */
+/**
+ * A song's approved versions, best first. Includes content, which the version list doesn't show.
+ * Pending tabs open from their link but aren't listed until they're approved.
+ */
 export async function fetchSongVersions(songId: string): Promise<Tab[]> {
-  // `status in [...]` plus `song_id ==` works without a composite index; ordering by rating
+  // `status ==` plus `song_id ==` works without a composite index; ordering by rating
   // would need one, so sort here.
-  const q = query(collection(db, 'tabs'), where('status', 'in', READABLE_STATUSES), where('song_id', '==', songId), limit(100));
+  const q = query(collection(db, 'tabs'), where('status', '==', APPROVED), where('song_id', '==', songId), limit(100));
   const snapshot = await getDocs(q);
   return snapshot.docs.map((d) => toTab(d.data())).sort(byRatingThenVotes);
 }

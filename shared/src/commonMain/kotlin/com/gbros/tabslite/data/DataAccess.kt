@@ -76,8 +76,11 @@ interface DataAccess {
     @Query("SELECT EXISTS(SELECT 1 FROM tabs WHERE id = :tabId AND content != '' LIMIT 1)")
     suspend fun existsWithContent(tabId: String): Boolean
 
-    @Query("SELECT * FROM tabs WHERE song_id = :songId")
-    fun getTabsBySongId(songId: String): Flow<List<Tab>>
+    /**
+     * The stored tabs of a song, leaving out pending ones (which only their link opens) other than [includeTabId]
+     */
+    @Query("SELECT * FROM tabs WHERE song_id = :songId AND (status != 'pending' OR id = :includeTabId)")
+    fun getTabsBySongId(songId: String, includeTabId: String? = null): Flow<List<Tab>>
 
     @Query("SELECT * FROM tabs WHERE song_name = :songName AND (:allowPending OR status == 'approved')")
     fun getTabsBySongName(songName: String, allowPending: Boolean = false): Flow<List<Tab>>

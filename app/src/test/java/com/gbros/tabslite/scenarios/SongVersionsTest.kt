@@ -60,6 +60,21 @@ class SongVersionsTest {
     }
 
     @Test
+    fun aPendingTabOpensFromItsLinkButIsntListedWithItsSong() = app.scenario {
+        val approved = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1)
+        val pending = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2, status = "pending")
+
+        // opened from its link, so it's stored, and its own version picker lists it
+        val pendingState = newTabScreen(pending.tabId).state.shown()
+        assertEquals(LoadingState.Success, pendingState.loadingState)
+        assertEquals(listOf(1, 2), pendingState.songVersions.map { it.version }.sorted())
+
+        // but other versions' pickers and the song's version list don't
+        assertEquals(listOf(approved.tabId), newTabScreen(approved.tabId).state.shown().songVersions.map { it.tabId })
+        assertEquals(listOf(approved.tabId), newSongVersions(approved.songId).state.shown().versions.map { it.tabId })
+    }
+
+    @Test
     fun aDownloadedTabStillOpensWhenItsVersionsCantBeFetched() = app.scenario {
         val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
         newTabScreen(tab.tabId).state.shown()  // downloads the tab
