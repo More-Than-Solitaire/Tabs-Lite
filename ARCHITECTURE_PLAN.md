@@ -233,8 +233,8 @@ Kotlin Multiplatform module, `:shared`. It has the Android target and `iosArm64`
 
 Swift sees the module as the static `Shared` XCFramework, with SKIE making flows, `suspend`
 functions, sealed classes and enums idiomatic Swift; `ios/INTEGRATION.md` describes how the SwiftUI
-screens bind to it. Kotlin/Native only builds iOS targets on macOS, so `.github/workflows/shared-ios.yml`
-runs the common tests on the iOS simulator and builds the framework there.
+screens bind to it. Kotlin/Native only builds iOS targets on macOS, so `.github/workflows/ios.yml`
+runs the common tests on the iOS simulator there before building the app.
 
 
 ### Packages: by feature, VM next to its screen

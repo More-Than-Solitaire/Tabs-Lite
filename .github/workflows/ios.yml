@@ -1,12 +1,17 @@
 name: iOS
 
+# One macOS job: the :shared module's common tests on the iOS simulator (Kotlin/Native iOS targets only build on
+# macOS), then the app's build, tests and screenshots. One job rather than two, since macOS runners are few and
+# PRs queue for them, and the app's build reuses the Kotlin the tests compiled.
 on:
   pull_request:
     paths:
       - 'ios/**'
       - 'shared/**'
+      - 'testing/**'
       - 'gradle/**'
       - '*.gradle.kts'
+      - 'gradle.properties'
       - 'app/src/main/res/values/strings.xml'
       - '.github/workflows/ios.yml'
   push:
@@ -14,14 +19,22 @@ on:
     paths:
       - 'ios/**'
       - 'shared/**'
+      - 'testing/**'
       - 'gradle/**'
       - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'app/src/main/res/values/strings.xml'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
 
+# A new push cancels a PR's run, but master's runs finish (a newer one waits): they save the Gradle, Kotlin/Native
+# and Swift package caches that PRs restore, which cancelled runs never do.
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -61,6 +74,21 @@ jobs:
       - name: Show Xcode
         run: xcodebuild -version
 
+      # The shared Kotlin code's common tests on the iOS simulator, and its device target compiled. The app's
+      # build below links the simulator framework from the same compiled Kotlin.
+      - name: Shared module tests on the iOS simulator
+        working-directory: .
+        run: ./gradlew :shared:iosSimulatorArm64Test :shared:compileKotlinIosArm64 --console=plain
+
+      - name: Upload the shared module's test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shared-ios-test-reports
+          path: shared/build/reports/tests
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -81,15 +109,25 @@ jobs:
 
       - name: Build
         run: |
-          # the full log is long; on failure, print the errors and the end of the log
+          # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
+          # reads it in CI. The timing summary shows where the build's time goes.
           xcodebuild build-for-testing \
             -project TabsLite.xcodeproj -scheme TabsLite \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            -showBuildTimingSummary \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
             > build.log 2>&1 || { grep -E "error:|^e: " build.log | sort -u; tail -n 40 build.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build.log | sort -u || true
+          sed -n '/Build Timing Summary/,$p' build.log | head -n 40
+
+      # The app built above uses the demo-tabslite project on the local emulators, never production. They start
+      # in the background while the tests run (which use the fakes), and the screenshots wait for them below.
+      - name: Start the Firebase emulators
+        working-directory: .
+        run: |
+          nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
 
       - name: Test
         run: |
@@ -101,12 +139,11 @@ jobs:
             -resultBundlePath build/TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
 
-      # the app built above uses the demo-tabslite project on the local emulators, never production
-      - name: Start the Firebase emulators with sample data
+      - name: Add the sample data to the Firebase emulators
         working-directory: .
         run: |
-          npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
           for i in $(seq 1 90); do curl -s localhost:8080 > /dev/null && break; sleep 2; done
+          curl -s localhost:8080 > /dev/null || { echo "::error::The Firebase emulators didn't start"; cat emulators.log; exit 1; }
           node ios/scripts/seed-emulator.mjs
 
       - name: Screenshots
@@ -120,7 +157,7 @@ jobs:
             -project TabsLite.xcodeproj -scheme "TabsLite FOSS" \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             > build-foss.log 2>&1 || { grep -E "error:|^e: " build-foss.log | sort -u; tail -n 40 build-foss.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build-foss.log | sort -u || true
 
