@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
@@ -83,7 +84,7 @@ object UltimateGuitarApi {
                 UsageMetrics.searchSuggestionsRequested(q.length, UsageMetrics.SearchOutcome.NO_RESULTS)
                 return@withContext null
             }
-            if (response.status >= 400) throw IOException("Server returned HTTP response code: ${response.status} for search suggestions")
+            if (response.status >= 400) throw UgHttpException(response.status, "Server returned HTTP response code: ${response.status} for search suggestions")
             val suggestions = response.body.let { body ->
                 UgJson.searchSuggestions(body)
             }
@@ -173,10 +174,12 @@ object UltimateGuitarApi {
         AppLog.v(TAG, "Getting authenticated stream for url: $url.")
         val deviceId = deviceIdSource.get()
         try {
-            apiKeyFetchLock.lock()
-
-            if (apiKey == null) {
-                updateApiKey()
+            // withLock only unlocks if it got the lock, so a coroutine cancelled while waiting
+            // can't release another one's
+            apiKeyFetchLock.withLock {
+                if (apiKey == null) {
+                    updateApiKey()
+                }
             }
         } catch (ex: NoInternetException) {
             throw NoInternetException("Can't fetch $url. No internet access.", ex)
@@ -184,12 +187,7 @@ object UltimateGuitarApi {
             throw ex
         } catch (ex: Exception) {
             throw Exception("Unexpected API Key initialization failure while fetching $url! Maybe an internet issue?", ex)
-        } finally {
-            apiKeyFetchLock.unlock()
         }
-
-        // api key is not null
-        AppLog.v(TAG, "Api key: $apiKey, device id: $deviceId.")
 
         var responseCode = 0
         try {
@@ -212,14 +210,11 @@ object UltimateGuitarApi {
                 AppLog.v(TAG, "Retrieved URL with response code $responseCode.")
 
                 if (responseCode == 498 && numTries == 1) {  // don't bother the second time through
-                    AppLog.i(
-                        TAG,
-                        "498 response code for old api key $apiKey and device id $deviceId.  Refreshing api key"
-                    )
+                    AppLog.i(TAG, "498 response code for the old api key.  Refreshing api key")
 
                     try {
-                        updateApiKey()
-                        AppLog.v(TAG, "Got new api key ($apiKey)")
+                        apiKeyFetchLock.withLock { updateApiKey() }
+                        AppLog.v(TAG, "Got new api key")
                     } catch (ex: CancellationException) {
                         throw ex
                     } catch (ex: Exception) {
@@ -240,8 +235,8 @@ object UltimateGuitarApi {
                         }
                         // HttpURLConnection reported these as FileNotFoundException
                         responseCode == 404 || responseCode == 410 -> throw NotFoundException("NOT FOUND during fetch of url $url. Response code $responseCode.")
-                        // and other errors as an IOException
-                        responseCode >= 400 -> throw IOException("Server returned HTTP response code: $responseCode for URL: $url")
+                        // the server answered, so unlike a network failure this isn't being offline
+                        responseCode >= 400 -> throw UgHttpException(responseCode, "Server returned HTTP response code: $responseCode for URL: $url")
                         else -> return@withContext response.body
                     }
                 }
@@ -253,6 +248,8 @@ object UltimateGuitarApi {
             throw ex  // pass through UnavailableForLegalReasonsExceptions
         } catch (ex: NotFoundException) {
             throw ex
+        } catch (ex: UgHttpException) {
+            throw ex
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: NoInternetException) {
@@ -261,8 +258,8 @@ object UltimateGuitarApi {
             // includes not connecting, timeouts and unknown hosts (no internet access)
             throw NoInternetException("Could not fetch $url. IOException (no internet access). ${ex.message}", ex)
         } catch (ex: Exception) {
-            throw Exception("Unexpected exception during fetch of url $url with parameters apiKey: " +
-                    "$apiKey and deviceId: $deviceId.  Response code $responseCode", ex)
+            // never quote the device ID or API key: this message can reach error reports
+            throw Exception("Unexpected exception during fetch of url $url.  Response code $responseCode", ex)
         }
     }
 
@@ -279,7 +276,7 @@ object UltimateGuitarApi {
         apiKey = UgApiKey.apiKey(deviceIdSource.get(), serverTime)
 
         if (apiKey.isNullOrBlank()) {
-            throw Exception("API key update completed without fetching API key.  Server time: $serverTime.  API key: $apiKey")
+            throw Exception("API key update completed without fetching API key.  Server time: $serverTime")
         }
     }
 
@@ -302,7 +299,7 @@ object UltimateGuitarApi {
 
         val serverTimestamp = try {
             val response = UgHttp.get("https://api.ultimate-guitar.com/api/v1/common/hello", headers)
-            if (response.status >= 400) throw IOException("Server returned HTTP response code: ${response.status} for the hello handshake")
+            if (response.status >= 400) throw UgHttpException(response.status, "Server returned HTTP response code: ${response.status} for the hello handshake")
             response.body.let { body ->
                 lastResult = UgJson.serverTimestamp(body)
                 lastResult
@@ -327,6 +324,13 @@ object UltimateGuitarApi {
 
 
 }
+
+/**
+ * ultimate-guitar.com answered with an error status other than not found, 451 or 498 (e.g. 403, 429
+ * or a 5xx). The server was reached, so unlike a network failure it isn't an expected offline error,
+ * and [ErrorReports] reports it.
+ */
+class UgHttpException(val status: Int, message: String) : Exception(message)
 
 /**
  * ultimate-guitar.com still refused the API key after it was refreshed (HTTP 498)

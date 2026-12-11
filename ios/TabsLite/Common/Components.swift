@@ -89,6 +89,7 @@ struct RatingPicker: View {
                         .foregroundStyle(.yellow)
                 }
                 .buttonStyle(.plain)
+                .hoverEffect()
                 .accessibilityLabel(L.s("tab_rate_stars", stars))
                 .accessibilityAddTraits(stars == myRating ? .isSelected : [])
             }
@@ -391,4 +392,38 @@ func presentShareSheet(for link: String) {
 #Preview("Share link field") {
     ShareLinkField(link: "https://tabslite.com/playlist/5428c7afd9404b238dec4c58e9dff31c?invite=P6opipnIURW3HVKGPei60cpgFixQ026XdqznxPkv1vw")
         .padding()
+}
+
+/// The widest a form (settings, the account) gets in the middle of an iPad's screen
+let formMaxWidth: CGFloat = 600
+/// The widest a list of songs or playlists gets in the middle of an iPad's screen
+let listMaxWidth: CGFloat = 720
+
+/// Keeps a `List` or `Form` at most `maxWidth` wide in the middle of a regular-width screen (an iPad's),
+/// with margins on its scroll content rather than a narrower frame, so it still scrolls with a drag
+/// anywhere across the screen. In compact width (iPhones) the margins stay the system's.
+private struct ReadableWidth: ViewModifier {
+    let maxWidth: CGFloat
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var width: CGFloat = 0
+
+    /// nil leaves the system's margins
+    private var margin: CGFloat? {
+        guard sizeClass == .regular else { return nil }
+        let side = (width - maxWidth) / 2
+        return side > 20 ? side : nil
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.horizontal, margin, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+extension View {
+    /// See `ReadableWidth`
+    func readableWidth(_ maxWidth: CGFloat = formMaxWidth) -> some View {
+        modifier(ReadableWidth(maxWidth: maxWidth))
+    }
 }

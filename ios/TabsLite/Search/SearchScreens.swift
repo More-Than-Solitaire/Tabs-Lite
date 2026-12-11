@@ -55,6 +55,7 @@ struct SearchResultsScreen: View {
                 }
             }
         }
+        .readableWidth(listMaxWidth)
         .overlay { emptyState }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -147,6 +148,8 @@ private struct TypeChip: View {
                 .background(isOn ? AnyShapeStyle(.tint.opacity(0.2)) : AnyShapeStyle(.quaternary), in: Capsule())
         }
         .buttonStyle(.plain)
+        .contentShape(.hoverEffect, Capsule())
+        .hoverEffect()
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -183,6 +186,7 @@ struct SongVersionScreen: View {
                 }
             }
         }
+        .readableWidth(listMaxWidth)
         .listStyle(.plain)
         .overlay {
             if state.versions.isEmpty { ProgressView() }

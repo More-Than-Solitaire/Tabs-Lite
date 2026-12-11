@@ -6,6 +6,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.utilities.modifiers
 
 /**
  * How much of the visible tab to scroll for one "page", leaving a little overlap so the reader
@@ -66,6 +67,8 @@ internal fun handlePageTurnerKeyEvent(
     scrollBy: (Float) -> Unit
 ): Boolean {
     if (mode == PageTurnerMode.Off) return false
+    // Ctrl / Alt / Meta with an arrow or Enter is a keyboard shortcut, not a page turner press
+    if (event.modifiers.any) return false
     val direction = pageTurnerDirection(event.key) ?: return false
 
     // act on key down only, but consume the matching key up too so it isn't handled elsewhere

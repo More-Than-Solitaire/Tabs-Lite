@@ -1,6 +1,5 @@
 package com.gbros.tabslite.ui.tab
 
-import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,9 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
@@ -38,6 +37,7 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabText
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.currentWindowSize
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -69,15 +69,16 @@ fun ChordModalBottomSheet(
     val shownTitle = notation.display(title)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val screenWidth = LocalConfiguration.current.smallestScreenWidthDp
-    val screenHeight = LocalConfiguration.current.screenWidthDp
-    val startPadding = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) (screenHeight - screenWidth - 16).coerceAtLeast(0).dp else 0.dp
+    val windowSize = currentWindowSize()
+    val sheetWidth = minOf(windowSize.width, windowSize.height, 640.dp)
+    // where the window is wide, the sheet sits at the end, so the tab stays in view beside it
+    val startPadding = if (windowSize.isWide) (windowSize.width - sheetWidth - 16.dp).coerceAtLeast(0.dp) else 0.dp
 
     ModalBottomSheet(
         modifier = Modifier.padding(start = startPadding),
         sheetState = sheetState,
         onDismissRequest = onDismiss,
-        sheetMaxWidth = screenWidth.dp
+        sheetMaxWidth = sheetWidth
     ) {
         Column {
             FlowRow(

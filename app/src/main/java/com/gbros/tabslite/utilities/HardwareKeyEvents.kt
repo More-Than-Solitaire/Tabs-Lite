@@ -3,6 +3,7 @@
 package com.gbros.tabslite.utilities
 
 import android.content.Context
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -13,8 +14,8 @@ import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
- * Routes hardware key presses (e.g. from a Bluetooth page turner or foot pedal) to the screen
- * that's showing, before Compose's focus system sees them.
+ * Routes hardware key presses (e.g. from a Bluetooth page turner, foot pedal or keyboard) to the
+ * screen that's showing, before Compose's focus system sees them.
  *
  * Compose only delivers key events to the focused element, and the first arrow key press on a
  * touch screen moves focus to the first button on the screen instead of reaching the content.
@@ -22,24 +23,33 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * regardless of focus.
  */
 object HardwareKeyEvents {
+    /**
+     * A registered handler. Keyboard shortcuts ([skipWhileTyping]) aren't offered keys while a text
+     * field has focus, so they never take a key the user meant to type.
+     */
+    internal class Handler(val skipWhileTyping: Boolean, val onKeyEvent: (KeyEvent) -> Boolean)
+
     /** The registered handlers, replaced as a whole on each change so dispatch never sees a half-made list */
-    private val handlers = AtomicReference<List<(KeyEvent) -> Boolean>>(emptyList())
+    private val handlers = AtomicReference<List<Handler>>(emptyList())
 
     /**
      * Offer a key event to the registered handlers, most recently registered first.
      *
+     * @param typing Whether a text field has focus, so keyboard shortcuts are left to it
      * @return true if a handler consumed the event
      */
-    fun dispatch(event: android.view.KeyEvent): Boolean {
+    fun dispatch(event: android.view.KeyEvent, typing: Boolean = false): Boolean {
         val composeEvent = KeyEvent(event)
-        return handlers.load().reversed().any { handler -> handler(composeEvent) }
+        return handlers.load().reversed().any { handler ->
+            !(typing && handler.skipWhileTyping) && handler.onKeyEvent(composeEvent)
+        }
     }
 
-    internal fun register(handler: (KeyEvent) -> Boolean) = updateHandlers { it + handler }
+    internal fun register(handler: Handler) = updateHandlers { it + handler }
 
-    internal fun unregister(handler: (KeyEvent) -> Boolean) = updateHandlers { it - handler }
+    internal fun unregister(handler: Handler) = updateHandlers { it - handler }
 
-    private inline fun updateHandlers(change: (List<(KeyEvent) -> Boolean>) -> List<(KeyEvent) -> Boolean>) {
+    private inline fun updateHandlers(change: (List<Handler>) -> List<Handler>) {
         while (true) {
             val current = handlers.load()
             if (handlers.compareAndSet(current, change(current))) return
@@ -67,25 +77,42 @@ object HardwareKeyEvents {
  * keeps it. Check on an API 26/27 emulator before changing how this layout takes focus.
  */
 class HardwareKeyInterceptingLayout(context: Context) : FrameLayout(context) {
+    private val inputMethodManager = context.getSystemService(InputMethodManager::class.java)
+
     init {
         isFocusableInTouchMode = true
     }
 
     override fun dispatchKeyEventPreIme(event: android.view.KeyEvent): Boolean {
-        return HardwareKeyEvents.dispatch(event) || super.dispatchKeyEventPreIme(event)
+        // Compose opens an input connection only while one of its text fields has focus
+        val typing = inputMethodManager?.isAcceptingText == true
+        return HardwareKeyEvents.dispatch(event, typing) || super.dispatchKeyEventPreIme(event)
     }
 }
 
 /**
- * Handle hardware key presses while this composable is on screen.
+ * Handle hardware key presses while this composable is on screen, even while a text field has
+ * focus.
  *
  * @param onKeyEvent Return true to consume the event
  */
 @Composable
-fun OnHardwareKeyEvent(onKeyEvent: (KeyEvent) -> Boolean) {
+fun OnHardwareKeyEvent(onKeyEvent: (KeyEvent) -> Boolean) = RegisterKeyHandler(skipWhileTyping = false, onKeyEvent)
+
+/**
+ * Handle keyboard shortcuts while this composable is on screen. Unlike [OnHardwareKeyEvent], these
+ * aren't offered keys while a text field has focus.
+ *
+ * @param onKeyEvent Return true to consume the event
+ */
+@Composable
+fun OnKeyboardShortcut(onKeyEvent: (KeyEvent) -> Boolean) = RegisterKeyHandler(skipWhileTyping = true, onKeyEvent)
+
+@Composable
+private fun RegisterKeyHandler(skipWhileTyping: Boolean, onKeyEvent: (KeyEvent) -> Boolean) {
     val currentOnKeyEvent by rememberUpdatedState(onKeyEvent)
     DisposableEffect(Unit) {
-        val handler: (KeyEvent) -> Boolean = { event -> currentOnKeyEvent(event) }
+        val handler = HardwareKeyEvents.Handler(skipWhileTyping) { event -> currentOnKeyEvent(event) }
         HardwareKeyEvents.register(handler)
         onDispose { HardwareKeyEvents.unregister(handler) }
     }

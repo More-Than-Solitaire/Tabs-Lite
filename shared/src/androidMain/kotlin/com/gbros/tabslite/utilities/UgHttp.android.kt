@@ -8,10 +8,10 @@ import java.util.concurrent.TimeUnit
 internal actual fun ugHttpClient(): HttpClient = HttpClient(OkHttp) {
     engine {
         config {
-            // HttpURLConnection's defaults: wait as long as it takes
-            connectTimeout(0, TimeUnit.MILLISECONDS)
-            readTimeout(0, TimeUnit.MILLISECONDS)
-            writeTimeout(0, TimeUnit.MILLISECONDS)
+            // requests set their own with HttpTimeout; these only bound one that doesn't
+            connectTimeout(UgHttp.DEFAULT_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            readTimeout(UgHttp.DEFAULT_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            writeTimeout(UgHttp.DEFAULT_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         }
     }
     install(HttpTimeout)

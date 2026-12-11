@@ -24,6 +24,7 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
     private val signedIn = MutableStateFlow<AccountUser?>(null)
     private val entitlements = MutableStateFlow<Map<String, Map<String, Any?>>>(emptyMap())
     private val purchaseOwners = mutableMapOf<String, String>()  // purchase token to the uid it's linked to
+    private val purchaseBuyers = mutableMapOf<String, String>()  // purchase token to the uid signed in when it was bought
 
     /**
      * The accounts that have been deleted
@@ -59,6 +60,14 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
      */
     fun linkedPurchase(purchaseToken: String, uid: String) {
         purchaseOwners[purchaseToken] = uid
+    }
+
+    /**
+     * The purchase with [purchaseToken] was bought while [uid] was signed in, so it carries that
+     * account's ID (Play's obfuscatedAccountId, the App Store's appAccountToken)
+     */
+    fun boughtBy(purchaseToken: String, uid: String) {
+        purchaseBuyers[purchaseToken] = uid
     }
 
     /**
@@ -120,6 +129,10 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
 
     private fun link(purchaseToken: String, source: String) {
         val uid = signedIn.value?.uid ?: throw AccountFunctions.FunctionException("UNAUTHENTICATED", "Sign in first")
+        val buyer = purchaseBuyers[purchaseToken]
+        if (buyer != null && buyer != uid) {
+            throw AccountFunctions.FunctionException(AccountFunctions.FunctionException.PERMISSION_DENIED, "This purchase was made from a different account.")
+        }
         val owner = purchaseOwners.getOrPut(purchaseToken) { uid }
         if (owner != uid) {
             throw AccountFunctions.FunctionException(AccountFunctions.FunctionException.ALREADY_EXISTS, "This purchase belongs to another account")
