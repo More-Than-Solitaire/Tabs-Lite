@@ -324,6 +324,7 @@ extension SharedStubs.TabUiState {
         canRate = state.canRate
         myNote = state.myNote
         canEditNote = state.canEditNote
+        canEditOwn = state.canEditOwn
         fontSizeSp = Double(state.fontSizeSp)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)

@@ -142,9 +142,9 @@ struct RouteDestination: View {
         case .songVersion(let songId, let type):
             WithViewModel(make: { factory.songVersions(songId: songId, type: type) }) { SongVersionScreen(viewModel: $0) }
         case .createTab(let importUri, let songQuery):
-            WithViewModel(make: { factory.createTab(songId: nil, tabId: nil, editTabId: nil, importFile: importUri, songQuery: songQuery) }) { CreateTabContentScreen(viewModel: $0) }
-        case .createTabContent(let songId, let tabId, let editTabId, let importUri):
-            WithViewModel(make: { factory.createTab(songId: songId, tabId: tabId, editTabId: editTabId, importFile: importUri, songQuery: nil) }) { CreateTabContentScreen(viewModel: $0) }
+            WithViewModel(make: { factory.createTab(songId: nil, tabId: nil, editTabId: nil, editOwn: false, importFile: importUri, songQuery: songQuery) }) { CreateTabContentScreen(viewModel: $0) }
+        case .createTabContent(let songId, let tabId, let editTabId, let importUri, let editOwn):
+            WithViewModel(make: { factory.createTab(songId: songId, tabId: tabId, editTabId: editTabId, editOwn: editOwn, importFile: importUri, songQuery: nil) }) { CreateTabContentScreen(viewModel: $0) }
         case .account:
             WithViewModel(make: { factory.account() }) { AccountScreen(viewModel: $0) }
         case .advancedSettings:

@@ -68,6 +68,7 @@ struct DocumentEditorView: View {
         let selection: Range<Int>? = holdsSelection ? state.editor.selection.map { content.offsetIn(section, $0.start)..<content.offsetIn(section, $0.end) } : nil
         let showsField = section.kind == .text || (state.editor.staffAsText && holdsSelection)
         let focus = FocusRequest(request: state.editor.focusRequest, wanted: holdsSelection && showsField && !state.editor.fretPadOpen, resign: state.editor.fretPadOpen)
+        let revision = state.editor.revision
         let onChange: (String, Range<Int>, Range<Int>?) -> Void = { newText, range, composition in
             actions.sectionTextChanged(
                 sectionIndex: index,
@@ -82,6 +83,7 @@ struct DocumentEditorView: View {
             ChordTextEditor(
                 text: text,
                 selection: selection,
+                revision: revision,
                 marks: ChordMark.marks(content, section),
                 showPlaceholder: content.sections.count == 1,
                 focus: focus,
@@ -98,7 +100,7 @@ struct DocumentEditorView: View {
             )
         case .staff:
             if showsField {
-                StaffTextEditor(text: text, selection: selection, focus: focus, onChange: onChange)
+                StaffTextEditor(text: text, selection: selection, revision: revision, focus: focus, onChange: onChange)
             } else {
                 let lines = (section.start..<section.end).map { content.lines[$0].line.text }
                 TabStaffGrid(
@@ -154,12 +156,14 @@ enum EditorFont {
 
 // MARK: - Chords above text
 
-/// A chord drawn above the text: the `chordIndex`th chord of document line `line`, above character `anchor` of the
-/// section's text (UTF-16), or `extraColumns` characters past it when it's past the end of its line
+/// A chord drawn above the text: the `chordIndex`th chord of document line `line`, at column `offset` of it; above
+/// character `anchor` of the section's text (UTF-16), or `extraColumns` characters past it when it's past the end
+/// of its line
 struct ChordMark: Hashable {
     let line: Int
     let chordIndex: Int
     let name: String
+    let offset: Int
     let anchor: Int
     let extraColumns: Int
 
@@ -171,11 +175,22 @@ struct ChordMark: Hashable {
             let length = editorLine.text.utf16.count
             for (index, chord) in (editorLine.chordLine?.chords ?? []).enumerated() {
                 let column = min(chord.offset, length)
-                marks.append(ChordMark(line: line, chordIndex: index, name: chord.name, anchor: lineStart + column, extraColumns: chord.offset - column))
+                marks.append(ChordMark(line: line, chordIndex: index, name: chord.name, offset: chord.offset, anchor: lineStart + column, extraColumns: chord.offset - column))
             }
             lineStart += length + 1
         }
         return marks
+    }
+
+    /// Where the `chordIndex`th of a line's chords (at `offsets`, in order) ends up after moving it `delta` columns:
+    /// `EditorContent.moveChord` keeps a line's chords sorted by offset (stably, and never before column 0), so
+    /// moving one past another changes its index
+    static func indexAfterMove(offsets: [Int], chordIndex: Int, delta: Int) -> Int {
+        guard offsets.indices.contains(chordIndex) else { return chordIndex }
+        var moved = offsets
+        moved[chordIndex] = max(moved[chordIndex] + delta, 0)
+        let order = moved.indices.sorted { (moved[$0], $0) < (moved[$1], $1) }
+        return order.firstIndex(of: chordIndex) ?? chordIndex
     }
 }
 
@@ -184,6 +199,8 @@ struct ChordMark: Hashable {
 struct ChordTextEditor: UIViewRepresentable {
     let text: String
     let selection: Range<Int>?
+    /// `DocumentEditorState.revision`: the view takes `text` and `selection` only when it goes up
+    let revision: Int
     let marks: [ChordMark]
     let showPlaceholder: Bool
     let focus: FocusRequest
@@ -208,12 +225,18 @@ struct ChordTextEditor: UIViewRepresentable {
         coordinator.onFocus = onFocused
         view.onAddChord = onAddChord
         view.placeholder = showPlaceholder ? L.s("hint_visual_editor_line") : nil
-        coordinator.sync(view, text: text, selection: selection) { view.setStyledText($0) }
-        view.setMarks(marks) { mark in
-            UIMenu(title: mark.name, children: [
+        coordinator.sync(view, text: text, selection: selection, revision: revision) { view.setStyledText($0) }
+        view.setMarks(marks) { [weak view] mark in
+            // the menu stays open to move the chord again, unless moving it re-sorted its line's chords: the menu
+            // would then act on whichever chord took its place
+            let move = { (delta: Int) in
+                view?.chordWillMove(mark, by: delta)
+                onMoveChord(mark, delta)
+            }
+            return UIMenu(title: mark.name, children: [
                 UIAction(title: L.s("action_change_chord"), image: UIImage(systemName: "pencil")) { _ in onChangeChord(mark) },
-                UIAction(title: L.s("action_move_chord_left"), image: UIImage(systemName: "arrow.left"), attributes: .keepsMenuPresented) { _ in onMoveChord(mark, -1) },
-                UIAction(title: L.s("action_move_chord_right"), image: UIImage(systemName: "arrow.right"), attributes: .keepsMenuPresented) { _ in onMoveChord(mark, 1) },
+                UIAction(title: L.s("action_move_chord_left"), image: UIImage(systemName: "arrow.left"), attributes: .keepsMenuPresented) { _ in move(-1) },
+                UIAction(title: L.s("action_move_chord_right"), image: UIImage(systemName: "arrow.right"), attributes: .keepsMenuPresented) { _ in move(1) },
                 UIAction(title: L.s("generic_action_delete"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in onDeleteChord(mark) },
             ])
         }
@@ -229,7 +252,7 @@ struct ChordTextEditor: UIViewRepresentable {
 }
 
 /// The text view behind `ChordTextEditor`, on TextKit 1 so chords can be placed from the glyph layout
-final class ChordTextUIView: UITextView {
+final class ChordTextUIView: UITextView, ContentTextInput {
     var onAddChord: ((Int, Int) -> Void)?
     var placeholder: String? {
         didSet {
@@ -331,6 +354,16 @@ final class ChordTextUIView: UITextView {
             button.accessibilityLabel = mark.name
         }
         setNeedsLayout()
+    }
+
+    /// `mark`'s menu moved it: close the menu if that re-sorts its line's chords, since the chord button it belongs
+    /// to will then show another chord
+    func chordWillMove(_ mark: ChordMark, by delta: Int) {
+        let line = marks.filter { $0.line == mark.line }.sorted { $0.chordIndex < $1.chordIndex }
+        guard ChordMark.indexAfterMove(offsets: line.map(\.offset), chordIndex: mark.chordIndex, delta: delta) != mark.chordIndex,
+              let index = marks.firstIndex(where: { $0.line == mark.line && $0.chordIndex == mark.chordIndex }),
+              buttons.indices.contains(index) else { return }
+        buttons[index].contextMenuInteraction?.dismissMenu()
     }
 
     override func layoutSubviews() {
@@ -449,21 +482,39 @@ private final class ChordTapDelegate: NSObject, UIGestureRecognizerDelegate {
 
 // MARK: - Shared text view plumbing
 
+/// A text view the tab's content is written in (rather than one of its details), whose keyboard can have the
+/// details' room
+protocol ContentTextInput: UITextView {}
+
+/// A plain text view the content is written in
+final class ContentTextView: UITextView, ContentTextInput {}
+
 /// Reports a text view's text, selection and the text the keyboard is composing (its marked text), and keeps the
 /// view in step with the state without disturbing that composition
 final class EditorTextCoordinator: NSObject, UITextViewDelegate {
     var onChange: (String, Range<Int>, Range<Int>?) -> Void = { _, _, _ in }
     var onFocus: () -> Void = {}
     var restyle: ((UITextView) -> Void)?
+    /// Scroll the text view's scrolling container to keep the caret in sight (it doesn't scroll itself)
+    var revealsCaret = false
     private var isUpdating = false
     private var handledFocusRequest = 0
+    /// The revision the view last took the text of, nil until it has
+    private var shownRevision: Int?
 
-    func sync(_ view: UITextView, text: String, selection: Range<Int>?, setText: (String) -> Void) {
+    /// Show `text` and `selection` if `revision` went up since the view last took them. Otherwise the view keeps
+    /// what it shows: what it reported reaches the state a moment later, by which time more may have been typed.
+    func sync(_ view: UITextView, text: String, selection: Range<Int>?, revision: Int, setText: (String) -> Void) {
         // the keyboard is composing: the view has the newest text
-        guard view.markedTextRange == nil else { return }
+        guard view.markedTextRange == nil, shownRevision != revision else { return }
+        shownRevision = revision
         isUpdating = true
         defer { isUpdating = false }
-        if view.text != text { setText(text) }
+        if view.text != text {
+            setText(text)
+            // the undo stack's ranges are in the old text
+            view.undoManager?.removeAllActions()
+        }
         if let selection {
             let length = (text as NSString).length
             let start = min(selection.lowerBound, length)
@@ -487,9 +538,32 @@ final class EditorTextCoordinator: NSObject, UITextViewDelegate {
     func textViewDidChange(_ textView: UITextView) {
         if textView.markedTextRange == nil { restyle?(textView) }
         report(textView)
+        revealCaretSoon(textView)
     }
 
-    func textViewDidChangeSelection(_ textView: UITextView) { report(textView) }
+    func textViewDidChangeSelection(_ textView: UITextView) {
+        report(textView)
+        revealCaretSoon(textView)
+    }
+
+    /// Once the view has been laid out again (it widens as lines get longer), scroll it into sight
+    func revealCaretSoon(_ textView: UITextView) {
+        guard revealsCaret else { return }
+        DispatchQueue.main.async { [weak textView] in
+            if let textView { Self.revealCaret(textView) }
+        }
+    }
+
+    /// Scroll the nearest scroll view `view` is in so its caret, and a couple of characters around it, are in sight
+    static func revealCaret(_ view: UITextView) {
+        guard view.isFirstResponder, let position = view.selectedTextRange?.end else { return }
+        var ancestor = view.superview
+        while let candidate = ancestor, !(candidate is UIScrollView) { ancestor = candidate.superview }
+        guard let scrollView = ancestor as? UIScrollView else { return }
+        let margin = EditorFont.charWidth(view.font ?? EditorFont.mono()) * 2
+        let caret = view.caretRect(for: position).insetBy(dx: -margin, dy: 0)
+        scrollView.scrollRectToVisible(view.convert(caret, to: scrollView), animated: false)
+    }
 
     func textViewDidBeginEditing(_ textView: UITextView) {
         if !isUpdating { onFocus() }
@@ -510,16 +584,17 @@ final class EditorTextCoordinator: NSObject, UITextViewDelegate {
 // MARK: - Tablature
 
 /// A staff of tablature as text to type in (`StaffField`): monospace lines that keep their alignment, scrolled
-/// sideways rather than wrapped
+/// sideways rather than wrapped, following the caret
 struct StaffTextEditor: View {
     let text: String
     let selection: Range<Int>?
+    let revision: Int
     let focus: FocusRequest
     let onChange: (String, Range<Int>, Range<Int>?) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            StaffTextView(text: text, selection: selection, focus: focus, onChange: onChange)
+            StaffTextView(text: text, selection: selection, revision: revision, focus: focus, onChange: onChange)
                 .padding(8)
         }
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 6))
@@ -530,11 +605,12 @@ struct StaffTextEditor: View {
 private struct StaffTextView: UIViewRepresentable {
     let text: String
     let selection: Range<Int>?
+    let revision: Int
     let focus: FocusRequest
     let onChange: (String, Range<Int>, Range<Int>?) -> Void
 
-    func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+    func makeUIView(context: Context) -> ContentTextView {
+        let view = ContentTextView()
         view.isScrollEnabled = false
         view.backgroundColor = .clear
         view.textContainerInset = .zero
@@ -547,19 +623,22 @@ private struct StaffTextView: UIViewRepresentable {
         view.smartDashesType = .no
         view.keyboardType = .asciiCapable
         view.delegate = context.coordinator
+        context.coordinator.revealsCaret = true
         return view
     }
 
-    func updateUIView(_ view: UITextView, context: Context) {
+    func updateUIView(_ view: ContentTextView, context: Context) {
         context.coordinator.onChange = onChange
         view.font = EditorFont.mono()
-        context.coordinator.sync(view, text: text, selection: selection) { view.text = $0 }
+        context.coordinator.sync(view, text: text, selection: selection, revision: revision) { view.text = $0 }
         context.coordinator.syncFocus(view, focus)
+        context.coordinator.revealCaretSoon(view)
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: ContentTextView, context: Context) -> CGSize? {
         let font = EditorFont.mono()
-        let lines = text.components(separatedBy: "\n")
+        // what the view shows, which is ahead of `text` while typing
+        let lines = (uiView.text ?? text).components(separatedBy: "\n")
         let widest = CGFloat(lines.map(\.utf16.count).max() ?? 0) * EditorFont.charWidth(font)
         return CGSize(width: max(widest + EditorFont.charWidth(font) * 2, proposal.width.map { $0 - 16 } ?? 200, 200), height: CGFloat(lines.count) * font.lineHeight + 4)
     }

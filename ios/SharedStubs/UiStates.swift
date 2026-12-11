@@ -246,6 +246,8 @@ public struct TabUiState: Hashable, Sendable {
     public var canRate = false
     public var myNote: String? = nil
     public var canEditNote = false
+    /// The signed-in user wrote this private or pending tab, so can change it in place rather than suggest a fix
+    public var canEditOwn = false
     public var fontSizeSp: Double = 14
     public var fontStyle: FontStyle = .modern
     public var pageTurnerMode: PageTurnerMode = .off
@@ -441,6 +443,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var problems: [SubmitProblem] = [.songNotLoaded, .noContent, .noDifficulty, .noTuning]
     public var isSignedIn = false
     public var hasPendingFix = false
+    /// For a new tab or version: keep it to the user (private) rather than submitting it for review. On by default.
+    public var keepPrivate = true
     /// The tab content markup and the selection in it: the source of truth, which the visual editor writes back to
     public var content = ""
     public var selectionStart = 0
@@ -455,6 +459,9 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var editor = DocumentEditorState()
     public init() {}
     public var canSubmit: Bool { problems.isEmpty }
+
+    /// `CreateTabViewModel.CAPO_RANGE`: the capos a tab can have (a test checks the two are the same)
+    public static let capoRange = 0...30
 }
 
 // MARK: - Tuner
