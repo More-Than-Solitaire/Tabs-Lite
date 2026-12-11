@@ -647,15 +647,16 @@ class TabViewModel(
         }
 
     // only versions of the same type, so a chords tab's version picker doesn't list bass or drum tabs,
-    // and no pending tabs but this one
-    private val songVersions: Flow<List<Tab>> = source
-        .map { it?.tab?.let { tab -> Triple(tab.songId, tab.type, tab.tabId) } }
-        .distinctUntilChanged()
-        .flatMapLatest { song ->
+    // and only the pending, private and taken-down tabs that are this one, the user's own or saved in a playlist
+    private val songVersions: Flow<List<Tab>> = combine(
+        source.map { it?.tab?.let { tab -> Triple(tab.songId, tab.type, tab.tabId) } }.distinctUntilChanged(),
+        account.signedInUid,
+    ) { song, uid -> song to uid }
+        .flatMapLatest { (song, uid) ->
             if (song == null) {
                 flowOf(emptyList())
             } else {
-                tabs.observeVersions(song.first, includeTabId = song.third).map { versions -> versions.filter { it.type == song.second } }
+                tabs.observeVersions(song.first, includeTabId = song.third, viewerUid = uid).map { versions -> versions.filter { it.type == song.second } }
             }
         }
 

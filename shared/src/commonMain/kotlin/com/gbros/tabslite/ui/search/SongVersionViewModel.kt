@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.search
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.Tab
@@ -12,11 +13,13 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -51,14 +54,17 @@ data class SongVersionUiState(
  *
  * @param [initialType] the type to show first, if the song has any versions of it
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class SongVersionViewModel(
     private val songId: String,
     private val tabs: TabRepository,
+    account: AccountRepository,
     nowPlaying: NowPlayingRepository,
     initialType: TabType? = null,
 ) : ViewModel() {
 
-    private val versions = tabs.observeVersions(songId)
+    // pending, private and taken-down tabs only if they're the signed-in user's own or saved in a playlist
+    private val versions = account.signedInUid.flatMapLatest { uid -> tabs.observeVersions(songId, viewerUid = uid) }
 
     /**
      * The type the user picked, or null to show the song's first type

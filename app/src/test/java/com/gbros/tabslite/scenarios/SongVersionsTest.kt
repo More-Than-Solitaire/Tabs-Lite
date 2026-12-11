@@ -75,6 +75,42 @@ class SongVersionsTest {
     }
 
     @Test
+    fun aPendingTabSavedInAPlaylistIsListedWithItsSong() = app.scenario {
+        val approved = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1)
+        val pending = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2, status = "pending")
+        newTabScreen(pending.tabId).tapFavorite()
+
+        assertEquals(listOf(1, 2), newTabScreen(approved.tabId).state.shown().songVersions.map { it.version }.sorted())
+        assertEquals(listOf(1, 2), newSongVersions(approved.songId).state.shown().versions.map { it.version }.sorted())
+    }
+
+    @Test
+    fun theUsersOwnPendingTabIsListedWithItsSong() = app.scenario {
+        val approved = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1)
+        val pending = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2, status = "pending", author = "alice")
+        newTabScreen(pending.tabId).state.shown()  // stores it
+
+        assertEquals(listOf(approved.tabId), newSongVersions(approved.songId).state.shown().versions.map { it.tabId })
+
+        signIn("alice")
+        assertEquals(listOf(1, 2), newTabScreen(approved.tabId).state.shown().songVersions.map { it.version }.sorted())
+        assertEquals(listOf(1, 2), newSongVersions(approved.songId).state.shown().versions.map { it.version }.sorted())
+    }
+
+    @Test
+    fun onlyTheUsersOwnPrivateTabsAreListedWithTheirSong() = app.scenario {
+        val approved = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1)
+        val own = backend.addPrivateTab(songName = "Wonderwall", artistName = "Oasis", author = "alice")
+        val sharedWithAlice = backend.addPrivateTab(songName = "Wonderwall", artistName = "Oasis", author = "bob", readers = listOf("alice"))
+        signIn("alice")
+        newTabScreen(own.tabId).state.shown()  // stores them
+        newTabScreen(sharedWithAlice.tabId).state.shown()
+
+        assertEquals(setOf(approved.tabId, own.tabId), newSongVersions(approved.songId).state.shown().versions.map { it.tabId }.toSet())
+        assertEquals(setOf(approved.tabId, own.tabId), newTabScreen(approved.tabId).state.shown().songVersions.map { it.tabId }.toSet())
+    }
+
+    @Test
     fun aDownloadedTabStillOpensWhenItsVersionsCantBeFetched() = app.scenario {
         val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
         newTabScreen(tab.tabId).state.shown()  // downloads the tab
