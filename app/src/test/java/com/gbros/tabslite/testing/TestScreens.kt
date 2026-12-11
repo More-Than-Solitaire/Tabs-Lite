@@ -203,9 +203,14 @@ class TestPlaylistScreen internal constructor(
     fun remove(index: Int) = viewModel.entryRemoved(state.value.songs[index].entry)
 
     /**
-     * Edit the playlist's title (saved when the title field loses focus)
+     * Edit the playlist's title (as the title field saves it)
      */
     fun rename(title: String) = viewModel.titleChanged(title)
+
+    /**
+     * Edit the playlist's description (as the description field saves it)
+     */
+    fun describe(description: String) = viewModel.descriptionChanged(description)
 
     /**
      * Delete the playlist with the trash button, confirming the dialog
