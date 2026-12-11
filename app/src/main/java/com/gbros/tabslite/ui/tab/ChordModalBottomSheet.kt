@@ -59,6 +59,11 @@ fun ChordModalBottomSheet(
     onNotationChange: (ChordNotation) -> Unit = {},
     simplify: SimplifyChordsUiState = SimplifyChordsUiState(),
     onSimplifyClick: () -> Unit = {},
+    /**
+     * The instruments and tunings offered ([TabChordsUiState.instrumentOptions], [TabChordsUiState.tuningOptions])
+     */
+    instrumentOptions: List<Instrument> = Instrument.entries,
+    tuningOptions: List<ChordTuning> = ChordTuning.forInstrument(instrument),
 ){
     // the English chord name, written in the chosen notation
     val shownTitle = notation.display(title)
@@ -90,6 +95,8 @@ fun ChordModalBottomSheet(
                     onInstrumentSelected = onInstrumentSelected,
                     onTuningSelected = onTuningSelected,
                     onNavigateToAccount = onNavigateToAccount,
+                    instruments = instrumentOptions,
+                    tunings = tuningOptions,
                 )
                 ChordSettingsButton(
                     useFlats = useFlats,

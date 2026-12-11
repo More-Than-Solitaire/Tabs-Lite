@@ -33,6 +33,7 @@ public final class FakeTunerViewModel: TunerViewModeling {
         state.useFlats = store.settings.useFlats
         state.notation = store.settings.chordNotation
         state.isPlus = store.isPlus
+        state.proAvailable = store.accountsAvailable
         state.microphoneError = microphoneError
         return state
     }
@@ -93,6 +94,7 @@ public final class FakeTuningPickerViewModel: TuningPickerViewModeling {
         state.useFlats = store.settings.useFlats
         state.notation = store.settings.chordNotation
         state.isPlus = store.isPlus
+        state.proAvailable = store.accountsAvailable
         return state
     }
 
@@ -128,6 +130,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         state.autoscrollHideSystemBars = store.settings.autoscrollHideSystemBars
         state.pageTurnerMode = store.isPlus ? store.settings.pageTurnerMode : .off
         state.isPlus = store.isPlus
+        state.proAvailable = store.accountsAvailable
         state.chordNotation = store.settings.chordNotation
         return state
     }

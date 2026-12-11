@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 struct TabScreen: View {
     let viewModel: any TabViewModeling
     @Environment(Router.self) private var router
+    @Environment(\.openURL) private var openURL
     @State private var autoscroll = AutoscrollDriver()
     @State private var showingSimplify = false
     @State private var showingAddToPlaylist = false
@@ -189,10 +190,23 @@ struct TabScreen: View {
                         Label(L.s("label_export"), systemImage: "square.and.arrow.up.on.square")
                     }
                     Menu {
-                        Button { router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil)) } label: {
+                        // without accounts, both open the tab on tabslite.com's create page
+                        Button {
+                            if let web = state.suggestFixOnWebUrl, let url = URL(string: web) {
+                                openURL(url)
+                            } else {
+                                router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil))
+                            }
+                        } label: {
                             Label(L.s("action_suggest_fix"), systemImage: "pencil")
                         }
-                        Button { router.push(.createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil)) } label: {
+                        Button {
+                            if let web = state.newVersionOnWebUrl, let url = URL(string: web) {
+                                openURL(url)
+                            } else {
+                                router.push(.createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil))
+                            }
+                        } label: {
                             Label(L.s("action_add_new_version"), systemImage: "plus.square.on.square")
                         }
                     } label: {
@@ -208,7 +222,14 @@ struct TabScreen: View {
                     .pickerStyle(.menu)
                     Divider()
                     Button { viewModel.onReload() } label: { Label(L.s("generic_action_reload"), systemImage: "arrow.clockwise") }
-                    Button { showingFeedback = true } label: { Label(L.s("tab_action_report_problem"), systemImage: "exclamationmark.bubble") }
+                    Button {
+                        // without accounts (or Sentry), a problem is reported by email
+                        if state.reportsProblemsByEmail {
+                            if let url = SupportEmail.url(subject: "Problem with a tab", about: "Tab: " + TabLink.link(tabId: tab.tabId)) { openURL(url) }
+                        } else {
+                            showingFeedback = true
+                        }
+                    } label: { Label(L.s("tab_action_report_problem"), systemImage: "exclamationmark.bubble") }
                 } label: {
                     Label(L.s("generic_action_more"), systemImage: "ellipsis.circle")
                 }

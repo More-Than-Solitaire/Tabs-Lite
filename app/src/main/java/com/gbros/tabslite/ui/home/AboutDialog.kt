@@ -83,9 +83,21 @@ fun AboutDialog(
     selectedFontStyle: FontStyle,
     selectedAutoscrollMode: AutoscrollMode,
     onDismissRequest: () -> Unit,
-    onNavigateToAccount: () -> Unit,
+    /**
+     * Opens the account screen (Tabs Lite Pro), or null to hide it, in an edition without accounts
+     */
+    onNavigateToAccount: (() -> Unit)?,
+    /**
+     * Whether to link to the app's Google Play page to leave a review (not in the free software
+     * edition, which isn't on Google Play)
+     */
+    showLeaveReview: Boolean = true,
     onCreateTabClicked: () -> Unit,
-    onImportTabClicked: () -> Unit,
+    /**
+     * Picks a tab file to import, or null to hide Import, in an edition without accounts (an
+     * imported tab needs sign-in to submit)
+     */
+    onImportTabClicked: (() -> Unit)?,
     onExportPlaylistsClicked: () -> Unit,
     onImportPlaylistsClicked: () -> Unit,
     onNavigateToTuner: () -> Unit,
@@ -110,7 +122,7 @@ fun AboutDialog(
                 shape = MaterialTheme.shapes.extraLarge
             ) {
                 Column(modifier = Modifier.heightIn(max = dialogMaxHeight)) {
-                    MenuHeader(isLandscape = isLandscape, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount)
+                    MenuHeader(isLandscape = isLandscape, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount, showLeaveReview = showLeaveReview)
 
                     // creating and importing tabs, the tuner, and backups
                     val actions = @Composable { shapeOf: @Composable (Int) -> Shape ->
@@ -201,7 +213,7 @@ fun AboutDialog(
                             settings(groupedShape(3, count = 5))
                             feedback(groupedShape(4, count = 5))
                         }
-                        ReviewDonateButtons(onNavigateToAccount)
+                        ReviewDonateButtons(onNavigateToAccount, showLeaveReview)
                     }
 
                     AboutCredit()
@@ -228,7 +240,7 @@ private fun groupedShape(index: Int, count: Int): Shape {
 }
 
 @Composable
-private fun MenuHeader(isLandscape: Boolean, onDismissRequest: () -> Unit, onNavigateToAccount: () -> Unit) {
+private fun MenuHeader(isLandscape: Boolean, onDismissRequest: () -> Unit, onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
     if (isLandscape) {
         val uriHandler = LocalUriHandler.current
         Row(
@@ -247,11 +259,15 @@ private fun MenuHeader(isLandscape: Boolean, onDismissRequest: () -> Unit, onNav
             )
             Spacer(modifier = Modifier.weight(1f))
             // the Pro, Review and Donate buttons, which sit under the menu in portrait
-            TextButton(onClick = onNavigateToAccount) {
-                Text(text = stringResource(id = R.string.plus_title))
+            if (onNavigateToAccount != null) {
+                TextButton(onClick = onNavigateToAccount) {
+                    Text(text = stringResource(id = R.string.plus_title))
+                }
             }
-            TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
-                Text(text = stringResource(id = R.string.app_action_leave_review))
+            if (showLeaveReview) {
+                TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
+                    Text(text = stringResource(id = R.string.app_action_leave_review))
+                }
             }
             TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
                 Text(text = stringResource(id = R.string.app_action_donate))
@@ -297,7 +313,7 @@ private fun MenuSection(shape: Shape, title: String? = null, content: @Composabl
  * The two ways to start a new tab, as the menu's most prominent buttons
  */
 @Composable
-private fun CreateImportButtons(onCreateTabClicked: () -> Unit, onImportTabClicked: () -> Unit) {
+private fun CreateImportButtons(onCreateTabClicked: () -> Unit, onImportTabClicked: (() -> Unit)?) {
     Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(
@@ -309,25 +325,29 @@ private fun CreateImportButtons(onCreateTabClicked: () -> Unit, onImportTabClick
                 Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
                 Text(text = stringResource(id = R.string.menu_action_create_tab), maxLines = 1)
             }
-            FilledTonalButton(
-                onClick = onImportTabClicked,
-                modifier = Modifier.weight(1f),
-                contentPadding = ButtonDefaults.ButtonWithIconContentPadding
-            ) {
-                Icon(imageVector = Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                Text(text = stringResource(id = R.string.menu_action_import_tab), maxLines = 1)
+            if (onImportTabClicked != null) {
+                FilledTonalButton(
+                    onClick = onImportTabClicked,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding
+                ) {
+                    Icon(imageVector = Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(text = stringResource(id = R.string.menu_action_import_tab), maxLines = 1)
+                }
             }
         }
-        Text(
-            text = stringResource(id = R.string.menu_description_import_tab),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)
-        )
+        if (onImportTabClicked != null) {
+            Text(
+                text = stringResource(id = R.string.menu_description_import_tab),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            )
+        }
     }
 }
 
@@ -481,18 +501,22 @@ private fun AboutCredit() {
 }
 
 @Composable
-private fun ReviewDonateButtons(onNavigateToAccount: () -> Unit) {
+private fun ReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
         val uriHandler = LocalUriHandler.current
-        TextButton(onClick = onNavigateToAccount) {
-            Text(text = stringResource(id = R.string.plus_title))
+        if (onNavigateToAccount != null) {
+            TextButton(onClick = onNavigateToAccount) {
+                Text(text = stringResource(id = R.string.plus_title))
+            }
         }
-        TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
-            Text(text = stringResource(id = R.string.app_action_leave_review))
+        if (showLeaveReview) {
+            TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
+                Text(text = stringResource(id = R.string.app_action_leave_review))
+            }
         }
         TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
             Text(text = stringResource(id = R.string.app_action_donate))
@@ -511,6 +535,30 @@ private fun AboutDialogPreview() {
             onNavigateToAccount = {},
             onCreateTabClicked = {},
             onImportTabClicked = {},
+            onExportPlaylistsClicked = {},
+            onImportPlaylistsClicked = {},
+            onNavigateToTuner = {},
+            onSwitchThemeMode = {},
+            onSwitchFontStyle = {},
+            onSwitchAutoscrollMode = {},
+            onNavigateToAdvancedSettings = {},
+            onSendFeedbackClicked = {},
+        )
+    }
+}
+
+@Composable @Preview
+private fun AboutDialogWithoutAccountsPreview() {
+    AppTheme {
+        AboutDialog(
+            selectedTheme = ThemeSelection.System,
+            selectedFontStyle = FontStyle.Modern,
+            selectedAutoscrollMode = AutoscrollMode.Timed,
+            onDismissRequest = {},
+            onNavigateToAccount = null,
+            showLeaveReview = false,
+            onCreateTabClicked = {},
+            onImportTabClicked = null,
             onExportPlaylistsClicked = {},
             onImportPlaylistsClicked = {},
             onNavigateToTuner = {},

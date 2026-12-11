@@ -3,8 +3,6 @@ package com.gbros.tabslite.ui.account
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.net.Uri
-import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -83,6 +81,7 @@ import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.supportEmailUri
 import java.text.DateFormat
 import java.util.Date
 import kotlin.time.Clock
@@ -93,8 +92,6 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data object AccountRoute
-
-private const val SUPPORT_EMAIL = "support@tabslite.com"
 
 /**
  * The website's account page, where Pro can be bought with the same account
@@ -483,7 +480,7 @@ private fun SignedInContent(
     if (isPlus) {
         Button(
             modifier = Modifier.fillMaxWidth(),
-            onClick = { uriHandler.tryOpenUri(supportEmailUri(context)) }
+            onClick = { uriHandler.tryOpenUri(proSupportEmailUri(context)) }
         ) {
             Text(text = stringResource(id = R.string.account_action_contact_support))
         }
@@ -535,19 +532,8 @@ private fun SignedInContent(
  * A mailto link to priority support, tagged so Pro requests can be answered first. Includes a
  * short account reference instead of the full account ID.
  */
-private fun supportEmailUri(context: Context): String {
-    val accountReference = context.appContainer.account.currentUser.value?.uid?.take(8) ?: ""
-    val appVersion = try {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    } catch (_: Exception) {
-        null
-    }
-    val subject = Uri.encode("[Pro] Tabs Lite support")
-    val body = Uri.encode(
-        "\n\n---\nApp version: ${appVersion ?: "unknown"}\nDevice: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})\nAccount: $accountReference\n"
-    )
-    return "mailto:$SUPPORT_EMAIL?subject=$subject&body=$body"
-}
+private fun proSupportEmailUri(context: Context): String =
+    supportEmailUri(context, subject = "[Pro] Tabs Lite support", accountReference = context.appContainer.account.currentUser.value?.uid?.take(8) ?: "")
 
 /**
  * Find the activity hosting a composable, which Play Billing needs to show its purchase sheet

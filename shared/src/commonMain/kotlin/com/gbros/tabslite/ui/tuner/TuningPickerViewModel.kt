@@ -36,7 +36,43 @@ data class TuningPickerUiState(
     val useFlats: Boolean = Settings().useFlats,
     val notation: ChordNotation = Settings().chordNotation,
     val isPlus: Boolean = false,
-)
+    /**
+     * Whether Pro features are shown at all. Without Pro in this edition, the Pro tunings, custom
+     * tunings and A4 pitch are hidden rather than locked.
+     */
+    val proAvailable: Boolean = true,
+) {
+    /**
+     * Whether [instrument] is listed: Pro instruments are left out without Pro in this edition
+     */
+    fun shows(instrument: TunerInstrument): Boolean = proAvailable || !instrument.isPlus
+
+    /**
+     * Whether [tuning] is listed: Pro and custom tunings are left out without Pro in this edition
+     */
+    fun shows(tuning: Tuning): Boolean = proAvailable || tuning.isAvailable(isPlus)
+
+    /**
+     * Whether custom tunings (a Pro feature) are listed, with the button to create one
+     */
+    val showCustomTunings: Boolean get() = proAvailable
+
+    /**
+     * The built-in tunings listed for [instrument]
+     */
+    fun presetsFor(instrument: TunerInstrument): List<Tuning> = TuningPresets.forInstrument(instrument).filter(::shows)
+
+    /**
+     * The custom tunings listed for [instrument]
+     */
+    fun customTuningsFor(instrument: TunerInstrument): List<Tuning> =
+        if (showCustomTunings) customTunings.filter { it.instrument == instrument } else emptyList()
+
+    /**
+     * How many tunings are listed for [instrument]
+     */
+    fun tuningCount(instrument: TunerInstrument): Int = presetsFor(instrument).size + customTuningsFor(instrument).size
+}
 
 /**
  * Picks the tuner's instrument and tuning, and creates, edits and deletes custom tunings
@@ -61,8 +97,9 @@ class TuningPickerViewModel(
             useFlats = settings.useFlats,
             notation = settings.chordNotation,
             isPlus = isPlus,
+            proAvailable = account.proAvailable,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, TuningPickerUiState(instrument = initialInstrument))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, TuningPickerUiState(instrument = initialInstrument, proAvailable = account.proAvailable))
 
     /**
      * Show the tunings for [instrument]

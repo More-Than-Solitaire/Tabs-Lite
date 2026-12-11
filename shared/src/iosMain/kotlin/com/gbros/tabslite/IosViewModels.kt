@@ -40,15 +40,15 @@ class IosViewModels(private val app: AppContainer) {
         documents = app.documents,
     )
 
-    fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, allowPending = false, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying)
+    fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, allowPending = false, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying, app.edition)
 
-    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, allowPending = false, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying)
+    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, allowPending = false, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying, app.edition)
 
     /**
      * The search for the song a new tab is a version of: tabs waiting for review count, and every
      * kind of tab is searched for
      */
-    fun songSelection(query: String): SearchViewModel = SearchViewModel(query, artistId = null, allowPending = true, letUserChooseTypes = false, app.tabs, app.settings, app.nowPlaying)
+    fun songSelection(query: String): SearchViewModel = SearchViewModel(query, artistId = null, allowPending = true, letUserChooseTypes = false, app.tabs, app.settings, app.nowPlaying, app.edition)
 
     fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.nowPlaying, type)
 
@@ -73,7 +73,7 @@ class IosViewModels(private val app: AppContainer) {
 
     fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account)
 
-    fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists)
+    fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.edition)
 
     fun createSong(songName: String): CreateSongViewModel = CreateSongViewModel(songName, app.tabs, app.account)
 

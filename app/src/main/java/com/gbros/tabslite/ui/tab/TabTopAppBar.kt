@@ -80,10 +80,19 @@ fun TabTopAppBar(isFavorite: Boolean,
                   */
                  onImportFile: (file: Uri) -> Unit = {},
                  /**
+                  * Whether the Import / export dialog offers importing a file, which needs the create
+                  * screen (not in an edition without accounts)
+                  */
+                 showImport: Boolean = true,
+                 /**
                   * Whether the user has a note on this tab, and whether they can write one (they're signed in)
                   */
                  hasNote: Boolean = false,
                  canEditNote: Boolean = false,
+                 /**
+                  * Whether the menu has notes at all (an edition without accounts has none)
+                  */
+                 showNote: Boolean = true,
                  onNoteClick: () -> Unit = {},
                  /**
                   * Whether the menu offers writing chords with flats (tabs without chords have none to write)
@@ -193,25 +202,27 @@ fun TabTopAppBar(isFavorite: Boolean,
                         showAddToPlaylistDialog = true
                     }
                 )
-                DropdownMenuItem(
-                    text = {
-                        val noteLabel = stringResource(
-                            when {
-                                !canEditNote -> R.string.tab_sign_in_to_add_note
-                                hasNote -> R.string.tab_edit_note
-                                else -> R.string.tab_add_note
+                if (showNote) {
+                    DropdownMenuItem(
+                        text = {
+                            val noteLabel = stringResource(
+                                when {
+                                    !canEditNote -> R.string.tab_sign_in_to_add_note
+                                    hasNote -> R.string.tab_edit_note
+                                    else -> R.string.tab_add_note
+                                }
+                            )
+                            Row {
+                                Icon(imageVector = Icons.AutoMirrored.Filled.Notes, contentDescription = null)
+                                Text(text = noteLabel, modifier = Modifier.padding(top = 2.dp, start = 4.dp))
                             }
-                        )
-                        Row {
-                            Icon(imageVector = Icons.AutoMirrored.Filled.Notes, contentDescription = null)
-                            Text(text = noteLabel, modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                        },
+                        onClick = {
+                            showMenu = false
+                            onNoteClick()
                         }
-                    },
-                    onClick = {
-                        showMenu = false
-                        onNoteClick()
-                    }
-                )
+                    )
+                }
                 if (showUseFlats) {
                     UseFlatsMenuItem(
                         useFlats = useFlats,
@@ -307,10 +318,12 @@ fun TabTopAppBar(isFavorite: Boolean,
                 }
                 exportDataFilePickerActivityLauncher.launch(exportFileIntent)
             },
-            onImport = {
-                showImportExportDialog = false
-                importFilePickerLauncher.launch(arrayOf("*/*"))
-            },
+            onImport = if (showImport) {
+                {
+                    showImportExportDialog = false
+                    importFilePickerLauncher.launch(arrayOf("*/*"))
+                }
+            } else null,
             onDismiss = { showImportExportDialog = false },
         )
     }

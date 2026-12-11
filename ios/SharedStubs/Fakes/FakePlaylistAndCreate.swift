@@ -23,6 +23,7 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
         state.description = playlist?.description ?? ""
         state.songs = store.playlistTabs(playlistId)
         state.isPlus = store.isPlus
+        state.accountsAvailable = store.accountsAvailable
         if let syncId = playlist?.syncId, store.sharedSyncIds.contains(syncId) {
             state.shareLink = SharedPlaylist.link(shareId: syncId)
         }
@@ -82,7 +83,7 @@ public final class FakeSharedPlaylistViewModel: SharedPlaylistViewModeling {
     public init(store: FakeStore = .shared, shareId: String) {
         self.store = store
         self.shareId = shareId
-        state = SharedPlaylistUiState(status: shareId == "missing" ? .notFound : .loaded(playlist: SampleData.sharedPlaylist))
+        state = SharedPlaylistUiState(status: shareId == "missing" ? .notFound : .loaded(playlist: SampleData.sharedPlaylist), accountsAvailable: store.accountsAvailable)
     }
 
     public func retry() {
