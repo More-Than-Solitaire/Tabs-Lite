@@ -1,11 +1,16 @@
 package com.gbros.tabslite.data.firebase
 
+import com.gbros.tabslite.data.chord.ChordTuning
+import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.utilities.AccessDeniedException
+import com.gbros.tabslite.utilities.ErrorReporter
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -39,6 +44,33 @@ class BridgedTabsBackendTest {
         "contributor" to mapOf("user_id" to "0", "username" to ""),
         "content" to "[ch]G[/ch] Amazing grace",
     )
+
+    @AfterTest
+    fun stopReporting() {
+        ErrorReports.reporter = ErrorReporter.None
+    }
+
+    @Test
+    fun chordsWithNoShapesAreReportedWithTheTabTheyreOn() = runTest {
+        val warnings = mutableListOf<Map<String, String>>()
+        ErrorReports.reporter = object : ErrorReporter {
+            override fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>) = Unit
+
+            override fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>) {
+                warnings += tags
+            }
+        }
+        val standard = ChordTuning.standard(Instrument.Guitar)!!
+        val shapes = mapOf("chord" to "G", "variations" to listOf<Any>())
+        firestore.queryResult = { FirestoreQuerySnapshot(listOf(FirestoreDocument("G", shapes)), isFromCache = false) }
+
+        backend.fetchChordVariations(listOf("G", "Gadd9/F#"), standard, tabId = "t1")
+
+        assertEquals(
+            listOf(mapOf("instrument" to "guitar", "tuning" to "E A D G B E", "tab_id" to "t1", "chord" to "Gadd9/F#")),
+            warnings,
+        )
+    }
 
     @Test
     fun signedOutTabFetchAsksTheServerForPublicTabs() = runTest {
