@@ -125,21 +125,7 @@ private fun SongPickerContent(
             else -> Spacer(Modifier.height(8.dp))
         }
 
-        picker.results.forEach { song ->
-            val picked = !pickedIsNew && song.songName == pickedSongName && song.artistName == pickedArtistName
-            SongRow(
-                title = song.songName,
-                subtitle = song.artistName,
-                picked = picked,
-                onClick = {
-                    actions.songPicked(song)
-                    onPicked()
-                }
-            )
-        }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
+        // above the results, so it's in reach however many songs were found
         if (!addingNewSong) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -177,6 +163,21 @@ private fun SongPickerContent(
                     actions.newSongPicked()
                     onPicked()
                 },
+            )
+        }
+
+        if (picker.results.isNotEmpty()) HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+        picker.results.forEach { song ->
+            val picked = !pickedIsNew && song.songName == pickedSongName && song.artistName == pickedArtistName
+            SongRow(
+                title = song.songName,
+                subtitle = song.artistName,
+                picked = picked,
+                onClick = {
+                    actions.songPicked(song)
+                    onPicked()
+                }
             )
         }
     }
@@ -223,7 +224,7 @@ private fun NewSongForm(
     onChange: (songName: String, artistName: String, genre: SongGenre) -> Unit,
     onPick: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
         Text(stringResource(id = R.string.title_new_song), style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = songName,

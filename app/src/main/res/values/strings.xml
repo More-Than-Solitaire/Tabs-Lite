@@ -250,7 +250,7 @@
     <string name="hint_song_picker" translation_description="Explanation at the top of the song picker sheet">Search for the song this is a tab of, or add it if it isn\'t on Tabs Lite yet.</string>
     <string name="label_search_songs" translation_description="Label of the search field in the song picker sheet">Search songs</string>
     <string name="label_picked_song" translation_description="Accessibility description of the check mark next to the song already picked in the song picker">Picked</string>
-    <string name="message_song_picker_no_results" translation_description="Shown in the song picker when the search found no songs">No songs found. Add it as a new song below.</string>
+    <string name="message_song_picker_no_results" translation_description="Shown in the song picker when the search found no songs">No songs found. Add it as a new song.</string>
     <string name="action_add_new_song" translation_description="Row in the song picker that opens the fields for adding a song that isn't on Tabs Lite yet">Add a new song</string>
     <string name="action_add_named_new_song" translation_description="Row in the song picker that opens the fields for adding a song that isn't on Tabs Lite yet, named after what the user searched for. %1$s is the search.">Add “%1$s” as a new song</string>
     <string name="title_new_song" translation_description="Heading of the fields for adding a new song in the song picker">New song</string>

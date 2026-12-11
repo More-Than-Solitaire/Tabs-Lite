@@ -302,8 +302,7 @@ fun SearchScreen(
  */
 @Composable
 private fun WriteTabRow(query: String, onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 8.dp)
@@ -311,12 +310,10 @@ private fun WriteTabRow(query: String, onClick: () -> Unit) {
         Text(
             text = stringResource(id = R.string.message_song_not_found),
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 8.dp)
+            modifier = Modifier.padding(horizontal = 8.dp)
         )
-        TextButton(onClick = onClick, modifier = Modifier.weight(1f, fill = false)) {
-            Text(text = stringResource(id = R.string.action_write_tab_for, query.trim()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TextButton(onClick = onClick) {
+            Text(text = stringResource(id = R.string.action_write_tab_for, query.trim()), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
