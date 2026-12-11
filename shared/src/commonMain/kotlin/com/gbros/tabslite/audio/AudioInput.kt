@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.Flow
  */
 interface AudioInput {
     /**
-     * The sample rate audio is captured at
+     * The sample rate audio is captured at. Only read it once [windows] has emitted: on iOS the
+     * rate is only known once recording has started.
      */
     val sampleRate: Int
 

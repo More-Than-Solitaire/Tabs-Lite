@@ -49,7 +49,8 @@ final class AutoscrollDriver: NSObject {
         // the user may have dragged the tab since the last frame
         if abs(Double(scrollView.contentOffset.y) - position) > 2 { position = Double(scrollView.contentOffset.y) }
         position += pointsPerSecond * elapsed
-        let maxY = Double(scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height)
+        // a tab shorter than the screen can't scroll: its end is where it starts, as in scroll(by:)
+        let maxY = Double(max(scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height, -scrollView.adjustedContentInset.top))
         if position >= maxY {
             position = maxY
             scrollView.contentOffset.y = CGFloat(maxY)
