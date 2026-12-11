@@ -11,6 +11,8 @@ import com.gbros.tabslite.audio.AudioOutput
 class AudioTrackOutput : AudioOutput {
     private var track: AudioTrack? = null
 
+    // synchronized: ReferenceTonePlayer plays off the main thread, and stops on it when the screen closes
+    @Synchronized
     override fun play(samples: FloatArray, sampleRate: Int) {
         stop()
         val newTrack = AudioTrack.Builder()
@@ -35,6 +37,7 @@ class AudioTrackOutput : AudioOutput {
         track = newTrack
     }
 
+    @Synchronized
     override fun stop() {
         track?.let {
             try {

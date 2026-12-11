@@ -7,7 +7,6 @@ import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.Edition
-import com.gbros.tabslite.audio.AudioOutput
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
@@ -136,6 +135,11 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * The device microphone, for the tuner and chord following
      */
     val microphone = FakeMicrophone()
+
+    /**
+     * The device speaker, for the tuner's reference tones
+     */
+    val speaker = FakeSpeaker()
 
     /**
      * The usage metrics the app recorded
@@ -455,7 +459,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the tuner
      */
     fun newTuner(): TestTunerScreen {
-        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, microphone, AudioOutput.None, audioDispatcher = dispatcher))
+        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, microphone, speaker, audioDispatcher = dispatcher))
         return TestTunerScreen(viewModel).also(::open)
     }
 

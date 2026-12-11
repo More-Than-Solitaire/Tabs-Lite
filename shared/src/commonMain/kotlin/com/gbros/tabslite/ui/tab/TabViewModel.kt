@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -592,7 +593,8 @@ class TabViewModel(
         settings.observe { it.chordNotation },
     ) { source, localTranspose, useFlats, simplify, notation ->
         ContentOptions(source?.tab?.content.orEmpty(), localTranspose ?: source?.savedTranspose ?: 0, useFlats, simplify, notation)
-    }.distinctUntilChanged().map { (content, transpose, useFlats, simplify, notation) ->
+    }.distinctUntilChanged().mapLatest { (content, transpose, useFlats, simplify, notation) ->
+        // mapLatest, so quick taps on transpose drop the work for values they've already passed
         // transposing first, so a simplified chord is spelled like the transposed one
         val transposedText = TabContent.transpose(content, transpose, useFlats)
         val text = if (simplify == null) transposedText else TabContent.simplify(transposedText, simplify)
@@ -627,7 +629,7 @@ class TabViewModel(
             downloadChords(chords, tuning)
             tabs.observeFirstChordVariations(chords, tuning).map { it to emptyList() }
         }
-    }
+    }.flowOn(ioDispatcher) // working out every chord's piano voicing is too slow for the main thread
 
     private val chordDetails: Flow<ChordDetailsUiState?> = combine(
         screen.map { it.chordDetailsChord }.distinctUntilChanged(),
@@ -643,7 +645,7 @@ class TabViewModel(
                     .onStart { emit(ChordDetailsUiState(chord)) }
             }
         }
-    }
+    }.flowOn(ioDispatcher)
 
     private val chords: Flow<Pair<TabChordsUiState, ChordDetailsUiState?>> = combine(settings.settings, instrument, pinnedChords, chordDetails, account.isPlus) { settings, (instrument, tuning), pinned, details, isPlus ->
         TabChordsUiState(
@@ -734,7 +736,8 @@ class TabViewModel(
     private val chordSequence: StateFlow<ChordSequence> = transposed
         .map { it?.content?.contentBlocks.orEmpty() }
         .distinctUntilChanged()
-        .map { ChordSequence.from(it) }
+        .mapLatest { ChordSequence.from(it) }
+        .flowOn(ioDispatcher) // parses every chord in the tab
         .stateIn(viewModelScope, SharingStarted.Eagerly, ChordSequence.EMPTY)
 
     private val canFollowChords: Flow<Boolean> = chordSequence.map { it.events.size >= MIN_CHORDS_TO_FOLLOW }.distinctUntilChanged()
