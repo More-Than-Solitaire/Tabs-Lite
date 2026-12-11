@@ -76,18 +76,35 @@ final class TabLineLayoutTests: XCTestCase {
         XCTAssertEqual(TabLineLayout.chordRowText([ChordPlacement(column: 2, name: "Am"), ChordPlacement(column: 8, name: "C")]), "  Am    C")
     }
 
-    func testSegmentsBreakAtWordsAndChords() {
+    func testWordsSplitAtSpacesAndKeepTheirChords() {
         let line = TabLine(text: "Amazing grace", chords: [ChordPlacement(column: 1, name: "G"), ChordPlacement(column: 8, name: "C")])
-        XCTAssertEqual(TabLineLayout.segments(line), [
-            LyricSegment(chord: nil, text: "A"),
-            LyricSegment(chord: "G", text: "mazing "),
-            LyricSegment(chord: "C", text: "grace"),
+        XCTAssertEqual(TabLineLayout.words(line), [
+            LyricWord(text: "Amazing", chords: [WordChord(offset: 1, name: "G")]),
+            LyricWord(text: " "),
+            LyricWord(text: "grace", chords: [WordChord(offset: 0, name: "C")]),
         ])
     }
 
-    func testChordAtTheEndOfALineGetsItsOwnSegment() {
+    func testCloseChordsNeverSplitAWord() {
+        let line = TabLine(text: "wonderwall", chords: [ChordPlacement(column: 7, name: "Em"), ChordPlacement(column: 8, name: "G")])
+        XCTAssertEqual(TabLineLayout.words(line), [
+            LyricWord(text: "wonderwall", chords: [WordChord(offset: 7, name: "Em"), WordChord(offset: 8, name: "G")]),
+        ])
+    }
+
+    func testEachChordOverSpacesGetsItsOwnWord() {
+        let line = TabLine(text: "a   b", chords: [ChordPlacement(column: 0, name: "Em7"), ChordPlacement(column: 3, name: "C")])
+        XCTAssertEqual(TabLineLayout.words(line), [
+            LyricWord(text: "a", chords: [WordChord(offset: 0, name: "Em7")]),
+            LyricWord(text: "  "),
+            LyricWord(text: " ", chords: [WordChord(offset: 0, name: "C")]),
+            LyricWord(text: "b"),
+        ])
+    }
+
+    func testChordPastTheEndOfALineGoesOnTheLastWord() {
         let line = TabLine(text: "me", chords: [ChordPlacement(column: 2, name: "D")])
-        XCTAssertEqual(TabLineLayout.segments(line).last, LyricSegment(chord: "D", text: ""))
+        XCTAssertEqual(TabLineLayout.words(line), [LyricWord(text: "me", chords: [WordChord(offset: 2, name: "D")])])
     }
 
     func testChordLinksRoundTrip() {
