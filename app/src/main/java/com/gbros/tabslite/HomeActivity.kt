@@ -4,6 +4,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -21,6 +23,7 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
+import com.gbros.tabslite.utilities.KeyboardShortcutHelp
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 
@@ -60,6 +63,14 @@ class HomeActivity : ComponentActivity() {
         }
         setContentView(rootLayout)
         rootLayout.requestFocus()
+    }
+
+    /**
+     * List the keyboard shortcuts of the screens showing in Android's keyboard shortcuts helper (Meta+/)
+     */
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>?, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data?.addAll(KeyboardShortcutHelp.groups(this))
     }
 
     override fun onStart() {

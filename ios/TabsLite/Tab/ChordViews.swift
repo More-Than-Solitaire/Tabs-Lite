@@ -298,6 +298,7 @@ struct PinnedChordsStrip: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .hoverEffect()
                     }
                 } else {
                     ForEach(chords.pinnedVariations) { variation in
@@ -308,6 +309,7 @@ struct PinnedChordsStrip: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .hoverEffect()
                     }
                 }
             }

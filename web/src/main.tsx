@@ -8,7 +8,8 @@ import { startOfflineSync } from './data/offlineSync';
 import { startPrivateTabCleanup } from './data/tabs';
 import { FAVORITES_ID, getPlaylist } from './model/playlists';
 import { getLibrary } from './store/library';
-import { interceptLinks, useLocation } from './router';
+import { interceptLinks, navigate, useLocation } from './router';
+import { isApplePlatform, searchShortcut, TYPING_SELECTOR } from './model/shortcuts';
 import { initSentry, setReportTags } from './sentry';
 import { startUsageMetrics } from './usage';
 import { registerServiceWorker } from './serviceWorker';
@@ -183,6 +184,30 @@ function Footer() {
   );
 }
 
+/**
+ * Ctrl/⌘ F focuses the page's search field (the browser's find in page still works on pages without one), and /
+ * does too, going to the home page's search field from a page without one. Never while typing or in a dialog.
+ */
+function startSearchShortcut() {
+  const apple = isApplePlatform(navigator.platform);
+  window.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented) return;
+    const shortcut = searchShortcut(event, apple);
+    if (!shortcut) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest(`${TYPING_SELECTOR}, dialog`)) return;
+    const field = document.querySelector<HTMLInputElement>('main input[type="search"][name="q"]');
+    if (field) {
+      event.preventDefault();
+      field.focus();
+      field.select();
+    } else if (shortcut === 'slash') {
+      event.preventDefault();
+      navigate('/'); // its search field takes focus as it opens
+    }
+  });
+}
+
 function Root() {
   const url = useLocation();
   return (
@@ -211,5 +236,6 @@ startOfflineSync();
 startPrivateTabCleanup();
 registerServiceWorker();
 interceptLinks();
+startSearchShortcut();
 startUsageMetrics();
 render(<Root />, document.getElementById('root')!);

@@ -2307,3 +2307,23 @@ fieldset.card legend {
   flex: 1;
   color: var(--muted);
 }
+
+/* Touch screens (tablets and phones): the tab page's buttons are at least 44px tall, the smallest
+   comfortable touch target in Apple's and Material's guidelines. Last, so it wins over the phone
+   toolbar's smaller padding. */
+@media (pointer: coarse) {
+  .tab-actions button,
+  .tab-actions .button,
+  .toolbar button,
+  .playlist-nav .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .toolbar input[type='range'] {
+    min-height: 44px;
+  }
+}
