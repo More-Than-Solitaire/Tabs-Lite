@@ -6,9 +6,12 @@ import android.util.Log
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -40,6 +43,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -53,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
@@ -315,13 +320,18 @@ private fun TabDestination(
 
     // default the font size to whatever the user default font size is.  This respects system font settings.
     val defaultFontSize = MaterialTheme.typography.bodyLarge.fontSize
-    val defaultFontSizeInSp = if (defaultFontSize.isSp) {
+    val systemFontSizeInSp = if (defaultFontSize.isSp) {
         defaultFontSize.value
     } else if (defaultFontSize.isEm) {
         defaultFontSize.value / LocalDensity.current.density
     } else {
         FALLBACK_FONT_SIZE_SP
     }
+    // bigger on a tablet, which is often read from further away on a music stand
+    val defaultFontSizeInSp = TabPageLayout.defaultFontSize(
+        systemDefaultSp = systemFontSizeInSp,
+        smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp.toFloat(),
+    )
 
     val viewModel = viewModel {
         TabViewModel(
@@ -566,9 +576,16 @@ fun TabScreen(
     val followingChords = state.wantsMicrophone
     val currentChord = state.currentChord
     val followedChordPosition = remember { FollowedChordPosition() }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp.toFloat()
+    val largeScreen = smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP
+    // in landscape the pinned chords go down the side, rather than taking height from the tab
+    val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
+    val chordsInHeader = chordsPinned && !chordsInRail
     // the header is the first item, then the pinned chords if they're shown
-    val stickyHeaderItemIndex = if (chordsPinned) 1 else null
-    val firstBlockItemIndex = if (chordsPinned) 2 else 1
+    val stickyHeaderItemIndex = if (chordsInHeader) 1 else null
+    val firstBlockItemIndex = if (chordsInHeader) 2 else 1
     // how close the pinned chords are to sticking under the status bar: 0 while they're further
     // down the list than the status bar's height, 1 once they're stuck
     val statusBarHeightPx = WindowInsets.safeDrawing.getTop(LocalDensity.current)
@@ -601,7 +618,7 @@ fun TabScreen(
             viewportHeightPx = scrollState.layoutInfo.viewportSize.height,
             lineHeightPx = lineHeightPx,
             onToggleAutoscroll = onAutoscrollButtonClick,
-            scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } }
+            scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } },
         )
     }
 
@@ -627,9 +644,24 @@ fun TabScreen(
         }
     }
 
+    val layoutDirection = LocalLayoutDirection.current
+    // leave a little more room at the sides of a tablet's wider screen
+    val minSideMargin = if (largeScreen) 16.dp else 4.dp
+    val leftMargin = max(
+        max(minSideMargin, WindowInsets.safeDrawing.asPaddingValues().calculateLeftPadding(layoutDirection)),
+        sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateLeftPadding(layoutDirection))
+    )
+    val rightMargin = max(
+        max(minSideMargin, WindowInsets.safeDrawing.asPaddingValues().calculateRightPadding(layoutDirection)),
+        sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateRightPadding(layoutDirection))
+    )
+    // the chord rail is at the end, and keeps clear of the system bars itself
+    val railOnRight = layoutDirection == LayoutDirection.Ltr
+    Row(modifier = Modifier.fillMaxSize()) {
     LazyColumn (
         state = scrollState,
         modifier = Modifier
+            .weight(1f)
             .onGloballyPositioned { followedChordPosition.listTop = it.positionInWindow().y }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -655,17 +687,10 @@ fun TabScreen(
             }
             .windowInsetsPadding(
                 WindowInsets(
-                    left = max(
-                        max(4.dp, WindowInsets.safeDrawing.asPaddingValues().calculateLeftPadding(LocalLayoutDirection.current)),
-                        sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateLeftPadding(LocalLayoutDirection.current))
-                    ),
-                    right = max(
-                        max(4.dp, WindowInsets.safeDrawing.asPaddingValues().calculateRightPadding(LocalLayoutDirection.current)),
-                        sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateRightPadding(LocalLayoutDirection.current))
-                    )
+                    left = if (chordsInRail && !railOnRight) minSideMargin else leftMargin,
+                    right = if (chordsInRail && railOnRight) minSideMargin else rightMargin,
                 )
             )
-            .fillMaxWidth()
     )
     {
         item {
@@ -790,7 +815,7 @@ fun TabScreen(
         }
 
         // Sticky pinned chords header
-        if (chordsPinned) {
+        if (chordsInHeader) {
             stickyHeader {
                 PinnedChords(
                     chords = state.chords.pinnedVariations,
@@ -880,6 +905,18 @@ fun TabScreen(
             }
         }
     }
+
+    if (chordsInRail) {
+        ChordRail(
+            chords = state.chords.pinnedVariations,
+            pianoChords = state.chords.pinnedPianoChords,
+            instrument = state.chords.instrument,
+            notation = state.chords.chordNotation,
+            columns = TabPageLayout.chordRailColumns(smallestScreenWidthDp),
+            onChordClick = onTextClick
+        )
+    }
+    }  // Row
 
     if (showSimplifySheet) {
         SimplifyChordsSheet(state = state.chords.simplify, actions = simplifyActions, onDismiss = { showSimplifySheet = false })
@@ -1008,6 +1045,7 @@ fun TabScreen(
             }
         }
     }
+    }  // BoxWithConstraints
 }
 
 /**
