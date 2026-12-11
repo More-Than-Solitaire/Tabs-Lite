@@ -8,6 +8,10 @@ enum SignInLinks {
     /// - Returns: whether `url` was a sign-in link
     @MainActor
     static func handle(_ url: URL, router: Router) -> Bool {
+        #if FOSS
+        // no accounts to sign in to
+        return false
+        #else
         if GoogleSignInService.shared.handle(url) { return true }
         guard !ViewModelSource.useFakes else { return false }
         let account = SharedApp.shared.container.account
@@ -19,5 +23,6 @@ enum SignInLinks {
             router.push(.account)
         }
         return true
+        #endif
     }
 }

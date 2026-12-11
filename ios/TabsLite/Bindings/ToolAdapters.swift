@@ -129,6 +129,7 @@ extension SharedStubs.TunerUiState {
         useFlats = state.useFlats
         notation = state.notation.sameCase(in: SharedStubs.ChordNotation.self)
         isPlus = state.isPlus
+        proAvailable = state.proAvailable
         microphoneError = state.microphoneError
     }
 }
@@ -142,6 +143,7 @@ extension SharedStubs.TuningPickerUiState {
         useFlats = state.useFlats
         notation = state.notation.sameCase(in: SharedStubs.ChordNotation.self)
         isPlus = state.isPlus
+        proAvailable = state.proAvailable
     }
 }
 
@@ -152,6 +154,7 @@ extension SharedStubs.AdvancedSettingsUiState {
         autoscrollHideSystemBars = state.autoscrollHideSystemBars
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
         isPlus = state.isPlus
+        proAvailable = state.proAvailable
         chordNotation = state.chordNotation.sameCase(in: SharedStubs.ChordNotation.self)
     }
 }

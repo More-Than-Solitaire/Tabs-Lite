@@ -59,17 +59,20 @@ struct PlaylistScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                if state.isPlus, let link = state.shareLink, let url = URL(string: link) {
+                if state.canShare, state.isPlus, let link = state.shareLink, let url = URL(string: link) {
                     ShareLink(item: url, subject: Text(state.title)) {
                         Label(L.s("playlist_action_send_link"), systemImage: "square.and.arrow.up")
                     }
                 }
                 Menu {
-                    // sharing needs Pro: without it, Share opens the Pro screen (as on Android)
-                    Button { if state.isPlus { showingShare = true } else { router.push(.account) } } label: {
-                        Label(L.s("playlist_action_share"), systemImage: "link")
+                    // sharing needs Pro: without it, Share opens the Pro screen (as on Android). An edition
+                    // without accounts can't share playlists.
+                    if state.canShare {
+                        Button { if state.isPlus { showingShare = true } else { router.push(.account) } } label: {
+                            Label(L.s("playlist_action_share"), systemImage: "link")
+                        }
                     }
-                    if state.isPlus && state.shareLink != nil {
+                    if state.canShare && state.isPlus && state.shareLink != nil {
                         Button { viewModel.stopSharing() } label: {
                             Label(L.s("playlist_action_stop_sharing"), systemImage: "link.badge.plus")
                         }
@@ -197,7 +200,12 @@ struct SharedPlaylistScreen: View {
             case .loading:
                 ProgressView()
             case .notFound:
-                ContentUnavailableView(L.s("shared_playlist_title"), systemImage: "link.badge.plus", description: Text(L.s("shared_playlist_not_found")))
+                // without accounts, a playlist shared only with people can't be opened either
+                ContentUnavailableView(
+                    L.s("shared_playlist_title"),
+                    systemImage: "link.badge.plus",
+                    description: Text(L.s(state.notFoundMayBePrivate ? "shared_playlist_not_found_or_private" : "shared_playlist_not_found"))
+                )
             case .error:
                 ContentUnavailableView {
                     Label(L.s("shared_playlist_title"), systemImage: "wifi.exclamationmark")
