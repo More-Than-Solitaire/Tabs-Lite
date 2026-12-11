@@ -180,6 +180,12 @@ data class TabChordsUiState(
     val isPlus: Boolean = false,
 
     /**
+     * Whether Pro features are shown at all. Without Pro in this edition, the Pro instruments and
+     * tunings are hidden rather than locked.
+     */
+    val proAvailable: Boolean = true,
+
+    /**
      * Whether the user wants chord diagrams pinned to the top (tabs without chords show none anyway)
      */
     val pinned: Boolean = Settings().pinChords,
@@ -212,6 +218,12 @@ data class SimplifyChordsUiState(
     val customize: Boolean = Settings().chordSimplifyCustom,
     val customization: ChordCustomization = Settings().chordCustomization,
     val isPlus: Boolean = false,
+
+    /**
+     * Whether Pro features are shown at all. Without Pro in this edition, customizing the level's
+     * chords is hidden rather than locked.
+     */
+    val proAvailable: Boolean = true,
 
     /**
      * How the example chord names are written
@@ -307,6 +319,14 @@ data class TabUiState(
      * suggesting a fix
      */
     val canEditOwn: Boolean = false,
+
+    /**
+     * Whether this edition has accounts. Without them the screen hides rating (the stars show but
+     * can't be tapped, with no sign-in prompt), notes, sharing a private tab with people and
+     * editing the user's own tab, and the Edit menu opens [com.gbros.tabslite.ui.common.CreateOnWeb]
+     * (a new version or a suggested fix) instead of the create screen.
+     */
+    val accountsAvailable: Boolean = true,
 
     /**
      * The tab is being submitted for review, or its review cancelled
@@ -539,6 +559,7 @@ class TabViewModel(
             instrument = instrument,
             tuning = tuning,
             isPlus = isPlus,
+            proAvailable = account.proAvailable,
             useFlats = settings.useFlats,
             chordNotation = settings.chordNotation,
             pinned = settings.pinChords,
@@ -549,6 +570,7 @@ class TabViewModel(
                 customize = settings.chordSimplifyCustom,
                 customization = settings.chordCustomization,
                 isPlus = isPlus,
+                proAvailable = account.proAvailable,
                 notation = settings.chordNotation,
             ),
         ) to details
@@ -658,6 +680,7 @@ class TabViewModel(
             canRate = signedIn && tab?.isPrivate != true,
             myNote = screen.myNote,
             canEditNote = signedIn,
+            accountsAvailable = account.accountsAvailable,
             isOwnTab = tab?.isWrittenBy(uid) == true,
             canEditOwn = tab?.isEditableBy(uid) == true,
             isChangingStatus = screen.changingStatus,
@@ -672,7 +695,7 @@ class TabViewModel(
             currentChord = followState?.let { sequence.events.getOrNull(it.eventIndex) },
             userMessage = screen.userMessage,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
 
     //#endregion
 

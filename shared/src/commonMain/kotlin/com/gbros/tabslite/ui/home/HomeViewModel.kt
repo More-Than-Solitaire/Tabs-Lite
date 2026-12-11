@@ -93,6 +93,14 @@ data class HomeUiState(
     val isPlus: Boolean = false,
 
     /**
+     * Whether this edition has accounts. Without them the menu hides the account entry (Pro),
+     * importing a tab (which needs sign-in to submit), and creating a tab opens
+     * [com.gbros.tabslite.ui.common.CreateOnWeb.CREATE] instead of the create screen; feedback is an
+     * email instead of a report.
+     */
+    val accountsAvailable: Boolean = true,
+
+    /**
      * Progress of an import or export, from 0 to 1 (0 when there's none)
      */
     val importProgress: Float = 0f,
@@ -217,8 +225,9 @@ class HomeViewModel(
             importProgress = if (import.importProgress > 0f) import.importProgress else progress.importProgress,
             userMessage = progress.userMessage ?: import.userMessage,
             storageFull = storage.startedFull,
+            accountsAvailable = account.accountsAvailable,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(storageFull = storage.startedFull))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(storageFull = storage.startedFull, accountsAvailable = account.accountsAvailable))
 
     val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
 

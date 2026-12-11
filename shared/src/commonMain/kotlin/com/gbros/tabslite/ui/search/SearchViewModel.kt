@@ -4,6 +4,7 @@ import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.NowPlayingRepository
+import com.gbros.tabslite.Edition
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.SettingsRepository
@@ -58,6 +59,12 @@ data class SearchUiState(
      * Whether every page has been fetched, so there's no point asking for more
      */
     val allResultsLoaded: Boolean = false,
+
+    /**
+     * Whether this edition has accounts. Without them a new song is added on tabslite.com
+     * ([com.gbros.tabslite.ui.common.CreateOnWeb.newSong]) instead of the create screen.
+     */
+    val accountsAvailable: Boolean = true,
 )
 
 /**
@@ -74,6 +81,7 @@ class SearchViewModel(
     private val tabs: TabRepository,
     private val settings: SettingsRepository,
     nowPlaying: NowPlayingRepository,
+    private val edition: Edition,
 ) : ViewModel() {
 
     private data class Pages(
@@ -108,8 +116,9 @@ class SearchViewModel(
             selectedTypes = if (letUserChooseTypes) types else null,
             loadingState = pages.loadingState,
             allResultsLoaded = pages.allLoaded,
+            accountsAvailable = edition.accountsAvailable,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query, accountsAvailable = edition.accountsAvailable))
 
     val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query, tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
 

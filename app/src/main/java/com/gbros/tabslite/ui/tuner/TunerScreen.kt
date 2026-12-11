@@ -319,6 +319,7 @@ fun TunerScreen(
             a4Hz = a4Hz,
             hapticsEnabled = hapticsEnabled,
             isPlus = isPlus,
+            proAvailable = state.proAvailable,
             onA4Change = onA4Change,
             onHapticsChange = onHapticsChange,
             onNavigateToAccount = {

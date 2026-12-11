@@ -6,11 +6,17 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gbros.tabslite.Edition
 import com.gbros.tabslite.audio.AudioOutput
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.DefaultData
+import com.gbros.tabslite.data.NoAccountAuth
+import com.gbros.tabslite.data.NoAccountFunctions
+import com.gbros.tabslite.data.NoEntitlements
+import com.gbros.tabslite.data.NoGoogleSignIn
+import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
@@ -77,9 +83,12 @@ import kotlin.time.Instant
  * visible screen does. Background work runs on a test dispatcher and only advances when you call
  * [settle] ([shown] settles first), so tests see the state once the app has caught up, without
  * sleeping or racing.
+ *
+ * @param edition the edition of the app. [Edition.FOSS] has no accounts: its account services are
+ * the `No*` stand-ins (nobody is ever signed in or Pro), so [signIn] and the like do nothing for it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class TestApp : TestRule {
+class TestApp(val edition: Edition = Edition.FULL) : TestRule {
 
     /**
      * The internet, as far as the app can tell
@@ -338,6 +347,7 @@ class TestApp : TestRule {
                 tabs = tabs,
                 settings = SettingsRepository(dataAccess),
                 nowPlaying = nowPlaying,
+                edition = edition,
             )
         )
         return TestSearchScreen(viewModel).also(::open)
@@ -355,7 +365,7 @@ class TestApp : TestRule {
      * Open the playlist shared as [shareId], as from its link
      */
     fun newSharedPlaylist(shareId: String): TestSharedPlaylistScreen {
-        val viewModel = keep(SharedPlaylistViewModel(shareId = shareId, playlists = playlists))
+        val viewModel = keep(SharedPlaylistViewModel(shareId = shareId, playlists = playlists, edition = edition))
         return TestSharedPlaylistScreen(viewModel).also(::open)
     }
 
@@ -542,15 +552,29 @@ class TestApp : TestRule {
             .setTransactionExecutor(inline)
             .build()
         tabs = TabRepository(dataAccess, backend, clock)
-        account = AccountRepository(
-            dataAccess = dataAccess,
-            scope = TestScope(dispatcher),
-            auth = accountServer,
-            googleSignIn = googleAccounts,
-            entitlements = accountServer,
-            functions = accountServer,
-            purchases = playStore,
-        )
+        account = if (edition.accountsAvailable) {
+            AccountRepository(
+                dataAccess = dataAccess,
+                scope = TestScope(dispatcher),
+                auth = accountServer,
+                googleSignIn = googleAccounts,
+                entitlements = accountServer,
+                functions = accountServer,
+                purchases = playStore,
+            )
+        } else {
+            // what an edition without accounts wires, as the AppContainer does
+            AccountRepository(
+                dataAccess = dataAccess,
+                scope = TestScope(dispatcher),
+                auth = NoAccountAuth,
+                googleSignIn = NoGoogleSignIn,
+                entitlements = NoEntitlements,
+                functions = NoAccountFunctions,
+                purchases = NoProPurchases,
+                accountsAvailable = false,
+            )
+        }
         account.start()
         // the tab servers see whoever is signed in, as BackendConnection does
         TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }

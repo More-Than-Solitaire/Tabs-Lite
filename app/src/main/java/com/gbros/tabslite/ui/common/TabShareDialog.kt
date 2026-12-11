@@ -97,6 +97,7 @@ fun TabShareDialog(
                 Text(stringResource(R.string.share_tab_invite_description))
                 InviteSection(
                     isPro = state.isPro,
+                    showProBadge = state.proAvailable,
                     inviteLink = state.inviteLink,
                     isCreatingInvite = state.isCreatingInvite,
                     onCreateInvite = onCreateInvite,
@@ -123,7 +124,8 @@ fun TabShareDialog(
 }
 
 /**
- * Making an invite link (Pro), and the link once it's made
+ * Making an invite link (Pro), and the link once it's made. [showProBadge] is false without Pro in
+ * this edition.
  */
 @Composable
 fun InviteSection(
@@ -134,6 +136,7 @@ fun InviteSection(
     onSendLink: (link: String) -> Unit,
     onGetPro: () -> Unit,
     enabled: Boolean = true,
+    showProBadge: Boolean = true,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!isPro) {
@@ -156,7 +159,7 @@ fun InviteSection(
                 Text(stringResource(if (inviteLink == null) R.string.action_create_invite_link else R.string.action_create_another_invite_link))
             }
             // inviting people is a Pro feature, which the user has
-            ProBadge(isPlus = true)
+            if (showProBadge) ProBadge(isPlus = true)
         }
     }
 }

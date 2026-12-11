@@ -40,6 +40,12 @@ data class AdvancedSettingsUiState(
     val isPlus: Boolean = false,
 
     /**
+     * Whether Pro features are shown at all. Without Pro in this edition, the page turner and Now
+     * Playing settings are hidden rather than locked.
+     */
+    val proAvailable: Boolean = true,
+
+    /**
      * Whether the search bar suggests the song another app is playing. Always false without Tabs
      * Lite Pro or notification access, so it's only shown as on while it actually works.
      */
@@ -71,11 +77,12 @@ class AdvancedSettingsViewModel(
             // the page turner is a Tabs Lite Pro setting, so it shows as off without Pro
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             isPlus = isPlus,
+            proAvailable = account.proAvailable,
             suggestNowPlaying = settings.suggestNowPlaying && isPlus && nowPlayingAccess,
             nowPlayingAccess = nowPlayingAccess,
             chordNotation = settings.chordNotation,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable))
 
     fun setAutoscrollButtonOpacity(opacity: Float) {
         viewModelScope.launch { settings.setAutoscrollButtonOpacity(opacity) }

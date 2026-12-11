@@ -59,6 +59,10 @@ fun ChordModalBottomSheet(
     onNotationChange: (ChordNotation) -> Unit = {},
     simplify: SimplifyChordsUiState = SimplifyChordsUiState(),
     onSimplifyClick: () -> Unit = {},
+    /**
+     * Whether Pro features are shown at all: without Pro in this edition, Pro instruments and tunings are left out
+     */
+    proAvailable: Boolean = true,
 ){
     // the English chord name, written in the chosen notation
     val shownTitle = notation.display(title)
@@ -90,6 +94,7 @@ fun ChordModalBottomSheet(
                     onInstrumentSelected = onInstrumentSelected,
                     onTuningSelected = onTuningSelected,
                     onNavigateToAccount = onNavigateToAccount,
+                    proAvailable = proAvailable,
                 )
                 ChordSettingsButton(
                     useFlats = useFlats,

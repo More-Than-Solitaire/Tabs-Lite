@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,8 @@ import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.tryOpenUri
+import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.label
@@ -180,7 +183,7 @@ private fun SearchDestination(
     onNavigateToCreateNewSong: ((String) -> Unit)? = null,
 ) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying) }
+    val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying, app.edition) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
 
@@ -262,7 +265,9 @@ fun SearchScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Spacer(modifier = Modifier.weight(1f))
-                TextButton(onClick = { onNavigateToCreateNewSong(state.query) }) { Text(text = "Create a new song") }
+                // without accounts, songs are added on the website
+                val uriHandler = LocalUriHandler.current
+                TextButton(onClick = { if (state.accountsAvailable) onNavigateToCreateNewSong(state.query) else uriHandler.tryOpenUri(CreateOnWeb.newSong(state.query)) }) { Text(text = "Create a new song") }
             }
         }
 

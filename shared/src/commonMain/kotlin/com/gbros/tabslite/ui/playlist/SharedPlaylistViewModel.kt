@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.playlist
 
+import com.gbros.tabslite.Edition
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +28,13 @@ data class SharedPlaylistUiState(
      * Whether a copy of the playlist is being saved
      */
     val isSaving: Boolean = false,
+
+    /**
+     * Whether this edition has accounts. Without them only playlists shared with a link open: an
+     * invite link's `?invite=` is ignored (no sheet to join), and a playlist shared with people
+     * shows [Status.NotFound], whose text says it may be private.
+     */
+    val accountsAvailable: Boolean = true,
 ) {
     sealed interface Status {
         data object Loading : Status
@@ -59,6 +67,7 @@ data class SharedPlaylistUiState(
 class SharedPlaylistViewModel(
     private val shareId: String,
     private val playlists: PlaylistRepository,
+    private val edition: Edition,
 ) : ViewModel() {
 
     private val reloads = MutableStateFlow(0)
@@ -75,8 +84,8 @@ class SharedPlaylistViewModel(
         }
     }
 
-    val state: StateFlow<SharedPlaylistUiState> = combine(status, isSaving) { status, isSaving -> SharedPlaylistUiState(status, isSaving) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SharedPlaylistUiState())
+    val state: StateFlow<SharedPlaylistUiState> = combine(status, isSaving) { status, isSaving -> SharedPlaylistUiState(status, isSaving, edition.accountsAvailable) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SharedPlaylistUiState(accountsAvailable = edition.accountsAvailable))
 
     /**
      * Load the playlist again, e.g. after the user joined it
@@ -105,7 +114,11 @@ class SharedPlaylistViewModel(
     }
 
     private suspend fun load(): SharedPlaylistUiState.Status = try {
-        playlists.loadShared(shareId)?.let { SharedPlaylistUiState.Status.Loaded(it) } ?: SharedPlaylistUiState.Status.NotFound
+        playlists.loadShared(shareId)
+            // without accounts, only playlists shared with a link open
+            ?.takeIf { edition.accountsAvailable || !it.isMember }
+            ?.let { SharedPlaylistUiState.Status.Loaded(it) }
+            ?: SharedPlaylistUiState.Status.NotFound
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: Exception) {

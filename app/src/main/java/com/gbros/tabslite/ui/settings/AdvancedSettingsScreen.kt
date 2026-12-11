@@ -146,21 +146,24 @@ fun AdvancedSettingsScreen(
                 onHideChange = onAutoscrollHideSystemBarsChange,
                 modifier = Modifier.padding(top = 24.dp)
             )
-            PageTurnerSetting(
-                mode = state.pageTurnerMode,
-                isPlus = state.isPlus,
-                onModeChange = onPageTurnerModeChange,
-                onNavigateToAccount = onNavigateToAccount,
-                modifier = Modifier.padding(top = 24.dp)
-            )
-            SuggestNowPlayingSetting(
-                enabled = state.suggestNowPlaying,
-                hasAccess = state.nowPlayingAccess,
-                isPlus = state.isPlus,
-                onEnabledChange = onSuggestNowPlayingChange,
-                onNavigateToAccount = onNavigateToAccount,
-                modifier = Modifier.padding(top = 24.dp)
-            )
+            // Pro settings, left out without Pro in this edition
+            if (state.proAvailable) {
+                PageTurnerSetting(
+                    mode = state.pageTurnerMode,
+                    isPlus = state.isPlus,
+                    onModeChange = onPageTurnerModeChange,
+                    onNavigateToAccount = onNavigateToAccount,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
+                SuggestNowPlayingSetting(
+                    enabled = state.suggestNowPlaying,
+                    hasAccess = state.nowPlayingAccess,
+                    isPlus = state.isPlus,
+                    onEnabledChange = onSuggestNowPlayingChange,
+                    onNavigateToAccount = onNavigateToAccount,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
+            }
             ChordNotationSetting(
                 notation = state.chordNotation,
                 onNotationChange = onChordNotationChange,

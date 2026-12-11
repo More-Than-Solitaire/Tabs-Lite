@@ -129,11 +129,14 @@ fun PlaylistScreen(
                 deletePlaylist = {
                     deletePlaylistConfirmationDialogShowing = true
                 },
-                sharePlaylist = {
-                    focusManager.clearFocus()  // saves an edited title or description first
-                    // without Pro, the owner can still see and remove the people it's shared with
-                    if (!state.isPlus && shareLink == null && state.memberCount == 0) navigateToPlus() else shareDialogShowing = true
-                },
+                // playlists can't be shared without accounts
+                sharePlaylist = if (state.accountsAvailable) {
+                    {
+                        focusManager.clearFocus()  // saves an edited title or description first
+                        // without Pro, the owner can still see and remove the people it's shared with
+                        if (!state.isPlus && shareLink == null && state.memberCount == 0) navigateToPlus() else shareDialogShowing = true
+                    }
+                } else null,
                 isShared = shareLink != null,
                 isSharedWithPeople = state.memberCount > 0,
             )

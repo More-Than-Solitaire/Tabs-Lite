@@ -47,6 +47,12 @@ data class PlaylistUiState(
     val isPlus: Boolean = false,
 
     /**
+     * Whether this edition has accounts. Without them the playlist can't be shared, so Share is
+     * hidden.
+     */
+    val accountsAvailable: Boolean = true,
+
+    /**
      * The link the playlist is shared at, or null if it isn't shared
      */
     val shareLink: String? = null,
@@ -135,6 +141,7 @@ class PlaylistViewModel(
             description = playlist?.description.orEmpty(),
             songs = songs,
             isPlus = isPlus,
+            accountsAvailable = account.accountsAvailable,
             shareLink = shareLink,
             isUpdatingShare = share.isUpdating,
             shareError = share.error,
@@ -149,7 +156,7 @@ class PlaylistViewModel(
 
     val state: StateFlow<PlaylistUiState> = combine(playlistState, selection.state, userMessage) { playlist, selection, message ->
         playlist.copy(selection = selection, userMessage = message)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(accountsAvailable = account.accountsAvailable))
 
     //#region sharing
 

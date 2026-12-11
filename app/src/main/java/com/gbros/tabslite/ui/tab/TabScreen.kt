@@ -92,7 +92,10 @@ import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.JoinWithInvite
 import com.gbros.tabslite.ui.common.TabShareDialogHost
 import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.supportEmailUri
+import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import io.sentry.Sentry
 import kotlinx.coroutines.isActive
@@ -183,10 +186,12 @@ fun NavGraphBuilder.tabScreen(
         deepLinks = listOf(navDeepLink { uriPattern = TabLink.INVITE_LINK_PATTERN })
     ) { backStackEntry ->
         val route = backStackEntry.toRoute<TabRoute>()
+        // without accounts nobody can join a private tab, so an invite link opens like any other link
+        val accountsAvailable = LocalContext.current.appContainer.edition.accountsAvailable
         TabDestination(
             tabId = TabLink.normalizeTabId(route.tabId),
             entryId = null,
-            invite = route.invite?.takeIf(SharingRules::isSecret),
+            invite = route.invite?.takeIf { accountsAvailable && SharingRules.isSecret(it) },
             source = UsageMetrics.TabSource.fromValue(route.source),
             backStackEntry = backStackEntry,
             onNavigateBack = onNavigateBack,
@@ -443,6 +448,11 @@ fun TabScreen(
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
     var showEditChoice by rememberSaveable { mutableStateOf(false) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    // without accounts: no rating, notes, private sharing or editing in place; editing opens the
+    // website, and problems are reported by email
+    val accounts = state.accountsAvailable
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     // a file the user picked to import, while they choose whether it's a fix or a new version
     var importUri by rememberSaveable { mutableStateOf<String?>(null) }
     // handle autoscroll
@@ -550,7 +560,7 @@ fun TabScreen(
                 allPlaylists = state.addToPlaylist.playlists,
                 selectedPlaylistTitle = state.addToPlaylist.selected?.title,
                 shareUrl = TabLink.link(tab?.tabId.orEmpty()),
-                onShareClick = if (tab?.isPrivate == true) onSharePrivateTab else null,
+                onShareClick = if (tab?.isPrivate == true && accounts) onSharePrivateTab else null,
                 isFavorite = state.isFavorite,
                 chordsPinned = chordsPinned,
                 onNavigateBack = onNavigateBack,
@@ -584,7 +594,15 @@ fun TabScreen(
                 showUseFlats = hasChords,
                 useFlats = state.chords.useFlats,
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
-                onReportProblemClick = { showFeedbackSheet = true },
+                onReportProblemClick = {
+                    if (accounts) {
+                        showFeedbackSheet = true
+                    } else {
+                        uriHandler.tryOpenUri(supportEmailUri(context, subject = "Problem with a tab", about = tab?.let { "Tab: ${TabLink.link(it.tabId)}" }))
+                    }
+                },
+                showImport = accounts,
+                showNote = accounts,
             )
 
             Text(  // Tab title
@@ -685,8 +703,9 @@ fun TabScreen(
                 )
             }
             item {
-                // rate the tab once you've seen all of it. Private tabs aren't rated.
-                if (tab?.isPrivate != true) {
+                // rate the tab once you've seen all of it. Private tabs aren't rated, and nothing is
+                // rated without accounts.
+                if (tab?.isPrivate != true && accounts) {
                     TabRating(
                         myRating = state.myRating,
                         canRate = state.canRate,
@@ -755,14 +774,14 @@ fun TabScreen(
             title = stringResource(if (importUri != null) R.string.title_import_as else R.string.title_edit_tab_choice),
             onSuggestFix = {
                 showEditChoice = false
-                onSuggestFixClick(tab.songId, tab.tabId, importUri)
+                if (accounts) onSuggestFixClick(tab.songId, tab.tabId, importUri) else uriHandler.tryOpenUri(CreateOnWeb.suggestFix(tab.songId, tab.tabId))
             },
             onAddNewVersion = {
                 showEditChoice = false
-                onNewVersionClick(tab.songId, tab.tabId, importUri)
+                if (accounts) onNewVersionClick(tab.songId, tab.tabId, importUri) else uriHandler.tryOpenUri(CreateOnWeb.newVersion(tab.songId, tab.tabId))
             },
             onDismiss = { showEditChoice = false },
-            onEditOwn = if (state.canEditOwn) {
+            onEditOwn = if (state.canEditOwn && accounts) {
                 {
                     showEditChoice = false
                     onEditOwnClick(tab.songId, tab.tabId, importUri)
@@ -792,6 +811,7 @@ fun TabScreen(
             instrument = state.chords.instrument,
             tuning = state.chords.tuning,
             isPlus = state.chords.isPlus,
+            proAvailable = state.chords.proAvailable,
             useFlats = state.chords.useFlats,
             loadingState = chordDetails.loadingState,
             onDismiss = onChordDetailsDismiss,

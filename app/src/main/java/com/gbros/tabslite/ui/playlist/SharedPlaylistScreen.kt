@@ -78,9 +78,10 @@ fun NavGraphBuilder.sharedPlaylistScreen(
     ) { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<SharedPlaylistRoute>()
         val shareId = route.shareId
-        val invite = route.invite?.takeIf(SharingRules::isSecret)
         val app = LocalContext.current.appContainer
-        val viewModel = viewModel { SharedPlaylistViewModel(shareId, app.playlists) }
+        // without accounts nobody can join, so an invite link opens like any other link
+        val invite = route.invite?.takeIf(SharingRules::isSecret)?.takeIf { app.edition.accountsAvailable }
+        val viewModel = viewModel { SharedPlaylistViewModel(shareId, app.playlists, app.edition) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         // the sheet to join a playlist opened from an invite link, which the user can close and reopen
         var showJoinSheet by rememberSaveable { mutableStateOf(invite != null) }
@@ -152,7 +153,8 @@ fun SharedPlaylistScreen(
                     cardAction = { TextButton(onClick = onJoinClick) { Text(stringResource(R.string.action_join_shared)) } },
                 )
             } else {
-                Message(text = stringResource(R.string.shared_playlist_not_found))
+                // without accounts, a playlist shared with people (not with a link) can't be opened
+                Message(text = stringResource(if (state.accountsAvailable) R.string.shared_playlist_not_found else R.string.shared_playlist_not_found_or_private))
             }
             SharedPlaylistUiState.Status.Error -> Message(
                 text = stringResource(R.string.shared_playlist_load_failed),
