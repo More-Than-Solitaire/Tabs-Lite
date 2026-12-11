@@ -14,6 +14,7 @@ import { normalizeTranspose, transposeContent } from '../model/chord';
 import { effectiveProfile, simplifyContent } from '../model/chordSimplify';
 import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
 import { pageTurnerAction } from '../model/pageTurner';
+import { isApplePlatform, tabShortcut, TYPING_SELECTOR } from '../model/shortcuts';
 import { ratingSummary } from '../model/rating';
 import { ratingChange, votesBucket } from '../model/usage';
 import { tabOpenContext } from '../usage';
@@ -249,6 +250,21 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
   useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), () => setScrolling(false));
   // Page turner and foot pedal support is a Pro feature, like in the app.
   usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', fontSize, () => setScrolling((s) => !s), pageTurn);
+  // Moving through the playlist from the keyboard goes with the page turner as a Pro feature; the links are for everyone.
+  const playlistIndex = entry && context ? context.index : -1;
+  const songUrl = (i: number) =>
+    isPlus && playlist && context && i >= 0 && i < playlist.entries.length
+      ? `/tab/${encodeURIComponent(playlist.entries[i].tabId)}?playlist=${encodeURIComponent(context.playlistId)}&i=${i}`
+      : null;
+  useTabShortcuts({
+    textBigger: () => updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, (s.fontSize ?? fontSize) + 1) })),
+    textSmaller: () => updateSettings((s) => ({ fontSize: Math.max(MIN_FONT, (s.fontSize ?? fontSize) - 1) })),
+    transposeUp: () => setTranspose((t) => t + 1),
+    transposeDown: () => setTranspose((t) => t - 1),
+    toggleAutoscroll: () => setScrolling((s) => !s),
+    nextSong: playlistIndex >= 0 ? songUrl(playlistIndex + 1) : null,
+    previousSong: playlistIndex >= 0 ? songUrl(playlistIndex - 1) : null,
+  });
 
   const { user } = useAccount();
   const uid = user?.uid ?? null;
@@ -843,6 +859,47 @@ function useHeight(element: { current: HTMLElement | null }): number {
     return () => observer.disconnect();
   }, []);
   return height;
+}
+
+interface TabShortcutActions {
+  textBigger: () => void;
+  textSmaller: () => void;
+  transposeUp: () => void;
+  transposeDown: () => void;
+  toggleAutoscroll: () => void;
+  /** Where the next and previous songs of the playlist are, or null where the shortcut does nothing */
+  nextSong: string | null;
+  previousSong: string | null;
+}
+
+/** The tab page's keyboard shortcuts (see `tabShortcut`), except while typing or in a dialog. */
+function useTabShortcuts(actions: TabShortcutActions) {
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
+  useEffect(() => {
+    const apple = isApplePlatform(navigator.platform);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest(`${TYPING_SELECTOR}, dialog`)) return;
+      const shortcut = tabShortcut(event, apple);
+      if (!shortcut) return;
+      const a = actionsRef.current;
+      if (shortcut === 'nextSong' || shortcut === 'previousSong') {
+        const url = shortcut === 'nextSong' ? a.nextSong : a.previousSong;
+        if (!url) return; // left to the browser (⌘← is Back in some)
+        event.preventDefault();
+        navigate(url);
+        return;
+      }
+      event.preventDefault();
+      // a held Ctrl+Enter repeats; toggling on every repeat would flicker autoscroll on and off
+      if (shortcut === 'toggleAutoscroll' && event.repeat) return;
+      a[shortcut]();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 }
 
 /** Scrolls the window while `active`, keeping the screen awake where the browser allows it. */

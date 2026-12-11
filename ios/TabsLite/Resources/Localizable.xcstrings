@@ -493,6 +493,18 @@
         }
       }
     },
+    "action_dont_show_again": {
+      "comment": "Button in a popup that closes it and carries on, and stops the popup from being shown again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't show again"
+          }
+        }
+      }
+    },
     "action_edit_as_text": {
       "comment": "Menu item on a block of guitar tablature in the tab editor: edit it by typing instead of with the fret pad",
       "extractionState": "manual",
@@ -2739,6 +2751,17 @@
         }
       }
     },
+    "generic_action_ok": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
     "generic_action_pause": {
       "extractionState": "manual",
       "localizations": {
@@ -2897,6 +2920,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Type lyrics or text"
+          }
+        }
+      }
+    },
+    "import_tab_format_chordpro": {
+      "comment": "Item in the list of file formats Import tab reads. ChordPro is a name; don't translate it. The file name endings in brackets stay as they are.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChordPro (.cho, .chordpro, .crd, .pro)"
+          }
+        }
+      }
+    },
+    "import_tab_format_plain_text": {
+      "comment": "Item in the list of file formats Import tab reads: an ordinary text file where each line of chords is written above its line of lyrics",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plain text, with chords written above the lyrics"
+          }
+        }
+      }
+    },
+    "import_tab_format_ultimate_guitar": {
+      "comment": "Item in the list of file formats Import tab reads: Ultimate Guitar's text format, which marks chords with [ch] tags. Ultimate Guitar is a name, and [ch] and [tab] are code; don't translate them.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultimate Guitar text, with [ch] and [tab] tags"
           }
         }
       }
@@ -3760,6 +3819,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't import the file. %@"
+          }
+        }
+      }
+    },
+    "message_import_tab_formats": {
+      "comment": "First line of the popup shown before the file picker opens for Import tab, above the list of file formats",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a text file with a tab in one of these formats:"
+          }
+        }
+      }
+    },
+    "message_import_tab_formats_not_supported": {
+      "comment": "Last line of the popup listing the file formats Import tab reads, saying which common files it can't read. Guitar Pro is a name; don't translate it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDFs, images and Guitar Pro files can't be imported. You can check the tab in the editor before submitting it."
           }
         }
       }
@@ -5486,6 +5569,102 @@
         }
       }
     },
+    "shortcut_group_tab": {
+      "comment": "Heading in Android's keyboard shortcuts list (Meta+/) above the shortcuts that work while a tab is open",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab"
+          }
+        }
+      }
+    },
+    "shortcut_next_song": {
+      "comment": "Keyboard shortcut list entry: open the next song in the playlist the tab was opened from",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next song in playlist"
+          }
+        }
+      }
+    },
+    "shortcut_previous_song": {
+      "comment": "Keyboard shortcut list entry: open the previous song in the playlist the tab was opened from",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous song in playlist"
+          }
+        }
+      }
+    },
+    "shortcut_text_bigger": {
+      "comment": "Keyboard shortcut list entry: make the tab's text bigger",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bigger text"
+          }
+        }
+      }
+    },
+    "shortcut_text_smaller": {
+      "comment": "Keyboard shortcut list entry: make the tab's text smaller",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller text"
+          }
+        }
+      }
+    },
+    "shortcut_toggle_autoscroll": {
+      "comment": "Keyboard shortcut list entry: start autoscroll, or pause it if it's running",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start or pause autoscroll"
+          }
+        }
+      }
+    },
+    "shortcut_transpose_down": {
+      "comment": "Keyboard shortcut list entry: transpose the tab's chords down a half step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose down"
+          }
+        }
+      }
+    },
+    "shortcut_transpose_up": {
+      "comment": "Keyboard shortcut list entry: transpose the tab's chords up a half step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose up"
+          }
+        }
+      }
+    },
     "simplify_advanced": {
       "comment": "Label at the right (every chord as written) end of the simplify chords slider",
       "extractionState": "manual",
@@ -6476,6 +6655,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Import or export this tab"
+          }
+        }
+      }
+    },
+    "title_import_tab_formats": {
+      "comment": "Title of the popup shown when the user taps Import tab in the main menu, before the file picker opens, listing the kinds of files that can be imported",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files you can import"
           }
         }
       }
