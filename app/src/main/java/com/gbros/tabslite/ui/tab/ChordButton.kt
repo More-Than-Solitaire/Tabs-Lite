@@ -16,6 +16,9 @@ import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** Space on each side of a chord button's name */
+internal val CHORD_BUTTON_PADDING = 3.dp
+
 @Composable
 fun ChordButton(
     modifier: Modifier = Modifier,
@@ -34,7 +37,7 @@ fun ChordButton(
                 else Modifier
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 3.dp, vertical = 0.dp),
+            .padding(horizontal = CHORD_BUTTON_PADDING, vertical = 0.dp),
         style = TextStyle(
             color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
             fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),
