@@ -88,7 +88,6 @@ import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.ui.theme.AppTheme
 
 import com.gbros.tabslite.ui.common.FeedbackSheet
-import com.gbros.tabslite.ui.common.LocalInListPane
 import com.gbros.tabslite.ui.common.LIST_PANE_WIDTH
 import com.gbros.tabslite.ui.common.TabListDetail
 import com.gbros.tabslite.ui.common.TabPane
@@ -114,6 +113,9 @@ import com.gbros.tabslite.utilities.tryOpenUri
  */
 @Serializable
 data object HomeRoute
+
+/** The width of a Material navigation rail, which Home shows on tablet-sized windows */
+private val NAVIGATION_RAIL_WIDTH = 80.dp
 
 fun NavController.popUpToHome() {
     if (!popBackStack(route = HomeRoute, inclusive = false)) {
@@ -155,7 +157,8 @@ fun NavGraphBuilder.homeScreen(
         }
         // what the search field shows is kept here, so typing never waits on the ViewModel
         var searchBarQuery by remember { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
-        TabListDetail(tabPane) { openTab ->
+        // the list pane beside a tab has room for the navigation rail too
+        TabListDetail(tabPane, listWidth = LIST_PANE_WIDTH + NAVIGATION_RAIL_WIDTH) { openTab ->
             HomeScreen(
                 state = state,
                 onFavoriteSongListSortByChange = viewModel::sortFavorites,
@@ -239,8 +242,7 @@ fun HomeScreen(
 ) {
     // the page shown (0 Favorites, 1 Popular, 2 Playlists), kept when the layout changes with the window
     var currentPage by rememberSaveable { mutableIntStateOf(0) }
-    // in the narrow pane beside a tab (TabListDetail) Home is laid out as on a phone: no rail, no landscape split
-    val windowSize = currentWindowSize().let { if (LocalInListPane.current) it.copy(width = LIST_PANE_WIDTH) else it }
+    val windowSize = currentWindowSize()
 
     var showAboutDialog by remember { mutableStateOf(false) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }

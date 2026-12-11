@@ -1,10 +1,14 @@
 package com.gbros.tabslite.ui.common
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -144,6 +148,25 @@ class TabListDetailTest {
         assertEquals(listOf<TabTarget>(TabTarget.PlaylistEntry(2, TabSource.FAVORITES)), navigatedTo)
         compose.onNodeWithTag(TAB_PANE_TAG).assertDoesNotExist()
         compose.onNodeWithText("Showing entry 2").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun theTabsFloatingButtonsShowOnItsContent() {
+        // like the tab screen: its content, then the autoscroll button's full-size layer, as siblings
+        val layeredPane = TabPane { _, _ ->
+            Column(modifier = Modifier.fillMaxSize()) { Text("Tab content") }
+            Box(modifier = Modifier.fillMaxSize()) {
+                Text("Autoscroll", modifier = Modifier.align(Alignment.BottomEnd))
+            }
+        }
+        compose.setContent {
+            TabListDetail(layeredPane) { openTab -> SongList(openTab) }
+        }
+        compose.onNodeWithText("Song 1").performClick()
+
+        compose.onNodeWithText("Tab content").assertIsDisplayed()
+        compose.onNodeWithText("Autoscroll").assertIsDisplayed()
     }
 
     @Test

@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.window.core.layout.WindowSizeClass
@@ -91,6 +92,7 @@ val LIST_PANE_WIDTH = 360.dp
  * it's just the [list], which navigates as before.
  *
  * @param tabPane Shows the picked tab; null to always navigate
+ * @param listWidth How wide the list is beside the tab
  * @param list The list screen, given a function that opens a tab: in the pane beside it if the
  * window is wide enough, otherwise by calling the navigation passed with it
  */
@@ -98,6 +100,7 @@ val LIST_PANE_WIDTH = 360.dp
 @Composable
 fun TabListDetail(
     tabPane: TabPane?,
+    listWidth: Dp = LIST_PANE_WIDTH,
     list: @Composable (openTab: (target: TabTarget, navigate: () -> Unit) -> Unit) -> Unit,
 ) {
     var selected by rememberSaveable(stateSaver = TabTargetSaver) { mutableStateOf<TabTarget?>(null) }
@@ -147,30 +150,36 @@ fun TabListDetail(
         directive = directive,
         value = value,
         listPane = {
-            AnimatedPane(modifier = Modifier.testTag(LIST_PANE_TAG)) {
-                CompositionLocalProvider(LocalInListPane provides true) {
-                    list(openTab)
+            AnimatedPane(modifier = Modifier.preferredWidth(listWidth).testTag(LIST_PANE_TAG)) {
+                // a Box like a navigation destination's, so a screen's overlapping layers (its
+                // floating buttons, snackbars) stack on its content as they do there
+                Box(modifier = Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalInListPane provides true) {
+                        list(openTab)
+                    }
                 }
             }
         },
         detailPane = {
             AnimatedPane(modifier = Modifier.testTag(TAB_PANE_TAG)) {
-                if (shownTab == null) {
-                    NoTabPicked()
-                } else {
-                    val controls = TabPaneControls(
-                        listShown = listVisible,
-                        onToggleList = if (wide) ({ listHidden = !listHidden }) else null,
-                        onOpen = { selected = it },
-                        onClose = {
-                            selected = null
-                            listHidden = false
-                        },
-                    )
-                    val owner = remember(shownTab, paneStores) { paneStores.ownerFor(shownTab) }
-                    key(shownTab) {
-                        CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                            tabPane.Content(shownTab, controls)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (shownTab == null) {
+                        NoTabPicked()
+                    } else {
+                        val controls = TabPaneControls(
+                            listShown = listVisible,
+                            onToggleList = if (wide) ({ listHidden = !listHidden }) else null,
+                            onOpen = { selected = it },
+                            onClose = {
+                                selected = null
+                                listHidden = false
+                            },
+                        )
+                        val owner = remember(shownTab, paneStores) { paneStores.ownerFor(shownTab) }
+                        key(shownTab) {
+                            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                                tabPane.Content(shownTab, controls)
+                            }
                         }
                     }
                 }
