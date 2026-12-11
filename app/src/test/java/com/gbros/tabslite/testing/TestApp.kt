@@ -27,7 +27,6 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
-import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.data.sync.SharingRules
@@ -423,14 +422,6 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         return TestAdvancedSettingsScreen(viewModel).also(::open)
     }
 
-    /**
-     * Start adding a song named [songName], as the iOS app's Create Song screen does (the Android app picks new
-     * songs in the editor's song picker)
-     */
-    fun newCreateSong(songName: String = ""): TestCreateSongScreen {
-        val viewModel = keep(CreateSongViewModel(songName, tabs, account))
-        return TestCreateSongScreen(viewModel).also(::open)
-    }
 
     /**
      * Start writing a version of the song with [songId] (or, if that's null, a song picked in the editor, starting
@@ -464,7 +455,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the tuner
      */
     fun newTuner(): TestTunerScreen {
-        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, microphone, AudioOutput.None))
+        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, microphone, AudioOutput.None, audioDispatcher = dispatcher))
         return TestTunerScreen(viewModel).also(::open)
     }
 
@@ -522,6 +513,18 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         screen.stopObserving()
         screen.viewModelStore?.clear()
         openScreens.remove(screen)
+        settle()
+    }
+
+    /**
+     * Leave [screen] for a while (another screen on top of it, or the app in the background) and
+     * return to it, keeping its ViewModel. Its state stops being collected meanwhile.
+     */
+    fun leaveAndReturn(screen: OpenScreen) {
+        screen.stopObserving()
+        dispatcher.scheduler.advanceTimeBy(60_000)
+        settle()
+        screen.startObserving(TestScope(dispatcher))
         settle()
     }
 

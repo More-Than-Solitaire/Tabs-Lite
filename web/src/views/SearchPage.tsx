@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { countMetric, reportError } from '../sentry';
 import { searchSongs, type Song } from '../data/songs';
-import { createSongUrl } from './CreateSongPage';
+import { createUrl } from './CreateTabPage';
 import { SearchBox } from './components/SearchBox';
 import { SongList } from './components/SongList';
 
@@ -45,7 +45,7 @@ export function SearchPage({ query }: { query: string }) {
       {state.kind === 'loaded' && state.songs.length > 0 && <SongList songs={state.songs} />}
       {state.kind === 'loaded' && query.trim() && (
         <p class="create-song-link">
-          Song doesn’t exist yet? <a href={createSongUrl(query)}>Create a new song</a>
+          Can’t find the song? <a href={createUrl(query)}>Write a tab for “{query.trim()}”</a>
         </p>
       )}
     </section>

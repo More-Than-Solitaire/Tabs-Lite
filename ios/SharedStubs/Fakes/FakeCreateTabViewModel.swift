@@ -2,11 +2,12 @@ import Foundation
 import Observation
 
 /// Stands in for `CreateTabViewModel`, with its visual editor logic ported as is so the editor behaves as it does
-/// on Android. Submitting adds the tab to the fake store.
+/// on Android. The song picker searches the fake store's songs, and submitting adds the tab (and a new song) to it.
 @Observable
 public final class FakeCreateTabViewModel: CreateTabViewModeling {
     private let store: FakeStore
-    private let songId: String
+    /// The song the tab is for; nil while none is picked, or the picked song is new and not added yet
+    private var songId: String?
     private var form = CreateTabUiState()
     private var original: String = ""
 
@@ -20,15 +21,23 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     private static let twoDigitWindow: TimeInterval = 1
     private let clock: () -> TimeInterval
 
-    public init(store: FakeStore = .shared, songId: String, tabId: String? = nil, editTabId: String? = nil, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+    public init(store: FakeStore = .shared, songId: String?, tabId: String? = nil, editTabId: String? = nil, songQuery: String? = nil, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.store = store
         self.songId = songId
         self.clock = clock
-        let song = store.tabs.values.first { $0.songId == songId }
         form.mode = editTabId != nil ? .suggestFix : tabId != nil ? .newVersion : .newTab
-        let created = store.newSongs[songId]
-        form.songName = song?.songName ?? created?.name ?? ""
-        form.artistName = song?.artistName ?? created?.artist ?? ""
+        form.canChangeSong = form.mode == .newTab
+        if let songId {
+            let song = store.tabs.values.first { $0.songId == songId }
+            let created = store.newSongs[songId]
+            form.songName = song?.songName ?? created?.name ?? ""
+            form.artistName = song?.artistName ?? created?.artist ?? ""
+        } else if let songQuery, !songQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+            form.songPicker.query = songQuery
+            form.songPicker.newSongName = songQuery
+            form.songPicker.revision += 1
+            searchSongs(songQuery)
+        }
         if let prefill = (editTabId ?? tabId).flatMap({ store.tabs[$0] }) {
             form.content = prefill.content
             form.capo = prefill.capo
@@ -51,7 +60,8 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         state.askForTuning = tuningRequest != nil
         state.preview = TabContentParser.parse(form.content)
         var problems: [SubmitProblem] = []
-        if form.songName.isEmpty || form.artistName.isEmpty { problems.append(.songNotLoaded) }
+        if songId == nil && !form.songIsNew { problems.append(.noSong) }
+        else if form.songName.isEmpty || form.artistName.isEmpty { problems.append(.songNotLoaded) }
         if form.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { problems.append(.noContent) }
         if form.difficulty == .notSet { problems.append(.noDifficulty) }
         if form.tuning == nil { problems.append(.noTuning) }
@@ -108,9 +118,66 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         form.editorMode = mode
     }
 
+    // MARK: Song picker
+
+    public func songQueryUpdated(query: String) {
+        guard query != form.songPicker.query else { return }
+        form.songPicker.query = query
+        searchSongs(query)
+    }
+
+    /// Search the store's songs (and those added with tabs) at once; the Kotlin ViewModel waits for typing to pause
+    private func searchSongs(_ query: String) {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        guard trimmed.count >= 2 else {
+            form.songPicker.results = []
+            form.songPicker.searchState = .notStarted
+            return
+        }
+        var seen = Set<String>()
+        let known = store.tabs.values.sorted { $0.votes > $1.votes }.map { SongChoice(songId: $0.songId, songName: $0.songName, artistName: $0.artistName) }
+            + store.newSongs.map { SongChoice(songId: $0.key, songName: $0.value.name, artistName: $0.value.artist) }
+        form.songPicker.results = known.filter { $0.songName.localizedCaseInsensitiveContains(trimmed) && seen.insert($0.songId).inserted }
+        form.songPicker.searchState = .success
+    }
+
+    public func songPicked(song: SongChoice) {
+        guard form.mode == .newTab else { return }
+        songId = song.songId
+        form.songName = song.songName
+        form.artistName = song.artistName
+        form.songIsNew = false
+    }
+
+    public func newSongUpdated(songName: String, artistName: String, genre: SongGenre) {
+        form.songPicker.newSongName = songName
+        form.songPicker.newSongArtist = artistName
+        form.songPicker.newSongGenre = genre
+        let artist = artistName.trimmingCharacters(in: .whitespaces)
+        let known = store.tabs.values.contains { $0.artistName.caseInsensitiveCompare(artist) == .orderedSame }
+            || store.newSongs.values.contains { $0.artist.caseInsensitiveCompare(artist) == .orderedSame }
+        form.songPicker.artistMatch = artist.isEmpty ? .unknown : known ? .existing : .new
+    }
+
+    public func newSongPicked() {
+        guard form.mode == .newTab, form.songPicker.canPickNewSong else { return }
+        songId = nil
+        form.songName = form.songPicker.newSongName.trimmingCharacters(in: .whitespaces)
+        form.artistName = form.songPicker.newSongArtist.trimmingCharacters(in: .whitespaces)
+        form.songIsNew = true
+    }
+
     public func submitTab() {
         guard state.canSubmit else { return }
         form.submissionStatus = .loading
+        // a new song is only added along with its tab
+        if songId == nil {
+            let newSongId = "song-" + UUID().uuidString.prefix(8).lowercased()
+            store.newSongs[newSongId] = (form.songName, form.artistName)
+            songId = newSongId
+            form.songIsNew = false
+        }
+        guard let songId else { return }
         let id = "user-" + UUID().uuidString.prefix(8).lowercased()
         store.tabs[id] = Tab(tabId: id, songId: songId, songName: form.songName, artistName: form.artistName, type: "Chords", status: "pending", versionDescription: form.versionDescription, difficulty: form.difficulty.rawValue, tuning: form.tuning?.notes ?? "E A D G B E", capo: form.capo, contributorUserName: "you", content: form.content)
         form.createdTabId = form.mode == .suggestFix ? nil : id

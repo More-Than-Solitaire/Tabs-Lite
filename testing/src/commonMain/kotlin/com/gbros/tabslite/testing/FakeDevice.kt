@@ -8,6 +8,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.io.IOException
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
  * The files on the device that the user can pick to import from or export to, by name
@@ -68,7 +70,7 @@ class FakeTabPdfWriter : TabPdfWriter {
 }
 
 /**
- * The microphone. It hears silence until the test stops it with [failing].
+ * The microphone. It hears silence (or [toneHz]) until the test stops it with [failing].
  */
 class FakeMicrophone : AudioInput {
     /**
@@ -82,11 +84,26 @@ class FakeMicrophone : AudioInput {
     var timesOpened = 0
         private set
 
+    /**
+     * A pure tone each listener hears briefly ([TONE_WINDOWS] windows) when it starts listening,
+     * before silence, or null to hear only silence
+     */
+    var toneHz: Double? = null
+
     override val sampleRate: Int = 48_000
 
     override fun windows(windowSize: Int, hopSize: Int): Flow<FloatArray> = flow {
         timesOpened++
         if (failing) throw IllegalStateException("Fake microphone couldn't be opened")
+        toneHz?.let { hz ->
+            repeat(TONE_WINDOWS) { window ->
+                emit(FloatArray(windowSize) { i -> (0.5 * sin(2 * PI * hz * (window * hopSize + i) / sampleRate)).toFloat() })
+            }
+        }
         awaitCancellation()
+    }
+
+    companion object {
+        const val TONE_WINDOWS = 8
     }
 }

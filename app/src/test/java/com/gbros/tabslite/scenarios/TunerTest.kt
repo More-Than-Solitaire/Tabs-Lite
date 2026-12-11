@@ -108,6 +108,24 @@ class TunerTest {
     }
 
     @Test
+    fun changingTheTuningMeasuresTheStringItShows() = app.scenario {
+        val tuner = newTuner()
+        // the high E string, which a ukulele doesn't have
+        tuner.tapString(5)
+        settle()
+
+        newTuningPicker(TunerInstrument.Ukulele).chooseTuning(TuningPresets.forInstrument(TunerInstrument.Ukulele).first { it.id == "ukulele_standard" })
+        settle()
+        // G4, the ukulele's first string
+        microphone.toneHz = 392.0
+        tuner.startListening()
+
+        val state = tuner.state.shown()
+        assertEquals(0, state.selectedString)
+        assertEquals(0, state.reading?.stringIndex)
+    }
+
+    @Test
     fun theReferencePitchNeedsPro() = app.scenario {
         val tuner = newTuner()
 

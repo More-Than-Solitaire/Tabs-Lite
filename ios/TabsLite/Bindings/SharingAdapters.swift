@@ -33,22 +33,29 @@ final class TabSharingAdapter: TabSharingViewModeling {
     private let lifetime: ViewModelLifetime
     private(set) var state: SharedStubs.TabSharingUiState
     @ObservationIgnored private var collector: StateCollector?
+    /// Called once with the invite link the ViewModel made (its `linkToSend`), to send it
+    @ObservationIgnored private var onCreatedLink: ((String) -> Void)?
 
     init(_ kotlin: Shared.TabSharingViewModel) {
         self.kotlin = kotlin
         lifetime = ViewModelLifetime(viewModel: kotlin)
         state = SharedStubs.TabSharingUiState(kotlin.state.value)
         collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.TabSharingUiState(value)
+            guard let self else { return }
+            state = SharedStubs.TabSharingUiState(value)
+            if let link = value.linkToSend {
+                kotlin.onLinkSent()
+                onCreatedLink?(link)
+                onCreatedLink = nil
+            }
         }
     }
 
     deinit { lifetime.clear() }
 
     func createInvite(onCreated: @escaping (String) -> Void) {
-        kotlin.createInvite { link in
-            DispatchQueue.main.async { onCreated(link) }
-        }
+        onCreatedLink = onCreated
+        kotlin.createInvite()
     }
     func loadPeople() { kotlin.loadPeople() }
     func removePerson(uid: String) { kotlin.removePerson(uid: uid) }
