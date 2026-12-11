@@ -104,6 +104,10 @@ fun TabTopAppBar(isFavorite: Boolean,
                   * Opens the feedback form, to report a problem with this tab
                   */
                  onReportProblemClick: () -> Unit = {},
+                 /**
+                  * Replaces the Back button, e.g. with the button that hides the list beside the tab
+                  */
+                 navigationIcon: (@Composable () -> Unit)? = null,
 ) {
     val currentContext = LocalContext.current
 
@@ -142,7 +146,7 @@ fun TabTopAppBar(isFavorite: Boolean,
             )
         },
         scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(state = topAppBarState,),
-        navigationIcon = {
+        navigationIcon = navigationIcon ?: {
             IconButton(onClick = onNavigateBack) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.generic_action_back))
             }

@@ -26,6 +26,7 @@ import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
 import {
+  DEFAULT_FONT_SIZE,
   loadPreferences,
   loadTabSettings,
   savePreferences,
@@ -37,6 +38,7 @@ import { chordChoice } from '../model/chordInstruments';
 import { ChordDialog } from './components/ChordDialog';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
+import { chordRailWidth, defaultFontSize } from '../model/tabLayout';
 import { TabDescription } from './components/TabDescription';
 import { createTabUrl, editTabUrl, suggestFixUrl } from './CreateTabPage';
 
@@ -226,9 +228,16 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
     return parseTabContent(simplify ? simplifyContent(transposed, simplify) : transposed);
   }, [tab.content, transpose, prefs.useFlats, prefs.simplifyLevel, prefs.simplifyCustom, prefs.chordCustomization, isPlus]);
 
+  // Tablets get bigger text by default; in landscape, pinned chords go in a rail at the right of the tab.
+  const viewport = useViewport();
+  const fontSize = settings.fontSize ?? defaultFontSize(DEFAULT_FONT_SIZE, viewport.width, viewport.height);
+  const railWidth = prefs.pinChords && parsed.chords.length > 0 ? chordRailWidth(viewport.width, viewport.height) : 0;
+  const toolbar = useRef<HTMLDivElement>(null);
+  const stickyHeight = useHeight(toolbar);
+
   useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), () => setScrolling(false));
   // Page turner and foot pedal support is a Pro feature, like in the app.
-  usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', settings.fontSize, () => setScrolling((s) => !s));
+  usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', fontSize, () => setScrolling((s) => !s));
   // Moving through the playlist from the keyboard goes with the page turner as a Pro feature; the links are for everyone.
   const playlistIndex = entry && context ? context.index : -1;
   const songUrl = (i: number) =>
@@ -236,8 +245,8 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
       ? `/tab/${encodeURIComponent(playlist.entries[i].tabId)}?playlist=${encodeURIComponent(context.playlistId)}&i=${i}`
       : null;
   useTabShortcuts({
-    textBigger: () => updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, s.fontSize + 1) })),
-    textSmaller: () => updateSettings((s) => ({ fontSize: Math.max(MIN_FONT, s.fontSize - 1) })),
+    textBigger: () => updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, (s.fontSize ?? fontSize) + 1) })),
+    textSmaller: () => updateSettings((s) => ({ fontSize: Math.max(MIN_FONT, (s.fontSize ?? fontSize) - 1) })),
     transposeUp: () => setTranspose((t) => t + 1),
     transposeDown: () => setTranspose((t) => t - 1),
     toggleAutoscroll: () => setScrolling((s) => !s),
@@ -296,8 +305,18 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
     tab.tonality && `Key: ${tab.tonality}`,
   ].filter(Boolean);
 
-  const pinChords = prefs.pinChords && parsed.chords.length > 0;
+  // in the side rail, pinned chords stick on their own, beside the tab
+  const pinChords = prefs.pinChords && parsed.chords.length > 0 && railWidth === 0;
   const transposeLabel =transpose > 0 ? `+${transpose}` : String(transpose);
+
+  const content = (
+    <>
+      <TabNote tabId={tab.id} />
+      <div class="tab-content" style={{ fontSize: `${fontSize}px` }}>
+        <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} notation={prefs.chordNotation} />
+      </div>
+    </>
+  );
 
   return (
     <article>
@@ -392,7 +411,7 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
       <div class={pinChords ? 'tab-controls pinned' : 'tab-controls'}>
-        {parsed.chords.length > 0 && (
+        {parsed.chords.length > 0 && railWidth === 0 && (
           <ChordStrip
             chords={parsed.chords}
             choice={chordChoice(prefs, isPlus)}
@@ -403,7 +422,7 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
             onChord={setOpenChord}
           />
         )}
-        <div class="toolbar" role="toolbar" aria-label="Tab controls">
+        <div ref={toolbar} class="toolbar" role="toolbar" aria-label="Tab controls">
           <div class="group" role="group" aria-label="Transpose">
             <button
               type="button"
@@ -447,16 +466,16 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
             <button
               type="button"
               aria-label="Smaller text"
-              disabled={settings.fontSize <= MIN_FONT}
-              onClick={() => updateSettings((s) => ({ fontSize: Math.max(MIN_FONT, s.fontSize - 1) }))}
+              disabled={fontSize <= MIN_FONT}
+              onClick={() => updateSettings((s) => ({ fontSize: Math.max(MIN_FONT, (s.fontSize ?? fontSize) - 1) }))}
             >
               A−
             </button>
             <button
               type="button"
               aria-label="Larger text"
-              disabled={settings.fontSize >= MAX_FONT}
-              onClick={() => updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, s.fontSize + 1) }))}
+              disabled={fontSize >= MAX_FONT}
+              onClick={() => updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, (s.fontSize ?? fontSize) + 1) }))}
             >
               A+
             </button>
@@ -483,11 +502,25 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
         </div>
       </div>
 
-      <TabNote tabId={tab.id} />
-
-      <div class="tab-content" style={{ fontSize: `${settings.fontSize}px` }}>
-        <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} notation={prefs.chordNotation} />
-      </div>
+      {railWidth > 0 ? (
+        <div class="tab-body">
+          <div class="tab-main">{content}</div>
+          <aside class={`chord-rail-wrapper wide-${railWidth}`} style={{ '--tab-sticky-top': `${stickyHeight}px` }}>
+            <ChordStrip
+              chords={parsed.chords}
+              choice={chordChoice(prefs, isPlus)}
+              useFlats={prefs.useFlats}
+              notation={prefs.chordNotation}
+              pinned={prefs.pinChords}
+              onPinnedChange={(pinned) => updatePrefs(() => ({ pinChords: pinned }))}
+              onChord={setOpenChord}
+              rail
+            />
+          </aside>
+        </div>
+      ) : (
+        content
+      )}
 
       {/* rate the tab once you've seen all of it */}
       {/* private tabs can't be rated */}
@@ -761,6 +794,34 @@ function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: number, to
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mode, fontSize]);
+}
+
+/** The viewport's size in CSS px, updated when it changes (resizing, rotating). */
+function useViewport(): { width: number; height: number } {
+  const read = () => ({ width: window.innerWidth, height: window.innerHeight });
+  const [size, setSize] = useState(read);
+  useEffect(() => {
+    const onResize = () => setSize((current) => {
+      const next = read();
+      return next.width === current.width && next.height === current.height ? current : next;
+    });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return size;
+}
+
+/** An element's height in px (including its border), kept up to date. */
+function useHeight(element: { current: HTMLElement | null }): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const el = element.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return height;
 }
 
 interface TabShortcutActions {

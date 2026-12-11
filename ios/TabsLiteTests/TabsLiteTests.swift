@@ -349,6 +349,46 @@ final class RouterTests: XCTestCase {
         XCTAssertEqual(router.paths[.favorites], [.tab(tabId: "b")])
     }
 
+    func testWideWindowShowsTheTabBesideTheList() {
+        let router = Router()
+        router.setSplit(true)
+        router.push(.playlistEntry(entryId: 1))
+        XCTAssertEqual(router.detail(.favorites), .playlistEntry(entryId: 1))
+        XCTAssertEqual(router.paths[.favorites] ?? [], [])
+
+        // the next song in the playlist and another version replace it in place
+        router.openPlaylistEntry(entryId: 2)
+        XCTAssertEqual(router.detail(.favorites), .playlistEntry(entryId: 2))
+        router.swapToTab(tabId: "b")
+        XCTAssertEqual(router.detail(.favorites), .tab(tabId: "b"))
+
+        // a NavigationLink to a tab in the list opens it beside the list too
+        router.path(.favorites).wrappedValue = [.playlist(playlistId: 3), .playlistEntry(entryId: 4)]
+        XCTAssertEqual(router.paths[.favorites], [.playlist(playlistId: 3)])
+        XCTAssertEqual(router.detail(.favorites), .playlistEntry(entryId: 4))
+    }
+
+    func testNarrowingTheWindowPutsTheTabBackOnTopOfTheList() {
+        let router = Router()
+        router.setSplit(true)
+        router.push(.tab(tabId: "a"))
+        router.setSplit(false)
+        XCTAssertEqual(router.paths[.favorites], [.tab(tabId: "a")])
+        XCTAssertNil(router.detail(.favorites))
+
+        router.setSplit(true)
+        XCTAssertEqual(router.paths[.favorites] ?? [], [])
+        XCTAssertEqual(router.detail(.favorites), .tab(tabId: "a"))
+    }
+
+    func testTheTunerHasNoSplitView() {
+        let router = Router()
+        router.setSplit(true)
+        router.showTab(.tuner)
+        router.push(.tab(tabId: "a"))
+        XCTAssertEqual(router.paths[.tuner], [.tab(tabId: "a")])
+    }
+
     /// Each iPad window has its own router, so navigating in one doesn't move the others
     @MainActor
     func testWindowsNavigateIndependently() {
