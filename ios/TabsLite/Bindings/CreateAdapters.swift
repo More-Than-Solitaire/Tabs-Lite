@@ -39,9 +39,10 @@ final class CreateTabAdapter: CreateTabViewModeling {
         kotlin.songPicked(song: Shared.SongChoice(songId: song.songId, songName: song.songName, artistName: song.artistName))
     }
     func newSongUpdated(songName: String, artistName: String, genre: SharedStubs.SongGenre) {
-        kotlin.newSongUpdated(songName: songName, artistName: artistName, genre: genre.sameCase(in: Shared.SongGenre.self))
+        kotlin.doNewSongUpdated(songName: songName, artistName: artistName, genre: genre.sameCase(in: Shared.SongGenre.self))
     }
-    func newSongPicked() { kotlin.newSongPicked() }
+    // Kotlin/Native exports functions whose names start with `new` with a `do` in front (Objective-C's `new` family)
+    func newSongPicked() { kotlin.doNewSongPicked() }
     func submitTab() { kotlin.submitTab() }
 
     func sectionTextChanged(sectionIndex: Int, text: String, selection: SharedStubs.TextSelection, composition: SharedStubs.TextSelection?) {
