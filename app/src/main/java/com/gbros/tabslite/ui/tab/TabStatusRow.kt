@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.HourglassTop
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -29,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.ui.common.TabStatusChip
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
@@ -61,24 +60,7 @@ fun TabStatusRow(
         horizontalArrangement = Arrangement.Center,
         modifier = modifier.fillMaxWidth()
     ) {
-        AssistChip(
-            onClick = {},
-            enabled = false,
-            label = { Text(stringResource(if (isPrivate) R.string.label_private_tab else R.string.label_tab_under_review)) },
-            leadingIcon = {
-                Icon(
-                    imageVector = if (isPrivate) Icons.Default.Lock else Icons.Default.HourglassTop,
-                    contentDescription = null,
-                    modifier = Modifier.size(AssistChipDefaults.IconSize)
-                )
-            },
-            // shown as a badge, not greyed out
-            colors = AssistChipDefaults.assistChipColors(
-                disabledLabelColor = AssistChipDefaults.assistChipColors().labelColor,
-                disabledLeadingIconContentColor = AssistChipDefaults.assistChipColors().leadingIconContentColor,
-            ),
-            border = AssistChipDefaults.assistChipBorder(enabled = true),
-        )
+        TabStatusChip(isPrivate = isPrivate)
         if (isPrivate && sharedWithCount > 0) {
             AssistChip(
                 onClick = {},

@@ -15,10 +15,10 @@ object CreateOnWeb {
     const val CREATE = "$ORIGIN/create"
 
     /**
-     * Adding a song named [songName] (empty to type its name there)
+     * Creating a tab, starting with a search for its song named [songQuery]
      */
-    fun newSong(songName: String = ""): String =
-        if (songName.isBlank()) "$ORIGIN/create/song" else "$ORIGIN/create/song?name=${songName.trim().encodeURLParameter()}"
+    fun create(songQuery: String = ""): String =
+        if (songQuery.isBlank()) CREATE else "$CREATE?q=${songQuery.trim().encodeURLParameter()}"
 
     /**
      * Writing a new version of the song with [songId], starting from the content of the tab with [tabId]

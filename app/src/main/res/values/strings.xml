@@ -10,6 +10,14 @@
     <string name="menu_action_create_tab" translation_description="Button at the top of the main menu that starts writing a new tab">Create tab</string>
     <string name="menu_action_import_tab" translation_description="Button at the top of the main menu that picks a tab file to start a new tab from">Import tab</string>
     <string name="menu_description_import_tab" translation_description="Small text under the Create tab and Import tab buttons in the main menu, saying what files Import tab reads. ChordPro and Ultimate Guitar are names; don't translate them.">Import reads ChordPro and Ultimate Guitar files</string>
+    <string name="title_import_tab_formats" translation_description="Title of the popup shown when the user taps Import tab in the main menu, before the file picker opens, listing the kinds of files that can be imported">Files you can import</string>
+    <string name="message_import_tab_formats" translation_description="First line of the popup shown before the file picker opens for Import tab, above the list of file formats">Pick a text file with a tab in one of these formats:</string>
+    <string name="import_tab_format_chordpro" translation_description="Item in the list of file formats Import tab reads. ChordPro is a name; don't translate it. The file name endings in brackets stay as they are.">ChordPro (.cho, .chordpro, .crd, .pro)</string>
+    <string name="import_tab_format_ultimate_guitar" translation_description="Item in the list of file formats Import tab reads: Ultimate Guitar's text format, which marks chords with [ch] tags. Ultimate Guitar is a name, and [ch] and [tab] are code; don't translate them.">Ultimate Guitar text, with [ch] and [tab] tags</string>
+    <string name="import_tab_format_plain_text" translation_description="Item in the list of file formats Import tab reads: an ordinary text file where each line of chords is written above its line of lyrics">Plain text, with chords written above the lyrics</string>
+    <string name="message_import_tab_formats_not_supported" translation_description="Last line of the popup listing the file formats Import tab reads, saying which common files it can't read. Guitar Pro is a name; don't translate it.">PDFs, images and Guitar Pro files can\'t be imported. You can check the tab in the editor before submitting it.</string>
+    <string name="generic_action_ok">OK</string>
+    <string name="action_dont_show_again" translation_description="Button in a popup that closes it and carries on, and stops the popup from being shown again">Don\'t show again</string>
     <string name="menu_section_backup" translation_description="Heading in the main menu above the options to import and export favorites and playlists">Backup</string>
     <string name="menu_section_settings" translation_description="Heading in the main menu above the app settings (theme, font, autoscroll)">Settings</string>
     <string name="smart_scroll_title" translation_description="Main menu switch. When on, autoscroll listens through the microphone to the chords being played and scrolls to keep up with them, instead of scrolling at a set speed. Smart Scroll is the feature's name.">Smart Scroll</string>
@@ -244,6 +252,25 @@
     <string name="create_tab_rights_notice" translation_description="Small text on the review sheet before submitting a new tab or a fix">Only submit tabs you wrote or have the right to share.</string>
     <string name="create_tab_copyright_policy" translation_description="Button on the review sheet before submitting a tab that opens the website's copyright policy">Copyright policy</string>
     <string name="problem_song_not_loaded" translation_description="Shown on the review sheet before submitting a tab when the song's name and artist couldn't be loaded">The song\'s details haven\'t loaded. Check your connection.</string>
+    <string name="problem_no_song" translation_description="Shown on the review sheet before submitting a new tab while no song has been picked for it">Pick the song this is a tab of</string>
+    <string name="action_pick_song" translation_description="Chip above the tab editor that opens the song picker, while no song has been picked for the new tab">Pick song</string>
+    <string name="title_song_picker" translation_description="Title of the bottom sheet for picking the song a new tab is for">Song</string>
+    <string name="hint_song_picker" translation_description="Explanation at the top of the song picker sheet">Search for the song this is a tab of, or add it if it isn\'t on Tabs Lite yet.</string>
+    <string name="label_search_songs" translation_description="Label of the search field in the song picker sheet">Search songs</string>
+    <string name="label_picked_song" translation_description="Accessibility description of the check mark next to the song already picked in the song picker">Picked</string>
+    <string name="message_song_picker_no_results" translation_description="Shown in the song picker when the search found no songs">No songs found. Add it as a new song.</string>
+    <string name="action_add_new_song" translation_description="Row in the song picker that opens the fields for adding a song that isn't on Tabs Lite yet">Add a new song</string>
+    <string name="action_add_named_new_song" translation_description="Row in the song picker that opens the fields for adding a song that isn't on Tabs Lite yet, named after what the user searched for. %1$s is the search.">Add “%1$s” as a new song</string>
+    <string name="title_new_song" translation_description="Heading of the fields for adding a new song in the song picker">New song</string>
+    <string name="label_song_genre_optional" translation_description="Label of the optional genre field when adding a new song">Genre (optional)</string>
+    <string name="label_song_genre_not_set" translation_description="The genre field when adding a new song, while no genre is chosen">Not set</string>
+    <string name="message_artist_checking" translation_description="Under the artist field when adding a new song, while checking whether the artist is on Tabs Lite">Looking up the artist…</string>
+    <string name="message_artist_existing" translation_description="Under the artist field when adding a new song, when the artist is already on Tabs Lite">Artist found on Tabs Lite</string>
+    <string name="message_artist_new" translation_description="Under the artist field when adding a new song, when the artist isn't on Tabs Lite yet. Nothing is added until the tab is submitted.">New artist: added along with your tab</string>
+    <string name="action_use_new_song" translation_description="Button in the song picker that picks the new song the user described">Use this song</string>
+    <string name="message_new_song_added_with_tab" translation_description="On the review sheet before submitting a tab for a song that isn't on Tabs Lite yet">New song: it\'s added along with your tab, and shows in search once it\'s reviewed.</string>
+    <string name="message_song_not_found" translation_description="Under search results, before the button for writing a tab for the song that was searched for">Can\'t find the song?</string>
+    <string name="action_write_tab_for" translation_description="Button under search results that starts a new tab for the song that was searched for. %1$s is the search.">Write a tab for “%1$s”</string>
     <string name="problem_no_content" translation_description="Shown on the review sheet before submitting a tab while the tab is empty">Write the tab\'s chords and lyrics</string>
     <string name="problem_no_difficulty" translation_description="Shown on the review sheet before submitting a tab while no difficulty is chosen">Choose a difficulty</string>
     <string name="problem_no_tuning" translation_description="Listed when reviewing a new tab before submitting it, when no tuning has been chosen">Choose a tuning</string>

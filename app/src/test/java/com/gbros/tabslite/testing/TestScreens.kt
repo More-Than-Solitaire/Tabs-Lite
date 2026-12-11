@@ -104,6 +104,11 @@ class TestHomeScreen internal constructor(
     fun chooseTheme(theme: ThemeSelection) = viewModel.setAppTheme(theme)
 
     /**
+     * Tap Don't show again on the popup saying which files Import tab reads
+     */
+    fun dontShowImportTabFormatsAgain() = viewModel.dismissImportTabFormats()
+
+    /**
      * Write [message] (and [email]) in the main menu's Send feedback form and tap Send
      */
     fun sendFeedback(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)

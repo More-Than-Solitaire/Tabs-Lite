@@ -5089,6 +5089,18 @@
         }
       }
     },
+    "problem_no_song": {
+      "comment": "Shown on the review sheet before submitting a new tab while no song has been picked for it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick the song this is a tab of"
+          }
+        }
+      }
+    },
     "problem_no_tuning": {
       "comment": "Listed when reviewing a new tab before submitting it, when no tuning has been chosen",
       "extractionState": "manual",

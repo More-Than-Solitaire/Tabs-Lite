@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AssistChip
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
@@ -51,7 +54,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 /**
  * A detail of the tab being written that opens in its own bottom sheet
  */
-enum class TabDetail { Summary, Difficulty, Tuning, Capo, Description }
+enum class TabDetail { Song, Summary, Difficulty, Tuning, Capo, Description }
 
 @Composable
 fun TabDifficulty.label(): String = when (this) {
@@ -89,6 +92,8 @@ fun TabDetailChips(
     onOpen: (TabDetail) -> Unit,
     onEditorModeChange: (EditorMode) -> Unit,
     modifier: Modifier = Modifier,
+    /** The song the tab is for, if it can be picked here (empty while none is); null hides the song chip */
+    songName: String? = null,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -96,6 +101,17 @@ fun TabDetailChips(
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
     ) {
+        if (songName != null) {
+            if (songName.isEmpty()) {
+                DetailChip(label = stringResource(id = R.string.action_pick_song), needsAttention = true, onClick = { onOpen(TabDetail.Song) })
+            } else {
+                AssistChip(
+                    onClick = { onOpen(TabDetail.Song) },
+                    label = { Text(songName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp)) },
+                    leadingIcon = { Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+                )
+            }
+        }
         if (isFix) {
             AssistChip(
                 onClick = { onOpen(TabDetail.Summary) },
@@ -170,6 +186,7 @@ fun TabDetailSheet(
     ) {
         Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             when (detail) {
+                TabDetail.Song -> {}  // the song picker is a sheet of its own, SongPickerSheet
                 TabDetail.Difficulty -> {
                     SheetTitle(stringResource(id = R.string.label_create_tab_difficulty), stringResource(id = R.string.hint_create_tab_difficulty))
                     Choices(

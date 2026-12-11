@@ -2,10 +2,13 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.SongGenre
+import com.gbros.tabslite.data.tab.TabDifficulty
+import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.common.Message
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,6 +62,24 @@ class ErrorMessagesTest {
         screen.createArtist()
 
         assertEquals(LoadingState.Error(Message.ErrorCreatingArtist, "Fake server: unexpected error"), screen.state.shown().artistFetchState)
+    }
+
+    @Test
+    fun aNewSongThatCantBeAddedWithItsTabShowsWhatWentWrong() = app.scenario {
+        signIn("alice")
+        val screen = newCreateTab()
+        screen.newSongUpdated("First Song", "Brand New Band", SongGenre.Other)
+        screen.newSongPicked()
+        screen.typeContent("[Verse]\n{ch:G}Hello")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.state.shown()
+        backend.failure = FakeTabsBackend.Failure.Unexpected
+
+        screen.submitTab()
+
+        assertEquals(LoadingState.Error(Message.ErrorCreatingSong, "Fake server: unexpected error"), screen.state.shown().submissionStatus)
+        assertTrue(screen.state.shown().songIsNew)  // can be tried again
     }
 
     @Test

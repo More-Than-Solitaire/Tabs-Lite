@@ -403,7 +403,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * [type] first if it has any
      */
     fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
-        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, nowPlaying = nowPlaying, initialType = type))
+        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, nowPlaying = nowPlaying, initialType = type))
         return TestSongVersionScreen(viewModel).also(::open)
     }
 
@@ -424,7 +424,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
-     * Start adding a song named [songName], as from song selection's "Create a new song"
+     * Start adding a song named [songName], as the iOS app's Create Song screen does (the Android app picks new
+     * songs in the editor's song picker)
      */
     fun newCreateSong(songName: String = ""): TestCreateSongScreen {
         val viewModel = keep(CreateSongViewModel(songName, tabs, account))
@@ -432,11 +433,12 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
-     * Start writing a version of the song with [songId], starting from the content of [startingTabId] if given,
+     * Start writing a version of the song with [songId] (or, if that's null, a song picked in the editor, starting
+     * with a search for [songQuery]), starting from the content of [startingTabId] if given,
      * or from a file the user picked to import, which [importFile] reads
      */
-    fun newCreateTab(songId: String, startingTabId: String? = null, importFile: (suspend () -> String)? = null): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile))
+    fun newCreateTab(songId: String? = null, startingTabId: String? = null, importFile: (suspend () -> String)? = null, songQuery: String? = null): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile, initialSongQuery = songQuery))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
