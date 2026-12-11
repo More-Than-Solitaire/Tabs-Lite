@@ -5450,13 +5450,13 @@
       }
     },
     "simplify_keep_bass": {
-      "comment": "Checkbox: keep the bass notes of slash chords like D/F#",
+      "comment": "Checkbox: keep the bass notes of slash chords like D/F#. The bold part is the bass note",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep bass notes (D/F#)"
+            "value": "Keep bass notes (D**/F#**)"
           }
         }
       }

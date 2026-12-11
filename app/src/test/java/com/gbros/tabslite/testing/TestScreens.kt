@@ -580,6 +580,11 @@ class TestTabScreen internal constructor(
     fun tapChord(chord: String) = viewModel.onChordClick(chord)
 
     /**
+     * Tap Simplify, which opens the simplify chords sheet
+     */
+    fun openSimplify() = viewModel.onSimplifyOpened()
+
+    /**
      * Move the simplify chords slider to [level], from 0 (majors only) to 4 (every chord as written)
      */
     fun setSimplifyLevel(level: Int) = viewModel.onSimplifyLevelChange(level)

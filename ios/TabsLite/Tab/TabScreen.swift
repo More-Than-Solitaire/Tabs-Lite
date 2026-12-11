@@ -122,7 +122,7 @@ struct TabScreen: View {
                     onEditNote: { showingNote = true }
                 )
                 if state.hasChords {
-                    TransposeBar(state: state, viewModel: viewModel) { showingSimplify = true }
+                    TransposeBar(state: state, viewModel: viewModel) { viewModel.onSimplifyOpened(); showingSimplify = true }
                 }
                 Divider()
                 TabContentView(

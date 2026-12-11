@@ -350,6 +350,7 @@ private fun TabDestination(
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
             simplifyActions = SimplifyChordsActions(
+                onOpened = viewModel::onSimplifyOpened,
                 onLevelChange = viewModel::onSimplifyLevelChange,
                 onCustomizeToggled = viewModel::onSimplifyCustomizeToggled,
                 onQualityToggled = viewModel::onSimplifyQualityToggled,
@@ -445,6 +446,10 @@ fun TabScreen(
     onJoinClick: (() -> Unit)? = null,
 ) {
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
+    val openSimplifySheet = {
+        simplifyActions.onOpened()
+        showSimplifySheet = true
+    }
     var showNoteDialog by rememberSaveable { mutableStateOf(false) }
     var showEditChoice by rememberSaveable { mutableStateOf(false) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
@@ -651,7 +656,7 @@ fun TabScreen(
                 songVersions = state.songVersions,
                 onNavigateToTabById = onNavigateToTabByTabId,
                 belowVersions = if (hasChords) {
-                    { modifier -> SimplifyChordsButton(state = state.chords.simplify, onClick = { showSimplifySheet = true }, modifier = modifier) }
+                    { modifier -> SimplifyChordsButton(state = state.chords.simplify, onClick = { openSimplifySheet() }, modifier = modifier) }
                 } else null,
             )
 
@@ -825,7 +830,7 @@ fun TabScreen(
             onNotationChange = onChordNotationChange,
             simplify = state.chords.simplify,
             // opens on top of the chord sheet, so closing it comes back to the chord
-            onSimplifyClick = { showSimplifySheet = true },
+            onSimplifyClick = { openSimplifySheet() },
         )
     }
 

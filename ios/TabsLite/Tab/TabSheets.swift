@@ -267,7 +267,7 @@ extension ChordCommonness {
                     }
                 }
                 Group {
-                    Toggle(L.s("simplify_keep_bass"), isOn: Binding(get: { customization.keepBass ?? (simplify.level >= 3) }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) }))
+                    Toggle(isOn: Binding(get: { customization.keepBass ?? (simplify.level >= 3) }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) })) { Text(L.styled("simplify_keep_bass")) }
                     Toggle(L.s("simplify_keep_repeats"), isOn: Binding(get: { customization.keepRepeats }, set: { viewModel.onSimplifyKeepRepeatsToggled(keep: $0) }))
                 }
                 .disabled(!simplify.isPlus)

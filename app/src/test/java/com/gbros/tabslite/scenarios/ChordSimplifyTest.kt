@@ -34,6 +34,44 @@ class ChordSimplifyTest {
     }
 
     @Test
+    fun tappingSimplifyStartsAtMajorsAndMinors() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        val screen = newTabScreen(tab.tabId)
+        screen.openSimplify()
+        settle()
+
+        assertEquals(1, screen.state.shown().chords.simplify.level)
+        assertEquals(listOf("D", "Am", "A", "G"), screen.state.shown().chordSequence.events.map { it.name })
+    }
+
+    @Test
+    fun openingSimplifyAgainKeepsTheChosenLevel() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        val screen = newTabScreen(tab.tabId)
+        screen.setSimplifyLevel(2)
+        settle()
+        screen.openSimplify()
+        settle()
+
+        assertEquals(2, screen.state.shown().chords.simplify.level)
+    }
+
+    @Test
+    fun openingSimplifyKeepsCustomizedChords() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        signInWithPro("pro-user")
+        val screen = newTabScreen(tab.tabId)
+        screen.setCustomizeSimplify(true)
+        settle()
+        screen.keepChordQuality(ChordQuality.MAJ7, keep = false)
+        settle()
+        screen.openSimplify()
+        settle()
+
+        assertEquals(4, screen.state.shown().chords.simplify.level)
+    }
+
+    @Test
     fun theLevelIsRememberedForOtherTabs() = app.scenario {
         val tab = backend.addTab(songName = "Wonderwall", content = content)
         newTabScreen(tab.tabId).setSimplifyLevel(2)

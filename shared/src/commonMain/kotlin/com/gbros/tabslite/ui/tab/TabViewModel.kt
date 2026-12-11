@@ -86,6 +86,11 @@ private const val MAX_FONT_SIZE_SP = 42f
 private const val MIN_CHORDS_TO_FOLLOW = 4
 
 /**
+ * The simplify level chords start at when the user first opens Simplify: majors and minors
+ */
+private const val SIMPLIFY_START_LEVEL = 1
+
+/**
  * The start of the ID of every tab that came from ultimate-guitar.com
  */
 private const val UG_TAB_ID_PREFIX = "7567-"
@@ -1380,6 +1385,21 @@ class TabViewModel(
      */
     fun onSimplifyLevelChange(level: Int) {
         viewModelScope.launch(ioDispatcher) { settings.setChordSimplifyLevel(level) }
+    }
+
+    /**
+     * The simplify chords sheet was opened. If the slider is at every chord as written and the user
+     * hasn't customized it, chords are simplified to majors and minors (level 1) straight away, so
+     * tapping Simplify simplifies. Otherwise the user's choice stays. (It doesn't check Pro, which
+     * may not have loaded yet, so customized chords are never reset.)
+     */
+    fun onSimplifyOpened() {
+        viewModelScope.launch(ioDispatcher) {
+            val current = settings.current()
+            if (current.chordSimplifyLevel == ChordProfile.ORIGINAL_LEVEL && !current.chordSimplifyCustom) {
+                settings.setChordSimplifyLevel(SIMPLIFY_START_LEVEL)
+            }
+        }
     }
 
     /**

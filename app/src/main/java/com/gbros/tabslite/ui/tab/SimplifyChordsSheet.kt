@@ -49,6 +49,8 @@ import kotlin.math.roundToInt
  * What the user can do in the simplify chords sheet
  */
 data class SimplifyChordsActions(
+    /** The sheet was opened from the Simplify button or the chord settings menu */
+    val onOpened: () -> Unit = {},
     val onLevelChange: (level: Int) -> Unit = {},
     val onCustomizeToggled: (customize: Boolean) -> Unit = {},
     val onQualityToggled: (quality: ChordQuality, keep: Boolean) -> Unit = { _, _ -> },
@@ -193,7 +195,7 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
 private fun CheckboxRow(@StringRes label: Int, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
-        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+        Text(styledStringResource(label), style = MaterialTheme.typography.bodyLarge)
     }
 }
 

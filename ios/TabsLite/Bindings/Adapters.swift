@@ -197,6 +197,7 @@ final class TabAdapter: TabViewModeling {
     func onUseFlatsToggled(useFlats: Bool, from: SharedStubs.UseFlatsToggleLocation) { kotlin.onUseFlatsToggled(useFlats: useFlats, from: from.kotlin) }
     func onChordNotationChange(notation: SharedStubs.ChordNotation) { kotlin.onChordNotationChange(notation: notation.sameCase(in: Shared.ChordNotation.self)) }
     func onChordsPinnedToggled(pinChords: Bool) { kotlin.onChordsPinnedToggled(pinChords: pinChords) }
+    func onSimplifyOpened() { kotlin.onSimplifyOpened() }
     func onSimplifyLevelChange(level: Int) { kotlin.onSimplifyLevelChange(level: Int32(level)) }
     func onSimplifyCustomizeToggled(customize: Bool) { kotlin.onSimplifyCustomizeToggled(customize: customize) }
     func onSimplifyQualityToggled(quality: SharedStubs.ChordQuality, keep: Bool) { kotlin.onSimplifyQualityToggled(quality: quality.sameCase(in: Shared.ChordQuality.self), keep: keep) }

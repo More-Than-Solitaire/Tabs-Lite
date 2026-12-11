@@ -322,7 +322,7 @@
     <string name="simplify_customize" translation_description="Switch in the simplify chords sheet that shows checkboxes for picking exactly which kinds of chord to keep (a Tabs Lite Pro feature)">Customize</string>
     <string name="simplify_custom" translation_description="Shown as the chosen simplify chords level when the user has customized which chords to keep">Custom</string>
     <string name="simplify_customize_description" translation_description="Explains the Customize section of the simplify chords sheet">Pick the kinds of chord to keep, starting from the slider\'s level. Other chords become the closest kind you keep.</string>
-    <string name="simplify_keep_bass" translation_description="Checkbox: keep the bass notes of slash chords like D/F#">Keep bass notes (D/F#)</string>
+    <string name="simplify_keep_bass" translation_description="Checkbox: keep the bass notes of slash chords like D/F#. The bold part is the bass note">Keep bass notes (D<b>/F#</b>)</string>
     <string name="simplify_keep_repeats" translation_description="Checkbox: when simplifying turns two chords in a row into the same chord, keep both instead of removing the second">Keep repeated chords</string>
     <string name="simplify_plus_needed" translation_description="Shown in the simplify chords sheet to someone without Tabs Lite Pro">Customizing needs Tabs Lite Pro. Until then, the slider\'s level is used.</string>
     <string name="simplify_quality_info_action" translation_description="Accessibility action on a chord kind in the simplify chords sheet (long press): opens a short explanation of that kind of chord">About this chord</string>
