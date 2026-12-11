@@ -49,6 +49,7 @@ fun SubmitProblem.detail(): TabDetail? = when (this) {
     SubmitProblem.CapoOutOfRange -> TabDetail.Capo
     SubmitProblem.DescriptionTooLong -> TabDetail.Description
     SubmitProblem.SummaryTooLong -> TabDetail.Summary
+    SubmitProblem.NoSong -> TabDetail.Song
     SubmitProblem.SongNotLoaded, SubmitProblem.NoContent, SubmitProblem.NothingChanged -> null
 }
 
@@ -63,6 +64,7 @@ private fun SubmitProblem.message(): String = stringResource(
         SubmitProblem.DescriptionTooLong -> R.string.problem_description_too_long
         SubmitProblem.SummaryTooLong -> R.string.problem_summary_too_long
         SubmitProblem.NothingChanged -> R.string.problem_nothing_changed
+        SubmitProblem.NoSong -> R.string.problem_no_song
     }
 )
 
@@ -112,6 +114,13 @@ private fun ReviewTabContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
             )
+            if (state.songIsNew) {
+                Text(
+                    text = stringResource(id = R.string.message_new_song_added_with_tab),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         Column(modifier = Modifier.padding(vertical = 12.dp)) {

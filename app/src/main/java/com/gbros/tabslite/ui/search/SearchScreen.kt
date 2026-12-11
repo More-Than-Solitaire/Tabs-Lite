@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,13 +78,6 @@ data class SearchRoute(val query: String)
 @Serializable
 data class ArtistSongsRoute(val artistId: String)
 
-/**
- * Search results for picking the song a new tab is a version of. Includes songs still pending review.
- * [importUri] is a tab file being imported, passed on to the editor once the song is picked.
- */
-@Serializable
-data class SongSelectionRoute(val query: String, val importUri: String? = null)
-
 fun NavController.navigateToSearch(query: String) {
     navigate(SearchRoute(query))
 }
@@ -91,10 +85,6 @@ fun NavController.navigateToSearch(query: String) {
 fun NavController.navigateToArtistIdSongList(artistId: String) {
     Log.d(TAG, "navigating to artist $artistId song list")
     navigate(ArtistSongsRoute(artistId))
-}
-
-fun NavController.navigateToSongSelection(query: String, importUri: String? = null) {
-    navigate(SongSelectionRoute(query, importUri))
 }
 
 /**
@@ -106,6 +96,7 @@ fun NavGraphBuilder.searchByTitleScreen(
     onNavigateToTabByTabId: (tabId: String) -> Unit,
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
     onNavigateBack: () -> Unit,
+    onNavigateToCreateTab: (songQuery: String) -> Unit,
 ) {
     composable<SearchRoute> { navBackStackEntry ->
         SearchDestination(
@@ -115,6 +106,7 @@ fun NavGraphBuilder.searchByTitleScreen(
             onNavigateBack = onNavigateBack,
             onNavigateToTabByTabId = onNavigateToTabByTabId,
             onNavigateToPlaylistEntryByEntryId = onNavigateToPlaylistEntryByEntryId,
+            onNavigateToCreateTab = onNavigateToCreateTab,
         )
     }
 }
@@ -142,29 +134,6 @@ fun NavGraphBuilder.listSongsByArtistIdScreen(
 }
 
 /**
- * Pick the song a new tab is a version of. The tab file being imported, if any, is passed on with it.
- */
-fun NavGraphBuilder.selectSongByTitleScreen(
-    onNavigateToSongId: (songId: String, importUri: String?) -> Unit,
-    onNavigateToSearch: (query: String, importUri: String?) -> Unit,
-    onNavigateToCreateNewSong: (songName: String, importUri: String?) -> Unit,
-    onNavigateBack: () -> Unit,
-) {
-    composable<SongSelectionRoute> { navBackStackEntry ->
-        val route = navBackStackEntry.toRoute<SongSelectionRoute>()
-        SearchDestination(
-            query = route.query,
-            allowPending = true,
-            letUserChooseTypes = false,
-            onNavigateToSongId = { songId, _ -> onNavigateToSongId(songId, route.importUri) },
-            onNavigateToSearch = { query -> onNavigateToSearch(query, route.importUri) },
-            onNavigateBack = onNavigateBack,
-            onNavigateToCreateNewSong = { songName -> onNavigateToCreateNewSong(songName, route.importUri) },
-        )
-    }
-}
-
-/**
  * Connects a [SearchViewModel] to the [SearchScreen], for each of the routes above
  */
 @Composable
@@ -178,7 +147,7 @@ private fun SearchDestination(
     onNavigateBack: () -> Unit,
     onNavigateToTabByTabId: ((tabId: String) -> Unit)? = null,
     onNavigateToPlaylistEntryByEntryId: ((playlistEntryId: Int) -> Unit)? = null,
-    onNavigateToCreateNewSong: ((String) -> Unit)? = null,
+    onNavigateToCreateTab: ((String) -> Unit)? = null,
 ) {
     val app = LocalContext.current.appContainer
     val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying, app.edition) }
@@ -200,7 +169,7 @@ private fun SearchDestination(
         onNavigateToSearch = onNavigateToSearch,
         onNavigateToTabByTabId = onNavigateToTabByTabId,
         onNavigateToPlaylistEntryByEntryId = onNavigateToPlaylistEntryByEntryId,
-        onNavigateToCreateNewSong = onNavigateToCreateNewSong,
+        onNavigateToCreateTab = onNavigateToCreateTab,
         onTypeToggled = viewModel::onTypeToggled,
     )
 }
@@ -219,7 +188,7 @@ fun SearchScreen(
     onNavigateToSearch: (query: String) -> Unit,
     onNavigateToTabByTabId: ((tabId: String) -> Unit)? = null,
     onNavigateToPlaylistEntryByEntryId: ((playlistEntryId: Int) -> Unit)? = null,
-    onNavigateToCreateNewSong: ((String) -> Unit)? = null,
+    onNavigateToCreateTab: ((String) -> Unit)? = null,
     onTypeToggled: (TabType) -> Unit = {},
 ) {
     val lazyColumnState = rememberLazyListState()
@@ -255,20 +224,12 @@ fun SearchScreen(
             TabTypeFilter(selectedTypes = selectedTypes, onTypeToggled = onTypeToggled)
         }
 
-        if (onNavigateToCreateNewSong != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    text = "Song doesn't exist yet?",
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                // without accounts, songs are added on the website
-                val context = LocalContext.current
-                TextButton(onClick = {
-                    val onWeb = state.createSongOnWebUrl
-                    if (onWeb == null) onNavigateToCreateNewSong(state.query) else context.openWebPage(onWeb)
-                }) { Text(text = "Create a new song") }
+        // without accounts, tabs are written on the website
+        val context = LocalContext.current
+        val writeTab: (() -> Unit)? = onNavigateToCreateTab?.takeIf { state.query.isNotBlank() }?.let { navigate ->
+            {
+                val onWeb = state.createTabOnWebUrl
+                if (onWeb == null) navigate(state.query) else context.openWebPage(onWeb)
             }
         }
 
@@ -286,7 +247,10 @@ fun SearchScreen(
                     .fillMaxSize()
                     .padding(all = 24.dp), contentAlignment = Alignment.Center
             ) {
-                InfoCard(text = stringResource(id = R.string.message_no_search_results))
+                Column {
+                    InfoCard(text = stringResource(id = R.string.message_no_search_results))
+                    writeTab?.let { WriteTabRow(query = state.query, onClick = it) }
+                }
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), state = lazyColumnState) {
@@ -311,6 +275,11 @@ fun SearchScreen(
                         }
                     }
                 }
+
+                // once the results so far have shown, for a song that isn't among them
+                if (writeTab != null && state.loadingState !is LoadingState.Loading) {
+                    item { WriteTabRow(query = state.query, onClick = writeTab) }
+                }
             }
         }
 
@@ -327,6 +296,30 @@ fun SearchScreen(
     }
 }
 
+
+/**
+ * Offers to write a tab for the song that was searched for, for when it isn't among the results
+ */
+@Composable
+private fun WriteTabRow(query: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = stringResource(id = R.string.message_song_not_found),
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp)
+        )
+        TextButton(onClick = onClick, modifier = Modifier.weight(1f, fill = false)) {
+            Text(text = stringResource(id = R.string.action_write_tab_for, query.trim()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
 
 /**
  * Chips that pick which kinds of tab the results include
@@ -381,7 +374,7 @@ private fun SearchScreenPreview() {
             onDismissNowPlayingBanner = {},
             onNavigateToTabByTabId = {},
             onNavigateToPlaylistEntryByEntryId = {},
-            onNavigateToCreateNewSong = {}
+            onNavigateToCreateTab = {}
         )
     }
 }
