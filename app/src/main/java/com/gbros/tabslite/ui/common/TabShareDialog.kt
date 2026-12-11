@@ -56,6 +56,13 @@ fun TabShareDialogHost(
     LaunchedEffect(state.isAuthor) {
         if (state.isAuthor) viewModel.loadPeople()
     }
+    // sent from here, with the current activity, once the ViewModel made the link
+    LaunchedEffect(state.linkToSend) {
+        state.linkToSend?.let { link ->
+            sendLink(context, link, title)
+            viewModel.onLinkSent()
+        }
+    }
     LaunchedEffect(state.hasLeft) {
         if (state.hasLeft) {
             onDismiss()
@@ -65,7 +72,7 @@ fun TabShareDialogHost(
 
     TabShareDialog(
         state = state,
-        onCreateInvite = { viewModel.createInvite { link -> sendLink(context, link, title) } },
+        onCreateInvite = viewModel::createInvite,
         onSendLink = { link -> sendLink(context, link, title) },
         onRemovePerson = viewModel::removePerson,
         onLeave = viewModel::leave,

@@ -455,7 +455,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the tuner
      */
     fun newTuner(): TestTunerScreen {
-        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, microphone, AudioOutput.None))
+        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, microphone, AudioOutput.None, audioDispatcher = dispatcher))
         return TestTunerScreen(viewModel).also(::open)
     }
 
@@ -513,6 +513,18 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         screen.stopObserving()
         screen.viewModelStore?.clear()
         openScreens.remove(screen)
+        settle()
+    }
+
+    /**
+     * Leave [screen] for a while (another screen on top of it, or the app in the background) and
+     * return to it, keeping its ViewModel. Its state stops being collected meanwhile.
+     */
+    fun leaveAndReturn(screen: OpenScreen) {
+        screen.stopObserving()
+        dispatcher.scheduler.advanceTimeBy(60_000)
+        settle()
+        screen.startObserving(TestScope(dispatcher))
         settle()
     }
 

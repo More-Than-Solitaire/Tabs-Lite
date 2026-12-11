@@ -16,13 +16,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
-import androidx.lifecycle.lifecycleScope
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class HomeActivity : ComponentActivity() {
     /**
@@ -35,7 +36,12 @@ class HomeActivity : ComponentActivity() {
         enableEdgeToEdge()  // enabled by default on Android 15+ (API 35+), but this is for lower Android versions
 
         appContainer.startBackgroundWork()
-        handleEmailSignInLink(intent)
+        // a recreated activity (after rotating, a theme change, or the process being restored)
+        // still has the intent it was first opened with, whose link was handled then, as was one
+        // reopened from Recents
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            handleEmailSignInLink(intent)
+        }
         val appTheme = appContainer.settings.observe { settings -> settings.appTheme }
 
         val composeView = ComposeView(this).apply {
@@ -81,14 +87,16 @@ class HomeActivity : ComponentActivity() {
         val link = intent?.data?.toString()
         if (!appContainer.account.isEmailSignInLink(link)) return
 
-        lifecycleScope.launch {
+        // in the app's scope, so rotating while it signs in doesn't cancel it
+        val app = applicationContext
+        appContainer.appScope.launch {
             val message = when (val result = appContainer.account.completeEmailSignIn(link!!)) {
-                AccountRepository.EmailLinkResult.SignedIn -> getString(R.string.account_email_sign_in_succeeded)
+                AccountRepository.EmailLinkResult.SignedIn -> app.getString(R.string.account_email_sign_in_succeeded)
                 // the navigation graph opens the account screen, which asks for the address
                 AccountRepository.EmailLinkResult.NeedsEmail -> return@launch
-                is AccountRepository.EmailLinkResult.Failed -> getString(R.string.account_email_sign_in_failed, result.message)
+                is AccountRepository.EmailLinkResult.Failed -> app.getString(R.string.account_email_sign_in_failed, result.message)
             }
-            Toast.makeText(this@HomeActivity, message, Toast.LENGTH_LONG).show()
+            withContext(Dispatchers.Main) { Toast.makeText(app, message, Toast.LENGTH_LONG).show() }
         }
     }
 }
