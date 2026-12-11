@@ -47,7 +47,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -62,6 +64,7 @@ import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.tab.TabContentBlockView
+import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -143,7 +146,14 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
         // the application's, so the ViewModel doesn't keep the activity. Read permission for a picked file is the app's.
         val contentResolver = context.applicationContext.contentResolver
         val importFile: (suspend () -> String)? = route.importUri?.let { uri -> { readImportedFile(contentResolver, uri) } }
-        val viewModel = viewModel { CreateTabViewModel(route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, importFile = importFile, editOwn = route.editOwn, initialSongQuery = route.songQuery) }
+        val viewModel = viewModel {
+            CreateTabViewModel(
+                route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account,
+                importFile = importFile, editOwn = route.editOwn, initialSongQuery = route.songQuery,
+                // keeps the draft if the app's process is stopped while it's in the background
+                savedState = createSavedStateHandle(),
+            )
+        }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         CreateTabContentScreen(
@@ -176,7 +186,21 @@ fun CreateTabContentScreen(
     var showReview by rememberSaveable { mutableStateOf(false) }
     KeepScreenOn()
 
+    // leaving would lose what the user changed, so ask first
+    var askToDiscard by rememberSaveable { mutableStateOf(false) }
+    val leave = { if (state.hasUnsavedChanges) askToDiscard = true else navigateBack() }
+    BackHandler(enabled = state.hasUnsavedChanges) { askToDiscard = true }
+    // declared after, so it goes first: Back closes the preview before leaving
     BackHandler(enabled = showPreview) { showPreview = false }
+    if (askToDiscard) {
+        DiscardChangesDialog(
+            onDiscard = {
+                askToDiscard = false
+                navigateBack()
+            },
+            onKeepEditing = { askToDiscard = false },
+        )
+    }
 
     // success dialog
     var successDialogSuppressed by rememberSaveable { mutableStateOf(false) }
@@ -270,7 +294,7 @@ fun CreateTabContentScreen(
                 }
             },
             navigationIcon = {
-                IconButton(onClick = navigateBack) {
+                IconButton(onClick = leave) {
                     Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.generic_action_back))
                 }
             },
@@ -387,10 +411,41 @@ fun CreateTabContentScreen(
                 openDetail = problem.detail()
             },
             onSubmit = actions::submitTab,
+            onRetrySong = actions::retrySongDetails,
             onSignIn = { showReview = false; onSignIn() },
             onDismiss = { showReview = false },
             onKeepPrivateChange = actions::keepPrivateUpdated,
         )
+    }
+}
+
+/**
+ * Asks before leaving the screen would lose what the user changed
+ */
+@Composable
+private fun DiscardChangesDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        title = { Text(stringResource(id = R.string.title_discard_tab_changes)) },
+        text = { Text(stringResource(id = R.string.message_discard_tab_changes)) },
+        confirmButton = {
+            TextButton(onClick = onDiscard) {
+                Text(stringResource(id = R.string.action_discard_tab_changes))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeepEditing) {
+                Text(stringResource(id = R.string.action_keep_editing))
+            }
+        },
+    )
+}
+
+@Preview
+@Composable
+private fun DiscardChangesDialogPreview() {
+    AppTheme {
+        DiscardChangesDialog(onDiscard = {}, onKeepEditing = {})
     }
 }
 

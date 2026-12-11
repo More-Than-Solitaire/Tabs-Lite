@@ -1,6 +1,9 @@
 package com.gbros.tabslite.testing
 
 import android.content.Context
+import android.os.Parcel
+import androidx.core.os.bundleOf
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -428,8 +431,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * with a search for [songQuery]), starting from the content of [startingTabId] if given,
      * or from a file the user picked to import, which [importFile] reads
      */
-    fun newCreateTab(songId: String? = null, startingTabId: String? = null, importFile: (suspend () -> String)? = null, songQuery: String? = null): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile, initialSongQuery = songQuery))
+    fun newCreateTab(songId: String? = null, startingTabId: String? = null, importFile: (suspend () -> String)? = null, songQuery: String? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile, initialSongQuery = songQuery, savedState = savedState))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
@@ -437,8 +440,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Start suggesting a fix to the tab with [tabId] of the song with [songId], as from the tab screen's
      * Edit tab, Suggest a fix (or from a file the user picked to import, which [importFile] reads)
      */
-    fun newSuggestFix(songId: String, tabId: String, importFile: (suspend () -> String)? = null): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile))
+    fun newSuggestFix(songId: String, tabId: String, importFile: (suspend () -> String)? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile, savedState = savedState))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
@@ -526,6 +529,26 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         settle()
         screen.startObserving(TestScope(dispatcher))
         settle()
+    }
+
+    /**
+     * Stop the app's process while [screen] is in the background, as Android does when it needs the memory, and
+     * return the [savedState] it kept, as the next process gets it back: written to a parcel and read again. Open the
+     * screen again with it, as Android does when the user returns.
+     */
+    fun stopProcess(screen: OpenScreen, savedState: SavedStateHandle): SavedStateHandle {
+        close(screen)
+        val bundle = bundleOf(*savedState.keys().map { it to savedState.get<Any?>(it) }.toTypedArray())
+        val parcel = Parcel.obtain()
+        try {
+            parcel.writeBundle(bundle)
+            parcel.setDataPosition(0)
+            val restored = requireNotNull(parcel.readBundle(javaClass.classLoader))
+            @Suppress("DEPRECATION")
+            return SavedStateHandle(restored.keySet().associateWith { restored.get(it) })
+        } finally {
+            parcel.recycle()
+        }
     }
 
     /**
