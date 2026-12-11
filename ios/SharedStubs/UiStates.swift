@@ -55,7 +55,7 @@ public struct HomeUiState: Hashable, Sendable {
     /// Whether the menu offers importing a tab file, which needs sign-in to submit
     public var showImportTab: Bool { accountsAvailable }
     /// Where Create tab goes without accounts (the website), or nil for the app's own create screen
-    public var createTabOnWebUrl: String? { accountsAvailable ? nil : CreateOnWeb.create }
+    public var createTabOnWebUrl: String? { accountsAvailable ? nil : CreateOnWeb.create() }
     /// Whether Send feedback is an email to support (without accounts) rather than the feedback form
     public var sendsFeedbackByEmail: Bool { !accountsAvailable }
 }
@@ -79,7 +79,7 @@ public struct SearchUiState: Hashable, Sendable {
     public var selectedTypes: Set<TabType>? = nil
     public var loadingState: LoadingState = .loading
     public var allResultsLoaded = false
-    /// Whether this edition has accounts. Without them a new song is added on tabslite.com.
+    /// Whether this edition has accounts. Without them tabs are written on tabslite.com.
     public var accountsAvailable = true
     public init(query: String = "", results: [SongSearchResult] = [], selectedTypes: Set<TabType>? = nil, loadingState: LoadingState = .loading, allResultsLoaded: Bool = false, accountsAvailable: Bool = true) {
         self.query = query
@@ -90,8 +90,8 @@ public struct SearchUiState: Hashable, Sendable {
         self.accountsAvailable = accountsAvailable
     }
 
-    /// Where "Create a new song" goes without accounts (the website), or nil for the app's own create screen
-    public var createSongOnWebUrl: String? { accountsAvailable ? nil : CreateOnWeb.newSong(songName: query) }
+    /// Where "Write a tab" goes without accounts (the website), or nil for the app's own create screen
+    public var createTabOnWebUrl: String? { accountsAvailable ? nil : CreateOnWeb.create(songQuery: query) }
 }
 
 /// `ui.search.SongVersionUiState`
@@ -346,16 +346,51 @@ public struct SharedPlaylistUiState: Hashable, Sendable {
 
 // MARK: - Creating songs and tabs
 
-/// `ui.create.CreateSongUiState`
-public struct CreateSongUiState: Hashable, Sendable {
-    public var artistName = ""
-    public var artistFetchState: LoadingState = .notStarted
-    public var songGenre: SongGenre = .other
-    public var songCreationState: LoadingState = .notStarted
-    public var newSongId: String? = nil
-    public var canCreate = false
-    public var isSignedIn = false
+/// `ui.create.SongChoice`: a song a new tab can be written for, as the song picker lists it
+public struct SongChoice: Hashable, Sendable, Identifiable {
+    public var songId: String
+    public var songName: String
+    public var artistName: String
+    public init(songId: String, songName: String, artistName: String) {
+        self.songId = songId
+        self.songName = songName
+        self.artistName = artistName
+    }
+    public var id: String { songId }
+}
+
+/// `ui.create.ArtistMatch`: what's known about the artist typed for a new song
+public enum ArtistMatch: String, CaseIterable, Hashable, Sendable {
+    /// Nothing typed yet, or it couldn't be looked up (it's looked up again when the tab is submitted)
+    case unknown
+    /// Being looked up
+    case checking
+    /// An artist with exactly this name exists, and the song is added to them
+    case existing
+    /// No artist has this name yet, so one is added along with the song when the tab is submitted
+    case new
+}
+
+/// `ui.create.SongPickerState`: what the song picker sheet shows. Nothing is written until the tab is submitted.
+public struct SongPickerState: Hashable, Sendable {
+    /// What was searched for, as last reported with `songQueryUpdated`; the sheet keeps what its field shows
+    /// itself, and takes this again when `revision` goes up
+    public var query = ""
+    public var results: [SongChoice] = []
+    /// `.notStarted` until there's enough to search for
+    public var searchState: LoadingState = .notStarted
+    public var newSongName = ""
+    public var newSongArtist = ""
+    public var newSongGenre: SongGenre = .other
+    public var artistMatch: ArtistMatch = .unknown
+    /// Goes up when the ViewModel filled in `query` or the new song itself, so the sheet's fields show it
+    public var revision = 0
     public init() {}
+
+    /// Whether the new song has a name and an artist, so it can be picked
+    public var canPickNewSong: Bool {
+        !newSongName.trimmingCharacters(in: .whitespaces).isEmpty && !newSongArtist.trimmingCharacters(in: .whitespaces).isEmpty
+    }
 }
 
 /// `ui.create.TextSelection`: a range of characters in a text field (UTF-16), from `start` to `end`; a
@@ -386,8 +421,14 @@ public struct DocumentEditorState: Hashable, Sendable {
 /// `ui.create.CreateTabUiState`
 public struct CreateTabUiState: Hashable, Sendable {
     public var mode: CreateTabMode = .newTab
+    /// The song the tab is for, or empty while none has been picked (or its details haven't loaded)
     public var songName = ""
     public var artistName = ""
+    /// The picked song is new: it's added (with its artist, if that's new too) when the tab is submitted
+    public var songIsNew = false
+    /// The song can be picked or changed with the song picker: a new tab, rather than a version or a fix
+    public var canChangeSong = false
+    public var songPicker = SongPickerState()
     public var difficulty: TabDifficulty = .notSet
     public var tuning: TabTuning? = nil
     public var capo = 0

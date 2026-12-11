@@ -4,7 +4,7 @@
  * the exact key sets and values, so keep these in step with the app.
  */
 
-/** `SongGenre`: stored value (its `toString()`) and a label. `''` is "Other", which can't be picked. */
+/** `SongGenre`: stored value (its `toString()`) and a label. `''` ("Other") is no genre, which a new song may have. */
 export const SONG_GENRES: { value: string; label: string }[] = [
   { value: 'blues', label: 'Blues' },
   { value: 'classical', label: 'Classical' },
@@ -107,7 +107,8 @@ export interface NewTabFields {
 
 /** Why a tab can't be submitted yet, or null if it can (`CreateTabViewModel.dataValidated`). */
 export function validateNewTab(fields: NewTabFields, song: Pick<SongInfo, 'songName' | 'artistName'> | null): string | null {
-  if (!song?.songName) return 'The song is missing.';
+  if (!song) return 'Pick the song this is a tab of.';
+  if (!song.songName) return 'The song is missing.';
   if (!song.artistName) return 'The song has no artist.';
   if (!fields.difficulty) return 'Choose a difficulty.';
   if (!ALLOWED_TUNINGS.includes(fields.tuning)) return 'Choose a tuning.';
