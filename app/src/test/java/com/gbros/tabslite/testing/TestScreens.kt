@@ -16,9 +16,6 @@ import com.gbros.tabslite.ui.tuner.TunerUiState
 import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerUiState
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
-import com.gbros.tabslite.data.tab.SongGenre
-import com.gbros.tabslite.ui.create.CreateSongUiState
-import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabActions
 import com.gbros.tabslite.ui.create.CreateTabUiState
 import com.gbros.tabslite.ui.create.CreateTabViewModel
@@ -218,7 +215,7 @@ class TestPlaylistScreen internal constructor(
     /**
      * Share the playlist with a link, from the share button
      */
-    fun share() = viewModel.share { }
+    fun share() = viewModel.share()
 
     /**
      * Stop sharing the playlist, so its link stops working
@@ -417,35 +414,6 @@ class TestAdvancedSettingsScreen internal constructor(
     fun setChordNotation(notation: ChordNotation) = viewModel.setChordNotation(notation)
 }
 
-/**
- * Adding a song that doesn't exist yet
- */
-class TestCreateSongScreen internal constructor(
-    private val viewModel: CreateSongViewModel,
-) : OpenScreen() {
-
-    val state: StateFlow<CreateSongUiState> = viewModel.state
-
-    override val stateFlows: List<StateFlow<*>> = listOf(state)
-
-    /**
-     * What's typed in the song name field
-     */
-    val songName: String get() = viewModel.songName
-
-    fun typeSongName(name: String) = viewModel.songNameUpdated(name)
-
-    /**
-     * Type [name] into the artist field and leave it, which looks the artist up
-     */
-    fun enterArtist(name: String) = viewModel.artistNameUpdated(name)
-
-    fun createArtist() = viewModel.createNewArtist()
-
-    fun chooseGenre(genre: SongGenre) = viewModel.songGenreUpdated(genre)
-
-    fun create() = viewModel.createSong()
-}
 
 /**
  * Writing a new version of a song
@@ -496,6 +464,12 @@ class TestTunerScreen internal constructor(
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
     fun tapString(index: Int) = viewModel.selectString(index)
+
+    /**
+     * The screen is shown with the microphone permission granted
+     */
+    @Suppress("MissingPermission")
+    fun startListening() = viewModel.startListening()
 
     fun setA4(hz: Double) = viewModel.setA4(hz)
 }
@@ -678,11 +652,14 @@ class TestSharedPlaylistScreen internal constructor(
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
     /**
-     * Tap Save a copy
-     *
-     * @param onSaved Called with the new playlist's ID, where the app navigates to it
+     * Tap Save a copy. The screen then opens the playlist in [SharedPlaylistUiState.savedCopyPlaylistId].
      */
-    fun saveCopy(onSaved: (playlistId: Int) -> Unit = { }) = viewModel.saveCopy(onSaved)
+    fun saveCopy() = viewModel.saveCopy()
+
+    /**
+     * The screen opened the saved copy
+     */
+    fun openedSavedCopy() = viewModel.onSavedCopyOpened()
 }
 
 /**

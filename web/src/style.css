@@ -1906,8 +1906,99 @@ button.danger {
   color: var(--muted);
 }
 
-.create-song form {
-  max-width: 32rem;
+/* The song a new tab is for, and the song picker */
+
+.song-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.picked-song {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.picked-song .chip {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.75rem;
+  font-size: 0.85rem;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.song-picker {
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--bg);
+}
+
+.song-picker .hint {
+  margin: 0;
+}
+
+.song-picker .song-search {
+  font: inherit;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1.75rem;
+  padding: 0.55rem 1rem;
+}
+
+.song-picker .song-search:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.song-picker .status {
+  margin: 0;
+}
+
+.song-picker .add-song {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 0.25rem 0;
+  color: var(--chord);
+  font-weight: 600;
+}
+
+.new-song h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.picker-results li {
+  padding: 0;
+}
+
+.picker-results button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6rem;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  background: none;
+  padding: 0.55rem 0;
+}
+
+.picker-results button[aria-pressed='true'] {
+  background: none;
+  color: var(--fg);
+}
+
+.picked-mark {
+  margin-left: auto;
+  color: var(--chord);
+  font-size: 0.9rem;
 }
 
 fieldset.card {
