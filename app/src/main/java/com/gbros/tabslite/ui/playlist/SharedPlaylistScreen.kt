@@ -48,6 +48,10 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.ui.common.TabListDetail
+import com.gbros.tabslite.ui.common.TabPane
+import com.gbros.tabslite.ui.common.TabTarget
+import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.JoinWithInvite
@@ -72,6 +76,8 @@ fun NavGraphBuilder.sharedPlaylistScreen(
     onSavedCopy: (playlistId: Int) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateBack: () -> Unit,
+    /** Shows a tab beside the playlist on a wide window */
+    tabPane: TabPane? = null,
 ) {
     composable<SharedPlaylistRoute>(
         deepLinks = listOf(navDeepLink { uriPattern = SharedPlaylist.INVITE_LINK_PATTERN }),
@@ -86,14 +92,16 @@ fun NavGraphBuilder.sharedPlaylistScreen(
         // the sheet to join a playlist opened from an invite link, which the user can close and reopen
         var showJoinSheet by rememberSaveable { mutableStateOf(invite != null) }
 
-        SharedPlaylistScreen(
-            state = state,
-            onTabClick = onNavigateToTab,
-            onSaveCopy = { viewModel.saveCopy(onSavedCopy) },
-            onRetry = viewModel::retry,
-            onNavigateBack = onNavigateBack,
-            onJoinClick = if (invite != null) { { showJoinSheet = true } } else null,
-        )
+        TabListDetail(tabPane) { openTab ->
+            SharedPlaylistScreen(
+                state = state,
+                onTabClick = { id -> openTab(TabTarget.Tab(id, TabSource.SHARED_PLAYLIST)) { onNavigateToTab(id) } },
+                onSaveCopy = { viewModel.saveCopy(onSavedCopy) },
+                onRetry = viewModel::retry,
+                onNavigateBack = onNavigateBack,
+                onJoinClick = if (invite != null) { { showJoinSheet = true } } else null,
+            )
+        }
 
         if (invite != null) {
             JoinWithInvite(
