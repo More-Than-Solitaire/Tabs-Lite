@@ -164,7 +164,7 @@ struct TabScreen: View {
                     .disabled(makeSharing == nil)
                 }
                 if state.hasChords {
-                    TransposeBar(state: state, viewModel: viewModel) { showingSimplify = true }
+                    TransposeBar(state: state, viewModel: viewModel) { viewModel.onSimplifyOpened(); showingSimplify = true }
                 }
                 Divider()
                 TabContentView(

@@ -284,7 +284,15 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation) { store.settings.useFlats = useFlats; refreshContent() }
     public func onChordNotationChange(notation: ChordNotation) { store.settings.chordNotation = notation }
     public func onChordsPinnedToggled(pinChords: Bool) { store.settings.pinChords = pinChords }
-    public func onSimplifyLevelChange(level: Int) { store.settings.chordSimplifyLevel = min(max(level, 0), 4); refreshContent() }
+    public func onSimplifyOpened() {
+        guard store.settings.chordSimplifyLevel == 4, !store.settings.chordSimplifyCustom else { return }
+        onSimplifyLevelChange(level: 1)
+    }
+    public func onSimplifyLevelChange(level: Int) {
+        store.settings.chordSimplifyLevel = min(max(level, 0), 4)
+        store.settings.chordCustomization = ChordCustomization()
+        refreshContent()
+    }
     public func onSimplifyCustomizeToggled(customize: Bool) { store.settings.chordSimplifyCustom = customize }
     public func onSimplifyQualityToggled(quality: ChordQuality, keep: Bool) {
         guard store.isPlus else { return }
