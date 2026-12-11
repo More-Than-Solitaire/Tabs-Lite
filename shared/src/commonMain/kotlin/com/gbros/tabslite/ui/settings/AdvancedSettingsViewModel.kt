@@ -19,12 +19,14 @@ import kotlinx.coroutines.launch
  */
 data class AdvancedSettingsUiState(
     /**
-     * How opaque the autoscroll button is while autoscroll runs, from 0 to 1
+     * How opaque the autoscroll button is while autoscroll runs, from 0 to 1. A Tabs Lite Pro
+     * setting, so it's the default without Pro.
      */
     val autoscrollButtonOpacity: Float = Settings().autoscrollButtonOpacity,
 
     /**
-     * Whether the status and navigation bars are hidden on the tab screen while autoscroll runs.
+     * Whether the status and navigation bars are hidden on the tab screen while autoscroll runs. A
+     * Tabs Lite Pro setting, so it's false without Pro.
      */
     val autoscrollHideSystemBars: Boolean = false,
 
@@ -40,8 +42,8 @@ data class AdvancedSettingsUiState(
     val isPlus: Boolean = false,
 
     /**
-     * Whether Pro features are shown at all. Without Pro in this edition, the page turner and Now
-     * Playing settings are hidden rather than locked.
+     * Whether Pro features are shown at all. Without Pro in this edition, the autoscroll, page
+     * turner and Now Playing settings are hidden rather than locked.
      */
     val proAvailable: Boolean = true,
 
@@ -62,7 +64,8 @@ data class AdvancedSettingsUiState(
     val chordNotation: ChordNotation = Settings().chordNotation,
 ) {
     /**
-     * Whether the page turner and Now Playing settings (Pro) are shown, locked or not
+     * Whether the Pro settings (autoscroll button opacity, hiding the system bars, page turner and
+     * Now Playing) are shown, locked or not
      */
     val showProSettings: Boolean get() = proAvailable
 }
@@ -77,8 +80,9 @@ class AdvancedSettingsViewModel(
 ) : ViewModel() {
     val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus, nowPlaying.hasAccess) { settings, isPlus, nowPlayingAccess ->
         AdvancedSettingsUiState(
-            autoscrollButtonOpacity = settings.autoscrollButtonOpacity,
-            autoscrollHideSystemBars = settings.autoscrollHideSystemBars,
+            // Tabs Lite Pro settings, shown as the defaults without Pro
+            autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
+            autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
             // the page turner is a Tabs Lite Pro setting, so it shows as off without Pro
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             isPlus = isPlus,
@@ -89,14 +93,20 @@ class AdvancedSettingsViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable))
 
+    /**
+     * Set how opaque the autoscroll button is while autoscrolling, a Tabs Lite Pro setting
+     * (ignored without Pro)
+     */
     fun setAutoscrollButtonOpacity(opacity: Float) {
+        if (!account.isPlus.value) return
         viewModelScope.launch { settings.setAutoscrollButtonOpacity(opacity) }
     }
 
     /**
-     * Hide the system bars while autoscrolling
+     * Hide the system bars while autoscrolling, a Tabs Lite Pro setting (ignored without Pro)
      */
     fun setAutoscrollHideSystemBars(hide: Boolean) {
+        if (!account.isPlus.value) return
         viewModelScope.launch { settings.setAutoscrollHideSystemBars(hide) }
     }
 

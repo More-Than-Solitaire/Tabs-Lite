@@ -125,12 +125,13 @@ data class AutoscrollUiState(
 
     /**
      * How opaque the autoscroll button is while autoscroll runs, from 0 (hidden, and taps pass
-     * through it) to 1
+     * through it) to 1. A Tabs Lite Pro setting, so the default without Pro.
      */
     val buttonOpacity: Float = Settings().autoscrollButtonOpacity,
 
     /**
-     * Whether the user wants the status and navigation bars hidden while autoscroll runs
+     * Whether the user wants the status and navigation bars hidden while autoscroll runs. A Tabs
+     * Lite Pro setting, so always false without Pro.
      */
     val hideSystemBars: Boolean = Settings().autoscrollHideSystemBars,
 ) {
@@ -714,8 +715,9 @@ class TabViewModel(
         tabPart,
         chords,
         combine(
-            settings.settings.map { settings ->
-                Triple(settings.fontStyle, settings.autoscrollButtonOpacity, settings.autoscrollHideSystemBars)
+            // the button opacity and hiding the system bars are Tabs Lite Pro settings
+            combine(settings.settings, account.isPlus) { settings, isPlus ->
+                Triple(settings.fontStyle, settings.autoscrollButtonOpacity(isPlus), settings.autoscrollHideSystemBars(isPlus))
             }.distinctUntilChanged(),
             pageTurnerMode,
             account.signedInUid

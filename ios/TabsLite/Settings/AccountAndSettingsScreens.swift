@@ -13,24 +13,12 @@ struct AdvancedSettingsScreen: View {
 
     var body: some View {
         Form {
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    LabeledContent(L.s("autoscroll_button_opacity_title"), value: L.s("autoscroll_button_opacity_percent", Int((state.autoscrollButtonOpacity * 100).rounded())))
-                    Slider(value: Binding(get: { state.autoscrollButtonOpacity }, set: { viewModel.setAutoscrollButtonOpacity(opacity: $0) }), in: 0...1, step: 0.05)
-                        .accessibilityLabel(L.s("autoscroll_button_opacity_title"))
-                    Text(L.s("autoscroll_button_opacity_description")).font(.caption).foregroundStyle(.secondary)
-                }
-                Toggle(isOn: Binding(get: { state.autoscrollHideSystemBars }, set: { viewModel.setAutoscrollHideSystemBars(hide: $0) })) {
-                    VStack(alignment: .leading) {
-                        Text(L.s("autoscroll_hide_system_bars_title"))
-                        Text(L.s("autoscroll_hide_system_bars_description")).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
+            // Pro settings: without Pro they're disabled at their defaults, and a button gets Pro. An
+            // edition without Pro leaves them out.
+            if state.showProSettings {
+                autoscrollSection
+                pageTurnerSection
             }
-
-            // a Pro setting: without Pro the picker shows Off, its other modes are marked Pro and disabled,
-            // and a button gets Pro. An edition without Pro leaves it out.
-            if state.showProSettings { pageTurnerSection }
 
             Section {
                 Picker(selection: Binding(get: { state.chordNotation }, set: { viewModel.setChordNotation(notation: $0) })) {
@@ -53,6 +41,33 @@ struct AdvancedSettingsScreen: View {
         }
         .navigationTitle(L.s("advanced_settings_title"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// The autoscroll button's opacity and hiding the system bars while autoscrolling (Pro)
+    private var autoscrollSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                LabeledContent {
+                    Text(L.s("autoscroll_button_opacity_percent", Int((state.autoscrollButtonOpacity * 100).rounded())))
+                } label: {
+                    HStack { Text(L.s("autoscroll_button_opacity_title")); ProBadge(isPlus: state.isPlus) }
+                }
+                Slider(value: Binding(get: { state.autoscrollButtonOpacity }, set: { viewModel.setAutoscrollButtonOpacity(opacity: $0) }), in: 0...1, step: 0.05)
+                    .accessibilityLabel(L.s("autoscroll_button_opacity_title"))
+                    .disabled(!state.isPlus)
+                Text(L.s("autoscroll_button_opacity_description")).font(.caption).foregroundStyle(.secondary)
+            }
+            Toggle(isOn: Binding(get: { state.isPlus && state.autoscrollHideSystemBars }, set: { viewModel.setAutoscrollHideSystemBars(hide: $0) })) {
+                VStack(alignment: .leading) {
+                    HStack { Text(L.s("autoscroll_hide_system_bars_title")); ProBadge(isPlus: state.isPlus) }
+                    Text(L.s("autoscroll_hide_system_bars_description")).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .disabled(!state.isPlus)
+            if !state.isPlus {
+                Button(L.s("plus_action_get")) { router.push(.account) }
+            }
+        }
     }
 
     /// The page turner (Pro)

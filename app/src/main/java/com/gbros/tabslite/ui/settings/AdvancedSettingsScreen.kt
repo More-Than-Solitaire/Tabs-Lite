@@ -137,17 +137,21 @@ fun AdvancedSettingsScreen(
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            AutoscrollButtonOpacitySetting(
-                opacity = state.autoscrollButtonOpacity,
-                onOpacityChange = onAutoscrollButtonOpacityChange
-            )
-            AutoscrollHideSystemBarsSetting(
-                hide = state.autoscrollHideSystemBars,
-                onHideChange = onAutoscrollHideSystemBarsChange,
-                modifier = Modifier.padding(top = 24.dp)
-            )
             // Pro settings, left out without Pro in this edition
             if (state.showProSettings) {
+                AutoscrollButtonOpacitySetting(
+                    opacity = state.autoscrollButtonOpacity,
+                    isPlus = state.isPlus,
+                    onOpacityChange = onAutoscrollButtonOpacityChange,
+                    onNavigateToAccount = onNavigateToAccount,
+                )
+                AutoscrollHideSystemBarsSetting(
+                    hide = state.autoscrollHideSystemBars,
+                    isPlus = state.isPlus,
+                    onHideChange = onAutoscrollHideSystemBarsChange,
+                    onNavigateToAccount = onNavigateToAccount,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
                 PageTurnerSetting(
                     mode = state.pageTurnerMode,
                     isPlus = state.isPlus,
@@ -167,7 +171,8 @@ fun AdvancedSettingsScreen(
             ChordNotationSetting(
                 notation = state.chordNotation,
                 onNotationChange = onChordNotationChange,
-                modifier = Modifier.padding(top = 24.dp)
+                // the first setting without the Pro ones
+                modifier = Modifier.padding(top = if (state.showProSettings) 24.dp else 0.dp)
             )
             CopyrightPolicyLink(modifier = Modifier.padding(top = 24.dp))
         }
@@ -380,48 +385,83 @@ private fun PageTurnerMode.labelResId(): Int = when (this) {
 }
 
 /**
- * Hide the status and navigation bars while autoscroll runs
+ * Hide the status and navigation bars while autoscroll runs. A Tabs Lite Pro setting: without Pro
+ * it shows as off and locked, and tapping it opens the Pro account screen.
  */
 @Composable
 private fun AutoscrollHideSystemBarsSetting(
     hide: Boolean,
+    isPlus: Boolean,
     onHideChange: (Boolean) -> Unit,
+    onNavigateToAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier
-            .widthIn(max = 600.dp)
-            .fillMaxWidth()
-            .toggleable(value = hide, role = Role.Switch, onValueChange = onHideChange)
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(id = R.string.autoscroll_hide_system_bars_title),
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-                text = stringResource(id = R.string.autoscroll_hide_system_bars_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp)
-            )
+    Column(modifier = modifier.widthIn(max = 600.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (isPlus) {
+                        Modifier.toggleable(value = hide, role = Role.Switch, onValueChange = onHideChange)
+                    } else {
+                        Modifier.clickable(onClick = onNavigateToAccount)
+                    }
+                )
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(id = R.string.autoscroll_hide_system_bars_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    ProBadge(isPlus = isPlus)
+                }
+                Text(
+                    text = stringResource(id = R.string.autoscroll_hide_system_bars_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            // the whole row toggles it, so the switch itself takes no clicks
+            Switch(checked = hide && isPlus, onCheckedChange = null, enabled = isPlus)
         }
-        // the whole row toggles it, so the switch itself takes no clicks
-        Switch(checked = hide, onCheckedChange = null)
+        if (!isPlus) {
+            TextButton(onClick = onNavigateToAccount) {
+                Text(text = stringResource(id = R.string.plus_action_get))
+            }
+        }
     }
 }
 
+/**
+ * How opaque the autoscroll button is while autoscroll runs. A Tabs Lite Pro setting: without Pro
+ * the slider is disabled at the default opacity, and a button gets Pro.
+ */
 @Composable
-private fun AutoscrollButtonOpacitySetting(opacity: Float, onOpacityChange: (Float) -> Unit) {
+private fun AutoscrollButtonOpacitySetting(
+    opacity: Float,
+    isPlus: Boolean,
+    onOpacityChange: (Float) -> Unit,
+    onNavigateToAccount: () -> Unit,
+) {
     // follow the finger while dragging, and only save once it's let go
     var draggedOpacity by remember { mutableStateOf<Float?>(null) }
     val shownOpacity = draggedOpacity ?: opacity
     val percent = (shownOpacity * 100).roundToInt()
 
     Column(modifier = Modifier.widthIn(max = 600.dp)) {
-        Text(text = stringResource(id = R.string.autoscroll_button_opacity_title), style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(id = R.string.autoscroll_button_opacity_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            ProBadge(isPlus = isPlus)
+        }
         Text(
             text = stringResource(id = R.string.autoscroll_button_opacity_description),
             style = MaterialTheme.typography.bodyMedium,
@@ -441,6 +481,7 @@ private fun AutoscrollButtonOpacitySetting(opacity: Float, onOpacityChange: (Flo
                     draggedOpacity = null
                 },
                 valueRange = 0f..1f,
+                enabled = isPlus,
                 modifier = Modifier.weight(1f)
             )
             Text(
@@ -458,6 +499,11 @@ private fun AutoscrollButtonOpacitySetting(opacity: Float, onOpacityChange: (Flo
                 FloatingActionButton(onClick = {}) {
                     Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_pause), contentDescription = null)
                 }
+            }
+        }
+        if (!isPlus) {
+            TextButton(onClick = onNavigateToAccount) {
+                Text(text = stringResource(id = R.string.plus_action_get))
             }
         }
     }

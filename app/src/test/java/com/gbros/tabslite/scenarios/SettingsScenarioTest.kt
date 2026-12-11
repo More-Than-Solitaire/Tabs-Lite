@@ -55,6 +55,7 @@ class SettingsScenarioTest {
 
     @Test
     fun theAutoscrollButtonOpacityAppliesToTabs() = app.scenario {
+        signInWithPro("pro-user")
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         val advanced = newAdvancedSettings()
         assertEquals(0.5f, advanced.state.shown().autoscrollButtonOpacity)
@@ -85,10 +86,9 @@ class SettingsScenarioTest {
 
     @Test
     fun theSystemBarsHideOnlyWhileAutoscrollingWhenChosen() = app.scenario {
+        signInWithPro("pro-user")
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         val advanced = newAdvancedSettings()
-        // a free setting
-        assertEquals(false, advanced.state.shown().isPlus)
         assertEquals(false, advanced.state.shown().autoscrollHideSystemBars)
 
         // off by default: autoscrolling leaves the bars alone
@@ -109,6 +109,42 @@ class SettingsScenarioTest {
         tab.tapAutoscroll()
         settle()
         assertEquals(false, tab.state.shown().autoscroll.systemBarsHidden)
+    }
+
+    @Test
+    fun theAutoscrollButtonOpacityAndHidingTheSystemBarsNeedPro() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        val advanced = newAdvancedSettings()
+        assertEquals(false, advanced.state.shown().isPlus)
+
+        // without Pro changing them does nothing
+        advanced.setAutoscrollButtonOpacity(0f)
+        advanced.setAutoscrollHideSystemBars(true)
+        settle()
+        assertEquals(0.5f, advanced.state.shown().autoscrollButtonOpacity)
+        assertEquals(false, advanced.state.shown().autoscrollHideSystemBars)
+        tab.tapAutoscroll()
+        settle()
+        assertEquals(0.5f, tab.state.shown().autoscroll.buttonOpacity)
+        assertEquals(false, tab.state.shown().autoscroll.systemBarsHidden)
+
+        // chosen with Pro, then the subscription ends: the tab is back to the defaults
+        signInWithPro("pro-user")
+        advanced.setAutoscrollButtonOpacity(0f)
+        advanced.setAutoscrollHideSystemBars(true)
+        settle()
+        assertEquals(0f, tab.state.shown().autoscroll.buttonOpacity)
+        assertEquals(true, tab.state.shown().autoscroll.systemBarsHidden)
+        losePro()
+        assertEquals(0.5f, advanced.state.shown().autoscrollButtonOpacity)
+        assertEquals(false, advanced.state.shown().autoscrollHideSystemBars)
+        assertEquals(0.5f, tab.state.shown().autoscroll.buttonOpacity)
+        assertEquals(false, tab.state.shown().autoscroll.systemBarsHidden)
+
+        // and they're back with Pro
+        signInWithPro("pro-user")
+        assertEquals(0f, tab.state.shown().autoscroll.buttonOpacity)
+        assertEquals(true, tab.state.shown().autoscroll.systemBarsHidden)
     }
 
     @Test
