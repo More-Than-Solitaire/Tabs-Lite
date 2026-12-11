@@ -35,6 +35,7 @@ class SettingsTest {
         assertEquals(false, settings.autoscrollHideSystemBars)
         assertEquals(false, settings.suggestNowPlaying)
         assertEquals(false, settings.nowPlayingBannerDismissed)
+        assertEquals(false, settings.importTabFormatsDismissed)
 
         assertEquals(null, settings.tunerTuningId)
         assertEquals(TunerMode.Auto, settings.tunerMode)
@@ -58,6 +59,7 @@ class SettingsTest {
             Preference.AUTOSCROLL_HIDE_SYSTEM_BARS to "true",
             Preference.SEARCH_SUGGEST_NOW_PLAYING to "true",
             Preference.NOW_PLAYING_BANNER_DISMISSED to "true",
+            Preference.IMPORT_TAB_FORMATS_DISMISSED to "true",
             Preference.TUNER_TUNING_ID to "drop-d",
             Preference.TUNER_A4 to "432.0",
             Preference.TUNER_HAPTICS to "false",
@@ -76,6 +78,7 @@ class SettingsTest {
         assertEquals(true, settings.autoscrollHideSystemBars)
         assertEquals(true, settings.suggestNowPlaying)
         assertEquals(true, settings.nowPlayingBannerDismissed)
+        assertEquals(true, settings.importTabFormatsDismissed)
         assertEquals("drop-d", settings.tunerTuningId)
         assertEquals(432.0, settings.tunerA4Hz, 0.0)
         assertEquals(false, settings.tunerHaptics)

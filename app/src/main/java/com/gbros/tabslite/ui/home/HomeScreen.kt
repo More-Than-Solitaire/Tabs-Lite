@@ -171,6 +171,7 @@ fun NavGraphBuilder.homeScreen(
             onNavigateToTuner = onNavigateToTuner,
             onNavigateToAdvancedSettings = onNavigateToAdvancedSettings,
             onPageViewed = viewModel::onPageViewed,
+            onDismissImportTabFormats = viewModel::dismissImportTabFormats,
         )
     }
 }
@@ -212,6 +213,10 @@ fun HomeScreen(
      * The user settled on a page (0 Favorites, 1 Popular, 2 Playlists), or the screen opened on it
      */
     onPageViewed: (page: Int) -> Unit = {},
+    /**
+     * The user asked not to be told again which files Import tab reads
+     */
+    onDismissImportTabFormats: () -> Unit = {},
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     val secondaryPagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
@@ -251,6 +256,23 @@ fun HomeScreen(
         } // else: user cancelled the action
     }
 
+    // before the file picker, Import tab says which files it reads, until the user asks not to be told again
+    var showImportTabFormats by rememberSaveable { mutableStateOf(false) }
+    if (showImportTabFormats) {
+        ImportTabFormatsDialog(
+            onContinue = {
+                showImportTabFormats = false
+                importTabPickerLauncher.launch(arrayOf("*/*"))
+            },
+            onDontShowAgain = {
+                showImportTabFormats = false
+                onDismissImportTabFormats()
+                importTabPickerLauncher.launch(arrayOf("*/*"))
+            },
+            onDismiss = { showImportTabFormats = false },
+        )
+    }
+
     if (showAboutDialog) {
         // without accounts, tabs are created on the website, and feedback is an email
         val uriHandler = LocalUriHandler.current
@@ -268,7 +290,11 @@ fun HomeScreen(
             onImportTabClicked = if (state.showImportTab) {
                 {
                     showAboutDialog = false
-                    importTabPickerLauncher.launch(arrayOf("*/*"))
+                    if (state.showImportTabFormats) {
+                        showImportTabFormats = true
+                    } else {
+                        importTabPickerLauncher.launch(arrayOf("*/*"))
+                    }
                 }
             } else null,
             onNavigateToAccount = if (state.showAccount) {
