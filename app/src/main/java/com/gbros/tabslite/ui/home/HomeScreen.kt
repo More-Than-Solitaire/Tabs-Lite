@@ -89,6 +89,10 @@ import com.gbros.tabslite.ui.theme.AppTheme
 
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
+import com.gbros.tabslite.ui.common.LIST_PANE_WIDTH
+import com.gbros.tabslite.ui.common.TabListDetail
+import com.gbros.tabslite.ui.common.TabPane
+import com.gbros.tabslite.ui.common.TabTarget
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongListView
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
@@ -111,6 +115,9 @@ import com.gbros.tabslite.utilities.tryOpenUri
 @Serializable
 data object HomeRoute
 
+/** The width of a Material navigation rail, which Home shows on tablet-sized windows */
+private val NAVIGATION_RAIL_WIDTH = 80.dp
+
 fun NavController.popUpToHome() {
     if (!popBackStack(route = HomeRoute, inclusive = false)) {
         // fallback if home wasn't on the back stack
@@ -126,7 +133,9 @@ fun NavGraphBuilder.homeScreen(
     onNavigateToCreateTab: (importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToTuner: () -> Unit,
-    onNavigateToAdvancedSettings: () -> Unit
+    onNavigateToAdvancedSettings: () -> Unit,
+    /** Shows a tab beside the lists on a wide window */
+    tabPane: TabPane? = null,
 ) {
     composable<HomeRoute> {
         val context = LocalContext.current
@@ -149,41 +158,44 @@ fun NavGraphBuilder.homeScreen(
         }
         // what the search field shows is kept here, so typing never waits on the ViewModel
         var searchBarQuery by remember { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
-        HomeScreen(
-            state = state,
-            onFavoriteSongListSortByChange = viewModel::sortFavorites,
-            onPopularSongListSortByChange = viewModel::sortPopular,
-            onPlaylistsSortByChange = viewModel::sortPlaylists,
-            searchBarQuery = searchBarQuery,
-            searchBarSuggestions = viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle().value,
-            onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
-            onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
-            onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
-            onNavigateToSearch = onNavigateToSearch,
-            onExportPlaylists = viewModel::exportPlaylists,
-            onImportPlaylists = viewModel::importPlaylists,
-            onUserMessageShown = viewModel::onUserMessageShown,
-            onSendFeedback = viewModel::sendFeedback,
-            onStorageFullTryAgain = viewModel::onStorageFullTryAgain,
-            onCreatePlaylist = viewModel::createPlaylist,
-            onToggleSongSelected = viewModel::toggleSongSelected,
-            onClearSongSelection = viewModel::clearSongSelection,
-            onChooseSelectionTargetPlaylist = viewModel::chooseSelectionTargetPlaylist,
-            onCreateSelectionTargetPlaylist = viewModel::createSelectionTargetPlaylist,
-            onAddSelectedSongsToPlaylist = viewModel::addSelectedSongsToPlaylist,
-            onThemeSelectionChange = viewModel::setAppTheme,
-            onFontStyleSelectionChange = viewModel::setTextStyle,
-            onAutoscrollModeSelectionChange = viewModel::setAutoscrollMode,
-            navigateToPlaylistById = onNavigateToPlaylist,
-            navigateToTabByTabId = onNavigateToTab,
-            navigateToPlaylistEntryById = onNavigateToPlaylistEntry,
-            onNavigateToCreateTab = onNavigateToCreateTab,
-            onNavigateToAccount = onNavigateToAccount,
-            onNavigateToTuner = onNavigateToTuner,
-            onNavigateToAdvancedSettings = onNavigateToAdvancedSettings,
-            onPageViewed = viewModel::onPageViewed,
-            onDismissImportTabFormats = viewModel::dismissImportTabFormats,
-        )
+        // the list pane beside a tab has room for the navigation rail too
+        TabListDetail(tabPane, listWidth = LIST_PANE_WIDTH + NAVIGATION_RAIL_WIDTH) { openTab ->
+            HomeScreen(
+                state = state,
+                onFavoriteSongListSortByChange = viewModel::sortFavorites,
+                onPopularSongListSortByChange = viewModel::sortPopular,
+                onPlaylistsSortByChange = viewModel::sortPlaylists,
+                searchBarQuery = searchBarQuery,
+                searchBarSuggestions = viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle().value,
+                onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
+                onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
+                onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
+                onNavigateToSearch = onNavigateToSearch,
+                onExportPlaylists = viewModel::exportPlaylists,
+                onImportPlaylists = viewModel::importPlaylists,
+                onUserMessageShown = viewModel::onUserMessageShown,
+                onSendFeedback = viewModel::sendFeedback,
+                onStorageFullTryAgain = viewModel::onStorageFullTryAgain,
+                onCreatePlaylist = viewModel::createPlaylist,
+                onToggleSongSelected = viewModel::toggleSongSelected,
+                onClearSongSelection = viewModel::clearSongSelection,
+                onChooseSelectionTargetPlaylist = viewModel::chooseSelectionTargetPlaylist,
+                onCreateSelectionTargetPlaylist = viewModel::createSelectionTargetPlaylist,
+                onAddSelectedSongsToPlaylist = viewModel::addSelectedSongsToPlaylist,
+                onThemeSelectionChange = viewModel::setAppTheme,
+                onFontStyleSelectionChange = viewModel::setTextStyle,
+                onAutoscrollModeSelectionChange = viewModel::setAutoscrollMode,
+                navigateToPlaylistById = onNavigateToPlaylist,
+                navigateToTabByTabId = { id, source -> openTab(TabTarget.Tab(id, source)) { onNavigateToTab(id, source) } },
+                navigateToPlaylistEntryById = { id, source -> openTab(TabTarget.PlaylistEntry(id, source)) { onNavigateToPlaylistEntry(id, source) } },
+                onNavigateToCreateTab = onNavigateToCreateTab,
+                onNavigateToAccount = onNavigateToAccount,
+                onNavigateToTuner = onNavigateToTuner,
+                onNavigateToAdvancedSettings = onNavigateToAdvancedSettings,
+                onPageViewed = viewModel::onPageViewed,
+                onDismissImportTabFormats = viewModel::dismissImportTabFormats,
+            )
+        }
     }
 }
 

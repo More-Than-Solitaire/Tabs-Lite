@@ -59,7 +59,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
+import androidx.lifecycle.LifecycleOwner
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -74,6 +74,14 @@ import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.TabPane
+import com.gbros.tabslite.ui.common.TabTarget
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabFileFormat
@@ -199,7 +207,7 @@ fun NavGraphBuilder.tabScreen(
             entryId = null,
             invite = SharingRules.inviteToJoin(route.invite, accountsAvailable),
             source = UsageMetrics.TabSource.fromValue(route.source),
-            backStackEntry = backStackEntry,
+            lifecycleOwner = backStackEntry,
             onNavigateBack = onNavigateBack,
             onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
             onNavigateToTabVersionById = onNavigateToTabVersionById,
@@ -217,7 +225,7 @@ fun NavGraphBuilder.tabScreen(
             tabId = null,
             entryId = route.entryId,
             source = UsageMetrics.TabSource.fromValue(route.source),
-            backStackEntry = backStackEntry,
+            lifecycleOwner = backStackEntry,
             onNavigateBack = onNavigateBack,
             onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
             onNavigateToTabVersionById = onNavigateToTabVersionById,
@@ -231,8 +239,60 @@ fun NavGraphBuilder.tabScreen(
 }
 
 /**
+ * The tab screen as the pane beside a list of songs on a wide window ([TabListDetail]). Moving
+ * through a playlist and picking another version change the tab in the pane, so the list stays.
+ */
+fun tabPane(
+    onNavigateToArtistIdSongList: (artistId: String) -> Unit,
+    onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToAccount: () -> Unit,
+) = TabPane { target, controls ->
+    TabDestination(
+        tabId = (target as? TabTarget.Tab)?.tabId,
+        entryId = (target as? TabTarget.PlaylistEntry)?.entryId,
+        source = when (target) {
+            is TabTarget.Tab -> target.source
+            is TabTarget.PlaylistEntry -> target.source
+        },
+        lifecycleOwner = LocalLifecycleOwner.current,
+        onNavigateBack = controls.onClose,
+        onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
+        onNavigateToTabVersionById = { controls.onOpen(TabTarget.Tab(it, UsageMetrics.TabSource.VERSION)) },
+        onNavigateToPlaylistEntry = {
+            controls.onOpen(TabTarget.PlaylistEntry(it, UsageMetrics.TabSource.PLAYLIST_NAVIGATION))
+        },
+        onNavigateToNewVersion = onNavigateToNewVersion,
+        onNavigateToSuggestFix = onNavigateToSuggestFix,
+        onNavigateToEditOwnTab = onNavigateToEditOwnTab,
+        onNavigateToAccount = onNavigateToAccount,
+        navigationIcon = controls.onToggleList?.let { onToggleList ->
+            { ToggleListButton(listShown = controls.listShown, onClick = onToggleList) }
+        },
+    )
+}
+
+/**
+ * Hides the list beside the tab to play, or shows it again
+ */
+@Composable
+private fun ToggleListButton(listShown: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = if (listShown) Icons.Default.Fullscreen else Icons.Default.FullscreenExit,
+            contentDescription = stringResource(
+                if (listShown) R.string.list_detail_hide_list else R.string.list_detail_show_list
+            ),
+        )
+    }
+}
+
+/**
  * Connects a [TabViewModel] to the [TabScreen], for a tab opened by its ID ([tabId]) or from a
  * playlist entry ([entryId])
+ *
+ * @param navigationIcon Replaces the Back button, e.g. in the pane beside a list
  */
 @Composable
 private fun TabDestination(
@@ -240,7 +300,7 @@ private fun TabDestination(
     entryId: Int?,
     invite: String? = null,
     source: UsageMetrics.TabSource? = null,
-    backStackEntry: NavBackStackEntry,
+    lifecycleOwner: LifecycleOwner,
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
@@ -249,6 +309,7 @@ private fun TabDestination(
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
+    navigationIcon: (@Composable () -> Unit)? = null,
 ) {
     val app = LocalContext.current.appContainer
 
@@ -302,7 +363,7 @@ private fun TabDestination(
     fun navigateToEntry(id: Int?) {
         // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),
         // which would otherwise pop the just-added entry before it's created and crash
-        if (id != null && backStackEntry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+        if (id != null && lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED) {
             onNavigateToPlaylistEntry(id)
         }
     }
@@ -367,6 +428,7 @@ private fun TabDestination(
             onChordNotationChange = viewModel::onChordNotationChange,
             onSharePrivateTab = { showShareDialog = true },
             onJoinClick = if (invite != null) { { showJoinSheet = true } } else null,
+            navigationIcon = navigationIcon,
         )
     }
     if (invite != null && tabId != null) {
@@ -450,6 +512,10 @@ fun TabScreen(
      * null if it wasn't opened from one
      */
     onJoinClick: (() -> Unit)? = null,
+    /**
+     * Replaces the Back button, e.g. with the button that hides the list beside the tab
+     */
+    navigationIcon: (@Composable () -> Unit)? = null,
 ) {
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     val openSimplifySheet = {
@@ -612,6 +678,7 @@ fun TabScreen(
                 isFavorite = state.isFavorite,
                 chordsPinned = chordsPinned,
                 onNavigateBack = onNavigateBack,
+                navigationIcon = navigationIcon,
                 onReloadClick = onReload,
                 onFavoriteButtonClick = onFavoriteButtonClick,
                 onAddToPlaylist = onAddToPlaylist,

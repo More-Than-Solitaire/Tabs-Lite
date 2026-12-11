@@ -32,6 +32,10 @@ import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
+import com.gbros.tabslite.ui.common.TabListDetail
+import com.gbros.tabslite.ui.common.TabPane
+import com.gbros.tabslite.ui.common.TabTarget
+import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.sendLink
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -50,7 +54,9 @@ fun NavController.navigateToPlaylistDetail(playlistId: Int) {
 fun NavGraphBuilder.playlistDetailScreen(
     onNavigateToTabByPlaylistEntryId: (Int) -> Unit,
     onNavigateToPlus: () -> Unit,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    /** Shows a tab beside the playlist on a wide window */
+    tabPane: TabPane? = null,
 ) {
     composable<PlaylistRoute> { navBackStackEntry ->
         val playlistId = navBackStackEntry.toRoute<PlaylistRoute>().playlistId
@@ -66,29 +72,31 @@ fun NavGraphBuilder.playlistDetailScreen(
             }
         }
 
-        PlaylistScreen(
-            state = state,
-            titleChanged = viewModel::titleChanged,
-            descriptionChanged = viewModel::descriptionChanged,
-            entryMoved = viewModel::moveEntry,
-            entryRemoved = viewModel::entryRemoved,
-            playlistDeleted = viewModel::playlistDeleted,
-            sharePlaylist = viewModel::share,
-            stopSharing = viewModel::stopSharing,
-            invite = viewModel::invite,
-            loadPeople = viewModel::loadPeople,
-            removeMember = viewModel::removeMember,
-            dismissShareError = viewModel::dismissShareError,
-            onToggleSongSelected = viewModel::toggleSongSelected,
-            onClearSongSelection = viewModel::clearSongSelection,
-            onChooseSelectionTargetPlaylist = viewModel::chooseSelectionTargetPlaylist,
-            onCreateSelectionTargetPlaylist = viewModel::createSelectionTargetPlaylist,
-            onAddSelectedSongsToPlaylist = viewModel::addSelectedSongsToPlaylist,
-            onUserMessageShown = viewModel::onUserMessageShown,
-            navigateToPlus = onNavigateToPlus,
-            navigateToTabByPlaylistEntryId = onNavigateToTabByPlaylistEntryId,
-            navigateBack = onNavigateBack
-        )
+        TabListDetail(tabPane) { openTab ->
+            PlaylistScreen(
+                state = state,
+                titleChanged = viewModel::titleChanged,
+                descriptionChanged = viewModel::descriptionChanged,
+                entryMoved = viewModel::moveEntry,
+                entryRemoved = viewModel::entryRemoved,
+                playlistDeleted = viewModel::playlistDeleted,
+                sharePlaylist = viewModel::share,
+                stopSharing = viewModel::stopSharing,
+                invite = viewModel::invite,
+                loadPeople = viewModel::loadPeople,
+                removeMember = viewModel::removeMember,
+                dismissShareError = viewModel::dismissShareError,
+                onToggleSongSelected = viewModel::toggleSongSelected,
+                onClearSongSelection = viewModel::clearSongSelection,
+                onChooseSelectionTargetPlaylist = viewModel::chooseSelectionTargetPlaylist,
+                onCreateSelectionTargetPlaylist = viewModel::createSelectionTargetPlaylist,
+                onAddSelectedSongsToPlaylist = viewModel::addSelectedSongsToPlaylist,
+                onUserMessageShown = viewModel::onUserMessageShown,
+                navigateToPlus = onNavigateToPlus,
+                navigateToTabByPlaylistEntryId = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.PLAYLIST)) { onNavigateToTabByPlaylistEntryId(id) } },
+                navigateBack = onNavigateBack
+            )
+        }
     }
 }
 
