@@ -2552,6 +2552,18 @@
         }
       }
     },
+    "ios_tab_rating_summary": {
+      "comment": "Screen reader label of a tab's rating stars: its average rating and number of ratings, e.g. 4.3 (120). %1$@ is the average, %2$@ the number of ratings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
     "ios_tab_type": {
       "comment": "Accessibility label of the picker choosing which kind of tab (chords, tabs, ukulele) to list",
       "extractionState": "manual",
