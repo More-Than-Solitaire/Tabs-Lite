@@ -66,11 +66,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.time.DurationUnit
 import kotlin.time.TimeMark
@@ -491,10 +494,24 @@ class TabViewModel(
         val loadingState: LoadingState = LoadingState.Loading,
 
         /**
-         * The transposition of a tab that's neither in Favorites nor opened from a playlist, so has
-         * nowhere to save it
+         * The transposition the user set on this screen, or null if they haven't. It's shown
+         * instead of the saved one, which is written asynchronously (so quick taps would build on a
+         * stale value), can't be saved when the tab is neither in Favorites nor opened from a
+         * playlist, and is deleted when the tab leaves Favorites.
          */
-        val unsavedTranspose: Int = 0,
+        val localTranspose: Int? = null,
+
+        /**
+         * Whether the tab is in Favorites, set when the user toggles it until the stored value
+         * catches up, so the button responds at once
+         */
+        val localFavorite: Boolean? = null,
+
+        /**
+         * Whether adding the tab to Favorites or removing it is being saved. Taps meanwhile (a
+         * double tap) are ignored.
+         */
+        val favoriteWriteInFlight: Boolean = false,
         val fontSizeSp: Float,
         val autoscroll: AutoscrollUiState = AutoscrollUiState(),
 
@@ -546,7 +563,12 @@ class TabViewModel(
         else -> flowOf(false)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private fun currentTranspose(): Int = source.value?.savedTranspose ?: screen.value.unsavedTranspose
+    private fun currentTranspose(): Int = screen.value.localTranspose ?: source.value?.savedTranspose ?: 0
+
+    /**
+     * Makes the transposition writes run one at a time, so the last one saves the latest value
+     */
+    private val transposeWrites = Mutex()
 
     /**
      * The tab's content after transposition (of both tablature fret numbers and chords), useFlats
@@ -564,12 +586,12 @@ class TabViewModel(
 
     private val transposed: StateFlow<TransposedContent?> = combine(
         source,
-        screen.map { it.unsavedTranspose }.distinctUntilChanged(),
+        screen.map { it.localTranspose }.distinctUntilChanged(),
         settings.observe { it.useFlats },
         combine(settings.settings, account.isPlus) { settings, isPlus -> settings.chordProfile(isPlus) }.distinctUntilChanged(),
         settings.observe { it.chordNotation },
-    ) { source, unsavedTranspose, useFlats, simplify, notation ->
-        ContentOptions(source?.tab?.content.orEmpty(), source?.savedTranspose ?: unsavedTranspose, useFlats, simplify, notation)
+    ) { source, localTranspose, useFlats, simplify, notation ->
+        ContentOptions(source?.tab?.content.orEmpty(), localTranspose ?: source?.savedTranspose ?: 0, useFlats, simplify, notation)
     }.distinctUntilChanged().map { (content, transpose, useFlats, simplify, notation) ->
         // transposing first, so a simplified chord is spelled like the transposed one
         val transposedText = TabContent.transpose(content, transpose, useFlats)
@@ -763,7 +785,8 @@ class TabViewModel(
         tabPart.copy(
             // content means the tab loaded, even if a reload is in progress or failed
             loadingState = if (tabPart.content.isNotEmpty()) LoadingState.Success else screen.loadingState,
-            transpose = savedTranspose ?: screen.unsavedTranspose,
+            transpose = screen.localTranspose ?: savedTranspose ?: 0,
+            isFavorite = screen.localFavorite ?: tabPart.isFavorite,
             myRating = screen.myRating,
             // private tabs aren't rated
             canRate = signedIn && tab?.isPrivate != true,
@@ -1036,12 +1059,13 @@ class TabViewModel(
             AppLog.e(TAG, "Transpose button clicked while tab was null.")
             return
         }
-        val newTranspose = (currentTranspose() + halfSteps) % 12
         if (halfSteps != 0) userTransposed = true
-        // kept in case this tab is neither in a playlist nor a favorite. Only used when there's no saved transposition.
-        screen.update { it.copy(unsavedTranspose = newTranspose) }
+        screen.update { it.copy(localTranspose = ((it.localTranspose ?: source.value?.savedTranspose ?: 0) + halfSteps) % 12) }
         val entryId = source.value?.entry?.entryId
-        playlists.edit { saveTranspose(entryId, tab.tabId, newTranspose) }
+        playlists.edit {
+            // the latest value, in case another tap came while this one waited
+            transposeWrites.withLock { saveTranspose(entryId, tab.tabId, currentTranspose()) }
+        }
     }
 
     fun onTransposeResetClick() {
@@ -1194,14 +1218,31 @@ class TabViewModel(
 
     fun onFavoriteButtonClick() {
         val tab = source.value?.tab ?: return
-        if (isFavorite.value) {
-            playlists.edit { removeFromFavorites(tab.tabId) }
-            UsageMetrics.favoriteToggled(added = false)
-        } else {
-            val transpose = currentTranspose()
-            playlists.edit { addToFavorites(tab.tabId, transpose) }
-            UsageMetrics.favoriteToggled(added = true)
+        val transpose = currentTranspose()
+        val before = screen.getAndUpdate {
+            if (it.favoriteWriteInFlight) {
+                it
+            } else {
+                // the shown transposition stays when the tab leaves Favorites, which deletes the saved one
+                it.copy(localFavorite = !(it.localFavorite ?: isFavorite.value), favoriteWriteInFlight = true, localTranspose = transpose)
+            }
         }
+        // a tap while the last one is being saved (a double tap) is ignored
+        if (before.favoriteWriteInFlight) return
+        val add = !(before.localFavorite ?: isFavorite.value)
+        playlists.edit {
+            try {
+                if (add) addToFavorites(tab.tabId, transpose) else removeFromFavorites(tab.tabId)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't change whether the tab is in Favorites", ex, what = "tab.favorite")
+                screen.update { it.copy(localFavorite = null) }
+            } finally {
+                screen.update { it.copy(favoriteWriteInFlight = false) }
+            }
+        }
+        UsageMetrics.favoriteToggled(added = add)
     }
 
     /**
@@ -1469,6 +1510,16 @@ class TabViewModel(
     //#endregion
 
     init {
+        // show the stored value again once it has caught up with the user's last tap
+        viewModelScope.launch {
+            combine(isFavorite, screen.map { it.localFavorite to it.favoriteWriteInFlight }.distinctUntilChanged()) { stored, local -> stored to local }
+                .collect { (stored, local) ->
+                    val (localFavorite, inFlight) = local
+                    if (localFavorite == stored && !inFlight) {
+                        screen.update { if (it.localFavorite == stored && !it.favoriteWriteInFlight) it.copy(localFavorite = null) else it }
+                    }
+                }
+        }
         // keep this tab's content while it's shown, even if it isn't in a playlist and the system
         // runs low on memory
         viewModelScope.launch {
