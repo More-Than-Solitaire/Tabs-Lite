@@ -7,6 +7,7 @@ import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.TabColumns
 import com.gbros.tabslite.data.chord.ChordNotation
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -62,6 +63,12 @@ data class AdvancedSettingsUiState(
      * How chord and note names are shown
      */
     val chordNotation: ChordNotation = Settings().chordNotation,
+
+    /**
+     * How many columns tabs are shown in on wide screens. The screen only shows it on screens wide
+     * enough for more than one column.
+     */
+    val tabColumns: TabColumns = Settings().tabColumns,
 ) {
     /**
      * Whether the Pro settings (autoscroll button opacity, hiding the system bars, page turner and
@@ -90,6 +97,7 @@ class AdvancedSettingsViewModel(
             suggestNowPlaying = settings.suggestNowPlaying && isPlus && nowPlayingAccess,
             nowPlayingAccess = nowPlayingAccess,
             chordNotation = settings.chordNotation,
+            tabColumns = settings.tabColumns,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable))
 
@@ -125,6 +133,10 @@ class AdvancedSettingsViewModel(
      */
     fun setSuggestNowPlaying(enabled: Boolean) {
         viewModelScope.launch { nowPlaying.setSuggestNowPlaying(enabled) }
+    }
+
+    fun setTabColumns(columns: TabColumns) {
+        viewModelScope.launch { settings.setTabColumns(columns) }
     }
 
     fun setChordNotation(notation: ChordNotation) {

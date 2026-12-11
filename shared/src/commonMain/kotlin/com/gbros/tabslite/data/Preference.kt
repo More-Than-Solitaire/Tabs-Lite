@@ -83,6 +83,11 @@ data class Preference(
         const val PAGE_TURNER_MODE: String = "PAGE_TURNER_MODE"
 
         /**
+         * The preference name for the [TabColumns] a tab is shown in on wide screens
+         */
+        const val TAB_COLUMNS: String = "TAB_COLUMNS"
+
+        /**
          * The preference name for the [AutoscrollMode]: scroll at a set speed, or follow the
          * chords being played
          */

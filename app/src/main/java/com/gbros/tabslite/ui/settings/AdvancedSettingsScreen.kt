@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -61,6 +62,7 @@ import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.TabColumns
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.common.labelResId
@@ -102,6 +104,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onNavigateToAccount = onNavigateToAccount,
             onSuggestNowPlayingChange = viewModel::setSuggestNowPlaying,
             onChordNotationChange = viewModel::setChordNotation,
+            onTabColumnsChange = viewModel::setTabColumns,
         )
     }
 }
@@ -120,6 +123,7 @@ fun AdvancedSettingsScreen(
     onNavigateToAccount: () -> Unit,
     onSuggestNowPlayingChange: (Boolean) -> Unit,
     onChordNotationChange: (ChordNotation) -> Unit,
+    onTabColumnsChange: (TabColumns) -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -174,6 +178,14 @@ fun AdvancedSettingsScreen(
                 // the first setting without the Pro ones
                 modifier = Modifier.padding(top = if (state.showProSettings) 24.dp else 0.dp)
             )
+            // phones always show one column, so only tablets have the choice
+            if (LocalConfiguration.current.smallestScreenWidthDp >= TabColumns.MIN_TWO_COLUMN_WIDTH_DP) {
+                TabColumnsSetting(
+                    columns = state.tabColumns,
+                    onColumnsChange = onTabColumnsChange,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
+            }
             CopyrightPolicyLink(modifier = Modifier.padding(top = 24.dp))
         }
     }
@@ -230,6 +242,48 @@ private fun ChordNotationSetting(
                 // the whole row selects it, so the button itself takes no clicks
                 RadioButton(selected = option == notation, onClick = null, modifier = Modifier.padding(end = 16.dp))
                 Text(text = stringResource(id = option.labelResId()), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
+/**
+ * How many columns tabs are shown in on a wide screen: Auto (two in landscape), one or two
+ */
+@Composable
+private fun TabColumnsSetting(
+    columns: TabColumns,
+    onColumnsChange: (TabColumns) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.widthIn(max = 600.dp).selectableGroup()) {
+        Text(text = stringResource(id = R.string.tab_columns_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(id = R.string.tab_columns_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        TabColumns.entries.forEach { option ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = option == columns, role = Role.RadioButton, onClick = { onColumnsChange(option) })
+                    .padding(vertical = 4.dp)
+            ) {
+                // the whole row selects it, so the button itself takes no clicks
+                RadioButton(selected = option == columns, onClick = null, modifier = Modifier.padding(end = 16.dp))
+                Text(
+                    text = stringResource(
+                        id = when (option) {
+                            TabColumns.Auto -> R.string.tab_columns_selection_auto
+                            TabColumns.One -> R.string.tab_columns_selection_one
+                            TabColumns.Two -> R.string.tab_columns_selection_two
+                        }
+                    ),
+                    style = MaterialTheme.typography.bodyLarge
+                )
             }
         }
     }

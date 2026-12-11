@@ -10,16 +10,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -31,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -104,6 +109,65 @@ fun PinnedChords(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = dividerAlpha))
     }
 }
+
+
+/**
+ * The chords used in the tab, in a column down the side of a wide screen (a tablet in landscape),
+ * where a pinned row would take height away from the tab. It scrolls on its own, and leaves room
+ * at the bottom for the autoscroll button.
+ */
+@Composable
+fun ChordRail(
+    chords: List<ChordVariation>,
+    instrument: Instrument,
+    modifier: Modifier = Modifier,
+    pianoChords: List<PianoChordVoicing> = emptyList(),
+    notation: ChordNotation = ChordNotation.English,
+    onChordClick: (String) -> Unit = {}
+) {
+    val insets = WindowInsets.safeDrawing.asPaddingValues()
+    Row(modifier = modifier.fillMaxHeight()) {
+        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 8.dp,
+                    end = 8.dp + insets.calculateEndPadding(LocalLayoutDirection.current),
+                    top = insets.calculateTopPadding() + 8.dp,
+                    // clear of the autoscroll button, which is drawn over the bottom of the rail
+                    bottom = insets.calculateBottomPadding() + RAIL_BOTTOM_CLEARANCE,
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (instrument == Instrument.Piano) {
+                pianoChords.forEach { voicing ->
+                    PianoChordChip(
+                        voicing = voicing,
+                        title = notation.display(voicing.chordId),
+                        onClick = { onChordClick(voicing.chordId) }
+                    )
+                }
+            } else {
+                chords.forEach { chord ->
+                    ChordDiagramChip(
+                        chord = chord,
+                        title = notation.display(chord.chordId),
+                        onClick = { onChordClick(chord.chordId) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Room left below the last chord in [ChordRail], so it can scroll clear of the autoscroll button
+ */
+private val RAIL_BOTTOM_CLEARANCE = 96.dp
 
 private val FADE_WIDTH = 24.dp
 

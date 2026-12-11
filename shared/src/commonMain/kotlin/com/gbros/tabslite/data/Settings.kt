@@ -43,6 +43,11 @@ data class Settings(
     val pinChords: Boolean = false,
     val fontStyle: FontStyle = FontStyle.Modern,
     val pageTurnerMode: PageTurnerMode = PageTurnerMode.Autoscroll,
+
+    /**
+     * How many columns tabs are shown in on wide screens
+     */
+    val tabColumns: TabColumns = TabColumns.Auto,
     val autoscrollMode: AutoscrollMode = AutoscrollMode.Timed,
 
     /**
@@ -155,6 +160,7 @@ data class Settings(
                 pinChords = values[Preference.PIN_CHORDS]?.toBooleanStrictOrNull() ?: defaults.pinChords,
                 fontStyle = values[Preference.FONT_STYLE].toEnumOr(defaults.fontStyle),
                 pageTurnerMode = values[Preference.PAGE_TURNER_MODE].toEnumOr(defaults.pageTurnerMode),
+                tabColumns = values[Preference.TAB_COLUMNS].toEnumOr(defaults.tabColumns),
                 autoscrollMode = values[Preference.AUTOSCROLL_MODE].toEnumOr(defaults.autoscrollMode),
                 autoscrollButtonOpacity = values[Preference.AUTOSCROLL_BUTTON_OPACITY]?.toFloatOrNull()?.takeIf { !it.isNaN() }?.coerceIn(0f, 1f)
                     ?: defaults.autoscrollButtonOpacity,
@@ -259,6 +265,7 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setPinChords(pinChords: Boolean) = save(Preference.PIN_CHORDS, pinChords.toString())
     suspend fun setFontStyle(style: FontStyle) = save(Preference.FONT_STYLE, style.name)
     suspend fun setPageTurnerMode(mode: PageTurnerMode) = save(Preference.PAGE_TURNER_MODE, mode.name)
+    suspend fun setTabColumns(columns: TabColumns) = save(Preference.TAB_COLUMNS, columns.name)
     suspend fun setAutoscrollMode(mode: AutoscrollMode) = save(Preference.AUTOSCROLL_MODE, mode.name)
     suspend fun setAutoscrollButtonOpacity(opacity: Float) =
         save(Preference.AUTOSCROLL_BUTTON_OPACITY, opacity.coerceIn(0f, 1f).toString())

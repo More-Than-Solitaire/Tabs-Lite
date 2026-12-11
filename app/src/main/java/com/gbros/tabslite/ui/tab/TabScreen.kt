@@ -6,9 +6,12 @@ import android.util.Log
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -40,6 +43,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -53,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
@@ -70,6 +75,7 @@ import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.TabColumns
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
@@ -249,13 +255,18 @@ private fun TabDestination(
 
     // default the font size to whatever the user default font size is.  This respects system font settings.
     val defaultFontSize = MaterialTheme.typography.bodyLarge.fontSize
-    val defaultFontSizeInSp = if (defaultFontSize.isSp) {
+    val systemFontSizeInSp = if (defaultFontSize.isSp) {
         defaultFontSize.value
     } else if (defaultFontSize.isEm) {
         defaultFontSize.value / LocalDensity.current.density
     } else {
         FALLBACK_FONT_SIZE_SP
     }
+    // bigger on a tablet, which is often read from further away on a music stand
+    val defaultFontSizeInSp = TabPageLayout.defaultFontSize(
+        systemDefaultSp = systemFontSizeInSp,
+        smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp.toFloat(),
+    )
 
     val viewModel = viewModel {
         TabViewModel(
@@ -495,9 +506,32 @@ fun TabScreen(
     val followingChords = state.wantsMicrophone
     val currentChord = state.currentChord
     val followedChordPosition = remember { FollowedChordPosition() }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val screenHeight = maxHeight
+    val largeScreen = LocalConfiguration.current.smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP
+    // following chords scrolls to the chord being played, which needs a single column
+    val columns = if (followingChords) 1 else state.tabColumns.count(maxWidth.value, maxHeight.value)
+    // on a wide screen the pinned chords go down the side, rather than taking height from the tab
+    val chordsInRail = chordsPinned && (columns > 1 || (maxWidth >= WIDE_SCREEN_MIN_WIDTH && maxHeight >= TabColumns.MIN_TWO_COLUMN_HEIGHT_DP.dp))
+    val chordsInHeader = chordsPinned && !chordsInRail
     // the header is the first item, then the pinned chords if they're shown
-    val stickyHeaderItemIndex = if (chordsPinned) 1 else null
-    val firstBlockItemIndex = if (chordsPinned) 2 else 1
+    val stickyHeaderItemIndex = if (chordsInHeader) 1 else null
+    // the first content block, or all of them in columns
+    val firstBlockItemIndex = if (chordsInHeader) 2 else 1
+    val pagePositions = remember { TabPagePositions() }
+    val pageTurnSlopPx = with(LocalDensity.current) { PAGE_TURN_SLOP.roundToPx() }
+
+    /**
+     * How far to scroll to turn to the next (or previous) page of columns, or null if the tab isn't
+     * in columns or there's no page that way
+     */
+    fun pageTurnPx(forward: Boolean): Float? {
+        if (columns < 2) return null
+        val pages = scrollState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == firstBlockItemIndex } ?: return null
+        val pageTops = pagePositions.pageTops.map { pages.offset + it }
+        return TabPageLayout.pageTurnTarget(pageTops, scrollOffset = 0, forward = forward, slop = pageTurnSlopPx)?.toFloat()
+    }
     // how close the pinned chords are to sticking under the status bar: 0 while they're further
     // down the list than the status bar's height, 1 once they're stuck
     val statusBarHeightPx = WindowInsets.safeDrawing.getTop(LocalDensity.current)
@@ -530,13 +564,29 @@ fun TabScreen(
             viewportHeightPx = scrollState.layoutInfo.viewportSize.height,
             lineHeightPx = lineHeightPx,
             onToggleAutoscroll = onAutoscrollButtonClick,
-            scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } }
+            scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } },
+            pageTurnPx = ::pageTurnPx,
         )
     }
 
+    val layoutDirection = LocalLayoutDirection.current
+    // leave a little more room at the sides of a tablet's wider screen
+    val minSideMargin = if (largeScreen) 16.dp else 4.dp
+    val leftMargin = max(
+        max(minSideMargin, WindowInsets.safeDrawing.asPaddingValues().calculateLeftPadding(layoutDirection)),
+        sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateLeftPadding(layoutDirection))
+    )
+    val rightMargin = max(
+        max(minSideMargin, WindowInsets.safeDrawing.asPaddingValues().calculateRightPadding(layoutDirection)),
+        sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateRightPadding(layoutDirection))
+    )
+    // the chord rail is at the end, and keeps clear of the system bars itself
+    val railOnRight = layoutDirection == LayoutDirection.Ltr
+    Row(modifier = Modifier.fillMaxSize()) {
     LazyColumn (
         state = scrollState,
         modifier = Modifier
+            .weight(1f)
             .onGloballyPositioned { followedChordPosition.listTop = it.positionInWindow().y }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -562,17 +612,10 @@ fun TabScreen(
             }
             .windowInsetsPadding(
                 WindowInsets(
-                    left = max(
-                        max(4.dp, WindowInsets.safeDrawing.asPaddingValues().calculateLeftPadding(LocalLayoutDirection.current)),
-                        sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateLeftPadding(LocalLayoutDirection.current))
-                    ),
-                    right = max(
-                        max(4.dp, WindowInsets.safeDrawing.asPaddingValues().calculateRightPadding(LocalLayoutDirection.current)),
-                        sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateRightPadding(LocalLayoutDirection.current))
-                    )
+                    left = if (chordsInRail && !railOnRight) minSideMargin else leftMargin,
+                    right = if (chordsInRail && railOnRight) minSideMargin else rightMargin,
                 )
             )
-            .fillMaxWidth()
     )
     {
         item {
@@ -696,7 +739,7 @@ fun TabScreen(
         }
 
         // Sticky pinned chords header
-        if (chordsPinned) {
+        if (chordsInHeader) {
             stickyHeader {
                 PinnedChords(
                     chords = state.chords.pinnedVariations,
@@ -710,7 +753,28 @@ fun TabScreen(
         }
 
         val loadingState = state.loadingState
-        if (loadingState is LoadingState.Success) {
+        if (loadingState is LoadingState.Success && columns > 1) {
+            // content in pages of columns, each page the height of the screen
+            item {
+                val insets = WindowInsets.safeDrawing.asPaddingValues()
+                TabColumnsLayout(
+                    blocks = state.content,
+                    columns = columns,
+                    pageHeight = screenHeight,
+                    topPadding = insets.calculateTopPadding() + 8.dp,
+                    bottomPadding = insets.calculateBottomPadding() + 16.dp,
+                    positions = pagePositions,
+                ) { _, block ->
+                    TabContentBlockView(
+                        block = block,
+                        fontSizeSp = state.fontSizeSp,
+                        fontStyle = state.fontStyle,
+                        notation = state.chords.chordNotation,
+                        onChordClick = onTextClick
+                    )
+                }
+            }
+        } else if (loadingState is LoadingState.Success) {
             // content
             itemsIndexed(items = state.content) { blockIndex, block ->
                 val playingChord = currentChord?.takeIf { it.blockIndex == blockIndex }
@@ -786,6 +850,17 @@ fun TabScreen(
             }
         }
     }
+
+    if (chordsInRail) {
+        ChordRail(
+            chords = state.chords.pinnedVariations,
+            pianoChords = state.chords.pinnedPianoChords,
+            instrument = state.chords.instrument,
+            notation = state.chords.chordNotation,
+            onChordClick = onTextClick
+        )
+    }
+    }  // Row
 
     if (showSimplifySheet) {
         SimplifyChordsSheet(state = state.chords.simplify, actions = simplifyActions, onDismiss = { showSimplifySheet = false })
@@ -899,22 +974,50 @@ fun TabScreen(
     if (!state.autoscroll.paused && state.autoscroll.mode == AutoscrollMode.Timed) {
         // read the latest speed each frame, so moving the slider doesn't restart the scrolling
         val autoscrollDelay by rememberUpdatedState(state.autoscroll.delayMs)
+        val currentPageTurnPx by rememberUpdatedState(::pageTurnPx)
+        val inColumns by rememberUpdatedState(columns > 1)
         LaunchedEffect(Unit) {
             // scroll by the time since the last frame, so the speed doesn't depend on the refresh rate
             val pacer = AutoscrollPacer()
+            // in columns, scrolling would move the top of the next column off the screen before
+            // it's read, so it turns a page each time it would have scrolled a page's height instead
+            var pagePx = 0f
             while (isActive) {
                 val frameTimeNanos = withFrameNanos { it }
                 val delayMs = autoscrollDelay  // null with the slider at the bottom: stay on, but don't move
                 if (delayMs != null && !scrollState.isScrollInProgress && scrollState.canScrollForward) {  // pause autoscroll while user is manually scrolling
                     val px = pacer.pixelsFor(frameTimeNanos, delayMs)
-                    if (px > 0) scrollState.scrollBy(px.toFloat())
+                    val pageHeight = pagePositions.pageHeight
+                    if (inColumns && pageHeight > 0) {
+                        pagePx += px
+                        if (pagePx >= pageHeight) {
+                            pagePx = 0f
+                            scrollState.animateScrollBy(currentPageTurnPx(true) ?: pageHeight.toFloat())
+                            pacer.skip(withFrameNanos { it })
+                        }
+                    } else if (px > 0) {
+                        scrollState.scrollBy(px.toFloat())
+                    }
                 } else {
                     pacer.skip(frameTimeNanos)
                 }
             }
         }
     }
+    }  // BoxWithConstraints
 }
+
+/**
+ * The narrowest screen the pinned chords are shown down the side of, rather than across the top:
+ * a tablet in landscape (Material's expanded width), unless it's as short as a phone in landscape
+ */
+private val WIDE_SCREEN_MIN_WIDTH = 840.dp
+
+/**
+ * A page of columns that's this close to the top of the screen is the page being shown, so a page
+ * turn goes past it
+ */
+private val PAGE_TURN_SLOP = 8.dp
 
 /**
  * In landscape the navigation bar is on the side of the screen. Leave a gap between it and the

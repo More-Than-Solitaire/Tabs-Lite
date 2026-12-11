@@ -19,6 +19,7 @@ import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.TabColumns
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordCustomization
@@ -366,6 +367,11 @@ data class TabUiState(
     val fontStyle: FontStyle = Settings().fontStyle,
 
     /**
+     * How many columns the tab is shown in on wide screens
+     */
+    val tabColumns: TabColumns = Settings().tabColumns,
+
+    /**
      * What a page turner / foot pedal press does. Page turner support is a Tabs Lite Pro feature,
      * so this is [PageTurnerMode.Off] without Pro.
      */
@@ -533,6 +539,8 @@ class TabViewModel(
      * The stored tab, with the transposition saved for it and the playlist entry it was opened from
      */
     private data class Source(val tab: Tab?, val savedTranspose: Int?, val entry: PlaylistEntry?)
+
+    private data class DisplaySettings(val fontStyle: FontStyle, val tabColumns: TabColumns, val buttonOpacity: Float, val hideSystemBars: Boolean)
 
     private val source: StateFlow<Source?> = when {
         entryId != null -> playlists.observeEntry(entryId).map { pt -> Source(pt?.tab, pt?.entry?.transpose, pt?.entry) }
@@ -747,7 +755,7 @@ class TabViewModel(
         combine(
             // the button opacity and hiding the system bars are Tabs Lite Pro settings
             combine(settings.settings, account.isPlus) { settings, isPlus ->
-                Triple(settings.fontStyle, settings.autoscrollButtonOpacity(isPlus), settings.autoscrollHideSystemBars(isPlus))
+                DisplaySettings(settings.fontStyle, settings.tabColumns, settings.autoscrollButtonOpacity(isPlus), settings.autoscrollHideSystemBars(isPlus))
             }.distinctUntilChanged(),
             pageTurnerMode,
             account.signedInUid
@@ -755,7 +763,7 @@ class TabViewModel(
         combine(playlists.observePlaylists(), followPart) { allPlaylists, follow -> allPlaylists to follow },
         screen,
     ) { (tabPart, savedTranspose), (chords, chordDetails), (display, pageTurnerMode, uid), (allPlaylists, follow), screen ->
-        val (fontStyle, buttonOpacity, hideSystemBars) = display
+        val (fontStyle, tabColumns, buttonOpacity, hideSystemBars) = display
         val (sequence, autoscrollMode, canFollowChords) = follow
         val followState = screen.followState.takeIf { screen.listening }
         val signedIn = uid != null
@@ -775,6 +783,7 @@ class TabViewModel(
             isChangingStatus = screen.changingStatus,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = fontStyle,
+            tabColumns = tabColumns,
             pageTurnerMode = pageTurnerMode,
             autoscroll = screen.autoscroll.copy(mode = autoscrollMode, canFollowChords = canFollowChords, followStatus = followState?.status, buttonOpacity = buttonOpacity, hideSystemBars = hideSystemBars),
             chords = chords,

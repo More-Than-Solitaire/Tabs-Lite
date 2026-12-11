@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -69,15 +70,20 @@ fun ChordModalBottomSheet(
     val shownTitle = notation.display(title)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val screenWidth = LocalConfiguration.current.smallestScreenWidthDp
-    val screenHeight = LocalConfiguration.current.screenWidthDp
-    val startPadding = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) (screenHeight - screenWidth - 16).coerceAtLeast(0).dp else 0.dp
+    val configuration = LocalConfiguration.current
+    val screenWidth = configuration.smallestScreenWidthDp
+    val tablet = screenWidth >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP
+    // a phone in landscape keeps the sheet at the end side, clear of the tab's start. A tablet's
+    // sheet is centered at Material's usual width, rather than as wide as the screen's short side.
+    val startPadding = if (!tablet && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        (configuration.screenWidthDp - screenWidth - 16).coerceAtLeast(0).dp
+    } else 0.dp
 
     ModalBottomSheet(
         modifier = Modifier.padding(start = startPadding),
         sheetState = sheetState,
         onDismissRequest = onDismiss,
-        sheetMaxWidth = screenWidth.dp
+        sheetMaxWidth = if (tablet) BottomSheetDefaults.SheetMaxWidth else screenWidth.dp
     ) {
         Column {
             FlowRow(
