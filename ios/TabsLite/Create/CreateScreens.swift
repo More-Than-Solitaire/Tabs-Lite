@@ -1,28 +1,6 @@
 import SharedStubs
 import SwiftUI
 
-/// The start of creating a tab (`CreateTabScreen.kt`): search for the song it's a version of
-struct CreateTabStartScreen: View {
-    let viewModel: any CreateTabStartViewModeling
-    let importUri: URL?
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        List {
-            Section {
-                Label(importUri == nil ? L.s("ios_create_tab_search_hint") : L.s("message_import_choose_song"), systemImage: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-            }
-            if !viewModel.isSignedIn {
-                SignInToSubmitCard { router.push(.account) }
-            }
-        }
-        .navigationTitle(importUri == nil ? L.s("title_create_tab") : L.s("title_import_tab"))
-        .navigationBarTitleDisplayMode(.inline)
-        .tabSearch(viewModel.tabSearchBarViewModel) { router.push(.songSelection(query: $0, importUri: importUri)) }
-    }
-}
-
 /// Tells a signed-out user they need to sign in to submit (`SignInToSubmitCard.kt`)
 struct SignInToSubmitCard: View {
     let onSignIn: () -> Void
@@ -35,63 +13,6 @@ struct SignInToSubmitCard: View {
     }
 }
 
-/// A new song for a tab whose song isn't in the app yet (`CreateSongScreen.kt`)
-struct CreateSongScreen: View {
-    let viewModel: any CreateSongViewModeling
-    let importUri: URL?
-    @Environment(Router.self) private var router
-
-    private var state: CreateSongUiState { viewModel.state }
-
-    var body: some View {
-        Form {
-            if !state.isSignedIn {
-                SignInToSubmitCard { router.push(.account) }
-            }
-            Section {
-                TextField(L.s("label_create_tab_song_name"), text: Binding(get: { viewModel.songName }, set: { viewModel.songNameUpdated(name: $0) }))
-                    .textInputAutocapitalization(.words)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        TextField(L.s("label_create_tab_artist_name"), text: Binding(get: { state.artistName }, set: { viewModel.artistNameUpdated(name: $0) }))
-                            .textInputAutocapitalization(.words)
-                        switch state.artistFetchState {
-                        case .loading: ProgressView()
-                        case .success: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(L.s("generic_action_done"))
-                        default: EmptyView()
-                        }
-                    }
-                    if case .error = state.artistFetchState {
-                        Text(L.error(state.artistFetchState) ?? "").font(.footnote).foregroundStyle(.red)
-                        Button(L.s("action_create_artist")) { viewModel.createNewArtist() }.font(.footnote)
-                    }
-                }
-                Picker(L.s("label_create_song_genre"), selection: Binding(get: { state.songGenre }, set: { viewModel.songGenreUpdated(genre: $0) })) {
-                    ForEach(SongGenre.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-            }
-            Section {
-                Button {
-                    viewModel.createSong()
-                } label: {
-                    HStack {
-                        Text(L.s("action_create_song_and_continue"))
-                        if state.songCreationState == .loading { Spacer(); ProgressView() }
-                    }
-                }
-                .disabled(!state.canCreate)
-            } footer: {
-                if let error = L.error(state.songCreationState) { Text(error).foregroundStyle(.red) }
-            }
-        }
-        .navigationTitle(L.s("title_create_song"))
-        .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: state.newSongId) { _, songId in
-            if let songId { router.replaceTop(with: .createTabContent(songId: songId, tabId: nil, editTabId: nil, importUri: importUri)) }
-        }
-    }
-}
-
 /// Writing a tab, a new version of one, or a fix to one (`CreateTabContentScreen.kt`): the visual editor
 /// (`DocumentEditorView`, with the fret pad for tablature) or the markup editor, and a preview
 struct CreateTabContentScreen: View {
@@ -100,6 +21,9 @@ struct CreateTabContentScreen: View {
     @State private var showingPreview = false
     @State private var pickingChord = false
     @State private var reviewing = false
+    @State private var pickingSong = false
+    /// The review sheet's Fix for a missing song: the song picker opens once the review sheet has closed
+    @State private var pickSongAfterReview = false
     @State private var detailsExpanded = true
 
     private var state: CreateTabUiState { viewModel.state }
@@ -179,17 +103,29 @@ struct CreateTabContentScreen: View {
             if LaunchOptions.openFretPad, let staff = state.editor.content.sections.firstIndex(where: { $0.kind == .staff }) {
                 viewModel.staffCellTapped(sectionIndex: staff, line: 0, column: 4)
             }
+            if ScreenshotOptions.sheet == .songPicker && state.canChangeSong { pickingSong = true }
         }
         .sheet(isPresented: Binding(get: { state.askForTuning }, set: { if !$0 { viewModel.tuningSheetClosed() } })) {
             TuningChoiceSheet(selected: state.tuning) { viewModel.tuningUpdated(tuning: $0) }
         }
-        .sheet(isPresented: $reviewing) {
+        .sheet(isPresented: $pickingSong) {
+            SongPickerSheet(state: state, viewModel: viewModel)
+        }
+        .sheet(isPresented: $reviewing, onDismiss: {
+            if pickSongAfterReview {
+                pickSongAfterReview = false
+                pickingSong = true
+            }
+        }) {
             ReviewSheet(state: state, viewModel: viewModel, onOpenTab: { tabId in
                 reviewing = false
                 router.replaceTop(with: .tab(tabId: tabId))
             }, onSignIn: {
                 reviewing = false
                 router.push(.account)
+            }, onPickSong: {
+                pickSongAfterReview = true
+                reviewing = false
             })
         }
     }
@@ -220,8 +156,12 @@ struct CreateTabContentScreen: View {
     private var details: some View {
         Form {
             Section {
-                LabeledContent(L.s("label_create_tab_song_name"), value: state.songName)
-                LabeledContent(L.s("label_create_tab_artist_name"), value: state.artistName)
+                if state.canChangeSong {
+                    songRow
+                } else {
+                    LabeledContent(L.s("label_create_tab_song_name"), value: state.songName)
+                    LabeledContent(L.s("label_create_tab_artist_name"), value: state.artistName)
+                }
                 Picker(L.s("label_create_tab_difficulty"), selection: Binding(get: { state.difficulty }, set: { viewModel.difficultyUpdated(difficulty: $0) })) {
                     ForEach(TabDifficulty.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
@@ -240,6 +180,29 @@ struct CreateTabContentScreen: View {
             }
         }
         .frame(maxHeight: 330)
+    }
+
+    /// The song a new tab is for, which opens the song picker (the song chip in `TabDetailChips`)
+    private var songRow: some View {
+        Button { pickingSong = true } label: {
+            if state.songName.isEmpty {
+                Label(L.s("action_pick_song"), systemImage: "music.note")
+                    .foregroundStyle(.orange)
+            } else {
+                LabeledContent {
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(state.songName).foregroundStyle(.primary)
+                            Text(state.artistName).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "music.note")
+                    }
+                }
+            }
+        }
     }
 
     /// The markup editor inserts a chord's markup at the cursor (`MarkupEditor`); sections and tablature are the
@@ -354,6 +317,8 @@ private struct ReviewSheet: View {
     let viewModel: any CreateTabViewModeling
     let onOpenTab: (String) -> Void
     let onSignIn: () -> Void
+    /// Open the song picker, to fix `SubmitProblem.noSong`
+    let onPickSong: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -370,12 +335,31 @@ private struct ReviewSheet: View {
                         }
                     }
                 } else {
+                    if !state.songName.isEmpty {
+                        Section {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(state.songName).font(.headline)
+                                Text(state.artistName).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            if state.songIsNew {
+                                Text(L.s("message_new_song_added_with_tab")).font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                     Section {
                         if state.problems.isEmpty {
                             Label(L.s("message_review_ready"), systemImage: "checkmark.circle").foregroundStyle(.green)
                         }
                         ForEach(state.problems, id: \.self) { problem in
-                            Label(L.s(problem.messageKey), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
+                            if problem == .noSong {
+                                LabeledContent {
+                                    Button(L.s("action_fix_problem"), action: onPickSong)
+                                } label: {
+                                    Label(L.s(problem.messageKey), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
+                                }
+                            } else {
+                                Label(L.s(problem.messageKey), systemImage: "exclamationmark.circle").foregroundStyle(.orange)
+                            }
                         }
                     }
                     Section {
@@ -409,6 +393,145 @@ private struct ReviewSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// Picking the song a new tab is for (`SongPickerSheet.kt`): songs found as the user types, and a new song they can
+/// describe instead, which is only added once the tab is submitted
+struct SongPickerSheet: View {
+    let state: CreateTabUiState
+    let viewModel: any CreateTabViewModeling
+    @Environment(\.dismiss) private var dismiss
+    // what the fields show is kept here, so typing shows at once; taken from the state again when the ViewModel
+    // fills them in (a new `revision`)
+    @State private var query = ""
+    @State private var newSongName = ""
+    @State private var newSongArtist = ""
+    @State private var addingNewSong = false
+    @FocusState private var focus: Field?
+
+    private enum Field: Hashable { case query, newSongName, newSongArtist }
+
+    private var picker: SongPickerState { state.songPicker }
+    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(L.s("label_search_songs"), text: $query)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .focused($focus, equals: .query)
+                        .onChange(of: query) { _, text in viewModel.songQueryUpdated(query: text) }
+                } header: {
+                    Text(L.s("hint_song_picker")).textCase(nil)
+                } footer: {
+                    switch picker.searchState {
+                    case .loading: ProgressView().frame(maxWidth: .infinity)
+                    case .error: if let error = L.error(picker.searchState) { Text(error) }
+                    case .success: if picker.results.isEmpty { Text(L.s("message_song_picker_no_results")) }
+                    default: EmptyView()
+                    }
+                }
+
+                // above the results, so it's in reach however many songs were found
+                if addingNewSong {
+                    newSongForm
+                } else {
+                    Section {
+                        Button {
+                            addingNewSong = true
+                            // start the new song from what was searched for
+                            if newSongName.trimmingCharacters(in: .whitespaces).isEmpty { newSongName = trimmedQuery }
+                            reportNewSong(genre: picker.newSongGenre)
+                            focus = newSongName.isEmpty ? .newSongName : .newSongArtist
+                        } label: {
+                            Label(trimmedQuery.isEmpty ? L.s("action_add_new_song") : L.s("action_add_named_new_song", trimmedQuery), systemImage: "plus.circle")
+                        }
+                    }
+                }
+
+                if !picker.results.isEmpty {
+                    Section {
+                        ForEach(picker.results) { song in
+                            Button {
+                                viewModel.songPicked(song: song)
+                                dismiss()
+                            } label: {
+                                LabeledContent {
+                                    if !state.songIsNew && song.songName == state.songName && song.artistName == state.artistName {
+                                        Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityLabel(L.s("label_picked_song"))
+                                    }
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(song.songName).foregroundStyle(.primary)
+                                        Text(song.artistName).font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(L.s("title_song_picker"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
+            }
+        }
+        .presentationDetents([.large])
+        .onAppear {
+            takeFieldsFromState()
+            addingNewSong = state.songIsNew
+            if state.songName.isEmpty { focus = .query }
+        }
+        .onChange(of: picker.revision) { takeFieldsFromState() }
+    }
+
+    /// Describing a song that isn't on Tabs Lite yet: its name, artist and (optionally) genre
+    private var newSongForm: some View {
+        Section {
+            TextField(L.s("label_create_tab_song_name"), text: $newSongName)
+                .textInputAutocapitalization(.words)
+                .focused($focus, equals: .newSongName)
+                .onChange(of: newSongName) { reportNewSong(genre: picker.newSongGenre) }
+            VStack(alignment: .leading, spacing: 4) {
+                TextField(L.s("label_create_tab_artist_name"), text: $newSongArtist)
+                    .textInputAutocapitalization(.words)
+                    .focused($focus, equals: .newSongArtist)
+                    .onChange(of: newSongArtist) { reportNewSong(genre: picker.newSongGenre) }
+                switch picker.artistMatch {
+                case .checking: Text(L.s("message_artist_checking")).font(.footnote).foregroundStyle(.secondary)
+                case .existing: Label(L.s("message_artist_existing"), systemImage: "checkmark.circle").font(.footnote).foregroundStyle(.secondary)
+                case .new: Label(L.s("message_artist_new"), systemImage: "plus.circle").font(.footnote).foregroundStyle(.secondary)
+                case .unknown: EmptyView()
+                }
+            }
+            Picker(L.s("label_song_genre_optional"), selection: Binding(get: { picker.newSongGenre }, set: { reportNewSong(genre: $0) })) {
+                // "not set" first, then the genres in order
+                Text(L.s("label_song_genre_not_set")).tag(SongGenre.other)
+                ForEach(SongGenre.allCases.filter { $0 != .other }, id: \.self) { Text($0.label).tag($0) }
+            }
+            Button(L.s("action_use_new_song")) {
+                viewModel.newSongPicked()
+                dismiss()
+            }
+            .disabled(!picker.canPickNewSong)
+        } header: {
+            Text(L.s("title_new_song"))
+        }
+    }
+
+    private func reportNewSong(genre: SongGenre) {
+        viewModel.newSongUpdated(songName: newSongName, artistName: newSongArtist, genre: genre)
+    }
+
+    private func takeFieldsFromState() {
+        query = picker.query
+        newSongName = picker.newSongName
+        newSongArtist = picker.newSongArtist
     }
 }
 
@@ -464,6 +587,10 @@ struct MarkupTextView: UIViewRepresentable {
     }
 }
 
-#Preview("Create tab") {
+#Preview("New tab") {
+    NavigationStack { CreateTabContentScreen(viewModel: FakeCreateTabViewModel(songId: nil, songQuery: "amazing")) }.environment(Router())
+}
+
+#Preview("New version") {
     NavigationStack { CreateTabContentScreen(viewModel: FakeCreateTabViewModel(songId: "song-amazing-grace", tabId: "sample-amazing-grace")) }.environment(Router())
 }
