@@ -110,6 +110,7 @@
     <string name="generic_action_preview">Preview</string>
     <string name="generic_action_continue">Continue</string>
     <string name="generic_action_done">Done</string>
+    <string name="generic_action_not_now" translation_description="Button that declines a request for now, e.g. to allow the microphone">Not now</string>
     <string name="generic_action_try_again" translation_description="Button text to retry an action that failed">Try again</string>
     <string name="error">Error</string>
     <string name="info">Info</string>
@@ -156,6 +157,9 @@
     <string name="message_pdf_export_success" translation_description="Short confirmation shown after a tab was successfully exported to a PDF file">Exported to PDF</string>
     <string name="message_pdf_export_failed" translation_description="Error message shown when exporting a tab to a PDF file failed">Couldn\'t export to PDF. Please try again.</string>
     <string name="message_chord_follow_needs_microphone" translation_description="Message shown when the user chose to have autoscroll follow the chords they play but did not allow microphone access">To follow the chords you play, allow Tabs Lite to use the microphone.</string>
+    <string name="chord_follow_permission_title" translation_description="Title of the popup explaining why following the chords you play needs the microphone, shown before asking Android for it again">Allow microphone access</string>
+    <string name="chord_follow_permission_body" translation_description="Shown after the user refused the microphone once and picks follow chords autoscroll again, before Android asks for the permission">To follow the chords you play, Tabs Lite listens through the microphone. Audio stays on your device and is never recorded or sent anywhere.</string>
+    <string name="chord_follow_permission_settings_body" translation_description="Shown when the user picks follow chords autoscroll after refusing the microphone twice, so Android will not ask again; a button opens the app's Android settings">Android won\'t ask for the microphone again. To follow the chords you play, allow it in Tabs Lite\'s settings under Permissions, then Microphone.</string>
     <string name="message_chord_follow_microphone_error" translation_description="Error message shown when the microphone could not be opened to follow the chords being played">Couldn\'t use the microphone to follow chords.</string>
     <string name="message_storage_full_changes_not_saved" translation_description="Warning banner on the home screen when the device has no free storage left. The app still works, using a copy of the saved playlists in memory, but nothing the user changes is saved. Shown with a Try again button that reopens the app once space has been freed">Your device is out of storage, so changes you make won\'t be saved. Free up some space, then tap Try again.</string>
     <string name="message_storage_still_full" translation_description="Message shown when the user taps Try again on the storage full banner but the device still has no free storage">Your device is still out of storage</string>
