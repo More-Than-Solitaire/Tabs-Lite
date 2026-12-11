@@ -151,7 +151,7 @@ struct SimplifyChordsSheet: View {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(L.s("simplify_level_\(simplify.level)")).font(.headline)
-                        Text(L.s("simplify_level_\(simplify.level)_description")).font(.footnote).foregroundStyle(.secondary)
+                        Text(L.styled("simplify_level_\(simplify.level)_description")).font(.footnote).foregroundStyle(.secondary)
                         Slider(
                             value: Binding(get: { Double(simplify.level) }, set: { viewModel.onSimplifyLevelChange(level: Int($0.rounded())) }),
                             in: 0...Double(SimplifyChordsUiState.originalLevel),

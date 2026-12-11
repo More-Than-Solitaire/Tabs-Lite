@@ -16,6 +16,14 @@ enum L {
         String(format: s(key), locale: Locale.current, arguments: args)
     }
 
+    /// A string with bold and italic text: `generate-strings.mjs` turns the Android string's `<b>` and `<i>` tags
+    /// into Markdown, which this reads
+    static func styled(_ key: String) -> AttributedString {
+        let text = s(key)
+        return (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            ?? AttributedString(text)
+    }
+
     /// `capo_*`: "2nd Fret"
     static func capo(_ capo: Int) -> String {
         if capo == 0 { return s("capo_zero") }

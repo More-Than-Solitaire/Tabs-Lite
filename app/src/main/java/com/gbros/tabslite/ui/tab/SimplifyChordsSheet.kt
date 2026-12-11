@@ -42,6 +42,7 @@ import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.ui.common.ProBadge
+import com.gbros.tabslite.ui.common.styledStringResource
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.roundToInt
 
@@ -145,7 +146,7 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
             Text(stringResource(R.string.simplify_advanced), style = MaterialTheme.typography.labelMedium)
         }
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(levelDescription(sliderLevel)), style = MaterialTheme.typography.bodyMedium)
+        Text(styledStringResource(levelDescription(sliderLevel)), style = MaterialTheme.typography.bodyMedium)
 
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

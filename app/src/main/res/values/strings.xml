@@ -302,20 +302,20 @@
     <string name="simplify_short_0" translation_description="Very short label on the simplify button while chords are simplified to major chords only">Majors only</string>
     <string name="simplify_short_1" translation_description="Very short label on the simplify button while chords are simplified to major and minor chords">Majors &amp; minors</string>
     <string name="simplify_short_2" translation_description="Very short label on the simplify button while chords are simplified to major, minor, seventh and sus chords">7ths &amp; sus</string>
-    <string name="simplify_short_3" translation_description="Very short label on the simplify button while chords are simplified but slash chords keep their bass notes">With bass notes</string>
+    <string name="simplify_short_3" translation_description="Very short label on the simplify button while chords are simplified to everything except rare chord types (major, minor, seventh, sus and slash chords are kept)">All but rare</string>
     <string name="simplify_title" translation_description="Title of the sheet where the user picks how much to simplify a tab's chords">Simplify chords</string>
     <string name="simplify_beginner" translation_description="Label at the left (simplest) end of the simplify chords slider">Beginner</string>
     <string name="simplify_advanced" translation_description="Label at the right (every chord as written) end of the simplify chords slider">Advanced</string>
     <string name="simplify_level_0" translation_description="Simplify chords level that turns every chord into a major chord">Majors only</string>
-    <string name="simplify_level_0_description" translation_description="Explains the Majors only level of simplifying chords">Every chord is played as a major chord: Am7 and D7/G become A and D.</string>
+    <string name="simplify_level_0_description" translation_description="Explains the Majors only level of simplifying chords">Major chords only, like A and D.</string>
     <string name="simplify_level_1" translation_description="Simplify chords level that keeps major and minor chords">Majors and minors</string>
-    <string name="simplify_level_1_description" translation_description="Explains the Majors and minors level of simplifying chords">Chords become major or minor: Am7 becomes Am, and D7/G becomes D.</string>
-    <string name="simplify_level_2" translation_description="Simplify chords level that also keeps seventh and suspended chords">Sevenths and sus</string>
-    <string name="simplify_level_2_description" translation_description="Explains the Sevenths and sus level of simplifying chords">Also keeps 7, m7 and sus chords. Bigger chords are cut down (G9 becomes G7) and bass notes are dropped (D7/G becomes D7).</string>
-    <string name="simplify_level_3" translation_description="Simplify chords level that also keeps the bass notes of slash chords like D/F#">Bass notes</string>
-    <string name="simplify_level_3_description" translation_description="Explains the Bass notes level of simplifying chords">Also keeps the bass notes of slash chords like D/F#.</string>
+    <string name="simplify_level_1_description" translation_description="Explains the Majors and minors level of simplifying chords. The bold text is what this level adds to the one before it">Major and <b>minor</b> chords, like A and <b>Am</b>.</string>
+    <string name="simplify_level_2" translation_description="Simplify chords level that keeps major, minor, seventh and suspended chords">Sevenths and suspended</string>
+    <string name="simplify_level_2_description" translation_description="Explains the Sevenths and suspended level of simplifying chords: the kinds of chord it keeps. The bold text is what this level adds to the one before it">Majors, minors, <b>7ths and suspended (sus) chords</b>.</string>
+    <string name="simplify_level_3" translation_description="Simplify chords level that keeps every chord except rare chord types: major, minor, seventh, sus and slash chords are kept">All but rare chords</string>
+    <string name="simplify_level_3_description" translation_description="Explains the All but rare chords level of simplifying chords: the kinds of chord it keeps. The bold text is what this level adds to the one before it">Majors, minors, 7ths, sus chords and <b>slash chords like D/F#</b>.</string>
     <string name="simplify_level_4" translation_description="Simplify chords level that shows every chord as written">Every chord</string>
-    <string name="simplify_level_4_description" translation_description="Explains the top level of simplifying chords, where nothing is simplified">Chords are shown as written.</string>
+    <string name="simplify_level_4_description" translation_description="Explains the top level of simplifying chords, where nothing is simplified. The chord names (maj7, sus2, G9 and so on) are not translated. The bold text is what this level adds to the one before it">Chords as written, including <b>rare ones like maj7, sus2, dim, aug, 5, 6, m6, add9, 7sus4, m(maj7), dim7 and m7b5</b>, plus <b>extensions like G9</b>.</string>
     <string name="simplify_customize" translation_description="Switch in the simplify chords sheet that shows checkboxes for picking exactly which kinds of chord to keep (a Tabs Lite Pro feature)">Customize</string>
     <string name="simplify_custom" translation_description="Shown as the chosen simplify chords level when the user has customized which chords to keep">Custom</string>
     <string name="simplify_customize_description" translation_description="Explains the Customize section of the simplify chords sheet">Pick the kinds of chord to keep, starting from the slider\'s level. Other chords become the closest kind you keep.</string>

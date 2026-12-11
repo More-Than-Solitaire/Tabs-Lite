@@ -4976,7 +4976,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every chord is played as a major chord: Am7 and D7/G become A and D."
+            "value": "Major chords only, like A and D."
           }
         }
       }
@@ -4994,61 +4994,61 @@
       }
     },
     "simplify_level_1_description": {
-      "comment": "Explains the Majors and minors level of simplifying chords",
+      "comment": "Explains the Majors and minors level of simplifying chords. The bold text is what this level adds to the one before it",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chords become major or minor: Am7 becomes Am, and D7/G becomes D."
+            "value": "Major and **minor** chords, like A and **Am**."
           }
         }
       }
     },
     "simplify_level_2": {
-      "comment": "Simplify chords level that also keeps seventh and suspended chords",
+      "comment": "Simplify chords level that keeps major, minor, seventh and suspended chords",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sevenths and sus"
+            "value": "Sevenths and suspended"
           }
         }
       }
     },
     "simplify_level_2_description": {
-      "comment": "Explains the Sevenths and sus level of simplifying chords",
+      "comment": "Explains the Sevenths and suspended level of simplifying chords: the kinds of chord it keeps. The bold text is what this level adds to the one before it",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Also keeps 7, m7 and sus chords. Bigger chords are cut down (G9 becomes G7) and bass notes are dropped (D7/G becomes D7)."
+            "value": "Majors, minors, **7ths and suspended (sus) chords**."
           }
         }
       }
     },
     "simplify_level_3": {
-      "comment": "Simplify chords level that also keeps the bass notes of slash chords like D/F#",
+      "comment": "Simplify chords level that keeps every chord except rare chord types: major, minor, seventh, sus and slash chords are kept",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bass notes"
+            "value": "All but rare chords"
           }
         }
       }
     },
     "simplify_level_3_description": {
-      "comment": "Explains the Bass notes level of simplifying chords",
+      "comment": "Explains the All but rare chords level of simplifying chords: the kinds of chord it keeps. The bold text is what this level adds to the one before it",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Also keeps the bass notes of slash chords like D/F#."
+            "value": "Majors, minors, 7ths, sus chords and **slash chords like D/F#**."
           }
         }
       }
@@ -5066,13 +5066,13 @@
       }
     },
     "simplify_level_4_description": {
-      "comment": "Explains the top level of simplifying chords, where nothing is simplified",
+      "comment": "Explains the top level of simplifying chords, where nothing is simplified. The chord names (maj7, sus2, G9 and so on) are not translated. The bold text is what this level adds to the one before it",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chords are shown as written."
+            "value": "Chords as written, including **rare ones like maj7, sus2, dim, aug, 5, 6, m6, add9, 7sus4, m(maj7), dim7 and m7b5**, plus **extensions like G9**."
           }
         }
       }
@@ -5126,13 +5126,13 @@
       }
     },
     "simplify_short_3": {
-      "comment": "Very short label on the simplify button while chords are simplified but slash chords keep their bass notes",
+      "comment": "Very short label on the simplify button while chords are simplified to everything except rare chord types (major, minor, seventh, sus and slash chords are kept)",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "With bass notes"
+            "value": "All but rare"
           }
         }
       }
