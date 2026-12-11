@@ -10,6 +10,9 @@ struct TunerScreen: View {
     @Environment(\.openURL) private var openURL
     @State private var permission = AVAudioApplication.shared.recordPermission
     @State private var showingSettings = false
+    /// Whether the screen is showing (between `onAppear` and `onDisappear`)
+    @State private var visible = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private var state: TunerUiState { viewModel.state }
 
@@ -67,13 +70,34 @@ struct TunerScreen: View {
                 router.push(.account)
             }
         }
-        .sensoryFeedback(.success, trigger: state.reading?.inTune == true && state.hapticsEnabled)
+        // only on becoming in tune, not on drifting out of it
+        .sensoryFeedback(.success, trigger: state.reading?.inTune == true) { wasInTune, inTune in
+            !wasInTune && inTune && state.hapticsEnabled
+        }
+        // listens while the screen is showing and the app is in the foreground, as Android's LifecycleResumeEffect
         .onAppear {
-            permission = AVAudioApplication.shared.recordPermission
-            if permission == .granted { viewModel.onPermissionResult(granted: true) }
+            visible = true
+            listenIfAllowed()
             if ScreenshotOptions.sheet == .tunerSettings { showingSettings = true }
         }
-        .onDisappear { viewModel.stopListening() }
+        .onDisappear {
+            visible = false
+            viewModel.stopListening()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background: viewModel.stopListening()
+            // the permission may have been granted in Settings meanwhile
+            case .active: if visible { listenIfAllowed() }
+            default: break
+            }
+        }
+    }
+
+    /// Start listening if the microphone is allowed, checking again in case it was allowed or taken away in Settings
+    private func listenIfAllowed() {
+        permission = AVAudioApplication.shared.recordPermission
+        if permission == .granted { viewModel.startListening() } else { viewModel.stopListening() }
     }
 
     @ViewBuilder private var permissionCard: some View {
@@ -89,8 +113,8 @@ struct TunerScreen: View {
                 Button(L.s("tuner_permission_action")) {
                     AVAudioApplication.requestRecordPermission { granted in
                         DispatchQueue.main.async {
-                            permission = AVAudioApplication.shared.recordPermission
                             viewModel.onPermissionResult(granted: granted)
+                            if visible { listenIfAllowed() } else { permission = AVAudioApplication.shared.recordPermission }
                         }
                     }
                 }

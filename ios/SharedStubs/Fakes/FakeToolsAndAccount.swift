@@ -48,6 +48,9 @@ public final class FakeTunerViewModel: TunerViewModeling {
         timer = nil
     }
 
+    /// Whether it's listening, for tests
+    public var isListening: Bool { timer != nil }
+
     private func step() {
         tick += 1
         let tuning = store.selectedTuning
@@ -70,10 +73,8 @@ public final class FakeTunerViewModel: TunerViewModeling {
         store.settings.tunerA4Hz = min(max(hz, 430), 450)
     }
     public func setHapticsEnabled(enabled: Bool) { store.settings.tunerHaptics = enabled }
-    public func onPermissionResult(granted: Bool) {
-        microphoneError = !granted
-        if granted { startListening() }
-    }
+    /// Only records the result, as `TunerViewModel.onPermissionResult` does: the screen starts listening itself
+    public func onPermissionResult(granted: Bool) {}
 }
 
 @Observable
@@ -264,7 +265,7 @@ public final class FakeStoreBilling: StoreBilling {
 
 public final class FakeTabPdfRenderer: TabPdfRenderer {
     public init() {}
-    public func pdf(title: String, artist: String, content: [TabContentBlock]) -> Data { Data() }
+    public func pdf(title: String, artist: String, content: [TabContentBlock], notation: ChordNotation) -> Data { Data() }
 }
 
 // MARK: - Factory
@@ -290,7 +291,7 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling { FakeSongVersionViewModel(store: store, songId: songId, initialType: type) }
     public func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling { FakeTabViewModel(store: store, tabId: tabId, openedWithInvite: openedWithInvite, pdf: services.pdf) }
     public func playlistEntry(entryId: Int) -> any TabViewModeling { FakeTabViewModel(store: store, entryId: entryId, pdf: services.pdf) }
-    public func playlist(playlistId: Int) -> any PlaylistViewModeling { FakePlaylistViewModel(store: store, playlistId: playlistId) }
+    public func playlist(playlistId: Int) -> any PlaylistViewModeling { FakePlaylistViewModel(store: store, playlistId: playlistId, loadDelay: .milliseconds(300)) }
     public func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { FakeSharedPlaylistViewModel(store: store, shareId: shareId) }
     public func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?) -> any CreateTabViewModeling { FakeCreateTabViewModel(store: store, songId: songId, tabId: tabId, editTabId: editTabId, editOwn: editOwn, songQuery: songQuery) }
     public func tuner() -> any TunerViewModeling { FakeTunerViewModel(store: store) }

@@ -35,6 +35,14 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import kotlin.math.roundToInt
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.chord.ChordNotation
@@ -99,6 +107,8 @@ fun TabContentBlockView(
             chordFontSizeSp = fontSizeSp,
             notation = notation,
             softWrap = true,
+            // lyrics with chords above them: keep words whole and put the room their chords need between words
+            makeRoomForChords = block.tab,
             highlightedChordOffset = highlightedChordOffset,
             onHighlightedChordPositioned = onHighlightedChordPositioned,
             onChordClick = onChordClick
@@ -191,12 +201,19 @@ private fun ChordAnnotatedText(
     chordFontSizeSp: Float,
     notation: ChordNotation,
     softWrap: Boolean,
+    makeRoomForChords: Boolean = false,
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onChordClick: (chord: String) -> Unit
 ) {
     val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
-    val text = remember(content) { content.toAnnotatedString() }
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val text = remember(content, makeRoomForChords, textStyle, chordFontFamily, chordFontSizeSp, notation, density) {
+        val chordStyle = TextStyle(fontSize = TextUnit(chordFontSizeSp, TextUnitType.Sp), fontWeight = FontWeight.Bold, fontFamily = chordFontFamily)
+        if (makeRoomForChords) content.toAnnotatedStringWithRoomForChords(textMeasurer, textStyle, chordStyle, notation, density)
+        else content.toAnnotatedString()
+    }
     val chordAnnotations = content.chords
 
     Layout(
@@ -229,6 +246,40 @@ private fun ChordAnnotatedText(
         }
     ) { measurables, constraints ->
         placeChordButtons(chordAnnotations, textLayoutResult, measurables, constraints, softWrap)
+    }
+}
+
+/**
+ * The text to draw, with the spaces after words whose chords are wider than them widened by the difference (see
+ * [roomForChords]), so words are never split and one word's chords never run into the next word's. The chords
+ * themselves are still moved apart by [placeChords]; this only makes room for them. Only for single lines that
+ * wrap: tablature and chord charts keep their columns.
+ */
+private fun TabText.toAnnotatedStringWithRoomForChords(
+    measurer: TextMeasurer,
+    textStyle: TextStyle,
+    chordStyle: TextStyle,
+    notation: ChordNotation,
+    density: Density,
+): AnnotatedString {
+    val base = toAnnotatedString()
+    val placed = chords.filter { !it.inline }
+    if (placed.isEmpty() || text.contains('\n')) return base
+
+    val layout = measurer.measure(text, textStyle, softWrap = false)
+    val padding = with(density) { CHORD_BUTTON_PADDING.roundToPx() } * 2
+    val room = roomForChords(
+        text = text,
+        chordColumns = placed.map { it.start },
+        chordWidths = placed.map { measurer.measure(notation.display(it.chord), chordStyle).size.width + padding },
+        textWidth = { start, end -> (layout.getHorizontalPosition(end, true) - layout.getHorizontalPosition(start, true)).roundToInt() },
+    )
+    if (room.isEmpty()) return base
+    return buildAnnotatedString {
+        append(base)
+        for ((index, extra) in room) {
+            addStyle(SpanStyle(letterSpacing = with(density) { extra.toSp() }), index, index + 1)
+        }
     }
 }
 

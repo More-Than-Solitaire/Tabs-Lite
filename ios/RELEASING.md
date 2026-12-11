@@ -36,4 +36,10 @@ section 7), and the services below stay off or unavailable until they're set up.
   environments `release` and `web-production`. Run the upload job in the `release` environment (or add the secret to
   a new iOS environment); never expose it to PR workflows.
 - [ ] **App Store listing**: screenshots, privacy details (the same data as the Android Data safety form), and the
-  microphone usage text in `project.yml` (`NSMicrophoneUsageDescription`).
+  microphone usage text in `project.yml` (`NSMicrophoneUsageDescription`). The privacy details must match the
+  apps' privacy manifests (`ios/PrivacyManifests`, one per edition): the full edition's lists the Sentry
+  diagnostics and usage statistics (not linked to the user) and the account data (linked), and the FOSS
+  edition's collects nothing. Both declare the required-reason APIs they use (file timestamps for SQLite and
+  Kotlin/Native, and the system boot time for measuring elapsed time). Update them when the privacy policy
+  (`web/src/content/privacy.md`) or the APIs used change, and check Xcode's privacy report (Product > Archive,
+  then Generate Privacy Report in the Organizer) before each release.
