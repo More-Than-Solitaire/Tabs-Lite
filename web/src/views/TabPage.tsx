@@ -25,6 +25,7 @@ import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
 import {
+  DEFAULT_FONT_SIZE,
   loadPreferences,
   loadTabSettings,
   savePreferences,
@@ -36,6 +37,8 @@ import { chordChoice } from '../model/chordInstruments';
 import { ChordDialog } from './components/ChordDialog';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
+import { TabColumns } from './components/TabColumns';
+import { defaultFontSize, pageTurnTarget, showChordRail, tabColumnCount } from '../model/tabColumns';
 import { TabDescription } from './components/TabDescription';
 import { createTabUrl, editTabUrl, suggestFixUrl } from './CreateTabPage';
 
@@ -225,9 +228,27 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
     return parseTabContent(simplify ? simplifyContent(transposed, simplify) : transposed);
   }, [tab.content, transpose, prefs.useFlats, prefs.simplifyLevel, prefs.simplifyCustom, prefs.chordCustomization, isPlus]);
 
+  // Tablets get bigger text by default, and two columns and a chord rail when there's room.
+  const viewport = useViewport();
+  const fontSize = settings.fontSize ?? defaultFontSize(DEFAULT_FONT_SIZE, viewport.width, viewport.height);
+  const columns = tabColumnCount(prefs.tabColumns, viewport.width, viewport.height);
+  const chordRail = parsed.chords.length > 0 && showChordRail(columns, viewport.width, viewport.height);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const stickyHeight = useHeight(toolbar);
+  const pages = useRef<HTMLElement[]>([]);
+  /** In columns, where a page turn scrolls to: the next or previous page's top, under the sticky toolbar. */
+  const pageTurn = (direction: 'forward' | 'back') =>
+    columns > 1
+      ? pageTurnTarget(
+          pages.current.map((page) => Math.round(page.getBoundingClientRect().top + window.scrollY - stickyHeight)),
+          window.scrollY,
+          direction,
+        )
+      : null;
+
   useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), () => setScrolling(false));
   // Page turner and foot pedal support is a Pro feature, like in the app.
-  usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', settings.fontSize, () => setScrolling((s) => !s));
+  usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', fontSize, () => setScrolling((s) => !s), pageTurn);
 
   const { user } = useAccount();
   const uid = user?.uid ?? null;
@@ -280,11 +301,33 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
     tab.tonality && `Key: ${tab.tonality}`,
   ].filter(Boolean);
 
-  const pinChords = prefs.pinChords && parsed.chords.length > 0;
+  // in the side rail, pinned chords stick on their own, beside the tab
+  const pinChords = prefs.pinChords && parsed.chords.length > 0 && !chordRail;
   const transposeLabel =transpose > 0 ? `+${transpose}` : String(transpose);
 
+  const content = (
+    <>
+      <TabNote tabId={tab.id} />
+      <div class={columns > 1 ? 'tab-content columns' : 'tab-content'} style={{ fontSize: `${fontSize}px` }}>
+        {columns > 1 ? (
+          <TabColumns
+            blocks={parsed.blocks}
+            columns={columns}
+            pageHeight={viewport.height - stickyHeight}
+            fontSize={fontSize}
+            onChord={setOpenChord}
+            notation={prefs.chordNotation}
+            pagesRef={pages}
+          />
+        ) : (
+          <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} notation={prefs.chordNotation} />
+        )}
+      </div>
+    </>
+  );
+
   return (
-    <article>
+    <article class={columns > 1 || chordRail ? 'tab-wide' : undefined}>
       <header class="tab-header">
         <h1>
           {tab.songName}
@@ -376,7 +419,7 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
       <div class={pinChords ? 'tab-controls pinned' : 'tab-controls'}>
-        {parsed.chords.length > 0 && (
+        {parsed.chords.length > 0 && !chordRail && (
           <ChordStrip
             chords={parsed.chords}
             choice={chordChoice(prefs, isPlus)}
@@ -387,7 +430,7 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
             onChord={setOpenChord}
           />
         )}
-        <div class="toolbar" role="toolbar" aria-label="Tab controls">
+        <div ref={toolbar} class="toolbar" role="toolbar" aria-label="Tab controls">
           <div class="group" role="group" aria-label="Transpose">
             <button
               type="button"
@@ -431,16 +474,16 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
             <button
               type="button"
               aria-label="Smaller text"
-              disabled={settings.fontSize <= MIN_FONT}
-              onClick={() => updateSettings((s) => ({ fontSize: Math.max(MIN_FONT, s.fontSize - 1) }))}
+              disabled={fontSize <= MIN_FONT}
+              onClick={() => updateSettings((s) => ({ fontSize: Math.max(MIN_FONT, (s.fontSize ?? fontSize) - 1) }))}
             >
               A−
             </button>
             <button
               type="button"
               aria-label="Larger text"
-              disabled={settings.fontSize >= MAX_FONT}
-              onClick={() => updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, s.fontSize + 1) }))}
+              disabled={fontSize >= MAX_FONT}
+              onClick={() => updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, (s.fontSize ?? fontSize) + 1) }))}
             >
               A+
             </button>
@@ -467,11 +510,25 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
         </div>
       </div>
 
-      <TabNote tabId={tab.id} />
-
-      <div class="tab-content" style={{ fontSize: `${settings.fontSize}px` }}>
-        <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} notation={prefs.chordNotation} />
-      </div>
+      {chordRail ? (
+        <div class="tab-body">
+          <div class="tab-main">{content}</div>
+          <aside class={prefs.pinChords ? 'chord-rail-wrapper pinned' : 'chord-rail-wrapper'} style={{ '--tab-sticky-top': `${stickyHeight}px` }}>
+            <ChordStrip
+              chords={parsed.chords}
+              choice={chordChoice(prefs, isPlus)}
+              useFlats={prefs.useFlats}
+              notation={prefs.chordNotation}
+              pinned={prefs.pinChords}
+              onPinnedChange={(pinned) => updatePrefs(() => ({ pinChords: pinned }))}
+              onChord={setOpenChord}
+              rail
+            />
+          </aside>
+        </div>
+      ) : (
+        content
+      )}
 
       {/* rate the tab once you've seen all of it */}
       {/* private tabs can't be rated */}
@@ -728,9 +785,17 @@ function PlaylistNavigation({ playlistId, index }: { playlistId: string; index: 
 }
 
 /** Keyboard and Bluetooth page-turner control, following the page turner setting. */
-function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: number, toggleAutoscroll: () => void) {
+function usePageTurner(
+  mode: Preferences['pageTurnerMode'],
+  fontSize: number,
+  toggleAutoscroll: () => void,
+  /** Where scrolling a page goes instead, in columns (the next or previous page's top), or null */
+  pageTurn: (direction: 'forward' | 'back') => number | null,
+) {
   const toggleRef = useRef(toggleAutoscroll);
   toggleRef.current = toggleAutoscroll;
+  const pageTurnRef = useRef(pageTurn);
+  pageTurnRef.current = pageTurn;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -739,12 +804,45 @@ function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: number, to
       const action = pageTurnerAction(event.key, event.repeat, mode, window.innerHeight, fontSize * 2.8);
       if (!action) return;
       event.preventDefault();
-      if (action.kind === 'toggleAutoscroll') toggleRef.current();
+      if (action.kind === 'toggleAutoscroll') {
+        toggleRef.current();
+        return;
+      }
+      const page = mode === 'pageDown' && action.by ? pageTurnRef.current(action.by > 0 ? 'forward' : 'back') : null;
+      if (page !== null) window.scrollTo({ top: page, behavior: 'smooth' });
       else if (action.by) window.scrollBy({ top: action.by, behavior: 'smooth' });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mode, fontSize]);
+}
+
+/** The viewport's size in CSS px, updated when it changes (resizing, rotating). */
+function useViewport(): { width: number; height: number } {
+  const read = () => ({ width: window.innerWidth, height: window.innerHeight });
+  const [size, setSize] = useState(read);
+  useEffect(() => {
+    const onResize = () => setSize((current) => {
+      const next = read();
+      return next.width === current.width && next.height === current.height ? current : next;
+    });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return size;
+}
+
+/** An element's height in px (including its border), kept up to date. */
+function useHeight(element: { current: HTMLElement | null }): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const el = element.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return height;
 }
 
 /** Scrolls the window while `active`, keeping the screen awake where the browser allows it. */

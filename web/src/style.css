@@ -2307,3 +2307,105 @@ fieldset.card legend {
   flex: 1;
   color: var(--muted);
 }
+
+/* Tablets and large screens (TabPage: `tabColumnCount`, `showChordRail`, `defaultFontSize`) */
+
+/* A wider autoscroll speed slider, easier to set on a touch screen */
+@media (min-width: 600px) and (min-height: 600px) {
+  .toolbar input[type='range'] {
+    width: min(320px, 30vw);
+  }
+}
+
+/* With columns or the chord rail, the tab gets the whole width of the screen. */
+main:has(article.tab-wide) {
+  max-width: none;
+  padding: 1rem 1.5rem;
+}
+
+.tab-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.tab-main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Chord diagrams in a column at the right of the tab; pinned, it stays on screen under the toolbar. */
+.chord-rail-wrapper {
+  flex: none;
+  margin-top: 1rem;
+}
+
+.chord-rail-wrapper.pinned {
+  position: sticky;
+  top: var(--tab-sticky-top, 0);
+}
+
+.chord-strip.chord-rail {
+  flex-direction: column;
+  align-items: center;
+  margin-top: 0;
+  padding-top: 0.5rem;
+}
+
+.chord-rail .pin-button {
+  order: -1;
+}
+
+.chord-rail .chord-strip-list {
+  flex-direction: column;
+  align-items: center;
+  max-height: calc(100vh - var(--tab-sticky-top, 0px) - 4rem);
+  padding: 0 0.25rem 0 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* Two columns: pages as tall as the screen under the toolbar, read down one column, then the next. */
+.tab-content.columns {
+  margin-top: 0;
+}
+
+.tab-page {
+  display: grid;
+  grid-template-columns: repeat(var(--tab-columns, 2), minmax(0, 1fr));
+  column-gap: 3rem;
+  align-content: start;
+  box-sizing: border-box;
+  min-height: var(--tab-page-height);
+  padding: 1rem 0;
+  border-top: 1px dashed transparent;
+  /* a line between the columns, without making one column narrower than the other */
+  background: linear-gradient(var(--border), var(--border)) center / 1px calc(100% - 2rem) no-repeat;
+}
+
+.tab-page + .tab-page {
+  border-top-color: var(--border);
+}
+
+.tab-column {
+  min-width: 0;
+}
+
+@media print {
+  .tab-page {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    background: none;
+  }
+
+  .tab-body {
+    display: block;
+  }
+
+  .tab-column + .tab-column > .block:first-child,
+  .tab-page + .tab-page .tab-column > .block:first-child {
+    margin-top: 0.75em;
+  }
+}

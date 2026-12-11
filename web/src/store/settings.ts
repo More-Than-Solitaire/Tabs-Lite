@@ -1,11 +1,13 @@
 import type { ChordNotation } from '../model/chord';
 import type { ChordInstrument, StringInstrument } from '../model/chordInstruments';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, type ChordCustomization } from '../model/chordSimplify';
+import type { TabColumnsSetting } from '../model/tabColumns';
 
 /** Settings remembered per tab, like the app does (#209). */
 export interface TabSettings {
   transpose: number;
-  fontSize: number;
+  /** The text size chosen for this tab; missing means the default for the screen (`defaultFontSize`). */
+  fontSize?: number;
   scrollSpeed: number;
 }
 
@@ -30,6 +32,8 @@ export interface Preferences {
   fontStyle: FontStyle;
   pageTurnerMode: PageTurnerMode;
   pinChords: boolean;
+  /** How many columns tabs are shown in on tablets (`tabColumnCount`). */
+  tabColumns: TabColumnsSetting;
   favoritesSort: SortBy;
   /** How far chords are simplified, from 0 (majors only) to ORIGINAL_LEVEL (every chord as written). */
   simplifyLevel: number;
@@ -38,7 +42,9 @@ export interface Preferences {
   chordCustomization: ChordCustomization;
 }
 
-export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, fontSize: 15, scrollSpeed: 5 };
+export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, scrollSpeed: 5 };
+/** The tab text size on phones; tablets show it bigger unless the tab has its own size (`defaultFontSize`). */
+export const DEFAULT_FONT_SIZE = 15;
 const DEFAULT_PREFERENCES: Preferences = {
   useFlats: false,
   chordNotation: 'english',
@@ -48,6 +54,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   fontStyle: 'mono',
   pageTurnerMode: 'autoscroll',
   pinChords: false,
+  tabColumns: 'auto',
   favoritesSort: 'dateAdded',
   simplifyLevel: ORIGINAL_LEVEL,
   simplifyCustom: false,

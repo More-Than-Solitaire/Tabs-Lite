@@ -45,6 +45,20 @@ export function SettingsPage() {
         />
       </fieldset>
       <fieldset>
+        <legend>Tab columns</legend>
+        <p class="hint">On tablets and large screens, tabs can be laid out like a songbook: pages as tall as the screen, in two columns.</p>
+        <Choice
+          name="tabColumns"
+          value={prefs.tabColumns}
+          options={[
+            ['auto', 'Auto (two columns on large screens in landscape)'],
+            ['one', 'One column'],
+            ['two', 'Two columns (on screens wider than a phone)'],
+          ]}
+          onChange={(tabColumns) => set({ tabColumns })}
+        />
+      </fieldset>
+      <fieldset>
         <legend>
           Page turner and keyboard <ProBadge isPro={isPlus} />
         </legend>

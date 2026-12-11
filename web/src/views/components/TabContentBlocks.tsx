@@ -28,7 +28,8 @@ export function TabContentBlocks({
   );
 }
 
-function Block({ block, onChord, notation }: { block: ContentBlock } & ChordProps) {
+/** One block of tab content (the unit the column layout never splits). */
+export function Block({ block, onChord, notation }: { block: ContentBlock } & ChordProps) {
   const space = block.spaceBefore ? ' space-before' : '';
   if (block.tab) {
     return (
