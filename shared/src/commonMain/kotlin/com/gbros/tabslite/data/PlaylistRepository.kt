@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
+import com.gbros.tabslite.data.playlist.TabMembership
 import com.gbros.tabslite.data.playlist.PlaylistFileExportType
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
@@ -337,6 +338,16 @@ class PlaylistRepository(
      * The ID of the tab in the playlist entry with [entryId], or null if there's no such entry
      */
     suspend fun entryTabId(entryId: Int): String? = dataAccess.getEntryById(entryId)?.tabId
+
+    /**
+     * The ID of the playlist the entry with [entryId] is in, or null if there's no such entry
+     */
+    suspend fun entryPlaylistId(entryId: Int): Int? = dataAccess.getEntryById(entryId)?.playlistId
+
+    /**
+     * Whether the tab with [tabId] is in Favorites, and whether it's in any user playlist
+     */
+    suspend fun membership(tabId: String): TabMembership = dataAccess.getTabMembership(tabId)
 
     /**
      * The stored tab with [tabId], with the transposition saved with it in Favorites (null if it

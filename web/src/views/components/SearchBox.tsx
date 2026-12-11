@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { fetchSuggestions } from '../../data/suggestions';
 import { highlightMatch } from '../../model/search';
 import { navigate } from '../../router';
+import { countMetric } from '../../sentry';
 import { clearRecentSearches, forgetSearch, getRecentSearches, rememberSearch } from '../../store/recentSearches';
 
 export function searchUrl(query: string): string {
@@ -84,6 +85,7 @@ export function SearchBox({ initial = '', autoFocus = false, large = false }: { 
 
   const submit = (query: string) => {
     if (!query.trim()) return;
+    countMetric('search.submitted', { via: query === typed ? 'typed' : 'suggestion' });
     setText(query);
     setTyped(query);
     rememberSearch(query);

@@ -1,0 +1,105 @@
+/**
+ * Anonymous usage metrics (the app's `UsageMetrics`): which pages are viewed, where tabs are opened
+ * from, and once a day that the site was used, with the settings (and once a month how many
+ * playlists and tabs someone keeps). Nothing is sent unless Sentry is on (see `sentry.ts`).
+ */
+import { getAccount, whenAccountReady } from './account/account';
+import { routeName } from './model/errors';
+import { FAVORITES_ID, isFavorite } from './model/playlists';
+import { duePeriods, libraryStats, settingsAttributes, tabSource, utcDay } from './model/usage';
+import { countMetric, recordMetric } from './sentry';
+import { getLibrary } from './store/library';
+import { getSavedTabs } from './store/offline';
+import { loadPreferences } from './store/settings';
+
+const LAST_REPORTED_KEY = 'tabslite:usageReportedDay';
+
+let currentPath: string | null = null;
+let currentScreen: string | null = null;
+let previousScreen: string | null = null;
+
+function onLocationChange() {
+  if (location.pathname === currentPath) return;
+  currentPath = location.pathname;
+  previousScreen = currentScreen;
+  currentScreen = routeName(location.pathname);
+  countMetric('screen.viewed', { screen: currentScreen });
+}
+
+/** Start recording page views, and report the day's use once the account is known */
+export function startUsageMetrics(): void {
+  onLocationChange();
+  // these fire before the new page renders, so a tab page sees the page it was opened from
+  addEventListener('popstate', onLocationChange);
+  addEventListener('locationchange', onLocationChange);
+
+  void whenAccountReady().then(() => setTimeout(reportUsage, 5000));
+  // a tab left open since another day
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') reportUsage();
+  });
+}
+
+/** Send `app.active` for the day (and the month), unless it was already sent today */
+function reportUsage(): void {
+  const today = utcDay(new Date());
+  let lastDay: string | null;
+  try {
+    lastDay = localStorage.getItem(LAST_REPORTED_KEY);
+    if (duePeriods(lastDay, today).length) localStorage.setItem(LAST_REPORTED_KEY, today);
+  } catch {
+    // without storage every page load would count as a new day
+    return;
+  }
+  const periods = duePeriods(lastDay, today);
+  if (!periods.length) return;
+
+  const account = getAccount();
+  const attributes = {
+    signed_in: account.user != null,
+    pro: account.isPlus,
+    installed: matchMedia('(display-mode: standalone)').matches,
+    ...settingsAttributes(loadPreferences()),
+  };
+  for (const period of periods) countMetric('app.active', { ...attributes, period });
+
+  if (periods.includes('month')) {
+    const stats = libraryStats(getLibrary());
+    for (const [name, value] of Object.entries(stats.totals)) recordMetric(`library.${name}`, value, undefined);
+    for (const playlist of stats.playlists) {
+      recordMetric('library.playlist.tabs', playlist.tabs, undefined, { kind: playlist.kind, has_description: playlist.hasDescription });
+    }
+  }
+}
+
+/** What's known about a tab as it's opened, as `tab.opened` attributes */
+export type TabOpenContext = {
+  source: string;
+  cached: boolean;
+  in_favorites: boolean;
+  in_playlist: boolean;
+  in_library: boolean;
+};
+
+/**
+ * Where the tab with [tabId] was opened from (the playlist it's opened in, or the page before it),
+ * whether it was saved on this device, and which of the user's lists it's in
+ */
+export async function tabOpenContext(tabId: string, playlistId: string | null): Promise<TabOpenContext> {
+  const library = getLibrary();
+  const inFavorites = isFavorite(library, tabId);
+  const inPlaylist = library.playlists.some((p) => p.entries.some((e) => e.tabId === tabId));
+  let cached = false;
+  try {
+    cached = (await getSavedTabs([tabId])).has(tabId);
+  } catch {
+    // IndexedDB unavailable: nothing is saved
+  }
+  return {
+    source: tabSource(previousScreen, playlistId, FAVORITES_ID),
+    cached,
+    in_favorites: inFavorites,
+    in_playlist: inPlaylist,
+    in_library: inFavorites || inPlaylist,
+  };
+}

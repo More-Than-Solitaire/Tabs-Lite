@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { reportError } from '../sentry';
+import { countMetric, reportError } from '../sentry';
 import { searchSongs, type Song } from '../data/songs';
 import { createSongUrl } from './CreateSongPage';
 import { SearchBox } from './components/SearchBox';
@@ -18,6 +18,7 @@ export function SearchPage({ query }: { query: string }) {
     }
     let cancelled = false;
     setState({ kind: 'loading' });
+    countMetric('search.performed', { kind: 'title' });
     searchSongs(query).then(
       (songs) => !cancelled && setState({ kind: 'loaded', songs }),
       (e) => {

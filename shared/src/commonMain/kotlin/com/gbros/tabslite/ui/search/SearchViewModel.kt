@@ -15,6 +15,7 @@ import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
+import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -173,6 +174,14 @@ class SearchViewModel(
     }
 
     init {
+        UsageMetrics.searchScreenOpened(
+            when {
+                artistId != null -> "artist"
+                allowPending -> "song_selection"
+                else -> "title"
+            }
+        )
+
         viewModelScope.launch {
             // best effort: the main search results don't depend on this
             try {

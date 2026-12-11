@@ -20,6 +20,7 @@ import com.gbros.tabslite.ui.common.SongSelectionUiState
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -292,6 +293,7 @@ class PlaylistViewModel(
 
     fun descriptionChanged(newDescription: String) {
         playlists.edit { setDescription(playlistId, newDescription) }
+        UsageMetrics.playlistDescriptionChanged(hasDescription = newDescription.isNotBlank())
     }
 
     fun titleChanged(newTitle: String) {

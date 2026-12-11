@@ -45,6 +45,11 @@ class TabRepository(
     //#region tabs
 
     /**
+     * Whether the tab with [tabId] has its content stored, so it opens without a download
+     */
+    suspend fun isDownloaded(tabId: String): Boolean = dataAccess.existsWithContent(tabId)
+
+    /**
      * Make sure the full tab (not just the part shown in search results) is stored, downloading it
      * if its content hasn't been downloaded yet, or if [forceDownload].
      *

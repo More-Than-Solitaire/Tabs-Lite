@@ -1,0 +1,117 @@
+package com.gbros.tabslite.data
+
+import com.gbros.tabslite.data.chord.ChordTuning
+import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.UsageMetrics
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.math.roundToInt
+import kotlin.time.Clock
+
+/**
+ * Reports, at most once a day, that the app was used, with the user's settings, and once a month
+ * how many playlists and tabs they keep (see [UsageMetrics.appActive]). Only counts and setting
+ * values are sent, never names, descriptions or IDs.
+ *
+ * Days and months are in UTC, the same as Sentry's, so a month's count of `app.active` with
+ * `period:month` is the number of installs that used the app that month.
+ */
+class UsageReporter(
+    private val dataAccess: () -> DataAccess,
+    private val settings: SettingsRepository,
+    /**
+     * Whether someone is signed in, and whether they have Tabs Lite Pro
+     */
+    private val accountState: () -> Pair<Boolean, Boolean>,
+    private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.UTC) },
+) {
+    private val mutex = Mutex()
+
+    /**
+     * Report that the app is being used, unless it was already reported today
+     */
+    suspend fun reportIfDue() = mutex.withLock {
+        try {
+            val day = today()
+            val lastDay = dataAccess().getPreferenceValue(Preference.LAST_ACTIVE_REPORT_DAY)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            if (lastDay == day) return@withLock
+            // saved first, so a failure below can't make it report again and again
+            dataAccess().upsert(Preference(Preference.LAST_ACTIVE_REPORT_DAY, day.toString()))
+
+            val attributes = attributes(settings.current())
+            UsageMetrics.appActive("day", attributes)
+            if (lastDay == null || lastDay.year != day.year || lastDay.month != day.month) {
+                UsageMetrics.appActive("month", attributes)
+                reportLibrary()
+            }
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            ErrorReports.unexpected(TAG, "Couldn't report usage: ${ex.message}", ex, "metrics.usage_report")
+        }
+    }
+
+    private suspend fun reportLibrary() {
+        val playlists = dataAccess().getPlaylistSizes()
+        val userPlaylists = playlists.filter { !it.isFavorites }
+        UsageMetrics.libraryStat("playlists", userPlaylists.size)
+        UsageMetrics.libraryStat("playlists_with_description", userPlaylists.count { it.hasDescription })
+        UsageMetrics.libraryStat("playlist_tabs", userPlaylists.sumOf { it.tabCount })
+        UsageMetrics.libraryStat("favorites", playlists.firstOrNull { it.isFavorites }?.tabCount ?: 0)
+        UsageMetrics.libraryStat("downloaded_tabs", dataAccess().countDownloadedTabs())
+        // one sample per playlist, for the average size; a few people have hundreds
+        for (playlist in playlists.sortedByDescending { it.isFavorites }.take(MAX_REPORTED_PLAYLISTS)) {
+            // Favorites comes with a description of its own
+            UsageMetrics.libraryPlaylist(if (playlist.isFavorites) "favorites" else "playlist", playlist.tabCount, playlist.hasDescription && !playlist.isFavorites)
+        }
+        AppLog.d(TAG, "Reported monthly usage for ${playlists.size} playlists")
+    }
+
+    /**
+     * The account state and the settings, as metric attributes. Each has few values, so the share
+     * of users on each can be counted.
+     */
+    internal fun attributes(settings: Settings): Map<String, Any> {
+        val (signedIn, pro) = accountState()
+        return mapOf(
+            "signed_in" to signedIn,
+            "pro" to pro,
+            "setting.theme" to settings.appTheme.name,
+            "setting.font_style" to settings.fontStyle.name,
+            "setting.instrument" to settings.instrument.name,
+            "setting.chord_notation" to settings.chordNotation.name,
+            "setting.use_flats" to settings.useFlats,
+            "setting.pin_chords" to settings.pinChords,
+            "setting.page_turner_mode" to settings.pageTurnerMode.name,
+            "setting.autoscroll_mode" to settings.autoscrollMode.name,
+            "setting.autoscroll_speed" to settings.autoscrollSpeed.roundToStep(0.05f),
+            "setting.autoscroll_button_opacity" to settings.autoscrollButtonOpacity.roundToStep(0.1f),
+            "setting.autoscroll_hide_system_bars" to settings.autoscrollHideSystemBars,
+            "setting.chord_simplify_level" to settings.chordSimplifyLevel,
+            "setting.chord_simplify_custom" to settings.chordSimplifyCustom,
+            "setting.chord_tuning_changed" to settings.chordTunings.any { (instrument, notes) -> notes != ChordTuning.standard(instrument)?.notes },
+            "setting.search_tab_types" to settings.searchTabTypes.map { it.name }.sorted().joinToString(","),
+            "setting.suggest_now_playing" to settings.suggestNowPlaying,
+            "setting.favorites_sort" to settings.favoritesSort.name,
+            "setting.popular_sort" to settings.popularSort.name,
+            "setting.playlist_sort" to settings.playlistSort.name,
+            "setting.tuner_mode" to settings.tunerMode.name,
+            "setting.tuner_a4_hz" to settings.tunerA4Hz.roundToInt(),
+            "setting.tuner_haptics" to settings.tunerHaptics,
+            "setting.custom_tunings" to settings.customTunings.size.coerceAtMost(MAX_REPORTED_COUNT),
+        )
+    }
+
+    private fun Float.roundToStep(step: Float): Double = ((this / step).roundToInt() * step * 100).roundToInt() / 100.0
+
+    private companion object {
+        const val MAX_REPORTED_PLAYLISTS = 100
+        const val MAX_REPORTED_COUNT = 10
+    }
+}

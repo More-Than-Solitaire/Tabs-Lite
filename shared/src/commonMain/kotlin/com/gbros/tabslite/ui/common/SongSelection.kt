@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.common
 
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import kotlinx.coroutines.CoroutineScope
@@ -84,6 +85,7 @@ class SongSelection(
     fun createTarget(title: String, description: String) {
         scope.launch {
             val playlist = playlists.createPlaylist(title, description)
+            UsageMetrics.playlistCreated("selection", hasDescription = description.isNotBlank())
             chooseTarget(playlist)
         }
     }
@@ -94,6 +96,7 @@ class SongSelection(
     fun addTo(target: Playlist, list: List<PlaylistTab>) {
         val songs = list.filter { it.entry.entryId in picked.value.entryIds }
         playlists.edit { addAllToPlaylist(target.playlistId, songs) }
+        UsageMetrics.playlistTabsAdded("selection", songs.size)
         clear()
     }
 }

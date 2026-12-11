@@ -385,6 +385,11 @@ class TabViewModel(
      * until they join it
      */
     private val openedWithInvite: Boolean = false,
+    /**
+     * Where the tab was opened from, for usage metrics. Null for a playlist entry means the playlist
+     * it's in; otherwise null means a link.
+     */
+    private val openedFrom: UsageMetrics.TabSource? = null,
 ) : ViewModel() {
 
     //#region state
@@ -693,7 +698,9 @@ class TabViewModel(
                     ErrorReports.problem(TAG, "Couldn't get the tab for tab $tabId / playlist entry $entryId", "tab.load.no_id")
                     if (entryId != null) LoadingState.Error(Message.TabLoadFromPlaylistUnexpectedError) else LoadingState.Error(Message.TabLoadUnexpectedError, "tabId and entryId both null")
                 } else {
+                    if (openContext == null) openContext = openContext(id)
                     val tab = tabs.load(id, forceDownload = forceReload, viewerUid = account.signedInUid.value)
+                    openedTabType = tab.type
                     refreshVersions(tab, force = forceReload)
                     outcome = UsageMetrics.Outcome.SUCCESS
                     LoadingState.Success
@@ -733,7 +740,12 @@ class TabViewModel(
                 ErrorReports.unexpected(TAG, "Unexpected error loading tab $tabId / playlist entry $entryId: ${ex.message}", ex, "tab.load", ErrorReports.tags("tab_id" to (resolvedTabId ?: tabId)))
                 LoadingState.Error(Message.TabLoadUnexpectedError, ex.message.toString())
             }
-            UsageMetrics.tabLoaded(outcome, started.elapsedNow().toDouble(DurationUnit.MILLISECONDS))
+            val opened = openContext
+            UsageMetrics.tabLoaded(outcome, started.elapsedNow().toDouble(DurationUnit.MILLISECONDS), opened)
+            if (opened != null && !openReported) {
+                openReported = true
+                UsageMetrics.tabOpened(opened, outcome, openedTabType)
+            }
             screen.update { it.copy(loadingState = loadingState) }
         }
     }
@@ -780,6 +792,48 @@ class TabViewModel(
     @Volatile private var zoomRestored = false
     @Volatile private var autoscrollRestored = false
     @Volatile private var autoscrollUsed = false
+    @Volatile private var rated = false
+    @Volatile private var userTransposed = false
+
+    /**
+     * Where the tab was opened from and what was known about it then, once the first load has started
+     */
+    @Volatile private var openContext: UsageMetrics.TabOpenContext? = null
+    @Volatile private var openReported = false
+    @Volatile private var openedTabType: String? = null
+
+    /**
+     * When this screen opened, for how long the tab was viewed
+     */
+    private val screenOpened = TimeSource.Monotonic.markNow()
+
+    private fun secondsOpen(): Double = screenOpened.elapsedNow().toDouble(DurationUnit.SECONDS)
+
+    /**
+     * Where the tab with [tabId] was opened from, whether it was saved on the device, and which of
+     * the user's lists it's in
+     */
+    private suspend fun openContext(tabId: String): UsageMetrics.TabOpenContext? = try {
+        val source = openedFrom ?: entryId?.let { id ->
+            when (playlists.entryPlaylistId(id)) {
+                Playlist.FAVORITES_PLAYLIST_ID -> UsageMetrics.TabSource.FAVORITES
+                Playlist.TOP_TABS_PLAYLIST_ID -> UsageMetrics.TabSource.POPULAR
+                else -> UsageMetrics.TabSource.PLAYLIST
+            }
+        } ?: UsageMetrics.TabSource.LINK
+        val membership = playlists.membership(tabId)
+        UsageMetrics.TabOpenContext(
+            source = source,
+            cached = tabs.isDownloaded(tabId),
+            inFavorites = membership.inFavorites,
+            inPlaylist = membership.inPlaylist,
+        )
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        AppLog.w(TAG, "Couldn't work out where tab $tabId was opened from", ex)
+        null
+    }
 
     private fun currentDisplayState(): UsageMetrics.TabDisplayState {
         val screen = screen.value
@@ -869,6 +923,7 @@ class TabViewModel(
             return
         }
         val newTranspose = (currentTranspose() + halfSteps) % 12
+        if (halfSteps != 0) userTransposed = true
         // kept in case this tab is neither in a playlist nor a favorite. Only used when there's no saved transposition.
         screen.update { it.copy(unsavedTranspose = newTranspose) }
         val entryId = source.value?.entry?.entryId
@@ -1027,9 +1082,11 @@ class TabViewModel(
         val tab = source.value?.tab ?: return
         if (isFavorite.value) {
             playlists.edit { removeFromFavorites(tab.tabId) }
+            UsageMetrics.favoriteToggled(added = false)
         } else {
             val transpose = currentTranspose()
             playlists.edit { addToFavorites(tab.tabId, transpose) }
+            UsageMetrics.favoriteToggled(added = true)
         }
     }
 
@@ -1052,16 +1109,22 @@ class TabViewModel(
         myRatingLoad?.cancel()
         val previous = screen.value.myRating
         screen.update { it.copy(myRating = stars) }
+        val secondsViewed = secondsOpen()
         viewModelScope.launch(ioDispatcher) {
+            var outcome = UsageMetrics.Outcome.ERROR
             try {
                 val result = tabs.rateTab(tab, stars)
                 screen.update { it.copy(myRating = result.stars) }
+                rated = true
+                outcome = UsageMetrics.Outcome.SUCCESS
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 AppLog.w(TAG, "Couldn't rate tab ${tab.tabId}", ex)
+                if (ErrorReports.isExpected(ex)) outcome = UsageMetrics.Outcome.OFFLINE
                 screen.update { it.copy(myRating = previous, userMessage = UserMessage(Message.RatingFailed, isError = true)) }
             }
+            UsageMetrics.tabRated(stars, previous, tab.votes, secondsViewed, openContext?.source, outcome)
         }
     }
 
@@ -1112,6 +1175,7 @@ class TabViewModel(
         viewModelScope.launch(ioDispatcher) {
             if (playlists.canAdd(playlist.playlistId, tab)) {
                 playlists.edit { addToPlaylist(playlist.playlistId, tab.tabId, transpose) }
+                UsageMetrics.playlistTabsAdded("tab", 1)
             } else {
                 screen.update { it.copy(userMessage = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)) }
             }
@@ -1161,6 +1225,7 @@ class TabViewModel(
     fun onCreatePlaylist(title: String, description: String) {
         viewModelScope.launch(ioDispatcher) {
             val playlist = playlists.createPlaylist(title, description)
+            UsageMetrics.playlistCreated("tab", hasDescription = description.isNotBlank())
             screen.update { it.copy(selectedPlaylist = playlist) }
         }
     }
@@ -1366,7 +1431,14 @@ class TabViewModel(
                 autoscrollUsed = autoscrollUsed,
                 autoscrollChanged = userAdjustedAutoscroll,
                 autoscrollRestored = autoscrollRestored,
-            )
+            ),
+            opened = openContext.takeIf { screen.value.loadingState is LoadingState.Success },
+            activity = UsageMetrics.TabActivity(
+                canRate = state.value.canRate,
+                rated = rated,
+                transposed = userTransposed,
+            ),
+            seconds = secondsOpen(),
         )
     }
 }

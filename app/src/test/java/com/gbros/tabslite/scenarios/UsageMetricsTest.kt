@@ -1,0 +1,140 @@
+package com.gbros.tabslite.scenarios
+
+import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.utilities.UsageMetrics.TabSource
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The anonymous usage metrics the app records (what Sentry receives on Android)
+ */
+@RunWith(RobolectricTestRunner::class)
+class UsageMetricsTest {
+    @get:Rule
+    val app = TestApp()
+
+    @Test
+    fun openingATabRecordsWhereItWasOpenedFromAndWhetherItWasSaved() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+
+        newTabScreen(wonderwall.tabId, from = TabSource.SEARCH).state.shown()
+
+        val first = metrics.named("tab.opened").single()
+        assertEquals("search", first.attributes["source"])
+        assertEquals("success", first.attributes["outcome"])
+        assertEquals(false, first.attributes["cached"])
+        assertEquals(false, first.attributes["in_library"])
+
+        // found again in search once it's saved in Favorites
+        newTabScreen(wonderwall.tabId).tapFavorite()
+        settle()
+        newTabScreen(wonderwall.tabId, from = TabSource.SEARCH).state.shown()
+
+        val again = metrics.named("tab.opened").last()
+        assertEquals("search", again.attributes["source"])
+        assertEquals(true, again.attributes["cached"])
+        assertEquals(true, again.attributes["in_favorites"])
+        assertEquals(false, again.attributes["in_playlist"])
+        assertEquals(true, again.attributes["in_library"])
+    }
+
+    @Test
+    fun aTabOpenedFromFavoritesIsRecordedAsFromFavorites() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        newTabScreen(wonderwall.tabId).tapFavorite()
+        settle()
+        val entryId = newHome().state.shown().favorites.songs.single().entry.entryId
+        metrics.clear()
+
+        newPlaylistEntryScreen(entryId).state.shown()
+
+        assertEquals("favorites", metrics.named("tab.opened").single().attributes["source"])
+    }
+
+    @Test
+    fun ratingsAreRecordedWithWhetherTheyChangedAnEarlierRating() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 3, rating = 4.0)
+        signIn("free-user")
+        val tabScreen = newTabScreen(wonderwall.tabId, from = TabSource.POPULAR)
+        tabScreen.state.shown()
+
+        tabScreen.rate(4)
+        settle()
+        tabScreen.rate(5)
+        settle()
+
+        val ratings = metrics.named("tab.rating.stars")
+        assertEquals(listOf(4.0, 5.0), ratings.map { it.value })
+        assertEquals(listOf("new", "changed"), ratings.map { it.attributes["change"] })
+        assertEquals("1-9", ratings.first().attributes["tab_votes"])
+        assertEquals("popular", ratings.first().attributes["source"])
+        assertTrue(ratings.all { it.attributes["outcome"] == "success" })
+
+        close(tabScreen)
+        val session = metrics.named("tab.session.seconds").single()
+        assertEquals(true, session.attributes["can_rate"])
+        assertEquals(true, session.attributes["rated"])
+        assertEquals("popular", session.attributes["source"])
+    }
+
+    @Test
+    fun usageIsReportedOnceADayWithTheLibraryOnceAMonth() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val yesterday = backend.addTab(songName = "Yesterday", artistName = "The Beatles")
+        newHome().createPlaylist("Gig", description = "Friday at the pub")
+        newHome().createPlaylist("Practice")
+        settle()
+        val gig = newHome().state.shown().playlists.single { it.title == "Gig" }
+        newTabScreen(wonderwall.tabId).addToPlaylist(gig)
+        newTabScreen(yesterday.tabId).addToPlaylist(gig)
+        newTabScreen(wonderwall.tabId).tapFavorite()
+        settle()
+        metrics.clear()
+
+        reportUsage()
+
+        assertEquals(listOf("day", "month"), metrics.named("app.active").map { it.attributes["period"] })
+        assertEquals(false, metrics.named("app.active").first().attributes["signed_in"])
+        assertEquals("Chords", metrics.named("app.active").first().attributes["setting.search_tab_types"])
+        assertEquals(2.0, metrics.named("library.playlists").single().value, 0.0)
+        assertEquals(1.0, metrics.named("library.playlists_with_description").single().value, 0.0)
+        assertEquals(2.0, metrics.named("library.playlist_tabs").single().value, 0.0)
+        assertEquals(1.0, metrics.named("library.favorites").single().value, 0.0)
+        val playlists = metrics.named("library.playlist.tabs").map { Triple(it.attributes["kind"], it.attributes["has_description"], it.value) }
+        assertEquals(
+            setOf(Triple("favorites", false, 1.0), Triple("playlist", true, 2.0), Triple("playlist", false, 0.0)),
+            playlists.toSet(),
+        )
+
+        // not again the same day
+        metrics.clear()
+        reportUsage()
+        assertEquals(emptyList<Any?>(), metrics.named("app.active"))
+
+        // the next day, but not the library
+        passHours(24)
+        reportUsage()
+        assertEquals(listOf("day"), metrics.named("app.active").map { it.attributes["period"] })
+        assertEquals(emptyList<Any?>(), metrics.named("library.playlists"))
+
+        // and a new month
+        metrics.clear()
+        passHours(24 * 31)
+        reportUsage()
+        assertEquals(listOf("day", "month"), metrics.named("app.active").map { it.attributes["period"] })
+        assertEquals(1, metrics.named("library.playlists").size)
+    }
+
+    @Test
+    fun aSearchIsRecordedOncePerResultsScreen() = app.scenario {
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+
+        newSearch("wonderwall").state.shown()
+
+        assertEquals("title", metrics.named("search.performed").single().attributes["kind"])
+    }
+}
