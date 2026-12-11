@@ -104,7 +104,8 @@ private struct MonospacedLine: View {
     }
 }
 
-/// A line of lyrics with chords above their letters, wrapping between words
+/// A line of lyrics with chords above their letters, wrapping between words. Words are never split: a word's chords
+/// move right where they'd run into each other, and the word takes up as much room as its chords.
 private struct LyricLine: View {
     let line: TabLine
     let font: Font
@@ -115,39 +116,81 @@ private struct LyricLine: View {
         if TabLineLayout.isSectionHeader(line.text) {
             Text(line.text).font(font.weight(.semibold)).foregroundStyle(.secondary)
         } else {
-            let segments = TabLineLayout.segments(line)
-            let hasChords = segments.contains { $0.chord != nil }
+            let words = TabLineLayout.words(line)
+            let hasChords = words.contains { !$0.chords.isEmpty }
             FlowLayout(spacing: 0, lineSpacing: 2) {
-                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                ForEach(Array(words.enumerated()), id: \.offset) { _, word in
                     VStack(alignment: .leading, spacing: 0) {
-                        if hasChords {
-                            if let chord = segment.chord {
-                                Link(destination: TabLineLayout.chordURL(chord)) {
-                                    Text(notation.display(chord) + "\u{00A0}").font(chordFont)
-                                }
-                                .accessibilityLabel(notation.display(chord))
-                            } else {
-                                Text("\u{00A0}").font(chordFont)
-                            }
+                        if !word.chords.isEmpty {
+                            WordChords(word: word, font: font, chordFont: chordFont, notation: notation)
+                        } else if hasChords {
+                            Text("\u{00A0}").font(chordFont)
                         }
-                        let text = Text(segment.text.replacingOccurrences(of: " ", with: "\u{00A0}")).font(font)
-                        if segment.splitsWord && segment.chord != nil {
-                            // a dash fills whatever room the chord name leaves after the text, so the word reads as one
-                            HStack(spacing: 0) {
-                                text
-                                Text("-").font(font)
-                                    .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity)
-                                    .clipped()
-                                    .accessibilityHidden(true)
-                            }
-                        } else {
-                            text
-                        }
+                        // wraps only if the word is wider than the whole line
+                        Text(word.text.replacingOccurrences(of: " ", with: "\u{00A0}")).font(font)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .fixedSize()
                 }
             }
         }
+    }
+}
+
+/// A word's chords in order, each over its letter unless the chord before it is in the way, when it moves right.
+/// Each chord follows a slot as wide as the wider of the word's text up to its letter (drawn invisibly) and the
+/// chords before it with a space, so this works in any font. A space after the last chord keeps the next word's
+/// chords clear of it. Chords too wide for the line wrap instead.
+private struct WordChords: View {
+    let word: LyricWord
+    let font: Font
+    let chordFont: Font
+    let notation: ChordNotation
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                slot(word.chords.count - 1)
+                chord(word.chords[word.chords.count - 1])
+                gap
+            }
+            .fixedSize()
+            FlowLayout(spacing: 0, lineSpacing: 0) {
+                ForEach(Array(word.chords.enumerated()), id: \.offset) { _, wordChord in
+                    HStack(spacing: 0) {
+                        chord(wordChord)
+                        gap
+                    }
+                }
+            }
+        }
+    }
+
+    /// The room before chord `index`: the text up to its letter, or the chords before it, whichever is wider
+    private func slot(_ index: Int) -> AnyView {
+        let prefix = String(Array(word.text).prefix(word.chords[index].offset))
+        return AnyView(
+            ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
+                Text(prefix.replacingOccurrences(of: " ", with: "\u{00A0}")).font(font).hidden()
+                if index > 0 {
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        slot(index - 1)
+                        chord(word.chords[index - 1])
+                        gap
+                    }
+                }
+            }
+        )
+    }
+
+    private func chord(_ wordChord: WordChord) -> some View {
+        Link(destination: TabLineLayout.chordURL(wordChord.name)) {
+            Text(notation.display(wordChord.name)).font(chordFont)
+        }
+        .accessibilityLabel(notation.display(wordChord.name))
+    }
+
+    private var gap: some View {
+        Text("\u{00A0}").font(chordFont).accessibilityHidden(true)
     }
 }
 

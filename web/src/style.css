@@ -1145,52 +1145,56 @@ button[aria-pressed='true'] {
   line-height: 2.8;
 }
 
-/* A word that has chords in it: wraps as one piece */
+/*
+ * A word (or run of spaces) with chords in it: one box that wraps as a piece, at least as wide as its
+ * chords plus a space, with the chords drawn above it in the room the line height leaves.
+ */
 .word {
-  white-space: pre;
-}
-
-/* Text with a chord floating above its first character */
-.anchor {
-  position: relative;
-}
-
-/* Text followed closely by the next chord: at least as wide as this chord's name plus a space */
-.anchor.reserve {
-  display: inline-grid;
-  /* As tall as the text, like an inline anchor, so its chord sits at the same height */
+  /* An inline-block's baseline is its last line's, so the text (below the chords) lines up with the line */
+  display: inline-block;
+  /* As tall as the text, so the chords sit just above it */
   line-height: normal;
+  /* Never wider than the line: a word too long for it wraps inside, and so do its chords */
+  max-width: 100%;
 }
 
-.anchor.reserve > span,
-.anchor.reserve::after {
-  grid-area: 1 / 1;
+.word > * {
+  display: block;
 }
 
-.anchor.reserve::after {
-  content: attr(data-chord) '\a0';
-  font-weight: 700;
-  visibility: hidden;
+.word-text {
+  white-space: pre-wrap;
 }
 
-/* A word split by the reserved room: the dash takes up only the room the text leaves, if any */
-.split-word {
-  display: flex;
-}
-
-.split-dash {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-align: center;
-}
-
-.anchor .chord {
-  position: absolute;
-  left: 0;
-  bottom: 1.15em;
+/*
+ * One row of chords overhangs the line above, in the room the line height leaves for it. If the chords
+ * have to wrap onto more rows, those take room, so they push the text down rather than covering the
+ * line above.
+ */
+.word-chords {
+  margin-top: -1.4em;
   line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+/* Room before a chord: the text up to its letter, or the chords before it, whichever is wider */
+.chord-slot {
+  display: inline-grid;
+  max-width: 100%;
+}
+
+.chord-slot > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.chord-slot-text {
+  visibility: hidden;
   white-space: pre;
+}
+
+.chord-gap {
+  font-weight: 700;
 }
 
 .chord {

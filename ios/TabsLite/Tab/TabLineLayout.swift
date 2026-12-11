@@ -21,16 +21,21 @@ struct TabLine: Hashable {
     var links: [LinkPlacement] = []
 }
 
-/// A piece of a lyric line, with the chord drawn above its start (if any)
-struct LyricSegment: Hashable {
-    var chord: String?
+/// A chord in a `LyricWord`, by its character offset from the word's start
+struct WordChord: Hashable {
+    var offset: Int
+    var name: String
+}
+
+/// A word of a lyric line, or a run of spaces, with the chords drawn above it. A word with chords is drawn as
+/// one piece at least as wide as its chords, so the room for chords goes between words and never splits one.
+struct LyricWord: Hashable {
     var text: String
-    /// The text ends inside a word that the next segment continues, so a gap left by a wide chord gets a dash
-    var splitsWord = false
+    var chords: [WordChord] = []
 }
 
 /// Lays out tab content blocks for drawing: turns UTF-16 span offsets into lines and columns, keeps chord names
-/// from overlapping, and splits lyric lines into pieces that can wrap without separating chords from their words
+/// from overlapping, and splits lyric lines into words that can wrap without separating chords from them
 enum TabLineLayout {
     /// Split a block into lines, placing each span at a character column of its line
     static func lines(_ block: TabContentBlock) -> [TabLine] {
@@ -91,30 +96,35 @@ enum TabLineLayout {
         return text
     }
 
-    /// Split a lyric line into pieces that start at a word or a chord, so it can wrap between words while
-    /// each chord stays above its letter. Spaces stay at the end of the piece before them.
-    static func segments(_ line: TabLine) -> [LyricSegment] {
+    /// Split a lyric line into words and runs of spaces, with each chord in the word of the character it's on, so
+    /// the line can wrap between words. A run of spaces is also split where a chord sits on it, so chords over
+    /// spaces (as on a line of only chords) each get their own room.
+    static func words(_ line: TabLine) -> [LyricWord] {
         let characters = Array(line.text)
-        var chordsAt: [Int: String] = [:]
-        for chord in line.chords {
-            let column = min(chord.column, characters.count)
-            chordsAt[column] = chordsAt[column].map { $0 + " " + chord.name } ?? chord.name
+        let chords = line.chords.sorted { $0.column < $1.column }
+        let chordColumns = Set(chords.map(\.column))
+        func isSpace(_ i: Int) -> Bool { characters[i] == " " }
+
+        var starts = [0]
+        for i in characters.indices where i > 0 {
+            if isSpace(i) != isSpace(i - 1) || (isSpace(i) && chordColumns.contains(i)) { starts.append(i) }
         }
-        var breaks = Set(chordsAt.keys)
-        for i in characters.indices where i > 0 && characters[i - 1] == " " && characters[i] != " " {
-            breaks.insert(i)
-        }
-        breaks.insert(0)
-        let starts = breaks.filter { $0 <= characters.count }.sorted()
-        var segments: [LyricSegment] = []
+
+        var words: [LyricWord] = []
+        var next = 0 // index of the next chord to place
         for (n, start) in starts.enumerated() {
-            let end = n + 1 < starts.count ? starts[n + 1] : characters.count
-            let text = start < end ? String(characters[start..<end]) : ""
-            if text.isEmpty && chordsAt[start] == nil { continue }
-            let splitsWord = start < end && end < characters.count && characters[end - 1] != " " && characters[end] != " "
-            segments.append(LyricSegment(chord: chordsAt[start], text: text, splitsWord: splitsWord))
+            // the last word also takes any chord past the end of the text
+            let end = n + 1 < starts.count ? starts[n + 1] : Int.max
+            let text = start < characters.count ? String(characters[start..<min(end, characters.count)]) : ""
+            var wordChords: [WordChord] = []
+            while next < chords.count && chords[next].column < end {
+                wordChords.append(WordChord(offset: min(chords[next].column, characters.count) - start, name: chords[next].name))
+                next += 1
+            }
+            if text.isEmpty && wordChords.isEmpty { continue }
+            words.append(LyricWord(text: text, chords: wordChords))
         }
-        return segments
+        return words
     }
 
     /// Whether a line is a section header such as `[Chorus]`
