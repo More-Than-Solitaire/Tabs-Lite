@@ -28,6 +28,7 @@ import com.gbros.tabslite.utilities.MicrophoneRequest
 import com.gbros.tabslite.utilities.hasMicrophonePermission
 import com.gbros.tabslite.utilities.microphoneRequest
 import com.gbros.tabslite.utilities.onMicrophonePermissionGranted
+import com.gbros.tabslite.utilities.onMicrophonePermissionRefused
 import com.gbros.tabslite.utilities.openAppSettings
 import com.gbros.tabslite.utilities.recordMicrophonePermissionAsked
 
@@ -64,7 +65,7 @@ fun ChordFollowMicrophone(
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { result ->
         askingAndroid = false
         granted = result
-        if (result) context.onMicrophonePermissionGranted()
+        if (result) context.onMicrophonePermissionGranted() else context.onMicrophonePermissionRefused()
         onMicrophonePermissionResult(result)
     }
     val askAndroid = {
