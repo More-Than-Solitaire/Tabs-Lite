@@ -1,7 +1,10 @@
 package com.gbros.tabslite.ui.common
 
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
+import kotlinx.coroutines.CancellationException
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import kotlinx.coroutines.CoroutineScope
@@ -84,19 +87,33 @@ class SongSelection(
      */
     fun createTarget(title: String, description: String) {
         scope.launch {
-            val playlist = playlists.createPlaylist(title, description)
+            val playlist = try {
+                playlists.createPlaylist(title, description)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't create a playlist for the picked songs", ex, "playlist.create")
+                return@launch
+            }
             UsageMetrics.playlistCreated("selection", hasDescription = description.isNotBlank())
             chooseTarget(playlist)
         }
     }
 
     /**
-     * Add the picked songs in [list] to [target], in the order [list] shows them, and stop picking
+     * Add the picked songs in [list] to [target], in the order [list] shows them, and stop picking.
+     * Once they're saved, [onAdded] is called if any were added (none are if [target] was deleted
+     * meanwhile).
      */
-    fun addTo(target: Playlist, list: List<PlaylistTab>) {
+    fun addTo(target: Playlist, list: List<PlaylistTab>, onAdded: () -> Unit) {
         val songs = list.filter { it.entry.entryId in picked.value.entryIds }
-        playlists.edit { addAllToPlaylist(target.playlistId, songs) }
-        UsageMetrics.playlistTabsAdded("selection", songs.size)
+        playlists.edit {
+            val added = addAllToPlaylist(target.playlistId, songs)
+            if (added > 0) {
+                UsageMetrics.playlistTabsAdded("selection", added)
+                onAdded()
+            }
+        }
         clear()
     }
 }

@@ -164,8 +164,18 @@ interface DataAccess {
     @Query("SELECT * FROM playlist WHERE id = :playlistId")
     fun observePlaylist(playlistId: Int): Flow<Playlist?>
 
+    /**
+     * The playlist with [playlistId]. Throws if there's none, so use [findPlaylist] for one that
+     * may have been deleted (sync deletes playlists deleted on another device at any time).
+     */
     @Query("SELECT * FROM playlist WHERE id = :playlistId")
     suspend fun getPlaylist(playlistId: Int): Playlist
+
+    /**
+     * The playlist with [playlistId], or null if there's none (e.g. after it's deleted)
+     */
+    @Query("SELECT * FROM playlist WHERE id = :playlistId")
+    suspend fun findPlaylist(playlistId: Int): Playlist?
 
     /**
      * The sync IDs of the playlists the tab with [tabId] is in
@@ -305,11 +315,14 @@ interface DataAccess {
 
     /**
      * Add the tab with [tabId] to the end of a playlist. A tab is only in Favorites once, so adding
-     * it there again does nothing.
+     * it there again does nothing, and nothing is added to a playlist that doesn't exist (any more).
+     *
+     * @return whether the tab was added
      */
     @Transaction
-    suspend fun appendToPlaylist(playlistId: Int, tabId: String, transpose: Int) {
-        if (playlistId == FAVORITES_PLAYLIST_ID && tabExistsInFavorites(tabId)) return
+    suspend fun appendToPlaylist(playlistId: Int, tabId: String, transpose: Int): Boolean {
+        if (findPlaylist(playlistId) == null) return false
+        if (playlistId == FAVORITES_PLAYLIST_ID && tabExistsInFavorites(tabId)) return false
         val lastEntry = getLastEntryInPlaylist(playlistId = playlistId)
         val newEntry = PlaylistEntry(entryId = 0, playlistId = playlistId, tabId = tabId, nextEntryId = null, prevEntryId = lastEntry?.entryId, dateAdded = Clock.System.now().toEpochMilliseconds(), transpose = transpose )
         val newEntryId = insert(newEntry).toInt()
@@ -318,6 +331,7 @@ interface DataAccess {
             val updatedLastEntry = PlaylistEntry(entryId = lastEntry.entryId, playlistId = lastEntry.playlistId, tabId = lastEntry.tabId, nextEntryId = newEntryId, prevEntryId = lastEntry.prevEntryId, dateAdded = lastEntry.dateAdded, transpose = lastEntry.transpose)
             update(updatedLastEntry)
         }
+        return true
     }
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
