@@ -12,6 +12,7 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.PlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistEntryWithTab
 import com.gbros.tabslite.data.playlist.PlaylistSize
 import com.gbros.tabslite.data.playlist.TabMembership
 import com.gbros.tabslite.data.playlist.PlaylistTab
@@ -70,8 +71,21 @@ interface DataAccess {
     @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.playlist_id = :playlistId AND (tabs.id is NULL OR tabs.content is NULL OR tabs.content is '')")
     suspend fun getEmptyPlaylistTabIds(playlistId: Int): List<String>
 
+    /**
+     * A playlist's entries whose tabs are stored, with their tabs, in no particular order. Entries
+     * whose tabs aren't stored yet are left out, so their links can point to entries that aren't
+     * here: to put them in order, use [observePlaylistEntries].
+     */
     @Query("SELECT tabs.*, playlist_entry.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id INNER JOIN playlist ON playlist_entry.playlist_id = playlist.id WHERE playlist_entry.playlist_id = :playlistId")
     fun getPlaylistTabs(playlistId: Int): Flow<List<PlaylistTab>>
+
+    /**
+     * Every entry of a playlist, with its tab if it's stored (null until it is), in no particular
+     * order
+     */
+    @Transaction
+    @Query("SELECT playlist_entry.* FROM playlist_entry INNER JOIN playlist ON playlist_entry.playlist_id = playlist.id WHERE playlist_entry.playlist_id = :playlistId")
+    fun observePlaylistEntries(playlistId: Int): Flow<List<PlaylistEntryWithTab>>
 
     @Query("SELECT EXISTS(SELECT 1 FROM tabs WHERE id = :tabId AND content != '' LIMIT 1)")
     suspend fun existsWithContent(tabId: String): Boolean
@@ -172,7 +186,16 @@ interface DataAccess {
     suspend fun insert(playlist: Playlist): Long
 
     @Query("DELETE FROM playlist WHERE id = :playlistId")
-    suspend fun deletePlaylist(playlistId: Int)
+    suspend fun deletePlaylistRow(playlistId: Int)
+
+    /**
+     * Delete a playlist and its entries
+     */
+    @Transaction
+    suspend fun deletePlaylist(playlistId: Int) {
+        clearPlaylist(playlistId)
+        deletePlaylistRow(playlistId)
+    }
 
     //#endregion
 
@@ -280,8 +303,13 @@ interface DataAccess {
     @Query("INSERT INTO playlist_entry (playlist_id, tab_id, next_entry_id, prev_entry_id, date_added, transpose) VALUES (:playlistId, :tabId, :nextEntryId, :prevEntryId, :dateAdded, :transpose)")
     suspend fun insert(playlistId: Int, tabId: String, nextEntryId: Int?, prevEntryId: Int?, dateAdded: Long, transpose: Int)
 
+    /**
+     * Add the tab with [tabId] to the end of a playlist. A tab is only in Favorites once, so adding
+     * it there again does nothing.
+     */
     @Transaction
     suspend fun appendToPlaylist(playlistId: Int, tabId: String, transpose: Int) {
+        if (playlistId == FAVORITES_PLAYLIST_ID && tabExistsInFavorites(tabId)) return
         val lastEntry = getLastEntryInPlaylist(playlistId = playlistId)
         val newEntry = PlaylistEntry(entryId = 0, playlistId = playlistId, tabId = tabId, nextEntryId = null, prevEntryId = lastEntry?.entryId, dateAdded = Clock.System.now().toEpochMilliseconds(), transpose = transpose )
         val newEntryId = insert(newEntry).toInt()
@@ -462,11 +490,32 @@ interface DataAccess {
     }
 
     /**
+     * The hash of a local playlist's synced content ([PlaylistSync.Content.hash]), or null if there's
+     * no playlist with [syncId]. Favorites always has one, even before its playlist row exists.
+     */
+    suspend fun localSyncHash(syncId: String): String? {
+        val playlist = getPlaylistBySyncId(syncId)
+        val playlistId = when {
+            syncId == PlaylistSync.FAVORITES_SYNC_ID -> FAVORITES_PLAYLIST_ID
+            playlist == null -> return null
+            else -> playlist.playlistId
+        }
+        val entries = getOrderedEntriesInPlaylist(playlistId).map { entry -> PlaylistSync.Entry(entry.tabId, entry.transpose, entry.dateAdded) }
+        return PlaylistSync.contentOf(syncId, playlist?.title.orEmpty(), playlist?.description.orEmpty(), entries).hash
+    }
+
+    /**
      * Make a local playlist match synced content, creating it if it doesn't exist. Entries that are
      * still in the playlist keep their IDs. Favorites' title and description are never changed.
+     *
+     * @param expectedLocalHash The local playlist's [localSyncHash] when the change was planned
+     * (null if it didn't exist then). If the playlist has changed since, nothing is changed, so an
+     * edit made while syncing isn't overwritten; the next sync plans again from it.
+     * @return Whether the playlist was changed
      */
     @Transaction
-    suspend fun applySyncedPlaylist(syncId: String, dateCreated: Long, content: PlaylistSync.Content) {
+    suspend fun applySyncedPlaylist(syncId: String, dateCreated: Long, content: PlaylistSync.Content, expectedLocalHash: String?): Boolean {
+        if (localSyncHash(syncId) != expectedLocalHash) return false
         val existing = getPlaylistBySyncId(syncId)
         val playlistId = when {
             syncId == PlaylistSync.FAVORITES_SYNC_ID -> FAVORITES_PLAYLIST_ID
@@ -501,17 +550,23 @@ interface DataAccess {
             }
         }
         relink(orderedEntryIds)
+        return true
     }
 
     /**
      * Delete a playlist and its entries because it was deleted on another device. Favorites is never deleted.
+     *
+     * @param expectedLocalHash The local playlist's [localSyncHash] when the deletion was planned. If
+     * it has changed since, it's kept, so an edit made while syncing isn't lost.
+     * @return Whether the playlist was deleted
      */
     @Transaction
-    suspend fun deleteSyncedPlaylist(syncId: String) {
-        val playlist = getPlaylistBySyncId(syncId) ?: return
-        if (playlist.playlistId == FAVORITES_PLAYLIST_ID || playlist.playlistId == TOP_TABS_PLAYLIST_ID) return
-        clearPlaylist(playlist.playlistId)
+    suspend fun deleteSyncedPlaylist(syncId: String, expectedLocalHash: String?): Boolean {
+        val playlist = getPlaylistBySyncId(syncId) ?: return false
+        if (playlist.playlistId == FAVORITES_PLAYLIST_ID || playlist.playlistId == TOP_TABS_PLAYLIST_ID) return false
+        if (localSyncHash(syncId) != expectedLocalHash) return false
         deletePlaylist(playlist.playlistId)
+        return true
     }
 
     @Query("SELECT * FROM sync_state")

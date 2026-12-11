@@ -213,22 +213,29 @@ final class PlaylistAdapter: PlaylistViewModeling {
     private let lifetime: ViewModelLifetime
     private(set) var state: SharedStubs.PlaylistUiState
     @ObservationIgnored private var collector: StateCollector?
+    /// Called once with the link the ViewModel made (its `linkToSend`), to send it
+    @ObservationIgnored private var onLink: ((String) -> Void)?
 
     init(_ kotlin: Shared.PlaylistViewModel) {
         self.kotlin = kotlin
         lifetime = ViewModelLifetime(viewModel: kotlin)
         state = SharedStubs.PlaylistUiState(kotlin.state.value)
         collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.PlaylistUiState(value)
+            guard let self else { return }
+            state = SharedStubs.PlaylistUiState(value)
+            if let link = value.linkToSend {
+                kotlin.onLinkSent()
+                onLink?(link)
+                onLink = nil
+            }
         }
     }
 
     deinit { lifetime.clear() }
 
     func share(onShared: @escaping (String) -> Void) {
-        kotlin.share { link in
-            DispatchQueue.main.async { onShared(link) }
-        }
+        onLink = onShared
+        kotlin.share()
     }
     func stopSharing() { kotlin.stopSharing() }
     func dismissShareError() { kotlin.dismissShareError() }
@@ -244,9 +251,8 @@ final class PlaylistAdapter: PlaylistViewModeling {
     func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
     func invite(onInvited: @escaping (String) -> Void) {
-        kotlin.invite { link in
-            DispatchQueue.main.async { onInvited(link) }
-        }
+        onLink = onInvited
+        kotlin.invite()
     }
     func loadPeople() { kotlin.loadPeople() }
     func removeMember(uid: String) { kotlin.removeMember(uid: uid) }

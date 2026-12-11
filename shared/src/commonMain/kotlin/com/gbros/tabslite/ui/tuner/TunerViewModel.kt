@@ -20,6 +20,7 @@ import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
@@ -93,6 +95,10 @@ class TunerViewModel(
     account: AccountRepository,
     private val audioInput: AudioInput,
     audioOutput: AudioOutput,
+    /**
+     * Where pitch detection runs
+     */
+    private val audioDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val proAvailable = account.proAvailable
 
@@ -183,8 +189,12 @@ class TunerViewModel(
         viewModelScope.launch {
             config.collect { config ->
                 if (tracker.strings != config.tuning.strings) {
+                    // moving on to the next string of the old tuning no longer makes sense
+                    advanceJob?.cancel()
                     tracker.strings = config.tuning.strings
-                    live.update { it.copy(tunedStrings = emptySet(), selectedString = if (it.selectedString in config.tuning.strings.indices) it.selectedString else 0) }
+                    val selected = live.updateAndGet { it.copy(tunedStrings = emptySet(), selectedString = if (it.selectedString in config.tuning.strings.indices) it.selectedString else 0) }.selectedString
+                    // so Manual mode measures the string it shows
+                    tracker.selectedString = selected
                     if (shouldListen) restartListeningIfWindowChanged()
                 }
                 tracker.mode = config.mode
@@ -217,7 +227,7 @@ class TunerViewModel(
         listenJob = viewModelScope.launch {
             audioInput.windows(windowSize, HOP_SIZE)
                 .map { window -> detector.detect(window) }
-                .flowOn(Dispatchers.Default)
+                .flowOn(audioDispatcher)
                 .catch { ex ->
                     if (ex is CancellationException) throw ex
                     AppLog.w(TAG, "Tuner audio failed: ${ex.message}", ex)

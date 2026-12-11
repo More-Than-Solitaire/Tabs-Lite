@@ -8,12 +8,9 @@ package com.gbros.tabslite.ui.common
  * @param key The name of the message's Android string resource
  */
 enum class Message(val key: String) {
-    ArtistNameNotFound("message_artist_name_not_found"),
     ChordFollowMicrophoneError("message_chord_follow_microphone_error"),
     ChordFollowNeedsMicrophone("message_chord_follow_needs_microphone"),
-    ErrorCreatingArtist("message_error_creating_artist"),
     ErrorCreatingSong("message_error_creating_song"),
-    ErrorFetchingArtistId("message_error_fetching_artist_id"),
     ExportFailed("message_export_failed"),
     ExportSuccess("message_export_success"),
     FeedbackSent("message_feedback_sent"),
