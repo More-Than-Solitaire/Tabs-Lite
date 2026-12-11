@@ -5617,6 +5617,18 @@
         }
       }
     },
+    "simplify_level_custom": {
+      "comment": "Title of the simplify chords sheet when the user has changed which chords the slider level keeps. %1$@ is the level, like Majors and minors",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (custom)"
+          }
+        }
+      }
+    },
     "simplify_plus_needed": {
       "comment": "Shown in the simplify chords sheet to someone without Tabs Lite Pro",
       "extractionState": "manual",

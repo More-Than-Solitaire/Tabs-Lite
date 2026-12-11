@@ -152,7 +152,7 @@ struct SimplifyChordsSheet: View {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(L.s("simplify_level_\(simplify.level)")).font(.headline)
+                        Text(simplify.isCustom ? L.s("simplify_level_custom", L.s("simplify_level_\(simplify.level)")) : L.s("simplify_level_\(simplify.level)")).font(.headline)
                         Text(L.styled("simplify_level_\(simplify.level)_description")).font(.footnote).foregroundStyle(.secondary)
                         Slider(
                             value: Binding(get: { Double(simplify.level) }, set: { viewModel.onSimplifyLevelChange(level: Int($0.rounded())) }),

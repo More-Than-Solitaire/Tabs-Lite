@@ -78,8 +78,8 @@ data class ChordProfile(
 }
 
 /**
- * A Tabs Lite Pro user's changes to the chords a level of the simplify slider keeps, so moving the
- * slider changes the starting point while these changes stay
+ * A Tabs Lite Pro user's changes to the chords a level of the simplify slider keeps. Moving the
+ * slider clears them, and [normalize] moves the slider to match them.
  */
 @Serializable
 data class ChordCustomization(
@@ -89,18 +89,52 @@ data class ChordCustomization(
     val keepBass: Boolean? = null,
     /** Whether to keep a chord that's the same as the one before it, which is removed by default */
     val keepRepeats: Boolean = false,
+    /**
+     * Whether to keep extensions like G9, or null to do what the slider level does (only every
+     * chord as written keeps them). Set when changes to every chord move the slider down, so
+     * G9 stays G9.
+     */
+    val keepExtras: Boolean? = null,
 ) {
     fun applyTo(base: ChordProfile): ChordProfile {
         val kept = base.kept + added - removed + ChordQuality.MAJOR
         val keepBass = keepBass ?: base.keepBass
-        val simplifies = kept != base.kept || keepBass != base.keepBass || base.removeRepeats
-        return base.copy(kept = kept, keepBass = keepBass, removeRepeats = simplifies && !keepRepeats)
+        val keepExtras = keepExtras ?: base.keepExtras
+        val simplifies = kept != base.kept || keepBass != base.keepBass || keepExtras != base.keepExtras || base.removeRepeats
+        return base.copy(kept = kept, keepBass = keepBass, keepExtras = keepExtras, removeRepeats = simplifies && !keepRepeats)
     }
+
+    /** Whether these change what slider [level] keeps, so it's shown as custom */
+    fun changes(level: Int): Boolean = applyTo(ChordProfile.forLevel(level)) != ChordProfile.forLevel(level)
 
     /** These changes, with [quality] kept or not */
     fun withQuality(quality: ChordQuality, keep: Boolean): ChordCustomization =
         if (keep) copy(added = added + quality, removed = removed - quality)
         else copy(added = added - quality, removed = removed + quality)
+
+    /**
+     * The slider level these changes to [level] amount to, and the changes to that level that keep
+     * the same chords. The slider moves to the highest level whose chords and bass notes are all
+     * still kept, and the changes become what's kept on top of it: adding minor chords to majors
+     * only moves it up to majors and minors with no changes left, and taking minor chords away
+     * moves it back down. Kept repeated chords stay as they are.
+     */
+    fun normalize(level: Int): Pair<Int, ChordCustomization> {
+        val profile = applyTo(ChordProfile.forLevel(level))
+        val newLevel = (ChordProfile.ORIGINAL_LEVEL downTo 0).first { candidate ->
+            val base = ChordProfile.forLevel(candidate)
+            profile.kept.containsAll(base.kept) && (profile.keepBass || !base.keepBass)
+        }
+        val base = ChordProfile.forLevel(newLevel)
+        // when the chords and bass notes are exactly a level's, it's that level, extensions and all
+        val exact = profile.kept == base.kept && profile.keepBass == base.keepBass
+        return newLevel to ChordCustomization(
+            added = profile.kept - base.kept,
+            keepBass = profile.keepBass.takeIf { it != base.keepBass },
+            keepRepeats = keepRepeats,
+            keepExtras = if (exact) null else profile.keepExtras.takeIf { it != base.keepExtras },
+        )
+    }
 }
 
 /**

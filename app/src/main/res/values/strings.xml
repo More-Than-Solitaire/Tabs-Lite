@@ -311,6 +311,7 @@
     <string name="simplify_advanced" translation_description="Label at the right (every chord as written) end of the simplify chords slider">Advanced</string>
     <string name="simplify_level_0" translation_description="Simplify chords level that turns every chord into a major chord">Majors only</string>
     <string name="simplify_level_0_description" translation_description="Explains the Majors only level of simplifying chords">Major chords only, like A and D.</string>
+    <string name="simplify_level_custom" translation_description="Title of the simplify chords sheet when the user has changed which chords the slider level keeps. %1$s is the level, like Majors and minors">%1$s (custom)</string>
     <string name="simplify_level_1" translation_description="Simplify chords level that keeps major and minor chords">Majors and minors</string>
     <string name="simplify_level_1_description" translation_description="Explains the Majors and minors level of simplifying chords. The bold text is what this level adds to the one before it">Major and <b>minor</b> chords, like A and <b>Am</b>.</string>
     <string name="simplify_level_2" translation_description="Simplify chords level that keeps major, minor, seventh and suspended chords">Sevenths and suspended</string>

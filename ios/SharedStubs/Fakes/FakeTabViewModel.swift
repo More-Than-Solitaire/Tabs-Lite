@@ -288,7 +288,11 @@ public final class FakeTabViewModel: TabViewModeling {
         guard store.settings.chordSimplifyLevel == 4, !store.settings.chordSimplifyCustom else { return }
         onSimplifyLevelChange(level: 1)
     }
-    public func onSimplifyLevelChange(level: Int) { store.settings.chordSimplifyLevel = min(max(level, 0), 4); refreshContent() }
+    public func onSimplifyLevelChange(level: Int) {
+        store.settings.chordSimplifyLevel = min(max(level, 0), 4)
+        store.settings.chordCustomization = ChordCustomization()
+        refreshContent()
+    }
     public func onSimplifyCustomizeToggled(customize: Bool) { store.settings.chordSimplifyCustom = customize }
     public func onSimplifyQualityToggled(quality: ChordQuality, keep: Bool) {
         guard store.isPlus else { return }

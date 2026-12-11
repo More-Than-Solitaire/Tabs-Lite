@@ -256,6 +256,13 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setChordSimplifyCustom(enabled: Boolean) = save(Preference.CHORD_SIMPLIFY_CUSTOM, enabled.toString())
     suspend fun setChordCustomization(customization: ChordCustomization) =
         save(Preference.CHORD_SIMPLIFY_CUSTOMIZATION, Json.encodeToString(customization))
+    /** Sets the simplify slider [level] and the changes to it together, so chords never show one without the other */
+    suspend fun setChordSimplify(level: Int, customization: ChordCustomization) = dataAccess.upsertPreferences(
+        listOf(
+            Preference(Preference.CHORD_SIMPLIFY_LEVEL, level.coerceIn(0, ChordProfile.ORIGINAL_LEVEL).toString()),
+            Preference(Preference.CHORD_SIMPLIFY_CUSTOMIZATION, Json.encodeToString(customization)),
+        ),
+    )
     suspend fun setSuggestNowPlaying(enabled: Boolean) = save(Preference.SEARCH_SUGGEST_NOW_PLAYING, enabled.toString())
     suspend fun setNowPlayingBannerDismissed(dismissed: Boolean) = save(Preference.NOW_PLAYING_BANNER_DISMISSED, dismissed.toString())
 

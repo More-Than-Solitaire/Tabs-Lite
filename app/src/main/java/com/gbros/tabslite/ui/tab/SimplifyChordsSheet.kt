@@ -98,7 +98,7 @@ fun SimplifyChordsButton(state: SimplifyChordsUiState, onClick: () -> Unit, modi
  * A couple of words saying how chords are simplified, for while they are
  */
 fun SimplifyChordsUiState.shortLabelResId(): Int = when {
-    customize && isPlus -> R.string.simplify_custom
+    isCustom -> R.string.simplify_custom
     level == 0 -> R.string.simplify_short_0
     level == 1 -> R.string.simplify_short_1
     level == 2 -> R.string.simplify_short_2
@@ -134,7 +134,12 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
         Text(stringResource(R.string.simplify_title), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(16.dp))
 
-        Text(stringResource(levelName(sliderLevel)), style = MaterialTheme.typography.titleMedium)
+        // while the slider is dragged, the level it's on (moving it clears custom changes)
+        val levelTitle = stringResource(levelName(sliderLevel))
+        Text(
+            if (state.isCustom && sliderLevel == state.level) stringResource(R.string.simplify_level_custom, levelTitle) else levelTitle,
+            style = MaterialTheme.typography.titleMedium,
+        )
         Slider(
             value = sliderLevel.toFloat(),
             onValueChange = { sliderLevel = it.roundToInt() },
@@ -161,8 +166,9 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
         }
 
         if (state.customize && state.showCustomize) {
-            // without Pro, the checkboxes show what the slider's level keeps, which is what applies
-            val profile = if (state.isPlus) state.copy(level = sliderLevel).customProfile else ChordProfile.forLevel(sliderLevel)
+            // without Pro, the checkboxes show what the slider's level keeps, which is what applies; so
+            // do they while the slider is dragged, since moving it clears the changes
+            val profile = if (state.isPlus && sliderLevel == state.level) state.customProfile else ChordProfile.forLevel(sliderLevel)
             Text(stringResource(R.string.simplify_customize_description), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -65,10 +65,12 @@ class ChordSimplifyTest {
         settle()
         screen.keepChordQuality(ChordQuality.MAJ7, keep = false)
         settle()
+        val customized = screen.state.shown().chords.simplify
         screen.openSimplify()
         settle()
 
-        assertEquals(4, screen.state.shown().chords.simplify.level)
+        assertEquals(customized, screen.state.shown().chords.simplify)
+        assertEquals(true, customized.isCustom)
     }
 
     @Test
@@ -112,7 +114,7 @@ class ChordSimplifyTest {
     }
 
     @Test
-    fun customChangesStayWhenTheSliderMoves() = app.scenario {
+    fun movingTheSliderClearsCustomChanges() = app.scenario {
         val tab = backend.addTab(songName = "Wonderwall", content = content)
         signInWithPro("pro-user")
         val screen = newTabScreen(tab.tabId)
@@ -122,8 +124,44 @@ class ChordSimplifyTest {
         screen.keepChordQuality(ChordQuality.DOM7, keep = true)
         settle()
         assertEquals(listOf("D7", "A", "G7"), screen.state.shown().chordSequence.events.map { it.name })
+        assertEquals(true, screen.state.shown().chords.simplify.isCustom)
 
         screen.setSimplifyLevel(1)
-        assertEquals(listOf("D7", "Am", "A", "G7"), screen.state.shown().chordSequence.events.map { it.name })
+        settle()
+        assertEquals(listOf("D", "Am", "A", "G"), screen.state.shown().chordSequence.events.map { it.name })
+        assertEquals(false, screen.state.shown().chords.simplify.isCustom)
+    }
+
+    @Test
+    fun keepingMinorChordsMovesTheSliderUpToMajorsAndMinors() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        signInWithPro("pro-user")
+        val screen = newTabScreen(tab.tabId)
+        screen.setSimplifyLevel(0)
+        screen.setCustomizeSimplify(true)
+        settle()
+        screen.keepChordQuality(ChordQuality.MINOR, keep = true)
+        settle()
+
+        assertEquals(1, screen.state.shown().chords.simplify.level)
+        assertEquals(false, screen.state.shown().chords.simplify.isCustom)
+        assertEquals(listOf("D", "Am", "A", "G"), screen.state.shown().chordSequence.events.map { it.name })
+    }
+
+    @Test
+    fun droppingMinorChordsMovesTheSliderDownAndShowsItsCustom() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        signInWithPro("pro-user")
+        val screen = newTabScreen(tab.tabId)
+        screen.setSimplifyLevel(2)
+        screen.setCustomizeSimplify(true)
+        settle()
+        screen.keepChordQuality(ChordQuality.MINOR, keep = false)
+        settle()
+
+        // 7, m7 and sus4 are still kept on top of majors only
+        assertEquals(0, screen.state.shown().chords.simplify.level)
+        assertEquals(true, screen.state.shown().chords.simplify.isCustom)
+        assertEquals(listOf("D7", "Am7", "A", "G7"), screen.state.shown().chordSequence.events.map { it.name })
     }
 }
