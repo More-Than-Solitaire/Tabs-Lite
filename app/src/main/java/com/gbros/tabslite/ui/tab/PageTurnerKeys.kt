@@ -55,8 +55,6 @@ internal fun pageTurnerDirection(key: Key): PageTurnerDirection? = when (key) {
  * @param lineHeightPx The approximate height of one line of tab text, used for line scrolls
  * @param onToggleAutoscroll Start or pause autoscroll
  * @param scrollBy Scroll the tab by this many pixels (negative scrolls up)
- * @param pageTurnPx How far to scroll to the next (true) or previous page, when the tab is shown in
- * pages of columns; null to scroll by a screen
  *
  * @return true if the event was consumed
  */
@@ -66,8 +64,7 @@ internal fun handlePageTurnerKeyEvent(
     viewportHeightPx: Int,
     lineHeightPx: Float,
     onToggleAutoscroll: () -> Unit,
-    scrollBy: (Float) -> Unit,
-    pageTurnPx: (forward: Boolean) -> Float? = { null },
+    scrollBy: (Float) -> Unit
 ): Boolean {
     if (mode == PageTurnerMode.Off) return false
     // Ctrl / Alt / Meta with an arrow or Enter is a keyboard shortcut, not a page turner press
@@ -89,9 +86,7 @@ internal fun handlePageTurnerKeyEvent(
                 scrollBy(-AUTOSCROLL_BACK_LINES * lineHeightPx)
             }
         }
-        PageTurnerMode.PageDown -> scrollBy(
-            pageTurnPx(direction == PageTurnerDirection.Forward) ?: (sign * viewportHeightPx * PAGE_SCROLL_FRACTION)
-        )
+        PageTurnerMode.PageDown -> scrollBy(sign * viewportHeightPx * PAGE_SCROLL_FRACTION)
         PageTurnerMode.LineDown -> scrollBy(sign * lineHeightPx)
         PageTurnerMode.Off -> return false
     }
