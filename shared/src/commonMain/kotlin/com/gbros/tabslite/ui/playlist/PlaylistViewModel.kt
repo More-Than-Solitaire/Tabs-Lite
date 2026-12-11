@@ -13,6 +13,7 @@ import com.gbros.tabslite.data.sync.PrivateTabsException
 import com.gbros.tabslite.data.sync.ShareException
 import com.gbros.tabslite.data.sync.SharedWithPeopleException
 import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.ui.common.message
 import com.gbros.tabslite.ui.common.sharingFailureMessage
 import kotlinx.coroutines.CancellationException
 import com.gbros.tabslite.ui.common.SongSelection
@@ -65,7 +66,7 @@ data class PlaylistUiState(
     /**
      * The last sharing error to show, or null
      */
-    val shareError: String? = null,
+    val shareError: Message? = null,
 
     /**
      * How many people the playlist is shared with
@@ -126,7 +127,7 @@ class PlaylistViewModel(
 
     private data class ShareProgress(
         val isUpdating: Boolean = false,
-        val error: String? = null,
+        val error: Message? = null,
         val inviteLink: String? = null,
         val isCreatingInvite: Boolean = false,
         val linkToSend: String? = null,
@@ -214,7 +215,7 @@ class PlaylistViewModel(
                 shareProgress.update { it.copy(isUpdating = false) }
                 userMessage.value = UserMessage(Message.PlaylistSharedWithPeople, isError = true)
             } catch (ex: ShareException) {
-                shareProgress.update { it.copy(isUpdating = false, error = ex.message) }
+                shareProgress.update { it.copy(isUpdating = false, error = ex.problem.message()) }
             }
         }
     }

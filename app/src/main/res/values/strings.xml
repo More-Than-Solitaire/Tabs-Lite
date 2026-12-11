@@ -122,6 +122,7 @@
     <string name="generic_action_done">Done</string>
     <string name="generic_action_not_now" translation_description="Button that declines a request for now, e.g. to allow the microphone">Not now</string>
     <string name="generic_action_try_again" translation_description="Button text to retry an action that failed">Try again</string>
+    <string name="generic_action_cancel" translation_description="Button that closes a dialog without doing anything">Cancel</string>
     <string name="error">Error</string>
     <string name="info">Info</string>
 
@@ -575,6 +576,14 @@
     <string name="message_people_load_failed" translation_description="Error shown when the list of people a private tab or playlist is shared with couldn't be loaded">Couldn\'t load who has access. Check your internet connection and try again.</string>
     <string name="message_playlist_shared_with_link" translation_description="Shown when the user tries to invite people to a playlist that anyone with its link can already open">This playlist is shared with a link. Stop sharing it with a link before inviting people.</string>
     <string name="message_playlist_shared_with_people" translation_description="Shown when the user tries to share a playlist with a link while it's shared with specific people">This playlist is shared with people. Remove them before sharing it with a link.</string>
+    <string name="message_playlist_not_shareable" translation_description="Error shown when the user tries to share a playlist that can't be shared, such as Favorites">This playlist can\'t be shared.</string>
+    <string name="message_playlist_share_failed" translation_description="Error shown when sharing a playlist with a link failed or timed out">Couldn\'t share the playlist. Check your internet connection and try again.</string>
+    <string name="message_playlist_share_pro_needed" translation_description="Error shown when someone without Tabs Lite Pro tries to share a playlist">Sharing playlists needs Tabs Lite Pro.</string>
+    <string name="message_playlist_share_sign_in_needed" translation_description="Error shown when someone who isn't signed in tries to share a playlist">Sign in to share playlists.</string>
+    <string name="message_playlist_unshare_failed" translation_description="Error shown when stopping sharing a playlist failed or timed out">Couldn\'t stop sharing the playlist. Check your internet connection and try again.</string>
+    <string name="remove_playlist_entry_dialog_title" translation_description="Title of the dialog confirming that a song should be removed from a playlist">Remove from playlist?</string>
+    <string name="remove_playlist_entry_dialog_message" translation_description="Text of the dialog confirming that a song should be removed from a playlist">You\'ll have to go find the song again if you want to add it back to the playlist.</string>
+    <string name="playlist_list_empty" translation_description="Shown on the Playlists tab when the user has no playlists yet">Create your first playlist by clicking the + button here, or find a song to start and then select the three dot menu at the top right of the screen</string>
     <string name="message_sharing_no_internet" translation_description="Error shown when inviting people or joining with an invite failed because the device is offline">Couldn\'t reach Tabs Lite. Check your internet connection and try again.</string>
     <string name="message_tab_join_to_open" translation_description="Shown instead of a private tab opened from an invite link, until the user joins it">This tab is private. Join it to see it.</string>
     <string name="share_tab_dialog_title" translation_description="Title of the dialog for sharing a private tab with specific people">Share private tab</string>
