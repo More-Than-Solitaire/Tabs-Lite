@@ -27,46 +27,9 @@ class CreateTest {
     val app = TestApp()
 
     @Test
-    fun aNewSongNeedsAKnownArtistAndAGenre() = app.scenario {
-        signIn("alice")
-        backend.addTab(songName = "Wonderwall", artistName = "Oasis")
-        val screen = newCreateSong("Live Forever")
-        assertEquals("Live Forever", screen.songName)
-        assertFalse(screen.state.shown().canCreate)
-
-        screen.enterArtist("Oasis")
-        assertEquals(LoadingState.Success, screen.state.shown().artistFetchState)
-        assertFalse(screen.state.shown().canCreate)  // no genre yet
-
-        screen.chooseGenre(SongGenre.Rock)
-        assertTrue(screen.state.shown().canCreate)
-
-        screen.create()
-        val created = screen.state.shown()
-        assertEquals(LoadingState.Success, created.songCreationState)
-        assertTrue(backend.hasSong("Live Forever"))
-        assertEquals("alice", backend.songCreator("Live Forever"))
-    }
-
-    @Test
-    fun anUnknownArtistCanBeCreated() = app.scenario {
-        signIn("alice")
-        val screen = newCreateSong("First Song")
-
-        screen.enterArtist("Brand New Band")
-        assertEquals(LoadingState.Error(Message.ArtistNameNotFound), screen.state.shown().artistFetchState)
-
-        screen.createArtist()
-        assertEquals(LoadingState.Success, screen.state.shown().artistFetchState)
-        assertEquals("alice", backend.artistCreator("Brand New Band"))
-    }
-
-    @Test
     fun signedOutUsersAreAskedToSignInBeforeSubmitting() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
-        val song = newCreateSong("Live Forever")
         val tab = newCreateTab(wonderwall.songId)
-        assertFalse(song.state.shown().isSignedIn)
         assertFalse(tab.state.shown().isSignedIn)
 
         // nothing gets through if the screen submits anyway
@@ -78,7 +41,6 @@ class CreateTest {
         assertEquals(1, backend.tabsOf("Wonderwall").size)
 
         signIn("alice")
-        assertTrue(song.state.shown().isSignedIn)
         assertTrue(tab.state.shown().isSignedIn)
         tab.submitTab()
         assertEquals(LoadingState.Success, tab.state.shown().submissionStatus)

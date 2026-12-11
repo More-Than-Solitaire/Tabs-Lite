@@ -16,9 +16,6 @@ import com.gbros.tabslite.ui.tuner.TunerUiState
 import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerUiState
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
-import com.gbros.tabslite.data.tab.SongGenre
-import com.gbros.tabslite.ui.create.CreateSongUiState
-import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabActions
 import com.gbros.tabslite.ui.create.CreateTabUiState
 import com.gbros.tabslite.ui.create.CreateTabViewModel
@@ -412,35 +409,6 @@ class TestAdvancedSettingsScreen internal constructor(
     fun setChordNotation(notation: ChordNotation) = viewModel.setChordNotation(notation)
 }
 
-/**
- * Adding a song that doesn't exist yet
- */
-class TestCreateSongScreen internal constructor(
-    private val viewModel: CreateSongViewModel,
-) : OpenScreen() {
-
-    val state: StateFlow<CreateSongUiState> = viewModel.state
-
-    override val stateFlows: List<StateFlow<*>> = listOf(state)
-
-    /**
-     * What's typed in the song name field
-     */
-    val songName: String get() = viewModel.songName
-
-    fun typeSongName(name: String) = viewModel.songNameUpdated(name)
-
-    /**
-     * Type [name] into the artist field and leave it, which looks the artist up
-     */
-    fun enterArtist(name: String) = viewModel.artistNameUpdated(name)
-
-    fun createArtist() = viewModel.createNewArtist()
-
-    fun chooseGenre(genre: SongGenre) = viewModel.songGenreUpdated(genre)
-
-    fun create() = viewModel.createSong()
-}
 
 /**
  * Writing a new version of a song

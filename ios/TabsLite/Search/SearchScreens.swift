@@ -1,14 +1,12 @@
 import SharedStubs
 import SwiftUI
 
-/// What a search results screen is for: the three Android routes that show `SearchViewModel` results
+/// What a search results screen is for: the two Android routes that show `SearchViewModel` results
 enum SearchPurpose: Hashable {
     /// `SearchRoute`: opening a song's versions
     case search
     /// `ArtistSongsRoute`: every song by an artist
     case artist
-    /// `SongSelectionRoute`: picking the song a new tab is a version of
-    case songSelection(importUri: URL?)
 }
 
 /// Search results, one row per song with how many versions of each kind it has (`SearchScreen.kt`)
@@ -48,12 +46,10 @@ struct SearchResultsScreen: View {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 }
             } footer: {
-                if case .songSelection(let importUri) = purpose {
-                    Button {
-                        // without accounts, songs are added on tabslite.com
-                        if let web = state.createSongOnWebUrl, let url = URL(string: web) { openURL(url) } else { router.push(.createSong(songName: state.query, importUri: importUri)) }
-                    } label: {
-                        Label(L.s("title_create_song"), systemImage: "plus.circle")
+                if canWriteTab && state.loadingState != .loading && !state.results.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L.s("message_song_not_found"))
+                        writeTabButton
                     }
                     .padding(.top, 8)
                 }
@@ -62,12 +58,20 @@ struct SearchResultsScreen: View {
         .overlay { emptyState }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .tabSearch(viewModel.tabSearchBarViewModel) { query in
-            if case .songSelection(let importUri) = purpose {
-                router.push(.songSelection(query: query, importUri: importUri))
-            } else {
-                router.push(.search(query: query))
-            }
+        .tabSearch(viewModel.tabSearchBarViewModel) { router.push(.search(query: $0)) }
+    }
+
+    /// Whether the results end with writing a tab for the song searched for (`SearchScreen.kt`'s `WriteTabRow`)
+    private var canWriteTab: Bool {
+        purpose == .search && !state.query.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private var writeTabButton: some View {
+        Button {
+            // without accounts, tabs are written on tabslite.com
+            if let web = state.createTabOnWebUrl, let url = URL(string: web) { openURL(url) } else { router.push(.createTab(importUri: nil, songQuery: state.query)) }
+        } label: {
+            Label(L.s("action_write_tab_for", state.query.trimmingCharacters(in: .whitespaces)), systemImage: "square.and.pencil")
         }
     }
 
@@ -84,7 +88,11 @@ struct SearchResultsScreen: View {
             } else if state.loadingState == .loading {
                 ProgressView()
             } else {
-                ContentUnavailableView(L.s("message_no_search_results"), systemImage: "magnifyingglass")
+                ContentUnavailableView {
+                    Label(L.s("message_no_search_results"), systemImage: "magnifyingglass")
+                } actions: {
+                    if canWriteTab { writeTabButton }
+                }
             }
         }
     }
@@ -93,17 +101,11 @@ struct SearchResultsScreen: View {
         switch purpose {
         case .search: state.query
         case .artist: state.results.first?.song.artistName ?? ""
-        case .songSelection(let importUri): importUri == nil ? L.s("title_create_tab") : L.s("message_import_choose_song")
         }
     }
 
     private func open(_ result: SongSearchResult) {
-        switch purpose {
-        case .search, .artist:
-            router.push(.songVersion(songId: result.song.songId, type: result.firstType))
-        case .songSelection(let importUri):
-            router.push(.createTabContent(songId: result.song.songId, tabId: nil, editTabId: nil, importUri: importUri))
-        }
+        router.push(.songVersion(songId: result.song.songId, type: result.firstType))
     }
 }
 

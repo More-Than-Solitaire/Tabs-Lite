@@ -63,16 +63,13 @@ struct RouteDestination: View {
             WithViewModel(make: { factory.search(query: query) }) { SearchResultsScreen(viewModel: $0, purpose: .search) }
         case .artistSongs(let artistId):
             WithViewModel(make: { factory.artistSongs(artistId: artistId) }) { SearchResultsScreen(viewModel: $0, purpose: .artist) }
-        case .songSelection(let query, let importUri):
-            WithViewModel(make: { factory.songSelection(query: query) }) { SearchResultsScreen(viewModel: $0, purpose: .songSelection(importUri: importUri)) }
+
         case .songVersion(let songId, let type):
             WithViewModel(make: { factory.songVersions(songId: songId, type: type) }) { SongVersionScreen(viewModel: $0) }
-        case .createSong(let songName, let importUri):
-            WithViewModel(make: { factory.createSong(songName: songName) }) { CreateSongScreen(viewModel: $0, importUri: importUri) }
-        case .createTab(let importUri):
-            WithViewModel(make: { factory.createTabStart() }) { CreateTabStartScreen(viewModel: $0, importUri: importUri) }
+        case .createTab(let importUri, let songQuery):
+            WithViewModel(make: { factory.createTab(songId: nil, tabId: nil, editTabId: nil, importFile: importUri, songQuery: songQuery) }) { CreateTabContentScreen(viewModel: $0) }
         case .createTabContent(let songId, let tabId, let editTabId, let importUri):
-            WithViewModel(make: { factory.createTab(songId: songId, tabId: tabId, editTabId: editTabId, importFile: importUri) }) { CreateTabContentScreen(viewModel: $0) }
+            WithViewModel(make: { factory.createTab(songId: songId, tabId: tabId, editTabId: editTabId, importFile: importUri, songQuery: nil) }) { CreateTabContentScreen(viewModel: $0) }
         case .account:
             WithViewModel(make: { factory.account() }) { AccountScreen(viewModel: $0) }
         case .advancedSettings:
