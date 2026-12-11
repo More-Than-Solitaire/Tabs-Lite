@@ -63,6 +63,14 @@ fun NavGraphBuilder.playlistDetailScreen(
         val app = LocalContext.current.appContainer
         val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.account) }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val context = LocalContext.current
+        // sent from here, with the current activity, once the ViewModel made the link
+        LaunchedEffect(state.linkToSend) {
+            state.linkToSend?.let { link ->
+                sendLink(context, link, state.title)
+                viewModel.onLinkSent()
+            }
+        }
 
         TabListDetail(tabPane) { openTab ->
             PlaylistScreen(
@@ -100,9 +108,9 @@ fun PlaylistScreen(
     entryMoved: (entryId: Int, targetEntryId: Int, after: Boolean) -> Unit,
     entryRemoved: (entry: PlaylistEntry) -> Unit,
     playlistDeleted: () -> Unit,
-    sharePlaylist: (onShared: (link: String) -> Unit) -> Unit,
+    sharePlaylist: () -> Unit,
     stopSharing: () -> Unit,
-    invite: (onInvited: (link: String) -> Unit) -> Unit = {},
+    invite: () -> Unit = {},
     loadPeople: () -> Unit = {},
     removeMember: (uid: String) -> Unit = {},
     dismissShareError: () -> Unit,
@@ -191,10 +199,10 @@ fun PlaylistScreen(
         }
         SharePlaylistDialog(
             state = state,
-            onShareWithLink = { sharePlaylist { link -> sendLink(context, link, title) } },
+            onShareWithLink = sharePlaylist,
             onSendLink = { link -> sendLink(context, link, title) },
             onStopSharing = stopSharing,
-            onCreateInvite = { invite { link -> sendLink(context, link, title) } },
+            onCreateInvite = invite,
             onRemoveMember = removeMember,
             onGetPro = { shareDialogShowing = false; navigateToPlus() },
             onDismiss = { shareDialogShowing = false },

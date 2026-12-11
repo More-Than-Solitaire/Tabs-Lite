@@ -10,6 +10,14 @@
     <string name="menu_action_create_tab" translation_description="Button at the top of the main menu that starts writing a new tab">Create tab</string>
     <string name="menu_action_import_tab" translation_description="Button at the top of the main menu that picks a tab file to start a new tab from">Import tab</string>
     <string name="menu_description_import_tab" translation_description="Small text under the Create tab and Import tab buttons in the main menu, saying what files Import tab reads. ChordPro and Ultimate Guitar are names; don't translate them.">Import reads ChordPro and Ultimate Guitar files</string>
+    <string name="title_import_tab_formats" translation_description="Title of the popup shown when the user taps Import tab in the main menu, before the file picker opens, listing the kinds of files that can be imported">Files you can import</string>
+    <string name="message_import_tab_formats" translation_description="First line of the popup shown before the file picker opens for Import tab, above the list of file formats">Pick a text file with a tab in one of these formats:</string>
+    <string name="import_tab_format_chordpro" translation_description="Item in the list of file formats Import tab reads. ChordPro is a name; don't translate it. The file name endings in brackets stay as they are.">ChordPro (.cho, .chordpro, .crd, .pro)</string>
+    <string name="import_tab_format_ultimate_guitar" translation_description="Item in the list of file formats Import tab reads: Ultimate Guitar's text format, which marks chords with [ch] tags. Ultimate Guitar is a name, and [ch] and [tab] are code; don't translate them.">Ultimate Guitar text, with [ch] and [tab] tags</string>
+    <string name="import_tab_format_plain_text" translation_description="Item in the list of file formats Import tab reads: an ordinary text file where each line of chords is written above its line of lyrics">Plain text, with chords written above the lyrics</string>
+    <string name="message_import_tab_formats_not_supported" translation_description="Last line of the popup listing the file formats Import tab reads, saying which common files it can't read. Guitar Pro is a name; don't translate it.">PDFs, images and Guitar Pro files can\'t be imported. You can check the tab in the editor before submitting it.</string>
+    <string name="generic_action_ok">OK</string>
+    <string name="action_dont_show_again" translation_description="Button in a popup that closes it and carries on, and stops the popup from being shown again">Don\'t show again</string>
     <string name="menu_section_backup" translation_description="Heading in the main menu above the options to import and export favorites and playlists">Backup</string>
     <string name="menu_section_settings" translation_description="Heading in the main menu above the app settings (theme, font, autoscroll)">Settings</string>
     <string name="smart_scroll_title" translation_description="Main menu switch. When on, autoscroll listens through the microphone to the chords being played and scrolls to keep up with them, instead of scrolling at a set speed. Smart Scroll is the feature's name.">Smart Scroll</string>
@@ -78,7 +86,6 @@
     <string name="title_playlists_page" translation_description="The title of the Playlists home tab">Playlists</string>
     <string name="title_add_to_playlist_dialog" translation_description="The title of the Add To Playlist dialog">Add to playlist</string>
     <string name="title_create_playlist_dialog" translation_description="Title for the Create Playlist dialog">Create playlist</string>
-    <string name="title_create_song" translation_description="Title for the Create Song screen">Create Song</string>
 
     <string name="placeholder_playlist_title" translation_description="Placeholder text for Playlist Title entry field">Playlist Title</string>
     <string name="placeholder_playlist_description" translation_description="Placeholder text for Playlist Description entry field">Playlist Description</string>
@@ -182,15 +189,6 @@
 
     <!-- tab creation -->
     <string name="label_song_genre">Song Genre</string>
-    <string name="action_create_song_and_continue">Create Song and Continue</string>
-    <string name="message_song_creation_success_title" translation_description="The title of the success dialog shown when a song was successfully created">Song created!</string>
-    <string name="message_song_creation_success_description" translation_description="The body of the success dialog shown when a song was successfully created">Song created successfully. Continue to create the first tab for this song.</string>
-    <string name="message_song_creation_failed_title" translation_description="Error message displayed when a song couldn't be created due to unfilled required fields">Couldn\'t create song</string>
-    <string name="label_create_song_genre" translation_description="The label for the Genre field when creating a new song">Genre</string>
-    <string name="message_artist_name_not_found" translation_description="Warning message displayed when creating a new song and the user enters an artist name that doesn't exist yet">Are you sure about that? We couldn\'t find a matching artist. This field is case sensitive!</string>
-    <string name="action_create_artist" translation_description="Button text for the override button to allow the user to create a brand new artist if they entered an artist name that doesn't exist yet">Create a brand new artist</string>
-    <string name="message_error_fetching_artist_id" translation_description="Error message displayed when an unexpected error occurs during artist name validation.">Whoops! Not sure what happened there... Please send a screenshot of this message to the developer: %s</string>
-    <string name="message_error_creating_artist" translation_description="Error message displayed when an unexpected error occurs while creating a new artist.">Couldn\'t create that new artist: %s</string>
     <string name="message_error_creating_song" translation_description="Error message displayed when an error occurs while creating a song">Couldn\'t create song. %s</string>
     <string name="message_tab_creation_failed_title" translation_description="Error message displayed when a tab couldn't be created due to unfilled required fields">Couldn\'t create tab</string>
     <string name="message_tab_creation_failed_missing_arguments" translation_description="Error message displayed when a tab couldn't be created due to unfilled required fields">Couldn\'t create tab. Please fill all required fields.</string>
@@ -216,8 +214,6 @@
     <string name="hint_create_tab_tuning" translation_description="The help text under the Tuning title when creating a new tab, explaining what to pick">How the strings are tuned for this version, from the lowest string to the highest.</string>
     <string name="hint_create_tab_capo" translation_description="The help text under the Capo title when creating a new tab, explaining what to pick">The fret the capo goes on. Write the chord shapes you play with the capo on.</string>
     <string name="title_create_tab" translation_description="The title of the create-tab page">Create new tab</string>
-    <string name="title_import_tab" translation_description="The title of the first create-tab page, where the user picks the song for a tab file they chose to import">Import tab</string>
-    <string name="message_import_choose_song" translation_description="Shown on the first page of importing a tab file, above the song search, after the user picked the file">Which song is this tab for? Search for it, or add it if it isn\'t on Tabs Lite yet. The file\'s content fills in the editor next.</string>
     <string name="title_new_version" translation_description="The title of the create-tab page when it was opened with Add a new version from another tab of the song">New version</string>
     <string name="label_edit_summary" translation_description="The label of the field, when suggesting a fix to a tab, where the user says what they changed">What did you change?</string>
     <string name="hint_edit_summary" translation_description="The help text under the What did you change? title when suggesting a fix to a tab">Optional. Helps moderators review your fix.</string>

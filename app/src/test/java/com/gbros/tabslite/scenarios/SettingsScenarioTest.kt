@@ -54,6 +54,18 @@ class SettingsScenarioTest {
     }
 
     @Test
+    fun importTabSaysWhichFilesItReadsUntilToldNotTo() = app.scenario {
+        val home = newHome()
+        assertEquals(true, home.state.shown().showImportTabFormats)
+
+        home.dontShowImportTabFormatsAgain()
+        settle()
+
+        assertEquals(false, home.state.shown().showImportTabFormats)
+        assertEquals(false, newHome().state.shown().showImportTabFormats)
+    }
+
+    @Test
     fun theAutoscrollButtonOpacityAppliesToTabs() = app.scenario {
         signInWithPro("pro-user")
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)

@@ -82,6 +82,9 @@ for APPEARANCE in light dark; do
   shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
   shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
   shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
+  # a new tab: the editor opens at once, and its song is picked in a sheet
+  shoot 24-new-tab -fakes -route "tabslite://create?q=amazing"
+  shoot 25-song-picker -fakes -route "tabslite://create?q=amazing" -openSheet songPicker
   # sharing private tabs and playlists with people (the fakes' invite secret is SampleData.inviteSecret)
   INVITE=fakeInviteSecret0123456789abcdefghijklmnopq
   shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"

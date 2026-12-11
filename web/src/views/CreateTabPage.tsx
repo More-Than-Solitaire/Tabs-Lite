@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
-import { createTab, fetchMyTabFix, fetchSongInfo, submitTabFix, updateOwnTab } from '../data/create';
+import { createTab, fetchMyTabFix, fetchSongInfo, songWriter, submitTabFix, updateOwnTab } from '../data/create';
 import { fetchTab, type Tab } from '../data/tabs';
 import { canEditDirectly } from '../model/sharing';
 import {
@@ -20,6 +20,7 @@ import {
   type SongInfo,
 } from '../model/newTab';
 import { chordChoice } from '../model/chordInstruments';
+import { NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
 import { parseTabContent } from '../model/tabContent';
 import { emptyDocument, usedChords, type EditorMode, type TabDocument } from '../model/tabDocument';
@@ -32,6 +33,18 @@ import { Modal } from './components/Modal';
 import { SignInToSubmit } from './components/SignInToSubmit';
 import { TabContentBlocks } from './components/TabContentBlocks';
 import { ChordPicker, VisualTabEditor } from './components/VisualTabEditor';
+import { SongPicker } from './SongPicker';
+
+/**
+ * `/create`: a new tab, with the song picker open, searching for `query` if there is one, or (if
+ * `newSong`) describing a new song named `query`.
+ */
+export function createUrl(query = '', newSong = false): string {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set('q', query.trim());
+  if (newSong) params.set('new', '1');
+  return params.size ? `/create?${params}` : '/create';
+}
 
 /** `/create/tab?song=<songId>`, optionally starting from an existing tab's content (`&from=<tabId>`). */
 export function createTabUrl(songId: string, fromTabId?: string): string {
@@ -50,7 +63,7 @@ export function suggestFixUrl(songId: string, tabId: string): string {
   return `/create/tab?${new URLSearchParams({ song: songId, fix: tabId })}`;
 }
 
-type SongState = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'loaded'; song: SongInfo };
+type SongState = { kind: 'none' } | { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'loaded'; song: SongInfo };
 
 type Submission = { kind: 'idle' } | { kind: 'submitting' } | { kind: 'error'; message: string } | { kind: 'done'; tabId: string };
 
@@ -66,16 +79,23 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 const toDifficulty = (value: string): Difficulty | '' => ((DIFFICULTIES as readonly string[]).includes(value) ? (value as Difficulty) : '');
 
 /**
- * Write a new version of a song, optionally starting from `fromTabId`, suggest a fix to `fixTabId`,
- * or edit your own private or pending tab `editTabId` (the app's Create Tab Content screen).
+ * Write a new tab, for `songId` or a song picked in the editor (the song picker starts with
+ * `songQuery`, describing a new song by that name if `newSong`), or a new version of `songId`
+ * starting from `fromTabId`; suggest a fix to `fixTabId`; or edit your own private or pending tab
+ * `editTabId` (the app's Create Tab Content screen). Only a new tab's song can be changed: a new song
+ * and artist are added along with the tab, when it's submitted.
  */
 export function CreateTabPage({
   songId,
+  songQuery = '',
+  newSong = false,
   fromTabId,
   fixTabId: fixParam,
   editTabId,
 }: {
-  songId: string;
+  songId?: string;
+  songQuery?: string;
+  newSong?: boolean;
   fromTabId?: string;
   fixTabId?: string;
   editTabId?: string;
@@ -83,9 +103,22 @@ export function CreateTabPage({
   // editing and fixing both start from the tab as it is
   const fixTabId = fixParam ?? editTabId;
   const editing = !!editTabId && !fixParam;
+  const canChangeSong = !fromTabId && !fixTabId;
   const account = useAccount(true);
   const uid = account.user?.uid;
-  const [songState, setSongState] = useState<SongState>({ kind: 'loading' });
+  const [songState, setSongState] = useState<SongState>(songId ? { kind: 'loading' } : { kind: 'none' });
+  /** A new tab's song, picked in the editor */
+  const [picked, setPickedState] = useState<PickedSong>(NO_SONG);
+  /** The picked song as it is now, for submitting, which updates it as the new song is added */
+  const pickedRef = useRef<PickedSong>(NO_SONG);
+  const setPicked = (song: PickedSong) => {
+    pickedRef.current = song;
+    setPickedState(song);
+  };
+  const [pickerOpen, setPickerOpen] = useState(!songId && canChangeSong);
+  const [pickerQuery, setPickerQuery] = useState(songQuery);
+  /** The picker opens on the new song's fields (from a `/create/song` link) only the first time */
+  const [pickerNewSong, setPickerNewSong] = useState(newSong);
   const [editor, setEditor] = useState<Editor>({ mode: 'visual', content: '', document: emptyDocument() });
   const [versionDescription, setVersionDescription] = useState('');
   const [difficulty, setDifficulty] = useState<Difficulty | ''>('');
@@ -106,13 +139,22 @@ export function CreateTabPage({
   useEffect(() => {
     document.title = editing ? 'Edit tab · Tabs Lite' : fixTabId ? 'Suggest a fix · Tabs Lite' : 'Create tab · Tabs Lite';
     let cancelled = false;
-    fetchSongInfo(songId).then(
-      (song) => !cancelled && setSongState(song ? { kind: 'loaded', song } : { kind: 'notFound' }),
-      (e) => {
-        reportError(e, 'create_tab.song_details');
-        if (!cancelled) setSongState({ kind: 'error' });
-      },
-    );
+    if (songId) {
+      fetchSongInfo(songId).then(
+        (song) => {
+          if (cancelled) return;
+          setSongState(song ? { kind: 'loaded', song } : { kind: 'notFound' });
+          if (song && canChangeSong) setPicked({ kind: 'existing', songId, songName: song.songName, artistName: song.artistName });
+          else if (canChangeSong) setPickerOpen(true);
+        },
+        (e) => {
+          reportError(e, 'create_tab.song_details');
+          if (cancelled) return;
+          setSongState({ kind: 'error' });
+          if (canChangeSong) setPickerOpen(true);
+        },
+      );
+    }
     if (fromTabId && !fixTabId) {
       fetchTab(fromTabId).then(
         (tab) => {
@@ -134,7 +176,7 @@ export function CreateTabPage({
     return () => {
       cancelled = true;
     };
-  }, [songId, fromTabId, fixTabId]);
+  }, [songId, fromTabId, fixTabId, canChangeSong]);
 
   // A fix starts from the user's earlier fix if it's still waiting for review, or else from the tab.
   useEffect(() => {
@@ -190,7 +232,7 @@ export function CreateTabPage({
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  const song = songState.kind === 'loaded' ? songState.song : null;
+  const song = canChangeSong ? pickedSongNames(picked) : songState.kind === 'loaded' ? songState.song : null;
   const fields = { content: editor.content, versionDescription, difficulty, tuning, capo };
   const problem = !uid
     ? 'Sign in to submit.'
@@ -217,6 +259,7 @@ export function CreateTabPage({
   const submit = async () => {
     if (problem || submission.kind === 'submitting') return;
     setSubmission({ kind: 'submitting' });
+    let addingSong = false;
     try {
       if (editing && ownTab) {
         await updateOwnTab(ownTab, fields);
@@ -229,19 +272,40 @@ export function CreateTabPage({
         setSubmission({ kind: 'done', tabId: fixTabId });
         return;
       }
-      const tab = await createTab(songId, fields, keepPrivate);
+      // a new song (and its artist, if they're new) is added first; trying again reuses what was added
+      let tabSongId = songId ?? '';
+      if (canChangeSong) {
+        const submitting = pickedRef.current;
+        addingSong = submitting.kind === 'new';
+        let current = submitting;
+        tabSongId = await songIdToSubmit(submitting, songWriter, (next) => {
+          // unless the user picked another song meanwhile
+          if (pickedRef.current !== current) return;
+          current = next;
+          setPicked(next);
+        });
+        addingSong = false;
+      }
+      const tab = await createTab(tabSongId, fields, keepPrivate);
       // Private and pending tabs don't show up in search, so keep the new one in Favorites.
       updateLibrary((lib) => (isFavorite(lib, tab.id) ? lib : toggleFavorite(lib, tab.id, 0)));
       setSubmission({ kind: 'done', tabId: tab.id });
     } catch (e) {
-      reportError(e, 'create_tab.submit');
+      reportError(e, addingSong ? 'create_tab.add_song' : 'create_tab.submit');
+      if (addingSong) {
+        setSubmission({ kind: 'error', message: `Couldn’t add the new song. ${(e as Error)?.message ?? String(e)}` });
+        return;
+      }
       setSubmission({ kind: 'error', message: (e as Error)?.message ?? String(e) });
     }
   };
 
   if (songState.kind === 'loading') return <p class="status">Loading…</p>;
-  if (songState.kind === 'notFound') return <p class="status">This song wasn’t found.</p>;
-  if (songState.kind === 'error') return <p class="status error">Couldn’t load this song. Check your connection and try again.</p>;
+  if (!canChangeSong && songState.kind === 'notFound') return <p class="status">This song wasn’t found.</p>;
+  if (!canChangeSong && songState.kind !== 'loaded')
+    return <p class="status error">Couldn’t load this song. Check your connection and try again.</p>;
+  const songLink = (name: string, id: string | undefined) =>
+    account.isPlus && id ? <a href={`/song/${encodeURIComponent(id)}`}>{name}</a> : name;
 
   // Tunings the rules accept but the picker doesn't list (prefilled from an existing tab) stay selectable.
   const tuningOptions = TUNINGS.some((t) => t.value === tuning) ? TUNINGS : [...TUNINGS, { value: tuning, label: tuning }];
@@ -250,10 +314,11 @@ export function CreateTabPage({
     <section class="create-tab">
       <header class="tab-header">
         <h1>{editing ? 'Edit tab' : fixTabId ? 'Suggest a fix' : fromTabId ? 'New version' : 'Create tab'}</h1>
-        <p class="artist">
-          {account.isPlus ? <a href={`/song/${encodeURIComponent(songId)}`}>{songState.song.songName}</a> : songState.song.songName} by{' '}
-          {songState.song.artistName}
-        </p>
+        {!canChangeSong && songState.kind === 'loaded' && (
+          <p class="artist">
+            {songLink(songState.song.songName, songId)} by {songState.song.artistName}
+          </p>
+        )}
       </header>
 
       {prefillError && <p class="status error">Couldn’t prefill the tab. {prefillError}</p>}
@@ -266,6 +331,41 @@ export function CreateTabPage({
       <div>
         <fieldset class="card stack">
           <legend>Details</legend>
+          {canChangeSong && (
+            <div class="song-field">
+              <span class="field-label">Song</span>
+              {songState.kind === 'notFound' && !song && <p class="status">That song wasn’t found. Pick the song this is a tab of.</p>}
+              {songState.kind === 'error' && !song && <p class="status error">Couldn’t load the song. Pick it again, or check your connection.</p>}
+              {pickerOpen ? (
+                <SongPicker
+                  picked={picked}
+                  query={pickerQuery}
+                  onQueryChange={setPickerQuery}
+                  startNewSong={pickerNewSong}
+                  onPick={(next) => {
+                    setPicked(next);
+                    setPickerOpen(false);
+                    setPickerNewSong(false);
+                  }}
+                  onCancel={song ? () => setPickerOpen(false) : undefined}
+                />
+              ) : (
+                <div class="picked-song">
+                  {song ? (
+                    <span>
+                      <strong>{songLink(song.songName, picked.kind === 'existing' ? picked.songId : undefined)}</strong> by {song.artistName}
+                      {picked.kind === 'new' && <span class="chip">New song</span>}
+                    </span>
+                  ) : (
+                    <span class="status">No song picked yet</span>
+                  )}
+                  <button type="button" onClick={() => setPickerOpen(true)}>
+                    {song ? 'Change' : 'Pick song'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           {fixTabId && !editing && (
             <label>
               What did you change?
@@ -363,6 +463,7 @@ export function CreateTabPage({
               : keepPrivate
                 ? 'Only you can see a private tab, until you share it or submit it for review. It will be added to your Favorites so you can find it.'
                 : 'New tabs are reviewed before they appear in search. Yours will be added to your Favorites so you can find it in the meantime.'}{' '}
+          {picked.kind === 'new' && !fixTabId && 'New song: it’s added along with your tab, and shows in search once it’s reviewed. '}
           Only submit tabs you wrote or have the right to share. <a href="/dmca">Copyright policy</a>
         </p>
         {submission.kind === 'error' && (

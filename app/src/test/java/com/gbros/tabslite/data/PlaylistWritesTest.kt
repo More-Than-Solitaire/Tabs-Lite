@@ -1,0 +1,120 @@
+package com.gbros.tabslite.data
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.sync.PlaylistSync
+import com.gbros.tabslite.data.tab.Tab
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Writes to playlists in [DataAccess] that must leave nothing behind or out: deleting a playlist,
+ * adding to Favorites, and applying synced changes while the user edits the playlist
+ */
+@RunWith(RobolectricTestRunner::class)
+class PlaylistWritesTest {
+    private val database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java)
+        .allowMainThreadQueries()
+        .build()
+    private val dataAccess = database.dataAccess()
+
+    @After
+    fun close() = database.close()
+
+    private suspend fun newPlaylist(title: String, syncId: String = Playlist.newSyncId(0)): Int =
+        dataAccess.insert(Playlist(userCreated = true, title = title, dateCreated = 1L, dateModified = 1L, description = "", syncId = syncId)).toInt()
+
+    private suspend fun tabIdsIn(playlistId: Int) = dataAccess.getOrderedEntriesInPlaylist(playlistId).map { it.tabId }
+
+    @Test
+    fun deletingAPlaylistDeletesItsEntries() = runBlocking {
+        dataAccess.upsert(Tab(tabId = "1", songName = "Wonderwall", content = "[ch]Em7[/ch]"))
+        val gig = newPlaylist("Gig")
+        dataAccess.appendToPlaylist(gig, "1", transpose = 0)
+
+        dataAccess.deletePlaylist(gig)
+
+        assertEquals(emptyList<String>(), tabIdsIn(gig))
+        assertFalse(dataAccess.getTabMembership("1").inPlaylist)
+        // its tab is no longer kept for a playlist
+        assertEquals(1, dataAccess.clearContentOfTabsNotInPlaylists(emptyList()))
+    }
+
+    @Test
+    fun aTabIsOnlyAddedToFavoritesOnce() = runBlocking {
+        dataAccess.appendToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, "1", transpose = 0)
+        dataAccess.appendToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, "1", transpose = 0)
+
+        assertEquals(listOf("1"), tabIdsIn(Playlist.FAVORITES_PLAYLIST_ID))
+    }
+
+    @Test
+    fun aPlaylistCanHaveATabMoreThanOnce() = runBlocking {
+        val gig = newPlaylist("Gig")
+        dataAccess.appendToPlaylist(gig, "1", transpose = 0)
+        dataAccess.appendToPlaylist(gig, "1", transpose = 0)
+
+        assertEquals(listOf("1", "1"), tabIdsIn(gig))
+    }
+
+    @Test
+    fun syncedContentIsAppliedWhenThePlaylistHasntChangedSincePlanning() = runBlocking {
+        val gig = newPlaylist("Gig", syncId = "gig")
+        dataAccess.appendToPlaylist(gig, "1", transpose = 0)
+        val planned = dataAccess.localSyncHash("gig")
+
+        val remote = PlaylistSync.Content("Gig", "", listOf(PlaylistSync.Entry("1", 0, 0L), PlaylistSync.Entry("2", 0, 0L)))
+        assertTrue(dataAccess.applySyncedPlaylist("gig", 1L, remote, expectedLocalHash = planned))
+
+        assertEquals(listOf("1", "2"), tabIdsIn(gig))
+    }
+
+    @Test
+    fun syncedContentDoesntOverwriteATabAddedSincePlanning() = runBlocking {
+        val gig = newPlaylist("Gig", syncId = "gig")
+        dataAccess.appendToPlaylist(gig, "1", transpose = 0)
+        val planned = dataAccess.localSyncHash("gig")
+        // the user adds a tab while the sync is planned
+        dataAccess.appendToPlaylist(gig, "3", transpose = 0)
+
+        val remote = PlaylistSync.Content("Gig", "", listOf(PlaylistSync.Entry("1", 0, 0L), PlaylistSync.Entry("2", 0, 0L)))
+        assertFalse(dataAccess.applySyncedPlaylist("gig", 1L, remote, expectedLocalHash = planned))
+
+        assertEquals(listOf("1", "3"), tabIdsIn(gig))
+    }
+
+    @Test
+    fun aPlaylistDeletedElsewhereIsKeptIfItWasEditedSincePlanning() = runBlocking {
+        val gig = newPlaylist("Gig", syncId = "gig")
+        val planned = dataAccess.localSyncHash("gig")
+        dataAccess.appendToPlaylist(gig, "1", transpose = 0)
+
+        assertFalse(dataAccess.deleteSyncedPlaylist("gig", expectedLocalHash = planned))
+        assertNotNull(dataAccess.getPlaylistBySyncId("gig"))
+
+        assertTrue(dataAccess.deleteSyncedPlaylist("gig", expectedLocalHash = dataAccess.localSyncHash("gig")))
+        assertEquals(null, dataAccess.getPlaylistBySyncId("gig"))
+        assertEquals(emptyList<String>(), tabIdsIn(gig))
+    }
+
+    @Test
+    fun aPlaylistDeletedHereSinceIsntCreatedAgain() = runBlocking {
+        val gig = newPlaylist("Gig", syncId = "gig")
+        val planned = dataAccess.localSyncHash("gig")
+        dataAccess.deletePlaylist(gig)
+
+        val remote = PlaylistSync.Content("Gig", "", listOf(PlaylistSync.Entry("2", 0, 0L)))
+        assertFalse(dataAccess.applySyncedPlaylist("gig", 1L, remote, expectedLocalHash = planned))
+
+        assertEquals(null, dataAccess.getPlaylistBySyncId("gig"))
+    }
+}

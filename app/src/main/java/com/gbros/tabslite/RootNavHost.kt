@@ -64,7 +64,12 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     }
 
     LaunchedEffect(newIntents) {
-        newIntents.collect { intent -> navController.handleDeepLink(intent) }
+        newIntents.collect { intent ->
+            // opened over what's open, so Back returns to it. handleDeepLink would clear the back
+            // stack, or with FLAG_ACTIVITY_NEW_TASK (as browsers send) restart the whole task.
+            val uri = intent.data ?: return@collect
+            if (navController.graph.hasDeepLink(uri)) navController.navigate(uri)
+        }
     }
 
     // Without accounts (the foss edition) there's no account screen, and tabs are created and

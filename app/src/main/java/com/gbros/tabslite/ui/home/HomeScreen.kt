@@ -129,10 +129,12 @@ fun NavGraphBuilder.homeScreen(
         val context = LocalContext.current
         val app = context.appContainer
         val viewModel = viewModel {
+            // the application, not this activity, which the ViewModel outlives when it's recreated
+            val appContext = context.applicationContext
             val storage = object : StorageStatus {
                 override val startedFull = app.storageFull
-                override fun isFull() = isStorageFull(context)
-                override fun restartApp() = restartApp(context)
+                override fun isFull() = isStorageFull(appContext)
+                override fun restartApp() = restartApp(appContext)
             }
             HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.nowPlaying, storage = storage, feedback = app.feedback, documents = app.documents)
         }
@@ -178,6 +180,7 @@ fun NavGraphBuilder.homeScreen(
                 onNavigateToTuner = onNavigateToTuner,
                 onNavigateToAdvancedSettings = onNavigateToAdvancedSettings,
                 onPageViewed = viewModel::onPageViewed,
+                onDismissImportTabFormats = viewModel::dismissImportTabFormats,
             )
         }
     }
@@ -220,6 +223,10 @@ fun HomeScreen(
      * The user settled on a page (0 Favorites, 1 Popular, 2 Playlists), or the screen opened on it
      */
     onPageViewed: (page: Int) -> Unit = {},
+    /**
+     * The user asked not to be told again which files Import tab reads
+     */
+    onDismissImportTabFormats: () -> Unit = {},
 ) {
     // landscape puts the search bar beside the lists, but not in the narrow pane beside a tab
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE && !LocalInListPane.current
@@ -261,6 +268,23 @@ fun HomeScreen(
         } // else: user cancelled the action
     }
 
+    // before the file picker, Import tab says which files it reads, until the user asks not to be told again
+    var showImportTabFormats by rememberSaveable { mutableStateOf(false) }
+    if (showImportTabFormats) {
+        ImportTabFormatsDialog(
+            onContinue = {
+                showImportTabFormats = false
+                importTabPickerLauncher.launch(arrayOf("*/*"))
+            },
+            onDontShowAgain = {
+                showImportTabFormats = false
+                onDismissImportTabFormats()
+                importTabPickerLauncher.launch(arrayOf("*/*"))
+            },
+            onDismiss = { showImportTabFormats = false },
+        )
+    }
+
     if (showAboutDialog) {
         // without accounts, tabs are created on the website, and feedback is an email
         val uriHandler = LocalUriHandler.current
@@ -278,7 +302,11 @@ fun HomeScreen(
             onImportTabClicked = if (state.showImportTab) {
                 {
                     showAboutDialog = false
-                    importTabPickerLauncher.launch(arrayOf("*/*"))
+                    if (state.showImportTabFormats) {
+                        showImportTabFormats = true
+                    } else {
+                        importTabPickerLauncher.launch(arrayOf("*/*"))
+                    }
                 }
             } else null,
             onNavigateToAccount = if (state.showAccount) {

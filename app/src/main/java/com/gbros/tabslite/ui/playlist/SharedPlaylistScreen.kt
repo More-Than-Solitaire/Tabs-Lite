@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -91,12 +92,19 @@ fun NavGraphBuilder.sharedPlaylistScreen(
         val state by viewModel.state.collectAsStateWithLifecycle()
         // the sheet to join a playlist opened from an invite link, which the user can close and reopen
         var showJoinSheet by rememberSaveable { mutableStateOf(invite != null) }
+        // opened from here once it's saved, so it only replaces this screen if it's still shown
+        LaunchedEffect(state.savedCopyPlaylistId) {
+            state.savedCopyPlaylistId?.let { playlistId ->
+                viewModel.onSavedCopyOpened()
+                onSavedCopy(playlistId)
+            }
+        }
 
         TabListDetail(tabPane) { openTab ->
             SharedPlaylistScreen(
                 state = state,
                 onTabClick = { id -> openTab(TabTarget.Tab(id, TabSource.SHARED_PLAYLIST)) { onNavigateToTab(id) } },
-                onSaveCopy = { viewModel.saveCopy(onSavedCopy) },
+                onSaveCopy = viewModel::saveCopy,
                 onRetry = viewModel::retry,
                 onNavigateBack = onNavigateBack,
                 onJoinClick = if (invite != null) { { showJoinSheet = true } } else null,

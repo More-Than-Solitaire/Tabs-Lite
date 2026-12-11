@@ -64,6 +64,15 @@ class ChordSimplifierTest {
     }
 
     @Test
+    fun numbersTooLongForAChordAreNotAChord() {
+        val profile = ChordProfile.forLevel(0)
+        for (text in listOf("C99999999999", "Csus99999999999", "Am7add12345678901")) {
+            assertEquals(text, ChordSimplifier.simplify(text, profile))
+            assertEquals(null, ChordSimplifier.parse(text))
+        }
+    }
+
+    @Test
     fun spellingsOfTheSameKindAreRecognized() {
         val kinds = mapOf(
             "C-" to ChordQuality.MINOR,
