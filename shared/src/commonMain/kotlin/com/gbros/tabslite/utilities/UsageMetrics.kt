@@ -569,6 +569,8 @@ object UsageMetrics {
         UNAVAILABLE("unavailable"),
         /** the user cancelled */
         CANCELLED("cancelled"),
+        /** started, but finishes later (e.g. a store purchase paid in cash) */
+        PENDING("pending"),
         ERROR("error"),
     }
 
