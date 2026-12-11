@@ -55,5 +55,6 @@ struct WindowRoot: View {
             .focusedSceneValue(\.windowRouter, router)
             // links go to a window that's already open (the one in front) rather than opening a new one
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+            .onAppear { if ScreenshotOptions.landscape { ScreenshotOptions.turnToLandscape() } }
     }
 }

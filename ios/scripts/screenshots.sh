@@ -88,6 +88,8 @@ shoot 04-tab -fakes -route tabslite://tab/sample-amazing-grace
 shoot 05-chord-sheet -fakes -route tabslite://tab/sample-amazing-grace -openChord G
 shoot 05b-chord-sheet-up-the-neck -fakes -route tabslite://tab/sample-amazing-grace -openChord Bm
 shoot 06-tablature -fakes -route tabslite://tab/sample-greensleeves
+# in landscape the pinned chords are a rail down the side
+shoot 06b-pinned-chords-landscape -fakes -route tabslite://tab/sample-amazing-grace -pinChords -landscape
 shoot 07-playlist -fakes -tab playlists -route tabslite://myplaylist/1
 shoot 08-shared-playlist -fakes -tab playlists -route tabslite://playlist/folk-night
 shoot 09-search -fakes -route tabslite://search/amazing%20grace

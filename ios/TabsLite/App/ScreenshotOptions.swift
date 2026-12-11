@@ -1,5 +1,5 @@
 import Foundation
-import SharedStubs
+import UIKit
 
 /// Launch arguments for CI screenshots of the Tabs Lite Pro gates, besides the ones `Router` and
 /// `LaunchOptions` read (`ios/scripts/screenshots.sh`)
@@ -19,6 +19,12 @@ enum ScreenshotOptions {
     /// `-landscape`: turn the window to landscape when it opens (the simulator can't be turned from the command
     /// line)
     static var landscape: Bool { arguments.contains("-landscape") }
+
+    /// Ask for the window to be turned to landscape, for `-landscape`
+    static func turnToLandscape() {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        scene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+    }
 
     /// `-openSheet <name>`: open this sheet when its screen appears (the tab screen's simplify sheet, the
     /// tuner's settings, a private tab's or playlist's share sheet, a new tab's song picker)
