@@ -72,17 +72,21 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      # the Kotlin/Native compiler and its iOS dependencies, downloaded on first use
-      - name: Cache Kotlin/Native
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The Kotlin/Native compiler and its iOS dependencies, downloaded on first use. This cache and the Swift
+      # packages' are only saved from master (below): a PR's entries can only be used by that PR, and at 0.4 and
+      # 1.4 GB they push master's out of the repository's 10 GB of cache.
+      - name: Restore Kotlin/Native
+        id: konan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
 
       # Swift packages (Firebase)
-      - name: Cache Swift packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Swift packages
+        id: spm
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ios/build/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
@@ -146,6 +150,21 @@ jobs:
             > build.log 2>&1 || { grep -E "error:|^e: " build.log | sort -u; tail -n 40 build.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build.log | sort -u || true
           sed -n '/Build Timing Summary/,$p' build.log | head -n 40
+
+      # saved once the build has used them, so a failing test or screenshot doesn't lose them
+      - name: Save Kotlin/Native
+        if: github.ref == 'refs/heads/master' && steps.konan.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan.outputs.cache-primary-key }}
+
+      - name: Save Swift packages
+        if: github.ref == 'refs/heads/master' && steps.spm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ios/build/SourcePackages
+          key: ${{ steps.spm.outputs.cache-primary-key }}
 
       # The app built above uses the demo-tabslite project on the local emulators, never production. They start
       # in the background while the tests run (which use the fakes), and the screenshots wait for them below.
