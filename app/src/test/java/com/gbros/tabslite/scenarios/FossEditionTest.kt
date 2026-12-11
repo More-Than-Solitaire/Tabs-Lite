@@ -100,7 +100,7 @@ class FossEditionTest {
 
     @Test
     fun searchAddsSongsOnTheWeb() = app.scenario {
-        assertEquals("https://tabslite.com/create/song?name=wonder%20wall", newSearch("wonder wall").state.shown().createSongOnWebUrl)
+        assertEquals("https://tabslite.com/create?q=wonder%20wall", newSearch("wonder wall").state.shown().createTabOnWebUrl)
     }
 
     @Test
@@ -216,7 +216,7 @@ class FullEditionTest {
 
     @Test
     fun searchAddsSongsInTheApp() = app.scenario {
-        assertNull(newSearch("wonder wall").state.shown().createSongOnWebUrl)
+        assertNull(newSearch("wonder wall").state.shown().createTabOnWebUrl)
     }
 
     @Test

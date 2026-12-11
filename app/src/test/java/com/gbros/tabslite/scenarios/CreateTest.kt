@@ -3,8 +3,10 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.create.ArtistMatch
 import com.gbros.tabslite.ui.create.CreateTabMode
 import com.gbros.tabslite.ui.create.FretPadKey
+import com.gbros.tabslite.ui.create.SongChoice
 import com.gbros.tabslite.ui.create.SubmitProblem
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
@@ -102,6 +104,120 @@ class CreateTest {
         assertEquals(LoadingState.Success, submitted.submissionStatus)
         assertEquals(2, backend.tabsOf("Wonderwall").size)
         assertEquals(listOf(submitted.createdTabId), newHome().state.shown().favorites.songs.map { it.tab.tabId })
+    }
+
+    @Test
+    fun aNewTabsSongIsPickedInTheEditor() = app.scenario {
+        signIn("alice")
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        backend.addTab(songName = "Champagne Supernova", artistName = "Oasis")
+        val screen = newCreateTab()
+        screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
+        assertTrue(screen.state.shown().canChangeSong)
+        assertEquals(listOf(SubmitProblem.NoSong), screen.state.shown().problems)
+
+        screen.songQueryUpdated("Wonder")
+        val found = screen.state.shown().songPicker.results
+        assertEquals(listOf(SongChoice(backend.tabsOf("Wonderwall").single().songId, "Wonderwall", "Oasis")), found)
+        screen.songPicked(found.single())
+        assertEquals("Wonderwall", screen.state.shown().songName)
+        assertTrue(screen.state.shown().canSubmit)
+
+        screen.submitTab()
+        assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
+        assertEquals(2, backend.tabsOf("Wonderwall").size)
+    }
+
+    @Test
+    fun aNewSongAndItsArtistAreOnlyAddedWithTheTab() = app.scenario {
+        signIn("alice")
+        val screen = newCreateTab(songQuery = "First Song")
+        // the song picker starts with the search the user came from
+        assertEquals("First Song", screen.state.shown().songPicker.query)
+        assertEquals("First Song", screen.state.shown().songPicker.newSongName)
+        assertTrue(screen.state.shown().songPicker.results.isEmpty())
+
+        screen.newSongUpdated("First Song", "Brand New Band", SongGenre.Other)
+        assertEquals(ArtistMatch.New, screen.state.shown().songPicker.artistMatch)
+        screen.newSongPicked()
+        val picked = screen.state.shown()
+        assertEquals("First Song", picked.songName)
+        assertEquals("Brand New Band", picked.artistName)
+        assertTrue(picked.songIsNew)
+        assertFalse(SubmitProblem.NoSong in picked.problems)
+        assertFalse(backend.hasSong("First Song"))
+        assertNull(backend.artistCreator("Brand New Band"))
+
+        screen.typeContent("[Verse]\n{ch:G}Hello")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.submitTab()
+        assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
+        assertFalse(screen.state.shown().songIsNew)
+        assertEquals("alice", backend.songCreator("First Song"))
+        assertEquals("alice", backend.artistCreator("Brand New Band"))
+        assertEquals(1, backend.tabsOf("First Song").size)
+    }
+
+    @Test
+    fun aNewSongByAKnownArtistIsAddedToThem() = app.scenario {
+        signIn("alice")
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab()
+        screen.newSongUpdated("Live Forever", "Oasis", SongGenre.Rock)
+        assertEquals(ArtistMatch.Existing, screen.state.shown().songPicker.artistMatch)
+        screen.newSongPicked()
+
+        screen.typeContent("[Verse]\n{ch:G}Maybe")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.submitTab()
+        assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
+        assertEquals("Oasis", backend.tabsOf("Live Forever").single().artistName)
+        assertNull(backend.artistCreator("Oasis"))  // the artist that was there, not a new one
+    }
+
+    @Test
+    fun signedOutUsersAddNoSongs() = app.scenario {
+        val screen = newCreateTab()
+        screen.newSongUpdated("First Song", "Brand New Band", SongGenre.Other)
+        screen.newSongPicked()
+        screen.typeContent("[Verse]\n{ch:G}Hello")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
+
+        screen.submitTab()
+        assertEquals(Message.TabCreationFailed, (screen.state.shown().submissionStatus as LoadingState.Error).message)
+        assertFalse(backend.hasSong("First Song"))
+        assertNull(backend.artistCreator("Brand New Band"))
+    }
+
+    @Test
+    fun anImportedFilePicksTheSongItNames() = app.scenario {
+        signIn("alice")
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        backend.addTab(songName = "Wonderwall", artistName = "Ryan Adams")
+        val screen = newCreateTab(importFile = { "{title: Wonderwall}\n{artist: Oasis}\n[Em7]Today is gonna be the day" })
+
+        val shown = screen.state.shown()
+        assertEquals("Wonderwall", shown.songName)
+        assertEquals("Oasis", shown.artistName)
+        assertFalse(shown.songIsNew)
+        assertTrue(shown.content.contains("Today is gonna be the day"))
+    }
+
+    @Test
+    fun anImportedFileForASongThatIsNotHereDescribesItAsNew() = app.scenario {
+        signIn("alice")
+        val screen = newCreateTab(importFile = { "{title: First Song}\n{artist: Brand New Band}\n[G]Hello" })
+
+        val shown = screen.state.shown()
+        assertEquals(listOf(SubmitProblem.NoSong), shown.problems.filter { it == SubmitProblem.NoSong })
+        assertEquals("First Song", shown.songPicker.newSongName)
+        assertEquals("Brand New Band", shown.songPicker.newSongArtist)
+        assertEquals(ArtistMatch.New, shown.songPicker.artistMatch)
     }
 
     @Test

@@ -252,6 +252,25 @@
     <string name="create_tab_rights_notice" translation_description="Small text on the review sheet before submitting a new tab or a fix">Only submit tabs you wrote or have the right to share.</string>
     <string name="create_tab_copyright_policy" translation_description="Button on the review sheet before submitting a tab that opens the website's copyright policy">Copyright policy</string>
     <string name="problem_song_not_loaded" translation_description="Shown on the review sheet before submitting a tab when the song's name and artist couldn't be loaded">The song\'s details haven\'t loaded. Check your connection.</string>
+    <string name="problem_no_song" translation_description="Shown on the review sheet before submitting a new tab while no song has been picked for it">Pick the song this is a tab of</string>
+    <string name="action_pick_song" translation_description="Chip above the tab editor that opens the song picker, while no song has been picked for the new tab">Pick song</string>
+    <string name="title_song_picker" translation_description="Title of the bottom sheet for picking the song a new tab is for">Song</string>
+    <string name="hint_song_picker" translation_description="Explanation at the top of the song picker sheet">Search for the song this is a tab of, or add it if it isn\'t on Tabs Lite yet.</string>
+    <string name="label_search_songs" translation_description="Label of the search field in the song picker sheet">Search songs</string>
+    <string name="label_picked_song" translation_description="Accessibility description of the check mark next to the song already picked in the song picker">Picked</string>
+    <string name="message_song_picker_no_results" translation_description="Shown in the song picker when the search found no songs">No songs found. Add it as a new song.</string>
+    <string name="action_add_new_song" translation_description="Row in the song picker that opens the fields for adding a song that isn't on Tabs Lite yet">Add a new song</string>
+    <string name="action_add_named_new_song" translation_description="Row in the song picker that opens the fields for adding a song that isn't on Tabs Lite yet, named after what the user searched for. %1$s is the search.">Add “%1$s” as a new song</string>
+    <string name="title_new_song" translation_description="Heading of the fields for adding a new song in the song picker">New song</string>
+    <string name="label_song_genre_optional" translation_description="Label of the optional genre field when adding a new song">Genre (optional)</string>
+    <string name="label_song_genre_not_set" translation_description="The genre field when adding a new song, while no genre is chosen">Not set</string>
+    <string name="message_artist_checking" translation_description="Under the artist field when adding a new song, while checking whether the artist is on Tabs Lite">Looking up the artist…</string>
+    <string name="message_artist_existing" translation_description="Under the artist field when adding a new song, when the artist is already on Tabs Lite">Artist found on Tabs Lite</string>
+    <string name="message_artist_new" translation_description="Under the artist field when adding a new song, when the artist isn't on Tabs Lite yet. Nothing is added until the tab is submitted.">New artist: added along with your tab</string>
+    <string name="action_use_new_song" translation_description="Button in the song picker that picks the new song the user described">Use this song</string>
+    <string name="message_new_song_added_with_tab" translation_description="On the review sheet before submitting a tab for a song that isn't on Tabs Lite yet">New song: it\'s added along with your tab, and shows in search once it\'s reviewed.</string>
+    <string name="message_song_not_found" translation_description="Under search results, before the button for writing a tab for the song that was searched for">Can\'t find the song?</string>
+    <string name="action_write_tab_for" translation_description="Button under search results that starts a new tab for the song that was searched for. %1$s is the search.">Write a tab for “%1$s”</string>
     <string name="problem_no_content" translation_description="Shown on the review sheet before submitting a tab while the tab is empty">Write the tab\'s chords and lyrics</string>
     <string name="problem_no_difficulty" translation_description="Shown on the review sheet before submitting a tab while no difficulty is chosen">Choose a difficulty</string>
     <string name="problem_no_tuning" translation_description="Listed when reviewing a new tab before submitting it, when no tuning has been chosen">Choose a tuning</string>
