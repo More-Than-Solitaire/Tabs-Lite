@@ -141,13 +141,13 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountUiState())
 
     /**
-     * Start the Play purchase flow for Pro. Only offered once signed in, so the purchase is tied to
-     * the account from the start.
+     * Start the store's purchase flow for Pro (Google Play's, or the App Store's on iOS). Only
+     * offered once signed in, so the purchase is tied to the account from the start.
      */
     fun subscribe(host: UiHost) {
         val started = account.launchPurchase(host)
         progress.update {
-            it.copy(errorMessage = if (started) null else "Google Play couldn't start the purchase", purchaseLaunchFailed = !started)
+            it.copy(errorMessage = if (started) null else "The store couldn't start the purchase", purchaseLaunchFailed = !started)
         }
     }
 
