@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.common
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -10,14 +11,17 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
@@ -77,12 +81,20 @@ fun SongListItem(
             }
             Column(horizontalAlignment = Alignment.End) {
                 TabTypeBadge(text = song.tabType?.label() ?: song.type)
-                Text(
-                    text = String.format(
-                        stringResource(id = R.string.tab_version_abbreviation),
-                        song.version
+                if (song.isPrivate || song.status == Tab.STATUS_PENDING) {
+                    // a short chip without the touch target padding (it does nothing when tapped), so
+                    // these items are hardly taller than ones with a version
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                        TabStatusChip(isPrivate = song.isPrivate, modifier = Modifier.padding(top = 2.dp).height(24.dp))
+                    }
+                } else {
+                    Text(
+                        text = String.format(
+                            stringResource(id = R.string.tab_version_abbreviation),
+                            song.version
+                        )
                     )
-                )
+                }
             }
         }
     }
@@ -92,6 +104,10 @@ fun SongListItem(
 fun SongListItemPreview(){
     val tabForTest = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
     AppTheme {
-        SongListItem(song = tabForTest)
+        Column {
+            SongListItem(song = tabForTest)
+            SongListItem(song = tabForTest.copy(status = Tab.STATUS_PRIVATE))
+            SongListItem(song = tabForTest.copy(status = Tab.STATUS_PENDING))
+        }
     }
 }
