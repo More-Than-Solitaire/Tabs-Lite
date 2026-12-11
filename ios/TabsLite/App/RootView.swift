@@ -17,7 +17,8 @@ struct RootView: View {
             if #available(iOS 18.0, *) {
                 TabView(selection: selection) {
                     ForEach(AppTab.allCases, id: \.self) { tab in
-                        Tab(Self.title(tab), systemImage: Self.icon(tab), value: tab) {
+                        // SwiftUI's Tab: the app's `Tab` is the tab model (Strings.swift)
+                        SwiftUI.Tab(Self.title(tab), systemImage: Self.icon(tab), value: tab) {
                             screen(tab, home: home)
                         }
                     }
