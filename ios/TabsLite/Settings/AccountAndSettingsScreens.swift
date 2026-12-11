@@ -28,14 +28,26 @@ struct AdvancedSettingsScreen: View {
                 }
             }
 
-            // a Pro setting: without Pro the picker shows Off, disabled, with a button to get Pro
+            // a Pro setting: without Pro the picker shows Off, its other modes are marked Pro and disabled,
+            // and a button gets Pro
             Section {
                 Picker(selection: Binding(get: { state.isPlus ? state.pageTurnerMode : .off }, set: { viewModel.setPageTurnerMode(mode: $0) })) {
-                    ForEach(PageTurnerMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                    ForEach(PageTurnerMode.allCases, id: \.self) { mode in
+                        let locked = !state.isPlus && mode != .off
+                        Group {
+                            if locked {
+                                Label(mode.label + " · " + L.s("plus_badge"), systemImage: "lock.fill")
+                                    .accessibilityLabel(mode.label + ", " + L.s("plus_setting_locked"))
+                            } else {
+                                Text(mode.label)
+                            }
+                        }
+                        .tag(mode)
+                        .disabled(locked)
+                    }
                 } label: {
                     HStack { Text(L.s("page_turner_selection_title")); ProBadge(isPlus: state.isPlus) }
                 }
-                .disabled(!state.isPlus)
                 if !state.isPlus {
                     Button(L.s("plus_action_get")) { router.push(.account) }
                 }
