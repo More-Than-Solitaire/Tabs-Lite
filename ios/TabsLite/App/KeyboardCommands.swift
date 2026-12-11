@@ -17,7 +17,17 @@ private struct TabCommandsKey: FocusedValueKey {
     typealias Value = TabCommands
 }
 
+private struct WindowRouterKey: FocusedValueKey {
+    typealias Value = Router
+}
+
 extension FocusedValues {
+    /// The router of the window in front (`WindowRoot`), which the app-wide commands navigate in
+    var windowRouter: Router? {
+        get { self[WindowRouterKey.self] }
+        set { self[WindowRouterKey.self] = newValue }
+    }
+
     /// The keyboard commands of the tab screen showing, if one is
     var tabCommands: TabCommands? {
         get { self[TabCommandsKey.self] }
@@ -29,13 +39,14 @@ extension FocusedValues {
 /// as on Android: ⌘F searches, and on a tab ⌘+ / ⌘− change the text size, ⌥↑ / ⌥↓ transpose, ⌘↩ starts or
 /// pauses autoscroll, and ⌘← / ⌘→ open the previous or next song in the playlist.
 struct AppCommands: Commands {
-    let router: Router
+    @FocusedValue(\.windowRouter) private var router
     @FocusedValue(\.tabCommands) private var tab
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
-            Button(L.s("app_action_description_search")) { router.requestSearch() }
+            Button(L.s("app_action_description_search")) { router?.requestSearch() }
                 .keyboardShortcut("f", modifiers: .command)
+                .disabled(router == nil)
         }
         CommandMenu(L.s("shortcut_group_tab")) {
             Button(L.s("shortcut_text_bigger")) { tab?.biggerText() }

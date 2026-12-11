@@ -26,5 +26,9 @@
   "ios_tuner_string_number": {
     "value": "String %lld",
     "comment": "A string in the custom tuning editor. %lld is the string number"
+  },
+  "ios_open_in_new_window": {
+    "value": "Open in New Window",
+    "comment": "Long-press menu item on a song in a list, on an iPad: opens the tab in a window of its own"
   }
 }
