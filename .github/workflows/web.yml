@@ -78,8 +78,12 @@ jobs:
       - name: Deploy to a preview channel
         id: deploy
         run: |
-          npx -y firebase-tools@${FIREBASE_TOOLS_VERSION} hosting:channel:deploy "pr-${PR_NUMBER}" \
-            --project tabslite --expires 7d --json > deploy.json
+          # --json writes errors to deploy.json too, so show it when the deploy fails
+          if ! npx -y firebase-tools@${FIREBASE_TOOLS_VERSION} hosting:channel:deploy "pr-${PR_NUMBER}" \
+            --project tabslite --expires 7d --json > deploy.json; then
+            cat deploy.json
+            exit 1
+          fi
           url=$(jq -r '.result | to_entries[0].value.url' deploy.json)
           echo "url=$url" >> "$GITHUB_OUTPUT"
         env:
