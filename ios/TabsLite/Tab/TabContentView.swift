@@ -130,7 +130,19 @@ private struct LyricLine: View {
                                 Text("\u{00A0}").font(chordFont)
                             }
                         }
-                        Text(segment.text.replacingOccurrences(of: " ", with: "\u{00A0}")).font(font)
+                        let text = Text(segment.text.replacingOccurrences(of: " ", with: "\u{00A0}")).font(font)
+                        if segment.splitsWord && segment.chord != nil {
+                            // a dash fills whatever room the chord name leaves after the text, so the word reads as one
+                            HStack(spacing: 0) {
+                                text
+                                Text("-").font(font)
+                                    .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity)
+                                    .clipped()
+                                    .accessibilityHidden(true)
+                            }
+                        } else {
+                            text
+                        }
                     }
                     .fixedSize()
                 }

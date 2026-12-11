@@ -69,7 +69,17 @@ function Unit({ unit, onChord, notation }: { unit: LyricUnit } & ChordProps) {
             // The chord name is drawn again, invisibly, under the text so the text is at least as wide.
             <span key={i} class="anchor reserve" data-chord={displayChord(piece.chord, notation)}>
               <ChordButton chord={piece.chord} onChord={onChord} notation={notation} />
-              <span>{piece.text}</span>
+              {piece.splitsWord ? (
+                // A dash fills whatever room is left after the text, so a word split by the chord reads as one
+                <span class="split-word">
+                  <span>{piece.text}</span>
+                  <span class="split-dash" aria-hidden="true">
+                    -
+                  </span>
+                </span>
+              ) : (
+                <span>{piece.text}</span>
+              )}
             </span>
           ) : (
             <span key={i} class="anchor">

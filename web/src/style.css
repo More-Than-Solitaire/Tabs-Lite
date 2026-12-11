@@ -1173,6 +1173,18 @@ button[aria-pressed='true'] {
   visibility: hidden;
 }
 
+/* A word split by the reserved room: the dash takes up only the room the text leaves, if any */
+.split-word {
+  display: flex;
+}
+
+.split-dash {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+}
+
 .anchor .chord {
   position: absolute;
   left: 0;

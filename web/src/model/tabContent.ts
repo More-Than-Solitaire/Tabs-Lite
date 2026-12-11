@@ -168,6 +168,11 @@ export interface LyricPiece {
    * lyrics can be much narrower than the (bold) chord names above them.
    */
   reserve?: boolean;
+  /**
+   * The text ends inside a word that the next chord's piece continues. When the reserved room is
+   * wider than the text, the view draws a dash in the gap so the word doesn't read as two.
+   */
+  splitsWord?: boolean;
 }
 
 /**
@@ -218,8 +223,12 @@ export function toLyricUnits(line: TabLine): LyricUnit[] {
       if (chords[first].column > start) pieces.push({ text: text.substring(start, chords[first].column) });
       for (let i = first; i < c; i++) {
         const { column, chord } = chords[i];
-        const piece: LyricPiece = { chord, text: text.substring(column, i + 1 < c ? chords[i + 1].column : end) };
-        if (close[i]) piece.reserve = true;
+        const pieceEnd = i + 1 < c ? chords[i + 1].column : end;
+        const piece: LyricPiece = { chord, text: text.substring(column, pieceEnd) };
+        if (close[i]) {
+          piece.reserve = true;
+          if (/\S/.test(text[pieceEnd - 1] ?? ' ') && /\S/.test(text[pieceEnd] ?? ' ')) piece.splitsWord = true;
+        }
         pieces.push(piece);
       }
       units.push({ pieces });

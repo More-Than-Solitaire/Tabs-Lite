@@ -25,6 +25,8 @@ struct TabLine: Hashable {
 struct LyricSegment: Hashable {
     var chord: String?
     var text: String
+    /// The text ends inside a word that the next segment continues, so a gap left by a wide chord gets a dash
+    var splitsWord = false
 }
 
 /// Lays out tab content blocks for drawing: turns UTF-16 span offsets into lines and columns, keeps chord names
@@ -109,7 +111,8 @@ enum TabLineLayout {
             let end = n + 1 < starts.count ? starts[n + 1] : characters.count
             let text = start < end ? String(characters[start..<end]) : ""
             if text.isEmpty && chordsAt[start] == nil { continue }
-            segments.append(LyricSegment(chord: chordsAt[start], text: text))
+            let splitsWord = start < end && end < characters.count && characters[end - 1] != " " && characters[end] != " "
+            segments.append(LyricSegment(chord: chordsAt[start], text: text, splitsWord: splitsWord))
         }
         return segments
     }

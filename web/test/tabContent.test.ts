@@ -137,6 +137,28 @@ describe('toLyricUnits', () => {
     ]);
   });
 
+  it('marks reserved text that ends inside a word, so the gap gets a dash', () => {
+    // "wonderwall" with Em on "a" and G on the first "l"
+    const units = toLyricUnits({
+      text: 'my wonderwall',
+      chords: [
+        { column: 10, chord: 'Em' },
+        { column: 11, chord: 'G' },
+      ],
+    });
+    expect(units).toEqual([
+      { text: 'my' },
+      { text: ' ' },
+      {
+        pieces: [
+          { text: 'wonderw' },
+          { chord: 'Em', text: 'a', reserve: true, splitsWord: true },
+          { chord: 'G', text: 'll' },
+        ],
+      },
+    ]);
+  });
+
   it('leaves chords far from the next one unreserved', () => {
     // G is 10 columns before D: more than 3 × ("G" + a space)
     const units = toLyricUnits({

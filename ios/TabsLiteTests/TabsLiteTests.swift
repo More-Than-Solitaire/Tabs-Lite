@@ -78,9 +78,18 @@ final class TabLineLayoutTests: XCTestCase {
     func testSegmentsBreakAtWordsAndChords() {
         let line = TabLine(text: "Amazing grace", chords: [ChordPlacement(column: 1, name: "G"), ChordPlacement(column: 8, name: "C")])
         XCTAssertEqual(TabLineLayout.segments(line), [
-            LyricSegment(chord: nil, text: "A"),
+            LyricSegment(chord: nil, text: "A", splitsWord: true),
             LyricSegment(chord: "G", text: "mazing "),
             LyricSegment(chord: "C", text: "grace"),
+        ])
+    }
+
+    func testSegmentsEndingInsideAWordSplitIt() {
+        let line = TabLine(text: "wonderwall", chords: [ChordPlacement(column: 7, name: "Em"), ChordPlacement(column: 8, name: "G")])
+        XCTAssertEqual(TabLineLayout.segments(line), [
+            LyricSegment(chord: nil, text: "wonderw", splitsWord: true),
+            LyricSegment(chord: "Em", text: "a", splitsWord: true),
+            LyricSegment(chord: "G", text: "ll"),
         ])
     }
 
