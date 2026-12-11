@@ -19,8 +19,15 @@ public enum TabPageLayout {
     /// (`width` more than `height`), where a strip would take height from the tab
     public static func chordsInRail(width: Double, height: Double) -> Bool { width > height }
 
-    /// How many chord diagrams across the pinned chord rail is: two on a tablet, one on a phone
-    public static func chordRailColumns(smallestScreenWidth: Double) -> Int {
+    /// The most chord diagrams across the pinned chord rail can be: two on a tablet, one on a phone
+    public static func maxChordRailColumns(smallestScreenWidth: Double) -> Int {
         smallestScreenWidth >= largeScreenMinWidth ? 2 : 1
+    }
+
+    /// How many chord diagrams across the pinned chord rail is: one, unless the chords in one column
+    /// (`oneColumnHeight`, their heights and the gaps between them) are taller than the rail has room for
+    /// (`availableHeight`), when it's `maxColumns`
+    public static func chordRailColumns(maxColumns: Int, oneColumnHeight: Double, availableHeight: Double) -> Int {
+        oneColumnHeight > availableHeight ? max(maxColumns, 1) : 1
     }
 }

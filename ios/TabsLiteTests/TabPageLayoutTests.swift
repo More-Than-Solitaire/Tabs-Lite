@@ -19,9 +19,16 @@ final class TabPageLayoutTests: XCTestCase {
         XCTAssertTrue(TabPageLayout.chordsInRail(width: 1180, height: 820))  // iPad in landscape
     }
 
-    func testTheRailIsTwoChordsWideOnATablet() {
-        XCTAssertEqual(TabPageLayout.chordRailColumns(smallestScreenWidth: 393), 1)
-        XCTAssertEqual(TabPageLayout.chordRailColumns(smallestScreenWidth: 820), 2)
+    func testTheRailCanBeTwoChordsWideOnATablet() {
+        XCTAssertEqual(TabPageLayout.maxChordRailColumns(smallestScreenWidth: 393), 1)
+        XCTAssertEqual(TabPageLayout.maxChordRailColumns(smallestScreenWidth: 820), 2)
+    }
+
+    func testTheRailIsTwoWideOnlyWhenOneColumnDoesntFit() {
+        XCTAssertEqual(TabPageLayout.chordRailColumns(maxColumns: 2, oneColumnHeight: 500, availableHeight: 700), 1)
+        XCTAssertEqual(TabPageLayout.chordRailColumns(maxColumns: 2, oneColumnHeight: 900, availableHeight: 700), 2)
+        // a phone's rail stays one wide
+        XCTAssertEqual(TabPageLayout.chordRailColumns(maxColumns: 1, oneColumnHeight: 900, availableHeight: 300), 1)
     }
 
     /// The fakes start an iPad's tabs with bigger text, and save a zoom as the size it'd be on a phone

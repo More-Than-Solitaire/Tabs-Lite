@@ -321,11 +321,20 @@ struct PinnedChordsStrip: View {
 }
 
 /// The tab's chords pinned in a rail down the trailing edge, in landscape, where the tab has room beside it but not
-/// to spare above it (`ChordRail` in `PinnedChords.kt`). A tablet-sized screen's rail is two chords wide.
+/// to spare above it (`ChordRail` in `PinnedChords.kt`). On a tablet the rail is two chords wide when they don't
+/// fit in one column (`TabPageLayout.chordRailColumns`).
 struct PinnedChordsRail: View {
     let chords: TabChordsUiState
-    var columns = 1
+    /// The most chords across the rail can be
+    var maxColumns = 1
     let onChordClick: (String) -> Void
+    /// The rail's height, which the chords in one column are measured against
+    @State private var height: CGFloat = 0
+
+    /// The space above and below the chords
+    private static let verticalPadding: CGFloat = 8
+    /// The room left at the bottom for the autoscroll button (56 points, with its padding)
+    private static let autoscrollButtonRoom: CGFloat = 88
 
     private var isPiano: Bool { chords.instrument == .piano }
     /// The width of each chord in the rail
@@ -333,7 +342,10 @@ struct PinnedChordsRail: View {
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(itemWidth), spacing: 10), count: max(columns, 1)), spacing: 12) {
+            ChordRailLayout(
+                maxColumns: maxColumns,
+                availableHeight: height - 2 * Self.verticalPadding - Self.autoscrollButtonRoom
+            ) {
                 if isPiano {
                     ForEach(chords.pinnedPianoChords, id: \.self) { voicing in
                         Button { onChordClick(voicing.chordId) } label: {
@@ -356,10 +368,59 @@ struct PinnedChordsRail: View {
                     }
                 }
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, Self.verticalPadding)
             .padding(.horizontal, 10)
         }
         .fixedSize(horizontal: true, vertical: false)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .background(.bar)
+    }
+}
+
+/// The pinned chord rail's chords: one column, or `maxColumns` across (in order, across then down) when one column
+/// would be taller than `availableHeight`
+struct ChordRailLayout: Layout {
+    let maxColumns: Int
+    let availableHeight: CGFloat
+    var rowSpacing: CGFloat = 12
+    var columnSpacing: CGFloat = 10
+
+    private struct Arrangement {
+        var columns: Int
+        var itemWidth: CGFloat
+        var sizes: [CGSize]
+        var rowHeights: [CGFloat]
+    }
+
+    private func arrange(_ subviews: Subviews) -> Arrangement {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let oneColumnHeight = sizes.reduce(0) { $0 + $1.height } + rowSpacing * CGFloat(max(sizes.count - 1, 0))
+        let columns = TabPageLayout.chordRailColumns(maxColumns: maxColumns, oneColumnHeight: Double(oneColumnHeight), availableHeight: Double(availableHeight))
+        let rowHeights = stride(from: 0, to: sizes.count, by: columns).map { start in
+            sizes[start..<min(start + columns, sizes.count)].map(\.height).max() ?? 0
+        }
+        return Arrangement(columns: columns, itemWidth: sizes.map(\.width).max() ?? 0, sizes: sizes, rowHeights: rowHeights)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let arrangement = arrange(subviews)
+        let columns = min(arrangement.columns, max(subviews.count, 1))
+        let width = arrangement.itemWidth * CGFloat(columns) + columnSpacing * CGFloat(columns - 1)
+        let height = arrangement.rowHeights.reduce(0, +) + rowSpacing * CGFloat(max(arrangement.rowHeights.count - 1, 0))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let arrangement = arrange(subviews)
+        var y = bounds.minY
+        for (row, rowHeight) in arrangement.rowHeights.enumerated() {
+            for column in 0..<arrangement.columns {
+                let index = row * arrangement.columns + column
+                guard index < subviews.count else { break }
+                let x = bounds.minX + CGFloat(column) * (arrangement.itemWidth + columnSpacing)
+                subviews[index].place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(arrangement.sizes[index]))
+            }
+            y += rowHeight + rowSpacing
+        }
     }
 }

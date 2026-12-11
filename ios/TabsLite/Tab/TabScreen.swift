@@ -164,8 +164,8 @@ struct TabScreen: View {
         HStack(spacing: 0) {
             scrollingContent(tab, chordsInRail: inRail)
             if inRail {
-                // a tablet has room for two chords across
-                PinnedChordsRail(chords: state.chords, columns: TabPageLayout.chordRailColumns(smallestScreenWidth: DeviceScreen.smallestWidth)) { viewModel.onChordClick(chord: $0) }
+                // a tablet has room for two chords across, when they don't fit in one column
+                PinnedChordsRail(chords: state.chords, maxColumns: TabPageLayout.maxChordRailColumns(smallestScreenWidth: DeviceScreen.smallestWidth)) { viewModel.onChordClick(chord: $0) }
             }
         }
         // on an iPad the chord opens in a popover pointing at the chord tapped
