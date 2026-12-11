@@ -39,6 +39,12 @@ data class TabSharingUiState(
     val readerCount: Int = 0,
     val inviteLink: String? = null,
     val isCreatingInvite: Boolean = false,
+
+    /**
+     * An invite link just made, for the screen to send once; call
+     * [TabSharingViewModel.onLinkSent] after sending it
+     */
+    val linkToSend: String? = null,
     val people: List<SharingRules.Access>? = null,
     val isLoadingPeople: Boolean = false,
     val removing: Set<String> = emptySet(),
@@ -67,6 +73,7 @@ class TabSharingViewModel(
     private data class Progress(
         val inviteLink: String? = null,
         val isCreatingInvite: Boolean = false,
+        val linkToSend: String? = null,
         val people: List<SharingRules.Access>? = null,
         val isLoadingPeople: Boolean = false,
         val removing: Set<String> = emptySet(),
@@ -88,6 +95,7 @@ class TabSharingViewModel(
             readerCount = tab?.readers?.size ?: 0,
             inviteLink = progress.inviteLink,
             isCreatingInvite = progress.isCreatingInvite,
+            linkToSend = progress.linkToSend,
             people = progress.people,
             isLoadingPeople = progress.isLoadingPeople,
             removing = progress.removing,
@@ -99,18 +107,16 @@ class TabSharingViewModel(
 
     /**
      * Make a new invite link. Each tap makes another, so a link can be sent to one person at a time.
-     *
-     * @param onCreated Called with the link, to send it
+     * The link is then in [TabSharingUiState.linkToSend] too, to send it.
      */
-    fun createInvite(onCreated: (link: String) -> Unit = {}) {
+    fun createInvite() {
         val tab = tab.value ?: return
         if (progress.value.isCreatingInvite) return
         progress.update { it.copy(isCreatingInvite = true) }
         viewModelScope.launch {
             try {
                 val link = tabs.invite(tab, account.signedInUid.value, account.isPlus.value)
-                progress.update { it.copy(inviteLink = link, isCreatingInvite = false) }
-                onCreated(link)
+                progress.update { it.copy(inviteLink = link, linkToSend = link, isCreatingInvite = false) }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -183,5 +189,12 @@ class TabSharingViewModel(
 
     fun onMessageShown() {
         progress.update { it.copy(message = null) }
+    }
+
+    /**
+     * The screen sent [TabSharingUiState.linkToSend]
+     */
+    fun onLinkSent() {
+        progress.update { it.copy(linkToSend = null) }
     }
 }

@@ -9,13 +9,12 @@ import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -36,6 +35,12 @@ data class SharedPlaylistUiState(
      * it may be private.
      */
     val accountsAvailable: Boolean = true,
+
+    /**
+     * The user's new playlist, once a copy was saved, for the screen to open once; call
+     * [SharedPlaylistViewModel.onSavedCopyOpened] after opening it
+     */
+    val savedCopyPlaylistId: Int? = null,
 ) {
     /**
      * Whether the playlist says a Pro user shared it; without accounts there's no Pro to mention
@@ -75,7 +80,6 @@ data class SharedPlaylistUiState(
  * signed-in user, who joined it with an invite. Opening a playlist shared with the user joins its
  * owner's private tabs in it that they can't read yet.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class SharedPlaylistViewModel(
     private val shareId: String,
     private val playlists: PlaylistRepository,
@@ -86,17 +90,29 @@ class SharedPlaylistViewModel(
 
     private val isSaving = MutableStateFlow(false)
 
-    private val status = reloads.transformLatest {
-        emit(SharedPlaylistUiState.Status.Loading)
-        val loaded = load()
-        emit(loaded)
-        if (loaded is SharedPlaylistUiState.Status.Loaded && loaded.playlist.isMember) {
-            emit(loaded.copy(isJoiningTabs = true))
-            emit(loaded.copy(lockedTabIds = joinTabs(loaded.playlist)))
+    private val savedCopy = MutableStateFlow<Int?>(null)
+
+    /**
+     * Loaded once for this screen (and again on [retry]), not each time the screen is shown again:
+     * it would flash Loading, join the tabs again and fail offline
+     */
+    private val status = MutableStateFlow<SharedPlaylistUiState.Status>(SharedPlaylistUiState.Status.Loading)
+
+    init {
+        viewModelScope.launch {
+            reloads.collectLatest {
+                status.value = SharedPlaylistUiState.Status.Loading
+                val loaded = load()
+                status.value = loaded
+                if (loaded is SharedPlaylistUiState.Status.Loaded && loaded.playlist.isMember) {
+                    status.value = loaded.copy(isJoiningTabs = true)
+                    status.value = loaded.copy(lockedTabIds = joinTabs(loaded.playlist))
+                }
+            }
         }
     }
 
-    val state: StateFlow<SharedPlaylistUiState> = combine(status, isSaving) { status, isSaving -> SharedPlaylistUiState(status, isSaving, edition.accountsAvailable) }
+    val state: StateFlow<SharedPlaylistUiState> = combine(status, isSaving, savedCopy) { status, isSaving, savedCopy -> SharedPlaylistUiState(status, isSaving, edition.accountsAvailable, savedCopy) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SharedPlaylistUiState(accountsAvailable = edition.accountsAvailable))
 
     /**
@@ -108,21 +124,27 @@ class SharedPlaylistViewModel(
 
     /**
      * Save the shared playlist as a new playlist of the user's own. Its tabs are downloaded in the
-     * background like any other playlist's.
-     *
-     * @param onSaved Called with the new playlist's ID
+     * background like any other playlist's. The new playlist's ID is then in
+     * [SharedPlaylistUiState.savedCopyPlaylistId].
      */
-    fun saveCopy(onSaved: (playlistId: Int) -> Unit) {
-        val playlist = (state.value.status as? SharedPlaylistUiState.Status.Loaded)?.playlist ?: return
+    fun saveCopy() {
+        val playlist = (status.value as? SharedPlaylistUiState.Status.Loaded)?.playlist ?: return
         if (isSaving.value) return
         isSaving.value = true
         viewModelScope.launch {
             try {
-                onSaved(playlists.saveCopy(playlist))
+                savedCopy.value = playlists.saveCopy(playlist)
             } finally {
                 isSaving.value = false
             }
         }
+    }
+
+    /**
+     * The screen opened [SharedPlaylistUiState.savedCopyPlaylistId]
+     */
+    fun onSavedCopyOpened() {
+        savedCopy.value = null
     }
 
     private suspend fun load(): SharedPlaylistUiState.Status = try {

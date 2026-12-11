@@ -202,10 +202,13 @@ object ChordSimplifier {
             i += token.length
             return true
         }
+        // a number too long for an Int (e.g. "C99999999999") means this isn't a chord
+        var tooLong = false
         fun number(): Int? {
             val start = i
             while (i < s.length && s[i].isDigit()) i++
-            return if (i > start) s.substring(start, i).toInt() else null
+            if (i == start) return null
+            return s.substring(start, i).toIntOrNull().also { if (it == null) tooLong = true }
         }
 
         var triad = Triad.Major
@@ -260,6 +263,7 @@ object ChordSimplifier {
                 else -> return null
             }
         }
+        if (tooLong) return null
 
         if (majorSeventh && triad == Triad.Major && extension == null && !six) {
             // "Cmaj" and "CM" are plain major chords; "CΔ" and "C^" are major sevenths

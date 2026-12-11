@@ -1,61 +1,9 @@
-// Adapters for creating songs and tabs (INTEGRATION.md, section 3): the song details, the start of creating a
-// tab, and the tab editor, whose visual editor state (`EditorContent`) is converted line by line
+// Adapters for creating tabs (INTEGRATION.md, section 3): the tab editor, with its song picker, whose visual editor
+// state (`EditorContent`) is converted line by line
 import Foundation
 import Observation
 import Shared
 import SharedStubs
-
-@Observable
-final class CreateSongAdapter: CreateSongViewModeling {
-    private let kotlin: Shared.CreateSongViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var songName: String
-    private(set) var state: SharedStubs.CreateSongUiState
-    @ObservationIgnored private var collector: StateCollector?
-
-    init(_ kotlin: Shared.CreateSongViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        songName = kotlin.songName
-        state = SharedStubs.CreateSongUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.CreateSongUiState(value)
-        }
-    }
-
-    deinit { lifetime.clear() }
-
-    func songNameUpdated(name: String) {
-        songName = name
-        kotlin.songNameUpdated(name: name)
-    }
-    func songGenreUpdated(genre: SharedStubs.SongGenre) { kotlin.songGenreUpdated(genre: genre.sameCase(in: Shared.SongGenre.self)) }
-    func artistNameUpdated(name: String) { kotlin.artistNameUpdated(name: name) }
-    func createNewArtist() { kotlin.createNewArtist() }
-    func createSong() { kotlin.createSong() }
-}
-
-/// The start of creating a tab: a search for its song, which needs an account to submit
-@Observable
-final class CreateTabStartAdapter: CreateTabStartViewModeling {
-    private let kotlin: Shared.CreateTabStartViewModel
-    private let lifetime: ViewModelLifetime
-    let tabSearchBarViewModel: any TabSearchBarViewModeling
-    private(set) var isSignedIn: Bool
-    @ObservationIgnored private var collector: StateCollector?
-
-    init(_ kotlin: Shared.CreateTabStartViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        tabSearchBarViewModel = TabSearchBarAdapter(kotlin.tabSearchBarViewModel)
-        isSignedIn = kotlin.signedInUid.value != nil
-        collector = StateCollector(kotlin.signedInUid) { [weak self] uid in
-            self?.isSignedIn = uid != nil
-        }
-    }
-
-    deinit { lifetime.clear() }
-}
 
 @Observable
 final class CreateTabAdapter: CreateTabViewModeling {
@@ -86,6 +34,14 @@ final class CreateTabAdapter: CreateTabViewModeling {
     func tuningSheetClosed() { kotlin.tuningSheetClosed() }
     func insertChord(chord: String) { kotlin.insertChord(chord: chord) }
     func editorModeUpdated(mode: SharedStubs.EditorMode) { kotlin.editorModeUpdated(mode: mode.sameCase(in: Shared.EditorMode.self)) }
+    func songQueryUpdated(query: String) { kotlin.songQueryUpdated(query: query) }
+    func songPicked(song: SharedStubs.SongChoice) {
+        kotlin.songPicked(song: Shared.SongChoice(songId: song.songId, songName: song.songName, artistName: song.artistName))
+    }
+    func newSongUpdated(songName: String, artistName: String, genre: SharedStubs.SongGenre) {
+        kotlin.newSongUpdated(songName: songName, artistName: artistName, genre: genre.sameCase(in: Shared.SongGenre.self))
+    }
+    func newSongPicked() { kotlin.newSongPicked() }
     func submitTab() { kotlin.submitTab() }
 
     func sectionTextChanged(sectionIndex: Int, text: String, selection: SharedStubs.TextSelection, composition: SharedStubs.TextSelection?) {
@@ -129,16 +85,17 @@ extension SharedStubs.FretPadKey {
     }
 }
 
-extension SharedStubs.CreateSongUiState {
-    init(_ state: Shared.CreateSongUiState) {
+extension SharedStubs.SongPickerState {
+    init(_ state: Shared.SongPickerState) {
         self.init()
-        artistName = state.artistName
-        artistFetchState = SharedStubs.LoadingState(state.artistFetchState)
-        songGenre = state.songGenre.sameCase(in: SharedStubs.SongGenre.self)
-        songCreationState = SharedStubs.LoadingState(state.songCreationState)
-        newSongId = state.newSongId
-        canCreate = state.canCreate
-        isSignedIn = state.isSignedIn
+        query = state.query
+        results = state.results.map { SharedStubs.SongChoice(songId: $0.songId, songName: $0.songName, artistName: $0.artistName) }
+        searchState = SharedStubs.LoadingState(state.searchState)
+        newSongName = state.newSongName
+        newSongArtist = state.newSongArtist
+        newSongGenre = state.newSongGenre.sameCase(in: SharedStubs.SongGenre.self)
+        artistMatch = state.artistMatch.sameCase(in: SharedStubs.ArtistMatch.self)
+        revision = Int(state.revision)
     }
 }
 
@@ -182,6 +139,9 @@ extension SharedStubs.CreateTabUiState {
         }
         songName = state.songName
         artistName = state.artistName
+        songIsNew = state.songIsNew
+        canChangeSong = state.canChangeSong
+        songPicker = SharedStubs.SongPickerState(state.songPicker)
         difficulty = state.difficulty.sameCase(in: SharedStubs.TabDifficulty.self)
         tuning = state.tuning.map { $0.sameCase(in: SharedStubs.TabTuning.self) }
         capo = Int(state.capo)
