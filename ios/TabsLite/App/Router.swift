@@ -4,14 +4,16 @@ import SwiftUI
 /// The app's destinations, one per Kotlin `@Serializable` route (`RootNavHost.kt`). The home screen's three
 /// pages, the tuner and the settings menu are tabs (`AppTab`) instead.
 enum Route: Hashable {
-    /// `TabRoute(tabId)`, also opened by `https://tabslite.com/tab/{tabId}`
-    case tab(tabId: String)
+    /// `TabRoute(tabId, invite)`, also opened by `https://tabslite.com/tab/{tabId}`; `invite` is the secret of an
+    /// invite to a private tab, from its invite link (`?invite={secret}`)
+    case tab(tabId: String, invite: String? = nil)
     /// `PlaylistEntryRoute(entryId)`
     case playlistEntry(entryId: Int)
     /// `PlaylistRoute(playlistId)`
     case playlist(playlistId: Int)
-    /// `SharedPlaylistRoute(shareId)`, opened by `https://tabslite.com/playlist/{shareId}`
-    case sharedPlaylist(shareId: String)
+    /// `SharedPlaylistRoute(shareId, invite)`, opened by `https://tabslite.com/playlist/{shareId}`, or with
+    /// `?invite={secret}` by an invite link to a playlist shared with people
+    case sharedPlaylist(shareId: String, invite: String? = nil)
     /// `SearchRoute(query)`
     case search(query: String)
     /// `ArtistSongsRoute(artistId)`
@@ -121,9 +123,11 @@ final class Router {
         let segments = url.scheme == "tabslite" ? [host] + parts : parts
         guard url.scheme == "tabslite" || host == "tabslite.com" || host == "www.tabslite.com", let first = segments.first else { return nil }
         let arg = segments.count > 1 ? segments[1] : nil
+        // the secret of an invite to a private tab or playlist (SharingRules.parseInviteLink)
+        let invite = SharingRules.inviteSecret(in: url)
         switch (first, arg) {
-        case ("tab", let id?): return .tab(tabId: TabLink.normalizeTabId(id))
-        case ("playlist", let id?): return .sharedPlaylist(shareId: id)
+        case ("tab", let id?): return .tab(tabId: TabLink.normalizeTabId(id), invite: invite)
+        case ("playlist", let id?): return .sharedPlaylist(shareId: id, invite: invite)
         case ("entry", let id?): return Int(id).map { .playlistEntry(entryId: $0) }
         case ("myplaylist", let id?): return Int(id).map { .playlist(playlistId: $0) }
         case ("search", let q?): return .search(query: q)

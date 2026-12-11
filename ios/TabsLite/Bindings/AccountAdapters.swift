@@ -99,13 +99,18 @@ extension SharedStubs.SharedPlaylistUiState {
         case .notFound: .notFound
         case .error: .error
         case .loaded(let loaded):
-            .loaded(playlist: SharedStubs.SharedPlaylist.Snapshot(
-                title: loaded.playlist.title,
-                description: loaded.playlist.description_,
-                entries: loaded.playlist.entries.map { entry in
-                    SharedStubs.SharedPlaylist.Entry(tabId: entry.tabId, transpose: Int(entry.transpose), songName: entry.songName, artistName: entry.artistName)
-                }
-            ))
+            .loaded(
+                playlist: SharedStubs.SharedPlaylist.Snapshot(
+                    title: loaded.playlist.title,
+                    description: loaded.playlist.description_,
+                    entries: loaded.playlist.entries.map { entry in
+                        SharedStubs.SharedPlaylist.Entry(tabId: entry.tabId, transpose: Int(entry.transpose), songName: entry.songName, artistName: entry.artistName)
+                    },
+                    isMember: loaded.playlist.isMember
+                ),
+                lockedTabIds: loaded.lockedTabIds,
+                isJoiningTabs: loaded.isJoiningTabs
+            )
         }
         self.init(status: status, isSaving: state.isSaving)
     }

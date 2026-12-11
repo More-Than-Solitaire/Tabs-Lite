@@ -46,14 +46,19 @@ struct RouteDestination: View {
 
     var body: some View {
         switch route {
-        case .tab(let tabId):
-            WithViewModel(make: { factory.tab(tabId: tabId) }) { TabScreen(viewModel: $0) }
+        case .tab(let tabId, let invite):
+            // a private tab opened from an invite link also gets the ViewModel to join it
+            WithViewModel(make: { (factory.tab(tabId: tabId, openedWithInvite: invite != nil), invite.map { factory.join(target: .tab, id: tabId, secret: $0) }) }) { viewModels in
+                TabScreen(viewModel: viewModels.0, join: viewModels.1, makeSharing: { factory.tabSharing(tabId: $0) })
+            }
         case .playlistEntry(let entryId):
-            WithViewModel(make: { factory.playlistEntry(entryId: entryId) }) { TabScreen(viewModel: $0) }
+            WithViewModel(make: { factory.playlistEntry(entryId: entryId) }) { TabScreen(viewModel: $0, makeSharing: { factory.tabSharing(tabId: $0) }) }
         case .playlist(let playlistId):
             WithViewModel(make: { factory.playlist(playlistId: playlistId) }) { PlaylistScreen(viewModel: $0) }
-        case .sharedPlaylist(let shareId):
-            WithViewModel(make: { factory.sharedPlaylist(shareId: shareId) }) { SharedPlaylistScreen(viewModel: $0) }
+        case .sharedPlaylist(let shareId, let invite):
+            WithViewModel(make: { (factory.sharedPlaylist(shareId: shareId), invite.map { factory.join(target: .playlist, id: shareId, secret: $0) }) }) { viewModels in
+                SharedPlaylistScreen(viewModel: viewModels.0, join: viewModels.1)
+            }
         case .search(let query):
             WithViewModel(make: { factory.search(query: query) }) { SearchResultsScreen(viewModel: $0, purpose: .search) }
         case .artistSongs(let artistId):

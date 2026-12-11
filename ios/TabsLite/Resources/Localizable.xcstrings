@@ -2828,6 +2828,30 @@
         }
       }
     },
+    "label_shared_with_count": {
+      "comment": "Badge on a private tab or playlist that's shared with specific people, with how many",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Shared with %lld person"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Shared with %lld people"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "label_song_genre": {
       "extractionState": "manual",
       "localizations": {

@@ -36,6 +36,8 @@ public struct HomeUiState: Hashable, Sendable {
     public var playlists: [Playlist] = []
     public var playlistsSortBy: PlaylistsSortBy = .dateModified
     public var sharedPlaylistSyncIds: Set<String> = []
+    /// The sync IDs of the playlists the account shares with people
+    public var playlistsSharedWithPeople: Set<String> = []
     public var appTheme: ThemeSelection = .system
     public var fontStyle: FontStyle = .modern
     public var autoscrollMode: AutoscrollMode = .timed
@@ -236,6 +238,16 @@ public struct PlaylistUiState: Hashable, Sendable {
     public var shareLink: String? = nil
     public var isUpdatingShare = false
     public var shareError: String? = nil
+    /// How many people the playlist is shared with
+    public var memberCount = 0
+    /// The invite link made on this screen, once it's made
+    public var inviteLink: String? = nil
+    public var isCreatingInvite = false
+    /// Who the playlist is shared with, with the name each chose; nil until loaded
+    public var people: [SharingRules.Access]? = nil
+    public var isLoadingPeople = false
+    /// The uids of the people being removed
+    public var removingMembers: Set<String> = []
     public var selection = SongSelectionUiState()
     public var userMessage: UserMessage? = nil
     public init() {}
@@ -245,11 +257,13 @@ public struct PlaylistUiState: Hashable, Sendable {
 public struct SharedPlaylistUiState: Hashable, Sendable {
     public enum Status: Hashable, Sendable {
         case loading
-        /// The link is wrong, or the owner stopped sharing the playlist
+        /// The link is wrong, the owner stopped sharing the playlist, or it isn't shared with the user (yet)
         case notFound
         /// The playlist couldn't be loaded, for example while offline
         case error
-        case loaded(playlist: SharedPlaylist.Snapshot)
+        /// `lockedTabIds`: the tabs the user can't open (private tabs its owner hasn't shared through it yet),
+        /// for a playlist shared with them as a member. `isJoiningTabs`: its owner's private tabs are being joined.
+        case loaded(playlist: SharedPlaylist.Snapshot, lockedTabIds: Set<String> = [], isJoiningTabs: Bool = false)
     }
     public var status: Status = .loading
     public var isSaving = false

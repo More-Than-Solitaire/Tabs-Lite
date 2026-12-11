@@ -2,7 +2,7 @@ import SharedStubs
 import SwiftUI
 
 /// A playlist (`PlaylistScreen.kt`): its title and description to edit, its songs to reorder with Edit and
-/// remove with a swipe, sharing it with a link (Pro), and deleting it
+/// remove with a swipe, sharing it with a link or with people (Pro), and deleting it
 struct PlaylistScreen: View {
     let viewModel: any PlaylistViewModeling
     @Environment(Router.self) private var router
@@ -29,6 +29,12 @@ struct PlaylistScreen: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .help(link)
+                } else if state.memberCount > 0 {
+                    Button { showingShare = true } label: {
+                        Label(L.plural("label_shared_with_count", state.memberCount), systemImage: "person.2.fill")
+                            .font(.footnote)
+                    }
+                    .accessibilityHint(L.s("playlist_shared_with_people_status"))
                 }
             }
             .selectionDisabled()
@@ -65,9 +71,12 @@ struct PlaylistScreen: View {
                     }
                 }
                 Menu {
-                    // sharing needs Pro: without it, Share opens the Pro screen (as on Android)
-                    Button { if state.isPlus { showingShare = true } else { router.push(.account) } } label: {
-                        Label(L.s("playlist_action_share"), systemImage: "link")
+                    // sharing needs Pro: without it, Share opens the Pro screen (as on Android), unless the playlist
+                    // is already shared, whose owner can still see and remove the people it's shared with
+                    Button {
+                        if !state.isPlus && state.shareLink == nil && state.memberCount == 0 { router.push(.account) } else { showingShare = true }
+                    } label: {
+                        Label(L.s("playlist_action_share"), systemImage: "square.and.arrow.up")
                     }
                     if state.isPlus && state.shareLink != nil {
                         Button { viewModel.stopSharing() } label: {
@@ -94,6 +103,7 @@ struct PlaylistScreen: View {
         .onAppear {
             title = state.title
             description = state.description
+            if ScreenshotOptions.sheet == .share { showingShare = true }
         }
         .onDisappear {
             if !title.isEmpty && title != state.title { viewModel.titleChanged(newTitle: title) }
@@ -115,7 +125,10 @@ struct PlaylistScreen: View {
             Text(state.title)
         }
         .sheet(isPresented: $showingShare) {
-            SharePlaylistSheet(state: state, viewModel: viewModel)
+            SharePlaylistSheet(state: state, viewModel: viewModel) {
+                showingShare = false
+                router.push(.account)
+            }
         }
         .sheet(isPresented: $addingToPlaylist) {
             AddToPlaylistSheet(
@@ -129,7 +142,8 @@ struct PlaylistScreen: View {
                 }
             )
         }
-        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
+        // while the share sheet is open, it shows the messages (sharing errors)
+        .userMessage(showingShare ? nil : state.userMessage, onShown: viewModel.onUserMessageShown)
     }
 
     private var selection: Binding<Set<Int>> {
@@ -142,52 +156,94 @@ struct PlaylistScreen: View {
     }
 }
 
-/// Share a playlist with a link (`SharePlaylistDialog.kt`)
+/// Share a playlist with a link anyone can open, or with people the user invites (a 7-day invite link), and see
+/// who it's shared with, with a button to remove each (`SharePlaylistDialog.kt`). A playlist can be shared one
+/// way at a time.
 private struct SharePlaylistSheet: View {
     let state: PlaylistUiState
     let viewModel: any PlaylistViewModeling
+    let onGetPro: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let link = state.shareLink
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(L.s("playlist_share_dialog_message"))
-                if let error = state.shareError {
-                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
-                }
-                if let link = state.shareLink, let url = URL(string: link) {
-                    Text(link).font(.footnote.monospaced()).textSelection(.enabled)
-                    ShareLink(item: url) {
-                        Label(L.s("playlist_action_send_link"), systemImage: "square.and.arrow.up")
+            Form {
+                Section {
+                    Text(L.s("playlist_share_dialog_message"))
+                    if let error = state.shareError {
+                        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                     }
-                    .buttonStyle(.borderedProminent)
-                    Button(L.s("playlist_action_stop_sharing"), role: .destructive) { viewModel.stopSharing() }
-                } else {
-                    Button {
-                        viewModel.share { _ in }
-                    } label: {
-                        if state.isUpdatingShare { ProgressView() } else { Label(L.s("playlist_action_share"), systemImage: "link") }
+                    if let link, let url = URL(string: link) {
+                        Text(link).font(.footnote.monospaced()).foregroundStyle(.tint).textSelection(.enabled)
+                        ShareLink(item: url) {
+                            Label(L.s("playlist_action_send_link"), systemImage: "square.and.arrow.up")
+                        }
+                        .disabled(state.isUpdatingShare)
+                        Button(L.s("playlist_action_stop_sharing"), role: .destructive) { viewModel.stopSharing() }
+                            .disabled(state.isUpdatingShare)
+                    } else if state.isPlus {
+                        HStack {
+                            // the rules don't allow a playlist shared with people to also have a link
+                            Button {
+                                viewModel.share { LinkSender.send($0) }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    if state.isUpdatingShare { ProgressView() }
+                                    Label(L.s("playlist_action_share_link"), systemImage: "link")
+                                }
+                            }
+                            .disabled(state.isUpdatingShare || state.memberCount > 0)
+                            Spacer()
+                            // sharing with a link is a Pro feature, which the user has
+                            ProBadge(isPlus: true)
+                        }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(state.isUpdatingShare)
+                } header: {
+                    Text(L.s("playlist_share_option_link"))
                 }
-                Spacer()
+
+                Section {
+                    Text(L.s("playlist_share_option_people_description"))
+                    InviteSection(
+                        isPro: state.isPlus,
+                        inviteLink: state.inviteLink,
+                        isCreatingInvite: state.isCreatingInvite,
+                        enabled: link == nil,
+                        onCreateInvite: { viewModel.invite { LinkSender.send($0) } },
+                        onGetPro: onGetPro
+                    )
+                } header: {
+                    Text(L.s("playlist_share_option_people"))
+                }
+
+                if state.memberCount > 0 || !(state.people ?? []).isEmpty {
+                    PeopleWithAccessSection(people: state.people, removing: state.removingMembers) { viewModel.removeMember(uid: $0) }
+                }
             }
-            .padding()
-            .navigationTitle(L.s("playlist_share_dialog_title"))
+            .navigationTitle(L.s("playlist_action_share"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button(L.s("generic_action_done")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L.s("generic_action_close")) { dismiss() } }
             }
         }
-        .presentationDetents([.medium])
+        .onChange(of: state.memberCount, initial: true) { _, count in
+            if count > 0 { viewModel.loadPeople() }
+        }
+        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
     }
 }
 
-/// A playlist someone shared with a link (`SharedPlaylistScreen.kt`): read-only, with Save a copy
+/// A playlist someone shared (`SharedPlaylistScreen.kt`): with a link, read-only with Save a copy, or with the
+/// user, who joined it with an invite (`join`, when opened from the invite link), with the owner's private tabs
+/// they can't open yet locked
 struct SharedPlaylistScreen: View {
     let viewModel: any SharedPlaylistViewModeling
+    /// Joining a playlist opened from an invite link, or nil if it wasn't opened from one
+    var join: (any JoinViewModeling)? = nil
     @Environment(Router.self) private var router
+    /// The join sheet, open at first when the playlist was opened from an invite link
+    @State private var showingJoin = true
 
     private var state: SharedPlaylistUiState { viewModel.state }
 
@@ -197,7 +253,19 @@ struct SharedPlaylistScreen: View {
             case .loading:
                 ProgressView()
             case .notFound:
-                ContentUnavailableView(L.s("shared_playlist_title"), systemImage: "link.badge.plus", description: Text(L.s("shared_playlist_not_found")))
+                if join != nil {
+                    // a private playlist opened from an invite can't be read until the user joins it
+                    ContentUnavailableView {
+                        Label(L.s("shared_playlist_title"), systemImage: "lock")
+                    } description: {
+                        Text(L.s("shared_playlist_join_to_open"))
+                    } actions: {
+                        Button(L.s("action_join_shared")) { showingJoin = true }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else {
+                    ContentUnavailableView(L.s("shared_playlist_title"), systemImage: "link.badge.plus", description: Text(L.s("shared_playlist_not_found")))
+                }
             case .error:
                 ContentUnavailableView {
                     Label(L.s("shared_playlist_title"), systemImage: "wifi.exclamationmark")
@@ -206,13 +274,21 @@ struct SharedPlaylistScreen: View {
                 } actions: {
                     Button(L.s("generic_action_try_again")) { viewModel.retry() }
                 }
-            case .loaded(let playlist):
+            case .loaded(let playlist, let lockedTabIds, let isJoiningTabs):
                 List {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(playlist.title).font(.title2.bold())
                             if !playlist.description.isEmpty { Text(playlist.description).foregroundStyle(.secondary) }
-                            Text(L.s("shared_playlist_read_only")).font(.footnote).foregroundStyle(.secondary)
+                            // only Pro subscribers can share playlists
+                            Text(L.s("shared_playlist_shared_by_pro")).font(.subheadline)
+                            Text(L.s(playlist.isMember ? "shared_playlist_member_description" : "shared_playlist_read_only"))
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            if isJoiningTabs {
+                                // the owner's private tabs in it are being joined
+                                ProgressView().frame(maxWidth: .infinity)
+                            }
                         }
                     }
                     Section {
@@ -220,10 +296,11 @@ struct SharedPlaylistScreen: View {
                             Text(L.s("shared_playlist_empty")).foregroundStyle(.secondary)
                         }
                         ForEach(Array(playlist.entries.enumerated()), id: \.offset) { _, entry in
-                            NavigationLink(value: Route.tab(tabId: entry.tabId)) {
-                                VStack(alignment: .leading) {
-                                    Text(entry.songName.isEmpty ? L.s("shared_playlist_unnamed_tab") : entry.songName).font(.headline)
-                                    if !entry.artistName.isEmpty { Text(entry.artistName).font(.subheadline).foregroundStyle(.secondary) }
+                            if lockedTabIds.contains(entry.tabId) {
+                                LockedEntryRow(entry: entry)
+                            } else {
+                                NavigationLink(value: Route.tab(tabId: entry.tabId)) {
+                                    EntryRow(entry: entry)
                                 }
                             }
                         }
@@ -234,7 +311,8 @@ struct SharedPlaylistScreen: View {
         .navigationTitle(L.s("shared_playlist_title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if case .loaded = state.status {
+            // saving a copy of a playlist shared with the user (and its private tabs) isn't offered yet
+            if case .loaded(let playlist, _, _) = state.status, !playlist.isMember {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         viewModel.saveCopy { playlistId in router.replaceTop(with: .playlist(playlistId: playlistId)) }
@@ -245,13 +323,49 @@ struct SharedPlaylistScreen: View {
                 }
             }
         }
+        .joinWithInvite(join, isPresented: $showingJoin) { viewModel.retry() }
+    }
+}
+
+/// A song in a shared playlist
+private struct EntryRow: View {
+    let entry: SharedPlaylist.Entry
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(entry.songName.isEmpty ? L.s("shared_playlist_unnamed_tab") : entry.songName).font(.headline)
+            if !entry.artistName.isEmpty { Text(entry.artistName).font(.subheadline).foregroundStyle(.secondary) }
+        }
+    }
+}
+
+/// A private tab in a playlist shared with the user that its owner hasn't shared with them, so it can't open
+private struct LockedEntryRow: View {
+    let entry: SharedPlaylist.Entry
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(entry.songName.isEmpty ? L.s("shared_playlist_unnamed_tab") : entry.songName).font(.headline)
+                if !entry.artistName.isEmpty { Text(entry.artistName).font(.subheadline) }
+                Text(L.s("shared_playlist_locked_tab")).font(.caption)
+            }
+            Spacer()
+            Image(systemName: "lock.fill")
+        }
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
     }
 }
 
 #Preview("Playlist") {
-    NavigationStack { PlaylistScreen(viewModel: FakePlaylistViewModel(playlistId: 1)) }.environment(Router())
+    NavigationStack { PlaylistScreen(viewModel: FakePlaylistViewModel(playlistId: 2)) }.environment(Router())
 }
 
 #Preview("Shared playlist") {
     NavigationStack { SharedPlaylistScreen(viewModel: FakeSharedPlaylistViewModel(shareId: "abc")) }.environment(Router())
+}
+
+#Preview("Playlist shared with the user") {
+    NavigationStack { SharedPlaylistScreen(viewModel: FakeSharedPlaylistViewModel(shareId: "band-setlist")) }.environment(Router())
 }

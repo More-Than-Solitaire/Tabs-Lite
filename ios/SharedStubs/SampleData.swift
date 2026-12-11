@@ -95,7 +95,46 @@ public enum SampleData {
     [tab]A{ch:G}way, you {ch:D}rolling {ch:A}river[/tab]
     """
 
+    public static let wayfaringStranger = """
+    [Verse]
+    [tab]I am a {ch:Am}poor wayfaring stranger[/tab]
+    [tab]While traveling {ch:Dm}through this world of {ch:Am}woe[/tab]
+    [tab]Yet there's no {ch:Am}sickness, toil nor danger[/tab]
+    [tab]In that bright {ch:Dm}world to {ch:E}which I {ch:Am}go[/tab]
+    """
+
+    public static let downToTheRiver = """
+    [Verse]
+    [tab]As I went {ch:G}down in the river to pray[/tab]
+    [tab]Studying a{ch:C}bout that good old {ch:G}way[/tab]
+    [tab]And who shall wear the starry crown[/tab]
+    [tab]Good Lord, {ch:D}show me the {ch:G}way[/tab]
+    """
+
+    public static let wadeInTheWater = """
+    [Chorus]
+    [tab]{ch:Em}Wade in the water, wade in the {ch:B7}water, children[/tab]
+    [tab]{ch:Em}Wade in the water, God's gonna {ch:B7}trouble the {ch:Em}water[/tab]
+    """
+
+    // MARK: sharing with people
+
+    /// The uid of the signed-in account in the fakes
+    public static let youUid = "you"
+
+    /// An invite secret for the fakes and UI tests (43 characters, like a real one). Secrets starting with
+    /// `expired` have expired.
+    public static let inviteSecret = "fakeInviteSecret0123456789abcdefghijklmnopq"
+
+    /// The private tab the signed-in account wrote and shares with people
+    public static let myPrivateTabId = "sample-wayfaring-stranger"
+    /// A private tab someone else wrote, which an invite link opens
+    public static let invitedTabId = "sample-river-pray"
+
     public static let tabs: [Tab] = [
+        Tab(tabId: myPrivateTabId, songId: "song-wayfaring-stranger", songName: "Wayfaring Stranger", artistName: "Traditional", artistId: "artist-traditional", type: "Chords", version: 1, date: now - 20 * day, status: Tab.statusPrivate, tonalityName: "Am", versionDescription: "My arrangement for the choir.", versionsCount: 1, difficulty: "novice", contributorUserId: youUid, contributorUserName: "you", content: wayfaringStranger, readers: [youUid, "uid-ada", "uid-grace"]),
+        Tab(tabId: invitedTabId, songId: "song-river-pray", songName: "Down to the River to Pray", artistName: "Traditional", artistId: "artist-traditional", type: "Chords", version: 1, date: now - 12 * day, status: Tab.statusPrivate, tonalityName: "G", versionsCount: 1, difficulty: "novice", contributorUserId: "uid-ada", contributorUserName: "ada_sings", content: downToTheRiver, readers: ["uid-ada"]),
+        Tab(tabId: "sample-wade-water", songId: "song-wade-water", songName: "Wade in the Water", artistName: "Traditional", artistId: "artist-traditional", type: "Chords", version: 1, date: now - 8 * day, status: Tab.statusPrivate, tonalityName: "Em", versionsCount: 1, difficulty: "novice", contributorUserId: "uid-ben", contributorUserName: "ben_bass", content: wadeInTheWater, readers: ["uid-ben"]),
         Tab(tabId: "sample-amazing-grace", songId: "song-amazing-grace", songName: "Amazing Grace", artistName: "John Newton", artistId: "artist-newton", type: "Chords", version: 1, votes: 1843, rating: 4.8, date: now - 400 * day, tonalityName: "G", versionDescription: "Simple open chords, good for beginners.", versionsCount: 4, difficulty: "novice", contributorUserName: "hymnbook", content: amazingGrace),
         Tab(tabId: "sample-amazing-grace-d", songId: "song-amazing-grace", songName: "Amazing Grace", artistName: "John Newton", artistId: "artist-newton", type: "Chords", version: 2, votes: 412, rating: 4.5, date: now - 300 * day, tonalityName: "D", versionDescription: "In D, for higher voices.", versionsCount: 4, difficulty: "novice", capo: 2, contributorUserName: "campfire_jo", content: amazingGraceInD),
         Tab(tabId: "sample-amazing-grace-uke", songId: "song-amazing-grace", songName: "Amazing Grace", artistName: "John Newton", artistId: "artist-newton", type: "Ukulele Chords", version: 1, votes: 230, rating: 4.6, date: now - 200 * day, tonalityName: "C", versionsCount: 4, difficulty: "novice", tuning: "G C E A", contributorUserName: "ukelady", content: amazingGraceUkulele),
@@ -121,6 +160,7 @@ public enum SampleData {
         (Playlist.favoritesPlaylistId, "sample-scarborough", 0),
         (Playlist.favoritesPlaylistId, "sample-greensleeves", 0),
         (Playlist.favoritesPlaylistId, "sample-shenandoah", 2),
+        (Playlist.favoritesPlaylistId, myPrivateTabId, 0),
         (Playlist.topTabsPlaylistId, "sample-scarborough", 0),
         (Playlist.topTabsPlaylistId, "sample-amazing-grace", 0),
         (Playlist.topTabsPlaylistId, "sample-greensleeves", 0),
@@ -146,4 +186,44 @@ public enum SampleData {
             .init(tabId: "sample-missing", transpose: 0, songName: "", artistName: ""),
         ]
     )
+
+    /// Who the signed-in account's private tabs are shared with, by tab ID
+    public static let tabAccess: [String: [SharingRules.Access]] = [
+        myPrivateTabId: [
+            SharingRules.Access(uid: "uid-ada", name: "Ada", joinedAtMs: now - 10 * day),
+            SharingRules.Access(uid: "uid-grace", name: "Grace", joinedAtMs: now - 3 * day, playlist: "sync-sunday"),
+        ],
+    ]
+
+    /// Who the signed-in account's playlists are shared with, by sync ID
+    public static let playlistMembers: [String: [SharingRules.Access]] = [
+        "sync-sunday": [
+            SharingRules.Access(uid: "uid-grace", name: "Grace", joinedAtMs: now - 5 * day),
+            SharingRules.Access(uid: "uid-ben", name: "Ben", joinedAtMs: now - 4 * day),
+        ],
+    ]
+
+    /// Playlists other people shared with the signed-in account (`SharedPlaylist.Snapshot.isMember`), by share ID:
+    /// `band-setlist`, which they joined, and `choir-practice`, which an invite link opens
+    public static let memberPlaylists: [String: SharedPlaylist.Snapshot] = [
+        "band-setlist": SharedPlaylist.Snapshot(
+            title: "Band setlist",
+            description: "Saturday's gig",
+            entries: [
+                .init(tabId: "sample-scarborough", transpose: 0, songName: "Scarborough Fair", artistName: "Traditional"),
+                .init(tabId: "sample-wade-water", transpose: 0, songName: "Wade in the Water", artistName: "Traditional"),
+                .init(tabId: "sample-shenandoah", transpose: 0, songName: "Shenandoah", artistName: "Traditional"),
+            ],
+            isMember: true
+        ),
+        "choir-practice": SharedPlaylist.Snapshot(
+            title: "Choir practice",
+            description: "Thursday rehearsal",
+            entries: [
+                .init(tabId: "sample-amazing-grace", transpose: 0, songName: "Amazing Grace", artistName: "John Newton"),
+                .init(tabId: "sample-home-range", transpose: 0, songName: "Home on the Range", artistName: "Traditional"),
+            ],
+            isMember: true
+        ),
+    ]
 }

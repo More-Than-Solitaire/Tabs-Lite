@@ -66,6 +66,47 @@ public final class FakeStore {
 
     public var isSignedIn: Bool { signedInEmail != nil }
 
+    // MARK: sharing with people
+
+    /// The account's display name, which joining with an invite suggests
+    public var displayName: String? = "Sam"
+    /// Who each of the account's private tabs is shared with, by tab ID
+    public var tabAccess: [String: [SharingRules.Access]] = SampleData.tabAccess
+    /// Who each of the account's playlists is shared with, by sync ID
+    public var playlistMembers: [String: [SharingRules.Access]] = SampleData.playlistMembers
+    /// The share IDs of the playlists other people shared with the account that it joined
+    public var joinedPlaylists: Set<String> = ["band-setlist"]
+
+    public var uid: String? { isSignedIn ? SampleData.youUid : nil }
+
+    /// Whether the account can see `tab`: it isn't private, or the account is one of its readers
+    public func canRead(_ tab: Tab) -> Bool {
+        guard tab.isPrivate else { return true }
+        guard let uid else { return false }
+        return tab.readers.contains(uid)
+    }
+
+    /// Become one of a private tab's readers
+    public func joinTab(_ tabId: String) {
+        guard let uid, var tab = tabs[tabId], !tab.readers.contains(uid) else { return }
+        tab.readers.append(uid)
+        tabs[tabId] = tab
+    }
+
+    /// Stop sharing the account's private tab with `uid`, or stop having access to someone else's
+    public func removeReader(tabId: String, uid: String) {
+        guard var tab = tabs[tabId] else { return }
+        tab.readers.removeAll { $0 == uid }
+        tabs[tabId] = tab
+        tabAccess[tabId]?.removeAll { $0.uid == uid }
+    }
+
+    /// The private tabs in a playlist shared with the account that it can't open
+    public func lockedTabIds(_ snapshot: SharedPlaylist.Snapshot) -> Set<String> {
+        guard snapshot.isMember else { return [] }
+        return Set(snapshot.entries.compactMap { entry in tabs[entry.tabId].flatMap { canRead($0) ? nil : $0.tabId } })
+    }
+
     // MARK: playlists
 
     /// The playlist's entries with their tabs, in order, with their links filled in
@@ -181,7 +222,8 @@ public final class FakeStore {
         let words = query.lowercased().split(separator: " ").map(String.init).filter { !["chords", "tab", "tabs"].contains($0) }
         return tabs.values
             .filter { tab in
-                guard let type = tab.tabType, types.contains(type) else { return false }
+                // private tabs are never in search
+                guard let type = tab.tabType, types.contains(type), !tab.isPrivate else { return false }
                 let haystack = (tab.songName + " " + tab.artistName).lowercased()
                 return words.allSatisfy { haystack.contains($0) }
             }

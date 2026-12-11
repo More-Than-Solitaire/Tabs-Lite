@@ -33,13 +33,24 @@ public struct Tab: Identifiable, Hashable, Sendable {
     public var contributorUserId: String = "0"
     public var contributorUserName: String = "Unregistered"
     public var content: String = ""
+    /// The uids of the people who can see a private tab, its author included
+    public var readers: [String] = []
 
     public var id: String { tabId }
 
     /// `Tab.tabType`: the kind of this tab, or nil if the app can't show it
     public var tabType: TabType? { TabType.fromServerName(type) }
 
-    public init(tabId: String, songId: String = "", songName: String = "", artistName: String = "", artistId: String = "", type: String = "Chords", version: Int = 1, votes: Int = 0, rating: Double = 0, date: Int64 = 0, status: String = "approved", tonalityName: String = "", versionDescription: String = "", versionsCount: Int = 1, difficulty: String = "novice", tuning: String = "E A D G B E", capo: Int = 0, contributorUserId: String = "0", contributorUserName: String = "Unregistered", content: String = "") {
+    /// `Tab.isPrivate`: only its `readers` can see it
+    public var isPrivate: Bool { status == Tab.statusPrivate }
+    /// `Tab.isSharedWithOthers`: someone besides its author can see it
+    public var isSharedWithOthers: Bool { readers.count > 1 }
+    /// `Tab.isWrittenBy`
+    public func isWrittenBy(_ uid: String?) -> Bool { uid != nil && contributorUserId == uid }
+    /// `Tab.STATUS_PRIVATE`
+    public static let statusPrivate = "private"
+
+    public init(tabId: String, songId: String = "", songName: String = "", artistName: String = "", artistId: String = "", type: String = "Chords", version: Int = 1, votes: Int = 0, rating: Double = 0, date: Int64 = 0, status: String = "approved", tonalityName: String = "", versionDescription: String = "", versionsCount: Int = 1, difficulty: String = "novice", tuning: String = "E A D G B E", capo: Int = 0, contributorUserId: String = "0", contributorUserName: String = "Unregistered", content: String = "", readers: [String] = []) {
         self.tabId = tabId
         self.songId = songId
         self.songName = songName
@@ -60,6 +71,7 @@ public struct Tab: Identifiable, Hashable, Sendable {
         self.contributorUserId = contributorUserId
         self.contributorUserName = contributorUserName
         self.content = content
+        self.readers = readers
     }
 }
 
@@ -295,10 +307,14 @@ public enum SharedPlaylist {
         public var title: String
         public var description: String
         public var entries: [Entry]
-        public init(title: String, description: String, entries: [Entry]) {
+        /// Shared with the viewer as one of the people it's shared with (they joined with an invite), rather
+        /// than with a link anyone can open. Its owner's private tabs in it are shared with them too.
+        public var isMember: Bool
+        public init(title: String, description: String, entries: [Entry], isMember: Bool = false) {
             self.title = title
             self.description = description
             self.entries = entries
+            self.isMember = isMember
         }
     }
 

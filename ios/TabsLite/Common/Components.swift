@@ -9,8 +9,17 @@ struct SongRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(tab.songName.isEmpty ? L.s("shared_playlist_unnamed_tab") : tab.songName)
-                    .font(.headline)
+                HStack(spacing: 6) {
+                    Text(tab.songName.isEmpty ? L.s("shared_playlist_unnamed_tab") : tab.songName)
+                        .font(.headline)
+                    if tab.isPrivate && tab.isSharedWithOthers {
+                        // a private tab shared with people
+                        Image(systemName: "person.2.fill")
+                            .font(.caption)
+                            .foregroundStyle(.tint)
+                            .accessibilityLabel(L.plural("label_shared_with_count", tab.readers.count - 1))
+                    }
+                }
                 Text(tab.artistName)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

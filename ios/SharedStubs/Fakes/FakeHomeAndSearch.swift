@@ -39,6 +39,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.playlists = FakeStore.sortPlaylists(store.playlists, by: settings.playlistSort)
         state.playlistsSortBy = settings.playlistSort
         state.sharedPlaylistSyncIds = store.sharedSyncIds
+        state.playlistsSharedWithPeople = Set(store.playlistMembers.filter { !$0.value.isEmpty }.keys)
         state.appTheme = settings.appTheme
         state.fontStyle = settings.fontStyle
         state.autoscrollMode = settings.autoscrollMode

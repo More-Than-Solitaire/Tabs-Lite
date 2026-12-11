@@ -77,7 +77,7 @@ final class SharedViewModelFactory: ViewModelFactory {
     func songVersions(songId: String, type: SharedStubs.TabType?) -> any SongVersionViewModeling {
         SongVersionAdapter(kotlin.songVersions(songId: songId, type: type?.sameCase(in: Shared.TabType.self)))
     }
-    func tab(tabId: String) -> any TabViewModeling { TabAdapter(kotlin.tab(tabId: tabId)) }
+    func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling { TabAdapter(kotlin.tab(tabId: tabId, openedWithInvite: openedWithInvite)) }
     func playlistEntry(entryId: Int) -> any TabViewModeling { TabAdapter(kotlin.playlistEntry(entryId: Int32(entryId))) }
     func playlist(playlistId: Int) -> any PlaylistViewModeling { PlaylistAdapter(kotlin.playlist(playlistId: Int32(playlistId))) }
     func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { SharedPlaylistAdapter(kotlin.sharedPlaylist(shareId: shareId)) }
@@ -92,4 +92,11 @@ final class SharedViewModelFactory: ViewModelFactory {
     }
     func advancedSettings() -> any AdvancedSettingsViewModeling { AdvancedSettingsAdapter(kotlin.advancedSettings()) }
     func account() -> any AccountViewModeling { AccountAdapter(kotlin.account()) }
+    func join(target: SharedStubs.SharingRules.Target, id: String, secret: String) -> any JoinViewModeling {
+        switch target {
+        case .tab: JoinAdapter(kotlin.joinTab(id: id, secret: secret), target: target)
+        case .playlist: JoinAdapter(kotlin.joinPlaylist(id: id, secret: secret), target: target)
+        }
+    }
+    func tabSharing(tabId: String) -> any TabSharingViewModeling { TabSharingAdapter(kotlin.tabSharing(tabId: tabId)) }
 }
