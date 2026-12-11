@@ -10,9 +10,15 @@ final class AutoscrollDriver: NSObject {
     var pointsPerSecond: Double = 30
     /// Called when autoscroll reaches the end of the tab
     var onReachedEnd: (() -> Void)?
+    /// Where the pages are while the tab is shown in columns, or nil in one column. In columns, scrolling would
+    /// move the top of the next column off the screen before it's read, so autoscroll turns a page each time it
+    /// would have scrolled a page's height instead.
+    var pages: TabPagePositions?
     private var displayLink: CADisplayLink?
     private var lastTimestamp: CFTimeInterval?
     private var position: Double = 0
+    /// How far autoscroll would have scrolled since the last page turn, in columns
+    private var pageProgress: Double = 0
 
     var isRunning: Bool { displayLink != nil }
 
@@ -20,6 +26,7 @@ final class AutoscrollDriver: NSObject {
         guard displayLink == nil else { return }
         position = Double(scrollView?.contentOffset.y ?? 0)
         lastTimestamp = nil
+        pageProgress = 0
         let link = CADisplayLink(target: self, selector: #selector(step))
         link.add(to: .main, forMode: .common)
         displayLink = link
@@ -41,11 +48,24 @@ final class AutoscrollDriver: NSObject {
 
     var pageHeight: CGFloat { (scrollView?.bounds.height ?? 600) * 0.85 }
 
+    /// How far to scroll to turn to the next (or previous) page of columns, or nil if the tab isn't in columns or
+    /// there's no page that way
+    func pageTurnDistance(forward: Bool) -> CGFloat? {
+        guard let pages, let scrollView else { return nil }
+        // the top of what's shown, below the navigation bar, in the window
+        let visibleTop = scrollView.convert(CGPoint(x: 0, y: scrollView.contentOffset.y + scrollView.adjustedContentInset.top), to: nil).y
+        return pages.turnDistance(forward: forward, visibleTop: visibleTop)
+    }
+
     @objc private func step(_ link: CADisplayLink) {
         guard let scrollView else { return }
         // after a stall (or time in the background), carry on as if at most 0.1 s had passed, so the tab doesn't jump
         let elapsed = min(link.timestamp - (lastTimestamp ?? link.timestamp), 0.1)
         lastTimestamp = link.timestamp
+        if let pages, pages.pageHeight > 0 {
+            turnPageWhenDue(scrollView, pageHeight: pages.pageHeight, elapsed: elapsed)
+            return
+        }
         // the user may have dragged the tab since the last frame
         if abs(Double(scrollView.contentOffset.y) - position) > 2 { position = Double(scrollView.contentOffset.y) }
         position += pointsPerSecond * elapsed
@@ -58,6 +78,22 @@ final class AutoscrollDriver: NSObject {
             return
         }
         scrollView.contentOffset.y = CGFloat(position)
+    }
+
+    /// In columns: turn to the next page once autoscroll would have scrolled a page's height
+    private func turnPageWhenDue(_ scrollView: UIScrollView, pageHeight: CGFloat, elapsed: Double) {
+        // stay still while the user is scrolling
+        guard !scrollView.isDragging && !scrollView.isDecelerating else { return }
+        pageProgress += pointsPerSecond * elapsed
+        guard pageProgress >= Double(pageHeight) else { return }
+        pageProgress = 0
+        let maxY = scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height
+        if scrollView.contentOffset.y >= maxY - 1 {
+            stop()
+            onReachedEnd?()
+            return
+        }
+        scroll(by: pageTurnDistance(forward: true) ?? pageHeight)
     }
 }
 
@@ -109,7 +145,8 @@ struct AutoscrollControls: View {
                         in: 0...1,
                         onEditingChanged: { editing in if !editing { onSpeedChangeFinished() } }
                     )
-                    .frame(maxWidth: 200)
+                    // longer on an iPad, for finer control
+                    .frame(maxWidth: DeviceScreen.isTablet ? 320 : 200)
                     .accessibilityLabel(L.s("smart_scroll_title"))
                     Image(systemName: "hare").foregroundStyle(.secondary).accessibilityHidden(true)
                 }

@@ -132,6 +132,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         state.isPlus = store.isPlus
         state.proAvailable = store.accountsAvailable
         state.chordNotation = store.settings.chordNotation
+        state.tabColumns = store.settings.tabColumns
         return state
     }
 
@@ -139,6 +140,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
     public func setAutoscrollHideSystemBars(hide: Bool) { store.settings.autoscrollHideSystemBars = hide }
     public func setPageTurnerMode(mode: PageTurnerMode) { if store.isPlus { store.settings.pageTurnerMode = mode } }
     public func setChordNotation(notation: ChordNotation) { store.settings.chordNotation = notation }
+    public func setTabColumns(columns: TabColumns) { store.settings.tabColumns = columns }
 }
 
 @Observable
@@ -273,10 +275,13 @@ public final class FakeTabPdfRenderer: TabPdfRenderer {
 public final class FakeViewModelFactory: ViewModelFactory {
     public let store: FakeStore
     public let services: PlatformServices
+    /// The length of the screen's shortest side when a tab opens, for an iPad's bigger text
+    private let smallestScreenWidth: () -> Double
 
-    public init(store: FakeStore = .shared, services: PlatformServices = FakeViewModelFactory.fakeServices()) {
+    public init(store: FakeStore = .shared, services: PlatformServices = FakeViewModelFactory.fakeServices(), smallestScreenWidth: @escaping () -> Double = { 0 }) {
         self.store = store
         self.services = services
+        self.smallestScreenWidth = smallestScreenWidth
     }
 
     public static func fakeServices(pdf: TabPdfRenderer = FakeTabPdfRenderer()) -> PlatformServices {
@@ -288,8 +293,8 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func artistSongs(artistId: String) -> any SearchViewModeling { FakeSearchViewModel(store: store, query: "", artistId: artistId, letUserChooseTypes: false) }
     public func songSelection(query: String) -> any SearchViewModeling { FakeSearchViewModel(store: store, query: query, letUserChooseTypes: false) }
     public func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling { FakeSongVersionViewModel(store: store, songId: songId, initialType: type) }
-    public func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling { FakeTabViewModel(store: store, tabId: tabId, openedWithInvite: openedWithInvite, pdf: services.pdf) }
-    public func playlistEntry(entryId: Int) -> any TabViewModeling { FakeTabViewModel(store: store, entryId: entryId, pdf: services.pdf) }
+    public func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling { FakeTabViewModel(store: store, tabId: tabId, openedWithInvite: openedWithInvite, pdf: services.pdf, smallestScreenWidth: smallestScreenWidth()) }
+    public func playlistEntry(entryId: Int) -> any TabViewModeling { FakeTabViewModel(store: store, entryId: entryId, pdf: services.pdf, smallestScreenWidth: smallestScreenWidth()) }
     public func playlist(playlistId: Int) -> any PlaylistViewModeling { FakePlaylistViewModel(store: store, playlistId: playlistId) }
     public func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { FakeSharedPlaylistViewModel(store: store, shareId: shareId) }
     public func createTabStart() -> any CreateTabStartViewModeling { FakeCreateTabStartViewModel(store: store) }

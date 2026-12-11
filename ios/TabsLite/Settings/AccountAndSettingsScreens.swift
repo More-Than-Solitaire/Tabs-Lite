@@ -30,6 +30,19 @@ struct AdvancedSettingsScreen: View {
                 Text(L.s("chord_notation_description"))
             }
 
+            // only an iPad's screen is big enough for two columns
+            if DeviceScreen.isTablet {
+                Section {
+                    Picker(selection: Binding(get: { state.tabColumns }, set: { viewModel.setTabColumns(columns: $0) })) {
+                        ForEach(TabColumns.allCases, id: \.self) { Text($0.label).tag($0) }
+                    } label: {
+                        Text(L.s("tab_columns_title"))
+                    }
+                } footer: {
+                    Text(L.s("tab_columns_description"))
+                }
+            }
+
             Section {
                 Link(destination: URL(string: "https://tabslite.com/dmca")!) {
                     VStack(alignment: .leading) {

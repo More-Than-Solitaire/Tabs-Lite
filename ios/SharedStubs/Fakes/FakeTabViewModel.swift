@@ -16,6 +16,8 @@ public final class FakeTabViewModel: TabViewModeling {
     private var selectedPlaylistId: Int?
     private var userMessage: UserMessage?
     private var fontSize: Double
+    /// How much bigger than the saved text size the tab is shown: bigger on an iPad (`TabPageLayout.defaultFontSize`)
+    private var fontSizeScale: Double = 1
     private var zoomStart: Double?
     private var currentChordIndex: Int?
 
@@ -23,24 +25,27 @@ public final class FakeTabViewModel: TabViewModeling {
     private var openedWithInvite = false
 
     /// Open a tab by ID
-    public convenience init(store: FakeStore = .shared, tabId: String, openedWithInvite: Bool = false, pdf: TabPdfRenderer? = nil) {
-        self.init(store: store, tabId: TabLink.normalizeTabId(tabId), entryId: nil, transpose: 0, pdf: pdf)
+    ///
+    /// - Parameter smallestScreenWidth: the length of the screen's shortest side, for an iPad's bigger text
+    public convenience init(store: FakeStore = .shared, tabId: String, openedWithInvite: Bool = false, pdf: TabPdfRenderer? = nil, smallestScreenWidth: Double = 0) {
+        self.init(store: store, tabId: TabLink.normalizeTabId(tabId), entryId: nil, transpose: 0, pdf: pdf, smallestScreenWidth: smallestScreenWidth)
         self.openedWithInvite = openedWithInvite
     }
 
     /// Open a playlist entry
-    public convenience init(store: FakeStore = .shared, entryId: Int, pdf: TabPdfRenderer? = nil) {
+    public convenience init(store: FakeStore = .shared, entryId: Int, pdf: TabPdfRenderer? = nil, smallestScreenWidth: Double = 0) {
         let entry = store.entry(entryId)
-        self.init(store: store, tabId: entry?.tab.tabId ?? "", entryId: entryId, transpose: entry?.entry.transpose ?? 0, pdf: pdf)
+        self.init(store: store, tabId: entry?.tab.tabId ?? "", entryId: entryId, transpose: entry?.entry.transpose ?? 0, pdf: pdf, smallestScreenWidth: smallestScreenWidth)
     }
 
-    private init(store: FakeStore, tabId: String, entryId: Int?, transpose: Int, pdf: TabPdfRenderer?) {
+    private init(store: FakeStore, tabId: String, entryId: Int?, transpose: Int, pdf: TabPdfRenderer?, smallestScreenWidth: Double) {
         self.store = store
         self.tabId = tabId
         self.entryId = entryId
         self.transpose = transpose
         self.pdf = pdf
-        self.fontSize = store.settings.fontSizeSp
+        self.fontSizeScale = TabPageLayout.defaultFontSize(systemDefault: 1, smallestScreenWidth: smallestScreenWidth)
+        self.fontSize = store.settings.fontSizeSp * fontSizeScale
         autoscroll.canFollowChords = true
         refreshContent()
     }
@@ -75,6 +80,7 @@ public final class FakeTabViewModel: TabViewModeling {
         state.canEditNote = store.isSignedIn
         state.fontSizeSp = fontSize
         state.fontStyle = settings.fontStyle
+        state.tabColumns = settings.tabColumns
         state.pageTurnerMode = store.isPlus ? settings.pageTurnerMode : .off
 
         var autoscroll = self.autoscroll
@@ -253,7 +259,7 @@ public final class FakeTabViewModel: TabViewModeling {
 
     public func onZoomFinished() {
         zoomStart = nil
-        store.settings.fontSizeSp = fontSize
+        store.settings.fontSizeSp = fontSize / fontSizeScale
     }
 
     /// The chords' instrument: a Pro one falls back to guitar without Pro, as `TabViewModel.instrument` does

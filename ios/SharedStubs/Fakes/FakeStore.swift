@@ -14,6 +14,7 @@ public struct FakeSettings: Hashable {
     public var autoscrollButtonOpacity: Double = 1
     public var autoscrollHideSystemBars = false
     public var pageTurnerMode: PageTurnerMode = .autoscroll
+    public var tabColumns: TabColumns = .auto
     public var chordNotation: ChordNotation = .english
     public var instrument: Instrument = .guitar
     public var chordTuning: ChordTuning? = ChordTuning.standard(.guitar)

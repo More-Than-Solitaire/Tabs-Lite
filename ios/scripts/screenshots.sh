@@ -5,7 +5,9 @@
 # screen on the fake ViewModels and sample data (-fakes).
 # With `foss`, it screenshots the free software edition (the TabsLiteFoss target) instead: the screens that
 # differ without accounts or Pro, mostly on the fakes, since its tabs come from the tabslite.com API.
-#   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder> [foss]
+# With `ipad` (on an iPad simulator), it screenshots what's different on an iPad, on the fakes: bigger text, a
+# tab in columns with the chords in a rail, the chord popover and the Columns on tablets setting.
+#   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder> [foss|ipad]
 set -euo pipefail
 DEVICE="$1"
 APP="$2"
@@ -45,10 +47,23 @@ foss_shots() {
   shoot foss-09-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
 }
 
+ipad_shots() {
+  # the simulator starts in portrait, where Auto shows one column and Two shows two
+  shoot ipad-01-tab -fakes -route tabslite://tab/sample-amazing-grace
+  shoot ipad-02-tab-two-columns -fakes -route tabslite://tab/sample-amazing-grace -tabColumns two -pinChords -fontSize 24
+  shoot ipad-03-tablature-two-columns -fakes -route tabslite://tab/sample-greensleeves -tabColumns two -fontSize 24
+  shoot ipad-04-chord-popover -fakes -route tabslite://tab/sample-amazing-grace -openChord G
+  shoot ipad-05-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
+}
+
 for APPEARANCE in light dark; do
   xcrun simctl ui "$DEVICE" appearance "$APPEARANCE"
   if [ "$EDITION" = foss ]; then
     foss_shots
+    continue
+  fi
+  if [ "$EDITION" = ipad ]; then
+    ipad_shots
     continue
   fi
   # real data: give the network time to answer

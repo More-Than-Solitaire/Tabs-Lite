@@ -150,6 +150,13 @@ jobs:
       - name: FOSS edition screenshots
         run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLiteFoss.app screenshots/foss foss
 
+      # what's different on an iPad (bigger text, columns, the chord rail and popover), with the app built above
+      - name: iPad screenshots
+        run: |
+          IPAD=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py ipad)
+          xcrun simctl boot "$IPAD" || true
+          bash scripts/screenshots.sh "$IPAD" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots/ipad ipad
+
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v7

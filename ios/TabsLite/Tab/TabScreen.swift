@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 /// A tab (`TabScreen.kt`), shared by `Route.tab` and `Route.playlistEntry`: its details, transposing and
 /// simplifying, the content with tappable chords, pinch to zoom, autoscroll, and the playlist's previous and
 /// next songs. The screen stays on while it's open.
+///
+/// On an iPad the text starts bigger, a wide screen shows the tab in pages of columns (the Columns on tablets
+/// setting) with the pinned chords in a rail down the side, and a chord opens in a popover by the chord tapped.
 struct TabScreen: View {
     let viewModel: any TabViewModeling
     /// Joining a private tab opened from an invite link, or nil if it wasn't opened from one
@@ -24,6 +27,14 @@ struct TabScreen: View {
     @State private var showingFeedback = false
     @State private var exportFormat: TabFileFormat?
     @FocusState private var focused: Bool
+    /// Where the pages are when the tab is shown in columns
+    @State private var pagePositions = TabPagePositions()
+    /// The size of the tab's area, which picks how many columns it's shown in
+    @State private var areaSize: CGSize = .zero
+    /// The height of the tab's scrolling area: a page, in columns
+    @State private var scrollHeight: CGFloat = 0
+    /// Where the tab was last tapped, which the chord popover points at on an iPad
+    @State private var tapLocation: CGPoint?
 
     private var state: TabUiState { viewModel.state }
 
@@ -75,7 +86,8 @@ struct TabScreen: View {
         .onChange(of: state.chordSequence) { _, _ in
             if state.wantsMicrophone, AVAudioApplication.shared.recordPermission == .granted { viewModel.startListening() }
         }
-        .sheet(isPresented: Binding(get: { state.chordDetails != nil }, set: { if !$0 { viewModel.onChordDetailsDismiss() } })) {
+        // an iPad shows the chord in a popover instead (`content`)
+        .sheet(isPresented: Binding(get: { state.chordDetails != nil && !DeviceScreen.isTablet }, set: { if !$0 { viewModel.onChordDetailsDismiss() } })) {
             if let details = state.chordDetails {
                 ChordSheet(details: details, chords: state.chords, viewModel: viewModel) {
                     viewModel.onChordDetailsDismiss()
@@ -140,7 +152,53 @@ struct TabScreen: View {
         .onAppear { focused = state.pageTurnerMode != .off }
     }
 
-    private func content(_ tab: Tab) -> some View {
+    /// How many columns the tab is shown in: more than one only on a wide iPad screen
+    private var columnCount: Int {
+        // following chords scrolls to the chord being played, which needs a single column
+        if state.wantsMicrophone { return 1 }
+        return state.tabColumns.count(width: Double(areaSize.width), height: Double(areaSize.height))
+    }
+
+    /// Whether the pinned chords go down the side rather than across the top: on a wide screen, where the tab has
+    /// room beside it but not to spare above it
+    private func chordsInRail(columns: Int) -> Bool {
+        let wide = Double(areaSize.width) >= TabColumns.autoTwoColumnWidth && Double(areaSize.height) >= TabColumns.minTwoColumnHeight
+        return state.chords.pinned && state.hasChords && (columns > 1 || wide)
+    }
+
+    @ViewBuilder private func content(_ tab: Tab) -> some View {
+        let columns = columnCount
+        let inRail = chordsInRail(columns: columns)
+        HStack(spacing: 0) {
+            scrollingContent(tab, columns: columns, chordsInRail: inRail)
+            if inRail {
+                PinnedChordsRail(chords: state.chords) { viewModel.onChordClick(chord: $0) }
+            }
+        }
+        // on an iPad the chord opens in a popover pointing at the chord tapped
+        .simultaneousGesture(SpatialTapGesture().onEnded { tapLocation = $0.location }, including: DeviceScreen.isTablet ? .all : .none)
+        .popover(
+            isPresented: Binding(get: { DeviceScreen.isTablet && state.chordDetails != nil }, set: { if !$0 { viewModel.onChordDetailsDismiss() } }),
+            attachmentAnchor: .rect(.rect(CGRect(origin: tapLocation ?? CGPoint(x: areaSize.width / 2, y: areaSize.height / 3), size: CGSize(width: 1, height: 1))))
+        ) {
+            if let details = state.chordDetails {
+                ChordSheet(details: details, chords: state.chords, viewModel: viewModel) {
+                    viewModel.onChordDetailsDismiss()
+                    router.push(.account)
+                }
+                .frame(width: 400, height: 520)
+            }
+        }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { areaSize = $0 }
+        .onChange(of: columns, initial: true) { _, columns in autoscroll.pages = columns > 1 ? pagePositions : nil }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let playlist = state.playlist {
+                PlaylistNavigationBar(playlist: playlist) { router.openPlaylistEntry(entryId: $0) }
+            }
+        }
+    }
+
+    private func scrollingContent(_ tab: Tab, columns: Int, chordsInRail: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 TabHeader(
@@ -172,6 +230,9 @@ struct TabScreen: View {
                     fontSize: state.fontSizeSp,
                     fontStyle: state.fontStyle,
                     notation: state.chords.chordNotation,
+                    columns: columns,
+                    pageHeight: scrollHeight,
+                    pages: pagePositions,
                     onChordClick: { viewModel.onChordClick(chord: $0) }
                 )
                 Spacer(minLength: 96)
@@ -179,13 +240,14 @@ struct TabScreen: View {
             .padding()
             .background(ScrollViewFinder { autoscroll.scrollView = $0 })
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { scrollHeight = $0 }
         .simultaneousGesture(
             MagnifyGesture()
                 .onChanged { viewModel.onZoom(zoomFactor: $0.magnification) }
                 .onEnded { _ in viewModel.onZoomFinished() }
         )
         .safeAreaInset(edge: .top, spacing: 0) {
-            if state.chords.pinned && state.hasChords {
+            if state.chords.pinned && state.hasChords && !chordsInRail {
                 PinnedChordsStrip(chords: state.chords) { viewModel.onChordClick(chord: $0) }
             }
         }
@@ -197,11 +259,6 @@ struct TabScreen: View {
                 onSpeedChangeFinished: { viewModel.onAutoscrollSliderValueChangeFinished() }
             )
             .padding()
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let playlist = state.playlist {
-                PlaylistNavigationBar(playlist: playlist) { router.openPlaylistEntry(entryId: $0) }
-            }
         }
     }
 
@@ -321,7 +378,8 @@ struct TabScreen: View {
         case .autoscroll:
             if forward { viewModel.onAutoscrollButtonClick() } else { autoscroll.scroll(by: -autoscroll.pageHeight / 4) }
         case .pageDown:
-            autoscroll.scroll(by: forward ? autoscroll.pageHeight : -autoscroll.pageHeight)
+            // in columns, to the top of the next (or previous) page
+            autoscroll.scroll(by: autoscroll.pageTurnDistance(forward: forward) ?? (forward ? autoscroll.pageHeight : -autoscroll.pageHeight))
         case .lineDown:
             autoscroll.scroll(by: forward ? state.fontSizeSp * 2.4 : -state.fontSizeSp * 2.4)
         }

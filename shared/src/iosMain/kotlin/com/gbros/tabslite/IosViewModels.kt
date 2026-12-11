@@ -15,6 +15,7 @@ import com.gbros.tabslite.ui.playlist.SharedPlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
+import com.gbros.tabslite.ui.tab.TabPageLayout
 import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
@@ -58,15 +59,19 @@ class IosViewModels(private val app: AppContainer) {
     /**
      * @param openedWithInvite whether the tab was opened from an invite link to a private tab, which
      * the user can't read until they join it
+     * @param smallestScreenWidth the length of the screen's shortest side, in points: an iPad's tabs
+     * start with bigger text ([TabPageLayout.defaultFontSize])
      */
-    fun tab(tabId: String, openedWithInvite: Boolean): TabViewModel = tabViewModel(tabId = tabId, entryId = null, openedWithInvite = openedWithInvite)
+    fun tab(tabId: String, openedWithInvite: Boolean, smallestScreenWidth: Float): TabViewModel =
+        tabViewModel(tabId = tabId, entryId = null, openedWithInvite = openedWithInvite, smallestScreenWidth = smallestScreenWidth)
 
-    fun playlistEntry(entryId: Int): TabViewModel = tabViewModel(tabId = null, entryId = entryId, openedWithInvite = false)
+    fun playlistEntry(entryId: Int, smallestScreenWidth: Float): TabViewModel =
+        tabViewModel(tabId = null, entryId = entryId, openedWithInvite = false, smallestScreenWidth = smallestScreenWidth)
 
-    private fun tabViewModel(tabId: String?, entryId: Int?, openedWithInvite: Boolean) = TabViewModel(
+    private fun tabViewModel(tabId: String?, entryId: Int?, openedWithInvite: Boolean, smallestScreenWidth: Float) = TabViewModel(
         tabId = tabId,
         entryId = entryId,
-        defaultFontSize = DEFAULT_FONT_SIZE,
+        defaultFontSize = TabPageLayout.defaultFontSize(DEFAULT_FONT_SIZE, smallestScreenWidth),
         tabs = app.tabs,
         playlists = app.playlists,
         account = app.account,
@@ -128,7 +133,10 @@ class IosViewModels(private val app: AppContainer) {
     fun createTabStart(): CreateTabStartViewModel = CreateTabStartViewModel(app)
 
     private companion object {
-        /** The tab text size before the user zooms, in points: Android's body text size (16sp) */
+        /**
+         * The tab text size before the user zooms, in points: Android's body text size (16sp). An
+         * iPad's is bigger.
+         */
         const val DEFAULT_FONT_SIZE = 16f
     }
 }

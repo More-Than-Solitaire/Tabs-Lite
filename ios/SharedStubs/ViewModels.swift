@@ -247,6 +247,7 @@ public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
     func setAutoscrollHideSystemBars(hide: Bool)
     func setPageTurnerMode(mode: PageTurnerMode)
     func setChordNotation(notation: ChordNotation)
+    func setTabColumns(columns: TabColumns)
 }
 
 /// `ui.account.AccountViewModel`, with Sign in with Apple and StoreKit in place of Play Billing

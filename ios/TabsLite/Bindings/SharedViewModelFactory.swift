@@ -68,7 +68,7 @@ enum ViewModelSource {
 
     static func makeFactory() -> any ViewModelFactory {
         useFakes
-            ? FakeViewModelFactory(services: FakeViewModelFactory.fakeServices(pdf: UIKitTabPdfRenderer()))
+            ? FakeViewModelFactory(services: FakeViewModelFactory.fakeServices(pdf: UIKitTabPdfRenderer()), smallestScreenWidth: { DeviceScreen.smallestWidth })
             : SharedViewModelFactory(app: .shared)
     }
 }
@@ -91,8 +91,12 @@ final class SharedViewModelFactory: ViewModelFactory {
     func songVersions(songId: String, type: SharedStubs.TabType?) -> any SongVersionViewModeling {
         SongVersionAdapter(kotlin.songVersions(songId: songId, type: type?.sameCase(in: Shared.TabType.self)))
     }
-    func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling { TabAdapter(kotlin.tab(tabId: tabId, openedWithInvite: openedWithInvite)) }
-    func playlistEntry(entryId: Int) -> any TabViewModeling { TabAdapter(kotlin.playlistEntry(entryId: Int32(entryId))) }
+    func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling {
+        TabAdapter(kotlin.tab(tabId: tabId, openedWithInvite: openedWithInvite, smallestScreenWidth: Float(DeviceScreen.smallestWidth)))
+    }
+    func playlistEntry(entryId: Int) -> any TabViewModeling {
+        TabAdapter(kotlin.playlistEntry(entryId: Int32(entryId), smallestScreenWidth: Float(DeviceScreen.smallestWidth)))
+    }
     func playlist(playlistId: Int) -> any PlaylistViewModeling { PlaylistAdapter(kotlin.playlist(playlistId: Int32(playlistId))) }
     func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { SharedPlaylistAdapter(kotlin.sharedPlaylist(shareId: shareId)) }
     func createTabStart() -> any CreateTabStartViewModeling { CreateTabStartAdapter(kotlin.createTabStart()) }

@@ -79,6 +79,7 @@ final class AdvancedSettingsAdapter: AdvancedSettingsViewModeling {
     func setAutoscrollHideSystemBars(hide: Bool) { kotlin.setAutoscrollHideSystemBars(hide: hide) }
     func setPageTurnerMode(mode: SharedStubs.PageTurnerMode) { kotlin.setPageTurnerMode(mode: mode.sameCase(in: Shared.PageTurnerMode.self)) }
     func setChordNotation(notation: SharedStubs.ChordNotation) { kotlin.setChordNotation(notation: notation.sameCase(in: Shared.ChordNotation.self)) }
+    func setTabColumns(columns: SharedStubs.TabColumns) { kotlin.setTabColumns(columns: columns.sameCase(in: Shared.TabColumns.self)) }
 }
 
 // MARK: - Conversions
@@ -156,5 +157,6 @@ extension SharedStubs.AdvancedSettingsUiState {
         isPlus = state.isPlus
         proAvailable = state.proAvailable
         chordNotation = state.chordNotation.sameCase(in: SharedStubs.ChordNotation.self)
+        tabColumns = state.tabColumns.sameCase(in: SharedStubs.TabColumns.self)
     }
 }
