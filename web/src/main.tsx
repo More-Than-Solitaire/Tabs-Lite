@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import './style.css';
 import type { ComponentChildren } from 'preact';
+import { useEffect } from 'preact/hooks';
 import { initAccount, subscribeAccount, useAccount } from './account/account';
 import { startSharing } from './account/sharing';
 import { startSync } from './account/sync';
@@ -19,9 +20,7 @@ import { AboutPage, PLAY_STORE_URL } from './views/AboutPage';
 import { AccountPage } from './views/AccountPage';
 import { ArtistPage } from './views/ArtistPage';
 import { BrowseArtistsPage, BrowseSongsPage } from './views/BrowsePages';
-import { CreateSongPage } from './views/CreateSongPage';
-import { CreateStartPage } from './views/CreateStartPage';
-import { CreateTabPage } from './views/CreateTabPage';
+import { CreateTabPage, createUrl } from './views/CreateTabPage';
 import { ContentPage, contentPageFor } from './views/ContentPage';
 import { HomePage } from './views/HomePage';
 import { PlaylistPage } from './views/PlaylistPage';
@@ -101,8 +100,20 @@ function App({ url }: { url: URL }) {
   if (/^\/account\/?$/.test(path)) return <AccountPage />;
   if (/^\/sign-in\/?$/.test(path)) return <SignInPage />;
 
-  if (/^\/create\/?$/.test(path)) return <CreateStartPage query={url.searchParams.get('q') ?? ''} />;
-  if (/^\/create\/song\/?$/.test(path)) return <CreateSongPage initialName={url.searchParams.get('name') ?? ''} />;
+  if (/^\/create\/?$/.test(path)) {
+    const query = url.searchParams.get('q') ?? '';
+    const newSong = url.searchParams.get('new') === '1';
+    return <CreateTabPage key={`${query}/${newSong}`} songQuery={query} newSong={newSong} />;
+  }
+  // the old Create Song page: a new tab, describing the new song in the editor's song picker
+  if (/^\/create\/song\/?$/.test(path)) {
+    const name = url.searchParams.get('name') ?? '';
+    return (
+      <ReplaceUrl to={createUrl(name, true)}>
+        <CreateTabPage key={`${name}/true`} songQuery={name} newSong />
+      </ReplaceUrl>
+    );
+  }
   const createTabSong = /^\/create\/tab\/?$/.test(path) && url.searchParams.get('song');
   if (createTabSong) {
     const from = url.searchParams.get('from') ?? undefined;
@@ -118,6 +129,15 @@ function App({ url }: { url: URL }) {
 
   // anything else lands on the home page
   return <HomePage />;
+}
+
+/**
+ * Shows `children` with the URL replaced by `to`, the page's current address, for old links. The
+ * URL changes without navigating, since `children` is already that page.
+ */
+function ReplaceUrl({ to, children }: { to: string; children: ComponentChildren }) {
+  useEffect(() => history.replaceState(null, '', to), [to]);
+  return <>{children}</>;
 }
 
 /**

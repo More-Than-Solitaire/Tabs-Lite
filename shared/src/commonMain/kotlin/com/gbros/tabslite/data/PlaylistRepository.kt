@@ -304,11 +304,13 @@ class PlaylistRepository(
     //#region playlists
 
     /**
-     * A playlist's tabs in order. If its links are broken, it's shown in the best order that can be
-     * recovered and relinked in that order.
+     * A playlist's tabs in order. Entries whose tabs aren't stored yet are left out until they are.
+     * If its links are broken, it's shown in the best order that can be recovered and relinked in
+     * that order.
      */
-    fun observePlaylistTabs(playlistId: Int): Flow<List<PlaylistTab>> = dataAccess.getPlaylistTabs(playlistId).map { unsorted ->
-        try {
+    fun observePlaylistTabs(playlistId: Int): Flow<List<PlaylistTab>> = dataAccess.observePlaylistEntries(playlistId).map { unsorted ->
+        // every entry is put in order, so entries whose tabs aren't stored don't break the links
+        val sorted = try {
             PlaylistEntry.sortLinkedList(unsorted) { it.entry }
         } catch (ex: BrokenLinkedListException) {
             AppLog.w(TAG, "Caught broken linked list sorting playlist $playlistId. Relinking it")
@@ -317,6 +319,7 @@ class PlaylistRepository(
             val byId = unsorted.associateBy { it.entry.entryId }
             ex.orderedEntryIds.distinct().mapNotNull { byId[it] }
         }
+        sorted.mapNotNull { row -> row.tab?.let { tab -> PlaylistTab(tab, row.entry) } }
     }
 
     /**

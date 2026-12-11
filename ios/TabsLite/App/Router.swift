@@ -18,14 +18,12 @@ enum Route: Hashable {
     case search(query: String)
     /// `ArtistSongsRoute(artistId)`
     case artistSongs(artistId: String)
-    /// `SongSelectionRoute(query, importUri)`: picking the song a new tab is a version of
-    case songSelection(query: String, importUri: URL?)
+
     /// `SongVersionRoute(songId, type)`
     case songVersion(songId: String, type: TabType?)
-    /// `CreateSongRoute(songName, importUri)`
-    case createSong(songName: String, importUri: URL?)
-    /// `CreateTabRoute(importUri)`
-    case createTab(importUri: URL?)
+    /// `CreateTabContentRoute(importUri, songQuery)` (`navigateToCreateTab`): a new tab whose song is picked in the
+    /// editor, starting with a search for `songQuery`
+    case createTab(importUri: URL?, songQuery: String? = nil)
     /// `CreateTabContentRoute(songId, tabId, editTabId, importUri)`
     case createTabContent(songId: String, tabId: String?, editTabId: String?, importUri: URL?)
     /// `AccountRoute`
@@ -101,7 +99,7 @@ final class Router {
     static func isInEdition(_ route: Route) -> Bool {
         #if FOSS
         switch route {
-        case .account, .createTab, .createTabContent, .createSong, .songSelection: return false
+        case .account, .createTab, .createTabContent: return false
         default: return true
         }
         #else
@@ -180,9 +178,9 @@ final class Router {
         case ("search", let q?): return .search(query: q)
         case ("song", let id?): return .songVersion(songId: id, type: nil)
         case ("artist", let id?): return .artistSongs(artistId: id)
-        case ("create", nil): return .createTab(importUri: nil)
+        case ("create", nil): return .createTab(importUri: nil, songQuery: URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value)
         case ("create", let songId?): return .createTabContent(songId: songId, tabId: segments.count > 2 ? segments[2] : nil, editTabId: nil, importUri: nil)
-        case ("createsong", _): return .createSong(songName: arg ?? "", importUri: nil)
+        case ("createsong", _): return .createTab(importUri: nil, songQuery: arg)
         case ("account", _): return .account
         case ("settings", "advanced"): return .advancedSettings
         case ("tunings", _): return .tuningPicker(instrument: arg.flatMap(TunerInstrument.init(rawValue:)))

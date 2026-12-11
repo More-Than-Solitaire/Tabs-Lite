@@ -55,21 +55,28 @@ fun ChordFollowMicrophone(
     // the popup shown before asking (ExplainFirst) or instead of asking (OpenSettings), if any
     var popup by rememberSaveable { mutableStateOf<MicrophoneRequest?>(null) }
     var returningFromSettings by rememberSaveable { mutableStateOf(false) }
+    // Android's permission dialog is open. It stays open when the activity is recreated (rotating),
+    // and its result comes to the recreated launcher, so the request isn't made again meanwhile.
+    var askingAndroid by rememberSaveable { mutableStateOf(false) }
     val currentStart by rememberUpdatedState(startListening)
     val currentStop by rememberUpdatedState(stopListening)
     val currentOnResult by rememberUpdatedState(onMicrophonePermissionResult)
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { result ->
+        askingAndroid = false
         granted = result
         if (result) context.onMicrophonePermissionGranted()
         onMicrophonePermissionResult(result)
     }
     val askAndroid = {
         context.recordMicrophonePermissionAsked()
+        askingAndroid = true
         permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     LaunchedEffect(wantsMicrophone) {
-        if (wantsMicrophone && !context.hasMicrophonePermission()) {
+        // not while Android's dialog is still open (after rotating): having asked, a new request
+        // would look refused before and show the popup that sends the user to settings over it
+        if (wantsMicrophone && !askingAndroid && !context.hasMicrophonePermission()) {
             when (val request = context.microphoneRequest()) {
                 MicrophoneRequest.Direct -> askAndroid()
                 MicrophoneRequest.ExplainFirst, MicrophoneRequest.OpenSettings -> popup = request

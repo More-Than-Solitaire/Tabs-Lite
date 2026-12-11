@@ -83,6 +83,12 @@ data class PlaylistUiState(
     val isCreatingInvite: Boolean = false,
 
     /**
+     * A link just made (the playlist's share link or an invite) for the screen to send, once;
+     * call [PlaylistViewModel.onLinkSent] after sending it
+     */
+    val linkToSend: String? = null,
+
+    /**
      * Who the playlist is shared with, with the name each chose; null until loaded
      */
     val people: List<SharingRules.Access>? = null,
@@ -123,6 +129,7 @@ class PlaylistViewModel(
         val error: String? = null,
         val inviteLink: String? = null,
         val isCreatingInvite: Boolean = false,
+        val linkToSend: String? = null,
         val people: List<SharingRules.Access>? = null,
         val isLoadingPeople: Boolean = false,
         val removingMembers: Set<String> = emptySet(),
@@ -153,6 +160,7 @@ class PlaylistViewModel(
             memberCount = members.size,
             inviteLink = share.inviteLink,
             isCreatingInvite = share.isCreatingInvite,
+            linkToSend = share.linkToSend,
             people = share.people,
             isLoadingPeople = share.isLoadingPeople,
             removingMembers = share.removingMembers,
@@ -166,12 +174,19 @@ class PlaylistViewModel(
     //#region sharing
 
     /**
-     * Publish the playlist, or get its link if it's already shared
-     *
-     * @param onShared Called with the link once the playlist is shared
+     * Publish the playlist, or get its link if it's already shared. The link is then in
+     * [PlaylistUiState.linkToSend].
      */
-    fun share(onShared: (link: String) -> Unit) = updateShare {
-        onShared(playlists.share(playlistId))
+    fun share() = updateShare {
+        val link = playlists.share(playlistId)
+        shareProgress.update { it.copy(linkToSend = link) }
+    }
+
+    /**
+     * The screen sent [PlaylistUiState.linkToSend]
+     */
+    fun onLinkSent() {
+        shareProgress.update { it.copy(linkToSend = null) }
     }
 
     /**
@@ -210,18 +225,15 @@ class PlaylistViewModel(
 
     /**
      * Make a new invite link to the playlist (Pro). Each tap makes another, so a link can be sent to
-     * one person at a time.
-     *
-     * @param onInvited Called with the link, to send it
+     * one person at a time. The link is then in [PlaylistUiState.linkToSend] too, to send it.
      */
-    fun invite(onInvited: (link: String) -> Unit = {}) {
+    fun invite() {
         if (shareProgress.value.isCreatingInvite) return
         shareProgress.update { it.copy(isCreatingInvite = true) }
         viewModelScope.launch {
             try {
                 val link = playlists.invite(playlistId)
-                shareProgress.update { it.copy(isCreatingInvite = false, inviteLink = link) }
-                onInvited(link)
+                shareProgress.update { it.copy(isCreatingInvite = false, inviteLink = link, linkToSend = link) }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
