@@ -56,6 +56,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.common.stringRes
@@ -348,8 +349,8 @@ fun CreateTabContentScreen(
             Button(
                 onClick = { showReview = true },
                 modifier = Modifier
-                    .fillMaxWidth()
                     .navigationBarsPadding()
+                    .readableWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text(stringResource(id = if (isEditOwn) R.string.action_review_and_save else R.string.action_review_and_submit))

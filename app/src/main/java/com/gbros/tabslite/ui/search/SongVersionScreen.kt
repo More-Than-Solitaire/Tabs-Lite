@@ -44,6 +44,7 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.ui.common.CenteredListWidth
 import com.gbros.tabslite.ui.common.RatingIcon
 import com.gbros.tabslite.ui.common.label
 import kotlinx.serialization.Serializable
@@ -150,10 +151,12 @@ fun SongVersionScreen(
             }
         }
 
-        LazyColumn {
-            items(state.versions, key = { it.tabId }) { version ->
-                SongVersionListItem(version = version) {
-                    onNavigateToTabByTabId(version.tabId)
+        CenteredListWidth { sides ->
+            LazyColumn(contentPadding = sides) {
+                items(state.versions, key = { it.tabId }) { version ->
+                    SongVersionListItem(version = version) {
+                        onNavigateToTabByTabId(version.tabId)
+                    }
                 }
             }
         }

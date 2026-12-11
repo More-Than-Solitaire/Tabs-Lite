@@ -192,6 +192,46 @@ struct SimplifyChordsSheet: View {
             Text(L.s(quality.nameKey) + "\n\n" + L.s(quality.nameKey + "_description") + "\n\n" + L.s(quality.commonness.key))
         }
     }
+
+    /// Customizing what each level keeps (Pro)
+    private var customizeSection: some View {
+        Section {
+            Toggle(isOn: Binding(get: { simplify.customize }, set: { viewModel.onSimplifyCustomizeToggled(customize: $0) })) {
+                HStack { Text(L.s("simplify_customize")); ProBadge(isPlus: simplify.isPlus) }
+            }
+            if simplify.customize {
+                let customization = simplify.isPlus ? simplify.customization : ChordCustomization()
+                // the chord names stay enabled, so anyone can long-press one to read about it
+                ForEach(ChordQuality.allCases.filter { $0 != .major }, id: \.self) { quality in
+                    HStack {
+                        ChordQualityLabel(quality: quality, notation: simplify.notation)
+                            .onLongPressGesture { infoQuality = quality }
+                            .accessibilityAction(named: L.s("simplify_quality_info_action")) { infoQuality = quality }
+                        Spacer()
+                        Toggle("", isOn: Binding(
+                            get: { customization.keeps(quality, level: simplify.level) },
+                            set: { viewModel.onSimplifyQualityToggled(quality: quality, keep: $0) }
+                        ))
+                        .labelsHidden()
+                        .disabled(!simplify.isPlus)
+                    }
+                }
+                Group {
+                    Toggle(isOn: Binding(get: { customization.keepBass ?? (simplify.level >= 3) }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) })) { Text(L.styled("simplify_keep_bass")) }
+                    Toggle(L.s("simplify_keep_repeats"), isOn: Binding(get: { customization.keepRepeats }, set: { viewModel.onSimplifyKeepRepeatsToggled(keep: $0) }))
+                }
+                .disabled(!simplify.isPlus)
+                if !simplify.isPlus {
+                    Text(L.s("simplify_plus_needed")).font(.subheadline)
+                    Button(L.s("plus_action_get"), action: onGetPro)
+                }
+            }
+        } footer: {
+            if simplify.customize {
+                Text(L.s("simplify_customize_description"))
+            }
+        }
+    }
 }
 
 /// A kind of chord on C (`SimplifyChordsSheet.kt`'s chips), with the part that makes it this kind (its suffix) in bold
@@ -242,46 +282,6 @@ extension ChordCommonness {
         case .common: "chord_commonness_common"
         case .uncommon: "chord_commonness_uncommon"
         case .rare: "chord_commonness_rare"
-        }
-    }
-
-    /// Customizing what each level keeps (Pro)
-    private var customizeSection: some View {
-        Section {
-            Toggle(isOn: Binding(get: { simplify.customize }, set: { viewModel.onSimplifyCustomizeToggled(customize: $0) })) {
-                HStack { Text(L.s("simplify_customize")); ProBadge(isPlus: simplify.isPlus) }
-            }
-            if simplify.customize {
-                let customization = simplify.isPlus ? simplify.customization : ChordCustomization()
-                // the chord names stay enabled, so anyone can long-press one to read about it
-                ForEach(ChordQuality.allCases.filter { $0 != .major }, id: \.self) { quality in
-                    HStack {
-                        ChordQualityLabel(quality: quality, notation: simplify.notation)
-                            .onLongPressGesture { infoQuality = quality }
-                            .accessibilityAction(named: L.s("simplify_quality_info_action")) { infoQuality = quality }
-                        Spacer()
-                        Toggle("", isOn: Binding(
-                            get: { customization.keeps(quality, level: simplify.level) },
-                            set: { viewModel.onSimplifyQualityToggled(quality: quality, keep: $0) }
-                        ))
-                        .labelsHidden()
-                        .disabled(!simplify.isPlus)
-                    }
-                }
-                Group {
-                    Toggle(isOn: Binding(get: { customization.keepBass ?? (simplify.level >= 3) }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) })) { Text(L.styled("simplify_keep_bass")) }
-                    Toggle(L.s("simplify_keep_repeats"), isOn: Binding(get: { customization.keepRepeats }, set: { viewModel.onSimplifyKeepRepeatsToggled(keep: $0) }))
-                }
-                .disabled(!simplify.isPlus)
-                if !simplify.isPlus {
-                    Text(L.s("simplify_plus_needed")).font(.subheadline)
-                    Button(L.s("plus_action_get"), action: onGetPro)
-                }
-            }
-        } footer: {
-            if simplify.customize {
-                Text(L.s("simplify_customize_description"))
-            }
         }
     }
 }

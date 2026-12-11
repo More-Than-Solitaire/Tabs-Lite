@@ -1,6 +1,5 @@
 package com.gbros.tabslite.ui.home
 
-import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -54,17 +54,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.ThemeSelection
@@ -107,10 +108,12 @@ fun AboutDialog(
     onNavigateToAdvancedSettings: () -> Unit,
     onSendFeedbackClicked: () -> Unit,
 ) {
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val windowSize = currentWindowSize()
+    // two columns where the window is wider than it's tall, at most 840dp wide on a tablet
+    val isWide = windowSize.isWide
     Dialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = !isLandscape)
+        properties = DialogProperties(usePlatformDefaultWidth = !isWide)
     ) {
         BoxWithConstraints {
             val dialogMaxHeight = maxHeight * 0.98f
@@ -118,11 +121,11 @@ fun AboutDialog(
             Card(
                 modifier = modifier
                     .heightIn(max = dialogMaxHeight)
-                    .then(if (isLandscape) Modifier.fillMaxWidth(0.95f) else Modifier),
+                    .then(if (isWide) Modifier.widthIn(max = if (windowSize.isLarge) 840.dp else Dp.Infinity).fillMaxWidth(0.95f) else Modifier),
                 shape = MaterialTheme.shapes.extraLarge
             ) {
                 Column(modifier = Modifier.heightIn(max = dialogMaxHeight)) {
-                    MenuHeader(isLandscape = isLandscape, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount, showLeaveReview = showLeaveReview)
+                    MenuHeader(isWide = isWide, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount, showLeaveReview = showLeaveReview)
 
                     // creating and importing tabs, the tuner, and backups
                     val actions = @Composable { shapeOf: @Composable (Int) -> Shape ->
@@ -175,7 +178,7 @@ fun AboutDialog(
                         }
                     }
 
-                    if (isLandscape) {
+                    if (isWide) {
                         // two columns, so the actions and the settings both fit with little scrolling
                         Row(
                             modifier = Modifier
@@ -240,8 +243,8 @@ private fun groupedShape(index: Int, count: Int): Shape {
 }
 
 @Composable
-private fun MenuHeader(isLandscape: Boolean, onDismissRequest: () -> Unit, onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
-    if (isLandscape) {
+private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
+    if (isWide) {
         val uriHandler = LocalUriHandler.current
         Row(
             modifier = Modifier

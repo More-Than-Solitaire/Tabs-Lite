@@ -55,6 +55,7 @@ struct SearchResultsScreen: View {
                 }
             }
         }
+        .readableWidth(listMaxWidth)
         .overlay { emptyState }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -185,6 +186,7 @@ struct SongVersionScreen: View {
                 }
             }
         }
+        .readableWidth(listMaxWidth)
         .listStyle(.plain)
         .overlay {
             if state.versions.isEmpty { ProgressView() }

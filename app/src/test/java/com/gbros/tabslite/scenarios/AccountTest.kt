@@ -223,4 +223,16 @@ class AccountTest {
         assertFalse(state.isPlus)
         assertEquals(AccountRepository.LinkState.BelongsToAnotherAccount, state.linkState)
     }
+
+    @Test
+    fun aPurchaseMadeFromAnotherAccountIsntLinked() = app.scenario {
+        accountServer.boughtBy("earlier-purchase", uid = "someone-else")
+        playStore.alreadyBought("earlier-purchase")
+
+        signIn("buyer")
+
+        val state = newAccountScreen().state.shown()
+        assertFalse(state.isPlus)
+        assertEquals(AccountRepository.LinkState.BelongsToAnotherAccount, state.linkState)
+    }
 }
