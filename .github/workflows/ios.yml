@@ -46,6 +46,23 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v7
+        with:
+          # the parent commit too, to see what changed
+          fetch-depth: 2
+
+      # The screenshots (and the emulators they need) take a large part of the job, so they only run when the iOS
+      # app or the shared code it shows changed: when ios/ or shared/ differ from the parent commit (a PR's merge
+      # commit's parent is the base branch; on master, the merged PR's commit), or on a manual run.
+      - name: Decide whether to take screenshots
+        id: shots
+        working-directory: .
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ] || ! git diff --quiet HEAD^1 HEAD -- ios/ shared/; then
+            echo "take=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "take=false" >> "$GITHUB_OUTPUT"
+            echo "Neither ios/ nor shared/ changed, so no screenshots"
+          fi
 
       # the app's Xcode build runs Gradle to build the shared Kotlin framework
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -125,6 +142,7 @@ jobs:
       # The app built above uses the demo-tabslite project on the local emulators, never production. They start
       # in the background while the tests run (which use the fakes), and the screenshots wait for them below.
       - name: Start the Firebase emulators
+        if: steps.shots.outputs.take == 'true'
         working-directory: .
         run: |
           nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
@@ -140,6 +158,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
 
       - name: Add the sample data to the Firebase emulators
+        if: steps.shots.outputs.take == 'true'
         working-directory: .
         run: |
           for i in $(seq 1 90); do curl -s localhost:8080 > /dev/null && break; sleep 2; done
@@ -147,6 +166,7 @@ jobs:
           node ios/scripts/seed-emulator.mjs
 
       - name: Screenshots
+        if: steps.shots.outputs.take == 'true'
         run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots
 
       # The free software edition (the TabsLiteFoss target): the same sources without Firebase, Google
@@ -185,6 +205,7 @@ jobs:
           fi
 
       - name: FOSS edition screenshots
+        if: steps.shots.outputs.take == 'true'
         run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLiteFoss.app screenshots/foss foss
 
       - name: Upload screenshots

@@ -319,7 +319,8 @@ each main screen with `-tab`/`-route tabslite://...` launch arguments and saves 
 (`TabsLiteUITests`, on the fakes). It then builds the `TabsLite FOSS` scheme for the simulator, checks the app
 has no Firebase, Google sign-in, Sentry or StoreKit in it, and adds its screenshots (`screenshots.sh ... foss`)
 in `foss/`. Both app targets build the `Shared` framework themselves in a pre-build script
-(`./gradlew :shared:embedAndSignAppleFrameworkForXcode`), so a Mac needs JDK 21 and the job sets one up.
+(`./gradlew :shared:embedAndSignAppleFrameworkForXcode`), so a Mac needs JDK 21 and the job sets one up. The
+screenshots are only taken when `ios/` or `shared/` changed, or when the workflow is run by hand.
 
 On a Mac: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds
 don't need signing; device builds need a team with the Associated Domains and Sign in with Apple capabilities.
