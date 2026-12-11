@@ -192,6 +192,47 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(create.state.selectionStart, 12)
         XCTAssertFalse(create.state.problems.contains(.noContent))
     }
+
+    func testNewTabPicksAFoundSong() {
+        let create = FakeCreateTabViewModel(store: FakeStore(), songId: nil, songQuery: "amazing")
+        XCTAssertTrue(create.state.canChangeSong)
+        XCTAssertEqual(create.state.problems.first, .noSong)
+        XCTAssertEqual(create.state.songPicker.query, "amazing")
+        let found = try! XCTUnwrap(create.state.songPicker.results.first { $0.songName == "Amazing Grace" })
+        create.songPicked(song: found)
+        XCTAssertEqual(create.state.songName, "Amazing Grace")
+        XCTAssertEqual(create.state.artistName, "John Newton")
+        XCTAssertFalse(create.state.songIsNew)
+        XCTAssertFalse(create.state.problems.contains(.noSong))
+    }
+
+    func testNewSongIsAddedOnlyWithTheTab() {
+        let store = FakeStore()
+        let create = FakeCreateTabViewModel(store: store, songId: nil)
+        create.newSongUpdated(songName: "New Song", artistName: "John Newton", genre: .folk)
+        XCTAssertEqual(create.state.songPicker.artistMatch, .existing)
+        create.newSongUpdated(songName: "New Song", artistName: "Someone New", genre: .folk)
+        XCTAssertEqual(create.state.songPicker.artistMatch, .new)
+        create.newSongPicked()
+        XCTAssertTrue(create.state.songIsNew)
+        XCTAssertEqual(create.state.songName, "New Song")
+        XCTAssertTrue(store.newSongs.isEmpty)
+
+        create.contentUpdated(content: "{ch:G}Hello", selectionStart: 0, selectionEnd: 0)
+        create.difficultyUpdated(difficulty: .novice)
+        create.tuningUpdated(tuning: TabTuning.allCases[0])
+        XCTAssertTrue(create.state.canSubmit)
+        create.submitTab()
+        XCTAssertEqual(store.newSongs.values.map(\.name), ["New Song"])
+        let tab = try! XCTUnwrap(create.state.createdTabId.flatMap { store.tabs[$0] })
+        XCTAssertEqual(store.newSongs[tab.songId]?.artist, "Someone New")
+    }
+
+    func testVersionsKeepTheirSong() {
+        let create = FakeCreateTabViewModel(store: FakeStore(), songId: "song-amazing-grace", tabId: "sample-amazing-grace")
+        XCTAssertFalse(create.state.canChangeSong)
+        XCTAssertEqual(create.state.songName, "Amazing Grace")
+    }
 }
 
 final class RouterTests: XCTestCase {
@@ -221,6 +262,13 @@ final class RouterTests: XCTestCase {
         XCTAssertEqual(SharingRules.normalizeName("  Ada \n  Lovelace "), "Ada Lovelace")
         XCTAssertFalse(SharingRules.isValidName("   "))
         XCTAssertEqual(SharingRules.normalizeName(String(repeating: "a", count: 150)).count, SharingRules.maxNameLength)
+    }
+
+    func testCreateLinksOpenTheEditor() {
+        XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/create")!), .createTab(importUri: nil, songQuery: nil))
+        XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/create?q=Amazing%20Grace")!), .createTab(importUri: nil, songQuery: "Amazing Grace"))
+        XCTAssertEqual(Router.route(for: URL(string: "tabslite://createsong/Amazing%20Grace")!), .createTab(importUri: nil, songQuery: "Amazing Grace"))
+        XCTAssertEqual(Router.route(for: URL(string: "https://tabslite.com/create/song-1")!), .createTabContent(songId: "song-1", tabId: nil, editTabId: nil, importUri: nil))
     }
 
     func testAppLinks() {
@@ -422,8 +470,8 @@ final class EditionTests: XCTestCase {
     }
 
     func testWebLinksEncodeTheirParameters() {
-        XCTAssertEqual(CreateOnWeb.newSong(songName: " Amazing Grace "), "https://tabslite.com/create/song?name=Amazing%20Grace")
-        XCTAssertEqual(CreateOnWeb.newSong(), "https://tabslite.com/create/song")
+        XCTAssertEqual(CreateOnWeb.create(songQuery: " Amazing Grace "), "https://tabslite.com/create?q=Amazing%20Grace")
+        XCTAssertEqual(CreateOnWeb.create(), "https://tabslite.com/create")
         XCTAssertEqual(CreateOnWeb.suggestFix(songId: "a&b", tabId: "1/2"), "https://tabslite.com/create/tab?song=a%26b&fix=1%2F2")
     }
 

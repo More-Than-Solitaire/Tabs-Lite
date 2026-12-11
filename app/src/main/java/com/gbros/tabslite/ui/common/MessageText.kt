@@ -9,12 +9,9 @@ import com.gbros.tabslite.R
  */
 @StringRes
 fun Message.stringRes(): Int = when (this) {
-    Message.ArtistNameNotFound -> R.string.message_artist_name_not_found
     Message.ChordFollowMicrophoneError -> R.string.message_chord_follow_microphone_error
     Message.ChordFollowNeedsMicrophone -> R.string.message_chord_follow_needs_microphone
-    Message.ErrorCreatingArtist -> R.string.message_error_creating_artist
     Message.ErrorCreatingSong -> R.string.message_error_creating_song
-    Message.ErrorFetchingArtistId -> R.string.message_error_fetching_artist_id
     Message.ExportFailed -> R.string.message_export_failed
     Message.ExportSuccess -> R.string.message_export_success
     Message.FeedbackSent -> R.string.message_feedback_sent

@@ -149,25 +149,6 @@ public protocol SharedPlaylistViewModeling: AnyObject, Observable {
     func saveCopy(onSaved: @escaping (_ playlistId: Int) -> Void)
 }
 
-/// `ui.create.CreateSongViewModel`
-public protocol CreateSongViewModeling: AnyObject, Observable {
-    /// The song name as typed (Compose state on Android)
-    var songName: String { get }
-    var state: CreateSongUiState { get }
-    func songNameUpdated(name: String)
-    func songGenreUpdated(genre: SongGenre)
-    func artistNameUpdated(name: String)
-    func createNewArtist()
-    func createSong()
-}
-
-/// The start of creating a tab (`CreateTabRoute`): a search for the song the tab is a version of. Android
-/// builds this screen from a `TabSearchBarViewModel` and the account's sign-in state.
-public protocol CreateTabStartViewModeling: AnyObject, Observable {
-    var tabSearchBarViewModel: any TabSearchBarViewModeling { get }
-    var isSignedIn: Bool { get }
-}
-
 /// `ui.create.FretPadKey`: a key on the fret pad
 public enum FretPadKey: Hashable, Sendable {
     case digit(Int)
@@ -214,6 +195,14 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     /// Insert `{ch:chord}` at the markup editor's cursor
     func insertChord(chord: String)
     func editorModeUpdated(mode: EditorMode)
+    /// What's typed in the song picker's search field changed; songs are searched for once the typing pauses
+    func songQueryUpdated(query: String)
+    /// Write the tab for `song`, one the song picker found
+    func songPicked(song: SongChoice)
+    /// The song picker's new song fields changed; the artist is looked up once the typing pauses
+    func newSongUpdated(songName: String, artistName: String, genre: SongGenre)
+    /// Write the tab for the new song described in the song picker. Nothing is added until the tab is submitted.
+    func newSongPicked()
     func submitTab()
 }
 
@@ -271,16 +260,15 @@ public protocol ViewModelFactory: AnyObject {
     func home() -> any HomeViewModeling
     func search(query: String) -> any SearchViewModeling
     func artistSongs(artistId: String) -> any SearchViewModeling
-    func songSelection(query: String) -> any SearchViewModeling
+
     func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling
     /// `openedWithInvite`: opened from an invite link to a private tab, which the user can't read until they join
     func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling
     func playlistEntry(entryId: Int) -> any TabViewModeling
     func playlist(playlistId: Int) -> any PlaylistViewModeling
     func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling
-    func createTabStart() -> any CreateTabStartViewModeling
-    func createSong(songName: String) -> any CreateSongViewModeling
-    func createTab(songId: String, tabId: String?, editTabId: String?, importFile: URL?) -> any CreateTabViewModeling
+    /// `songId` nil: a new tab whose song is picked in the editor, starting with a search for `songQuery`
+    func createTab(songId: String?, tabId: String?, editTabId: String?, importFile: URL?, songQuery: String?) -> any CreateTabViewModeling
     func tuner() -> any TunerViewModeling
     func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling
     func advancedSettings() -> any AdvancedSettingsViewModeling
