@@ -70,7 +70,8 @@ final class Router {
     }
 
     func path(_ tab: AppTab) -> Binding<[Route]> {
-        Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
+        // NavigationLinks append here rather than through `push`, so they're kept to this edition's screens too
+        Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0.filter(Router.isInEdition) })
     }
 
     private var current: [Route] {
@@ -78,7 +79,24 @@ final class Router {
         set { paths[selectedTab] = newValue }
     }
 
-    func push(_ route: Route) { current.append(route) }
+    func push(_ route: Route) {
+        // a screen this edition doesn't have isn't opened, even if a button for it slipped through
+        guard Router.isInEdition(route) else { return }
+        current.append(route)
+    }
+
+    /// Whether this edition has the screen `route` opens. The edition without accounts (`TabsLiteFoss`) has no
+    /// account or create screens: tabs are created on tabslite.com.
+    static func isInEdition(_ route: Route) -> Bool {
+        #if FOSS
+        switch route {
+        case .account, .createTab, .createTabContent, .createSong, .songSelection: return false
+        default: return true
+        }
+        #else
+        return true
+        #endif
+    }
 
     func pop() {
         if !current.isEmpty { current.removeLast() }
@@ -115,6 +133,11 @@ final class Router {
 
     /// The route a link opens: the deep links Android registers, plus the launch routes CI uses
     static func route(for url: URL) -> Route? {
+        guard let route = linkRoute(for: url), isInEdition(route) else { return nil }
+        return route
+    }
+
+    private static func linkRoute(for url: URL) -> Route? {
         let parts = url.pathComponents.filter { $0 != "/" }
         let host = url.host?.lowercased() ?? ""
         // https://tabslite.com/tab/{id} -> ["tab", id]; tabslite://tab/{id} -> host "tab", [id]

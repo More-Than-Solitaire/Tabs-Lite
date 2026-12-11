@@ -46,11 +46,15 @@ targets:
         SKIP_INSTALL: YES
         DEFINES_MODULE: YES
 
+  # The full edition (App Store): Firebase, accounts, Tabs Lite Pro with StoreKit, and Sentry
   TabsLite:
     type: application
     platform: iOS
     sources:
       - path: TabsLite
+        excludes:
+          # the TabsLiteFoss target's
+          - Info-FOSS.plist
     dependencies:
       - target: SharedStubs
       - package: Firebase
@@ -152,6 +156,84 @@ targets:
         # the ios project in Sentry (a DSN isn't a secret); CI builds with it empty, which turns Sentry off
         SENTRY_DSN: https://d8f348e63f6e19f653200736de440123@o4510925368393728.ingest.us.sentry.io/4512579095822336
 
+  # The free software edition (Edition.FOSS): the same app without Firebase, Google sign-in, Sentry or
+  # StoreKit, so without accounts or Tabs Lite Pro. It reads tabs, chord shapes and linked playlists through
+  # the tabslite.com API (createIosFossAppContainer), and its code differs from TabsLite's only behind
+  # `#if FOSS`. Its own bundle ID, since two apps can't share one.
+  TabsLiteFoss:
+    type: application
+    platform: iOS
+    sources:
+      - path: TabsLite
+        excludes:
+          # the Firebase, Google sign-in, Sentry and StoreKit code, and the full edition's Info.plist and
+          # entitlements
+          - Platform/FirebaseBridges.swift
+          - Platform/AuthBridges.swift
+          - Platform/SentryServices.swift
+          - Platform/StoreKitService.swift
+          - GoogleService-Info.plist
+          - Info.plist
+          - TabsLite.entitlements
+          - Info-FOSS.plist
+    # no Swift packages
+    dependencies:
+      - target: SharedStubs
+    # the shared Kotlin framework, as for TabsLite
+    preBuildScripts:
+      - name: Build the shared Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode --console=plain
+    info:
+      path: TabsLite/Info-FOSS.plist
+      properties:
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
+        LSRequiresIPhoneOS: true
+        CFBundleDisplayName: Tabs Lite
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.music
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSMicrophoneUsageDescription: Tabs Lite listens to your instrument to tune it and to follow the chords you play.
+        ITSAppUsesNonExemptEncryption: false
+        # the app's own links (no Google sign-in redirect). https://tabslite.com links don't open it: its
+        # bundle ID isn't in tabslite.com's apple-app-site-association, and it has no associated domains.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.gbros.tabslite
+            CFBundleURLSchemes:
+              - tabslite
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite.foss
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) FOSS
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: $(inherited) -framework Shared
+        # the Gradle build writes outside the sandbox
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+
   TabsLiteTests:
     type: bundle.unit-test
     platform: iOS
@@ -199,3 +281,8 @@ schemes:
         - TabsLiteTests
         - TabsLiteUITests
       gatherCoverageData: false
+  # The free software edition (the TabsLiteFoss target)
+  TabsLite FOSS:
+    build:
+      targets:
+        TabsLiteFoss: all

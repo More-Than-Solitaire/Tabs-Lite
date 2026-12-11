@@ -29,31 +29,8 @@ struct AdvancedSettingsScreen: View {
             }
 
             // a Pro setting: without Pro the picker shows Off, its other modes are marked Pro and disabled,
-            // and a button gets Pro
-            Section {
-                Picker(selection: Binding(get: { state.isPlus ? state.pageTurnerMode : .off }, set: { viewModel.setPageTurnerMode(mode: $0) })) {
-                    ForEach(PageTurnerMode.allCases, id: \.self) { mode in
-                        let locked = !state.isPlus && mode != .off
-                        Group {
-                            if locked {
-                                Label(mode.label + " · " + L.s("plus_badge"), systemImage: "lock.fill")
-                                    .accessibilityLabel(mode.label + ", " + L.s("plus_setting_locked"))
-                            } else {
-                                Text(mode.label)
-                            }
-                        }
-                        .tag(mode)
-                        .disabled(locked)
-                    }
-                } label: {
-                    HStack { Text(L.s("page_turner_selection_title")); ProBadge(isPlus: state.isPlus) }
-                }
-                if !state.isPlus {
-                    Button(L.s("plus_action_get")) { router.push(.account) }
-                }
-            } footer: {
-                Text(L.s("page_turner_setting_description"))
-            }
+            // and a button gets Pro. An edition without Pro leaves it out.
+            if state.showProSettings { pageTurnerSection }
 
             Section {
                 Picker(selection: Binding(get: { state.chordNotation }, set: { viewModel.setChordNotation(notation: $0) })) {
@@ -76,6 +53,34 @@ struct AdvancedSettingsScreen: View {
         }
         .navigationTitle(L.s("advanced_settings_title"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// The page turner (Pro)
+    private var pageTurnerSection: some View {
+        Section {
+            Picker(selection: Binding(get: { state.isPlus ? state.pageTurnerMode : .off }, set: { viewModel.setPageTurnerMode(mode: $0) })) {
+                ForEach(PageTurnerMode.allCases, id: \.self) { mode in
+                    let locked = !state.isPlus && mode != .off
+                    Group {
+                        if locked {
+                            Label(mode.label + " · " + L.s("plus_badge"), systemImage: "lock.fill")
+                                .accessibilityLabel(mode.label + ", " + L.s("plus_setting_locked"))
+                        } else {
+                            Text(mode.label)
+                        }
+                    }
+                    .tag(mode)
+                    .disabled(locked)
+                }
+            } label: {
+                HStack { Text(L.s("page_turner_selection_title")); ProBadge(isPlus: state.isPlus) }
+            }
+            if !state.isPlus {
+                Button(L.s("plus_action_get")) { router.push(.account) }
+            }
+        } footer: {
+            Text(L.s("page_turner_setting_description"))
+        }
     }
 }
 

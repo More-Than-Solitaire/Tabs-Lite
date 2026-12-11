@@ -229,7 +229,8 @@ struct ChordSheet: View {
 }
 
 /// The instrument, tuning, flats and notation for chords (`ChordSettingsMenu.kt`, `InstrumentSelector.kt`).
-/// Tabs Lite Pro instruments and tunings are marked Pro, and picking one without Pro calls `onGetPro` instead.
+/// Tabs Lite Pro instruments and tunings are marked Pro, and picking one without Pro calls `onGetPro` instead;
+/// an edition without Pro leaves them out (`instrumentOptions`, `tuningOptions`).
 struct ChordSettingsMenu: View {
     let chords: TabChordsUiState
     let viewModel: any TabViewModeling
@@ -241,12 +242,12 @@ struct ChordSettingsMenu: View {
             Picker(L.s("chord_instrument_menu_description"), selection: Binding(get: { chords.instrument }, set: { instrument in
                 if instrument.isPlus && !chords.isPlus { onGetPro() } else { viewModel.onInstrumentSelected(instrument: instrument) }
             })) {
-                ForEach(Instrument.allCases, id: \.self) { instrument in
+                ForEach(chords.instrumentOptions, id: \.self) { instrument in
                     option(instrument.label, isPro: instrument.isPlus).tag(instrument)
                 }
             }
             .pickerStyle(.menu)
-            let tunings = ChordTuning.all(chords.instrument)
+            let tunings = chords.tuningOptions
             if tunings.count > 1 {
                 Picker(L.s("chord_tuning_menu_description"), selection: Binding(get: { chords.tuning ?? tunings[0] }, set: { tuning in
                     if tuning.isAvailable(isPlus: chords.isPlus) { viewModel.onTuningSelected(tuning: tuning) } else { onGetPro() }

@@ -30,6 +30,42 @@ and the UI tests (`-fakes` on the command line, see `ViewModelSource`).
 | `TabPdfWriter` | Swift `IosTabPdfWriter`: Kotlin's `TabContent` blocks drawn by `UIKitTabPdfRenderer` |
 | `FeedbackSender`, `ErrorReporter`, `MetricsSink` | Sentry Cocoa (`Platform/SentryServices.swift`), off without `SENTRY_DSN`; no PII, no screenshots |
 
+### Two editions: `TabsLite` and `TabsLiteFoss`
+
+`project.yml` builds the app twice from the same `TabsLite` sources, as the Android app has its `full` and
+`foss` flavors (`Edition` in `:shared`):
+
+| | `TabsLite` (scheme `TabsLite`) | `TabsLiteFoss` (scheme `TabsLite FOSS`) |
+| --- | --- | --- |
+| Edition | `Edition.FULL` | `Edition.FOSS` |
+| Bundle ID | `com.gbros.tabslite` | `com.gbros.tabslite.foss` (two apps can't share one) |
+| Container | `createIosAppContainer(...)` with the platform services above | `createIosFossAppContainer(documents, tabPdfWriter, feedback, newAudioInput, newAudioOutput)` |
+| Tabs, songs, chord shapes, shared playlists | Firestore (`BridgedTabsBackend`, `BridgedRemotePlaylistStore`) | the read-only tabslite.com API (`ProxyTabsBackend`, `ProxyRemotePlaylistStore` in `shared/.../data/proxy`); only playlists shared with a link open |
+| Search, suggestions, Popular | ultimate-guitar.com | ultimate-guitar.com |
+| Accounts, Pro | Firebase Auth, Google and Apple sign-in, StoreKit | none: the `No*` stand-ins (`data/NoAccounts.kt`) |
+| Error reports, metrics, feedback | Sentry | none; feedback and problem reports are an email to support@tabslite.com (`SupportEmail`) |
+| Swift packages | Firebase, GoogleSignIn, Sentry | none linked (see below) |
+| Links | `applinks:tabslite.com` and `tabslite://` | `tabslite://` only |
+
+The `packages:` in `project.yml` are declared for the whole project, so Xcode still resolves (downloads) Firebase,
+GoogleSignIn and Sentry when it builds the `TabsLite FOSS` scheme, though `TabsLiteFoss` doesn't link any of
+them; the iOS workflow checks the built app has none of their classes. Both targets register the `tabslite://`
+URL scheme, so with both installed on one device, iOS picks which one opens a `tabslite://` link.
+
+`TabsLiteFoss` leaves out `Platform/FirebaseBridges.swift`, `Platform/AuthBridges.swift`,
+`Platform/SentryServices.swift`, `Platform/StoreKitService.swift` and `GoogleService-Info.plist`, and compiles with
+`SWIFT_ACTIVE_COMPILATION_CONDITIONS` `FOSS`. Swift uses `#if FOSS` only where code needs those files or has no
+state to ask: `SharedApp` (which container), `SignInLinks` (no sign-in links), `Router.isInEdition` (no account or
+create routes: links, `push` and NavigationLinks never open them, even if a button for one slipped through) and `TabsLiteApp` (the fakes' `FakeStore.accountsAvailable`, so `-fakes` screenshots look like this
+edition). Everything else the screens hide comes from the UI states, mirrored in `SharedStubs/UiStates.swift`
+with the Kotlin getters: `HomeUiState.showAccount`/`showImportTab`/`createTabOnWebUrl`/`sendsFeedbackByEmail`,
+`TabUiState.showRating`/`showNote`/`newVersionOnWebUrl`/`suggestFixOnWebUrl`/`reportsProblemsByEmail`,
+`TabChordsUiState.instrumentOptions`/`tuningOptions`, `SimplifyChordsUiState.showCustomize`,
+`TunerUiState.showA4`, `TuningPickerUiState.shows`/`presetsFor`/`customTuningsFor`/`showCustomTunings`,
+`AdvancedSettingsUiState.showProSettings`, `PlaylistUiState.canShare`,
+`SharedPlaylistUiState.notFoundMayBePrivate` and `SearchUiState.createSongOnWebUrl`. Creating and editing a tab
+open tabslite.com (`CreateOnWeb`: `/create`, `/create/tab?song=&from=`, `/create/tab?song=&fix=`) in the browser.
+
 Where this plan and the built module differ:
 
 - No `iosX64`: the multiplatform `androidx.lifecycle` the ViewModels use doesn't publish it, so Intel Macs
@@ -276,7 +312,9 @@ the string catalog is up to date, runs `xcodegen generate`, `xcodebuild build-fo
 `xcodebuild test-without-building` on an iPhone simulator, and then `ios/scripts/screenshots.sh`, which opens
 each main screen with `-tab`/`-route tabslite://...` launch arguments and saves light and dark screenshots as the
 `ios-screenshots` artifact (first the bound screens on the real backends, then every screen on the fakes), and runs the UI tests
-(`TabsLiteUITests`, on the fakes). The app target builds the `Shared` framework itself in a pre-build script
+(`TabsLiteUITests`, on the fakes). It then builds the `TabsLite FOSS` scheme for the simulator, checks the app
+has no Firebase, Google sign-in, Sentry or StoreKit in it, and adds its screenshots (`screenshots.sh ... foss`)
+in `foss/`. Both app targets build the `Shared` framework themselves in a pre-build script
 (`./gradlew :shared:embedAndSignAppleFrameworkForXcode`), so a Mac needs JDK 21 and the job sets one up.
 
 On a Mac: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds

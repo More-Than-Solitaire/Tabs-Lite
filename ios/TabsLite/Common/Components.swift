@@ -58,7 +58,12 @@ struct RatingStars: View {
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L.s("tab_rating_summary", rating.formatted(.number.precision(.fractionLength(1))), votes.formatted()))
+        .accessibilityLabel(summary)
+    }
+
+    /// The average and how many rated it, "4.3 (120)", as the tab's version menu shows them (`TabSummary.kt`)
+    private var summary: String {
+        rating.formatted(.number.precision(.fractionLength(1))) + " (" + votes.formatted() + ")"
     }
 
     private func symbol(for index: Int) -> String {
