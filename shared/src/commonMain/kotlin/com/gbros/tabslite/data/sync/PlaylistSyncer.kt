@@ -139,11 +139,12 @@ class PlaylistSyncer(
             RemotePlaylists.parseRemote(account.ids.toLocal(document.id), document.fields)
         }
         val local = loadLocal()
+        val localHashes = local.associate { playlist -> playlist.syncId to playlist.content.hash }
         val lastSyncedHashes = dataAccess.getSyncStates().associate { state -> state.syncId to state.lastSyncedHash }
 
         for (action in PlaylistSync.plan(local, remote, lastSyncedHashes, rejectedHashes.load())) {
             try {
-                perform(account, action)
+                perform(account, action, localHashes[action.syncId])
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -176,23 +177,28 @@ class PlaylistSyncer(
     private suspend fun loadEntries(playlistId: Int): List<PlaylistSync.Entry> =
         dataAccess.getOrderedEntriesInPlaylist(playlistId).map { entry -> PlaylistSync.Entry(entry.tabId, entry.transpose, entry.dateAdded) }
 
-    private suspend fun perform(account: Account, action: Action) {
+    /**
+     * Carry out [action]. Local changes are only made if the local playlist still has [localHash],
+     * the hash it had when the action was planned: if the user changed it since, the action is
+     * skipped, and their change starts the next sync, which plans again from it.
+     */
+    private suspend fun perform(account: Account, action: Action, localHash: String?) {
         when (action) {
             is Action.Upload -> {
                 write(account, action.syncId, action.playlist.dateCreated, action.playlist.content)
                 dataAccess.upsert(SyncState(action.syncId, action.playlist.content.hash))
             }
             is Action.ApplyRemote -> {
-                dataAccess.applySyncedPlaylist(action.syncId, action.playlist.dateCreated, action.playlist.content)
+                if (!dataAccess.applySyncedPlaylist(action.syncId, action.playlist.dateCreated, action.playlist.content, localHash)) return skipped(action)
                 dataAccess.upsert(SyncState(action.syncId, action.playlist.content.hash))
             }
             is Action.Merge -> {
-                dataAccess.applySyncedPlaylist(action.syncId, action.dateCreated, action.merged)
+                if (!dataAccess.applySyncedPlaylist(action.syncId, action.dateCreated, action.merged, localHash)) return skipped(action)
                 write(account, action.syncId, action.dateCreated, action.merged)
                 dataAccess.upsert(SyncState(action.syncId, action.merged.hash))
             }
             is Action.DeleteLocal -> {
-                dataAccess.deleteSyncedPlaylist(action.syncId)
+                if (!dataAccess.deleteSyncedPlaylist(action.syncId, localHash)) return skipped(action)
                 dataAccess.deleteSyncState(action.syncId)
             }
             is Action.UploadDeletion -> {
@@ -205,6 +211,10 @@ class PlaylistSyncer(
             is Action.MarkSynced -> dataAccess.upsert(SyncState(action.syncId, action.hash))
             is Action.Forget -> dataAccess.deleteSyncState(action.syncId)
         }
+    }
+
+    private fun skipped(action: Action) {
+        AppLog.i(TAG, "Playlist ${action.syncId} changed while syncing; it's synced again from its changes")
     }
 
     /**

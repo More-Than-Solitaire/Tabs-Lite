@@ -7,6 +7,8 @@ import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestHomeScreen
+import com.gbros.tabslite.utilities.ErrorReporter
+import com.gbros.tabslite.utilities.ErrorReports
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -151,5 +153,34 @@ class PlaylistImportTest {
 
         assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
         assertEquals(listOf("Creep"), songsIn("Gig"))
+    }
+
+    @Test
+    fun aPlaylistWithATabThatCantBeDownloadedKeepsItsOrderAndIsntReportedBroken() = app.scenario {
+        val warnings = mutableListOf<String>()
+        ErrorReports.reporter = object : ErrorReporter {
+            override fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>) = Unit
+            override fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>) {
+                warnings += tags["what"].orEmpty()
+            }
+        }
+        try {
+            // the first tab no longer exists, so it's never stored
+            val backup = backupOf("Gig", "Creep", "Wonderwall")
+            val withMissingTab = backup.replace("\"entries\":[{", "\"entries\":[{\"tabId\":\"7567-999999\",\"transpose\":0},{")
+            newHome().importPlaylists(withMissingTab)
+            settle()
+            val playlist = newHome().state.shown().playlists.single { it.title == "Gig" }
+            newPlaylistScreen(playlist.playlistId).apply {
+                val (creep, wonderwall) = state.shown().songs.map { it.entry.entryId }
+                drop(wonderwall, creep, after = false)
+            }
+            settle()
+
+            assertEquals(listOf("Wonderwall", "Creep"), songsIn("Gig"))
+            assertEquals(emptyList<String>(), warnings)
+        } finally {
+            ErrorReports.reporter = ErrorReporter.None
+        }
     }
 }
