@@ -64,4 +64,5 @@ for APPEARANCE in light dark; do
   shoot 15-account-pro -fakes -pro -route tabslite://account
   shoot 18-simplify-pro -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet simplify
   shoot 19-tuner-settings-pro -fakes -pro -tab tuner -openSheet tunerSettings
+  shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplaylist/1 -openSheet sharePlaylist
 done

@@ -94,6 +94,7 @@ struct PlaylistScreen: View {
         .onAppear {
             title = state.title
             description = state.description
+            if ScreenshotOptions.sheet == .sharePlaylist { showingShare = true }
         }
         .onDisappear {
             if !title.isEmpty && title != state.title { viewModel.titleChanged(newTitle: title) }
