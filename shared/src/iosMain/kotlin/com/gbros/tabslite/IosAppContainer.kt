@@ -53,6 +53,7 @@ fun createIosAppContainer(
     errorReporter?.let { ErrorReports.reporter = it }
     metrics?.let { UsageMetrics.sink = it }
     return AppContainer(
+        edition = Edition.FULL,
         database = AppDatabase.create(),
         backend = backend,
         auth = auth,

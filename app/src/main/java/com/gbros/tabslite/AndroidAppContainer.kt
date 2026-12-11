@@ -46,6 +46,7 @@ class AndroidAppContainer private constructor(
     storageFull: Boolean,
     database: AppDatabase,
 ) : AppContainer(
+    edition = Edition.FULL,
     database = database,
     backend = BackendConnection,
     auth = FirebaseAccountAuth(context),

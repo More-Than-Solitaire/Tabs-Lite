@@ -34,7 +34,7 @@ import com.gbros.tabslite.data.tuner.Note
 import kotlin.math.roundToInt
 
 /**
- * Tuner settings: reference pitch (Pro) and vibration
+ * Tuner settings: reference pitch (Pro, left out if not [showA4], without Pro in this edition) and vibration
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,6 +46,7 @@ fun TunerSettingsSheet(
     onHapticsChange: (Boolean) -> Unit,
     onNavigateToAccount: () -> Unit,
     onDismiss: () -> Unit,
+    showA4: Boolean = true,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var sliderValue by remember { mutableFloatStateOf(a4Hz.toFloat()) }
@@ -56,38 +57,40 @@ fun TunerSettingsSheet(
             Text(stringResource(R.string.tuner_action_settings), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(16.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.tuner_settings_a4), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                if (!isPlus) {
-                    Icon(Icons.Default.Lock, contentDescription = stringResource(R.string.tuner_plus_locked), modifier = Modifier.size(18.dp))
+            if (showA4) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.tuner_settings_a4), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    if (!isPlus) {
+                        Icon(Icons.Default.Lock, contentDescription = stringResource(R.string.tuner_plus_locked), modifier = Modifier.size(18.dp))
+                    }
+                    Text(
+                        text = stringResource(R.string.tuner_hz, sliderValue.roundToInt().toString()),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
                 }
-                Text(
-                    text = stringResource(R.string.tuner_hz, sliderValue.roundToInt().toString()),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 8.dp)
+                Slider(
+                    value = sliderValue,
+                    onValueChange = { sliderValue = it.roundToInt().toFloat() },
+                    onValueChangeFinished = { onA4Change(sliderValue.toDouble()) },
+                    valueRange = Note.MIN_A4_HZ.toFloat()..Note.MAX_A4_HZ.toFloat(),
+                    steps = (Note.MAX_A4_HZ - Note.MIN_A4_HZ).toInt() - 1,
+                    enabled = isPlus
                 )
-            }
-            Slider(
-                value = sliderValue,
-                onValueChange = { sliderValue = it.roundToInt().toFloat() },
-                onValueChangeFinished = { onA4Change(sliderValue.toDouble()) },
-                valueRange = Note.MIN_A4_HZ.toFloat()..Note.MAX_A4_HZ.toFloat(),
-                steps = (Note.MAX_A4_HZ - Note.MIN_A4_HZ).toInt() - 1,
-                enabled = isPlus
-            )
-            Row {
-                if (isPlus) {
-                    TextButton(onClick = { onA4Change(Note.DEFAULT_A4_HZ) }, enabled = a4Hz != Note.DEFAULT_A4_HZ) {
-                        Text(stringResource(R.string.tuner_settings_a4_reset))
-                    }
-                } else {
-                    TextButton(onClick = onNavigateToAccount) {
-                        Text(stringResource(R.string.plus_action_get))
+                Row {
+                    if (isPlus) {
+                        TextButton(onClick = { onA4Change(Note.DEFAULT_A4_HZ) }, enabled = a4Hz != Note.DEFAULT_A4_HZ) {
+                            Text(stringResource(R.string.tuner_settings_a4_reset))
+                        }
+                    } else {
+                        TextButton(onClick = onNavigateToAccount) {
+                            Text(stringResource(R.string.plus_action_get))
+                        }
                     }
                 }
-            }
 
-            Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(8.dp))
+            }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.tuner_settings_haptics), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Switch(checked = hapticsEnabled, onCheckedChange = onHapticsChange)

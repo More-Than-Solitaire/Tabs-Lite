@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
@@ -93,6 +94,14 @@ data class HomeUiState(
     val isPlus: Boolean = false,
 
     /**
+     * Whether this edition has accounts. Without them the menu hides the account entry (Pro),
+     * importing a tab (which needs sign-in to submit), and creating a tab opens
+     * [com.gbros.tabslite.ui.common.CreateOnWeb.CREATE] instead of the create screen; feedback is an
+     * email instead of a report.
+     */
+    val accountsAvailable: Boolean = true,
+
+    /**
      * Progress of an import or export, from 0 to 1 (0 when there's none)
      */
     val importProgress: Float = 0f,
@@ -112,7 +121,27 @@ data class HomeUiState(
      * the saved playlists and nothing the user changes is saved
      */
     val storageFull: Boolean = false,
-)
+) {
+    /**
+     * Whether the menu has the account entry (Tabs Lite Pro); there are no accounts in an edition without them
+     */
+    val showAccount: Boolean get() = accountsAvailable
+
+    /**
+     * Whether the menu offers importing a tab file, which needs sign-in to submit
+     */
+    val showImportTab: Boolean get() = accountsAvailable
+
+    /**
+     * Where Create tab goes without accounts (the website), or null for the app's own create screen
+     */
+    val createTabOnWebUrl: String? get() = if (accountsAvailable) null else CreateOnWeb.CREATE
+
+    /**
+     * Whether Send feedback is an email to support (without accounts) rather than the feedback form
+     */
+    val sendsFeedbackByEmail: Boolean get() = !accountsAvailable
+}
 
 /**
  * The device storage, as the home screen's storage full banner needs it
@@ -217,8 +246,9 @@ class HomeViewModel(
             importProgress = if (import.importProgress > 0f) import.importProgress else progress.importProgress,
             userMessage = progress.userMessage ?: import.userMessage,
             storageFull = storage.startedFull,
+            accountsAvailable = account.accountsAvailable,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(storageFull = storage.startedFull))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(storageFull = storage.startedFull, accountsAvailable = account.accountsAvailable))
 
     val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
 

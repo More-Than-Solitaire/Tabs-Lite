@@ -67,12 +67,22 @@ data class TunerUiState(
     val useFlats: Boolean = Settings().useFlats,
     val notation: ChordNotation = Settings().chordNotation,
     val isPlus: Boolean = false,
+    /**
+     * Whether Pro features are shown at all. Without Pro in this edition, the Pro tunings, custom
+     * tunings and A4 pitch are hidden rather than locked.
+     */
+    val proAvailable: Boolean = true,
 
     /**
      * Whether the microphone stopped working
      */
     val microphoneError: Boolean = false,
-)
+) {
+    /**
+     * Whether the tuner settings show the reference pitch (A4, a Pro setting), locked or not
+     */
+    val showA4: Boolean get() = proAvailable
+}
 
 /**
  * The instrument tuner: listens to the microphone and shows how far the played note is from the
@@ -84,6 +94,7 @@ class TunerViewModel(
     private val audioInput: AudioInput,
     audioOutput: AudioOutput,
 ) : ViewModel() {
+    private val proAvailable = account.proAvailable
 
     /**
      * The tuner's settings, as they apply right now (Pro tunings and A4 fall back without Pro)
@@ -137,9 +148,10 @@ class TunerViewModel(
             useFlats = config.useFlats,
             notation = config.notation,
             isPlus = config.isPlus,
+            proAvailable = proAvailable,
             microphoneError = live.microphoneError,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TunerUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TunerUiState(proAvailable = proAvailable))
 
     //#region private state
 

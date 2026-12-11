@@ -1427,6 +1427,42 @@
         }
       }
     },
+    "chord_follow_permission_body": {
+      "comment": "Shown after the user refused the microphone once and picks follow chords autoscroll again, before Android asks for the permission",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To follow the chords you play, Tabs Lite listens through the microphone. Audio stays on your device and is never recorded or sent anywhere."
+          }
+        }
+      }
+    },
+    "chord_follow_permission_settings_body": {
+      "comment": "Shown when the user picks follow chords autoscroll after refusing the microphone twice, so Android will not ask again; a button opens the app's Android settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Android won't ask for the microphone again. To follow the chords you play, allow it in Tabs Lite's settings under Permissions, then Microphone."
+          }
+        }
+      }
+    },
+    "chord_follow_permission_title": {
+      "comment": "Title of the popup explaining why following the chords you play needs the microphone, shown before asking Android for it again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow microphone access"
+          }
+        }
+      }
+    },
     "chord_follow_status_following": {
       "comment": "Accessibility state of the follow chords button while it knows which chord is being played",
       "extractionState": "manual",
@@ -2194,6 +2230,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next"
+          }
+        }
+      }
+    },
+    "generic_action_not_now": {
+      "comment": "Button that declines a request for now, e.g. to allow the microphone",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
           }
         }
       }
@@ -4825,6 +4873,18 @@
         }
       }
     },
+    "shared_playlist_not_found_or_private": {
+      "comment": "Shown when a shared playlist link can't be opened in the edition of the app without accounts: the playlist may be shared only with specific people (private), the owner may have stopped sharing it, or the link may be wrong",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This playlist is private, isn't shared anymore, or the link is incorrect."
+          }
+        }
+      }
+    },
     "shared_playlist_read_only": {
       "comment": "Explains that a shared playlist can be viewed but not edited, and can be copied to the user's own playlists",
       "extractionState": "manual",
@@ -5471,18 +5531,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rate %lld stars"
-          }
-        }
-      }
-    },
-    "tab_rating_summary": {
-      "comment": "The tab's average rating and number of ratings, e.g. 4.3 (120). %1$@ is the average, %2$@ the number of ratings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ (%2$@)"
           }
         }
       }

@@ -27,6 +27,11 @@ import kotlin.time.Instant
  *
  * The platform's services are reached only through [auth], [googleSignIn], [entitlements],
  * [functions] and [purchases], and only once [start] is called (or an action needs them).
+ *
+ * @property accountsAvailable whether this edition has accounts at all
+ * ([com.gbros.tabslite.Edition.accountsAvailable]). Without them the services are the `No*`
+ * stand-ins (`NoAccounts.kt`), so nobody is ever signed in or Pro, and screens hide sign-in and
+ * Pro features rather than locking them.
  */
 class AccountRepository(
     private val dataAccess: DataAccess,
@@ -36,7 +41,14 @@ class AccountRepository(
     private val entitlements: EntitlementSource,
     private val functions: AccountFunctions,
     private val purchases: ProPurchases,
+    val accountsAvailable: Boolean = true,
 ) {
+    /**
+     * Whether Tabs Lite Pro features are shown at all, locked or not
+     * ([com.gbros.tabslite.Edition.proAvailable])
+     */
+    val proAvailable: Boolean get() = accountsAvailable
+
     private var initialized = false
     private val attemptedPurchaseTokens = mutableSetOf<String>()
 

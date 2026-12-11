@@ -44,6 +44,9 @@ import kotlin.concurrent.atomics.AtomicBoolean
  * in its implementations of the platform interfaces: `AndroidAppContainer` in the Android app,
  * [createIosAppContainer] on iOS.
  *
+ * @param edition which edition this build is. An edition without accounts passes the `No*`
+ * stand-ins (`data/NoAccounts.kt`) for [auth], [googleSignIn], [entitlements], [accountFunctions]
+ * and [purchases].
  * @param database the saved database, or an in-memory one if [storageFull]
  * @param backend Firestore and the backend's functions, with ultimate-guitar.com search through
  * [UltimateGuitarApi]
@@ -58,6 +61,7 @@ import kotlin.concurrent.atomics.AtomicBoolean
  * restarted. The platform copies the saved data in, then calls [savedDataCopied].
  */
 open class AppContainer(
+    val edition: Edition,
     val database: AppDatabase,
     val backend: TabsBackend,
     auth: AccountAuth,
@@ -116,6 +120,7 @@ open class AppContainer(
             entitlements = entitlements,
             functions = accountFunctions,
             purchases = purchases(appScope),
+            accountsAvailable = edition.accountsAvailable,
         )
     }
 
