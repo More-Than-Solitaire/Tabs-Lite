@@ -334,12 +334,14 @@ object BackendConnection : TabsBackend {
      *
      * @param chordIds: List of chord names to fetch.  E.g. A#m7, Gsus, A
      * @param tuning: The instrument and tuning to fetch chords for.
+     * @param tabId: The tab the chords are on, if any, for reports of missing shapes.
      *
      * @return Map from chord ID to the list of [ChordVariation] for that chord
      */
     override suspend fun fetchChordVariations(
         chordIds: List<CharSequence>,
         tuning: ChordTuning,
+        tabId: String?,
     ): Map<String, List<ChordVariation>> = withContext(Dispatchers.IO) {
         // piano chords are generated locally (PianoChord), so they have no Firestore id
         val instrumentPath = tuning.instrument.firestoreId
@@ -360,7 +362,7 @@ object BackendConnection : TabsBackend {
                 throw ex
             } catch (ex: Exception) {
                 AppLog.w(TAG, "Failed to fetch chord variations for $chunk.", ex)
-                ChordFetchReports.queryFailed(chunk, tuning, ex)
+                ChordFetchReports.queryFailed(chunk, tuning, tabId, ex)
                 emptyList()
             }
         }
@@ -374,7 +376,7 @@ object BackendConnection : TabsBackend {
             } catch (ex: Exception) {
                 // Log the exception and continue to the next chord
                 AppLog.e(TAG, "Failed to fetch chord variation for '${documentSnapshot.id}'.", ex)
-                ChordFetchReports.unreadable(documentSnapshot.id, tuning, ex)
+                ChordFetchReports.unreadable(documentSnapshot.id, tuning, tabId, ex)
             }
         }
 
@@ -382,8 +384,8 @@ object BackendConnection : TabsBackend {
         // time, since nothing is stored for them.
         val notFound = fetched.filter { it !in resultMap }
         if (notFound.isNotEmpty()) {
-            AppLog.w(TAG, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes}")
-            notFound.forEach { ChordFetchReports.notFound(it, tuning) }
+            AppLog.w(TAG, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes} (tab $tabId)")
+            notFound.forEach { ChordFetchReports.notFound(it, tuning, tabId) }
         }
 
         return@withContext resultMap

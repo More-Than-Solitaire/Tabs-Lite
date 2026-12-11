@@ -291,7 +291,7 @@ class FakeTabsBackend : TabsBackend {
             .filter { it.songName == songName && it.status in allowedStatuses && it.content.isNotBlank() && it.tabId !in takenDown }
     }
 
-    override suspend fun fetchChordVariations(chordIds: List<CharSequence>, tuning: ChordTuning): Map<String, List<ChordVariation>> = respond {
+    override suspend fun fetchChordVariations(chordIds: List<CharSequence>, tuning: ChordTuning, tabId: String?): Map<String, List<ChordVariation>> = respond {
         chordIds.map { it.toString() }.distinct()
             .mapNotNull { chord -> chords[chord to tuning]?.let { chord to it.toList() } }
             .toMap()

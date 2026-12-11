@@ -177,7 +177,7 @@ class BridgedTabsBackend(
 
     //#region chords
 
-    override suspend fun fetchChordVariations(chordIds: List<CharSequence>, tuning: ChordTuning): Map<String, List<ChordVariation>> {
+    override suspend fun fetchChordVariations(chordIds: List<CharSequence>, tuning: ChordTuning, tabId: String?): Map<String, List<ChordVariation>> {
         // piano chords are generated locally (PianoChord), so they have no Firestore id
         val instrumentPath = tuning.instrument.firestoreId
         if (chordIds.isEmpty() || instrumentPath == null) return emptyMap()
@@ -192,7 +192,7 @@ class BridgedTabsBackend(
                 throw ex
             } catch (ex: Exception) {
                 AppLog.w(TAG, "Failed to fetch chord variations for $chunk.", ex)
-                ChordFetchReports.queryFailed(chunk, tuning, ex)
+                ChordFetchReports.queryFailed(chunk, tuning, tabId, ex)
                 emptyList()
             }
         }
@@ -204,15 +204,15 @@ class BridgedTabsBackend(
                 result[chord.chord] = chord.variations.map { variation -> variation.toChordVariation(chord.chord, tuning) }
             } catch (ex: Exception) {
                 AppLog.e(TAG, "Failed to fetch chord variation for '${document.id}'.", ex)
-                ChordFetchReports.unreadable(document.id, tuning, ex)
+                ChordFetchReports.unreadable(document.id, tuning, tabId, ex)
             }
         }
 
         // the server has no shapes for these chords in this tuning; they're fetched again next time
         val notFound = fetched.filter { it !in result }
         if (notFound.isNotEmpty()) {
-            AppLog.w(TAG, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes}")
-            notFound.forEach { ChordFetchReports.notFound(it, tuning) }
+            AppLog.w(TAG, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes} (tab $tabId)")
+            notFound.forEach { ChordFetchReports.notFound(it, tuning, tabId) }
         }
         return result
     }
