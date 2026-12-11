@@ -213,7 +213,7 @@ class TestPlaylistScreen internal constructor(
     /**
      * Share the playlist with a link, from the share button
      */
-    fun share() = viewModel.share { }
+    fun share() = viewModel.share()
 
     /**
      * Stop sharing the playlist, so its link stops working
@@ -492,6 +492,12 @@ class TestTunerScreen internal constructor(
 
     fun tapString(index: Int) = viewModel.selectString(index)
 
+    /**
+     * The screen is shown with the microphone permission granted
+     */
+    @Suppress("MissingPermission")
+    fun startListening() = viewModel.startListening()
+
     fun setA4(hz: Double) = viewModel.setA4(hz)
 }
 
@@ -673,11 +679,14 @@ class TestSharedPlaylistScreen internal constructor(
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
     /**
-     * Tap Save a copy
-     *
-     * @param onSaved Called with the new playlist's ID, where the app navigates to it
+     * Tap Save a copy. The screen then opens the playlist in [SharedPlaylistUiState.savedCopyPlaylistId].
      */
-    fun saveCopy(onSaved: (playlistId: Int) -> Unit = { }) = viewModel.saveCopy(onSaved)
+    fun saveCopy() = viewModel.saveCopy()
+
+    /**
+     * The screen opened the saved copy
+     */
+    fun openedSavedCopy() = viewModel.onSavedCopyOpened()
 }
 
 /**

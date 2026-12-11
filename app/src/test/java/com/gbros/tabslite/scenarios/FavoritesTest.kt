@@ -71,4 +71,57 @@ class FavoritesTest {
         assertEquals(2, fromFavorites.state.shown().transpose)
         assertEquals("Wonderwall", fromFavorites.state.shown().tab?.songName)
     }
+
+    @Test
+    fun quickTransposeTapsOnAFavoriteAllCount() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        newTabScreen(wonderwall.tabId).apply {
+            tapFavorite()
+            settle()
+            // no time for the first to be saved before the next
+            transposeUp()
+            transposeUp()
+            transposeUp()
+            assertEquals(3, state.shown().transpose)
+        }
+        settle()
+
+        assertEquals(3, newTabScreen(wonderwall.tabId).state.shown().transpose)
+    }
+
+    @Test
+    fun unfavoritingATransposedTabKeepsItsKey() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val tabScreen = newTabScreen(wonderwall.tabId)
+        tabScreen.tapFavorite()
+        settle()
+        tabScreen.transposeUp()
+        tabScreen.transposeUp()
+        settle()
+
+        tabScreen.tapFavorite()
+        settle()
+
+        assertEquals(false, tabScreen.state.shown().isFavorite)
+        assertEquals(2, tabScreen.state.shown().transpose)
+    }
+
+    @Test
+    fun doubleTappingFavoriteAddsTheTabOnce() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val tabScreen = newTabScreen(wonderwall.tabId)
+
+        tabScreen.tapFavorite()
+        tabScreen.tapFavorite()
+        settle()
+
+        assertEquals(true, tabScreen.state.shown().isFavorite)
+        assertEquals(listOf("Wonderwall"), newHome().state.shown().favorites.songs.map { it.tab.songName })
+
+        // and once that's saved, a tap removes it again
+        tabScreen.tapFavorite()
+        settle()
+        assertEquals(false, tabScreen.state.shown().isFavorite)
+        assertEquals(emptyList<String>(), newHome().state.shown().favorites.songs.map { it.tab.songName })
+    }
 }
