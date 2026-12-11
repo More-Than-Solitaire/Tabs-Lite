@@ -32,6 +32,11 @@ enum L {
         return s(key, String(capo))
     }
 
+    /// A plural string (`<plurals>` on Android), e.g. "Shared with 2 people"
+    static func plural(_ key: String, _ count: Int) -> String {
+        String.localizedStringWithFormat(s(key), count)
+    }
+
     static func message(_ message: UserMessage) -> String {
         String(format: s(message.message.rawValue), locale: Locale.current, arguments: message.formatArgs.map { $0 as CVarArg })
     }

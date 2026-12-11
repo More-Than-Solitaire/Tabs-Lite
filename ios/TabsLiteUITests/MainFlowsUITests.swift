@@ -52,4 +52,59 @@ final class MainFlowsUITests: XCTestCase {
             XCTAssertTrue(app.tabBars.firstMatch.exists)
         }
     }
+
+    // MARK: sharing with people
+
+    /// `SampleData.inviteSecret`: the fakes' invite secret
+    private let inviteSecret = "fakeInviteSecret0123456789abcdefghijklmnopq"
+
+    private func waitUntilGone(_ element: XCUIElement) {
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
+        waitForExpectations(timeout: 10)
+    }
+
+    func testInviteLinkJoinsAPrivateTab() {
+        launch("-route", "tabslite://tab/sample-river-pray?invite=\(inviteSecret)")
+        let join = app.buttons["join-button"]
+        XCTAssertTrue(join.waitForExistence(timeout: 10))
+        // the name starts as the account's
+        XCTAssertEqual(app.textFields["join-name"].value as? String, "Sam")
+        join.tap()
+        waitUntilGone(join)
+        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: 10))
+    }
+
+    func testClosedJoinSheetReopensFromThePlaylist() {
+        launch("-route", "tabslite://playlist/choir-practice?invite=\(inviteSecret)")
+        let join = app.buttons["join-button"]
+        XCTAssertTrue(join.waitForExistence(timeout: 10))
+        app.buttons["Close"].firstMatch.tap()
+        waitUntilGone(join)
+        // the playlist can't be read until the user joins it
+        let reopen = app.buttons["Join"]
+        XCTAssertTrue(reopen.waitForExistence(timeout: 10))
+        reopen.tap()
+        XCTAssertTrue(join.waitForExistence(timeout: 10))
+        join.tap()
+        XCTAssertTrue(text(containing: "Choir practice").waitForExistence(timeout: 10))
+    }
+
+    func testAuthorRemovesSomeoneFromAPrivateTab() {
+        launch("-pro", "-route", "tabslite://tab/sample-wayfaring-stranger", "-openSheet", "shareTab")
+        let ada = app.buttons["Remove Ada"]
+        XCTAssertTrue(ada.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Remove Grace"].exists)
+        ada.tap()
+        waitUntilGone(ada)
+        XCTAssertTrue(app.buttons["Remove Grace"].exists)
+    }
+
+    func testPlaylistShareSheetListsWhoItsSharedWith() {
+        launch("-pro", "-tab", "playlists", "-route", "tabslite://myplaylist/2", "-openSheet", "sharePlaylist")
+        let ben = app.buttons["Remove Ben"]
+        XCTAssertTrue(ben.waitForExistence(timeout: 10))
+        ben.tap()
+        waitUntilGone(ben)
+        XCTAssertTrue(app.buttons["Remove Grace"].exists)
+    }
 }

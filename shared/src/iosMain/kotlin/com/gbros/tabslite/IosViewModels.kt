@@ -1,8 +1,11 @@
 package com.gbros.tabslite
 
+import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.account.AccountViewModel
+import com.gbros.tabslite.ui.common.JoinViewModel
+import com.gbros.tabslite.ui.common.TabSharingViewModel
 import com.gbros.tabslite.ui.create.CreateSongViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.home.HomeViewModel
@@ -52,11 +55,15 @@ class IosViewModels(private val app: AppContainer) {
 
     fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.nowPlaying, type)
 
-    fun tab(tabId: String): TabViewModel = tabViewModel(tabId = tabId, entryId = null)
+    /**
+     * @param openedWithInvite whether the tab was opened from an invite link to a private tab, which
+     * the user can't read until they join it
+     */
+    fun tab(tabId: String, openedWithInvite: Boolean): TabViewModel = tabViewModel(tabId = tabId, entryId = null, openedWithInvite = openedWithInvite)
 
-    fun playlistEntry(entryId: Int): TabViewModel = tabViewModel(tabId = null, entryId = entryId)
+    fun playlistEntry(entryId: Int): TabViewModel = tabViewModel(tabId = null, entryId = entryId, openedWithInvite = false)
 
-    private fun tabViewModel(tabId: String?, entryId: Int?) = TabViewModel(
+    private fun tabViewModel(tabId: String?, entryId: Int?, openedWithInvite: Boolean) = TabViewModel(
         tabId = tabId,
         entryId = entryId,
         defaultFontSize = DEFAULT_FONT_SIZE,
@@ -69,6 +76,7 @@ class IosViewModels(private val app: AppContainer) {
         feedback = app.feedback,
         documents = app.documents,
         pdfWriter = app.tabPdfWriter,
+        openedWithInvite = openedWithInvite,
     )
 
     fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account)
@@ -101,6 +109,21 @@ class IosViewModels(private val app: AppContainer) {
     fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account, app.nowPlaying)
 
     fun account(): AccountViewModel = AccountViewModel(app.account)
+
+    /**
+     * Joining the private tab [id] with the invite [secret] from its link
+     */
+    fun joinTab(id: String, secret: String): JoinViewModel = JoinViewModel(SharingRules.Target.Tab, id, secret, app.tabs, app.playlists, app.account)
+
+    /**
+     * Joining the playlist [id] (its share ID) shared with people, with the invite [secret] from its link
+     */
+    fun joinPlaylist(id: String, secret: String): JoinViewModel = JoinViewModel(SharingRules.Target.Playlist, id, secret, app.tabs, app.playlists, app.account)
+
+    /**
+     * The share sheet of the private tab [tabId]
+     */
+    fun tabSharing(tabId: String): TabSharingViewModel = TabSharingViewModel(tabId, app.tabs, app.playlists, app.account)
 
     fun createTabStart(): CreateTabStartViewModel = CreateTabStartViewModel(app)
 
