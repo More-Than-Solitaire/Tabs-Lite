@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -164,12 +163,13 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChordQuality.entries.forEach { quality ->
                     val kept = quality in profile.kept
-                    FilterChip(
-                        selected = kept,
+                    ChordQualityChip(
+                        quality = quality,
+                        notation = state.notation,
+                        kept = kept,
+                        enabled = state.isPlus,
                         // major chords are always kept, so that chip stays on
                         onClick = { if (quality != ChordQuality.MAJOR) actions.onQualityToggled(quality, !kept) },
-                        label = { Text(state.notation.display("C" + quality.suffix)) },
-                        enabled = state.isPlus,
                     )
                 }
             }

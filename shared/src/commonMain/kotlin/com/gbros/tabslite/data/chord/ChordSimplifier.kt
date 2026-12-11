@@ -2,29 +2,32 @@ package com.gbros.tabslite.data.chord
 
 import kotlinx.serialization.Serializable
 
+/** How often a kind of chord shows up in songs, roughly */
+enum class ChordCommonness { VERY_COMMON, COMMON, UNCOMMON, RARE }
+
 /**
  * The kinds of chord that simplifying chords knows, each written with [suffix] after its root.
  * A chord whose kind isn't kept becomes its [fallback], and so on until it reaches a kept kind;
  * every chain ends at [MAJOR], which is always kept.
  */
-enum class ChordQuality(val suffix: String, val fallback: ChordQuality?) {
-    MAJOR("", null),
-    MINOR("m", MAJOR),
-    DOM7("7", MAJOR),
-    MIN7("m7", MINOR),
-    MAJ7("maj7", MAJOR),
-    SUS4("sus4", MAJOR),
-    SUS2("sus2", MAJOR),
-    DIM("dim", MINOR),
-    AUG("aug", MAJOR),
-    POWER("5", MAJOR),
-    SIX("6", MAJOR),
-    MINOR_SIX("m6", MINOR),
-    ADD9("add9", MAJOR),
-    SEVEN_SUS4("7sus4", DOM7),
-    MIN_MAJ7("m(maj7)", MINOR),
-    DIM7("dim7", DIM),
-    HALF_DIM("m7b5", MIN7),
+enum class ChordQuality(val suffix: String, val fallback: ChordQuality?, val commonness: ChordCommonness) {
+    MAJOR("", null, ChordCommonness.VERY_COMMON),
+    MINOR("m", MAJOR, ChordCommonness.VERY_COMMON),
+    DOM7("7", MAJOR, ChordCommonness.VERY_COMMON),
+    MIN7("m7", MINOR, ChordCommonness.COMMON),
+    MAJ7("maj7", MAJOR, ChordCommonness.COMMON),
+    SUS4("sus4", MAJOR, ChordCommonness.COMMON),
+    SUS2("sus2", MAJOR, ChordCommonness.COMMON),
+    DIM("dim", MINOR, ChordCommonness.UNCOMMON),
+    AUG("aug", MAJOR, ChordCommonness.RARE),
+    POWER("5", MAJOR, ChordCommonness.COMMON),
+    SIX("6", MAJOR, ChordCommonness.UNCOMMON),
+    MINOR_SIX("m6", MINOR, ChordCommonness.RARE),
+    ADD9("add9", MAJOR, ChordCommonness.COMMON),
+    SEVEN_SUS4("7sus4", DOM7, ChordCommonness.UNCOMMON),
+    MIN_MAJ7("m(maj7)", MINOR, ChordCommonness.RARE),
+    DIM7("dim7", DIM, ChordCommonness.UNCOMMON),
+    HALF_DIM("m7b5", MIN7, ChordCommonness.UNCOMMON),
 }
 
 /**

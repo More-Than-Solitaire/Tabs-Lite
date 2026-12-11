@@ -144,6 +144,7 @@ struct SimplifyChordsSheet: View {
     let viewModel: any TabViewModeling
     let onGetPro: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var infoQuality: ChordQuality?
 
     var body: some View {
         NavigationStack {
@@ -175,14 +176,22 @@ struct SimplifyChordsSheet: View {
                     }
                     if simplify.customize {
                         let customization = simplify.isPlus ? simplify.customization : ChordCustomization()
-                        Group {
-                            ForEach(ChordQuality.allCases.filter { $0 != .major }, id: \.self) { quality in
-                                Toggle(simplify.notation.display("C" + quality.suffix), isOn: Binding(
+                        // the chord names stay enabled, so anyone can long-press one to read about it
+                        ForEach(ChordQuality.allCases.filter { $0 != .major }, id: \.self) { quality in
+                            HStack {
+                                ChordQualityLabel(quality: quality, notation: simplify.notation)
+                                    .onLongPressGesture { infoQuality = quality }
+                                    .accessibilityAction(named: L.s("simplify_quality_info_action")) { infoQuality = quality }
+                                Spacer()
+                                Toggle("", isOn: Binding(
                                     get: { customization.keeps(quality, level: simplify.level) },
                                     set: { viewModel.onSimplifyQualityToggled(quality: quality, keep: $0) }
                                 ))
-                                .font(.body.monospaced())
+                                .labelsHidden()
+                                .disabled(!simplify.isPlus)
                             }
+                        }
+                        Group {
                             Toggle(L.s("simplify_keep_bass"), isOn: Binding(get: { customization.keepBass ?? (simplify.level >= 3) }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) }))
                             Toggle(L.s("simplify_keep_repeats"), isOn: Binding(get: { customization.keepRepeats }, set: { viewModel.onSimplifyKeepRepeatsToggled(keep: $0) }))
                         }
@@ -205,6 +214,67 @@ struct SimplifyChordsSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .alert(
+            infoQuality.map { simplify.notation.display("C" + $0.suffix) } ?? "",
+            isPresented: Binding(get: { infoQuality != nil }, set: { if !$0 { infoQuality = nil } }),
+            presenting: infoQuality
+        ) { _ in
+            Button(L.s("generic_action_done")) {}
+        } message: { quality in
+            Text(L.s(quality.nameKey) + "\n\n" + L.s(quality.nameKey + "_description") + "\n\n" + L.s(quality.commonness.key))
+        }
+    }
+}
+
+/// A kind of chord on C (`SimplifyChordsSheet.kt`'s chips), with the part that makes it this kind (its suffix) in bold
+struct ChordQualityLabel: View {
+    let quality: ChordQuality
+    let notation: ChordNotation
+
+    var body: some View {
+        let root = notation.display("C")
+        let chord = notation.display("C" + quality.suffix)
+        var label = AttributedString(root)
+        var suffix = AttributedString(String(chord.dropFirst(root.count)))
+        suffix.inlinePresentationIntent = .stronglyEmphasized
+        label.append(suffix)
+        return Text(label).font(.body.monospaced())
+    }
+}
+
+extension ChordQuality {
+    /// The `chord_quality_*` string with its name; its explanation is the same key + `_description`
+    var nameKey: String {
+        switch self {
+        case .major: "chord_quality_major"
+        case .minor: "chord_quality_minor"
+        case .dom7: "chord_quality_dom7"
+        case .min7: "chord_quality_min7"
+        case .maj7: "chord_quality_maj7"
+        case .sus4: "chord_quality_sus4"
+        case .sus2: "chord_quality_sus2"
+        case .dim: "chord_quality_dim"
+        case .aug: "chord_quality_aug"
+        case .power: "chord_quality_power"
+        case .six: "chord_quality_six"
+        case .minorSix: "chord_quality_minor_six"
+        case .add9: "chord_quality_add9"
+        case .sevenSus4: "chord_quality_seven_sus4"
+        case .minMaj7: "chord_quality_min_maj7"
+        case .dim7: "chord_quality_dim7"
+        case .halfDim: "chord_quality_half_dim"
+        }
+    }
+}
+
+extension ChordCommonness {
+    var key: String {
+        switch self {
+        case .veryCommon: "chord_commonness_very_common"
+        case .common: "chord_commonness_common"
+        case .uncommon: "chord_commonness_uncommon"
+        case .rare: "chord_commonness_rare"
+        }
     }
 }
 
