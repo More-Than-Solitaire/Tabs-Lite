@@ -12,8 +12,11 @@ interface AccountFunctions {
      */
     class FunctionException(val code: String, message: String?, cause: Throwable? = null) : Exception(message, cause) {
         companion object {
-            /** `linkPlayPurchase`: the purchase is already linked to another account */
+            /** `linkPlayPurchase`/`linkAppStorePurchase`: the purchase is already linked to another account */
             const val ALREADY_EXISTS = "ALREADY_EXISTS"
+
+            /** `linkPlayPurchase`/`linkAppStorePurchase`: the purchase was made from another account */
+            const val PERMISSION_DENIED = "PERMISSION_DENIED"
         }
     }
 

@@ -52,6 +52,7 @@ import androidx.core.graphics.createBitmap
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.BitmapScreenshot
+import com.gbros.tabslite.utilities.MarkPrivateWhileShown
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.captureScreenshot
 import com.gbros.tabslite.utilities.openWebPage
@@ -84,6 +85,8 @@ fun FeedbackSheet(
     var showEmptyError by rememberSaveable { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        // its email field isn't sent in error reports' screenshots
+        MarkPrivateWhileShown()
         FeedbackForm(
             title = title,
             message = message,
