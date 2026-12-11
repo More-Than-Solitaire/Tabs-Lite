@@ -88,6 +88,8 @@ class FakeTabsBackend : TabsBackend {
      * Put a tab online. Tabs of the same song (same [songName] and [artistName]) are versions of one
      * song.
      *
+     * @param [author] the uid of the account that wrote it, or "0" for none
+     *
      * @return The tab as it exists online
      */
     @Synchronized
@@ -105,6 +107,7 @@ class FakeTabsBackend : TabsBackend {
         type: String = "Chords",
         status: String = "approved",
         versionDescription: String = "",
+        author: String = "0",
     ): Tab {
         val artistId = artists.entries.firstOrNull { it.value == artistName }?.key
             ?: "7567-${nextId++}".also { artists[it] = artistName }
@@ -129,6 +132,7 @@ class FakeTabsBackend : TabsBackend {
             capo = capo,
             content = content,
             versionDescription = versionDescription,
+            contributorUserId = author,
         )
         tabs[tab.tabId] = tab
         return tab

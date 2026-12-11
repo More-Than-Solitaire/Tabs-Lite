@@ -121,9 +121,13 @@ class TabRepository(
     }
 
     /**
-     * Every stored version of a song
+     * Every stored version of a song that's listed with it. Anyone with a pending tab's link can
+     * open it, but pending, private and taken-down tabs are only listed among their song's versions
+     * if they're [includeTabId] (the tab that's open), written by [viewerUid] (the signed-in user)
+     * or saved in a playlist.
      */
-    fun observeVersions(songId: String): Flow<List<Tab>> = dataAccess.getTabsBySongId(songId)
+    fun observeVersions(songId: String, includeTabId: String? = null, viewerUid: String? = null): Flow<List<Tab>> =
+        dataAccess.getTabsBySongId(songId, includeTabId, viewerUid)
 
     /**
      * Store every version of a song, including ones other users created, which search doesn't return
