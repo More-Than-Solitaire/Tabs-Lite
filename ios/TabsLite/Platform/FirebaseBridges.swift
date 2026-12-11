@@ -74,7 +74,7 @@ enum FirebaseValues {
     static func toFirestoreMap(_ fields: [String: Any]) -> [String: Any] { fields.mapValues { toFirestore($0) } }
 
     /// A Firestore value as a plain Kotlin value: Longs, Doubles and Booleans boxed for Kotlin, timestamps as
-    /// epoch milliseconds, nulls left out of maps
+    /// epoch milliseconds, nulls left out of maps but kept in lists
     static func plain(_ value: Any) -> Any? {
         switch value {
         case is NSNull: return nil
@@ -85,7 +85,8 @@ enum FirebaseValues {
             if CFGetTypeID(number) == CFBooleanGetTypeID() { return KotlinBoolean(bool: number.boolValue) }
             if CFNumberIsFloatType(number) { return KotlinDouble(double: number.doubleValue) }
             return KotlinLong(longLong: number.int64Value)
-        case let list as [Any]: return list.compactMap { plain($0) }
+        // nulls stay in lists (as NSNull, which Kotlin reads as null), so the items keep their indices
+        case let list as [Any]: return list.map { plain($0) ?? NSNull() }
         case let map as [String: Any]: return plainMap(map)
         case let reference as DocumentReference: return reference.path
         default: return value
