@@ -301,3 +301,11 @@ open class NotFoundException(message: String, cause: Throwable? = null) : Except
  * invite that expired or was deleted, or a tab that isn't shared with them)
  */
 class AccessDeniedException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * This build has no accounts, so it can't do anything that needs one (rating, notes, submitting
+ * tabs, syncing or sharing playlists): the FOSS edition, which reads through
+ * [com.gbros.tabslite.data.proxy.ProxyTabsBackend]. Its screens hide those actions, so this is
+ * expected rather than a bug worth reporting.
+ */
+class AccountsUnavailableException(message: String = "This edition of the app has no accounts") : Exception(message)

@@ -15,6 +15,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # the deploy jobs run it with npx; bump it on purpose rather than taking whatever is latest
+  FIREBASE_TOOLS_VERSION: 15.39.0
+
 jobs:
   check:
     name: web

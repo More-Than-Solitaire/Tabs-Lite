@@ -30,6 +30,7 @@ object ErrorReports {
     private fun isExpectedCause(error: Throwable): Boolean = NetworkErrors.isOffline(error) || when (error) {
         is CancellationException,
         is NoInternetException,
+        is AccountsUnavailableException,
         -> true
         else -> reporter.isExpected(error)
     }
