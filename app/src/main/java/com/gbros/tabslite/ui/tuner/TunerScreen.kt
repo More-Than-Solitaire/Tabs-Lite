@@ -91,6 +91,7 @@ import com.gbros.tabslite.data.tuner.TunerMode
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.utilities.hasMicrophonePermission
+import com.gbros.tabslite.utilities.recordMicrophonePermissionAsked
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -160,7 +161,10 @@ fun NavGraphBuilder.tunerScreen(
             onNavigateBack = onNavigateBack,
             onNavigateToAccount = onNavigateToAccount,
             onNavigateToTuningPicker = onNavigateToTuningPicker,
-            onRequestPermission = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+            onRequestPermission = {
+                context.recordMicrophonePermissionAsked()
+                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            },
             onOpenAppSettings = {
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
