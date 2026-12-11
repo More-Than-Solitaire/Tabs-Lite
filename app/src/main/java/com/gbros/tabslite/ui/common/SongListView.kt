@@ -63,40 +63,43 @@ fun SongListView(
                 InfoCard(text = emptyListText)
             }
         } else {
-            LazyColumn(
-                verticalArrangement = verticalArrangement,
-                modifier = modifier
-            ) {
-                item {
-                    Spacer(modifier = Modifier.height(height = 6.dp))
-                    Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets(
-                        top = WindowInsets.safeDrawing.getTop(LocalDensity.current),
-                    )))
-                }
-                items(songs, key = { it.entry.entryId }) { song ->
-                    val open = {
-                        if (navigateByPlaylistEntryId) {
-                            navigateToTabByPlaylistEntryId(song.entry.entryId)
-                        } else {
-                            navigateToTabById(song.tab.tabId)
-                        }
+            CenteredListWidth { padding ->
+                LazyColumn(
+                    verticalArrangement = verticalArrangement,
+                    contentPadding = padding,
+                    modifier = modifier
+                ) {
+                    item {
+                        Spacer(modifier = Modifier.height(height = 6.dp))
+                        Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets(
+                            top = WindowInsets.safeDrawing.getTop(LocalDensity.current),
+                        )))
                     }
-                    SongListItem(
-                        modifier = if (onToggleSelected == null) {
-                            Modifier.clickable(onClick = open)
-                        } else {
-                            Modifier.combinedClickable(
-                                onClick = { if (selectedEntryIds.isEmpty()) open() else onToggleSelected(song.entry.entryId) },
-                                onLongClick = { onToggleSelected(song.entry.entryId) },
-                            )
-                        },
-                        song = song.tab,
-                        selected = song.entry.entryId in selectedEntryIds,
-                    )
-                }
-                item {
-                    Spacer(modifier = Modifier.height(height = 24.dp))
-                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.safeContent))
+                    items(songs, key = { it.entry.entryId }) { song ->
+                        val open = {
+                            if (navigateByPlaylistEntryId) {
+                                navigateToTabByPlaylistEntryId(song.entry.entryId)
+                            } else {
+                                navigateToTabById(song.tab.tabId)
+                            }
+                        }
+                        SongListItem(
+                            modifier = if (onToggleSelected == null) {
+                                Modifier.clickable(onClick = open)
+                            } else {
+                                Modifier.combinedClickable(
+                                    onClick = { if (selectedEntryIds.isEmpty()) open() else onToggleSelected(song.entry.entryId) },
+                                    onLongClick = { onToggleSelected(song.entry.entryId) },
+                                )
+                            },
+                            song = song.tab,
+                            selected = song.entry.entryId in selectedEntryIds,
+                        )
+                    }
+                    item {
+                        Spacer(modifier = Modifier.height(height = 24.dp))
+                        Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.safeContent))
+                    }
                 }
             }
         }

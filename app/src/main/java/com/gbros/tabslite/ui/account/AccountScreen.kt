@@ -73,6 +73,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.platform.ActivityUiHost
@@ -176,8 +177,11 @@ fun AccountScreen(
 
         Column(
             modifier = Modifier
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                // in the middle of a tablet's screen, still scrolling with a drag anywhere across it
+                .readableWidth()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

@@ -52,6 +52,7 @@ struct AdvancedSettingsScreen: View {
                 }
             }
         }
+        .readableWidth()
         .navigationTitle(L.s("advanced_settings_title"))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -128,6 +129,7 @@ struct AccountScreen: View {
             proSection
             if state.isSignedIn { signedInSection } else { signInSection }
         }
+        .readableWidth()
         .navigationTitle(L.s("plus_title"))
         .navigationBarTitleDisplayMode(.inline)
         .disabled(state.isBusy)

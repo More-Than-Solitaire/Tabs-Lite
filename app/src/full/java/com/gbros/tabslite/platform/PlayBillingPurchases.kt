@@ -1,6 +1,9 @@
 package com.gbros.tabslite.platform
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
+import android.os.Bundle
 import android.util.Log
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
@@ -23,18 +26,32 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * [ProPurchases] with Google Play Billing. If Play Billing isn't available (e.g. a GitHub release
  * APK, or a device without Google Play), [product] stays null and the app only offers signing in
  * to an account that already has Pro.
+ *
+ * A failed connection is retried a few times, and purchases are reloaded whenever the app comes back
+ * to the foreground, so a pending purchase that completed meanwhile (or one bought elsewhere) is
+ * picked up and linked.
  */
 class PlayBillingPurchases(private val context: Context, private val scope: CoroutineScope) : ProPurchases, PurchasesUpdatedListener {
+    @Volatile
     private var billingClient: BillingClient? = null
+
+    /** Whether a connection attempt is waiting for its result (or for its retry) */
+    private val connecting = AtomicBoolean(false)
+
+    /** Connection attempts since the last success or the last time the app came to the foreground */
+    @Volatile
+    private var connectionAttempts = 0
 
     /**
      * The Pro subscription's Play listing, which the purchase flow needs
@@ -59,17 +76,31 @@ class PlayBillingPurchases(private val context: Context, private val scope: Coro
             .enableAutoServiceReconnection()
             .build()
         billingClient = client
+        (context.applicationContext as? Application)?.registerActivityLifecycleCallbacks(ForegroundWatcher())
 
+        connect(client)
+    }
+
+    /**
+     * Connect [client] to Play, then load the product and this device's purchases. A failure that
+     * may be temporary is retried, waiting longer each time, up to [MAX_CONNECTION_ATTEMPTS] times.
+     */
+    private fun connect(client: BillingClient) {
+        if (!connecting.compareAndSet(false, true)) return
+        connectionAttempts++
         try {
             client.startConnection(object : BillingClientStateListener {
                 override fun onBillingSetupFinished(billingResult: BillingResult) {
                     if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                        connecting.set(false)
+                        connectionAttempts = 0
                         scope.launch {
                             loadPlusProduct(client)
                             refreshPurchases()
                         }
                     } else {
                         Log.i(TAG, "Play Billing unavailable: ${billingResult.responseCode} ${billingResult.debugMessage}")
+                        retryConnection(client, billingResult.responseCode)
                     }
                 }
 
@@ -81,7 +112,61 @@ class PlayBillingPurchases(private val context: Context, private val scope: Coro
         } catch (ex: Exception) {
             // devices without the Play Store can throw here instead of returning an error code
             Log.i(TAG, "Couldn't connect to Play Billing", ex)
+            connecting.set(false)
         }
+    }
+
+    private fun retryConnection(client: BillingClient, responseCode: Int) {
+        if (responseCode !in RETRYABLE_RESPONSE_CODES || connectionAttempts >= MAX_CONNECTION_ATTEMPTS) {
+            // the next time the app comes to the foreground tries again
+            connecting.set(false)
+            return
+        }
+        scope.launch {
+            delay(FIRST_RETRY_DELAY_MS shl (connectionAttempts - 1))
+            connecting.set(false)
+            connect(client)
+        }
+    }
+
+    /**
+     * The app came back to the foreground: reconnect if Play Billing isn't connected, otherwise load
+     * what may have changed while it was away (a pending purchase that completed, a purchase made on
+     * another device with this Play account)
+     */
+    private fun onForeground() {
+        val client = billingClient ?: return
+        if (client.isReady) {
+            scope.launch {
+                if (plusProductDetails == null) loadPlusProduct(client)
+                refreshPurchases()
+            }
+        } else {
+            connectionAttempts = 0
+            connect(client)
+        }
+    }
+
+    /**
+     * Calls [onForeground] each time the app's first activity starts after none were started
+     */
+    private inner class ForegroundWatcher : Application.ActivityLifecycleCallbacks {
+        private var started = 0
+
+        override fun onActivityStarted(activity: Activity) {
+            // at launch the connection start() made is usually still in progress, so this does nothing
+            if (started++ == 0) onForeground()
+        }
+
+        override fun onActivityStopped(activity: Activity) {
+            started = (started - 1).coerceAtLeast(0)
+        }
+
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+        override fun onActivityResumed(activity: Activity) {}
+        override fun onActivityPaused(activity: Activity) {}
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+        override fun onActivityDestroyed(activity: Activity) {}
     }
 
     override fun launchPurchase(host: UiHost, obfuscatedAccountId: String): Boolean {
@@ -125,12 +210,25 @@ class PlayBillingPurchases(private val context: Context, private val scope: Coro
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: MutableList<Purchase>?) {
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
-                UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.SUCCESS)
+                // also called when a pending purchase completes, so only a purchase that's done
+                // counts as a success, and a pending one (e.g. paid in cash later) as pending
+                val plusPurchase = purchases.orEmpty().firstOrNull { it.products.contains(AccountRepository.PLUS_PRODUCT_ID) }
+                when (plusPurchase?.purchaseState) {
+                    Purchase.PurchaseState.PURCHASED -> UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.SUCCESS)
+                    Purchase.PurchaseState.PENDING -> UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.PENDING)
+                    else -> Log.i(TAG, "Purchases updated without a Pro purchase: ${plusPurchase?.purchaseState}")
+                }
                 scope.launch { handlePurchases(purchases.orEmpty()) }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
                 Log.i(TAG, "Pro purchase cancelled")
                 UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.CANCELLED)
+            }
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
+                // this Play account already has Pro (e.g. bought on another device, or a pending
+                // purchase that has since completed): load it so it's linked to the signed in account
+                Log.i(TAG, "Pro is already owned; reloading purchases")
+                scope.launch { refreshPurchases() }
             }
             else -> {
                 ErrorReports.problem(
@@ -190,5 +288,18 @@ class PlayBillingPurchases(private val context: Context, private val scope: Coro
         }
 
         _purchase.value = plusPurchase?.let { ProPurchases.Purchase(it.purchaseToken) }
+    }
+
+    private companion object {
+        const val MAX_CONNECTION_ATTEMPTS = 4
+        const val FIRST_RETRY_DELAY_MS = 2_000L
+
+        /** Failures that may be temporary; others (e.g. BILLING_UNAVAILABLE without Google Play) won't change by retrying */
+        val RETRYABLE_RESPONSE_CODES = setOf(
+            BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE,
+            BillingClient.BillingResponseCode.SERVICE_DISCONNECTED,
+            BillingClient.BillingResponseCode.NETWORK_ERROR,
+            BillingClient.BillingResponseCode.ERROR,
+        )
     }
 }
