@@ -104,6 +104,12 @@ import kotlin.math.sqrt
 private const val FALLBACK_FONT_SIZE_SP = 14f  // fall back to a font size of 14.sp if the system font size can't be read
 private const val LINE_HEIGHT_FACTOR = 1.5f  // approximate rendered line height as a multiple of the font size, for page turner line scrolls
 
+/**
+ * Room to leave at the end of controls below the tab's content so the autoscroll button's column
+ * (56dp wide, 16dp from the edge) never covers them
+ */
+private val AUTOSCROLL_BUTTON_CLEARANCE = 96.dp
+
 //#region navigation
 
 /**
@@ -682,19 +688,19 @@ fun TabScreen(
                 // rate the tab once you've seen all of it. Private tabs aren't rated.
                 if (tab?.isPrivate != true) {
                     TabRating(
-                        rating = tab?.rating ?: 0.0,
-                        votes = tab?.votes ?: 0,
                         myRating = state.myRating,
                         canRate = state.canRate,
                         onRate = onRate,
                         onSignInToRate = onSignInToRate,
-                        modifier = Modifier.padding(top = 32.dp)
+                        // beside the autoscroll button, never under it, even while its slider and
+                        // mode toggle stretch the button's column up the screen
+                        modifier = Modifier.padding(top = 32.dp, end = AUTOSCROLL_BUTTON_CLEARANCE)
                     )
                 }
                 Spacer(modifier = Modifier.padding(vertical = 24.dp))
                 if (playlist != null) {
                     TabPlaylistNavigation(
-                        modifier = Modifier.padding(end = 96.dp),  // extra for the autoscroll button
+                        modifier = Modifier.padding(end = AUTOSCROLL_BUTTON_CLEARANCE),
                         title = playlist.title,
                         nextSongButtonEnabled = playlist.nextEntryId != null,
                         previousSongButtonEnabled = playlist.previousEntryId != null,
@@ -853,8 +859,9 @@ fun TabScreen(
             val pacer = AutoscrollPacer()
             while (isActive) {
                 val frameTimeNanos = withFrameNanos { it }
-                if (!scrollState.isScrollInProgress && scrollState.canScrollForward) {  // pause autoscroll while user is manually scrolling
-                    val px = pacer.pixelsFor(frameTimeNanos, autoscrollDelay)
+                val delayMs = autoscrollDelay  // null with the slider at the bottom: stay on, but don't move
+                if (delayMs != null && !scrollState.isScrollInProgress && scrollState.canScrollForward) {  // pause autoscroll while user is manually scrolling
+                    val px = pacer.pixelsFor(frameTimeNanos, delayMs)
                     if (px > 0) scrollState.scrollBy(px.toFloat())
                 } else {
                     pacer.skip(frameTimeNanos)

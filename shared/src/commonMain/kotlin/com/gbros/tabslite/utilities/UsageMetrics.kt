@@ -184,7 +184,8 @@ object UsageMetrics {
         val fontSizeSp: Float,
         val defaultFontSizeSp: Float,
         val autoscrollSliderPosition: Float,
-        val autoscrollDelayMs: Float,
+        /** Null with the slider at the bottom, where autoscroll doesn't move */
+        val autoscrollDelayMs: Float?,
     )
 
     /**
@@ -218,7 +219,12 @@ object UsageMetrics {
      * The user released the autoscroll speed slider
      */
     fun tabAutoscrollSpeedChanged(state: TabDisplayState) {
-        distribution("tab.autoscroll.delay_ms", state.autoscrollDelayMs.toDouble(), MetricsSink.UNIT_MILLISECOND, state)
+        val delayMs = state.autoscrollDelayMs
+        if (delayMs == null) {
+            count("tab.autoscroll.stopped", state)
+        } else {
+            distribution("tab.autoscroll.delay_ms", delayMs.toDouble(), MetricsSink.UNIT_MILLISECOND, state)
+        }
     }
 
     /**
@@ -305,8 +311,9 @@ object UsageMetrics {
             "autoscroll_restored" to flags.autoscrollRestored,
         )
         distribution("tab.session.font_size_sp", state.fontSizeSp.toDouble(), null, state, flagAttributes)
-        if (flags.autoscrollUsed) {
-            distribution("tab.session.autoscroll_delay_ms", state.autoscrollDelayMs.toDouble(), MetricsSink.UNIT_MILLISECOND, state, flagAttributes)
+        val delayMs = state.autoscrollDelayMs
+        if (flags.autoscrollUsed && delayMs != null) {
+            distribution("tab.session.autoscroll_delay_ms", delayMs.toDouble(), MetricsSink.UNIT_MILLISECOND, state, flagAttributes)
         }
         if (opened != null && seconds != null) {
             distribution(
@@ -665,8 +672,7 @@ object UsageMetrics {
                 "font_size_sp" to state.fontSizeSp.roundTo(1),
                 "default_font_size_sp" to state.defaultFontSizeSp.roundTo(1),
                 "autoscroll_slider_position" to state.autoscrollSliderPosition.roundTo(3),
-                "autoscroll_delay_ms" to state.autoscrollDelayMs.roundTo(1),
-            )
+            ) + listOfNotNull(state.autoscrollDelayMs?.let { "autoscroll_delay_ms" to it.roundTo(1) })
         }
         return stateAttributes + extra
     }

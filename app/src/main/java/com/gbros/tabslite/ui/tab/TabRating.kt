@@ -2,39 +2,31 @@ package com.gbros.tabslite.ui.tab
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
-import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.ui.common.ProportionallyFilledStar
 import com.gbros.tabslite.ui.common.RatingPicker
+import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * The tab's rating, and stars to give it your own (or a prompt to sign in to rate). Shown after the
- * tab's content, once the user has seen the whole tab.
+ * Stars to give the tab your own rating (or a prompt to sign in to rate). Shown after the tab's
+ * content, once the user has seen the whole tab. If the label and stars don't fit on one line, the
+ * stars wrap below the label.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TabRating(
-    /**
-     * The tab's average rating from all users (0-5)
-     */
-    rating: Double,
-    /**
-     * How many users have rated the tab
-     */
-    votes: Int,
     /**
      * The signed in user's rating of this tab, or null if they haven't rated it
      */
@@ -47,36 +39,21 @@ fun TabRating(
     onSignInToRate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    FlowRow(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalArrangement = Arrangement.Center,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(id = R.string.tab_your_rating),
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(end = 4.dp)
-            )
-            if (canRate) {
-                RatingPicker(stars = myRating, onRate = onRate)
-            } else {
-                TextButton(onClick = onSignInToRate) {
-                    Text(stringResource(id = R.string.tab_sign_in_to_rate))
-                }
-            }
-        }
-        if (votes > 0) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                val averageRating = String.format(LocalConfiguration.current.locales[0], "%.1f", rating)
-                Text(
-                    text = stringResource(id = R.string.tab_rating_summary, averageRating, roundToThousands(votes)),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(end = 4.dp)
-                )
-                ProportionallyFilledStar(fillPercentage = (rating / 5.0).toFloat().coerceIn(0f, 1f), modifier = Modifier.width(24.dp))
+        Text(
+            text = stringResource(id = R.string.tab_your_rating),
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(end = 4.dp)
+        )
+        if (canRate) {
+            RatingPicker(stars = myRating, onRate = onRate)
+        } else {
+            TextButton(onClick = onSignInToRate) {
+                Text(stringResource(id = R.string.tab_sign_in_to_rate))
             }
         }
     }
@@ -86,10 +63,17 @@ fun TabRating(
 private fun TabRatingPreview() {
     AppTheme {
         Column {
-            TabRating(rating = 4.3, votes = 1250, myRating = 4, canRate = true, onRate = {}, onSignInToRate = {})
-            TabRating(rating = 4.3, votes = 1250, myRating = null, canRate = true, onRate = {}, onSignInToRate = {})
-            // signed out, no ratings yet
-            TabRating(rating = 0.0, votes = 0, myRating = null, canRate = false, onRate = {}, onSignInToRate = {})
+            TabRating(myRating = 4, canRate = true, onRate = {}, onSignInToRate = {})
+            TabRating(myRating = null, canRate = true, onRate = {}, onSignInToRate = {})
+            // signed out
+            TabRating(myRating = null, canRate = false, onRate = {}, onSignInToRate = {})
         }
+    }
+}
+
+@Composable @Preview(showBackground = true, widthDp = 240)
+private fun TabRatingNarrowPreview() {
+    AppTheme {
+        TabRating(myRating = 3, canRate = true, onRate = {}, onSignInToRate = {})
     }
 }
