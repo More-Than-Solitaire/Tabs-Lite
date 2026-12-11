@@ -38,6 +38,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.ui.common.CenteredListWidth
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.SongListItem
 import sh.calvin.reorderable.ReorderableItem
@@ -103,64 +104,66 @@ fun PlaylistSongList(
         }
     }
     else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = lazyListState,
-            contentPadding = PaddingValues(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // key by entry ID, not the entry itself: lazy list keys are kept in saved instance state, and
-            // the entry includes the full tab content, which overflows the binder limit for big playlists
-            items(reorderedSongsForDisplay, key = { it.entry.entryId }) {
-                ReorderableItem(reorderableLazyListState, key = it.entry.entryId) { isDragging ->
-                    val interactionSource = remember { MutableInteractionSource() }
-                    MaterialSwipeToDismiss(
-                        onRemove = { onRemove(it) },
-                        enable = !isDragging && selectedEntryIds.isEmpty(),
-                        content = {
-                            val selected = it.entry.entryId in selectedEntryIds
-                            Card(
-                                modifier = Modifier
-                                    .clip(CardDefaults.shape)
-                                    .combinedClickable(
-                                        interactionSource = interactionSource,
-                                        indication = ripple(),
-                                        onClick = {
-                                            if (selectedEntryIds.isEmpty()) navigateToTabByPlaylistEntryId(it.entry.entryId)
-                                            else onToggleSelected(it.entry.entryId)
-                                        },
-                                        onLongClick = { onToggleSelected(it.entry.entryId) },
-                                    ),
-                                colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
-                            ) {
-                                Row {
-                                    IconButton(
-                                        modifier = Modifier.draggableHandle(
-                                            onDragStopped = {
-                                                // save where the song was dropped, by its new neighbour's
-                                                // entry ID: the shown list can be ahead of the state while
-                                                // an earlier move is still being saved
-                                                draggedEntryId?.let { entryId ->
-                                                    dropTarget(reorderedSongsForDisplay, entryId)?.let { (targetEntryId, after) ->
-                                                        onReorder(entryId, targetEntryId, after)
-                                                    }
-                                                }
-                                                draggedEntryId = null
+        CenteredListWidth(contentPadding = PaddingValues(8.dp)) { padding ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = lazyListState,
+                contentPadding = padding,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // key by entry ID, not the entry itself: lazy list keys are kept in saved instance state, and
+                // the entry includes the full tab content, which overflows the binder limit for big playlists
+                items(reorderedSongsForDisplay, key = { it.entry.entryId }) {
+                    ReorderableItem(reorderableLazyListState, key = it.entry.entryId) { isDragging ->
+                        val interactionSource = remember { MutableInteractionSource() }
+                        MaterialSwipeToDismiss(
+                            onRemove = { onRemove(it) },
+                            enable = !isDragging && selectedEntryIds.isEmpty(),
+                            content = {
+                                val selected = it.entry.entryId in selectedEntryIds
+                                Card(
+                                    modifier = Modifier
+                                        .clip(CardDefaults.shape)
+                                        .combinedClickable(
+                                            interactionSource = interactionSource,
+                                            indication = ripple(),
+                                            onClick = {
+                                                if (selectedEntryIds.isEmpty()) navigateToTabByPlaylistEntryId(it.entry.entryId)
+                                                else onToggleSelected(it.entry.entryId)
                                             },
-                                            interactionSource = interactionSource
+                                            onLongClick = { onToggleSelected(it.entry.entryId) },
                                         ),
-                                        onClick = {},
-                                    ) {
-                                        Icon(
-                                            imageVector = ImageVector.vectorResource(R.drawable.ic_drag_handle),
-                                            contentDescription = stringResource(R.string.generic_action_drag_to_reorder)
-                                        )
+                                    colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
+                                ) {
+                                    Row {
+                                        IconButton(
+                                            modifier = Modifier.draggableHandle(
+                                                onDragStopped = {
+                                                    // save where the song was dropped, by its new neighbour's
+                                                    // entry ID: the shown list can be ahead of the state while
+                                                    // an earlier move is still being saved
+                                                    draggedEntryId?.let { entryId ->
+                                                        dropTarget(reorderedSongsForDisplay, entryId)?.let { (targetEntryId, after) ->
+                                                            onReorder(entryId, targetEntryId, after)
+                                                        }
+                                                    }
+                                                    draggedEntryId = null
+                                                },
+                                                interactionSource = interactionSource
+                                            ),
+                                            onClick = {},
+                                        ) {
+                                            Icon(
+                                                imageVector = ImageVector.vectorResource(R.drawable.ic_drag_handle),
+                                                contentDescription = stringResource(R.string.generic_action_drag_to_reorder)
+                                            )
+                                        }
+                                        SongListItem(song = it.tab, selected = selected)
                                     }
-                                    SongListItem(song = it.tab, selected = selected)
                                 }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
         }
