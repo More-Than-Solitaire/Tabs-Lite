@@ -13,11 +13,7 @@ import androidx.navigation.compose.rememberNavController
 import com.gbros.tabslite.ui.account.AccountRoute
 import com.gbros.tabslite.ui.account.accountScreen
 import com.gbros.tabslite.ui.account.navigateToAccount
-import com.gbros.tabslite.ui.create.createSongScreen
 import com.gbros.tabslite.ui.create.createTabContentScreen
-import com.gbros.tabslite.ui.create.createTabScreen
-import com.gbros.tabslite.ui.create.navigateToCreateSong
-import com.gbros.tabslite.ui.create.navigateToCreateTabContent
 import com.gbros.tabslite.ui.create.navigateToCreateTab
 import com.gbros.tabslite.ui.create.navigateToEditOwnTab
 import com.gbros.tabslite.ui.create.navigateToPrefilledCreateTabContent
@@ -30,9 +26,7 @@ import com.gbros.tabslite.ui.playlist.playlistDetailScreen
 import com.gbros.tabslite.ui.search.listSongsByArtistIdScreen
 import com.gbros.tabslite.ui.search.navigateToArtistIdSongList
 import com.gbros.tabslite.ui.search.navigateToSearch
-import com.gbros.tabslite.ui.search.navigateToSongSelection
 import com.gbros.tabslite.ui.search.searchByTitleScreen
-import com.gbros.tabslite.ui.search.selectSongByTitleScreen
 import com.gbros.tabslite.ui.playlist.sharedPlaylistScreen
 import com.gbros.tabslite.ui.search.navigateToSongVersion
 import com.gbros.tabslite.ui.search.songVersionScreen
@@ -77,7 +71,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     val app = LocalContext.current.appContainer
     val accounts = app.edition.accountsAvailable
     val navigateToAccount: () -> Unit = if (accounts) navController::navigateToAccount else ({})
-    val navigateToCreateTab: (String?) -> Unit = if (accounts) navController::navigateToCreateTab else ({ })
+    val navigateToCreateTab: (importUri: String?, songQuery: String?) -> Unit =
+        if (accounts) { importUri, songQuery -> navController.navigateToCreateTab(importUri, songQuery) } else ({ _, _ -> })
     val navigateToNewVersion: (String, String, String?) -> Unit =
         if (accounts) navController::navigateToPrefilledCreateTabContent else ({ _, _, _ -> })
     val navigateToSuggestFix: (String, String, String?) -> Unit =
@@ -102,7 +97,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToTab = navController::navigateToTab,
             onNavigateToPlaylist = navController::navigateToPlaylistDetail,
             onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
-            onNavigateToCreateTab = navigateToCreateTab,
+            onNavigateToCreateTab = { importUri -> navigateToCreateTab(importUri, null) },
             onNavigateToAccount = navigateToAccount,
             onNavigateToTuner = navController::navigateToTuner,
             onNavigateToAdvancedSettings = navController::navigateToAdvancedSettings
@@ -163,7 +158,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
             onNavigateToPlaylistEntryByEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
-            onNavigateBack = navController::popUpToHome
+            onNavigateBack = navController::popUpToHome,
+            onNavigateToCreateTab = { songQuery -> navigateToCreateTab(null, songQuery) }
         )
 
         listSongsByArtistIdScreen(
@@ -183,25 +179,6 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
         // creating, importing and editing tabs (submitting them needs an account)
         if (accounts) {
-            selectSongByTitleScreen(
-                onNavigateToSongId = navController::navigateToCreateTabContent,
-                onNavigateToSearch = navController::navigateToSongSelection,
-                onNavigateBack = navController::popUpToHome,
-                onNavigateToCreateNewSong = navController::navigateToCreateSong
-            )
-
-            createSongScreen(
-                onNavigateBack = navController::popBackStack,
-                navigateToCreateTabContent = navController::navigateToCreateTabContent,
-                onNavigateToAccount = navigateToAccount
-            )
-
-            createTabScreen(
-                onNavigateBack = navController::popBackStack,
-                onNavigateToSongSelection = navController::navigateToSongSelection,
-                onNavigateToAccount = navigateToAccount
-            )
-
             createTabContentScreen(
                 onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.CREATED) },
                 onNavigateBack = navController::popBackStack,

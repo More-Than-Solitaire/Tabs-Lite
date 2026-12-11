@@ -62,15 +62,15 @@ data class SearchUiState(
     val allResultsLoaded: Boolean = false,
 
     /**
-     * Whether this edition has accounts. Without them a new song is added on tabslite.com
-     * ([com.gbros.tabslite.ui.common.CreateOnWeb.newSong]) instead of the create screen.
+     * Whether this edition has accounts. Without them tabs are written on tabslite.com
+     * ([com.gbros.tabslite.ui.common.CreateOnWeb.create]) instead of the create screen.
      */
     val accountsAvailable: Boolean = true,
 ) {
     /**
-     * Where "Create a new song" goes without accounts (the website), or null for the app's own create screen
+     * Where "Write a tab" goes without accounts (the website), or null for the app's own create screen
      */
-    val createSongOnWebUrl: String? get() = if (accountsAvailable) null else CreateOnWeb.newSong(query)
+    val createTabOnWebUrl: String? get() = if (accountsAvailable) null else CreateOnWeb.create(query)
 }
 
 /**

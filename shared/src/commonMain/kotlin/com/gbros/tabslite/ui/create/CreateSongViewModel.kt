@@ -51,7 +51,9 @@ data class CreateSongUiState(
 )
 
 /**
- * Adding a song that doesn't exist yet, so a tab can be written for it
+ * Adding a song that doesn't exist yet, so a tab can be written for it. Only the iOS app's Create Song screen uses
+ * this; the Android app picks a new song in the editor's song picker ([CreateTabViewModel.newSongPicked]) and adds
+ * it along with the tab.
  */
 class CreateSongViewModel(initialSongName: String, private val tabs: TabRepository, account: AccountRepository) : ViewModel() {
 
