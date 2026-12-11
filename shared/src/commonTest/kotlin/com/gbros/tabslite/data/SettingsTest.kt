@@ -30,7 +30,6 @@ class SettingsTest {
         assertEquals(false, settings.pinChords)
         assertEquals(FontStyle.Modern, settings.fontStyle)
         assertEquals(PageTurnerMode.Autoscroll, settings.pageTurnerMode)
-        assertEquals(TabColumns.Auto, settings.tabColumns)
         assertEquals(AutoscrollMode.Timed, settings.autoscrollMode)
         assertEquals(0.5f, settings.autoscrollButtonOpacity)
         assertEquals(false, settings.autoscrollHideSystemBars)
@@ -61,7 +60,6 @@ class SettingsTest {
             Preference.SEARCH_SUGGEST_NOW_PLAYING to "true",
             Preference.NOW_PLAYING_BANNER_DISMISSED to "true",
             Preference.IMPORT_TAB_FORMATS_DISMISSED to "true",
-            Preference.TAB_COLUMNS to "Two",
             Preference.TUNER_TUNING_ID to "drop-d",
             Preference.TUNER_A4 to "432.0",
             Preference.TUNER_HAPTICS to "false",
@@ -75,7 +73,6 @@ class SettingsTest {
         assertEquals(ChordNotation.Solfege, settings.chordNotation)
         assertEquals(ThemeSelection.ForceDark, settings.appTheme)
         assertEquals(PageTurnerMode.PageDown, settings.pageTurnerMode)
-        assertEquals(TabColumns.Two, settings.tabColumns)
         assertEquals(AutoscrollMode.FollowChords, settings.autoscrollMode)
         assertEquals(0f, settings.autoscrollButtonOpacity)
         assertEquals(true, settings.autoscrollHideSystemBars)

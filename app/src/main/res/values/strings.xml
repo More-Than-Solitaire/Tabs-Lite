@@ -45,11 +45,6 @@
     <string name="page_turner_selection_autoscroll" translation_description="Page turner option: pressing forward starts or pauses autoscroll. This is the default option.">Autoscroll</string>
     <string name="page_turner_selection_page" translation_description="Page turner option: pressing forward scrolls down one screen, pressing back scrolls up one screen">Page down</string>
     <string name="page_turner_selection_line" translation_description="Page turner option: pressing forward scrolls down one line of text, pressing back scrolls up one line">Line down</string>
-    <string name="tab_columns_title" translation_description="Title of the setting that picks how many columns a tab is shown in on a tablet">Columns on tablets</string>
-    <string name="tab_columns_description" translation_description="Explains the Columns on tablets setting in Advanced settings">How many columns a tab is shown in on a tablet or other large screen. In columns, a tab reads like a songbook, one screen-high page at a time.</string>
-    <string name="tab_columns_selection_auto" translation_description="Columns on tablets option: two columns when a large screen is in landscape, one in portrait. This is the default option.">Auto (two in landscape)</string>
-    <string name="tab_columns_selection_one" translation_description="Columns on tablets option: always one column">One</string>
-    <string name="tab_columns_selection_two" translation_description="Columns on tablets option: two columns whenever the screen is large enough">Two</string>
 
     <string name="autoscroll_mode_selection_title" translation_description="Label shown next to the dropdown that chooses how autoscroll moves through a tab">Autoscroll</string>
     <string name="autoscroll_mode_timed" translation_description="Autoscroll option: scroll at the speed chosen with the speed slider. This is the default option.">Set speed</string>

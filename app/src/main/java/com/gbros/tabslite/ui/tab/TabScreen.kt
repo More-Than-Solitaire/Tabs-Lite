@@ -75,7 +75,6 @@ import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AutoscrollMode
-import com.gbros.tabslite.data.TabColumns
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
@@ -513,30 +512,14 @@ fun TabScreen(
     val followedChordPosition = remember { FollowedChordPosition() }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-    val screenHeight = maxHeight
-    val largeScreen = LocalConfiguration.current.smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP
-    // following chords scrolls to the chord being played, which needs a single column
-    val columns = if (followingChords) 1 else state.tabColumns.count(maxWidth.value, maxHeight.value)
-    // on a wide screen the pinned chords go down the side, rather than taking height from the tab
-    val chordsInRail = chordsPinned && (columns > 1 || (maxWidth >= WIDE_SCREEN_MIN_WIDTH && maxHeight >= TabColumns.MIN_TWO_COLUMN_HEIGHT_DP.dp))
+    val smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp.toFloat()
+    val largeScreen = smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP
+    // in landscape the pinned chords go down the side, rather than taking height from the tab
+    val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
     val chordsInHeader = chordsPinned && !chordsInRail
     // the header is the first item, then the pinned chords if they're shown
     val stickyHeaderItemIndex = if (chordsInHeader) 1 else null
-    // the first content block, or all of them in columns
     val firstBlockItemIndex = if (chordsInHeader) 2 else 1
-    val pagePositions = remember { TabPagePositions() }
-    val pageTurnSlopPx = with(LocalDensity.current) { PAGE_TURN_SLOP.roundToPx() }
-
-    /**
-     * How far to scroll to turn to the next (or previous) page of columns, or null if the tab isn't
-     * in columns or there's no page that way
-     */
-    fun pageTurnPx(forward: Boolean): Float? {
-        if (columns < 2) return null
-        val pages = scrollState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == firstBlockItemIndex } ?: return null
-        val pageTops = pagePositions.pageTops.map { pages.offset + it }
-        return TabPageLayout.pageTurnTarget(pageTops, scrollOffset = 0, forward = forward, slop = pageTurnSlopPx)?.toFloat()
-    }
     // how close the pinned chords are to sticking under the status bar: 0 while they're further
     // down the list than the status bar's height, 1 once they're stuck
     val statusBarHeightPx = WindowInsets.safeDrawing.getTop(LocalDensity.current)
@@ -570,7 +553,6 @@ fun TabScreen(
             lineHeightPx = lineHeightPx,
             onToggleAutoscroll = onAutoscrollButtonClick,
             scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } },
-            pageTurnPx = ::pageTurnPx,
         )
     }
 
@@ -780,28 +762,7 @@ fun TabScreen(
         }
 
         val loadingState = state.loadingState
-        if (loadingState is LoadingState.Success && columns > 1) {
-            // content in pages of columns, each page the height of the screen
-            item {
-                val insets = WindowInsets.safeDrawing.asPaddingValues()
-                TabColumnsLayout(
-                    blocks = state.content,
-                    columns = columns,
-                    pageHeight = screenHeight,
-                    topPadding = insets.calculateTopPadding() + 8.dp,
-                    bottomPadding = insets.calculateBottomPadding() + 16.dp,
-                    positions = pagePositions,
-                ) { _, block ->
-                    TabContentBlockView(
-                        block = block,
-                        fontSizeSp = state.fontSizeSp,
-                        fontStyle = state.fontStyle,
-                        notation = state.chords.chordNotation,
-                        onChordClick = onTextClick
-                    )
-                }
-            }
-        } else if (loadingState is LoadingState.Success) {
+        if (loadingState is LoadingState.Success) {
             // content
             itemsIndexed(items = state.content) { blockIndex, block ->
                 val playingChord = currentChord?.takeIf { it.blockIndex == blockIndex }
@@ -884,6 +845,7 @@ fun TabScreen(
             pianoChords = state.chords.pinnedPianoChords,
             instrument = state.chords.instrument,
             notation = state.chords.chordNotation,
+            columns = TabPageLayout.chordRailColumns(smallestScreenWidthDp),
             onChordClick = onTextClick
         )
     }
@@ -1001,30 +963,15 @@ fun TabScreen(
     if (!state.autoscroll.paused && state.autoscroll.mode == AutoscrollMode.Timed) {
         // read the latest speed each frame, so moving the slider doesn't restart the scrolling
         val autoscrollDelay by rememberUpdatedState(state.autoscroll.delayMs)
-        val currentPageTurnPx by rememberUpdatedState(::pageTurnPx)
-        val inColumns by rememberUpdatedState(columns > 1)
         LaunchedEffect(Unit) {
             // scroll by the time since the last frame, so the speed doesn't depend on the refresh rate
             val pacer = AutoscrollPacer()
-            // in columns, scrolling would move the top of the next column off the screen before
-            // it's read, so it turns a page each time it would have scrolled a page's height instead
-            var pagePx = 0f
             while (isActive) {
                 val frameTimeNanos = withFrameNanos { it }
                 val delayMs = autoscrollDelay  // null with the slider at the bottom: stay on, but don't move
                 if (delayMs != null && !scrollState.isScrollInProgress && scrollState.canScrollForward) {  // pause autoscroll while user is manually scrolling
                     val px = pacer.pixelsFor(frameTimeNanos, delayMs)
-                    val pageHeight = pagePositions.pageHeight
-                    if (inColumns && pageHeight > 0) {
-                        pagePx += px
-                        if (pagePx >= pageHeight) {
-                            pagePx = 0f
-                            scrollState.animateScrollBy(currentPageTurnPx(true) ?: pageHeight.toFloat())
-                            pacer.skip(withFrameNanos { it })
-                        }
-                    } else if (px > 0) {
-                        scrollState.scrollBy(px.toFloat())
-                    }
+                    if (px > 0) scrollState.scrollBy(px.toFloat())
                 } else {
                     pacer.skip(frameTimeNanos)
                 }
@@ -1033,18 +980,6 @@ fun TabScreen(
     }
     }  // BoxWithConstraints
 }
-
-/**
- * The narrowest screen the pinned chords are shown down the side of, rather than across the top:
- * a tablet in landscape (Material's expanded width), unless it's as short as a phone in landscape
- */
-private val WIDE_SCREEN_MIN_WIDTH = 840.dp
-
-/**
- * A page of columns that's this close to the top of the screen is the page being shown, so a page
- * turn goes past it
- */
-private val PAGE_TURN_SLOP = 8.dp
 
 /**
  * In landscape the navigation bar is on the side of the screen. Leave a gap between it and the

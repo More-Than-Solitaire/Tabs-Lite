@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -112,10 +114,11 @@ fun PinnedChords(
 
 
 /**
- * The chords used in the tab, in a column down the side of a wide screen (a tablet in landscape),
- * where a pinned row would take height away from the tab. It scrolls on its own, and leaves room
- * at the bottom for the autoscroll button.
+ * The chords used in the tab, down the side of the screen in landscape, where a pinned row would
+ * take height away from the tab: [columns] chords across (two on a tablet). It scrolls on its own,
+ * and leaves room at the bottom for the autoscroll button.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChordRail(
     chords: List<ChordVariation>,
@@ -123,6 +126,7 @@ fun ChordRail(
     modifier: Modifier = Modifier,
     pianoChords: List<PianoChordVoicing> = emptyList(),
     notation: ChordNotation = ChordNotation.English,
+    columns: Int = 1,
     onChordClick: (String) -> Unit = {}
 ) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -140,9 +144,12 @@ fun ChordRail(
                     // clear of the autoscroll button, which is drawn over the bottom of the rail
                     bottom = insets.calculateBottomPadding() + RAIL_BOTTOM_CLEARANCE,
                 ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            FlowRow(
+                maxItemsInEachRow = columns,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             if (instrument == Instrument.Piano) {
                 pianoChords.forEach { voicing ->
                     PianoChordChip(
@@ -159,6 +166,7 @@ fun ChordRail(
                         onClick = { onChordClick(chord.chordId) }
                     )
                 }
+            }
             }
         }
     }
