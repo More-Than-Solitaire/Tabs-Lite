@@ -96,7 +96,7 @@ class TunerViewModel(
     private val audioInput: AudioInput,
     audioOutput: AudioOutput,
     /**
-     * Where pitch detection runs
+     * Where pitch detection and the reference tones run
      */
     private val audioDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
@@ -162,7 +162,8 @@ class TunerViewModel(
     //#region private state
 
     private val tracker = PitchTracker()
-    private val tonePlayer = ReferenceTonePlayer(audioOutput)
+    private val tonePlayer = ReferenceTonePlayer(audioOutput, audioDispatcher)
+    private var toneJob: Job? = null
     private val trailBuffer = ArrayDeque<Float?>()
     private var listenJob: Job? = null
     private var listeningWindowSize = 0
@@ -250,6 +251,9 @@ class TunerViewModel(
         listenJob = null
         tracker.reset()
         live.update { it.copy(reading = null) }
+        // the reference tone doesn't outlive the screen
+        toneJob?.cancel()
+        toneJob = viewModelScope.launch { tonePlayer.stop() }
     }
 
     fun setMode(newMode: TunerMode) {
@@ -278,7 +282,8 @@ class TunerViewModel(
             current.mode == TunerMode.Chromatic -> now.reading?.targetMidi ?: Note.A4_MIDI
             else -> current.tuning.strings[now.selectedString.coerceIn(current.tuning.strings.indices)]
         }
-        tonePlayer.play(Note.frequency(midi, current.a4Hz))
+        toneJob?.cancel()
+        toneJob = viewModelScope.launch { tonePlayer.play(Note.frequency(midi, current.a4Hz)) }
         // don't let the microphone pick up the reference tone
         ignoreAudioUntilMs = nowMs() + TONE_IGNORE_MS
         tracker.reset()
@@ -365,7 +370,8 @@ class TunerViewModel(
 
     override fun onCleared() {
         listenJob?.cancel()
-        tonePlayer.stop()
+        toneJob?.cancel()
+        tonePlayer.close()
         sessionStartMs?.let { start ->
             UsageMetrics.tunerSessionEnded(
                 durationMs = nowMs() - start,

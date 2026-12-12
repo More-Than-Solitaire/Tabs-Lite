@@ -6,15 +6,35 @@ import UIKit
 /// SwiftUI's `ScrollView` on iOS 17 has no way to set a fractional offset, so this drives the `UIScrollView`
 /// behind it, found by `ScrollViewFinder`.
 final class AutoscrollDriver: NSObject {
-    weak var scrollView: UIScrollView?
+    weak var scrollView: UIScrollView? {
+        didSet {
+            guard scrollView !== oldValue else { return }
+            oldValue?.panGestureRecognizer.removeTarget(self, action: #selector(userPanned))
+            scrollView?.panGestureRecognizer.addTarget(self, action: #selector(userPanned))
+        }
+    }
     var pointsPerSecond: Double = 30
     /// Called when autoscroll reaches the end of the tab
     var onReachedEnd: (() -> Void)?
     private var displayLink: CADisplayLink?
     private var lastTimestamp: CFTimeInterval?
     private var position: Double = 0
+    /// Until when a page turner's animated scroll is moving the tab, which autoscroll leaves to finish
+    private var animatingUntil: CFTimeInterval = 0
+    /// When the user last dragged the tab (`CACurrentMediaTime`)
+    private(set) var lastUserScroll: CFTimeInterval?
 
     var isRunning: Bool { displayLink != nil }
+
+    /// Whether the user is dragging the tab, or it's still moving from their fling
+    var userIsScrolling: Bool {
+        guard let scrollView else { return false }
+        return scrollView.isTracking || scrollView.isDragging || scrollView.isDecelerating
+    }
+
+    @objc private func userPanned(_ recognizer: UIPanGestureRecognizer) {
+        lastUserScroll = CACurrentMediaTime()
+    }
 
     func start() {
         guard displayLink == nil else { return }
@@ -37,6 +57,8 @@ final class AutoscrollDriver: NSObject {
         let y = min(max(scrollView.contentOffset.y + distance, -scrollView.adjustedContentInset.top), maxY)
         scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: y), animated: true)
         position = Double(y)
+        // setting the offset each frame would cut the animation short; carry on from its end
+        animatingUntil = CACurrentMediaTime() + 0.35
     }
 
     var pageHeight: CGFloat { (scrollView?.bounds.height ?? 600) * 0.85 }
@@ -46,7 +68,13 @@ final class AutoscrollDriver: NSObject {
         // after a stall (or time in the background), carry on as if at most 0.1 s had passed, so the tab doesn't jump
         let elapsed = min(link.timestamp - (lastTimestamp ?? link.timestamp), 0.1)
         lastTimestamp = link.timestamp
-        // the user may have dragged the tab since the last frame
+        // while the user drags or flings the tab, or a page turner's scroll animates, leave it alone and carry on
+        // from where it ends up (Android skips frames while `isScrollInProgress`)
+        if userIsScrolling || CACurrentMediaTime() < animatingUntil {
+            position = Double(scrollView.contentOffset.y)
+            return
+        }
+        // the tab may have moved some other way since the last frame (scrolling to the top)
         if abs(Double(scrollView.contentOffset.y) - position) > 2 { position = Double(scrollView.contentOffset.y) }
         position += pointsPerSecond * elapsed
         // a tab shorter than the screen can't scroll: its end is where it starts, as in scroll(by:)

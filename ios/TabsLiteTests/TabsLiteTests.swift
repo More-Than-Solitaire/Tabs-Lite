@@ -70,6 +70,17 @@ final class TabLineLayoutTests: XCTestCase {
         XCTAssertEqual(TabLineLayout.lines(block)[0].chords, [ChordPlacement(column: 3, name: "D")])
     }
 
+    /// Following chords scrolls to the line holding the chord being played, which `lines` puts it on
+    func testLineIndexIsTheLineLinesPutsTheChordOn() {
+        let text = "🎸 Am\nwords\r\n  G here\n"
+        let block = TabContentBlock(text: text, spans: [TabSpan(start: 15, end: 16, kind: .chord(name: "G", inline: false))], tab: true)
+        XCTAssertEqual(TabLineLayout.lines(block)[2].chords.map(\.name), ["G"])
+        XCTAssertEqual(TabLineLayout.lineIndex(ofOffset: 15, in: text), 2)
+        XCTAssertEqual(TabLineLayout.lineIndex(ofOffset: 0, in: text), 0)
+        XCTAssertEqual(TabLineLayout.lineIndex(ofOffset: 3, in: text), 0)
+        XCTAssertEqual(TabLineLayout.lineIndex(ofOffset: 6, in: text), 1)
+    }
+
     func testChordRowKeepsNamesApart() {
         let row = TabLineLayout.chordRow([ChordPlacement(column: 0, name: "Cmaj7"), ChordPlacement(column: 2, name: "G")])
         XCTAssertEqual(row, [ChordPlacement(column: 0, name: "Cmaj7"), ChordPlacement(column: 6, name: "G")])
@@ -151,6 +162,11 @@ final class ChordTests: XCTestCase {
         XCTAssertEqual(ChordNotation.german.display("Bb"), "B")
         XCTAssertEqual(ChordNotation.solfege.display("Am"), "Lam")
         XCTAssertEqual(ChordNotation.english.display("F#m"), "F#m")
+        // each part of a slash chord, and A# is B in German as Bb is
+        XCTAssertEqual(ChordNotation.german.display("G/B"), "G/H")
+        XCTAssertEqual(ChordNotation.german.display("A#m"), "Bm")
+        XCTAssertEqual(ChordNotation.solfege.display("D/F#"), "Re/Fa#")
+        XCTAssertEqual(ChordNotation.solfege.display("N.C."), "N.C.")
     }
 
     func testAutoscrollCurve() {
@@ -217,8 +233,11 @@ final class FakeViewModelTests: XCTestCase {
         let store = FakeStore()
         let playlist = FakePlaylistViewModel(store: store, playlistId: 1)
         let before = playlist.state.songs.map(\.tab.tabId)
-        playlist.reorderPlaylistEntry(fromIndex: 0, toIndex: 2)
+        let entries = playlist.state.songs.map(\.entry.entryId)
+        playlist.moveEntry(entryId: entries[0], targetEntryId: entries[2], after: true)
         XCTAssertEqual(playlist.state.songs.map(\.tab.tabId), [before[1], before[2], before[0]])
+        playlist.moveEntry(entryId: entries[0], targetEntryId: entries[1], after: false)
+        XCTAssertEqual(playlist.state.songs.map(\.tab.tabId), [before[0], before[1], before[2]])
         XCTAssertNil(playlist.state.songs.first?.entry.prevEntryId)
         XCTAssertEqual(playlist.state.songs.first?.entry.nextEntryId, playlist.state.songs[1].entry.entryId)
     }

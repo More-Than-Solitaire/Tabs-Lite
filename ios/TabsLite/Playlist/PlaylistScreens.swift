@@ -52,9 +52,15 @@ struct PlaylistScreen: View {
                     .tag(song.entry.entryId)
                 }
                 .onMove { from, to in
-                    guard let fromIndex = from.first else { return }
-                    // List's destination counts the moved row; the ViewModel wants the row's final index
-                    viewModel.reorderPlaylistEntry(fromIndex: fromIndex, toIndex: to > fromIndex ? to - 1 : to)
+                    // by entry IDs, as Android does: the ViewModel's list may already be newer than the one shown here
+                    // (an earlier move, or a sync), so indexes could move the wrong song. `to` is an index in the
+                    // list before the move, counting the moved row.
+                    let songs = state.songs
+                    guard let fromIndex = from.first, songs.indices.contains(fromIndex), to != fromIndex, to != fromIndex + 1 else { return }
+                    let after = to > fromIndex
+                    let targetIndex = after ? to - 1 : to
+                    guard songs.indices.contains(targetIndex) else { return }
+                    viewModel.moveEntry(entryId: songs[fromIndex].entry.entryId, targetEntryId: songs[targetIndex].entry.entryId, after: after)
                 }
                 .onDelete { offsets in
                     for index in offsets { viewModel.entryRemoved(entry: state.songs[index].entry) }
@@ -133,11 +139,22 @@ struct PlaylistScreen: View {
         } message: {
             Text(state.title)
         }
-        .sheet(isPresented: $showingShare) {
+        // the sheet shows sharing errors while it's open; one it showed is gone when it's opened again
+        .sheet(isPresented: $showingShare, onDismiss: { if state.shareError != nil { viewModel.dismissShareError() } }) {
             SharePlaylistSheet(state: state, viewModel: viewModel) {
                 showingShare = false
                 router.push(.account)
             }
+        }
+        // a sharing error with the sheet closed (Stop sharing from the menu), as Android's share error dialog
+        .alert(
+            L.s("error"),
+            isPresented: Binding(get: { !showingShare && state.shareError != nil }, set: { if !$0 { viewModel.dismissShareError() } }),
+            presenting: state.shareError
+        ) { _ in
+            Button(L.s("generic_action_close")) { viewModel.dismissShareError() }
+        } message: { error in
+            Text(error)
         }
         .sheet(isPresented: $addingToPlaylist) {
             AddToPlaylistSheet(

@@ -385,7 +385,10 @@ public struct EditorContent: Hashable, Sendable {
 
 /// `sanitizeChordName`: remove characters that would break the chord markup
 public func sanitizeChordName(_ name: String) -> String {
-    String(name.filter { $0 != "{" && $0 != "}" && $0 != "\n" && $0 != "\r" }).trimmingCharacters(in: .whitespacesAndNewlines)
+    // by scalar, since Swift counts "\r\n" as one Character, equal to neither "\r" nor "\n"
+    var scalars = String.UnicodeScalarView()
+    scalars.append(contentsOf: name.unicodeScalars.filter { !"{}\n\r".unicodeScalars.contains($0) })
+    return String(scalars).trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
 /// `shiftChords`: move the chords of a line whose text changed, keeping each above the same character

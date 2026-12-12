@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -105,6 +106,41 @@ class TunerTest {
         val state = tuner.state.shown()
         assertEquals(TunerMode.Manual, state.mode)
         assertEquals(2, state.selectedString)
+    }
+
+    @Test
+    fun theReferenceToneIsBuiltInTheBackground() = app.scenario {
+        val tuner = newTuner()
+
+        tuner.tapReferenceTone(0)
+        assertNull(speaker.playing) // nothing is built or played on the tap itself
+        settle()
+
+        assertNotNull(speaker.playing)
+    }
+
+    @Test
+    fun pausingTheTunerStopsTheReferenceTone() = app.scenario {
+        val tuner = newTuner()
+        tuner.tapReferenceTone(0)
+        settle()
+
+        tuner.pause()
+        settle()
+
+        assertNull(speaker.playing)
+    }
+
+    @Test
+    fun aToneTappedJustBeforePausingDoesntPlay() = app.scenario {
+        val tuner = newTuner()
+
+        tuner.tapReferenceTone(0)
+        tuner.pause()
+        settle()
+
+        assertNull(speaker.playing)
+        assertEquals(0, speaker.tonesPlayed)
     }
 
     @Test
