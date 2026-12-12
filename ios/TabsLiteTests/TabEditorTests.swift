@@ -4,6 +4,15 @@ import XCTest
 // Ports of shared/src/{commonTest,androidHostTest}/.../data/tab/editor/{TabStaffTest,EditorContentTest,TabMarkupTest}.kt, so the Swift stand-ins
 // behave like the Kotlin editor the adapter will use
 
+final class SanitizeChordNameTests: XCTestCase {
+    /// As Kotlin's, which filters the characters "\r" and "\n": Swift counts "\r\n" as one Character
+    func testLeavesOutBracesAndLineBreaks() {
+        XCTAssertEqual(sanitizeChordName(" A}m{7 "), "Am7")
+        XCTAssertEqual(sanitizeChordName("G\r\nsus4"), "Gsus4")
+        XCTAssertEqual(sanitizeChordName("{}"), "")
+    }
+}
+
 final class TabStaffTests: XCTestCase {
     private let staff = [
         "e|-----0-----|",

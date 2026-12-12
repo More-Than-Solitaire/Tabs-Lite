@@ -87,7 +87,7 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
         store.sharedSyncIds.remove(syncId)
     }
     public func dismissShareError() { shareError = nil }
-    public func reorderPlaylistEntry(fromIndex: Int, toIndex: Int) { store.move(playlistId: playlistId, fromIndex: fromIndex, toIndex: toIndex) }
+    public func moveEntry(entryId: Int, targetEntryId: Int, after: Bool) { store.moveEntry(playlistId: playlistId, entryId: entryId, targetEntryId: targetEntryId, after: after) }
     public func entryRemoved(entry: PlaylistEntry) { store.removeEntry(entry.entryId) }
     public func playlistDeleted() { store.deletePlaylist(playlistId) }
     public func descriptionChanged(newDescription: String) { store.updatePlaylist(playlistId, description: newDescription) }

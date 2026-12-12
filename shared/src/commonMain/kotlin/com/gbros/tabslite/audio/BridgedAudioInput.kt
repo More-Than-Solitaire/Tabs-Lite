@@ -29,13 +29,18 @@ interface MicrophoneBridge {
     val sampleRate: Int
 
     /**
-     * Start recording, sending samples to [listener] until [stop]
+     * Start recording, sending samples to [listener] until [stop] with it. A listener started while another is
+     * still recording replaces it: the earlier one gets no more samples, and its [stop], which can come after this
+     * start (a flow's `awaitClose` can run after the next collector has started), leaves recording on.
      *
      * @return false if the microphone couldn't be started (for example without permission)
      */
     fun start(listener: AudioSamplesListener): Boolean
 
-    fun stop()
+    /**
+     * Stop recording for [listener], if it's still the one recording
+     */
+    fun stop(listener: AudioSamplesListener)
 }
 
 /**
@@ -47,17 +52,16 @@ class BridgedAudioInput(private val bridge: MicrophoneBridge) : AudioInput {
 
     override fun windows(windowSize: Int, hopSize: Int): Flow<FloatArray> = callbackFlow {
         val windows = SlidingWindows(windowSize, hopSize) { trySend(it) }
-        val started = bridge.start(
-            object : AudioSamplesListener {
-                override fun onSamples(samples: FloatArray) = windows.add(samples)
+        val listener = object : AudioSamplesListener {
+            override fun onSamples(samples: FloatArray) = windows.add(samples)
 
-                override fun onError(message: String) {
-                    close(IllegalStateException(message))
-                }
-            },
-        )
+            override fun onError(message: String) {
+                close(IllegalStateException(message))
+            }
+        }
+        val started = bridge.start(listener)
         if (!started) close(IllegalStateException("Couldn't start the microphone"))
-        awaitClose { bridge.stop() }
+        awaitClose { bridge.stop(listener) }
     }.buffer(capacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 }
 

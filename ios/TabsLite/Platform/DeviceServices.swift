@@ -18,7 +18,14 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
     private let engine = AVAudioEngine()
     private let lock = NSLock()
     private var running = false
-    private var listener: (any Shared.AudioSamplesListener)?
+    /// Who gets the samples: read by the tap on the audio thread, so it has its own lock, which `lock` holders may
+    /// take (never the other way around)
+    private let listenerLock = NSLock()
+    private var _listener: (any Shared.AudioSamplesListener)?
+    private var listener: (any Shared.AudioSamplesListener)? {
+        get { listenerLock.withLock { _listener } }
+        set { listenerLock.withLock { _listener = newValue } }
+    }
     /// The rate the tap records at, once started
     private var recordingRate: Double = 0
     private var observers: [NSObjectProtocol] = []
@@ -47,6 +54,8 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
     func start(listener: any Shared.AudioSamplesListener) -> Bool {
         lock.lock()
         guard !running else {
+            // a new collector started before the last one's stop: it takes over the recording (`MicrophoneBridge.start`)
+            self.listener = listener
             lock.unlock()
             return true
         }
@@ -58,14 +67,15 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .allowBluetoothA2DP])
             try session.setActive(true)
-            try startEngine(listener)
             self.listener = listener
+            try startEngine()
             running = true
             observeInterruptions()
             lock.unlock()
             return true
         } catch {
             engine.stop()
+            self.listener = nil
             recordingRate = 0
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             lock.unlock()
@@ -74,21 +84,24 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
         }
     }
 
-    func stop() {
+    func stop(listener: any Shared.AudioSamplesListener) {
         lock.lock()
         defer { lock.unlock() }
+        // a listener another one replaced has nothing left to stop
+        guard (listener as AnyObject) === (self.listener as AnyObject?) else { return }
         tearDown()
     }
 
-    /// Install the tap with the input's current format and start the engine. Call with the lock held.
-    private func startEngine(_ listener: any Shared.AudioSamplesListener) throws {
+    /// Install the tap with the input's current format and start the engine, sending samples to whoever `listener`
+    /// is at the time. Call with the lock held.
+    private func startEngine() throws {
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         // installTap raises an Objective-C exception, which Swift can't catch, for a format with no channels or
         // no sample rate (no microphone, or the input went away)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw MicrophoneError.noInput }
-        input.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
-            guard let channel = buffer.floatChannelData?[0] else { return }
+        input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
+            guard let listener = self?.listener, let channel = buffer.floatChannelData?[0] else { return }
             let count = Int(buffer.frameLength)
             let samples = KotlinFloatArray(size: Int32(count))
             for index in 0..<count { samples.set(index: Int32(index), value: channel[index]) }
@@ -144,7 +157,7 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
             engine.stop()
             engine.inputNode.removeTap(onBus: 0)
             if reactivate { try AVAudioSession.sharedInstance().setActive(true) }
-            try startEngine(listener)
+            try startEngine()
             // the shared code analyzes samples at the rate it read when recording started
             if previousRate > 0 && recordingRate != previousRate { throw MicrophoneError.sampleRateChanged }
             lock.unlock()

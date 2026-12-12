@@ -30,5 +30,13 @@
   "ios_open_in_new_window": {
     "value": "Open in New Window",
     "comment": "Long-press menu item on a song in a list, on an iPad: opens the tab in a window of its own"
+  },
+  "ios_plus_purchase_unavailable": {
+    "value": "Tabs Lite Pro can't be bought from the App Store right now. Check your connection, then come back to this screen.",
+    "comment": "Shown on the Tabs Lite Pro screen instead of the Subscribe button when the App Store didn't give the subscription's price"
+  },
+  "ios_plus_purchase_failed": {
+    "value": "Couldn't buy Tabs Lite Pro from the App Store. Please try again.",
+    "comment": "Shown in an alert on the Tabs Lite Pro screen after buying the subscription from the App Store failed"
   }
 }

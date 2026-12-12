@@ -26,6 +26,7 @@ import com.gbros.tabslite.data.tab.editor.TabMarkup
 import com.gbros.tabslite.data.tab.editor.EditorSection
 import com.gbros.tabslite.data.tab.editor.StaffCursor
 import com.gbros.tabslite.data.tab.editor.TabStaff
+import com.gbros.tabslite.data.tab.editor.sanitizeChordName
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.data.tab.TabContent
@@ -254,7 +255,7 @@ interface CreateTabActions : IDocumentEditorActions {
     fun tuningSheetClosed()
 
     /**
-     * Insert a chord at the cursor in the text editor
+     * Insert a chord at the cursor in the text editor, leaving out characters that would break its markup
      */
     fun insertChord(chord: String)
     fun editorModeUpdated(mode: EditorMode)
@@ -627,9 +628,11 @@ class CreateTabViewModel(
     override fun tuningSheetClosed() = form.update { it.copy(tuningRequest = null) }
 
     override fun insertChord(chord: String) {
-        if (chord.isEmpty()) return
+        // braces or line breaks in the name would break its markup (`{ch:A}}`)
+        val name = sanitizeChordName(chord)
+        if (name.isEmpty()) return
 
-        val textToInsert = "{ch:$chord}"
+        val textToInsert = "{ch:$name}"
         val selection = markup.value.selection
         val newText = content.replaceRange(selection.min, selection.max, textToInsert)
         setContent(newText, cursor = selection.min + textToInsert.length)

@@ -3104,6 +3104,30 @@
         }
       }
     },
+    "ios_plus_purchase_failed": {
+      "comment": "Shown in an alert on the Tabs Lite Pro screen after buying the subscription from the App Store failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't buy Tabs Lite Pro from the App Store. Please try again."
+          }
+        }
+      }
+    },
+    "ios_plus_purchase_unavailable": {
+      "comment": "Shown on the Tabs Lite Pro screen instead of the Subscribe button when the App Store didn't give the subscription's price",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs Lite Pro can't be bought from the App Store right now. Check your connection, then come back to this screen."
+          }
+        }
+      }
+    },
     "ios_settings_version": {
       "comment": "Footer of the settings screen. %@ is the app version, e.g. 4.3.0",
       "extractionState": "manual",
