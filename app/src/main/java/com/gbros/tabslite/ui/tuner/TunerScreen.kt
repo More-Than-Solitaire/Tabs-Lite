@@ -2,12 +2,7 @@ package com.gbros.tabslite.ui.tuner
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +84,12 @@ import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.TunerMode
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
+import com.gbros.tabslite.utilities.MicrophoneRequest
 import com.gbros.tabslite.utilities.hasMicrophonePermission
+import com.gbros.tabslite.utilities.microphoneRequest
+import com.gbros.tabslite.utilities.onMicrophonePermissionGranted
+import com.gbros.tabslite.utilities.onMicrophonePermissionRefused
+import com.gbros.tabslite.utilities.openAppSettings
 import com.gbros.tabslite.utilities.recordMicrophonePermissionAsked
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -110,14 +110,33 @@ fun NavController.navigateToTuner() {
  */
 enum class MicrophonePermission {
     Granted,
+
+    /**
+     * Not granted, and Android will show its dialog: the user hasn't refused, or only dismissed it
+     */
     NotRequested,
+
+    /**
+     * Refused once; Android will ask once more
+     */
     Denied,
 
     /**
-     * Denied with "don't ask again"; can only be granted from the app's settings page
+     * Refused twice, so Android won't ask again; can only be granted from the app's settings page
      */
     PermanentlyDenied,
 }
+
+private fun Context.microphonePermission(): MicrophonePermission =
+    if (hasMicrophonePermission()) {
+        MicrophonePermission.Granted
+    } else {
+        when (microphoneRequest()) {
+            MicrophoneRequest.Direct -> MicrophonePermission.NotRequested
+            MicrophoneRequest.ExplainFirst -> MicrophonePermission.Denied
+            MicrophoneRequest.OpenSettings -> MicrophonePermission.PermanentlyDenied
+        }
+    }
 
 fun NavGraphBuilder.tunerScreen(
     onNavigateBack: () -> Unit,
@@ -130,24 +149,23 @@ fun NavGraphBuilder.tunerScreen(
         val viewModel = viewModel { TunerViewModel(app.settings, app.account, app.newAudioInput(), app.newAudioOutput()) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
-        var permission by rememberSaveable { mutableStateOf(if (context.hasMicrophonePermission()) MicrophonePermission.Granted else MicrophonePermission.NotRequested) }
+        var permission by remember { mutableStateOf(context.microphonePermission()) }
         val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             viewModel.onPermissionResult(granted)
-            permission = when {
-                granted -> MicrophonePermission.Granted
-                context.findActivity()?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == true -> MicrophonePermission.Denied
-                else -> MicrophonePermission.PermanentlyDenied
-            }
+            if (granted) context.onMicrophonePermissionGranted() else context.onMicrophonePermissionRefused()
+            permission = context.microphonePermission()
         }
 
         // listen only while the screen is resumed; re-check the permission in case it was changed in settings
+        // or has lapsed ("Only this time", or Android resetting unused apps' permissions)
         LifecycleResumeEffect(permission) {
             if (context.hasMicrophonePermission()) {
+                context.onMicrophonePermissionGranted()
                 if (permission != MicrophonePermission.Granted) permission = MicrophonePermission.Granted
                 @SuppressLint("MissingPermission") // checked just above
                 viewModel.startListening()
-            } else if (permission == MicrophonePermission.Granted) {
-                permission = MicrophonePermission.NotRequested
+            } else {
+                permission = context.microphonePermission()
             }
             onPauseOrDispose { viewModel.stopListening() }
         }
@@ -164,11 +182,14 @@ fun NavGraphBuilder.tunerScreen(
                 context.recordMicrophonePermissionAsked()
                 permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             },
-            onOpenAppSettings = {
-                context.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+            onOpenAppSettings = context::openAppSettings,
+            onRetryMicrophone = {
+                if (context.hasMicrophonePermission()) {
+                    @SuppressLint("MissingPermission") // checked just above
+                    viewModel.startListening()
+                } else {
+                    permission = context.microphonePermission()
+                }
             },
             onModeChange = viewModel::setMode,
             onStringClick = viewModel::selectString,
@@ -193,6 +214,7 @@ fun TunerScreen(
     onNavigateToTuningPicker: (TunerInstrument) -> Unit,
     onRequestPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
+    onRetryMicrophone: () -> Unit,
     onModeChange: (TunerMode) -> Unit,
     onStringClick: (Int) -> Unit,
     onPlayTone: (stringIndex: Int?) -> Unit,
@@ -257,7 +279,8 @@ fun TunerScreen(
                         permission = permission,
                         microphoneError = microphoneError,
                         onRequestPermission = onRequestPermission,
-                        onOpenAppSettings = onOpenAppSettings
+                        onOpenAppSettings = onOpenAppSettings,
+                        onRetryMicrophone = onRetryMicrophone,
                     )
                 }
             }
@@ -415,6 +438,7 @@ private fun MicrophoneCard(
     microphoneError: Boolean,
     onRequestPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
+    onRetryMicrophone: () -> Unit,
 ) {
     Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer), shape = MaterialTheme.shapes.extraLarge) {
         Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -422,6 +446,8 @@ private fun MicrophoneCard(
             Spacer(Modifier.height(12.dp))
             if (microphoneError && permission == MicrophonePermission.Granted) {
                 Text(stringResource(R.string.tuner_microphone_error), textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onRetryMicrophone) { Text(stringResource(R.string.generic_action_try_again)) }
                 return@Column
             }
             Text(stringResource(R.string.tuner_permission_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
@@ -447,12 +473,6 @@ private fun TunerMode.labelRes(): Int = when (this) {
     TunerMode.Chromatic -> R.string.tuner_mode_chromatic
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
 //#region previews
 
 private fun tunerStateForPreview() = TunerUiState(
@@ -463,17 +483,18 @@ private fun tunerStateForPreview() = TunerUiState(
 )
 
 @Composable
-private fun TunerScreenForPreview(permission: MicrophonePermission) {
+private fun TunerScreenForPreview(permission: MicrophonePermission, microphoneError: Boolean = false) {
     AppTheme {
         Surface {
             TunerScreen(
-                state = tunerStateForPreview(),
+                state = tunerStateForPreview().copy(microphoneError = microphoneError),
                 permission = permission,
                 onNavigateBack = {},
                 onNavigateToAccount = {},
                 onNavigateToTuningPicker = {},
                 onRequestPermission = {},
                 onOpenAppSettings = {},
+                onRetryMicrophone = {},
                 onModeChange = {},
                 onStringClick = {},
                 onPlayTone = {},
@@ -491,6 +512,10 @@ private fun TunerScreenPreview() = TunerScreenForPreview(MicrophonePermission.Gr
 @Preview(widthDp = 380, heightDp = 780)
 @Composable
 private fun TunerScreenPermissionPreview() = TunerScreenForPreview(MicrophonePermission.NotRequested)
+
+@Preview(widthDp = 380, heightDp = 780)
+@Composable
+private fun TunerScreenMicrophoneErrorPreview() = TunerScreenForPreview(MicrophonePermission.Granted, microphoneError = true)
 
 @Preview(widthDp = 800, heightDp = 380)
 @Composable
