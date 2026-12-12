@@ -265,24 +265,43 @@ class PlaylistSyncer(
     private class Restore(val previous: SyncState?, val ifNowOneOf: Set<String?>)
 
     /**
-     * Restores waiting for the next sync, by sync ID. A refused write's rollback starts a sync, which
-     * applies these before planning, so it never plans from the sync state the refused write left.
+     * Restores waiting for the next sync, by sync ID, in the order the refusals came. A refused
+     * write's rollback starts a sync, which applies these before planning, so it never plans from
+     * the sync state the refused write left.
+     *
+     * A playlist can have several: edited twice offline, it has two writes, each one's sync state
+     * the one before it (H0 → H1 → H2). When the account refuses both, both restores are needed,
+     * latest first (H2 back to H1, then H1 back to H0); keeping only one would leave the sync state
+     * at H1, which the account never had, and the next merge would drop what H1 added. A restore
+     * whose sync state doesn't match yet (its refusal came first) waits for the others.
      */
-    private val pendingRestores = AtomicReference<Map<String, Restore>>(emptyMap())
+    private val pendingRestores = AtomicReference<Map<String, List<Restore>>>(emptyMap())
 
     private fun restoreSyncState(syncId: String, previous: SyncState?, ifNowOneOf: Set<String?>) {
-        pendingRestores.update { it + (syncId to Restore(previous, ifNowOneOf)) }
+        val restore = Restore(previous, ifNowOneOf)
+        pendingRestores.update { it + (syncId to it[syncId].orEmpty() + restore) }
         scope.launch { mutex.withLock { applyPendingRestores() } }
     }
 
     /**
-     * Apply [pendingRestores]. Only call while holding [mutex].
+     * Apply [pendingRestores], each playlist's latest first, for as long as one matches its sync
+     * state. Ones that don't match stay pending. Only call while holding [mutex].
      */
     private suspend fun applyPendingRestores() {
-        val restores = pendingRestores.exchange(emptyMap())
-        for ((syncId, restore) in restores) {
-            if (dataAccess.getSyncState(syncId)?.lastSyncedHash !in restore.ifNowOneOf) continue
-            if (restore.previous != null) dataAccess.upsert(restore.previous) else dataAccess.deleteSyncState(syncId)
+        val applied = mutableSetOf<Restore>()
+        for ((syncId, restores) in pendingRestores.load()) {
+            val waiting = restores.toMutableList()
+            while (true) {
+                val now = dataAccess.getSyncState(syncId)?.lastSyncedHash
+                val restore = waiting.lastOrNull { now in it.ifNowOneOf } ?: break
+                if (restore.previous != null) dataAccess.upsert(restore.previous) else dataAccess.deleteSyncState(syncId)
+                waiting -= restore
+                applied += restore
+            }
+        }
+        if (applied.isEmpty()) return
+        pendingRestores.update { pending ->
+            pending.mapValues { (_, restores) -> restores.filter { it !in applied } }.filterValues { it.isNotEmpty() }
         }
     }
 
