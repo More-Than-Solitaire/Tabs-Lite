@@ -493,6 +493,18 @@
         }
       }
     },
+    "action_discard_tab_changes": {
+      "comment": "Button in the dialog shown when leaving the create-tab editor, which leaves and loses the changes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
     "action_dont_show_again": {
       "comment": "Button in a popup that closes it and carries on, and stops the popup from being shown again",
       "extractionState": "manual",
@@ -680,6 +692,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Join"
+          }
+        }
+      }
+    },
+    "action_keep_editing": {
+      "comment": "Button in the dialog shown when leaving the create-tab editor, which closes the dialog and stays in the editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep editing"
           }
         }
       }
@@ -3742,6 +3766,18 @@
         }
       }
     },
+    "message_discard_tab_changes": {
+      "comment": "Text of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you've written in this tab will be lost."
+          }
+        }
+      }
+    },
     "message_empty_list": {
       "comment": "Default info message when there are no items in a list",
       "extractionState": "manual",
@@ -6646,6 +6682,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create new tab"
+          }
+        }
+      }
+    },
+    "title_discard_tab_changes": {
+      "comment": "Title of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes?"
           }
         }
       }
