@@ -95,12 +95,15 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
     if (accounts) {
         // a sign-in link opened on a device that didn't request it: the account screen asks for the
-        // email address to finish signing in
-        val pendingEmailLink by app.account.pendingEmailLink.collectAsState()
-        LaunchedEffect(pendingEmailLink) {
-            if (pendingEmailLink != null && navController.currentDestination?.hasRoute<AccountRoute>() != true) {
+        // email address to finish signing in. It opens once per link, not again when the activity is
+        // recreated after the user left it.
+        val emailLinkNeedsAccountScreen by app.account.emailLinkNeedsAccountScreen.collectAsState()
+        LaunchedEffect(emailLinkNeedsAccountScreen) {
+            if (!emailLinkNeedsAccountScreen) return@LaunchedEffect
+            if (navController.currentDestination?.hasRoute<AccountRoute>() != true) {
                 navController.navigateToAccount()
             }
+            app.account.accountScreenOpenedForEmailLink()
         }
     }
 

@@ -102,9 +102,10 @@ through `onOpenURL` and `NSUserActivityTypeBrowsingWeb`. Universal Links need th
 entitlement (`applinks:tabslite.com`, set in `project.yml`) and an `apple-app-site-association` file on the
 website; see `INTEGRATION.md`. A `tabslite://` scheme opens any screen, which CI uses for screenshots.
 
-Android also navigates to the account screen when a sign-in email link is opened (`pendingEmailLink`). On iOS
-the email link is a Universal Link to the Firebase auth domain; the account adapter will push `Route.account`
-the same way when `AccountRepository.pendingEmailLink` is set.
+Android also navigates to the account screen when a sign-in email link is opened
+(`AccountRepository.emailLinkNeedsAccountScreen`, then `accountScreenOpenedForEmailLink()` so it opens once per
+link). On iOS the email link is a Universal Link to the Firebase auth domain; the account adapter will push
+`Route.account` the same way.
 
 ## Strings and translations
 

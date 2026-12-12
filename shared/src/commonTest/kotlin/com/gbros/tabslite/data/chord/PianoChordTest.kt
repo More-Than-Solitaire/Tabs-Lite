@@ -137,4 +137,32 @@ class PianoChordTest {
         assertNull(PianoChord.voicings("C/X"))
         assertNull(PianoChord.voicings("C/Bm"))
     }
+
+    @Test
+    fun malformedNumbersReturnNullWithoutThrowing() {
+        // numbers too long for an Int, in each place a number is read
+        assertNull(PianoChord.voicings("C12345678901"))
+        assertNull(PianoChord.voicings("Cm99999999999999999999"))
+        assertNull(PianoChord.voicings("Cmaj12345678901"))
+        assertNull(PianoChord.voicings("Cadd12345678901"))
+        assertNull(PianoChord.voicings("C7b12345678901"))
+        assertNull(PianoChord.voicings("C7#12345678901"))
+        assertNull(PianoChord.voicings("C+12345678901"))
+        assertNull(PianoChord.voicings("C7b9b12345678901"))
+        // digits from other scripts aren't numbers
+        assertNull(PianoChord.voicings("C٧"))
+        assertNull(PianoChord.voicings("Cadd٩"))
+        assertNull(PianoChord.voicings("C７"))
+        // numbers chords don't use
+        assertNull(PianoChord.voicings("C0"))
+        assertNull(PianoChord.voicings("Cadd0"))
+        assertNull(PianoChord.voicings("Cb0"))
+        assertNull(PianoChord.voicings("C7 9 11"))
+        // stray symbols
+        assertNull(PianoChord.voicings("C+-"))
+        assertNull(PianoChord.voicings("C/C/C"))
+        assertNull(PianoChord.voicings("C#b"))
+        assertNull(PianoChord.voicings("Cm-"))
+        assertNull(PianoChord.voicings("C\u0000"))
+    }
 }

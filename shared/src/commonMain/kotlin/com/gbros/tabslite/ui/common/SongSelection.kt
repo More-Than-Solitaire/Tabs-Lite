@@ -1,7 +1,10 @@
 package com.gbros.tabslite.ui.common
 
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
+import kotlinx.coroutines.CancellationException
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import kotlinx.coroutines.CoroutineScope
@@ -84,19 +87,63 @@ class SongSelection(
      */
     fun createTarget(title: String, description: String) {
         scope.launch {
-            val playlist = playlists.createPlaylist(title, description)
+            val playlist = try {
+                playlists.createPlaylist(title, description)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't create a playlist for the picked songs", ex, "playlist.create")
+                return@launch
+            }
             UsageMetrics.playlistCreated("selection", hasDescription = description.isNotBlank())
             chooseTarget(playlist)
         }
     }
 
     /**
-     * Add the picked songs in [list] to [target], in the order [list] shows them, and stop picking
+     * Add the picked songs in [list] to [target], in the order [list] shows them, and stop picking.
+     * Once they're saved, [onAdded] is called if any were added (none are if [target] was deleted
+     * meanwhile).
      */
-    fun addTo(target: Playlist, list: List<PlaylistTab>) {
+    fun addTo(target: Playlist, list: List<PlaylistTab>, onAdded: () -> Unit) {
         val songs = list.filter { it.entry.entryId in picked.value.entryIds }
-        playlists.edit { addAllToPlaylist(target.playlistId, songs) }
-        UsageMetrics.playlistTabsAdded("selection", songs.size)
+        playlists.edit {
+            val added = addAllToPlaylist(target.playlistId, songs)
+            if (added > 0) {
+                UsageMetrics.playlistTabsAdded("selection", added)
+                onAdded()
+            }
+        }
         clear()
+    }
+
+    /**
+     * Keep the songs picked from [list] picked when its entries are replaced by new ones for the
+     * same tabs, as Popular's are each time it refreshes. A picked song that's no longer in the list
+     * is unpicked.
+     */
+    fun follow(list: Flow<List<PlaylistTab>>) {
+        scope.launch {
+            var previous: List<PlaylistTab>? = null
+            list.collect { songs ->
+                previous?.let { followReplacedEntries(it, songs) }
+                previous = songs
+            }
+        }
+    }
+
+    private fun followReplacedEntries(old: List<PlaylistTab>, new: List<PlaylistTab>) {
+        val newEntryIds = new.mapTo(HashSet()) { it.entry.entryId }
+        val gone = old.filter { it.entry.entryId !in newEntryIds }.associateBy { it.entry.entryId }
+        if (gone.isEmpty()) return
+        picked.update { picked ->
+            if (picked.entryIds.none { it in gone }) return@update picked
+            val entryIds = picked.entryIds.filterNotTo(LinkedHashSet()) { it in gone }
+            for (entryId in picked.entryIds) {
+                val tabId = gone[entryId]?.tab?.tabId ?: continue
+                new.firstOrNull { it.tab.tabId == tabId && it.entry.entryId !in entryIds }?.let { entryIds += it.entry.entryId }
+            }
+            picked.copy(entryIds = entryIds)
+        }
     }
 }
