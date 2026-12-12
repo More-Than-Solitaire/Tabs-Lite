@@ -110,7 +110,7 @@ class PlaylistRepository(
     /**
      * Replace the Popular playlist with the current most popular tabs
      */
-    private suspend fun refreshTopTabs() {
+    suspend fun refreshTopTabs() {
         try {
             val topTabs = backend.fetchTopTabs()
             if (topTabs.isEmpty()) {
@@ -298,7 +298,17 @@ class PlaylistRepository(
      * closes right away (deleting a playlist goes back; leaving saves an edited title)
      */
     fun edit(change: suspend PlaylistRepository.() -> Unit) {
-        scope.launch { change() }
+        scope.launch {
+            // the app's scope has no exception handler, so a failed write (the disk is full, ...)
+            // would crash the app
+            try {
+                change()
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't save a playlist change: ${ex.message}", ex, "playlist.edit")
+            }
+        }
     }
 
     //#region playlists
@@ -389,13 +399,21 @@ class PlaylistRepository(
     /**
      * Add a tab to the end of a playlist. A private tab isn't added to a playlist shared with a
      * link, where anyone with the link could see it; check with [canAdd] first to tell the user.
+     * Nothing is added to a playlist that's been deleted meanwhile (sync deletes playlists deleted
+     * on another device).
+     *
+     * @return whether the tab was added
      */
-    suspend fun addToPlaylist(playlistId: Int, tabId: String, transpose: Int) {
+    suspend fun addToPlaylist(playlistId: Int, tabId: String, transpose: Int): Boolean {
         if (isLinkShared(playlistId) && dataAccess.existsWithContent(tabId) && dataAccess.getTabInstance(tabId).isPrivate) {
             AppLog.w(TAG, "Not adding private tab $tabId to playlist $playlistId, which is shared with a link")
-            return
+            return false
         }
-        dataAccess.appendToPlaylist(playlistId, tabId, transpose)
+        val added = dataAccess.appendToPlaylist(playlistId, tabId, transpose)
+        if (!added && dataAccess.findPlaylist(playlistId) == null) {
+            AppLog.w(TAG, "Not adding tab $tabId to playlist $playlistId, which was deleted")
+        }
+        return added
     }
 
     /**
@@ -407,7 +425,7 @@ class PlaylistRepository(
     /**
      * Whether the playlist with [playlistId] is shared with a link
      */
-    private suspend fun isLinkShared(playlistId: Int): Boolean = dataAccess.getPlaylist(playlistId).syncId in sharing.shared.value
+    private suspend fun isLinkShared(playlistId: Int): Boolean = dataAccess.findPlaylist(playlistId)?.let { it.syncId in sharing.shared.value } ?: false
 
     /**
      * Whether the tab with [tabId] is in one of the user's playlists that's shared with a link, so
@@ -418,12 +436,11 @@ class PlaylistRepository(
     /**
      * Add [songs] to the end of a playlist in the order given, each with the transposition it has
      * where it was picked from. Private tabs are left out of a playlist shared with a link.
+     *
+     * @return how many were added
      */
-    suspend fun addAllToPlaylist(playlistId: Int, songs: List<PlaylistTab>) {
-        for (song in songs) {
-            addToPlaylist(playlistId, song.tab.tabId, song.entry.transpose)
-        }
-    }
+    suspend fun addAllToPlaylist(playlistId: Int, songs: List<PlaylistTab>): Int =
+        songs.count { song -> addToPlaylist(playlistId, song.tab.tabId, song.entry.transpose) }
 
     suspend fun addToFavorites(tabId: String, transpose: Int) = addToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, tabId, transpose)
 

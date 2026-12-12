@@ -1,0 +1,108 @@
+package com.gbros.tabslite.scenarios
+
+import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.testing.TestApp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * An email sign-in link opened on a device that didn't request it, so the account screen opens to
+ * ask for the address it was sent to
+ */
+@RunWith(RobolectricTestRunner::class)
+class EmailSignInLinkTest {
+    @get:Rule
+    val app = TestApp()
+
+    @Test
+    fun theLinkOpensTheAccountScreenToAskForTheAddress() = app.scenario {
+        assertEquals(AccountRepository.EmailLinkResult.NeedsEmail, openEmailSignInLink("player@example.com"))
+
+        assertTrue(startActivity())
+        val state = newAccountScreen().state.shown()
+        assertTrue(state.needsEmailToFinishSignIn)
+    }
+
+    @Test
+    fun enteringTheAddressSignsIn() = app.scenario {
+        openEmailSignInLink("player@example.com")
+        startActivity()
+        val screen = newAccountScreen()
+
+        screen.finishEmailSignIn("player@example.com")
+
+        val state = screen.state.shown()
+        assertTrue(state.isSignedIn)
+        assertFalse(state.needsEmailToFinishSignIn)
+        assertNull(state.errorMessage)
+    }
+
+    @Test
+    fun rotatingTheAccountScreenStillAsksForTheAddress() = app.scenario {
+        openEmailSignInLink("player@example.com")
+        startActivity()
+        val screen = newAccountScreen()
+
+        // the activity is recreated with the account screen (and its ViewModel) still open
+        assertFalse(startActivity(accountScreenOpen = true))
+        leaveAndReturn(screen)
+
+        assertTrue(screen.state.shown().needsEmailToFinishSignIn)
+    }
+
+    @Test
+    fun backingOutOfTheAccountScreenDoesntOpenItAgain() = app.scenario {
+        openEmailSignInLink("player@example.com")
+        assertTrue(startActivity())
+        close(newAccountScreen())
+
+        // rotating or changing the theme recreates the activity
+        assertFalse(startActivity())
+        assertFalse(startActivity())
+
+        // opening the account screen later doesn't ask for the dismissed link's address
+        assertFalse(newAccountScreen().state.shown().needsEmailToFinishSignIn)
+    }
+
+    @Test
+    fun signingInWithGoogleInsteadDismissesTheLink() = app.scenario {
+        googleAccounts.account = "player@example.com"
+        openEmailSignInLink("player@example.com")
+        startActivity()
+        val screen = newAccountScreen()
+
+        screen.signInWithGoogle()
+
+        val state = screen.state.shown()
+        assertTrue(state.isSignedIn)
+        assertFalse(state.needsEmailToFinishSignIn)
+        assertFalse(startActivity())
+    }
+
+    @Test
+    fun signingInElsewhereBeforeTheScreenOpensDismissesTheLink() = app.scenario {
+        openEmailSignInLink("player@example.com")
+
+        signIn("someone")
+
+        assertFalse(startActivity())
+    }
+
+    @Test
+    fun aSecondLinkOpensTheAccountScreenAgain() = app.scenario {
+        openEmailSignInLink("player@example.com")
+        startActivity()
+        close(newAccountScreen())
+
+        openEmailSignInLink("player@example.com")
+
+        assertTrue(startActivity())
+        assertTrue(newAccountScreen().state.shown().needsEmailToFinishSignIn)
+    }
+}

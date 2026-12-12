@@ -2,9 +2,11 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.TestHomeScreen
 import com.gbros.tabslite.ui.common.SortBy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +38,50 @@ class AddSongsToPlaylistTest {
     }
 
     private fun TestApp.songsIn(playlistId: Int) = newPlaylistScreen(playlistId).state.shown().songs.map { it.tab.songName }
+
+    private fun TestApp.pickedSongs(home: TestHomeScreen): List<String> {
+        val shown = home.state.shown()
+        return (shown.favorites.songs + shown.popular.songs).filter { it.entry.entryId in shown.selection.selectedEntryIds }.map { it.tab.songName }
+    }
+
+    @Test
+    fun songsPickedFromPopularStayPickedWhenItRefreshes() = app.scenario {
+        backend.addTab(songName = "Creep", artistName = "Radiohead", votes = 20)
+        backend.addTab(songName = "Hallelujah", artistName = "Jeff Buckley", votes = 10)
+        refreshPopular()
+        val gig = playlistOf("Gig")
+        val home = newHome()
+        home.pickSong("Creep")
+
+        // Popular refreshes again (as just after launch), replacing every entry in it
+        refreshPopular()
+
+        assertEquals(listOf("Creep"), pickedSongs(home))
+        home.addPickedSongsTo(home.state.shown().playlists.single())
+        settle()
+        assertEquals(listOf("Creep"), songsIn(gig))
+        assertEquals(Message.SongsAddedToPlaylist, home.state.shown().userMessage?.message)
+    }
+
+    @Test
+    fun aPickedSongThatLeavesPopularIsUnpicked() = app.scenario {
+        backend.addTab(songName = "Creep", artistName = "Radiohead", votes = 20)
+        val hallelujah = backend.addTab(songName = "Hallelujah", artistName = "Jeff Buckley", votes = 10)
+        refreshPopular()
+        val gig = playlistOf("Gig")
+        val home = newHome()
+        home.pickSong("Creep")
+
+        backend.topTabIds = listOf(hallelujah.tabId)
+        refreshPopular()
+
+        assertEquals(emptyList<String>(), pickedSongs(home))
+        // nothing is added, so the screen doesn't say anything was
+        home.addPickedSongsTo(home.state.shown().playlists.single())
+        settle()
+        assertEquals(emptyList<String>(), songsIn(gig))
+        assertNull(home.state.shown().userMessage)
+    }
 
     @Test
     fun pickedFavoritesAreAddedToAPlaylistInTheOrderShown() = app.scenario {
