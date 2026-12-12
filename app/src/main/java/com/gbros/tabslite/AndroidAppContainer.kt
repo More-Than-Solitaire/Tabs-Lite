@@ -7,6 +7,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.StrictMode
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DATABASE_NAME
 import com.gbros.tabslite.data.PlaylistRepository.NetworkState
@@ -19,6 +20,7 @@ import com.gbros.tabslite.platform.AudioTrackOutput
 import com.gbros.tabslite.platform.ContentResolverDocumentFiles
 import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.platform.MicrophoneAudioInput
+import com.gbros.tabslite.utilities.loadMicrophonePreferences
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
@@ -102,6 +104,8 @@ class AndroidAppContainer private constructor(
     override fun startWork() {
         super.startWork()
         watchNetwork()
+        // the tuner and chord following read these on the main thread
+        appScope.launch(Dispatchers.IO) { context.loadMicrophonePreferences() }
     }
 
     /**
@@ -171,4 +175,13 @@ private const val MIN_FREE_STORAGE_BYTES = 1024L * 1024L
  * StorageManager.getAllocatableBytes: SQLite needs the space now, not after the system clears caches.
  */
 @SuppressLint("UsableSpace")
-fun isStorageFull(context: Context): Boolean = context.filesDir.usableSpace < MIN_FREE_STORAGE_BYTES
+fun isStorageFull(context: Context): Boolean {
+    // the container needs the answer before it opens the database, on the main thread; it's one
+    // stat of the files directory, so StrictMode is told it's allowed
+    val policy = StrictMode.allowThreadDiskReads()
+    try {
+        return context.filesDir.usableSpace < MIN_FREE_STORAGE_BYTES
+    } finally {
+        StrictMode.setThreadPolicy(policy)
+    }
+}

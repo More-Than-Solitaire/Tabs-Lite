@@ -244,6 +244,10 @@
     <string name="create_tab_copyright_policy" translation_description="Button on the review sheet before submitting a tab that opens the website's copyright policy">Copyright policy</string>
     <string name="problem_song_not_loaded" translation_description="Shown on the review sheet before submitting a tab when the song's name and artist couldn't be loaded">The song\'s details haven\'t loaded. Check your connection.</string>
     <string name="problem_no_song" translation_description="Shown on the review sheet before submitting a new tab while no song has been picked for it">Pick the song this is a tab of</string>
+    <string name="title_discard_tab_changes" translation_description="Title of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved">Discard changes?</string>
+    <string name="message_discard_tab_changes" translation_description="Text of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved">What you\'ve written in this tab will be lost.</string>
+    <string name="action_discard_tab_changes" translation_description="Button in the dialog shown when leaving the create-tab editor, which leaves and loses the changes">Discard</string>
+    <string name="action_keep_editing" translation_description="Button in the dialog shown when leaving the create-tab editor, which closes the dialog and stays in the editor">Keep editing</string>
     <string name="action_pick_song" translation_description="Chip above the tab editor that opens the song picker, while no song has been picked for the new tab">Pick song</string>
     <string name="title_song_picker" translation_description="Title of the bottom sheet for picking the song a new tab is for">Song</string>
     <string name="hint_song_picker" translation_description="Explanation at the top of the song picker sheet">Search for the song this is a tab of, or add it if it isn\'t on Tabs Lite yet.</string>

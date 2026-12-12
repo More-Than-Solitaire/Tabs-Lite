@@ -79,6 +79,7 @@ fun ReviewTabSheet(
     versionDescription: String,
     onFixProblem: (SubmitProblem) -> Unit,
     onSubmit: () -> Unit,
+    onRetrySong: () -> Unit = {},
     onSignIn: () -> Unit,
     onDismiss: () -> Unit,
     onKeepPrivateChange: (Boolean) -> Unit = {},
@@ -89,6 +90,7 @@ fun ReviewTabSheet(
             versionDescription = versionDescription,
             onFixProblem = onFixProblem,
             onSubmit = onSubmit,
+            onRetrySong = onRetrySong,
             onSignIn = onSignIn,
             onKeepPrivateChange = onKeepPrivateChange,
         )
@@ -101,6 +103,7 @@ private fun ReviewTabContent(
     versionDescription: String,
     onFixProblem: (SubmitProblem) -> Unit,
     onSubmit: () -> Unit,
+    onRetrySong: () -> Unit = {},
     onSignIn: () -> Unit,
     onKeepPrivateChange: (Boolean) -> Unit,
 ) {
@@ -132,6 +135,10 @@ private fun ReviewTabContent(
                     if (problem != SubmitProblem.SongNotLoaded) {
                         TextButton(onClick = { onFixProblem(problem) }) {
                             Text(stringResource(id = R.string.action_fix_problem))
+                        }
+                    } else if (state.songLoadFailed) {
+                        TextButton(onClick = onRetrySong) {
+                            Text(stringResource(id = R.string.generic_action_try_again))
                         }
                     }
                 }
