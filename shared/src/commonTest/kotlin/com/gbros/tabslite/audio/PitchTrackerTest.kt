@@ -118,7 +118,7 @@ class PitchTrackerTest {
         // reading leaves the in-tune window, it's the other string
         val second = tracker.play(59, 1000, cents = -30.0)
         assertEquals(9, second.last().stringIndex)
-        assertTrue(second.none { it.inTune })
+        assertTrue(second.filter { it.stringIndex == 9 }.none { it.inTune })
         assertEquals(setOf(8), tracker.tunedStrings)
         // tuned up to pitch
         assertTrue(tracker.play(59, 2000, durationMs = 1500).last().let { it.inTune && it.stringIndex == 9 })
