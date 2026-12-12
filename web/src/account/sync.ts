@@ -2,7 +2,7 @@ import { collection, doc, getDocs, query, runTransaction, serverTimestamp, setDo
 import { fetchTabs, normalizeTabId } from '../data/tabs';
 import { db } from '../firebase';
 import { FAVORITES_ID, newPlaylistId, type Playlist, type PlaylistLibrary } from '../model/playlists';
-import { contentHash, contentOf, plan, type Action, type Content, type LocalPlaylist } from '../model/playlistSync';
+import { contentHash, contentOf, plan, switchAccount, writtenHash, type Action, type Content, type LocalPlaylist, type SavedState } from '../model/playlistSync';
 import {
   FAVORITES_ID_FIELD,
   isShared,
@@ -36,8 +36,18 @@ interface SyncState {
   uid: string;
   /** Content hash each playlist had when it was last in sync, by sync ID */
   hashes: Record<string, string>;
+  /** The content each playlist had when it was last in sync, by sync ID: the base of a merge */
+  contents?: Record<string, Content>;
   lastSynced?: number;
+  /** The sync states of accounts this browser switched away from, by uid (see switchAccount) */
+  saved?: Record<string, SavedState[]>;
 }
+
+/**
+ * The content the signed-in account refused to save, as its hash by sync ID (DELETION for a
+ * deletion), so it isn't written again until the playlist changes or the page reloads
+ */
+let rejected: { uid: string; hashes: Record<string, string> } = { uid: '', hashes: {} };
 
 export type SyncStatus = { kind: 'off' } | { kind: 'syncing' } | { kind: 'synced'; at: number } | { kind: 'error'; message: string };
 
@@ -102,20 +112,23 @@ async function syncOnce(uid: string) {
     const snapshot = await getDocs(query(playlists, where('ownerUid', '==', uid)));
     const remoteDocs = new Map(snapshot.docs.map((d) => [toLocalId(favoritesId, d.id), d.data()]));
     const remote = [...remoteDocs].map(([id, data]) => parseRemote(id, data));
-    const actions = plan(toLocal(getLibrary()), remote, state.hashes);
+    if (rejected.uid !== uid) rejected = { uid, hashes: {} };
+    const actions = plan(toLocal(getLibrary()), remote, state.hashes, rejected.hashes, state.contents);
 
-    const writes: Promise<unknown>[] = [];
-    const written = new Map<string, Record<string, unknown>>();
+    // each write's outcome, caught at once so a refusal isn't reported as unhandled meanwhile
+    const writes: { action: Action; remoteId: string; data: Record<string, unknown>; outcome: Promise<{ error?: unknown }> }[] = [];
     let library = getLibrary();
     for (const action of actions) {
       library = applyLocally(library, action);
       const write = await remoteWrite(uid, action, remoteDocs.get(action.syncId));
       const remoteId = toRemoteId(favoritesId, action.syncId);
       if (write) {
-        writes.push(setDoc(doc(playlists, remoteId), write, { merge: true }));
-        written.set(remoteId, { ...written.get(remoteId), ...write });
-      }
-      updateHashes(state, action);
+        const outcome = setDoc(doc(playlists, remoteId), write, { merge: true }).then(
+          () => ({}),
+          (error: unknown) => ({ error }),
+        );
+        writes.push({ action, remoteId, data: write, outcome });
+      } else updateHashes(state, action);
     }
     if (library !== getLibrary()) {
       applyingRemote = true;
@@ -125,25 +138,43 @@ async function syncOnce(uid: string) {
         applyingRemote = false;
       }
     }
-    await Promise.all(writes);
+
+    // A refused write (Pro may have just ended) leaves the playlist's sync state as it was, so the
+    // next sync sees this browser's change as unsent, and still has the base to merge against.
+    const outcomes = await Promise.all(writes.map((w) => w.outcome));
+    const written = new Map<string, Record<string, unknown>>();
+    let failure: { error?: unknown } | undefined;
+    for (const [i, outcome] of outcomes.entries()) {
+      const { action, remoteId, data } = writes[i];
+      if (!('error' in outcome)) {
+        delete rejected.hashes[action.syncId];
+        updateHashes(state, action);
+        written.set(remoteId, { ...written.get(remoteId), ...data });
+      } else {
+        failure ??= outcome;
+        const hash = writtenHash(action);
+        if (hash !== null && errorCode(outcome.error) === 'permission-denied') rejected.hashes[action.syncId] = hash;
+      }
+    }
     state.lastSynced = Date.now();
     saveState(state);
-    setStatus({ kind: 'synced', at: state.lastSynced });
     // deleted playlists stop being shared, and tabs added to ones shared with people are shared too
     const docs = new Map(snapshot.docs.map((d) => [d.id, { ...d.data(), ...written.get(d.id) }]));
     written.forEach((data, id) => docs.has(id) || docs.set(id, data));
     void updateShares(uid, docs).catch((e) => console.warn("Couldn't update shared playlists", e));
+    if (failure) throw failure.error;
+    setStatus({ kind: 'synced', at: state.lastSynced });
   } catch (e) {
     console.warn('Playlist sync failed', e);
-    const code = (e as { code?: string })?.code;
     setStatus({
       kind: 'error',
-      message: code === 'permission-denied' ? "This account can't sync right now (is Pro active?)." : "Couldn't sync. Check your connection.",
+      message: errorCode(e) === 'permission-denied' ? "This account can't sync right now (is Pro active?)." : "Couldn't sync. Check your connection.",
     });
-    // A rejected write may mean Pro just ended: forget hashes so the next sync merges instead
-    // of treating the account's copy as newer.
-    if (code === 'permission-denied') saveState({ uid, hashes: {} });
   }
+}
+
+function errorCode(e: unknown): string | undefined {
+  return (e as { code?: string })?.code;
 }
 
 /**
@@ -241,31 +272,40 @@ async function namesFor(content: Content, existing: Record<string, unknown> | un
 }
 
 function updateHashes(state: SyncState, action: Action) {
+  const synced = (content: Content) => {
+    state.hashes[action.syncId] = contentHash(content);
+    state.contents = { ...state.contents, [action.syncId]: content };
+  };
   switch (action.kind) {
     case 'upload':
-      state.hashes[action.syncId] = contentHash(action.playlist.content);
+      synced(action.playlist.content);
       break;
     case 'applyRemote':
-      state.hashes[action.syncId] = contentHash(action.playlist.content);
+      synced(action.playlist.content);
       break;
     case 'merge':
-      state.hashes[action.syncId] = contentHash(action.merged);
+      synced(action.merged);
       break;
     case 'markSynced':
-      state.hashes[action.syncId] = action.hash;
+      synced(action.content);
+      break;
+    case 'uploadDeletion':
+      // kept until the account has the tombstone, then forgotten
       break;
     case 'deleteLocal':
-    case 'uploadDeletion':
     case 'forget':
       delete state.hashes[action.syncId];
+      if (state.contents) delete state.contents[action.syncId];
       break;
   }
 }
 
 /**
- * Sync state for this account. A different account starts fresh, so it merges instead of
- * deleting, and the playlists here get new IDs: their old IDs are the previous account's
- * documents, which this account can't write.
+ * Sync state for this account. When a different account synced last, the playlists here are
+ * merged into this one as the app does it (see switchAccount in model/playlistSync.ts): they get
+ * this account's IDs (their old IDs are the previous account's documents, which this account can't
+ * write), the ones they had when it last synced here or new ones, and the previous account's sync
+ * state is kept for when it returns, so switching accounts and back doesn't duplicate playlists.
  */
 function loadState(uid: string): SyncState {
   let saved: SyncState | null = null;
@@ -275,17 +315,42 @@ function loadState(uid: string): SyncState {
     // corrupt or disabled storage
   }
   if (saved?.uid === uid && saved.hashes) return saved;
-  if (saved?.uid) {
-    applyingRemote = true;
-    try {
-      updateLibrary((library) => ({ ...library, playlists: library.playlists.map((p) => ({ ...p, id: newPlaylistId() })) }));
-    } finally {
-      applyingRemote = false;
-    }
+  if (!saved?.uid) {
+    // the first account to sync here: nothing to switch from
+    const fresh = { uid, hashes: {} };
+    saveState(fresh);
+    return fresh;
   }
-  const fresh = { uid, hashes: {} };
-  saveState(fresh);
-  return fresh;
+
+  const previous = saved.uid;
+  const current = Object.entries(saved.hashes ?? {}).map(([syncId, hash]) => ({ syncId, hash, content: saved.contents?.[syncId] }));
+  const others = { ...saved.saved };
+  const returning = others[uid] ?? [];
+  delete others[uid];
+  const change = switchAccount(
+    getLibrary().playlists.map((p) => p.id),
+    current,
+    returning,
+    newPlaylistId,
+  );
+  const renamed = (id: string | null) => (id !== null ? (change.renames[id] ?? id) : null);
+  for (const [account, states] of Object.entries(others)) others[account] = states.map((s) => ({ ...s, localSyncId: renamed(s.localSyncId) }));
+  others[previous] = change.saved;
+
+  applyingRemote = true;
+  try {
+    updateLibrary((library) => ({ ...library, playlists: library.playlists.map((p) => ({ ...p, id: change.renames[p.id] ?? p.id })) }));
+  } finally {
+    applyingRemote = false;
+  }
+  const state: SyncState = {
+    uid,
+    hashes: Object.fromEntries(change.syncStates.map((s) => [s.syncId, s.hash])),
+    contents: Object.fromEntries(change.syncStates.flatMap((s) => (s.content ? [[s.syncId, s.content]] : []))),
+    saved: others,
+  };
+  saveState(state);
+  return state;
 }
 
 function saveState(state: SyncState) {
