@@ -34,7 +34,12 @@ struct TabScreen: View {
 
     private var state: TabUiState { viewModel.state }
 
+    // split into parts so the Swift compiler type-checks it in reasonable time
     var body: some View {
+        keyboardHandling(sheets(lifecycle(screen)))
+    }
+
+    private var screen: some View {
         Group {
             if let tab = state.tab {
                 content(tab)
@@ -60,6 +65,10 @@ struct TabScreen: View {
         .toolbar(state.autoscroll.systemBarsHidden ? .hidden : .automatic, for: .navigationBar, .tabBar)
         .statusBarHidden(state.autoscroll.systemBarsHidden)
         .focusedSceneValue(\.tabCommands, showing && state.tab != nil ? keyboardCommands : nil)
+    }
+
+    private func lifecycle(_ view: some View) -> some View {
+        view
         .onAppear {
             showing = true
             if !keepingScreenOn {
@@ -106,6 +115,10 @@ struct TabScreen: View {
         .onChange(of: state.chordSequence) { _, _ in
             if state.wantsMicrophone, AVAudioApplication.shared.recordPermission == .granted { viewModel.startListening() }
         }
+    }
+
+    private func sheets(_ view: some View) -> some View {
+        view
         .sheet(isPresented: Binding(get: { state.chordDetails != nil }, set: { if !$0 { viewModel.onChordDetailsDismiss() } })) {
             if let details = state.chordDetails {
                 ChordSheet(details: details, chords: state.chords, viewModel: viewModel) {
@@ -162,6 +175,10 @@ struct TabScreen: View {
             if case .success(let url) = result, let format = exportFormat { viewModel.onExport(format: format, exportFile: url) }
             exportFormat = nil
         }
+    }
+
+    private func keyboardHandling(_ view: some View) -> some View {
+        view
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
         .focusable(state.pageTurnerMode != .off)
         .focused($focused)

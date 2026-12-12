@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Auto Backup copies on Android 11 and below; see data_extraction_rules.xml (keep the two in
+     step). Only the database snapshot TabsLiteBackupAgent makes. -->
+<full-backup-content>
+    <include domain="file" path="database-backup/" />
+</full-backup-content>

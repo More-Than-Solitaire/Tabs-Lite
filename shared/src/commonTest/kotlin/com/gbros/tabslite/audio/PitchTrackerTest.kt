@@ -41,6 +41,129 @@ class PitchTrackerTest {
         }
     }
 
+    /**
+     * Play [midi] at [cents] off for [durationMs] from [startMs], one frame every 40 ms
+     *
+     * @return The readings, in order
+     */
+    private fun PitchTracker.play(midi: Int, startMs: Long, durationMs: Long = 1000, cents: Double = 0.0): List<TunerReading> =
+        (startMs until startMs + durationMs step 40).mapNotNull { process(result(hzAt(midi, cents)), it) }
+
+    /**
+     * Pluck each string of [tuning] in turn in Auto mode, letting it ring in tune and then fall
+     * silent, as the tuner screen sees it
+     *
+     * @return The strings the screen marks tuned (those with an in-tune reading)
+     */
+    private fun tuneEveryStringInAutoMode(tuning: List<Int>): Set<Int> {
+        val tracker = PitchTracker().apply { strings = tuning; mode = TunerMode.Auto }
+        val tunedOnScreen = mutableSetOf<Int>()
+        var t = 0L
+        for (midi in tuning) {
+            val readings = tracker.play(midi, t)
+            readings.filter { it.inTune }.forEach { tunedOnScreen += it.stringIndex!! }
+            t += 1000
+            // silence long enough for the tracker to let go of the note
+            assertNull(tracker.process(null, t + PitchTracker.DEFAULT_HOLD_MS + 100))
+            t += 1000
+        }
+        assertEquals(tuning.indices.toSet(), tracker.tunedStrings, "tracker's tuned strings")
+        return tunedOnScreen
+    }
+
+    @Test
+    fun autoModeTunesEveryStringOfTwelveStringStandard() {
+        val twelveString = TuningPresets.all.first { it.id == "guitar12_standard" }.strings
+        assertEquals(listOf(40, 52, 45, 57, 50, 62, 55, 67, 59, 59, 64, 64), twelveString)
+        assertEquals(twelveString.indices.toSet(), tuneEveryStringInAutoMode(twelveString))
+    }
+
+    @Test
+    fun autoModeTunesEveryStringOfTwelveStringDropD() {
+        val dropD = TuningPresets.all.first { it.id == "guitar12_drop_d" }.strings
+        // D3 twice: the octave string of the low D course and the D course
+        assertEquals(50, dropD[1])
+        assertEquals(50, dropD[4])
+        assertEquals(dropD.indices.toSet(), tuneEveryStringInAutoMode(dropD))
+    }
+
+    @Test
+    fun autoModeTunesEveryStringOfCustomTuningWithRepeatedNotes() {
+        val custom = listOf(50, 57, 50, 57, 62, 62)
+        assertEquals(custom.indices.toSet(), tuneEveryStringInAutoMode(custom))
+    }
+
+    @Test
+    fun octaveCoursesAreDifferentStrings() {
+        val twelveString = TuningPresets.all.first { it.id == "guitar12_standard" }.strings
+        for ((low, high) in listOf(0 to 1, 2 to 3, 4 to 5, 6 to 7)) {
+            assertEquals(12, twelveString[high] - twelveString[low])
+            val tracker = PitchTracker().apply { strings = twelveString; mode = TunerMode.Auto }
+            assertEquals(low, tracker.play(twelveString[low], 0).last().stringIndex)
+            val trackerHigh = PitchTracker().apply { strings = twelveString; mode = TunerMode.Auto }
+            assertEquals(high, trackerHigh.play(twelveString[high], 0).last().stringIndex)
+        }
+    }
+
+    @Test
+    fun secondStringOfUnisonPairIsPickedUpOnceFirstIsTuned() {
+        val twelveString = TuningPresets.all.first { it.id == "guitar12_standard" }.strings
+        val tracker = PitchTracker().apply { strings = twelveString; mode = TunerMode.Auto }
+        // the first B3 string, in tune
+        val first = tracker.play(59, 0)
+        assertTrue(first.all { it.stringIndex == 8 })
+        assertTrue(first.last().inTune)
+        assertEquals(setOf(8), tracker.tunedStrings)
+        // the other B3 string, 30 cents flat, plucked while the first still rings: once the
+        // reading leaves the in-tune window, it's the other string
+        val second = tracker.play(59, 1000, cents = -30.0)
+        assertEquals(9, second.last().stringIndex)
+        assertTrue(second.filter { it.stringIndex == 9 }.none { it.inTune })
+        assertEquals(setOf(8), tracker.tunedStrings)
+        // tuned up to pitch
+        assertTrue(tracker.play(59, 2000, durationMs = 1500).last().let { it.inTune && it.stringIndex == 9 })
+        assertEquals(setOf(8, 9), tracker.tunedStrings)
+    }
+
+    @Test
+    fun ringingStringDoesNotMarkItsUnisonPartnerTuned() {
+        val twelveString = TuningPresets.all.first { it.id == "guitar12_standard" }.strings
+        val tracker = PitchTracker().apply { strings = twelveString; mode = TunerMode.Auto }
+        // one E4 string held in tune: only that string is tuned
+        val held = tracker.play(64, 0, durationMs = 2000)
+        assertTrue(held.all { it.stringIndex == 10 })
+        assertTrue(held.last().inTune)
+        assertEquals(setOf(10), tracker.tunedStrings)
+    }
+
+    @Test
+    fun unisonPartnerIsTunedAfterSilenceAndAnotherPluck() {
+        val twelveString = TuningPresets.all.first { it.id == "guitar12_standard" }.strings
+        val tracker = PitchTracker().apply { strings = twelveString; mode = TunerMode.Auto }
+        tracker.play(64, 0)
+        assertEquals(setOf(10), tracker.tunedStrings)
+        assertNull(tracker.process(null, 1500))
+        val second = tracker.play(64, 2000)
+        assertTrue(second.all { it.stringIndex == 11 })
+        assertEquals(setOf(10, 11), tracker.tunedStrings)
+        // once both are tuned, another pluck stays on one string
+        assertNull(tracker.process(null, 3500))
+        val third = tracker.play(64, 4000)
+        assertEquals(1, third.map { it.stringIndex }.distinct().size)
+        assertTrue(third.last().inTune)
+    }
+
+    @Test
+    fun tunedStringsClearWhenTheTuningChanges() {
+        val tracker = PitchTracker().apply { strings = guitar; mode = TunerMode.Auto }
+        tracker.play(40, 0)
+        assertEquals(setOf(0), tracker.tunedStrings)
+        tracker.mode = TunerMode.Manual
+        assertEquals(setOf(0), tracker.tunedStrings)
+        tracker.strings = TuningPresets.all.first { it.id == "guitar_drop_d" }.strings
+        assertEquals(emptySet(), tracker.tunedStrings)
+    }
+
     @Test
     fun manualModeUsesSelectedString() {
         val tracker = PitchTracker().apply { strings = guitar; mode = TunerMode.Manual; selectedString = 0 }
