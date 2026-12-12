@@ -205,6 +205,9 @@ class AccountRepository(
                 }
                 _currentUser.value = user
                 _signedInUid.value = user?.uid
+                // signed in some other way (Google, say): the account screen only asks for a
+                // sign-in link's address while signed out
+                if (user != null) dismissPendingEmailLink()
             }
         }
 
@@ -352,6 +355,31 @@ class AccountRepository(
      */
     val pendingEmailLink: StateFlow<String?> = _pendingEmailLink.asStateFlow()
 
+    private val _emailLinkNeedsAccountScreen = MutableStateFlow(false)
+
+    /**
+     * Whether a [pendingEmailLink] just arrived and the account screen should open to ask for its
+     * address. Set once per link: the navigation calls [accountScreenOpenedForEmailLink] once it has
+     * opened the screen, so recreating the activity doesn't open it again.
+     */
+    val emailLinkNeedsAccountScreen: StateFlow<Boolean> = _emailLinkNeedsAccountScreen.asStateFlow()
+
+    /**
+     * The account screen was opened (or was already open) for [pendingEmailLink]
+     */
+    fun accountScreenOpenedForEmailLink() {
+        _emailLinkNeedsAccountScreen.value = false
+    }
+
+    /**
+     * Forget [pendingEmailLink], when the user leaves the account screen without finishing signing
+     * in with it, or signs in another way
+     */
+    fun dismissPendingEmailLink() {
+        _pendingEmailLink.value = null
+        _emailLinkNeedsAccountScreen.value = false
+    }
+
     /**
      * Finish signing in with an email link that opened the app. If the link was requested on this
      * device, the address it was sent to is remembered and sign-in finishes right away; otherwise
@@ -365,6 +393,7 @@ class AccountRepository(
                 return EmailLinkResult.Failed("you're already signed in")
             }
             _pendingEmailLink.value = link
+            _emailLinkNeedsAccountScreen.value = true
             return EmailLinkResult.NeedsEmail
         }
         return when (val error = signInWithEmailLink(email, link)) {

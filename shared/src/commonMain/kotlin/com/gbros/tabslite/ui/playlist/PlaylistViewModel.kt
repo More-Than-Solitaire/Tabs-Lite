@@ -352,8 +352,9 @@ class PlaylistViewModel(
     fun addSelectedSongsToPlaylist() {
         val state = state.value
         val target = state.selection.targetPlaylist ?: return
-        selection.addTo(target, state.songs)
-        userMessage.value = UserMessage(Message.SongsAddedToPlaylist, listOf(target.title))
+        selection.addTo(target, state.songs) {
+            userMessage.value = UserMessage(Message.SongsAddedToPlaylist, listOf(target.title))
+        }
     }
 
     fun onUserMessageShown() {
