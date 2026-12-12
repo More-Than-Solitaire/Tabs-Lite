@@ -165,6 +165,36 @@ class CreateDraftTest {
     }
 
     @Test
+    fun aTabThatFailedToLoadIsLoadedAgainAfterTheProcessStops() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Verse]\n{ch:Em7}Today is gona be the day", capo = 2, difficulty = "intermediate")
+        backend.failure = FakeTabsBackend.Failure.Offline
+        val savedState = SavedStateHandle()
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId, savedState = savedState)
+        assertTrue(screen.state.shown().submissionStatus is LoadingState.Error)
+
+        val restoredState = stopProcess(screen, savedState)
+        backend.failure = null
+        val restored = newSuggestFix(wonderwall.songId, wonderwall.tabId, savedState = restoredState)
+
+        assertEquals("[Verse]\n{ch:Em7}Today is gona be the day", restored.content)
+        assertEquals(listOf(SubmitProblem.NothingChanged), restored.state.shown().problems)
+    }
+
+    @Test
+    fun anUntouchedScreenOpensAsNewAfterTheProcessStops() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Intro]\n{ch:Em7} {ch:G}")
+        val savedState = SavedStateHandle()
+        val screen = newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId, savedState = savedState)
+        screen.state.shown()
+        // typed and changed back: nothing to keep
+        screen.typeContent("Something else")
+        screen.typeContent("[Intro]\n{ch:Em7} {ch:G}")
+        screen.state.shown()
+
+        assertTrue(stopProcess(screen, savedState).keys().isEmpty())
+    }
+
+    @Test
     fun anImportedFileIsNotImportedOverTheDraftAgain() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         var reads = 0

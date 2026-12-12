@@ -1204,6 +1204,7 @@ class CreateTabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Error loading tab $editTabId to fix", ex, "create_tab.load_fix", ErrorReports.tags("tab_id" to editTabId))
+                prefillFailed = true
                 form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.PrefillingTabFailed, errorDetails = ex.message ?: "Unknown error")) }
             }
         } else if (startingContentTabId != null) {
@@ -1221,6 +1222,7 @@ class CreateTabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Error prefilling tab content", ex, "create_tab.prefill")
+                prefillFailed = true
                 form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.PrefillingTabFailed, errorDetails = ex.message ?: "Unknown error")) }
             }
         }
@@ -1303,13 +1305,23 @@ class CreateTabViewModel(
     }
 
     /**
-     * Keep the draft in [savedState] as it changes
+     * The tab being changed or started from couldn't be loaded. No draft is kept then, so a ViewModel built again
+     * after the process was stopped tries loading it again, rather than carrying on without it.
+     */
+    private var prefillFailed = false
+
+    /**
+     * Keep the draft in [savedState] as it changes, while it has something to keep: changes the user made, or a
+     * submitted tab. Otherwise the screen starts again as it opened.
      */
     private suspend fun saveDraftAsItChanges() {
-        combine(form, markup, details, baseline, ::draftOf).distinctUntilChanged().collect { draft ->
-            val encoded = draftJson.encodeToString(Draft.serializer(), draft)
+        combine(form, markup, details, baseline) { form, markup, details, baseline ->
+            val worthKeeping = form.submissionStatus is LoadingState.Success || snapshotOf(form, markup, details) != baseline
+            if (prefillFailed || !worthKeeping) null else draftOf(form, markup, details, baseline)
+        }.distinctUntilChanged().collect { draft ->
+            val encoded = draft?.let { draftJson.encodeToString(Draft.serializer(), it) }
             // a draft too big for the saved state would crash the app as it's saved: leave it out instead
-            if (encoded.length <= MAX_DRAFT_LENGTH) savedState[DRAFT_KEY] = encoded else savedState.remove<String>(DRAFT_KEY)
+            if (encoded != null && encoded.length <= MAX_DRAFT_LENGTH) savedState[DRAFT_KEY] = encoded else savedState.remove<String>(DRAFT_KEY)
         }
     }
 
