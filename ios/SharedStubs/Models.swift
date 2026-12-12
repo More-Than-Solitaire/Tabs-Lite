@@ -404,12 +404,12 @@ public enum ChordNotation: String, CaseIterable, Hashable, Sendable {
             if letter == "B" && accidental == nil { return "H" + rest }
             return part
         case .solfege:
-            return Self.solfege[letter]! + (accidental.map(String.init) ?? "") + rest
+            return Self.solfegeNames[letter]! + (accidental.map { String($0) } ?? "") + rest
         }
     }
 
     private static let naturals: [Character: Int] = ["C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11]
-    private static let solfege: [Character: String] = ["C": "Do", "D": "Re", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si"]
+    private static let solfegeNames: [Character: String] = ["C": "Do", "D": "Re", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si"]
 }
 
 // MARK: - Loading and messages
