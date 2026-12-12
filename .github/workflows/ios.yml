@@ -186,12 +186,15 @@ jobs:
 
       - name: Test
         run: |
-          # unit tests, then the UI tests of the main flows (on the fakes)
+          # unit tests, then the UI tests of the main flows (on the fakes). A test that fails is run up to twice
+          # more: the CI simulators are slow enough that a UI query sometimes times out
+          # ("Timed out while evaluating UI query"), and a test that keeps failing still fails the job
           xcodebuild test-without-building \
             -project TabsLite.xcodeproj -scheme TabsLite \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
             -resultBundlePath build/TestResults.xcresult \
+            -retry-tests-on-failure -test-iterations 3 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
 
       # the same build (the app runs on iPhone and iPad), so this only adds the UI tests' run time
@@ -203,6 +206,7 @@ jobs:
             -only-testing:TabsLiteUITests \
             -derivedDataPath build \
             -resultBundlePath build/TestResults-iPad.xcresult \
+            -retry-tests-on-failure -test-iterations 3 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
 
       - name: Add the sample data to the Firebase emulators
