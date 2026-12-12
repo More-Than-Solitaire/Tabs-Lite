@@ -54,7 +54,7 @@ struct SearchResultsScreen: View {
                     // a later page failed: the results so far stay, and the next page can be tried again
                     VStack(alignment: .leading, spacing: 4) {
                         Label(error, systemImage: "wifi.exclamationmark")
-                        Button(L.s("generic_action_try_again")) { viewModel.onMoreSearchResultsNeeded() }
+                        Button(L.s("generic_action_try_again")) { viewModel.onRetry() }
                     }
                     .padding(.top, 8)
                 } else if canWriteTab && state.loadingState != .loading && !state.results.isEmpty {
@@ -111,7 +111,7 @@ struct SearchResultsScreen: View {
                 } description: {
                     Text(error)
                 } actions: {
-                    Button(L.s("generic_action_try_again")) { viewModel.onMoreSearchResultsNeeded() }
+                    Button(L.s("generic_action_try_again")) { viewModel.onRetry() }
                 }
             } else if state.loadingState == .loading {
                 ProgressView()
