@@ -7,7 +7,6 @@ import android.provider.Settings
 import androidx.core.content.edit
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
-import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -35,6 +34,8 @@ object StrictModeWatcher {
     private const val SAMPLE_ONE_IN = 10
 
     private const val PREFERENCES = "strictmode_reports"
+
+    private const val DAY_MS = 24 * 60 * 60 * 1000L
 
     /**
      * Start watching the calling (main) thread and the whole process. StrictMode's listener only
@@ -106,7 +107,7 @@ object StrictModeWatcher {
         private val preferences by lazy { context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE) }
 
         override fun invoke(key: String): Boolean {
-            val today = LocalDate.now().toString()
+            val today = (System.currentTimeMillis() / DAY_MS).toString() // the UTC day
             if (preferences.getString(key, null) == today) return true
             preferences.edit {
                 // forget the other days' reports, so the file stays small
