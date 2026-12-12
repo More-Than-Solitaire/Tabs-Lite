@@ -6,7 +6,7 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
     private let store: FakeStore
     private let playlistId: Int
     private var isUpdatingShare = false
-    private var shareError: String?
+    private var shareError: MessageKey?
     private var selectedEntryIds: Set<Int> = []
     private var targetPlaylistId: Int?
     private var userMessage: UserMessage?

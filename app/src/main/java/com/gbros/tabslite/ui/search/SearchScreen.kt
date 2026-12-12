@@ -1,6 +1,5 @@
 package com.gbros.tabslite.ui.search
 
-import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -48,6 +47,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
@@ -91,7 +91,7 @@ fun NavController.navigateToSearch(query: String) {
 }
 
 fun NavController.navigateToArtistIdSongList(artistId: String) {
-    Log.d(TAG, "navigating to artist $artistId song list")
+    AppLog.d(TAG, "navigating to artist $artistId song list")
     navigate(ArtistSongsRoute(artistId))
 }
 

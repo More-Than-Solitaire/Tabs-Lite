@@ -16,8 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
 
@@ -40,7 +42,7 @@ fun PlaylistList(
                 .fillMaxSize()
                 .padding(all = 16.dp)
         ) {
-            InfoCard(text = "Create your first playlist by clicking the + button here, or find a song to start and then select the three dot menu at the top right of the screen")
+            InfoCard(text = stringResource(R.string.playlist_list_empty))
         }
     } else {
 
@@ -56,7 +58,7 @@ fun PlaylistList(
                         top = WindowInsets.safeDrawing.getTop(LocalDensity.current)
                     )))
                 }
-                items(playlists) { playlist ->
+                items(playlists, key = { it.playlistId }) { playlist ->
                     PlaylistListItem(playlist = playlist, isShared = playlist.syncId in shared, isSharedWithPeople = playlist.syncId in sharedWithPeopleSyncIds) {
                         navigateToPlaylistById(playlist.playlistId)
                     }
@@ -75,7 +77,8 @@ fun PlaylistList(
 @Composable @Preview
 private fun PlaylistListPreview() {
     val playlistForTest = Playlist(1, true, "My amazing playlist 1.0.1", 12345, 12345, "The playlist that I'm going to use to test this playlist entry item thing with lots of text.")
-    val list = listOf(playlistForTest, playlistForTest, playlistForTest ,playlistForTest, playlistForTest)
+    // distinct IDs, since the list is keyed by them
+    val list = (1..5).map { id -> playlistForTest.copy(playlistId = id) }
 
     AppTheme {
         PlaylistList(playlists = list, sharedSyncIds = setOf(playlistForTest.syncId), navigateToPlaylistById = {})

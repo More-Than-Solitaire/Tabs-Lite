@@ -37,6 +37,7 @@ import com.gbros.tabslite.ui.common.TabPane
 import com.gbros.tabslite.ui.common.TabTarget
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
+import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.common.sendLink
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.serialization.Serializable
@@ -214,7 +215,7 @@ fun PlaylistScreen(
         AlertDialog(
             onDismissRequest = dismissShareError,
             title = { Text(stringResource(R.string.error)) },
-            text = { Text(shareError) },
+            text = { Text(stringResource(shareError.stringRes())) },
             confirmButton = { TextButton(onClick = dismissShareError) { Text(stringResource(R.string.generic_action_close)) } },
         )
     }
