@@ -118,6 +118,7 @@ final class SearchAdapter: SearchViewModeling {
     deinit { lifetime.clear() }
 
     func onMoreSearchResultsNeeded() { kotlin.onMoreSearchResultsNeeded() }
+    func onRetry() { kotlin.onRetry() }
     func onTypeToggled(type: SharedStubs.TabType) { kotlin.onTypeToggled(type: type.sameCase(in: Shared.TabType.self)) }
 }
 

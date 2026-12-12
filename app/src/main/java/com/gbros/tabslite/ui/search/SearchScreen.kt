@@ -177,6 +177,7 @@ private fun SearchDestination(
             searchBarQuery = searchBarQuery,
             searchBarSuggestions = searchBarSuggestions,
             onMoreSearchResultsNeeded = viewModel::onMoreSearchResultsNeeded,
+            onRetry = viewModel::onRetry,
             onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
             onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
             onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
@@ -201,6 +202,7 @@ fun SearchScreen(
     searchBarQuery: String,
     searchBarSuggestions: SearchSuggestionsUiState,
     onMoreSearchResultsNeeded: () -> Unit,
+    onRetry: () -> Unit,
     onTabSearchBarQueryChange: (newQuery: String) -> Unit,
     onTurnOnNowPlaying: () -> Unit,
     onDismissNowPlayingBanner: () -> Unit,
@@ -255,13 +257,14 @@ fun SearchScreen(
             }
         }
 
-        if (state.loadingState is LoadingState.Error) {
+        val error = state.loadingState as? LoadingState.Error
+        if (error != null && state.results.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(all = 24.dp), contentAlignment = Alignment.Center
             ) {
-                ErrorCard(text = stringResource((state.loadingState as LoadingState.Error).message.stringRes()))
+                SearchErrorCard(error = error, onRetry = onRetry)
             }
         } else if (state.loadingState is LoadingState.Success && state.results.isEmpty()) {
             Box(
@@ -299,6 +302,11 @@ fun SearchScreen(
                         }
                     }
 
+                    // a later page failed: the results so far stay, and the page can be tried again
+                    if (error != null) {
+                        item { SearchErrorCard(error = error, onRetry = onRetry) }
+                    }
+
                     // once the results so far have shown, for a song that isn't among them
                     if (writeTab != null && state.loadingState !is LoadingState.Loading) {
                         item { WriteTabRow(query = state.query, onClick = writeTab) }
@@ -309,8 +317,9 @@ fun SearchScreen(
 
     }
 
+    // not after an error, which waits for Try again (otherwise a failing network is asked again and again)
     LaunchedEffect(key1 = lazyColumnState.canScrollForward, key2 = state.loadingState, key3 = state.results) {
-        if (!lazyColumnState.canScrollForward && (!state.allResultsLoaded)){
+        if (!lazyColumnState.canScrollForward && !state.allResultsLoaded && state.loadingState !is LoadingState.Error) {
             onMoreSearchResultsNeeded()
         }
     }
@@ -320,6 +329,18 @@ fun SearchScreen(
     }
 }
 
+
+/**
+ * Why a page of results couldn't be loaded, with a button to try again
+ */
+@Composable
+private fun SearchErrorCard(error: LoadingState.Error, onRetry: () -> Unit) {
+    ErrorCard(text = stringResource(error.message.stringRes())) {
+        TextButton(onClick = onRetry) {
+            Text(text = stringResource(id = R.string.generic_action_try_again))
+        }
+    }
+}
 
 /**
  * Offers to write a tab for the song that was searched for, for when it isn't among the results
@@ -387,6 +408,7 @@ private fun SearchScreenPreview() {
             searchBarQuery = "my song",
             searchBarSuggestions = SearchSuggestionsUiState(tabs = listOf(TabSuggestion(Tab("0"), entryId = null, playlistId = null))),
             onMoreSearchResultsNeeded = {},
+            onRetry = {},
             onNavigateToSongVersionsBySongId = { _, _ -> },
             onNavigateBack = {},
             onNavigateToSearch = {},
@@ -409,6 +431,7 @@ private fun SearchScreenPreviewError() {
             searchBarQuery = "my song",
             searchBarSuggestions = SearchSuggestionsUiState(),
             onMoreSearchResultsNeeded = {},
+            onRetry = {},
             onNavigateToSongVersionsBySongId = { _, _ -> },
             onNavigateBack = {},
             onNavigateToSearch = {},
