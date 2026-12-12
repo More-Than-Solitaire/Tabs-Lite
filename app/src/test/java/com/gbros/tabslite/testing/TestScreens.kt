@@ -372,6 +372,11 @@ class TestAccountScreen internal constructor(
     fun signInWithGoogle() = viewModel.signInWithGoogle(TestUiHost)
 
     /**
+     * Enter [email] to finish signing in with the sign-in link that opened the app
+     */
+    fun finishEmailSignIn(email: String) = viewModel.finishEmailSignIn(email)
+
+    /**
      * Tap Subscribe and finish the store's purchase sheet
      */
     fun subscribe() = viewModel.subscribe(TestUiHost)
