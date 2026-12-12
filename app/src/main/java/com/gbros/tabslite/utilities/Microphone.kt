@@ -75,17 +75,29 @@ fun Context.recordMicrophonePermissionAsked() {
 fun Context.onMicrophonePermissionRefused() {
     val preferences = microphonePreferences()
     val askedAt = preferences.getLong(KEY_ASKED_AT, -1L)
+    val rationaleBefore = preferences.getBoolean(KEY_RATIONALE_BEFORE, false)
+    val rationaleAfter = shouldShowMicrophoneRationale()
+    val unclearRefusals =
+        if (isUnclearRefusal(rationaleBefore, rationaleAfter)) preferences.getInt(KEY_UNCLEAR_REFUSALS, 0) + 1 else 0
     val blocked = androidStoppedAsking(
-        rationaleBefore = preferences.getBoolean(KEY_RATIONALE_BEFORE, false),
-        rationaleAfter = shouldShowMicrophoneRationale(),
+        rationaleBefore = rationaleBefore,
+        rationaleAfter = rationaleAfter,
         answerMs = if (askedAt < 0) Long.MAX_VALUE else SystemClock.elapsedRealtime() - askedAt,
+        unclearRefusals = unclearRefusals,
     )
     preferences.edit {
         putBoolean(KEY_BLOCKED, blocked)
+        putInt(KEY_UNCLEAR_REFUSALS, unclearRefusals)
         remove(KEY_RATIONALE_BEFORE)
         remove(KEY_ASKED_AT)
     }
 }
+
+/**
+ * Whether a refusal can't tell a dismissed first dialog from Android refusing without showing one:
+ * the rationale flag was false before and after
+ */
+internal fun isUnclearRefusal(rationaleBefore: Boolean, rationaleAfter: Boolean): Boolean = !rationaleBefore && !rationaleAfter
 
 /**
  * Whether Android won't show its microphone dialog any more, after a request was refused
@@ -93,16 +105,20 @@ fun Context.onMicrophonePermissionRefused() {
  * @param rationaleBefore Android's rationale flag just before the request
  * @param rationaleAfter Android's rationale flag after the refusal
  * @param answerMs how long the answer took
+ * @param unclearRefusals how many refusals in a row, this one included, were unclear ([isUnclearRefusal])
  */
-internal fun androidStoppedAsking(rationaleBefore: Boolean, rationaleAfter: Boolean, answerMs: Long): Boolean = when {
+internal fun androidStoppedAsking(rationaleBefore: Boolean, rationaleAfter: Boolean, answerMs: Long, unclearRefusals: Int): Boolean = when {
     // refused once (or dismissed after that): Android will ask once more, after the app explains why
     rationaleAfter -> false
     // refused a second time: Android won't ask again
     rationaleBefore -> true
-    // the flag stayed false: either the user dismissed the first dialog, which no one does faster
-    // than they can see it, or Android refused at once without showing anything (it had already
-    // stopped asking before the app saw it happen, e.g. in an older app version)
-    else -> answerMs < NO_DIALOG_ANSWER_MS
+    // the flag stayed false: either the user dismissed the first dialog, or Android refused without
+    // showing anything (it had already stopped asking before the app saw it happen, e.g. in an older
+    // app version). No one dismisses a dialog faster than they can see it, but Android can be slow
+    // to refuse on a busy phone, so a second unclear refusal in a row also counts as Android having
+    // stopped asking: a user who really did dismiss it twice can still allow it in settings, while
+    // the other mistake would leave a button that silently does nothing.
+    else -> answerMs < NO_DIALOG_ANSWER_MS || unclearRefusals >= UNCLEAR_REFUSALS_BLOCKED
 }
 
 /**
@@ -150,3 +166,11 @@ private const val KEY_ASKED_AT = "asked_at"
  * and dismisses it this quickly
  */
 internal const val NO_DIALOG_ANSWER_MS = 500L
+
+// how many refusals in a row were unclear (see isUnclearRefusal)
+private const val KEY_UNCLEAR_REFUSALS = "unclear_refusals"
+
+/**
+ * This many unclear refusals in a row mean Android has stopped asking
+ */
+internal const val UNCLEAR_REFUSALS_BLOCKED = 2
