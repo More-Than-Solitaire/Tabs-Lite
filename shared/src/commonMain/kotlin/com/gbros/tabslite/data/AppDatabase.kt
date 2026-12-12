@@ -16,6 +16,7 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.sync.PlaylistSync
+import com.gbros.tabslite.data.sync.SavedSyncState
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabSettings
@@ -27,7 +28,7 @@ const val DATABASE_NAME = "local-tabs-db"
  * The Room database for this app. Each platform builds it (on Android, `AppDatabase.getInstance`
  * in androidMain) with [MIGRATIONS].
  */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class], version = 21)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class], version = 22)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -438,6 +439,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(connection: SQLiteConnection) {
+                // a copy of what each playlist was when last synced, to merge edits made on both
+                // sides against; existing sync states have none and merge without one
+                connection.execSQL("ALTER TABLE sync_state ADD COLUMN last_synced_content TEXT")
+                // the sync states of accounts this device switched away from, for when they return
+                connection.execSQL(
+                    "CREATE TABLE IF NOT EXISTS saved_sync_state (" +
+                        "account_uid TEXT NOT NULL, sync_id TEXT NOT NULL, local_sync_id TEXT, " +
+                        "last_synced_hash TEXT, last_synced_content TEXT, PRIMARY KEY(account_uid, sync_id))"
+                )
+            }
+        }
+
         /**
          * Every migration from the first version to the current one. Each runs plain SQL on the
          * connection, so the same migrations work with Android's SQLite (Room's compatibility mode
@@ -448,7 +463,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
             MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
             MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
-            MIGRATION_19_20, MIGRATION_20_21,
+            MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22,
         )
     }
 }

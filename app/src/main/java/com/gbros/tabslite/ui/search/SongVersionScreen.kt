@@ -79,26 +79,50 @@ fun NavGraphBuilder.songVersionScreen(
         val viewModel = viewModel {
             SongVersionViewModel(route.songId, app.tabs, app.account, app.nowPlaying, TabType.entries.firstOrNull { it.name == route.type })
         }
-        val state by viewModel.state.collectAsStateWithLifecycle()
-        val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
+        SongVersionDestination(
+            viewModel = viewModel,
+            tabPane = tabPane,
+            onNavigateToTabByTabId = onNavigateToTabByTabId,
+            onNavigateToTabByPlaylistEntryId = onNavigateToTabByPlaylistEntryId,
+            onNavigateToSearch = onNavigateToSearch,
+            onNavigateBack = onNavigateBack,
+        )
+    }
+}
 
-        // what the search field shows is kept here, so typing never waits on the ViewModel
-        var searchBarQuery by remember { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
-        TabListDetail(tabPane) { openTab ->
-            SongVersionScreen(
-                state = state,
-                searchBarQuery = searchBarQuery,
-                searchBarSuggestions = searchBarSuggestions,
-                onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
-                onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
-                onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
-                onTypeSelected = viewModel::onTypeSelected,
-                onNavigateToTabByTabId = { id -> openTab(TabTarget.Tab(id, TabSource.SEARCH)) { onNavigateToTabByTabId(id) } },
-                onNavigateBack = onNavigateBack,
-                onNavigateToSearch = onNavigateToSearch,
-                onNavigateToTabByPlaylistEntryId = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.SEARCH)) { onNavigateToTabByPlaylistEntryId(id) } },
-            )
-        }
+/**
+ * The song versions destination: [SongVersionScreen] with [viewModel]'s state, and the search
+ * field's text
+ */
+@Composable
+internal fun SongVersionDestination(
+    viewModel: SongVersionViewModel,
+    tabPane: TabPane?,
+    onNavigateToTabByTabId: (String) -> Unit,
+    onNavigateToTabByPlaylistEntryId: (Int) -> Unit,
+    onNavigateToSearch: (String) -> Unit,
+    onNavigateBack: () -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
+
+    // what the search field shows is kept here, so typing never waits on the ViewModel; it takes
+    // the ViewModel's text again when the ViewModel sets it (the song's name, once it's known)
+    var searchBarQuery by remember(state.searchQueryRevision) { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
+    TabListDetail(tabPane) { openTab ->
+        SongVersionScreen(
+            state = state,
+            searchBarQuery = searchBarQuery,
+            searchBarSuggestions = searchBarSuggestions,
+            onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
+            onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
+            onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
+            onTypeSelected = viewModel::onTypeSelected,
+            onNavigateToTabByTabId = { id -> openTab(TabTarget.Tab(id, TabSource.SEARCH)) { onNavigateToTabByTabId(id) } },
+            onNavigateBack = onNavigateBack,
+            onNavigateToSearch = onNavigateToSearch,
+            onNavigateToTabByPlaylistEntryId = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.SEARCH)) { onNavigateToTabByPlaylistEntryId(id) } },
+        )
     }
 }
 

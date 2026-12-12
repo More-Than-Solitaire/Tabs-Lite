@@ -75,6 +75,61 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
      */
     fun stopSharingFromAnotherAccount(id: String) = write(id, mapOf(RemotePlaylists.VISIBILITY_FIELD to RemotePlaylists.PRIVATE))
 
+    /**
+     * The titles of [uid]'s playlists as its other devices and the website see them (like
+     * [playlistTitles]), sorted, with a title listed once per playlist that has it
+     */
+    fun playlistTitleList(uid: String): List<String> = ownedBy(uid)
+        .filter { (id, fields) -> id != favoritesIds[uid] && fields["deleted"] != true }
+        .map { (_, fields) -> fields["title"] as String }
+        .sorted()
+
+    /**
+     * The tab IDs in [uid]'s playlist named [title], in order
+     */
+    fun tabIdsIn(uid: String, title: String): List<String> = RemotePlaylists.parseRemote(idOf(uid, title), ownedBy(uid).getValue(idOf(uid, title)))
+        .content.entries.map { it.tabId }
+
+    /**
+     * Another of [uid]'s devices changes the songs in its playlist named [title] to [tabIds]
+     */
+    fun editOnAnotherDevice(uid: String, title: String, tabIds: List<String>) {
+        val id = idOf(uid, title)
+        val entries = tabIds.mapIndexed { index, tabId -> PlaylistSync.Entry(tabId, transpose = 0, dateAdded = index.toLong()) }
+        val dateCreated = (documents.value.getValue(id)["dateCreated"] as? Number)?.toLong() ?: serverTime
+        write(id, RemotePlaylists.document(uid, dateCreated, PlaylistSync.contentOf(id, title, "", entries), emptyMap()))
+    }
+
+    private fun idOf(uid: String, title: String): String =
+        ownedBy(uid).entries.single { (_, fields) -> fields["title"] == title && fields["deleted"] != true }.key
+
+    /**
+     * Whether the server refuses this device's playlist writes, as it does when Pro has ended on
+     * the server before the app noticed. Like Firestore, a refused write is shown in the device's
+     * snapshots at once, as if it had been saved, until the server answers
+     * ([answerRefusedWrites]): then its `onRejected` is called and it's rolled back.
+     */
+    @Volatile
+    var refuseWrites: Boolean = false
+
+    /**
+     * Refused writes the server hasn't answered yet: each one's `onRejected` and its rollback
+     */
+    private val unanswered = mutableListOf<Pair<() -> Unit, () -> Unit>>()
+
+    /**
+     * The server answers the writes it refused ([refuseWrites]): each one's `onRejected` is called,
+     * then the writes are rolled back, latest first
+     */
+    fun answerRefusedWrites() {
+        val answers = takeUnanswered()
+        for ((reject, _) in answers) reject()
+        for ((_, rollBack) in answers.asReversed()) rollBack()
+    }
+
+    @Synchronized
+    private fun takeUnanswered(): List<Pair<() -> Unit, () -> Unit>> = unanswered.toList().also { unanswered.clear() }
+
     //#endregion
 
     //#region RemotePlaylistStore
@@ -86,7 +141,14 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
 
     override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String = favoritesLock.withLock { favoritesIds.getOrPut(uid, newId) }
 
-    override fun merge(id: String, fields: Map<String, Any>, onRejected: (Exception) -> Unit) = write(id, fields)
+    @Synchronized
+    override fun merge(id: String, fields: Map<String, Any>, onRejected: (Exception) -> Unit) {
+        if (!refuseWrites) return write(id, fields)
+        val before = documents.value[id]
+        write(id, fields)
+        val rollBack = { documents.value = if (before == null) documents.value - id else documents.value + (id to before) }
+        unanswered += Pair({ onRejected(AccessDeniedException("Fake server: permission-denied")) }, rollBack)
+    }
 
     override suspend fun mergeAndWait(id: String, fields: Map<String, Any>) = write(id, fields)
 
