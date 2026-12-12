@@ -18,6 +18,7 @@ struct TabScreen: View {
     @State private var showingShare = false
     @Environment(\.openURL) private var openURL
     @State private var autoscroll = AutoscrollDriver()
+    @State private var followChords = FollowChordsScroller()
     @State private var showingSimplify = false
     @State private var showingAddToPlaylist = false
     @State private var showingNote = false
@@ -173,6 +174,28 @@ struct TabScreen: View {
     }
 
     private func content(_ tab: Tab) -> some View {
+        ScrollViewReader { proxy in
+            scrollingContent(tab)
+                // keep the chord being played in view while following chords
+                .onChange(of: state.wantsMicrophone, initial: true) { _, following in
+                    if following {
+                        followChords.start(driver: autoscroll, sequence: state.chordSequence) { viewModel.onFollowPositionSet(eventIndex: $0) }
+                    }
+                }
+                .onChange(of: state.currentChord) { _, chord in
+                    guard state.wantsMicrophone, let chord else { return }
+                    followChords.follow(
+                        chord,
+                        blocks: state.content,
+                        sequence: state.chordSequence,
+                        driver: autoscroll,
+                        proxy: proxy
+                    ) { viewModel.onFollowPositionSet(eventIndex: $0) }
+                }
+        }
+    }
+
+    private func scrollingContent(_ tab: Tab) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 TabHeader(
@@ -204,11 +227,14 @@ struct TabScreen: View {
                     fontSize: state.fontSizeSp,
                     fontStyle: state.fontStyle,
                     notation: state.chords.chordNotation,
-                    onChordClick: { viewModel.onChordClick(chord: $0) }
+                    onChordClick: { viewModel.onChordClick(chord: $0) },
+                    onBlockFrames: { [followChords] in followChords.blockFrames = $0 }
                 )
                 Spacer(minLength: 96)
             }
             .padding()
+            // the scroll view's content coordinates, where the blocks report their frames
+            .coordinateSpace(.named(TabContentView.coordinateSpace))
             .background(ScrollViewFinder { autoscroll.scrollView = $0 })
         }
         .simultaneousGesture(
@@ -306,12 +332,15 @@ struct TabScreen: View {
                     }
                     Divider()
                     ChordSettingsMenu(chords: state.chords, viewModel: viewModel, from: .menu) { router.push(.account) }
-                    Picker(selection: Binding(get: { state.autoscroll.mode }, set: { viewModel.onAutoscrollModeChange(mode: $0) })) {
-                        ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
-                    } label: {
-                        Label(L.s("autoscroll_mode_selection_title"), systemImage: "arrow.down.to.line")
+                    // only a tab with chords to follow can be followed; Android hides the switch otherwise
+                    if state.autoscroll.canFollowChords {
+                        Picker(selection: Binding(get: { state.autoscroll.mode }, set: { viewModel.onAutoscrollModeChange(mode: $0) })) {
+                            ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                        } label: {
+                            Label(L.s("autoscroll_mode_selection_title"), systemImage: "arrow.down.to.line")
+                        }
+                        .pickerStyle(.menu)
                     }
-                    .pickerStyle(.menu)
                     Divider()
                     Button { viewModel.onReload() } label: { Label(L.s("generic_action_reload"), systemImage: "arrow.clockwise") }
                     Button {
@@ -352,7 +381,8 @@ struct TabScreen: View {
         AVAudioApplication.requestRecordPermission { granted in
             DispatchQueue.main.async {
                 viewModel.onMicrophonePermissionResult(granted: granted)
-                if granted { viewModel.startListening() }
+                // the user may have paused, or left the screen, while the permission was asked for
+                if granted && showing && viewModel.state.wantsMicrophone { viewModel.startListening() }
             }
         }
     }

@@ -13,6 +13,8 @@ on:
       - '*.gradle.kts'
       - 'gradle.properties'
       - 'app/src/main/res/values/strings.xml'
+      # the catalog takes the translations too (ios/scripts/generate-strings.mjs)
+      - 'app/src/main/res/values-*/strings.xml'
       - '.github/workflows/ios.yml'
   push:
     branches: [master]
@@ -24,6 +26,8 @@ on:
       - '*.gradle.kts'
       - 'gradle.properties'
       - 'app/src/main/res/values/strings.xml'
+      # the catalog takes the translations too (ios/scripts/generate-strings.mjs)
+      - 'app/src/main/res/values-*/strings.xml'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
 

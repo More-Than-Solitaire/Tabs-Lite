@@ -106,12 +106,10 @@ struct CreateTabContentScreen: View {
         }
         .onAppear(perform: takeDetailsFromState)
         .onChange(of: state.detailsRevision) { takeDetailsFromState() }
-        .onChange(of: versionDescription) { _, text in
-            if text != state.versionDescription { viewModel.versionDescriptionUpdated(versionDescription: text) }
-        }
-        .onChange(of: summary) { _, text in
-            if text != state.summary { viewModel.summaryUpdated(summary: text) }
-        }
+        // every change goes to the ViewModel, as on Android: `state` comes back a moment later, so comparing with it
+        // would skip an edit that undoes one it hasn't shown yet. Taking the state's text in sends it back unchanged.
+        .onChange(of: versionDescription) { _, text in viewModel.versionDescriptionUpdated(versionDescription: text) }
+        .onChange(of: summary) { _, text in viewModel.summaryUpdated(summary: text) }
         .onChange(of: state.submissionStatus) {
             // the user's own tab shows the changes as soon as they're saved (`CreateTabContentScreen.kt`)
             if state.submissionStatus == .success && state.mode == .editOwn {
@@ -322,7 +320,7 @@ struct ChordPickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(L.s("generic_action_done"), action: pick).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty) }
+                ToolbarItem(placement: .confirmationAction) { Button(L.s("generic_action_done"), action: pick).disabled(sanitizeChordName(name).isEmpty) }
             }
         }
         .presentationDetents([.medium, .large])
@@ -330,7 +328,8 @@ struct ChordPickerSheet: View {
     }
 
     private func pick() {
-        let chord = name.trimmingCharacters(in: .whitespaces)
+        // braces would break the chord's markup (`{ch:A}}`), as Android's ChordPickerDialog keeps out
+        let chord = sanitizeChordName(name)
         guard !chord.isEmpty else { return }
         onPick(chord)
         dismiss()

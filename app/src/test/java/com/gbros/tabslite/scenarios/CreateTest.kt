@@ -218,6 +218,19 @@ class CreateTest {
     }
 
     @Test
+    fun chordsInsertedInTheTextEditorCantBreakTheMarkup() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.typeContent("Today")
+
+        screen.insertChord("A}")
+        assertEquals("{ch:A}Today", screen.state.shown().content)
+        // nothing left of the name inserts nothing
+        screen.insertChord("{}")
+        assertEquals("{ch:A}Today", screen.state.shown().content)
+    }
+
+    @Test
     fun tablatureWaitsForATuningAndIsWrittenWithTheFretPad() = app.scenario {
         signIn("alice")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")

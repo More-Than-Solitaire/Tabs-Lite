@@ -74,6 +74,18 @@ enum TabLineLayout {
         return lines
     }
 
+    /// The line of `text` (as `lines` splits it) holding the character at a UTF-16 offset
+    static func lineIndex(ofOffset target: Int, in text: String) -> Int {
+        var line = 0
+        var offset = 0
+        for character in text {
+            if offset >= target { break }
+            if character.isNewline { line += 1 }
+            offset += character.utf16.count
+        }
+        return line
+    }
+
     /// Move chords right where they'd run into the chord before them, keeping at least one space between names
     static func chordRow(_ chords: [ChordPlacement], display: (String) -> String = { $0 }) -> [ChordPlacement] {
         var placed: [ChordPlacement] = []

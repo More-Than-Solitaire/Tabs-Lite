@@ -383,20 +383,33 @@ public enum PageTurnerMode: String, CaseIterable, Hashable, Sendable { case off,
 public enum ChordNotation: String, CaseIterable, Hashable, Sendable {
     case english, german, solfege
 
-    /// `ChordNotation.display`: a chord's English name in this notation
+    /// `ChordNotation.display`: a chord's English name (like Bbm7/D, or a note like F#) in this notation, each part of
+    /// a slash chord on its own. Anything that isn't a chord, like N.C., is left as it is.
     public func display(_ chord: String) -> String {
-        guard self != .english, let first = chord.first, ("A"..."G").contains(String(first)) else { return chord }
-        var rest = String(chord.dropFirst())
-        var root = String(first)
-        if self == .german {
-            if root == "B" {
-                if rest.hasPrefix("b") { rest.removeFirst(); root = "B" } else { root = "H" }
-            }
-            return root + rest
-        }
-        let solfege = ["C": "Do", "D": "Re", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si"]
-        return (solfege[root] ?? root) + rest
+        guard self != .english else { return chord }
+        return chord.split(separator: "/", omittingEmptySubsequences: false).map { displayPart(String($0)) }.joined(separator: "/")
     }
+
+    private func displayPart(_ part: String) -> String {
+        guard let letter = part.first, let natural = Self.naturals[letter] else { return part }
+        let second = part.dropFirst().first
+        let accidental: Character? = second == "#" || second == "b" ? second : nil
+        let rest = String(part.dropFirst(accidental == nil ? 1 : 2))
+        switch self {
+        case .english:
+            return part
+        case .german:
+            let pitchClass = (natural + (accidental == "#" ? 1 : accidental == "b" ? -1 : 0) + 12) % 12
+            if pitchClass == 10 { return "B" + rest } // Bb and A# are both B
+            if letter == "B" && accidental == nil { return "H" + rest }
+            return part
+        case .solfege:
+            return Self.solfege[letter]! + (accidental.map(String.init) ?? "") + rest
+        }
+    }
+
+    private static let naturals: [Character: Int] = ["C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11]
+    private static let solfege: [Character: String] = ["C": "Do", "D": "Re", "E": "Mi", "F": "Fa", "G": "Sol", "A": "La", "B": "Si"]
 }
 
 // MARK: - Loading and messages

@@ -159,12 +159,13 @@ public final class FakeStore {
         if let playlistId { touch(playlistId) }
     }
 
-    /// Move the entry at `fromIndex` in the playlist to `toIndex` (indexes as `playlistTabs` lists them)
-    public func move(playlistId: Int, fromIndex: Int, toIndex: Int) {
+    /// Move entry `entryId` to just after entry `targetEntryId` if `after`, otherwise just before it
+    public func moveEntry(playlistId: Int, entryId: Int, targetEntryId: Int, after: Bool) {
         var list = entries.filter { $0.playlistId == playlistId }
-        guard list.indices.contains(fromIndex), list.indices.contains(toIndex) else { return }
-        let moved = list.remove(at: fromIndex)
-        list.insert(moved, at: toIndex)
+        guard entryId != targetEntryId, let from = list.firstIndex(where: { $0.entryId == entryId }) else { return }
+        let moved = list.remove(at: from)
+        guard let target = list.firstIndex(where: { $0.entryId == targetEntryId }) else { return }
+        list.insert(moved, at: after ? target + 1 : target)
         entries = entries.filter { $0.playlistId != playlistId } + list
         touch(playlistId)
     }
