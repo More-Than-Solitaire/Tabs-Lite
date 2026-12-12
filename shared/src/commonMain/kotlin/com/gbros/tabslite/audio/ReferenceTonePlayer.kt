@@ -9,6 +9,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.min
@@ -45,14 +46,17 @@ class ReferenceTonePlayer(
 
     /**
      * Play a tone, stopping any tone that's already playing. If the calling coroutine is cancelled
-     * before the tone starts, it doesn't play.
+     * before the tone starts, or the player is [closed][close], it doesn't play.
      */
     suspend fun play(hz: Double, durationMs: Int = DURATION_MS) = withContext(dispatcher) {
         lock.withLock {
             try {
                 val samples = tone(hz, durationMs)
                 currentCoroutineContext().ensureActive()
+                if (closed) return@withLock
                 output.play(samples, sampleRate)
+                // closed while the tone was starting: close's stop may have come first
+                if (closed) output.stop()
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -69,10 +73,19 @@ class ReferenceTonePlayer(
     }
 
     /**
-     * Stop the tone right away, from a thread that can't wait (when the screen is closed). Cancel
-     * the coroutine playing a tone first, so it doesn't start one after this.
+     * Whether [close] was called, after which no tone plays
      */
-    fun stopNow() = output.stop()
+    @Volatile
+    private var closed = false
+
+    /**
+     * Stop the tone right away and play no more, from a thread that can't wait (when the screen
+     * is closed). A tone that's starting stops as soon as it has started.
+     */
+    fun close() {
+        closed = true
+        output.stop()
+    }
 
     private fun tone(hz: Double, durationMs: Int): FloatArray {
         val key = hz to durationMs

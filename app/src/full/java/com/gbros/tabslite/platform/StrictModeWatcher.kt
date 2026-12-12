@@ -1,47 +1,57 @@
 package com.gbros.tabslite.platform
 
+import android.content.Context
 import android.os.Build
 import android.os.StrictMode
+import android.provider.Settings
+import androidx.core.content.edit
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
+import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.random.Random
 
 /**
  * Watches for slow work on the main thread (disk, network) and leaked resources with
  * [StrictMode], and reports what it finds to Sentry as `strictmode.thread` and `strictmode.vm`
  * issues. Only the full edition, which has Sentry, starts it.
  *
- * Reports are deduplicated (one per kind of violation and call site per process), sampled, and
- * capped per process, so a violation on a hot path can't flood Sentry. Debug builds log every new
- * violation instead of reporting it, so working on the app doesn't fill Sentry with issues.
+ * Release builds only watch on [a tenth of installs][isSampled] (the same ones every time), only
+ * with the checks that cost nothing until something is found, and report each kind of violation at
+ * each call site at most once a day per install and five times per process, so a violation on a
+ * hot path can't flood Sentry. Debug builds watch everything and log new violations instead of
+ * reporting them, so working on the app doesn't fill Sentry with issues.
+ *
+ * The policies add to the ones Android sets before the app starts (such as crashing on network
+ * access on the main thread, or on exposing a file:// URI), rather than replacing them.
  */
 object StrictModeWatcher {
     private const val TAG = "StrictModeWatcher"
 
     /**
-     * The share of release-build installs that report a violation they see, enough to find the
-     * common ones without spending the error quota on them
+     * Out of how many installs one watches, in release builds
      */
-    private const val RELEASE_SAMPLE_RATE = 0.1
+    private const val SAMPLE_ONE_IN = 10
+
+    private const val PREFERENCES = "strictmode_reports"
 
     /**
      * Start watching the calling (main) thread and the whole process. StrictMode's listener only
      * exists from Android 9 (API 28); below that, release builds don't watch and debug builds log
      * to logcat.
      */
-    fun start(debuggable: Boolean) {
+    fun start(context: Context, debuggable: Boolean) {
+        if (!debuggable && !isSampled(context)) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
             if (debuggable) {
                 StrictMode.setThreadPolicy(threadPolicy().penaltyLog().build())
-                StrictMode.setVmPolicy(vmPolicy().penaltyLog().build())
+                StrictMode.setVmPolicy(vmPolicy(debuggable = true).penaltyLog().build())
             }
             return
         }
         val reports = StrictModeReports(
-            sampleRate = if (debuggable) 1.0 else RELEASE_SAMPLE_RATE,
+            reportedToday = if (debuggable) null else DailyReportLog(context.applicationContext),
             report = { what, violation, culprit ->
                 if (debuggable) {
                     AppLog.w(TAG, "StrictMode: ${violation.javaClass.simpleName} at $culprit", violation)
@@ -50,36 +60,75 @@ object StrictModeWatcher {
                 }
             },
         )
-        // reported off the main thread, since sending to Sentry writes to disk
+        // reported off the main thread, since sending to Sentry and the daily log write to disk
         val executor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "StrictModeWatcher").apply { isDaemon = true } }
         StrictMode.setThreadPolicy(threadPolicy().penaltyListener(executor) { reports.onViolation(StrictModeReports.THREAD, it) }.build())
-        StrictMode.setVmPolicy(vmPolicy().penaltyListener(executor) { reports.onViolation(StrictModeReports.VM, it) }.build())
+        StrictMode.setVmPolicy(vmPolicy(debuggable).penaltyListener(executor) { reports.onViolation(StrictModeReports.VM, it) }.build())
     }
 
-    private fun threadPolicy() = StrictMode.ThreadPolicy.Builder()
+    /**
+     * Whether this install is one of those that watch, decided from its Android ID (which stays
+     * the same for this app on this device), so the same installs watch on every start. The ID is
+     * only hashed here, never sent.
+     */
+    private fun isSampled(context: Context): Boolean {
+        val id = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: return false
+        return Math.floorMod(id.hashCode(), SAMPLE_ONE_IN) == 0
+    }
+
+    // built from the current policy, to keep what Android turned on (death on network, ...)
+    private fun threadPolicy() = StrictMode.ThreadPolicy.Builder(StrictMode.getThreadPolicy())
         .detectDiskReads()
         .detectDiskWrites()
         .detectNetwork()
         .detectCustomSlowCalls()
 
-    private fun vmPolicy() = StrictMode.VmPolicy.Builder()
-        .detectLeakedClosableObjects()
+    private fun vmPolicy(debuggable: Boolean) = StrictMode.VmPolicy.Builder(StrictMode.getVmPolicy())
+        // these only cost something when they find a leak or a URI is shared
         .detectLeakedRegistrationObjects()
-        .detectLeakedSqlLiteObjects()
-        .detectActivityLeaks()
         .detectFileUriExposure()
         .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) detectContentUriWithoutPermission() }
+        .apply {
+            if (debuggable) {
+                // these cost every user: CloseGuard records a stack trace for every cursor and
+                // stream, and activity leak checks force garbage collection on the main thread
+                detectLeakedClosableObjects()
+                detectLeakedSqlLiteObjects()
+                detectActivityLeaks()
+            }
+        }
+
+    /**
+     * Which violations this install has reported today, in its own preferences file, read and
+     * written on the reporting thread
+     */
+    private class DailyReportLog(private val context: Context) : (String) -> Boolean {
+        private val preferences by lazy { context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE) }
+
+        override fun invoke(key: String): Boolean {
+            val today = LocalDate.now().toString()
+            if (preferences.getString(key, null) == today) return true
+            preferences.edit {
+                // forget the other days' reports, so the file stays small
+                preferences.all.filterValues { it != today }.keys.forEach { remove(it) }
+                putString(key, today)
+            }
+            return false
+        }
+    }
 }
 
 /**
  * Decides which StrictMode violations are reported: each kind of violation at each call site once
- * per process, at most [maxReports] in all, [sampleRate] of them, and none from the libraries in
- * [IGNORED_CALLERS].
+ * per process and, with [reportedToday], once a day; at most [maxReports] in all; and none from the
+ * code in [IGNORED_CALLERS].
  */
 class StrictModeReports(
-    private val sampleRate: Double,
     private val report: (what: String, violation: Throwable, culprit: String) -> Unit,
-    private val random: Random = Random.Default,
+    /**
+     * Whether a violation (by its key) was already reported today, recording that it is now if not
+     */
+    private val reportedToday: ((String) -> Boolean)? = null,
     private val maxReports: Int = MAX_REPORTS,
 ) {
     private val seen = ConcurrentHashMap.newKeySet<String>()
@@ -91,9 +140,10 @@ class StrictModeReports(
     fun onViolation(what: String, violation: Throwable): Boolean {
         val culprit = culprit(violation) ?: return false
         if (IGNORED_CALLERS.any { culprit.startsWith(it) }) return false
-        // decided once per call site, so a frequent violation isn't more likely to be sampled in
-        if (!seen.add("$what ${violation.javaClass.name} $culprit")) return false
-        if (random.nextDouble() >= sampleRate) return false
+        val key = "$what ${violation.javaClass.name} $culprit"
+        if (!seen.add(key)) return false
+        if (reported.get() >= maxReports) return false
+        if (reportedToday?.invoke(key) == true) return false
         if (reported.incrementAndGet() > maxReports) return false
         report(what, violation, culprit)
         return true

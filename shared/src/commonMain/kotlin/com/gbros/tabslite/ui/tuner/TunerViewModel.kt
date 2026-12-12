@@ -371,7 +371,7 @@ class TunerViewModel(
     override fun onCleared() {
         listenJob?.cancel()
         toneJob?.cancel()
-        tonePlayer.stopNow()
+        tonePlayer.close()
         sessionStartMs?.let { start ->
             UsageMetrics.tunerSessionEnded(
                 durationMs = nowMs() - start,

@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.random.Random
 
 class StrictModeReportsTest {
     private class DiskReadViolation : Throwable()
@@ -13,8 +12,8 @@ class StrictModeReportsTest {
 
     private val reported = mutableListOf<Pair<String, String>>()
 
-    private fun reports(sampleRate: Double = 1.0, maxReports: Int = StrictModeReports.MAX_REPORTS, random: Random = Random(0)) =
-        StrictModeReports(sampleRate, report = { what, _, culprit -> reported += what to culprit }, random = random, maxReports = maxReports)
+    private fun reports(maxReports: Int = StrictModeReports.MAX_REPORTS, reportedToday: ((String) -> Boolean)? = null) =
+        StrictModeReports(report = { what, _, culprit -> reported += what to culprit }, reportedToday = reportedToday, maxReports = maxReports)
 
     /**
      * A violation thrown from [frames] (outermost last), under StrictMode's own frames
@@ -55,12 +54,17 @@ class StrictModeReportsTest {
     }
 
     @Test
-    fun violationsAreSampled() {
-        val reports = reports(sampleRate = 0.1, maxReports = Int.MAX_VALUE, random = Random(42))
+    fun eachCallSiteIsReportedOnceADay() {
+        // what this install reported today, kept across processes
+        val today = mutableSetOf<String>()
+        val firstProcess = reports(reportedToday = { !today.add(it) })
+        firstProcess.onViolation(StrictModeReports.THREAD, DiskReadViolation().at("com.gbros.tabslite.data.Foo.load"))
 
-        repeat(1000) { reports.onViolation(StrictModeReports.THREAD, DiskReadViolation().at("com.gbros.tabslite.Site$it.call")) }
+        val nextProcess = reports(reportedToday = { !today.add(it) })
+        nextProcess.onViolation(StrictModeReports.THREAD, DiskReadViolation().at("com.gbros.tabslite.data.Foo.load"))
+        nextProcess.onViolation(StrictModeReports.THREAD, DiskReadViolation().at("com.gbros.tabslite.data.Bar.save"))
 
-        assertTrue("${reported.size} reported", reported.size in 50..150)
+        assertEquals(listOf("com.gbros.tabslite.data.Foo.load", "com.gbros.tabslite.data.Bar.save"), reported.map { it.second })
     }
 
     @Test

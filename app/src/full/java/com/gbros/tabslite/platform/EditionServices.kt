@@ -64,7 +64,7 @@ object EditionServices {
         ErrorReports.reporter = SentryErrorReporter
         UsageMetrics.sink = SentryMetricsSink(app)
         // after Sentry has started, which reads its settings and cache from the disk
-        StrictModeWatcher.start(debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
+        StrictModeWatcher.start(app, debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
     }
 
     /**

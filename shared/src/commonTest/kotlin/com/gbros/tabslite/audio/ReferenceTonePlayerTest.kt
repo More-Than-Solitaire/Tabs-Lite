@@ -77,4 +77,15 @@ class ReferenceTonePlayerTest {
         assertEquals(0, speaker.played.size)
         assertEquals(1, speaker.stops)
     }
+
+    @Test
+    fun aClosedPlayerPlaysNothing() = runTest {
+        val speaker = Speaker()
+        val player = ReferenceTonePlayer(speaker, StandardTestDispatcher(testScheduler))
+
+        player.close()
+        player.play(440.0)
+
+        assertEquals(0, speaker.played.size)
+    }
 }
