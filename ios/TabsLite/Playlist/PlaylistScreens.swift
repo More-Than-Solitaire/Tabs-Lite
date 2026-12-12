@@ -153,8 +153,8 @@ struct PlaylistScreen: View {
             presenting: state.shareError
         ) { _ in
             Button(L.s("generic_action_close")) { viewModel.dismissShareError() }
-        } message: { error in
-            Text(error)
+        } message: { (error: MessageKey) in
+            Text(L.s(error.rawValue))
         }
         .sheet(isPresented: $addingToPlaylist) {
             AddToPlaylistSheet(
