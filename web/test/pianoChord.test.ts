@@ -77,4 +77,31 @@ describe('pianoVoicings', () => {
     expect(pianoVoicings('Cxyz')).toBeNull();
     expect(pianoVoicings('C/xyz')).toBeNull();
   });
+
+  it('rejects malformed numbers without throwing', () => {
+    for (const chord of [
+      'C12345678901',
+      'Cm99999999999999999999',
+      'Cmaj12345678901',
+      'Cadd12345678901',
+      'C7b12345678901',
+      'C7#12345678901',
+      'C+12345678901',
+      'C7b9b12345678901',
+      'C٧',
+      'Cadd٩',
+      'C７',
+      'C0',
+      'Cadd0',
+      'Cb0',
+      'C7 9 11',
+      'C+-',
+      'C/C/C',
+      'C#b',
+      'Cm-',
+      'C\u0000',
+    ]) {
+      expect(pianoVoicings(chord), chord).toBeNull();
+    }
+  });
 });

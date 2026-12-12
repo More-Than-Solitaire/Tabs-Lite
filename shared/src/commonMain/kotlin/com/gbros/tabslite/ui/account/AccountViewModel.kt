@@ -220,6 +220,14 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
     }
 
     /**
+     * Leaving the account screen dismisses a sign-in link still waiting for its address, so the
+     * screen isn't opened for it again
+     */
+    override fun onCleared() {
+        account.dismissPendingEmailLink()
+    }
+
+    /**
      * Run an account action, showing progress while it runs and its error (if any) afterwards
      *
      * @param action Returns an error message, or null on success
