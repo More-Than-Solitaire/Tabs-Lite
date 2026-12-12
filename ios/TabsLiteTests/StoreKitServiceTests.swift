@@ -95,7 +95,7 @@ final class StoreKitServiceTests: XCTestCase {
         XCTAssertNil(listener.signedTransaction)
     }
 
-    private static let offline: SKTestFailures = .generic(.networkError(URLError(.notConnectedToInternet)))
+    private static let offline: SKTestFailures.LoadProducts = .generic(.networkError(URLError(.notConnectedToInternet)))
 }
 
 private final class RecordingStoreListener: NSObject, Shared.StoreListener {
