@@ -40,7 +40,8 @@ jobs:
   build:
     name: build, test and screenshots
     runs-on: macos-15
-    timeout-minutes: 60
+    # a cold build (no saved Kotlin/Native or Xcode caches) plus the tests and UI tests takes over an hour
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: ios
