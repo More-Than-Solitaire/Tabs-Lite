@@ -146,6 +146,15 @@ private fun Context.shouldShowMicrophoneRationale(): Boolean =
 
 private fun Context.microphonePreferences() = applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
+/**
+ * Load the microphone permission's preferences from the disk, so that reading them on the main
+ * thread later (when a screen decides how to ask for the microphone) doesn't wait for the disk.
+ * Call it off the main thread.
+ */
+fun Context.loadMicrophonePreferences() {
+    microphonePreferences().all
+}
+
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()

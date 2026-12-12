@@ -20,6 +20,7 @@ import com.gbros.tabslite.platform.AudioTrackOutput
 import com.gbros.tabslite.platform.ContentResolverDocumentFiles
 import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.platform.MicrophoneAudioInput
+import com.gbros.tabslite.utilities.loadMicrophonePreferences
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
@@ -103,6 +104,8 @@ class AndroidAppContainer private constructor(
     override fun startWork() {
         super.startWork()
         watchNetwork()
+        // the tuner and chord following read these on the main thread
+        appScope.launch(Dispatchers.IO) { context.loadMicrophonePreferences() }
     }
 
     /**
