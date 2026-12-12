@@ -42,6 +42,12 @@ data class PlaylistUiState(
     val songs: List<PlaylistTab> = emptyList(),
 
     /**
+     * Whether the playlist hasn't been read yet, so the screen shows nothing rather than an empty
+     * playlist
+     */
+    val isLoading: Boolean = false,
+
+    /**
      * Whether the signed in account has Tabs Lite Plus, which sharing needs
      */
     val isPlus: Boolean = false,
@@ -113,6 +119,11 @@ data class PlaylistUiState(
      * Whether the playlist has a Share button; playlists can't be shared without accounts
      */
     val canShare: Boolean get() = accountsAvailable
+
+    /**
+     * Whether the playlist has been read and has no songs
+     */
+    val isEmpty: Boolean get() = !isLoading && songs.isEmpty()
 }
 
 /**
@@ -169,7 +180,7 @@ class PlaylistViewModel(
 
     val state: StateFlow<PlaylistUiState> = combine(playlistState, selection.state, userMessage) { playlist, selection, message ->
         playlist.copy(selection = selection, userMessage = message)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(accountsAvailable = account.accountsAvailable))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(isLoading = true, accountsAvailable = account.accountsAvailable))
 
     //#region sharing
 
@@ -352,8 +363,9 @@ class PlaylistViewModel(
     fun addSelectedSongsToPlaylist() {
         val state = state.value
         val target = state.selection.targetPlaylist ?: return
-        selection.addTo(target, state.songs)
-        userMessage.value = UserMessage(Message.SongsAddedToPlaylist, listOf(target.title))
+        selection.addTo(target, state.songs) {
+            userMessage.value = UserMessage(Message.SongsAddedToPlaylist, listOf(target.title))
+        }
     }
 
     fun onUserMessageShown() {

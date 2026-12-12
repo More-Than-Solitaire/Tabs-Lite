@@ -95,11 +95,23 @@ jobs:
       - name: Show Xcode
         run: xcodebuild -version
 
-      # The shared Kotlin code's common tests on the iOS simulator, and its device target compiled. The app's
-      # build below links the simulator framework from the same compiled Kotlin.
+      # The shared Kotlin code's common tests on the iOS simulator, its device target compiled, and the simulator
+      # framework the app links. Linking it here, alongside the tests' own link, leaves the app's Gradle build
+      # phase in Xcode (embedAndSignAppleFrameworkForXcode) nothing to do: it took 4 minutes in Xcode, where
+      # nothing else ran while it did.
       - name: Shared module tests on the iOS simulator
         working-directory: .
-        run: ./gradlew :shared:iosSimulatorArm64Test :shared:compileKotlinIosArm64 --console=plain
+        run: >-
+          ./gradlew :shared:iosSimulatorArm64Test :shared:compileKotlinIosArm64
+          :shared:linkDebugFrameworkIosSimulatorArm64 --console=plain
+
+      # saved as soon as it's filled, so a failing app build doesn't lose it
+      - name: Save Kotlin/Native
+        if: github.ref == 'refs/heads/master' && steps.konan.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan.outputs.cache-primary-key }}
 
       - name: Upload the shared module's test reports
         if: failure()
@@ -121,43 +133,9 @@ jobs:
       - name: Generate the Xcode project
         run: xcodegen generate
 
-      - name: Pick a simulator
-        id: sim
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py)
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$UDID" || true
-
-      # an iPad too, for the tablet layouts: booted now so it's ready once the build is
-      - name: Pick an iPad simulator
-        id: ipad
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py ipad)
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$UDID" || true
-
-      - name: Build
-        run: |
-          # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
-          # reads it in CI. The timing summary shows where the build's time goes.
-          xcodebuild build-for-testing \
-            -project TabsLite.xcodeproj -scheme TabsLite \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build \
-            -showBuildTimingSummary \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
-            TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
-            > build.log 2>&1 || { grep -E "error:|^e: " build.log | sort -u; tail -n 40 build.log; exit 1; }
-          grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build.log | sort -u || true
-          sed -n '/Build Timing Summary/,$p' build.log | head -n 40
-
-      # saved once the build has used them, so a failing test or screenshot doesn't lose them
-      - name: Save Kotlin/Native
-        if: github.ref == 'refs/heads/master' && steps.konan.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.konan
-          key: ${{ steps.konan.outputs.cache-primary-key }}
+      # Download the Swift packages on their own, so master saves them even when the app doesn't build
+      - name: Resolve the Swift packages
+        run: xcodebuild -resolvePackageDependencies -project TabsLite.xcodeproj -scheme TabsLite -derivedDataPath build
 
       - name: Save Swift packages
         if: github.ref == 'refs/heads/master' && steps.spm.outputs.cache-hit != 'true'
@@ -165,6 +143,37 @@ jobs:
         with:
           path: ios/build/SourcePackages
           key: ${{ steps.spm.outputs.cache-primary-key }}
+
+      - name: Pick a simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+
+      # An iPad too, for the tablet layouts. It boots in the background while the app builds: booting it here
+      # took up to 6 minutes, and xcodebuild and screenshots.sh wait for it themselves.
+      - name: Pick an iPad simulator
+        id: ipad
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py ipad)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          nohup xcrun simctl boot "$UDID" > ipad-boot.log 2>&1 &
+
+      - name: Build
+        run: |
+          # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
+          # reads it in CI. The timing summary (printed even when it fails) shows where the build's time goes.
+          xcodebuild build-for-testing \
+            -project TabsLite.xcodeproj -scheme TabsLite \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            -showBuildTimingSummary \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
+            > build.log 2>&1 || { grep -E "error:|^e: " build.log | sort -u; sed -n '/Build Timing Summary/,$p' build.log | head -n 20; tail -n 40 build.log; exit 1; }
+          grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build.log | sort -u || true
+          sed -n '/Build Timing Summary/,$p' build.log | head -n 40
 
       # The app built above uses the demo-tabslite project on the local emulators, never production. They start
       # in the background while the tests run (which use the fakes), and the screenshots wait for them below.

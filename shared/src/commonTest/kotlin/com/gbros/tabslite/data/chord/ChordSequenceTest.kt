@@ -23,6 +23,13 @@ class ChordSequenceTest {
     }
 
     @Test
+    fun malformedChordsAreLeftOut() {
+        // a number too long for an Int used to crash the tab screen
+        val events = sequence("{ch:C} {ch:C12345678901} {ch:Cadd99999999999} {ch:G}").events
+        assertEquals(listOf("C", "G"), events.map { it.name })
+    }
+
+    @Test
     fun inlineChordsLoseTheirPrefix() {
         // chords outside [tab] blocks are inline, annotated with an {il} prefix
         val events = sequence("{ch:G} {ch:D/F#}").events

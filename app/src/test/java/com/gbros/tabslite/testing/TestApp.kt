@@ -50,6 +50,7 @@ import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -223,6 +224,29 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
+     * Open the email sign-in link sent to [email] on this device, as `HomeActivity` does when the
+     * link opens the app
+     */
+    fun openEmailSignInLink(email: String): AccountRepository.EmailLinkResult {
+        val result = TestScope(dispatcher).async { account.completeEmailSignIn(FakeAccountServer.EMAIL_LINK_PREFIX + email) }
+        settle()
+        return result.getCompleted()
+    }
+
+    /**
+     * Start (or recreate, after a rotation or theme change) the activity, whose navigation graph
+     * opens the account screen for an email sign-in link waiting for its address, as `RootNavHost`
+     * does. Returns whether it opened the account screen ([accountScreenOpen]: whether it's open
+     * already, so it isn't opened twice).
+     */
+    fun startActivity(accountScreenOpen: Boolean = false): Boolean {
+        settle()
+        if (!account.emailLinkNeedsAccountScreen.value) return false
+        account.accountScreenOpenedForEmailLink()
+        return !accountScreenOpen
+    }
+
+    /**
      * End the signed in user's Tabs Lite Pro subscription, keeping them signed in
      */
     fun losePro() {
@@ -300,6 +324,15 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     fun passHours(hours: Int) {
         nowMs += hours * 60L * 60L * 1000L
+    }
+
+    /**
+     * Popular refreshes from the server, as it does on every launch, replacing all of its entries
+     * with new ones
+     */
+    fun refreshPopular() {
+        TestScope(dispatcher).launch { playlists.refreshTopTabs() }
+        settle()
     }
 
     /**
