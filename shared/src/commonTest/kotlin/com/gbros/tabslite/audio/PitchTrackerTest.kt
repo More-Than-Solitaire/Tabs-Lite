@@ -110,13 +110,14 @@ class PitchTrackerTest {
         val twelveString = TuningPresets.all.first { it.id == "guitar12_standard" }.strings
         val tracker = PitchTracker().apply { strings = twelveString; mode = TunerMode.Auto }
         // the first B3 string, in tune
-        val first = tracker.play(59, 0, durationMs = 640)
-        assertEquals(8, first.first().stringIndex)
+        val first = tracker.play(59, 0)
+        assertTrue(first.all { it.stringIndex == 8 })
         assertTrue(first.last().inTune)
         assertEquals(setOf(8), tracker.tunedStrings)
-        // the other B3 string, 30 cents flat, plucked while the first still rings
+        // the other B3 string, 30 cents flat, plucked while the first still rings: once the
+        // reading leaves the in-tune window, it's the other string
         val second = tracker.play(59, 1000, cents = -30.0)
-        assertTrue(second.all { it.stringIndex == 9 })
+        assertEquals(9, second.last().stringIndex)
         assertTrue(second.none { it.inTune })
         assertEquals(setOf(8), tracker.tunedStrings)
         // tuned up to pitch
@@ -125,14 +126,31 @@ class PitchTrackerTest {
     }
 
     @Test
-    fun unisonPairDoesNotFlickerOnceBothAreTuned() {
+    fun ringingStringDoesNotMarkItsUnisonPartnerTuned() {
         val twelveString = TuningPresets.all.first { it.id == "guitar12_standard" }.strings
         val tracker = PitchTracker().apply { strings = twelveString; mode = TunerMode.Auto }
-        tracker.play(64, 0, durationMs = 2000)
+        // one E4 string held in tune: only that string is tuned
+        val held = tracker.play(64, 0, durationMs = 2000)
+        assertTrue(held.all { it.stringIndex == 10 })
+        assertTrue(held.last().inTune)
+        assertEquals(setOf(10), tracker.tunedStrings)
+    }
+
+    @Test
+    fun unisonPartnerIsTunedAfterSilenceAndAnotherPluck() {
+        val twelveString = TuningPresets.all.first { it.id == "guitar12_standard" }.strings
+        val tracker = PitchTracker().apply { strings = twelveString; mode = TunerMode.Auto }
+        tracker.play(64, 0)
+        assertEquals(setOf(10), tracker.tunedStrings)
+        assertNull(tracker.process(null, 1500))
+        val second = tracker.play(64, 2000)
+        assertTrue(second.all { it.stringIndex == 11 })
         assertEquals(setOf(10, 11), tracker.tunedStrings)
-        val readings = tracker.play(64, 2000)
-        assertEquals(1, readings.map { it.stringIndex }.distinct().size)
-        assertTrue(readings.last().inTune)
+        // once both are tuned, another pluck stays on one string
+        assertNull(tracker.process(null, 3500))
+        val third = tracker.play(64, 4000)
+        assertEquals(1, third.map { it.stringIndex }.distinct().size)
+        assertTrue(third.last().inTune)
     }
 
     @Test

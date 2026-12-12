@@ -157,15 +157,17 @@ class PitchTracker(
      * The string closest to [midi], preferring the current string unless another is clearly closer.
      *
      * Several strings can share the nearest note. Of those, the current string is kept until it's
-     * tuned; then one that isn't tuned yet is picked, so once one string of a pair is tuned, the
-     * same note moves on to the other.
+     * tuned and stops ringing in tune; then one that isn't tuned yet is picked. So once one string
+     * of a pair is tuned, the next pluck of that note (after silence, or out of tune, as the other
+     * string usually is) moves on to the other string. A string that keeps ringing in tune never
+     * marks the other one tuned, since the tuner can't tell two strings on the same note apart.
      */
     private fun nearestString(midi: Double): Int {
         val bestDistance = strings.minOf { abs(midi - it) }
         val nearest = strings.indices.filter { abs(midi - strings[it]) == bestDistance }
         val current = currentStringIndex?.takeIf { it in strings.indices }
         val best = when {
-            current != null && current in nearest && current !in tuned -> current
+            current != null && current in nearest && (current !in tuned || inTuneSinceMs != null) -> current
             else -> nearest.firstOrNull { it !in tuned } ?: current?.takeIf { it in nearest } ?: nearest.first()
         }
         if (current != null && strings[current] != strings[best]) {
