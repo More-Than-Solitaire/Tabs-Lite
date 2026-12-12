@@ -50,6 +50,97 @@ class PlaylistSyncTest {
     }
 
     @Test
+    fun switchingToAnotherAccountAndBackDoesntDuplicatePlaylists() = app.scenario {
+        signInWithPro("first")
+        newHome().createPlaylist("Road trip")
+        settle()
+
+        signInWithPro("second")
+        signInWithPro("first")
+        settle()
+
+        assertEquals(listOf("Road trip"), newHome().state.shown().playlists.map { it.title })
+        assertEquals(listOf("Road trip"), remotePlaylists.playlistTitleList("first"))
+        assertEquals(listOf("Road trip"), remotePlaylists.playlistTitleList("second"))
+    }
+
+    @Test
+    fun aPlaylistDeletedWhileTheAccountRefusesItIsntDownloadedAgain() = app.scenario {
+        signInWithPro("pro-user")
+        remotePlaylists.createOnAnotherDevice("pro-user", "Road trip", emptyList())
+        val roadTrip = newHome().state.shown().playlists.single()
+
+        // Pro ended on the server, but the app doesn't know yet
+        remotePlaylists.refuseWrites = true
+        newPlaylistScreen(roadTrip.playlistId).apply {
+            state.shown()
+            delete()
+        }
+        settle()  // the device sees the tombstone before the server answers
+        remotePlaylists.answerRefusedWrites()
+        settle()
+        // and then something else syncs
+        remotePlaylists.createOnAnotherDevice("pro-user", "Campfire", emptyList())
+        settle()
+
+        assertEquals(listOf("Campfire"), newHome().state.shown().playlists.map { it.title })
+    }
+
+    @Test
+    fun aSongRemovedWhileTheAccountRefusedItStaysRemovedWhenMerged() = app.scenario {
+        val creep = backend.addTab(songName = "Creep", artistName = "Radiohead")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val hallelujah = backend.addTab(songName = "Hallelujah", artistName = "Jeff Buckley")
+        for (tab in listOf(creep, wonderwall, hallelujah)) newTabScreen(tab.tabId).state.shown()  // downloaded here
+        signInWithPro("pro-user")
+        remotePlaylists.createOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId))
+        val gig = newHome().state.shown().playlists.single()
+
+        remotePlaylists.refuseWrites = true
+        val screen = newPlaylistScreen(gig.playlistId)
+        screen.state.shown()
+        screen.remove(1)  // Wonderwall
+        settle()  // the device sees its edit as saved before the server answers
+        remotePlaylists.answerRefusedWrites()
+        settle()
+        remotePlaylists.refuseWrites = false
+        remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId, hallelujah.tabId))
+        settle()
+
+        assertEquals(listOf("Creep", "Hallelujah"), screen.state.shown().songs.map { it.tab.songName })
+        assertEquals(listOf(creep.tabId, hallelujah.tabId), remotePlaylists.tabIdsIn("pro-user", "Gig"))
+    }
+
+    @Test
+    fun twoEditsTheAccountRefusedAreBothKeptWhenMerged() = app.scenario {
+        val creep = backend.addTab(songName = "Creep", artistName = "Radiohead")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val hallelujah = backend.addTab(songName = "Hallelujah", artistName = "Jeff Buckley")
+        val yesterday = backend.addTab(songName = "Yesterday", artistName = "The Beatles")
+        for (tab in listOf(creep, wonderwall, hallelujah, yesterday)) newTabScreen(tab.tabId).state.shown()  // downloaded here
+        signInWithPro("pro-user")
+        remotePlaylists.createOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId, hallelujah.tabId))
+        val gig = newHome().state.shown().playlists.single()
+
+        // Pro ended on the server; two edits are sent before the server answers either
+        remotePlaylists.refuseWrites = true
+        val screen = newPlaylistScreen(gig.playlistId)
+        screen.state.shown()
+        screen.remove(2)  // Hallelujah
+        settle()
+        screen.remove(1)  // Wonderwall
+        settle()
+        remotePlaylists.answerRefusedWrites()
+        settle()
+        remotePlaylists.refuseWrites = false
+        remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId, hallelujah.tabId, yesterday.tabId))
+        settle()
+
+        assertEquals(listOf("Creep", "Yesterday"), screen.state.shown().songs.map { it.tab.songName })
+        assertEquals(listOf(creep.tabId, yesterday.tabId), remotePlaylists.tabIdsIn("pro-user", "Gig"))
+    }
+
+    @Test
     fun aFreeAccountDoesntSyncPlaylists() = app.scenario {
         signIn("free-user")
 

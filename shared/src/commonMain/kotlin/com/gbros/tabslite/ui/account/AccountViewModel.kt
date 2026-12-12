@@ -3,6 +3,8 @@ package com.gbros.tabslite.ui.account
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.AccountUser
+import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.UiHost
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -109,36 +111,63 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
 
     private val progress = MutableStateFlow(Progress())
 
-    private val signedIn = combine(account.currentUser, account.entitlement, account.isPlus) { user, entitlement, isPlus ->
-        AccountUiState(
-            signedInEmail = user?.email,
-            isSignedIn = user != null,
-            isPlus = isPlus,
-            plusExpiresAt = entitlement?.expiresAt,
-            plusHasNoEndDate = entitlement?.hasNoEndDate ?: false,
-            hasPlaySubscription = entitlement?.hasPlaySubscription ?: false,
-            hasAppStoreSubscription = entitlement?.hasAppStoreSubscription ?: false,
-        )
+    /**
+     * The account as the screen shows it, apart from this screen's own [Progress]
+     */
+    private data class Account(
+        val user: AccountUser?,
+        val entitlement: AccountRepository.Entitlement?,
+        val isPlus: Boolean,
+        val product: ProPurchases.Product?,
+        val purchase: ProPurchases.Purchase?,
+        val purchaseFailed: Boolean,
+        val linkState: AccountRepository.LinkState,
+        val pendingEmailLink: String?,
+    )
+
+    private val accountState = combine(
+        combine(account.currentUser, account.entitlement, account.isPlus, ::Triple),
+        combine(account.plusProduct, account.purchase, account.purchaseFailed, ::Triple),
+        combine(account.linkState, account.pendingEmailLink, ::Pair),
+    ) { (user, entitlement, isPlus), (product, purchase, purchaseFailed), (linkState, pendingEmailLink) ->
+        Account(user, entitlement, isPlus, product, purchase, purchaseFailed, linkState, pendingEmailLink)
     }
 
-    val state: StateFlow<AccountUiState> = combine(
-        signedIn,
-        account.plusProduct,
-        combine(account.purchase, account.purchaseFailed, ::Pair),
-        combine(account.linkState, account.pendingEmailLink, ::Pair),
-        progress,
-    ) { signedIn, product, (purchase, purchaseFailed), (linkState, pendingEmailLink), progress ->
-        signedIn.copy(
-            plusPrice = product?.formattedPrice,
-            purchaseFailed = purchaseFailed || progress.purchaseLaunchFailed,
-            hasUnlinkedPurchase = purchase != null && !signedIn.isPlus,
-            linkState = linkState,
-            needsEmailToFinishSignIn = pendingEmailLink != null,
-            emailLinkSentTo = progress.emailLinkSentTo,
-            isBusy = progress.isBusy,
-            errorMessage = progress.errorMessage,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountUiState())
+    /**
+     * The account's flows all hold a value already, so the screen starts from them, and a signed in
+     * user never sees the signed out screen first
+     */
+    private fun currentAccount() = Account(
+        user = account.currentUser.value,
+        entitlement = account.entitlement.value,
+        isPlus = account.isPlus.value,
+        product = account.plusProduct.value,
+        purchase = account.purchase.value,
+        purchaseFailed = account.purchaseFailed.value,
+        linkState = account.linkState.value,
+        pendingEmailLink = account.pendingEmailLink.value,
+    )
+
+    val state: StateFlow<AccountUiState> = combine(accountState, progress, ::uiState)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), uiState(currentAccount(), progress.value))
+
+    private fun uiState(account: Account, progress: Progress) = AccountUiState(
+        signedInEmail = account.user?.email,
+        isSignedIn = account.user != null,
+        isPlus = account.isPlus,
+        plusExpiresAt = account.entitlement?.expiresAt,
+        plusHasNoEndDate = account.entitlement?.hasNoEndDate ?: false,
+        hasPlaySubscription = account.entitlement?.hasPlaySubscription ?: false,
+        hasAppStoreSubscription = account.entitlement?.hasAppStoreSubscription ?: false,
+        plusPrice = account.product?.formattedPrice,
+        purchaseFailed = account.purchaseFailed || progress.purchaseLaunchFailed,
+        hasUnlinkedPurchase = account.purchase != null && !account.isPlus,
+        linkState = account.linkState,
+        needsEmailToFinishSignIn = account.pendingEmailLink != null,
+        emailLinkSentTo = progress.emailLinkSentTo,
+        isBusy = progress.isBusy,
+        errorMessage = progress.errorMessage,
+    )
 
     /**
      * Start the store's purchase flow for Pro (Google Play's, or the App Store's on iOS). Only
@@ -188,6 +217,14 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
 
     fun dismissError() {
         progress.update { it.copy(errorMessage = null) }
+    }
+
+    /**
+     * Leaving the account screen dismisses a sign-in link still waiting for its address, so the
+     * screen isn't opened for it again
+     */
+    override fun onCleared() {
+        account.dismissPendingEmailLink()
     }
 
     /**
