@@ -43,6 +43,8 @@ public protocol SearchViewModeling: AnyObject, Observable {
     var state: SearchUiState { get }
     var tabSearchBarViewModel: any TabSearchBarViewModeling { get }
     func onMoreSearchResultsNeeded()
+    /// Tries again to fetch the page that failed. `onMoreSearchResultsNeeded` does nothing after an error.
+    func onRetry()
     func onTypeToggled(type: TabType)
 }
 

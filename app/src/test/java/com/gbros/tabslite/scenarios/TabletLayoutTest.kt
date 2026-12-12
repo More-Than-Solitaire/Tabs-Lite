@@ -58,6 +58,7 @@ class TabletLayoutTest {
                     searchBarQuery = "Wonder",
                     searchBarSuggestions = SearchSuggestionsUiState(),
                     onMoreSearchResultsNeeded = {},
+                    onRetry = {},
                     onTabSearchBarQueryChange = {},
                     onTurnOnNowPlaying = {},
                     onDismissNowPlayingBanner = {},

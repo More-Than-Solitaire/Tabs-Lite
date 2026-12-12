@@ -247,15 +247,18 @@ class TabRepository(
          *
          * @return every tab on the next page, in ranked order (group them with
          * [com.gbros.tabslite.data.tab.SongSearchResult.groupBySong]), or an empty list once there
-         * are no more results
+         * are no more results. If the page can't be fetched (it throws, or the caller gives up on
+         * it), the next call asks for the same page again.
          */
         suspend fun nextPage(): List<Tab> {
             var retriesLeft = 3
             while (retriesLeft-- > 0) {
                 try {
-                    val results = fetchPage(++currentPage)
-                    if (results.isEmpty()) {
-                        currentPage--
+                    // only move on once the page has arrived, so a page that failed or was cancelled
+                    // (e.g. timed out) is asked for again next time rather than skipped
+                    val results = fetchPage(currentPage + 1)
+                    if (results.isNotEmpty()) {
+                        currentPage++
                     }
                     return results
                 } catch (ex: DidYouMeanException) {
