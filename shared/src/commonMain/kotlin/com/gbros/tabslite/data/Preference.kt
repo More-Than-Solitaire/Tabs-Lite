@@ -131,6 +131,20 @@ data class Preference(
         const val LAST_ACTIVE_REPORT_DAY: String = "LAST_ACTIVE_REPORT_DAY"
 
         /**
+         * The rows that belong to this install rather than to the user, which are forgotten when a
+         * backup is restored onto a device: the client ID sent to ultimate-guitar.com (a new
+         * device makes up its own), the email a sign-in link was sent to (the restored device
+         * isn't signed in, and the email shouldn't outlive the sign-in it was for), and when this
+         * device last reported use or cleared its cache for low storage.
+         */
+        val DEVICE_SPECIFIC: List<String> = listOf(
+            DEVICE_ID,
+            PENDING_SIGN_IN_EMAIL,
+            LAST_ACTIVE_REPORT_DAY,
+            LAST_TAB_CACHE_CLEAR,
+        )
+
+        /**
          * The id of the tuning selected in the tuner (see [com.gbros.tabslite.data.tuner.TuningPresets])
          */
         const val TUNER_TUNING_ID: String = "TUNER_TUNING_ID"
