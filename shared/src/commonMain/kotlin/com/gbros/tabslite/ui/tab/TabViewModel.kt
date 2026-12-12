@@ -1328,9 +1328,19 @@ class TabViewModel(
         val tab = source.value?.tab ?: return
         val transpose = currentTranspose()
         viewModelScope.launch(ioDispatcher) {
-            if (playlists.canAdd(playlist.playlistId, tab)) {
-                playlists.edit { addToPlaylist(playlist.playlistId, tab.tabId, transpose) }
-                UsageMetrics.playlistTabsAdded("tab", 1)
+            val canAdd = try {
+                playlists.canAdd(playlist.playlistId, tab)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't check whether tab ${tab.tabId} can go in playlist ${playlist.playlistId}", ex, "playlist.edit")
+                return@launch
+            }
+            if (canAdd) {
+                // nothing is added if the playlist was deleted meanwhile (by sync, say)
+                playlists.edit {
+                    if (addToPlaylist(playlist.playlistId, tab.tabId, transpose)) UsageMetrics.playlistTabsAdded("tab", 1)
+                }
             } else {
                 screen.update { it.copy(userMessage = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)) }
             }
@@ -1379,7 +1389,14 @@ class TabViewModel(
 
     fun onCreatePlaylist(title: String, description: String) {
         viewModelScope.launch(ioDispatcher) {
-            val playlist = playlists.createPlaylist(title, description)
+            val playlist = try {
+                playlists.createPlaylist(title, description)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't create a playlist", ex, "playlist.create")
+                return@launch
+            }
             UsageMetrics.playlistCreated("tab", hasDescription = description.isNotBlank())
             screen.update { it.copy(selectedPlaylist = playlist) }
         }
