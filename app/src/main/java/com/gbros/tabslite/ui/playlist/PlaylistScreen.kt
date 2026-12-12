@@ -175,6 +175,7 @@ fun PlaylistScreen(
 
         PlaylistSongList(
             songs = state.songs,
+            isLoading = state.isLoading,
             navigateToTabByPlaylistEntryId = {entryId ->
                 focusManager.clearFocus()  // this will trigger saving the playlist title and description if changed
                 navigateToTabByPlaylistEntryId(entryId)

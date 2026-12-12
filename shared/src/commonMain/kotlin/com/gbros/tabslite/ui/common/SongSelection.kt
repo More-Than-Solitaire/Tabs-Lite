@@ -116,4 +116,34 @@ class SongSelection(
         }
         clear()
     }
+
+    /**
+     * Keep the songs picked from [list] picked when its entries are replaced by new ones for the
+     * same tabs, as Popular's are each time it refreshes. A picked song that's no longer in the list
+     * is unpicked.
+     */
+    fun follow(list: Flow<List<PlaylistTab>>) {
+        scope.launch {
+            var previous: List<PlaylistTab>? = null
+            list.collect { songs ->
+                previous?.let { followReplacedEntries(it, songs) }
+                previous = songs
+            }
+        }
+    }
+
+    private fun followReplacedEntries(old: List<PlaylistTab>, new: List<PlaylistTab>) {
+        val newEntryIds = new.mapTo(HashSet()) { it.entry.entryId }
+        val gone = old.filter { it.entry.entryId !in newEntryIds }.associateBy { it.entry.entryId }
+        if (gone.isEmpty()) return
+        picked.update { picked ->
+            if (picked.entryIds.none { it in gone }) return@update picked
+            val entryIds = picked.entryIds.filterNotTo(LinkedHashSet()) { it in gone }
+            for (entryId in picked.entryIds) {
+                val tabId = gone[entryId]?.tab?.tabId ?: continue
+                new.firstOrNull { it.tab.tabId == tabId && it.entry.entryId !in entryIds }?.let { entryIds += it.entry.entryId }
+            }
+            picked.copy(entryIds = entryIds)
+        }
+    }
 }
