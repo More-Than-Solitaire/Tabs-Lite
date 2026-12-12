@@ -70,6 +70,7 @@ kotlin {
             api(libs.org.jetbrains.kotlinx.datetime)
             api(libs.room.runtime)
             api(libs.androidx.lifecycle.viewmodel)
+            api(libs.androidx.lifecycle.viewmodel.savedstate)
             implementation(libs.ktor.client.core)
             implementation(libs.org.kotlincrypto.hash.md)
             implementation(libs.org.kotlincrypto.hash.sha2)

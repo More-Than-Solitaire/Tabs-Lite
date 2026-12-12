@@ -103,7 +103,9 @@ public protocol PlaylistViewModeling: AnyObject, Observable {
     func share(onShared: @escaping (_ link: String) -> Void)
     func stopSharing()
     func dismissShareError()
-    func reorderPlaylistEntry(fromIndex: Int, toIndex: Int)
+    /// Move the song in entry `entryId` to just after the one in `targetEntryId` if `after`, otherwise just before it.
+    /// By entry IDs, so it's right even before the state shows an earlier move or a sync.
+    func moveEntry(entryId: Int, targetEntryId: Int, after: Bool)
     func entryRemoved(entry: PlaylistEntry)
     func playlistDeleted()
     func descriptionChanged(newDescription: String)

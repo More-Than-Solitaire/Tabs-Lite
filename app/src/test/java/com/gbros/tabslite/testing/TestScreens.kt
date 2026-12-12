@@ -509,6 +509,13 @@ class TestTunerScreen internal constructor(
     fun startListening() = viewModel.startListening()
 
     fun setA4(hz: Double) = viewModel.setA4(hz)
+
+    fun tapReferenceTone(stringIndex: Int? = null) = viewModel.playReferenceTone(stringIndex)
+
+    /**
+     * The screen is paused (the app went to the background, or another screen opened)
+     */
+    fun pause() = viewModel.stopListening()
 }
 
 /**

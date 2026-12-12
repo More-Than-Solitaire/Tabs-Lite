@@ -124,7 +124,7 @@ struct AccountScreen: View {
         .alert(L.s("error"), isPresented: Binding(get: { state.errorMessage != nil || state.purchaseFailed }, set: { if !$0 { viewModel.dismissError() } })) {
             Button(L.s("generic_action_dismiss"), role: .cancel) { viewModel.dismissError() }
         } message: {
-            Text(state.errorMessage.map { L.s("account_error", $0) } ?? L.s("plus_purchase_unavailable"))
+            Text(state.errorMessage.map { L.s("account_error", $0) } ?? L.s("ios_plus_purchase_failed"))
         }
         .confirmationDialog(L.s("account_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button(L.s("account_action_delete"), role: .destructive) { viewModel.deleteAccount() }
@@ -146,6 +146,9 @@ struct AccountScreen: View {
                     } else if let expires = state.plusExpiresAt {
                         Text(L.s("account_plus_active", expires.formatted(date: .long, time: .omitted)))
                     }
+                } else if state.isSignedIn && state.hasUnlinkedPurchase {
+                    // the subscription on this device is being added to the account (the link state below)
+                    EmptyView()
                 } else {
                     if state.isSignedIn {
                         Text(L.s("account_plus_inactive")).font(.subheadline).foregroundStyle(.secondary)
@@ -161,25 +164,37 @@ struct AccountScreen: View {
             .padding(.vertical, 4)
 
             if !state.isPlus {
-                if state.isSignedIn {
+                if !state.isSignedIn {
+                    // subscribing happens after signing in, so the purchase belongs to the account; a subscription
+                    // already on this device is added to the account once signed in (AccountScreen.kt)
+                    Text(L.s(state.hasUnlinkedPurchase ? "plus_finish_setup" : "account_sign_in_prompt")).font(.footnote).foregroundStyle(.secondary)
+                } else if state.hasUnlinkedPurchase {
+                    // already bought on this device: it's being added to the account, so not offered again
+                    EmptyView()
+                } else if let price = state.plusPrice {
                     Button {
                         viewModel.subscribe()
                     } label: {
-                        Text(state.plusPrice.map { L.s("plus_action_subscribe", $0) } ?? L.s("plus_action_get"))
+                        Text(L.s("plus_action_subscribe", price))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(state.plusPrice == nil)
                 } else {
-                    Text(L.s("account_sign_in_prompt")).font(.footnote).foregroundStyle(.secondary)
+                    // the App Store didn't give the price (offline, or no App Store account)
+                    Text(L.s("ios_plus_purchase_unavailable")).font(.footnote).foregroundStyle(.secondary)
                 }
-            } else if state.hasStoreSubscription {
+            }
+            // a manual grant has nothing for the App Store to manage
+            if state.hasStoreSubscription || (state.isSignedIn && !state.isPlus && state.hasUnlinkedPurchase) {
                 Button(L.s("account_action_manage_subscription")) {
                     if let url = URL(string: "https://apps.apple.com/account/subscriptions") { openURL(url) }
                 }
             }
             switch state.linkState {
             case .linking: Label(L.s("account_linking"), systemImage: "arrow.triangle.2.circlepath")
+            // a subscription on this device waiting to be added to the account shows as being set up, as on Android
+            case .idle where state.isSignedIn && !state.isPlus && state.hasUnlinkedPurchase:
+                Label(L.s("account_linking"), systemImage: "arrow.triangle.2.circlepath")
             case .failed:
                 VStack(alignment: .leading) {
                     Text(L.s("account_link_failed")).foregroundStyle(.red)

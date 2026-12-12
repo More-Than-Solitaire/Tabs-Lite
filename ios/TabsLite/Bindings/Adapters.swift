@@ -239,7 +239,7 @@ final class PlaylistAdapter: PlaylistViewModeling {
     }
     func stopSharing() { kotlin.stopSharing() }
     func dismissShareError() { kotlin.dismissShareError() }
-    func reorderPlaylistEntry(fromIndex: Int, toIndex: Int) { kotlin.reorderPlaylistEntry(fromIndex: Int32(fromIndex), toIndex: Int32(toIndex)) }
+    func moveEntry(entryId: Int, targetEntryId: Int, after: Bool) { kotlin.moveEntry(entryId: Int32(entryId), targetEntryId: Int32(targetEntryId), after: after) }
     func entryRemoved(entry: SharedStubs.PlaylistEntry) { kotlin.entryRemoved(entry: entry.kotlin) }
     func playlistDeleted() { kotlin.playlistDeleted() }
     func descriptionChanged(newDescription: String) { kotlin.descriptionChanged(newDescription: newDescription) }

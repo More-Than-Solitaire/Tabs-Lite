@@ -109,6 +109,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     public func tuningSheetClosed() { tuningRequest = nil }
 
     public func insertChord(chord: String) {
+        let chord = sanitizeChordName(chord)
         guard !chord.isEmpty else { return }
         let text = "{ch:\(chord)}"
         let ns = form.content as NSString

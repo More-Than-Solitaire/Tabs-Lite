@@ -1,6 +1,7 @@
 package com.gbros.tabslite.testing
 
 import com.gbros.tabslite.audio.AudioInput
+import com.gbros.tabslite.audio.AudioOutput
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.tab.TabPdfWriter
 import com.gbros.tabslite.utilities.DocumentFiles
@@ -105,5 +106,27 @@ class FakeMicrophone : AudioInput {
 
     companion object {
         const val TONE_WINDOWS = 8
+    }
+}
+
+/**
+ * The speaker, for the tuner's reference tones: what it's playing, and how many tones it has played
+ */
+class FakeSpeaker : AudioOutput {
+    /**
+     * The samples of the tone playing, if any
+     */
+    var playing: FloatArray? = null
+        private set
+    var tonesPlayed = 0
+        private set
+
+    override fun play(samples: FloatArray, sampleRate: Int) {
+        playing = samples
+        tonesPlayed++
+    }
+
+    override fun stop() {
+        playing = null
     }
 }

@@ -57,12 +57,14 @@ object EditionServices {
     fun keepCacheInMemory() = BackendConnection.keepCacheInMemory()
 
     /**
-     * Start Sentry, and send error reports and metrics to it
+     * Start Sentry, and send error reports, metrics and StrictMode violations to it
      */
     fun initDiagnostics(app: Application) {
         initSentry(app)
         ErrorReports.reporter = SentryErrorReporter
         UsageMetrics.sink = SentryMetricsSink(app)
+        // after Sentry has started, which reads its settings and cache from the disk
+        StrictModeWatcher.start(app, debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
     }
 
     /**

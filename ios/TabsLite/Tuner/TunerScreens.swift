@@ -75,12 +75,16 @@ struct TunerScreen: View {
             !wasInTune && inTune && state.hapticsEnabled
         }
         // listens while the screen is showing and the app is in the foreground, as Android's LifecycleResumeEffect
+        // tuning is hands-free, so the screen stays on as on Android (`KeepScreenOn()` in TunerScreen.kt); onAppear
+        // and onDisappear alternate, so `visible` keeps acquire and release paired
         .onAppear {
+            if !visible { KeepScreenOn.acquire() }
             visible = true
             listenIfAllowed()
             if ScreenshotOptions.sheet == .tunerSettings { showingSettings = true }
         }
         .onDisappear {
+            if visible { KeepScreenOn.release() }
             visible = false
             viewModel.stopListening()
         }

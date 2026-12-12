@@ -10,15 +10,28 @@ struct TabContentView: View {
     let fontStyle: FontStyle
     let notation: ChordNotation
     let onChordClick: (String) -> Void
+    /// Where each block is in the `TabContentView.coordinateSpace`, for following chords (`FollowChordsScroller`)
+    var onBlockFrames: (([Int: CGRect]) -> Void)? = nil
     @Environment(\.openURL) private var openURL
+
+    /// The coordinate space `onBlockFrames` reports in: name the scroll view's content with it
+    static let coordinateSpace = "tabContent"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                blockView(block)
+            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                blockView(block, index: index)
                     .padding(.top, block.spaceBefore ? fontSize * 0.8 : 0)
+                    .background {
+                        if onBlockFrames != nil {
+                            GeometryReader { proxy in
+                                Color.clear.preference(key: BlockFramesKey.self, value: [index: proxy.frame(in: .named(Self.coordinateSpace))])
+                            }
+                        }
+                    }
             }
         }
+        .onPreferenceChange(BlockFramesKey.self) { frames in onBlockFrames?(frames) }
         .frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.openURL, OpenURLAction { url in
             if let chord = TabLineLayout.chordName(in: url) {
@@ -29,22 +42,30 @@ struct TabContentView: View {
         })
     }
 
-    @ViewBuilder private func blockView(_ block: TabContentBlock) -> some View {
+    /// Each line has a `FollowAnchor` id, which `ScrollViewReader` scrolls to while following chords
+    @ViewBuilder private func blockView(_ block: TabContentBlock, index: Int) -> some View {
         if block.tab && block.monospace {
             ScrollView(.horizontal, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(TabLineLayout.lines(block).enumerated()), id: \.offset) { _, line in
-                        MonospacedLine(line: line, font: monospaced, notation: notation)
+                    ForEach(Array(TabLineLayout.lines(block).enumerated()), id: \.offset) { line, content in
+                        MonospacedLine(line: content, font: monospaced, notation: notation)
+                            .id(FollowAnchor(block: index, line: line))
                     }
                 }
                 .padding(.trailing)
             }
         } else if block.tab {
-            ForEach(Array(TabLineLayout.lines(block).enumerated()), id: \.offset) { _, line in
-                LyricLine(line: line, font: textFont, chordFont: chordFont, notation: notation)
+            // a VStack, so the block is one view for its frame (`onBlockFrames`)
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(TabLineLayout.lines(block).enumerated()), id: \.offset) { line, content in
+                    LyricLine(line: content, font: textFont, chordFont: chordFont, notation: notation)
+                        .id(FollowAnchor(block: index, line: line))
+                }
             }
         } else {
+            // plain text wraps as one Text, so its lines can't be told apart
             PlainBlock(block: block, font: textFont, notation: notation)
+                .id(FollowAnchor(block: index, line: 0))
         }
     }
 
@@ -224,6 +245,8 @@ private struct PlainBlock: View {
             chord.link = TabLineLayout.chordURL(name)
             chord.inlinePresentationIntent = .stronglyEmphasized
             result += chord
+            // the span also covers the non-breaking space after the name (`TabContent.kt`), keeping it off the next word
+            result += AttributedString("\u{00A0}")
             cursor = end
         }
         result += linked(String(decoding: utf16[cursor...], as: UTF16.self), lines: lines)
