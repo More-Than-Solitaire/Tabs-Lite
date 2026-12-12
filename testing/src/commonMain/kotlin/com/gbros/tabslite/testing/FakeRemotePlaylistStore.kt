@@ -105,10 +105,30 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
 
     /**
      * Whether the server refuses this device's playlist writes, as it does when Pro has ended on
-     * the server before the app noticed. A refused write isn't saved and its `onRejected` is called.
+     * the server before the app noticed. Like Firestore, a refused write is shown in the device's
+     * snapshots at once, as if it had been saved, until the server answers
+     * ([answerRefusedWrites]): then its `onRejected` is called and it's rolled back.
      */
     @Volatile
     var refuseWrites: Boolean = false
+
+    /**
+     * Refused writes the server hasn't answered yet: each one's `onRejected` and its rollback
+     */
+    private val unanswered = mutableListOf<Pair<() -> Unit, () -> Unit>>()
+
+    /**
+     * The server answers the writes it refused ([refuseWrites]): each one's `onRejected` is called,
+     * then the writes are rolled back, latest first
+     */
+    fun answerRefusedWrites() {
+        val answers = takeUnanswered()
+        for ((reject, _) in answers) reject()
+        for ((_, rollBack) in answers.asReversed()) rollBack()
+    }
+
+    @Synchronized
+    private fun takeUnanswered(): List<Pair<() -> Unit, () -> Unit>> = unanswered.toList().also { unanswered.clear() }
 
     //#endregion
 
@@ -121,8 +141,13 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
 
     override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String = favoritesLock.withLock { favoritesIds.getOrPut(uid, newId) }
 
+    @Synchronized
     override fun merge(id: String, fields: Map<String, Any>, onRejected: (Exception) -> Unit) {
-        if (refuseWrites) onRejected(AccessDeniedException("Fake server: permission-denied")) else write(id, fields)
+        if (!refuseWrites) return write(id, fields)
+        val before = documents.value[id]
+        write(id, fields)
+        val rollBack = { documents.value = if (before == null) documents.value - id else documents.value + (id to before) }
+        unanswered += Pair({ onRejected(AccessDeniedException("Fake server: permission-denied")) }, rollBack)
     }
 
     override suspend fun mergeAndWait(id: String, fields: Map<String, Any>) = write(id, fields)

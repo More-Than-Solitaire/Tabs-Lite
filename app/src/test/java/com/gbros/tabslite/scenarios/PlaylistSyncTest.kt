@@ -76,6 +76,8 @@ class PlaylistSyncTest {
             state.shown()
             delete()
         }
+        settle()  // the device sees the tombstone before the server answers
+        remotePlaylists.answerRefusedWrites()
         settle()
         // and then something else syncs
         remotePlaylists.createOnAnotherDevice("pro-user", "Campfire", emptyList())
@@ -98,6 +100,8 @@ class PlaylistSyncTest {
         val screen = newPlaylistScreen(gig.playlistId)
         screen.state.shown()
         screen.remove(1)  // Wonderwall
+        settle()  // the device sees its edit as saved before the server answers
+        remotePlaylists.answerRefusedWrites()
         settle()
         remotePlaylists.refuseWrites = false
         remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId, hallelujah.tabId))

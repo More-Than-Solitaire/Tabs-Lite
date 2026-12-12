@@ -72,6 +72,7 @@ class PlaylistSyncer(
     @OptIn(FlowPreview::class)
     private suspend fun syncAccount(uid: String) {
         rejectedHashes.store(emptyMap())
+        pendingRestores.store(emptyMap())
         prepareLocal(uid)
         val ids = RemotePlaylists.Ids(favoritesId = resolveFavoritesId(uid))
 
@@ -137,6 +138,7 @@ class PlaylistSyncer(
     }
 
     private suspend fun reconcile(account: Account, snapshot: RemotePlaylistStore.Snapshot) = mutex.withLock {
+        applyPendingRestores()
         val remote = snapshot.documents.map { document ->
             RemotePlaylists.parseRemote(account.ids.toLocal(document.id), document.fields)
         }
@@ -214,10 +216,13 @@ class PlaylistSyncer(
                 // forgets it). If the account refuses it, the rollback brings the playlist back in
                 // the account, and the sync state is what tells the next sync it was deleted here
                 // rather than never downloaded, so it isn't downloaded again.
+                // The store shows the tombstone before the server accepts it, so a sync in between
+                // may already have forgotten the sync state; a refusal puts it back.
                 rejectedHashes.update { it - action.syncId }
                 store.merge(account.ids.toRemote(action.syncId), RemotePlaylists.tombstone(account.uid)) { ex ->
                     rejectedHashes.update { it + (action.syncId to PlaylistSync.DELETION) }
                     AppLog.w(TAG, "Couldn't delete synced playlist ${action.syncId}", ex)
+                    restoreSyncState(action.syncId, previous = syncState, ifNowOneOf = setOf(null, syncState?.lastSyncedHash))
                 }
             }
             is Action.MarkSynced -> dataAccess.upsert(SyncState.of(action.syncId, action.content))
@@ -249,12 +254,35 @@ class PlaylistSyncer(
             // older copy as newer, and still has the base to merge against.
             rejectedHashes.update { it + (syncId to content.hash) }
             AppLog.w(TAG, "Couldn't upload playlist $syncId", ex)
-            scope.launch {
-                mutex.withLock {
-                    if (dataAccess.getSyncState(syncId)?.lastSyncedHash != content.hash) return@withLock
-                    if (previousState != null) dataAccess.upsert(previousState) else dataAccess.deleteSyncState(syncId)
-                }
-            }
+            restoreSyncState(syncId, previous = previousState, ifNowOneOf = setOf(content.hash))
+        }
+    }
+
+    /**
+     * A sync state to put back because the account refused a write: [previous], if the sync state
+     * is still one of [ifNowOneOf] (a hash, or null for none), so a later sync's isn't overwritten
+     */
+    private class Restore(val previous: SyncState?, val ifNowOneOf: Set<String?>)
+
+    /**
+     * Restores waiting for the next sync, by sync ID. A refused write's rollback starts a sync, which
+     * applies these before planning, so it never plans from the sync state the refused write left.
+     */
+    private val pendingRestores = AtomicReference<Map<String, Restore>>(emptyMap())
+
+    private fun restoreSyncState(syncId: String, previous: SyncState?, ifNowOneOf: Set<String?>) {
+        pendingRestores.update { it + (syncId to Restore(previous, ifNowOneOf)) }
+        scope.launch { mutex.withLock { applyPendingRestores() } }
+    }
+
+    /**
+     * Apply [pendingRestores]. Only call while holding [mutex].
+     */
+    private suspend fun applyPendingRestores() {
+        val restores = pendingRestores.exchange(emptyMap())
+        for ((syncId, restore) in restores) {
+            if (dataAccess.getSyncState(syncId)?.lastSyncedHash !in restore.ifNowOneOf) continue
+            if (restore.previous != null) dataAccess.upsert(restore.previous) else dataAccess.deleteSyncState(syncId)
         }
     }
 
