@@ -156,13 +156,17 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
     }
 }
 
-/// The speaker, for the tuner's reference tones
+/// The speaker, for the tuner's reference tones. The shared code plays tones off the main thread and may stop them
+/// on it, and `AVAudioEngine` isn't thread-safe, so every call holds `lock`.
 final class SpeakerOutput: NSObject, Shared.AudioOutput {
+    private let lock = NSLock()
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
     private var attached = false
 
     func play(samples: KotlinFloatArray, sampleRate: Int32) {
+        lock.lock()
+        defer { lock.unlock() }
         guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1),
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.size)),
               let channel = buffer.floatChannelData?[0] else { return }
@@ -188,6 +192,8 @@ final class SpeakerOutput: NSObject, Shared.AudioOutput {
     }
 
     func stop() {
+        lock.lock()
+        defer { lock.unlock() }
         player.stop()
     }
 }
