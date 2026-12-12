@@ -102,9 +102,25 @@ class TabSearchBarViewModel(
     }
 
     /**
-     * Show [newQuery] and fetch search suggestions for it
+     * Whether the user has changed the query (typed, cleared it, ...), rather than only the screen
+     * setting it with [showQuery]
+     */
+    var userEdited: Boolean = false
+        private set
+
+    /**
+     * The user changed the query to [newQuery]: show it and fetch search suggestions for it
      */
     fun onQueryChange(newQuery: String) {
+        userEdited = true
+        showQuery(newQuery)
+    }
+
+    /**
+     * The screen sets the query to [newQuery] itself (not the user): show it and fetch search
+     * suggestions for it
+     */
+    fun showQuery(newQuery: String) {
         queries.value = newQuery
 
         scope.launch {
@@ -121,6 +137,6 @@ class TabSearchBarViewModel(
     }
 
     init {
-        onQueryChange(initialQuery)  // preload search suggestions for the initial query
+        showQuery(initialQuery)  // preload search suggestions for the initial query
     }
 }

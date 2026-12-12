@@ -66,6 +66,10 @@ fun PlaylistSongList(
      * unpicks instead of opening the song, and songs can't be swiped away.
      */
     onToggleSelected: (entryId: Int) -> Unit = {},
+    /**
+     * Whether the playlist hasn't been read yet, so nothing is shown rather than the empty playlist card
+     */
+    isLoading: Boolean = false,
 ) {
     // Use remember to create a MutableState object with a mutable collection type
     var reorderedSongsForDisplay by remember { mutableStateOf(songs) }
@@ -92,7 +96,9 @@ fun PlaylistSongList(
         draggedEntryId = from.key as? Int
     }
 
-    if (songs.isEmpty()) {
+    if (isLoading) {
+        // shows nothing until the playlist is read, which is quick, so a spinner would only flash
+    } else if (songs.isEmpty()) {
         // empty playlist
         Box(
             contentAlignment = Alignment.Center,

@@ -453,6 +453,7 @@ fun HomeScreen(
             0 -> Box(modifier = Modifier.fillMaxSize()) {
                 SongListView(
                     songs = state.favorites.songs,
+                    isLoading = state.favorites.isLoading,
                     emptyListText = stringResource(R.string.empty_favorites),
                     navigateToTabById = { navigateToTabByTabId(it, TabSource.FAVORITES) },
                     navigateToTabByPlaylistEntryId = { navigateToPlaylistEntryById(it, TabSource.FAVORITES) },
@@ -473,6 +474,7 @@ fun HomeScreen(
             // Popular page
             1 -> SongListView(
                 songs = state.popular.songs,
+                isLoading = state.popular.isLoading,
                 emptyListText = stringResource(R.string.empty_popular),
                 navigateToTabById = { navigateToTabByTabId(it, TabSource.POPULAR) },
                 navigateToTabByPlaylistEntryId = { navigateToPlaylistEntryById(it, TabSource.POPULAR) },
