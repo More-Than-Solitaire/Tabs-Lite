@@ -11,6 +11,8 @@ class TabsLiteApplication: Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // before anything opens the database (container is lazy)
+        forgetOldInstallIfRestored(this)
         // Sentry's error reports and metrics in the full edition; nothing in foss
         EditionServices.initDiagnostics(this)
     }
