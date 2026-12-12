@@ -1,6 +1,9 @@
 package com.gbros.tabslite
 
+import android.app.backup.BackupAgent
 import android.content.Context
+import android.content.ContextWrapper
+import android.os.ParcelFileDescriptor
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.AppDatabase
@@ -16,6 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.io.FileInputStream
 
 /**
  * What [TabsLiteBackupAgent] backs up and restores: a snapshot of the database, with the user's
@@ -47,15 +51,40 @@ class BackupRestoreTest {
     }
 
     /**
-     * What a restore does with each file in the backup ([TabsLiteBackupAgent.onRestoreFile]), on a
-     * device the app's data was cleared from
+     * Restores the snapshot's [files] onto a device the app's data was cleared from: BackupAgent
+     * writes each into the snapshot folder (the rules include it; Robolectric's BackupAgent drops
+     * every file instead, so that step is done here), and [TabsLiteBackupAgent.onRestoreFile] moves it
      */
-    private fun restore(files: List<File>) {
+    private fun restoreSnapshot(files: List<File>) {
         context.deleteDatabase(DATABASE_NAME)
         for (file in files) {
             markRestored(context)
             val restored = file.copyTo(File(snapshotDir(context), file.name), overwrite = true)
             assertEquals(context.getDatabasePath(file.name), moveRestoredDatabaseFile(context, restored))
+        }
+    }
+
+    /**
+     * Restores [files] (each one's content and where the backup says it goes) onto a device the
+     * app's data was cleared from, the way Android does: one stream with every file's bytes in turn,
+     * through the real agent's [TabsLiteBackupAgent.onRestoreFile]
+     */
+    private fun restoreThroughAgent(files: List<Pair<File, File>>) {
+        val stream = File(backup, "stream")
+        stream.parentFile!!.mkdirs()
+        stream.outputStream().use { out -> for ((content, _) in files) content.inputStream().use { it.copyTo(out) } }
+        context.deleteDatabase(DATABASE_NAME)
+
+        val agent = TabsLiteBackupAgent()
+        ContextWrapper::class.java.getDeclaredMethod("attachBaseContext", Context::class.java)
+            .apply { isAccessible = true }
+            .invoke(agent, context)
+        ParcelFileDescriptor.open(stream, ParcelFileDescriptor.MODE_READ_ONLY).use { data ->
+            for ((content, destination) in files) {
+                agent.onRestoreFile(data, content.length(), destination, BackupAgent.TYPE_FILE, 0b110_000_000, 0)
+            }
+            // every file's bytes were read, kept or not, so each file started in the right place
+            assertEquals(-1, FileInputStream(data.fileDescriptor).read())
         }
     }
 
@@ -80,9 +109,38 @@ class BackupRestoreTest {
         running.close()
         snapshotDir(context).deleteRecursively()
 
-        restore(backup.listFiles()!!.toList())
+        restoreSnapshot(backup.listFiles()!!.toList())
         forgetOldInstallIfRestored(context) // when the app starts
 
+        assertSettingsKeptAndOldInstallForgotten()
+    }
+
+    @Test
+    fun aBackupMadeBeforeSnapshotsRestoresItsDatabaseAndDropsTheRest() = runBlocking {
+        // older versions backed up every file, the database where the app keeps it
+        val running = open()
+        running.saveRows()
+        val databaseFile = context.getDatabasePath(DATABASE_NAME)
+        val old = File(backup, "old").apply { mkdirs() }
+        for (name in listOf(DATABASE_NAME, "$DATABASE_NAME-wal", "$DATABASE_NAME-shm")) {
+            File(databaseFile.parentFile, name).copyTo(File(old, name))
+        }
+        running.close()
+        val firebasePrefs = File(old, "auth.xml").apply { writeText("<map><string name=\"token\">secret</string></map>") }
+        val firebasePrefsDestination = File(context.filesDir.parentFile, "shared_prefs/com.google.firebase.auth.api.Store.xml")
+
+        restoreThroughAgent(
+            listOf(
+                File(old, DATABASE_NAME) to databaseFile,
+                File(old, "$DATABASE_NAME-wal") to File(databaseFile.parentFile, "$DATABASE_NAME-wal"),
+                File(old, "$DATABASE_NAME-shm") to File(databaseFile.parentFile, "$DATABASE_NAME-shm"),
+                firebasePrefs to firebasePrefsDestination,
+            ),
+        )
+
+        assertFalse("the -shm index is rebuilt, not restored", File(databaseFile.parentFile, "$DATABASE_NAME-shm").exists())
+        assertFalse("other files are left to BackupAgent, which drops them", firebasePrefsDestination.exists())
+        forgetOldInstallIfRestored(context) // when the app starts
         assertSettingsKeptAndOldInstallForgotten()
     }
 

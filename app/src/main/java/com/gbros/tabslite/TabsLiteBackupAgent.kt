@@ -12,6 +12,8 @@ import com.gbros.tabslite.data.DATABASE_NAME
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.utilities.AppLog
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 
 /**
@@ -24,7 +26,8 @@ import java.io.IOException
  * Android may run this in the app's own process while the database is open, so the database and its
  * write-ahead log are copied together while holding the write lock ([snapshotDatabase]); copying
  * the live files one after the other could pair a log with a database from a different moment.
- * A restore moves the snapshot's files to where the database goes ([moveRestoredDatabaseFile]) and
+ * A restore moves the snapshot's files to where the database goes ([moveRestoredDatabaseFile]),
+ * writes the database itself from backups made before snapshots ([writeRestoredFile]), and
  * leaves a marker, so the app forgets the old install's rows when it starts
  * ([forgetOldInstallIfRestored]). (Android doesn't call [onRestoreFinished] after a full-data
  * restore, so that can't be used.)
@@ -48,6 +51,12 @@ class TabsLiteBackupAgent : BackupAgent() {
 
     override fun onRestoreFile(data: ParcelFileDescriptor, size: Long, destination: File, type: Int, mode: Long, mtime: Long) {
         markRestored(this)
+        if (type == TYPE_FILE && isOldLayoutDatabaseFile(this, destination)) {
+            // a backup made before snapshots (or a transfer from a phone that hasn't updated) has the
+            // database itself, which BackupAgent would drop since the rules don't include it any more
+            writeRestoredFile(data, size, destination)
+            return
+        }
         // written where it came from (BackupAgent drops files the rules don't include), then moved
         super.onRestoreFile(data, size, destination, type, mode, mtime)
         moveRestoredDatabaseFile(this, destination)
@@ -90,6 +99,50 @@ internal fun snapshotDatabase(context: Context): Boolean {
         throw IOException("Couldn't copy the database for a backup", ex)
     }
     return true
+}
+
+/**
+ * Whether [destination] is the database or its write-ahead log where backups made before snapshots
+ * kept them (`databases/`). Their `-shm` index isn't restored: SQLite rebuilds it from the log.
+ */
+internal fun isOldLayoutDatabaseFile(context: Context, destination: File): Boolean {
+    val canonical = destination.canonicalFile
+    return DATABASE_FILES.any { context.getDatabasePath(it).canonicalFile == canonical }
+}
+
+/**
+ * Writes the next [size] bytes of the restore stream [data] to [destination], as BackupAgent does
+ * for the files the rules include. The stream goes on to the next file, so it isn't closed, and
+ * all [size] bytes are read even if writing fails.
+ */
+internal fun writeRestoredFile(data: ParcelFileDescriptor, size: Long, destination: File) {
+    val input = FileInputStream(data.fileDescriptor)
+    var out: FileOutputStream? = try {
+        destination.parentFile?.mkdirs()
+        FileOutputStream(destination)
+    } catch (ex: IOException) {
+        AppLog.w(TAG, "Couldn't restore ${destination.name}: ${ex.message}", ex)
+        null
+    }
+    val buffer = ByteArray(32 * 1024)
+    var left = size
+    try {
+        while (left > 0) {
+            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), left).toInt())
+            if (read <= 0) throw IOException("The backup ended $left bytes before the end of ${destination.name}")
+            left -= read
+            try {
+                out?.write(buffer, 0, read)
+            } catch (ex: IOException) {
+                AppLog.w(TAG, "Couldn't restore ${destination.name}: ${ex.message}", ex)
+                out?.close()
+                out = null
+                destination.delete()
+            }
+        }
+    } finally {
+        out?.close()
+    }
 }
 
 /**
