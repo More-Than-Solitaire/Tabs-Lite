@@ -99,7 +99,10 @@ jobs:
           restore-keys: spm-${{ runner.os }}-
 
       - name: Show Xcode
-        run: xcodebuild -version
+        id: xcode
+        run: |
+          xcodebuild -version
+          echo "version=$(xcodebuild -version | tr -d '\n' | tr -c 'A-Za-z0-9.' '-')" >> "$GITHUB_OUTPUT"
 
       # The shared Kotlin code's common tests on the iOS simulator, its device target compiled, and the simulator
       # framework the app links. Linking it here, alongside the tests' own link, leaves the app's Gradle build
@@ -153,6 +156,21 @@ jobs:
           path: ios/build/SourcePackages
           key: ${{ steps.spm.outputs.cache-primary-key }}
 
+      # What master's last build compiled, so the Swift packages (Firebase, Google Sign-In, Sentry and their
+      # dependencies) aren't compiled from source on every run: most of the build's 20 minutes. The packages'
+      # sources come from the cache above with the same timestamps, so Xcode's incremental build finds their
+      # products up to date, while the app's sources, checked out fresh, are always compiled again. Keyed on
+      # the Xcode version and the packages' resolved versions; another version starts from the closest entry.
+      - name: Restore the build products
+        id: products
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ios/build/Build
+            ios/build/ModuleCache.noindex
+          key: xcode-build-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('ios/TabsLite.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: xcode-build-${{ runner.os }}-${{ steps.xcode.outputs.version }}-
+
       - name: Pick a simulator
         id: sim
         run: |
@@ -183,6 +201,15 @@ jobs:
             > build.log 2>&1 || { grep -E "error:|^e: " build.log | sort -u; sed -n '/Build Timing Summary/,$p' build.log | head -n 20; tail -n 40 build.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build.log | sort -u || true
           sed -n '/Build Timing Summary/,$p' build.log | head -n 40
+
+      - name: Save the build products
+        if: (github.ref == 'refs/heads/master' || github.head_ref == 'task/ios-ci-cache-packages') && steps.products.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ios/build/Build
+            ios/build/ModuleCache.noindex
+          key: ${{ steps.products.outputs.cache-primary-key }}
 
       # The app built above uses the demo-tabslite project on the local emulators, never production. They start
       # in the background while the tests run (which use the fakes), and the screenshots wait for them below.
