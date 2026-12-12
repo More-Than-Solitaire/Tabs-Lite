@@ -133,7 +133,10 @@ jobs:
       - name: Generate the Xcode project
         run: xcodegen generate
 
-      # Download the Swift packages on their own, so master saves them even when the app doesn't build
+      # Download the Swift packages on their own, so master saves them even when the app doesn't build. This
+      # writes the project's Package.resolved, and the xcodebuild calls below use it as it is
+      # (-disableAutomaticPackageResolution): otherwise each one looked for newer versions online again, up to
+      # 3.5 minutes each.
       - name: Resolve the Swift packages
         run: xcodebuild -resolvePackageDependencies -project TabsLite.xcodeproj -scheme TabsLite -derivedDataPath build
 
@@ -151,14 +154,14 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           xcrun simctl boot "$UDID" || true
 
-      # An iPad too, for the tablet layouts. It boots in the background while the app builds: booting it here
-      # took up to 6 minutes, and xcodebuild and screenshots.sh wait for it themselves.
+      # An iPad too, for the tablet layouts. It boots in the background while the app builds (bootstatus -b
+      # boots it and waits until it's ready), and the iPad's tests wait for it below.
       - name: Pick an iPad simulator
         id: ipad
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py ipad)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          nohup xcrun simctl boot "$UDID" > ipad-boot.log 2>&1 &
+          nohup bash -c "date +%T; xcrun simctl bootstatus '$UDID' -b; date +%T" > ipad-boot.log 2>&1 &
 
       - name: Build
         run: |
@@ -167,7 +170,7 @@ jobs:
           xcodebuild build-for-testing \
             -project TabsLite.xcodeproj -scheme TabsLite \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build \
+            -derivedDataPath build -disableAutomaticPackageResolution \
             -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
@@ -189,9 +192,16 @@ jobs:
           xcodebuild test-without-building \
             -project TabsLite.xcodeproj -scheme TabsLite \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build \
+            -derivedDataPath build -disableAutomaticPackageResolution \
             -resultBundlePath build/TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+      # Its own step, so the time the boot still needs shows on its own. In one run the iPad's tests waited
+      # 15 minutes for it before the first test started.
+      - name: Wait for the iPad simulator
+        run: |
+          xcrun simctl bootstatus "${{ steps.ipad.outputs.udid }}" -b > /dev/null
+          echo "Background boot (started, finished):"; cat ipad-boot.log | grep -E '^[0-9]{2}:[0-9]{2}:[0-9]{2}$' || true
 
       # the same build (the app runs on iPhone and iPad), so this only adds the UI tests' run time
       - name: UI tests on an iPad
@@ -200,7 +210,7 @@ jobs:
             -project TabsLite.xcodeproj -scheme TabsLite \
             -destination "id=${{ steps.ipad.outputs.udid }}" \
             -only-testing:TabsLiteUITests \
-            -derivedDataPath build \
+            -derivedDataPath build -disableAutomaticPackageResolution \
             -resultBundlePath build/TestResults-iPad.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
 
@@ -227,7 +237,7 @@ jobs:
           xcodebuild build \
             -project TabsLite.xcodeproj -scheme "TabsLite FOSS" \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build \
+            -derivedDataPath build -disableAutomaticPackageResolution \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             > build-foss.log 2>&1 || { grep -E "error:|^e: " build-foss.log | sort -u; tail -n 40 build-foss.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build-foss.log | sort -u || true
