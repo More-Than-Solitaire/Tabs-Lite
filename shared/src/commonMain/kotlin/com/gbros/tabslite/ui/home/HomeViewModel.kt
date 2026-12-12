@@ -55,7 +55,17 @@ data class SongListUiState(
      */
     val songs: List<PlaylistTab> = emptyList(),
     val sortBy: SortBy = SortBy.DateAdded,
-)
+
+    /**
+     * Whether the list hasn't been read yet, so the screen shows nothing rather than an empty list
+     */
+    val isLoading: Boolean = false,
+) {
+    /**
+     * Whether the list has been read and has no songs
+     */
+    val isEmpty: Boolean get() = !isLoading && songs.isEmpty()
+}
 
 /**
  * What the home screen shows
@@ -211,6 +221,12 @@ class HomeViewModel(
 
     private val selection = SongSelection(playlists, viewModelScope)
 
+    init {
+        // Popular's entries are all replaced each time it refreshes, so songs picked from it stay
+        // picked by their tab
+        selection.follow(playlists.observePlaylistTabs(Playlist.TOP_TABS_PLAYLIST_ID))
+    }
+
     private val songLists = combine(
         playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID),
         playlists.observePlaylistTabs(Playlist.TOP_TABS_PLAYLIST_ID),
@@ -261,7 +277,16 @@ class HomeViewModel(
             storageFull = storage.startedFull,
             accountsAvailable = account.accountsAvailable,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(storageFull = storage.startedFull, accountsAvailable = account.accountsAvailable))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        HomeUiState(
+            favorites = SongListUiState(sortBy = Settings().favoritesSort, isLoading = true),
+            popular = SongListUiState(sortBy = Settings().popularSort, isLoading = true),
+            storageFull = storage.startedFull,
+            accountsAvailable = account.accountsAvailable,
+        ),
+    )
 
     val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
 

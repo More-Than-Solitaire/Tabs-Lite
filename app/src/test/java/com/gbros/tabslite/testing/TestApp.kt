@@ -324,6 +324,15 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
+     * Popular refreshes from the server, as it does on every launch, replacing all of its entries
+     * with new ones
+     */
+    fun refreshPopular() {
+        TestScope(dispatcher).launch { playlists.refreshTopTabs() }
+        settle()
+    }
+
+    /**
      * The app reports that it's being used, as it does when it starts or comes to the foreground
      */
     fun reportUsage() {
