@@ -1,9 +1,16 @@
+import UIKit
 import XCTest
 
 /// The main flows through the app, on the fake ViewModels and sample data (`-fakes`), so they don't depend on
 /// the network. `ios/scripts/screenshots.sh` covers the app on the real backends.
 final class MainFlowsUITests: XCTestCase {
     private var app: XCUIApplication!
+
+    /// How long to wait for something to appear: CI's iPad simulator can take several seconds to answer each
+    /// query (and the app doesn't always report being idle there), so 10 seconds can mean only one or two tries
+    private static let wait: TimeInterval = 30
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     override func setUp() {
         continueAfterFailure = false
@@ -21,9 +28,15 @@ final class MainFlowsUITests: XCTestCase {
 
     func testTabBarShowsEveryPage() {
         launch()
-        for index in 0..<5 {
-            let item = app.tabBars.buttons.element(boundBy: index)
-            XCTAssertTrue(item.waitForExistence(timeout: 10))
+        // iPad (iPadOS 18's tab bar at the top) shows the tabs as buttons named for their icons, with the last ones
+        // behind "Next Page" when they don't fit; iPhone has a tab bar
+        let icons = ["heart", "flame", "music.note.list", "tuningfork", "gearshape"]
+        for (index, icon) in icons.enumerated() {
+            let item = isPad ? app.buttons.matching(identifier: icon).firstMatch : app.tabBars.buttons.element(boundBy: index)
+            if isPad, !item.waitForExistence(timeout: 5), app.buttons["Next Page"].exists {
+                app.buttons["Next Page"].tap()
+            }
+            XCTAssertTrue(item.waitForExistence(timeout: Self.wait), "no tab for \(icon)")
             item.tap()
         }
     }
@@ -31,14 +44,19 @@ final class MainFlowsUITests: XCTestCase {
     func testSearchResultLeadsToItsVersions() {
         launch("-route", "tabslite://search/amazing%20grace")
         let song = app.staticTexts["Amazing Grace"].firstMatch
-        XCTAssertTrue(song.waitForExistence(timeout: 10))
+        XCTAssertTrue(song.waitForExistence(timeout: Self.wait))
         song.tap()
-        XCTAssertTrue(text(containing: "good for beginners").waitForExistence(timeout: 10))
+        let versions = text(containing: "good for beginners")
+        // the iPad simulator can drop a tap while the app is still settling, so tap once more if nothing opened
+        if !versions.waitForExistence(timeout: Self.wait), song.exists {
+            song.tap()
+        }
+        XCTAssertTrue(versions.waitForExistence(timeout: Self.wait))
     }
 
     func testTabLinkShowsTheTab() {
         launch("-route", "tabslite://tab/sample-amazing-grace")
-        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: 10))
+        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
     }
 
     /// A playlist's row on the Playlists page (`SampleData`'s "Campfire"), whose label has its title and
@@ -53,22 +71,22 @@ final class MainFlowsUITests: XCTestCase {
     func testPlaylistOpensFromThePlaylistsPage() {
         launch("-tab", "playlists")
         let row = campfireRow()
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "the Campfire playlist isn't on the Playlists page")
+        XCTAssertTrue(row.waitForExistence(timeout: Self.wait), "the Campfire playlist isn't on the Playlists page")
         row.tap()
 
         let title = app.textFields.matching(NSPredicate(format: "value == %@", "Campfire")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "the playlist's title isn't shown")
+        XCTAssertTrue(title.waitForExistence(timeout: Self.wait), "the playlist's title isn't shown")
         let description = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Easy songs everyone knows")).firstMatch
-        XCTAssertTrue(description.waitForExistence(timeout: 10), "the playlist's description isn't shown")
+        XCTAssertTrue(description.waitForExistence(timeout: Self.wait), "the playlist's description isn't shown")
 
         let edit = app.navigationBars.buttons["Edit"]
-        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.wait))
         edit.tap()
         app.navigationBars.buttons["Done"].tap()
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "Edit and Done changed the playlist's title")
+        XCTAssertTrue(title.waitForExistence(timeout: Self.wait), "Edit and Done changed the playlist's title")
 
         app.navigationBars.buttons["Playlists"].firstMatch.tap()
-        XCTAssertTrue(campfireRow(containing: "Easy songs everyone knows").waitForExistence(timeout: 10), "opening the playlist changed its title or description")
+        XCTAssertTrue(campfireRow(containing: "Easy songs everyone knows").waitForExistence(timeout: Self.wait), "opening the playlist changed its title or description")
     }
 
     // MARK: sharing with people
@@ -78,39 +96,39 @@ final class MainFlowsUITests: XCTestCase {
 
     private func waitUntilGone(_ element: XCUIElement) {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
-        waitForExpectations(timeout: 10)
+        waitForExpectations(timeout: Self.wait)
     }
 
     func testInviteLinkJoinsAPrivateTab() {
         launch("-route", "tabslite://tab/sample-river-pray?invite=\(inviteSecret)")
         let join = app.buttons["join-button"]
-        XCTAssertTrue(join.waitForExistence(timeout: 10))
+        XCTAssertTrue(join.waitForExistence(timeout: Self.wait))
         // the name starts as the account's
         XCTAssertEqual(app.textFields["join-name"].value as? String, "Sam")
         join.tap()
         waitUntilGone(join)
-        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: 10))
+        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
     }
 
     func testClosedJoinSheetReopensFromThePlaylist() {
         launch("-route", "tabslite://playlist/choir-practice?invite=\(inviteSecret)")
         let join = app.buttons["join-button"]
-        XCTAssertTrue(join.waitForExistence(timeout: 10))
+        XCTAssertTrue(join.waitForExistence(timeout: Self.wait))
         app.buttons["Close"].firstMatch.tap()
         waitUntilGone(join)
         // the playlist can't be read until the user joins it
         let reopen = app.buttons["Join"]
-        XCTAssertTrue(reopen.waitForExistence(timeout: 10))
+        XCTAssertTrue(reopen.waitForExistence(timeout: Self.wait))
         reopen.tap()
-        XCTAssertTrue(join.waitForExistence(timeout: 10))
+        XCTAssertTrue(join.waitForExistence(timeout: Self.wait))
         join.tap()
-        XCTAssertTrue(text(containing: "Choir practice").waitForExistence(timeout: 10))
+        XCTAssertTrue(text(containing: "Choir practice").waitForExistence(timeout: Self.wait))
     }
 
     func testAuthorRemovesSomeoneFromAPrivateTab() {
         launch("-pro", "-route", "tabslite://tab/sample-wayfaring-stranger", "-openSheet", "shareTab")
         let ada = app.buttons["Remove Ada"]
-        XCTAssertTrue(ada.waitForExistence(timeout: 10))
+        XCTAssertTrue(ada.waitForExistence(timeout: Self.wait))
         XCTAssertTrue(app.buttons["Remove Grace"].exists)
         ada.tap()
         waitUntilGone(ada)
@@ -120,7 +138,7 @@ final class MainFlowsUITests: XCTestCase {
     func testPlaylistShareSheetListsWhoItsSharedWith() {
         launch("-pro", "-tab", "playlists", "-route", "tabslite://myplaylist/2", "-openSheet", "sharePlaylist")
         let ben = app.buttons["Remove Ben"]
-        XCTAssertTrue(ben.waitForExistence(timeout: 10))
+        XCTAssertTrue(ben.waitForExistence(timeout: Self.wait))
         ben.tap()
         waitUntilGone(ben)
         XCTAssertTrue(app.buttons["Remove Grace"].exists)
