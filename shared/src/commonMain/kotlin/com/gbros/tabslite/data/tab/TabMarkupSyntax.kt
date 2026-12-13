@@ -43,8 +43,12 @@ internal object TabMarkupSyntax {
      * [content] split at its `[tab]` blocks, leaving out the segments with nothing in them. Songs
      * without `[Verse]` headings only mark where a verse ends with a blank line between their
      * `[tab]` lines, which is why the blank lines between segments are kept track of.
+     *
+     * @param blankLinesInsideTabBlocksCount whether a blank line at the start or end of a `[tab]`
+     * block's content counts as one between segments. The tab screen doesn't show those; the editor
+     * keeps them, so saving a tab writes the same markup it always has.
      */
-    fun segments(content: String): List<Segment> {
+    fun segments(content: String, blankLinesInsideTabBlocksCount: Boolean = false): List<Segment> {
         val segments = mutableListOf<Segment>()
         var blankLineBefore = false
 
@@ -54,10 +58,10 @@ internal object TabMarkupSyntax {
                 blankLineBefore = blankLineBefore || hasBlankLine(raw)
                 return
             }
-            // blank lines at either end of a [tab] block aren't shown
-            if (!inTab) blankLineBefore = blankLineBefore || hasBlankLine(raw.takeWhile { it.isWhitespace() })
+            val edgesCount = !inTab || blankLinesInsideTabBlocksCount
+            if (edgesCount) blankLineBefore = blankLineBefore || hasBlankLine(raw.takeWhile { it.isWhitespace() })
             segments.add(Segment(text, inTab, blankLineBefore && segments.isNotEmpty()))
-            blankLineBefore = !inTab && hasBlankLine(raw.takeLastWhile { it.isWhitespace() })
+            blankLineBefore = edgesCount && hasBlankLine(raw.takeLastWhile { it.isWhitespace() })
         }
 
         var lastIndex = 0

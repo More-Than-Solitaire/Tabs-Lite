@@ -42,13 +42,18 @@ class TabMarkupSyntaxTest {
     }
 
     @Test
-    fun blankLinesAtTheEdgesOfATabBlockAreNotAGap() {
-        assertEquals(listOf(Triple("a", true, false), Triple("b", true, false)), segments("[tab]a\n\n[/tab][tab]\n\nb[/tab]"))
+    fun blankLinesAtTheEdgesOfATabBlockAreOnlyAGapForTheEditor() {
+        val content = "[tab]a\n\n[/tab][tab]\n\nb[/tab]"
+        assertEquals(listOf(Triple("a", true, false), Triple("b", true, false)), segments(content))
+        assertEquals(
+            listOf(Triple("a", true, false), Triple("b", true, true)),
+            TabMarkupSyntax.segments(content, blankLinesInsideTabBlocksCount = true).map { Triple(it.text, it.inTab, it.blankLineBefore) },
+        )
     }
 
     @Test
     fun theEditorSplitsContentWhereTheTabScreenDoes() {
-        val content = "Intro {ch:C}\n\n[tab]{ch:Am}one[/tab]\n[tab]two\n\n[/tab]text\n\n[tab]e|--0--|\nB|--1--|[/tab]"
+        val content = "Intro {ch:C}\n\n[tab]{ch:Am}one[/tab]\n[tab]two[/tab]\n\ntext\n\n[tab]e|--0--|\nB|--1--|[/tab]"
         val shown = TabContent(content).contentBlocks.map { it.tab to it.spaceBefore }
         val edited = TabMarkup.parse(content).blocks.map { it.inTab to (it.lines.first() == ChordLine("")) }
         assertEquals(shown, edited)

@@ -29,7 +29,7 @@ object TabMarkup {
 
     fun parse(content: String): TabDocument {
         val normalized = content.replace("\r\n", "\n").replace('\r', '\n')
-        val blocks = TabMarkupSyntax.segments(normalized).map { segment ->
+        val blocks = TabMarkupSyntax.segments(normalized, blankLinesInsideTabBlocksCount = true).map { segment ->
             val lines = segment.text.split('\n').map { parseLine(it) }
             // the gap before a block is an empty line at its start
             EditorBlock(segment.inTab, if (segment.blankLineBefore) listOf(ChordLine("")) + lines else lines)
