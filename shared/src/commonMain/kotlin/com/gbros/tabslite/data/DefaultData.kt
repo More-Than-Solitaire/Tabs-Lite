@@ -9,6 +9,9 @@ import kotlin.time.Clock
  * see [Settings].)
  */
 object DefaultData {
+    /** The title Favorites is stored and backed up with (screens show their own, translated) */
+    const val FAVORITES_TITLE = "Favorites"
+
     /**
      * Create the Favorites and Popular playlists if they don't exist
      */
@@ -24,7 +27,7 @@ object DefaultData {
         dataAccess.insert(Playlist(
             playlistId = Playlist.FAVORITES_PLAYLIST_ID,
             userCreated = true,
-            title = "Favorites",
+            title = FAVORITES_TITLE,
             dateCreated = Clock.System.now().toEpochMilliseconds(),
             dateModified = Clock.System.now().toEpochMilliseconds(),
             description = "Your favorite tabs, stored offline for easy access"

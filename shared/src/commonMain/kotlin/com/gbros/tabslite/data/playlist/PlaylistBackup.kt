@@ -53,7 +53,7 @@ object PlaylistBackup {
         if (root !is JsonObject || root["playlists"] !is JsonArray) return ReadResult.NotABackup
 
         return try {
-            val playlists = PlaylistFileExportType(root).playlists
+            val playlists = PlaylistFileExportType.parse(root).playlists
             ReadResult.Success(playlists.filter { it.playlistId != Playlist.TOP_TABS_PLAYLIST_ID })
         } catch (_: IllegalArgumentException) {  // includes SerializationException
             ReadResult.Unreadable

@@ -160,8 +160,7 @@ class PlaylistSyncer(
     }
 
     private suspend fun loadLocal(): List<PlaylistSync.LocalPlaylist> {
-        val userPlaylists = dataAccess.getSyncablePlaylists()
-            .filter { playlist -> playlist.playlistId != Playlist.FAVORITES_PLAYLIST_ID && playlist.syncId.isNotBlank() }
+        val userPlaylists = dataAccess.getSyncedUserPlaylists()
             .map { playlist ->
                 PlaylistSync.LocalPlaylist(
                     syncId = playlist.syncId,
@@ -181,7 +180,7 @@ class PlaylistSyncer(
     }
 
     private suspend fun loadEntries(playlistId: Int): List<PlaylistSync.Entry> =
-        dataAccess.getOrderedEntriesInPlaylist(playlistId).map { entry -> PlaylistSync.Entry(entry.tabId, entry.transpose, entry.dateAdded) }
+        dataAccess.getOrderedEntriesInPlaylist(playlistId).map { it.toSyncEntry() }
 
     /**
      * Carry out [action]. Local changes are only made if the local playlist still has [localHash],

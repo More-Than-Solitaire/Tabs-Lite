@@ -3,8 +3,6 @@ package com.gbros.tabslite.data.firebase
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.RemotePlaylists
 import com.gbros.tabslite.data.sync.SharingRules
-import com.gbros.tabslite.utilities.AccessDeniedException
-import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.channels.awaitClose
@@ -86,19 +84,6 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
 
     private fun access(id: String) = "${playlist(id)}/${SharingRules.ACCESS_COLLECTION}"
 
-    /**
-     * Turns refusals into [AccessDeniedException] and offline into [TabsBackend.NoInternetException], as
-     * Android's `firestoreCall` does
-     */
-    private suspend fun <T> firestoreCall(request: suspend () -> T): T = try {
-        request()
-    } catch (ex: FirebaseBridgeException) {
-        throw when (ex.code) {
-            FirebaseBridgeException.PERMISSION_DENIED, "NOT_FOUND" -> AccessDeniedException("Firestore refused the request (${ex.code})", ex)
-            FirebaseBridgeException.UNAVAILABLE -> TabsBackend.NoInternetException("Firestore couldn't be reached", ex)
-            else -> ex
-        }
-    }
 
     override suspend fun readInvite(id: String, secret: String): SharingRules.Invite? = firestoreCall {
         SharingRules.parseInvite(firestore.get(invite(id, secret), serverOnly = true)?.fields)

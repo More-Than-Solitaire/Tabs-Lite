@@ -20,7 +20,7 @@ import kotlin.coroutines.resumeWithException
 
 // Accounts over the platform's Firebase SDK, for the iOS app: the counterparts of the Android app's
 // FirebaseAccountAuth, CredentialManagerGoogleSignIn, FirestoreEntitlementSource and
-// FirebaseAccountFunctions (app/src/main/java/.../platform/).
+// FirebaseAccountFunctions (app/src/full/java/.../platform/).
 
 interface AuthStateListener {
     fun onUserChanged(user: AccountUser?)

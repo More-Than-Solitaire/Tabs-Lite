@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.chord.Instrument
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -177,7 +178,7 @@ class MigrationTest {
         assertEquals(22.5f, dataAccess.getTabSettings("7567-1")!!.fontSizeSp)
         // only guitar and ukulele shapes were stored before shapes were kept per tuning, and they were
         // all in standard tuning
-        assertEquals(listOf("Am-1"), dataAccess.getChordVariations("Am", Instrument.Guitar, "E A D G B E").map { it.varId })
+        assertEquals(listOf("Am-1"), dataAccess.observeChordVariations("Am", Instrument.Guitar, "E A D G B E").first().map { it.varId })
         assertEquals("true", dataAccess.getPreferenceValue("useFlats"))
     }
 }

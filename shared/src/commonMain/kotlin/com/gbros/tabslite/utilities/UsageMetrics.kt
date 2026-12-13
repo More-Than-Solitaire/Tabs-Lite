@@ -466,7 +466,7 @@ object UsageMetrics {
             null,
             mapOf(
                 "in_favorites" to (playlistId == Playlist.FAVORITES_PLAYLIST_ID),
-                "in_playlist" to (playlistId != null && playlistId >= 0),
+                "in_playlist" to (playlistId != null && Playlist.isUserPlaylist(playlistId)),
             ),
         )
     }

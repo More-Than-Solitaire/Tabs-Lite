@@ -19,10 +19,6 @@ class DeviceId(
     private val save: suspend (String) -> Unit,
     private val random: Random = Random,
 ) {
-    constructor(dataAccess: () -> DataAccess) : this(
-        load = { dataAccess().getPreferenceValue(Preference.DEVICE_ID) },
-        save = { dataAccess().upsert(Preference(Preference.DEVICE_ID, it)) },
-    )
 
     private val lock = Mutex()
     private var current: String? = null

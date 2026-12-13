@@ -4,14 +4,11 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-@Entity(
-    tableName = "search_suggestions"
-)
-
 /**
- * Store suggested searches by query in the local database
+ * The searches suggested for a query, as stored in the local database
  */
-data class SearchSuggestions (
+@Entity(tableName = "search_suggestions")
+data class SearchSuggestions(
     /**
      * The search query that these suggestions are for
      */

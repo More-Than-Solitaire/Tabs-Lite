@@ -69,9 +69,9 @@ abstract class AppDatabase : RoomDatabase() {
                     val entryId = firstEntryId + index
                     val nextEntryId = if (index < tabs.lastIndex) entryId + 1 else null
                     val prevEntryId = if (index > 0) entryId - 1 else null
-                    listOf(entryId, Playlist.TOP_TABS_PLAYLIST_ID, tab.tabId, nextEntryId, prevEntryId, now, 0)
+                    PlaylistEntry(entryId, Playlist.TOP_TABS_PLAYLIST_ID, tab.tabId, nextEntryId, prevEntryId, dateAdded = now, transpose = 0)
                 }
-                insertRows("playlist_entry", PLAYLIST_ENTRY_COLUMNS, entries, "ABORT")
+                insertRows("playlist_entry", PlaylistEntry.COLUMNS, entries.map { it.toBindArgs() }, "ABORT")
             }
         }
     }
@@ -80,10 +80,6 @@ abstract class AppDatabase : RoomDatabase() {
         // older SQLite versions (before Android 11) allow at most 999 bound parameters per statement
         private const val MAX_BOUND_PARAMETERS = 999
 
-        /**
-         * The playlist_entry columns, in the order [replaceTopTabs] builds its rows
-         */
-        private val PLAYLIST_ENTRY_COLUMNS = listOf("entry_id", "playlist_id", "tab_id", "next_entry_id", "prev_entry_id", "date_added", "transpose")
 
         /**
          * Insert the passed rows (values in [columns] order) using as few statements as SQLite's
@@ -201,7 +197,6 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
         private val MIGRATION_9_10 = object : Migration(9, 10) {
-            // rename playlist_entry.id to playlist_entry.entry_id
             // remove unused columns from tabs table
             override fun migrate(connection: SQLiteConnection) {
                 // ***** drop favorite, favorite_time, and transposed columns from 'tabs' table *****
@@ -268,7 +263,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
         private val MIGRATION_11_12 = object : Migration(11, 12) {
-            // add empty user preferences table
+            // add empty search suggestions table
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("CREATE TABLE search_suggestions (query TEXT PRIMARY KEY NOT NULL, suggested_searches TEXT NOT NULL)")
             }
@@ -338,7 +333,7 @@ abstract class AppDatabase : RoomDatabase() {
                         " CAST(contributor_user_id AS TEXT), contributor_user_name, content, '7567-' || CAST(artist_id AS TEXT)" +
                         "FROM tabs;")
 
-                // clear content column
+                // does nothing, since this table is dropped below; kept as the migration shipped
                 connection.execSQL("UPDATE tabs SET content = ''")
 
                 // ----------------------------------------------------------------

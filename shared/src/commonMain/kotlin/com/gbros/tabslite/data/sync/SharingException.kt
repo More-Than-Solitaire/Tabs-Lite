@@ -33,8 +33,8 @@ enum class SharingProblem {
 class SharingException(val problem: SharingProblem, message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
- * Run a write that waits for the server, giving up after 15 seconds: Firestore holds writes made
- * offline until the device reconnects, which can be much later
+ * Run a write that waits for the server, giving up after [SERVER_WRITE_TIMEOUT_MS]: Firestore holds
+ * writes made offline until the device reconnects, which can be much later
  *
  * @throws TabsBackend.NoInternetException if the server didn't answer in time
  */
@@ -44,4 +44,5 @@ internal suspend fun <T> withWriteTimeout(write: suspend () -> T): T = try {
     throw TabsBackend.NoInternetException("The server didn't answer", ex)
 }
 
-private const val SERVER_WRITE_TIMEOUT_MS = 15_000L
+/** How long a write to share something waits for the server to accept it */
+internal const val SERVER_WRITE_TIMEOUT_MS = 15_000L

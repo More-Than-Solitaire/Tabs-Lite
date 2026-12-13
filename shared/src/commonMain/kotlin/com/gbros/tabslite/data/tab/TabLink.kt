@@ -1,10 +1,12 @@
 package com.gbros.tabslite.data.tab
 
+import com.gbros.tabslite.data.TABSLITE_ORIGIN
+
 /**
  * Tab links (`https://tabslite.com/tab/{tabId}`), which the app shares and opens
  */
 object TabLink {
-    private const val LINK_PREFIX = "https://tabslite.com/tab/"
+    private const val LINK_PREFIX = "$TABSLITE_ORIGIN/tab/"
 
     /**
      * The deep link pattern for a tab, with `{tabId}` as the placeholder
@@ -25,9 +27,9 @@ object TabLink {
 
     /**
      * The tab ID to load for an ID from a link. Links shared by older versions of the app use the
-     * plain numeric ID of tabs from the original tabs database, which are now stored with a
-     * `7567-` prefix.
+     * plain numeric ID of tabs from ultimate-guitar.com, which are now stored with a prefix
+     * ([Tab.UG_ID_PREFIX]).
      */
     fun normalizeTabId(tabId: String): String =
-        if (tabId.isNotEmpty() && tabId.all { it.isDigit() }) "7567-$tabId" else tabId
+        if (tabId.isNotEmpty() && tabId.all { it.isDigit() }) Tab.UG_ID_PREFIX + tabId else tabId
 }
