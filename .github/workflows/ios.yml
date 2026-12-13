@@ -192,10 +192,13 @@ jobs:
           # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
           # reads it in CI. The timing summary (printed even when it fails) shows where the build's time goes,
           # and each line of the log gets the time, so the pauses longer than 20 s are printed too.
+          # Built for any simulator (arm64 only, like the Kotlin framework) rather than the one picked above: with a
+          # particular simulator, xcodebuild spent 8.5 minutes finding it before building anything, while the
+          # simulators boot. The tests below run this build on the iPhone and the iPad.
           set -o pipefail
           xcodebuild build-for-testing \
             -project TabsLite.xcodeproj -scheme TabsLite \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
             -derivedDataPath build -disableAutomaticPackageResolution \
             -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
@@ -287,7 +290,7 @@ jobs:
         run: |
           xcodebuild build \
             -project TabsLite.xcodeproj -scheme "TabsLite FOSS" \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
             -derivedDataPath build -disableAutomaticPackageResolution \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             > build-foss.log 2>&1 || { grep -E "error:|^e: " build-foss.log | sort -u; tail -n 40 build-foss.log; exit 1; }
