@@ -3,18 +3,17 @@ import { useAccount } from '../account/account';
 import { chordChoice } from '../model/chordInstruments';
 import { MAX_OTHER_TABS } from '../model/offline';
 import { savedTabInfo } from '../store/offline';
-import { loadPreferences, updatePreferences, type Preferences } from '../store/settings';
+import { usePreferences } from '../store/settings';
 import { ChordInstrumentPicker } from './components/ChordInstrumentPicker';
+import { exportLibrary } from './components/exportLibrary';
 import { ProBadge } from './components/ProBadge';
-import { exportLibrary } from './PlaylistsPage';
+import { useTitle } from './components/useTitle';
+import { PLAY_STORE_URL, SOURCE_CODE_URL, SUPPORT_EMAIL } from './links';
 
 export function SettingsPage() {
-  const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
+  const [prefs, set] = usePreferences();
   const { isPlus } = useAccount();
-  useEffect(() => {
-    document.title = 'Settings · Tabs Lite';
-  }, []);
-  const set = (change: Partial<Preferences>) => setPrefs(updatePreferences(change));
+  useTitle('Settings');
 
   return (
     <section class="settings">
@@ -108,16 +107,16 @@ export function SettingsPage() {
           run by More Than Solitaire, Inc, a 501(c)(3) nonprofit dedicated to software learning.
         </p>
         <p>
-          Questions or problems? Email <a href="mailto:support@tabslite.com">support@tabslite.com</a>.
+          Questions or problems? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
         </p>
         <p>
-          <a href="https://github.com/More-Than-Solitaire/Tabs-Lite" target="_blank" rel="noopener noreferrer">
+          <a href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer">
             Source code
           </a>{' '}
           ·{' '}
           <a href="/Privacy">Privacy policy</a>{' '}
           ·{' '}
-          <a href="https://play.google.com/store/apps/details?id=com.gbros.tabslite" target="_blank" rel="noopener noreferrer">
+          <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">
             Android app
           </a>{' '}
           ·{' '}

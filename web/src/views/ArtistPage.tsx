@@ -3,6 +3,7 @@ import { reportError } from '../sentry';
 import { fetchArtistSongs, type Song } from '../data/songs';
 import { SearchBox } from './components/SearchBox';
 import { SongList } from './components/SongList';
+import { useTitle } from './components/useTitle';
 
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'loaded'; artistName: string; songs: Song[] };
 
@@ -17,7 +18,6 @@ export function ArtistPage({ artistId }: { artistId: string }) {
       ({ artistName, songs }) => {
         if (cancelled) return;
         setState({ kind: 'loaded', artistName, songs });
-        if (artistName) document.title = `${artistName} · Tabs Lite`;
       },
       (e) => {
         reportError(e, 'artist.load', { artist_id: artistId });
@@ -28,6 +28,7 @@ export function ArtistPage({ artistId }: { artistId: string }) {
       cancelled = true;
     };
   }, [artistId]);
+  useTitle((state.kind === 'loaded' && state.artistName) || null);
 
   if (state.kind === 'loading') return <p class="status">Loading…</p>;
   if (state.kind === 'error') return <p class="status error">Couldn't load this artist. Check your connection and try again.</p>;

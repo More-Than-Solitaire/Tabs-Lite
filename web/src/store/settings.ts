@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'preact/hooks';
 import { CHORD_NOTATIONS, type ChordNotation } from '../model/chord';
 import { INSTRUMENTS, type ChordInstrument, type StringInstrument } from '../model/chordInstruments';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, QUALITIES, type ChordCustomization, type ChordQuality } from '../model/chordSimplify';
@@ -148,6 +149,13 @@ export function updatePreferences(change: Partial<Preferences>): Preferences {
   const next = { ...loadPreferences(), ...change };
   savePreferences(next);
   return next;
+}
+
+/** The preferences, kept up to date, and `updatePreferences` to change them. */
+export function usePreferences(): [Preferences, (change: Partial<Preferences>) => void] {
+  const [preferences, setPreferences] = useState(loadPreferences);
+  useEffect(() => subscribePreferences(setPreferences), []);
+  return [preferences, updatePreferences];
 }
 
 /** Applies the theme and font style to the page (`data-theme` / `data-font` on <html>). */

@@ -12,7 +12,7 @@ import {
 import { shareLink } from '../../model/sharedPlaylist';
 import { navigate } from '../../router';
 import { Modal } from './Modal';
-import { InviteLink, MembersIcon, peopleCount, PeopleWithAccess } from './Sharing';
+import { CopyableLink, InviteLink, MembersIcon, peopleCount, PeopleWithAccess } from './Sharing';
 
 /**
  * Shares a playlist, like the app (Pro only): with a link anyone can open, which follows later
@@ -35,7 +35,6 @@ export function ShareButton({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const run = async (action: () => Promise<unknown>): Promise<boolean> => {
     setBusy(true);
@@ -52,20 +51,9 @@ export function ShareButton({
   };
 
   const onClick = () => {
-    setCopied(false);
     setError(null);
     if (!account.user || !account.isPlus) return navigate('/account');
     setOpen(true);
-  };
-
-  const copy = async () => {
-    if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    } catch {
-      setError("Couldn't copy the link. Select it and copy it instead.");
-    }
   };
 
   const label = link ? '🔗 Shared' : members ? <MembersIcon count={members} /> : 'Share';
@@ -88,19 +76,7 @@ export function ShareButton({
           {link ? (
             <>
               <p>Anyone with this link can view this playlist and save a copy. The link shows your latest changes.</p>
-              <p>
-                <input class="share-link" type="text" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Link" />
-              </p>
-              {error && <p class="status error">{error}</p>}
-              <div class="actions">
-                <button type="button" class="primary" onClick={copy} disabled={busy}>
-                  {copied ? 'Copied' : 'Copy link'}
-                </button>
-                {typeof navigator.share === 'function' && (
-                  <button type="button" disabled={busy} onClick={() => navigator.share({ title, url: link }).catch(() => undefined)}>
-                    Send link
-                  </button>
-                )}
+              <CopyableLink link={link} title={title} label="Link" error={error} onError={setError} disabled={busy}>
                 <button
                   type="button"
                   class="danger"
@@ -109,7 +85,7 @@ export function ShareButton({
                 >
                   Stop sharing
                 </button>
-              </div>
+              </CopyableLink>
             </>
           ) : (
             <div class="stack">

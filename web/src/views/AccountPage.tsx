@@ -14,15 +14,14 @@ import { getSyncStatus, requestSync, subscribeSyncStatus, type SyncStatus } from
 import { navigate } from '../router';
 import { Modal } from './components/Modal';
 import { ManageWebSubscription, PlusPurchase } from './components/PlusPurchase';
-
-const SUPPORT_EMAIL = 'support@tabslite.com';
-const PLAY_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions?package=com.gbros.tabslite';
+import { useTitle } from './components/useTitle';
+import { PLAY_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
 
 /** Tabs Lite Pro: signing in, the subscription, and managing the account (the app's Account screen). */
 export function AccountPage() {
   const account = useAccount(true);
+  useTitle('Account');
   useEffect(() => {
-    document.title = 'Account · Tabs Lite';
     refreshEntitlement();
   }, []);
 
@@ -35,10 +34,10 @@ export function AccountPage() {
   }, [signedIn]);
 
   if (!account.ready) return <p class="status">Loading…</p>;
-  return <section class="account">{account.user ? <SignedIn account={account} /> : <SignedOut />}</section>;
+  return <section>{account.user ? <SignedIn account={account} /> : <SignedOut />}</section>;
 }
 
-export function PlusBenefits() {
+function PlusBenefits() {
   return (
     <div class="card">
       <h2>Tabs Lite Pro</h2>
@@ -166,17 +165,9 @@ function SignedIn({ account }: { account: AccountState }) {
 function SyncStatusLine() {
   const [status, setStatus] = useState<SyncStatus>(getSyncStatus);
   useEffect(() => subscribeSyncStatus(setStatus), []);
-  const text =
-    status.kind === 'syncing'
-      ? 'Syncing playlists…'
-      : status.kind === 'synced'
-        ? `Playlists synced at ${new Date(status.at).toLocaleTimeString()}.`
-        : status.kind === 'error'
-          ? status.message
-          : 'Playlist sync starts in a moment.';
   return (
     <p class={status.kind === 'error' ? 'status error' : 'status'}>
-      {text}{' '}
+      {syncStatusText(status)}{' '}
       {status.kind !== 'syncing' && (
         <button type="button" class="link-button" onClick={() => requestSync()}>
           Sync now
@@ -184,6 +175,19 @@ function SyncStatusLine() {
       )}
     </p>
   );
+}
+
+function syncStatusText(status: SyncStatus): string {
+  switch (status.kind) {
+    case 'off':
+      return 'Playlist sync starts in a moment.';
+    case 'syncing':
+      return 'Syncing playlists…';
+    case 'synced':
+      return `Playlists synced at ${new Date(status.at).toLocaleTimeString()}.`;
+    case 'error':
+      return status.message;
+  }
 }
 
 function DeleteAccountDialog({ onClose }: { onClose: () => void }) {

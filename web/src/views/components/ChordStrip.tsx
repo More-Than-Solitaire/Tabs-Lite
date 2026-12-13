@@ -1,12 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { fetchChordShapes } from '../../data/chords';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { displayChord, type ChordNotation } from '../../model/chord';
-import { toDiagram, type Diagram } from '../../model/chordDiagram';
+import { toDiagram } from '../../model/chordDiagram';
 import { pianoVoicings } from '../../model/pianoChord';
 import { chordRailColumns } from '../../model/tabLayout';
 import type { ChordChoice } from '../../model/chordInstruments';
 import { ChordDiagram } from './ChordDiagram';
 import { PianoKeyboard } from './PianoKeyboard';
+import { useChordShapes } from './useChordShapes';
 
 interface Props {
   chords: string[];
@@ -102,20 +102,10 @@ function ChordPreview({
   notation: ChordNotation;
 }) {
   const shown = displayChord(chord, notation);
-  const { instrument, tuning } = choice;
-  const [diagram, setDiagram] = useState<Diagram | null | undefined>(undefined);
-
-  useEffect(() => {
-    if (instrument === 'piano' || !tuning) return;
-    let cancelled = false;
-    setDiagram(undefined);
-    fetchChordShapes(chord, instrument, tuning.notes)
-      .then((shapes) => !cancelled && setDiagram(shapes[0] ? toDiagram(shapes[0]) : null))
-      .catch(() => !cancelled && setDiagram(null));
-    return () => {
-      cancelled = true;
-    };
-  }, [chord, instrument, tuning]);
+  const { instrument } = choice;
+  const shapes = useChordShapes(chord, choice);
+  const first = shapes.kind === 'loaded' ? shapes.shapes[0] : undefined;
+  const diagram = useMemo(() => (first ? toDiagram(first) : null), [first]);
 
   const voicing = useMemo(() => (instrument === 'piano' ? pianoVoicings(chord)?.[0] : undefined), [chord, instrument]);
 
@@ -126,8 +116,8 @@ function ChordPreview({
       <span class="chord-strip-missing">?</span>
     );
   }
-  if (diagram === undefined) return <span class="chord-strip-missing" aria-label="Loading" />;
-  if (diagram === null) return <span class="chord-strip-missing">?</span>;
+  if (shapes.kind === 'loading') return <span class="chord-strip-missing" aria-label="Loading" />;
+  if (!diagram) return <span class="chord-strip-missing">?</span>;
   return <ChordDiagram diagram={diagram} label={`${shown} chord diagram`} />;
 }
 

@@ -1,14 +1,13 @@
 import type { Song } from '../../data/songs';
+import { songUrl } from '../routes';
 
-const songUrl = (song: Song) => `/song/${encodeURIComponent(song.id)}`;
-
-/** Songs linking to their version lists, or to `href` (e.g. when picking a song to write a tab for). */
-export function SongList({ songs, href = songUrl }: { songs: Song[]; href?: (song: Song) => string }) {
+/** Songs linking to their version lists. */
+export function SongList({ songs }: { songs: Song[] }) {
   return (
     <ul class="song-list">
       {songs.map((song) => (
         <li key={song.id}>
-          <a href={href(song)}>
+          <a href={songUrl(song.id)}>
             <span class="song-name">{song.songName}</span>
             <span class="song-artist">{song.artistName}</span>
           </a>

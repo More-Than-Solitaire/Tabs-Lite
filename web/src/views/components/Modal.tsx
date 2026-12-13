@@ -1,8 +1,18 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 
-/** A modal `<dialog>` that closes on Escape, the ✕ button or a backdrop click. */
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
+/** A modal `<dialog>` that closes on Escape, the ✕ button or a backdrop click. `class` is for a dialog styled differently. */
+export function Modal({
+  title,
+  onClose,
+  class: className,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  class?: string;
+  children: ComponentChildren;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
@@ -10,9 +20,10 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   return (
     <dialog
       ref={dialog}
-      class="modal"
+      class={className ? `modal ${className}` : 'modal'}
       aria-label={title}
       onClose={onClose}
+      // a click on the dialog element itself is on the backdrop, outside its content
       onClick={(e) => e.target === dialog.current && dialog.current?.close()}
     >
       <div class="modal-content">

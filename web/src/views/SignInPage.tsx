@@ -2,6 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { completeEmailSignIn, describeAuthError, isEmailSignInUrl, pendingEmail, useAccount } from '../account/account';
 import { navigate } from '../router';
 import type { QrCode as QrCodeComponent } from './components/QrCode';
+import { useTitle } from './components/useTitle';
+import { isAndroid, openInAppUrl } from './links';
 
 /** The QR library is only needed here, so it loads on demand. */
 function LazyQrCode(props: { text: string; label: string }) {
@@ -12,7 +14,6 @@ function LazyQrCode(props: { text: string; label: string }) {
   return Qr ? <Qr {...props} /> : null;
 }
 
-const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.gbros.tabslite';
 
 /**
  * `/sign-in/`: where emailed sign-in links land. Links asked for on this website finish signing in
@@ -26,9 +27,7 @@ export function SignInPage() {
   const [state, setState] = useState<{ kind: 'idle' | 'working' | 'done' } | { kind: 'error'; message: string }>({ kind: 'idle' });
   const autoEmail = pendingEmail();
 
-  useEffect(() => {
-    document.title = 'Sign in · Tabs Lite';
-  }, []);
+  useTitle('Sign in');
 
   const finish = async (address: string) => {
     setState({ kind: 'working' });
@@ -44,7 +43,6 @@ export function SignInPage() {
   // This browser asked for the link: finish right away.
   useEffect(() => {
     if (isLink && autoEmail && !account.user) finish(autoEmail);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!isLink) {
@@ -70,14 +68,12 @@ export function SignInPage() {
     );
   }
 
-  const android = /Android/i.test(navigator.userAgent);
   // The app handles tabslite.com links, whichever host served this page (a preview channel, the
   // firebaseapp.com domain), so the button and the QR code both hand it the link on tabslite.com.
-  const appLink = `https://tabslite.com/sign-in/${location.search}`;
-  const intentUrl = `intent://tabslite.com/sign-in/${location.search}#Intent;scheme=https;package=com.gbros.tabslite;S.browser_fallback_url=${encodeURIComponent(PLAY_URL)};end`;
+  const appPath = `/sign-in/${location.search}`;
 
   return (
-    <section class="sign-in">
+    <section>
       <h1>Finish signing in</h1>
       {state.kind === 'working' && <p class="status">Signing in…</p>}
       {state.kind === 'error' && <p class="status error">{state.message}</p>}
@@ -103,16 +99,16 @@ export function SignInPage() {
       )}
 
       <h2>Or sign in in the Android app</h2>
-      {android ? (
+      {isAndroid() ? (
         <p>
-          <a class="button" href={intentUrl}>
+          <a class="button" href={openInAppUrl(appPath)}>
             Open in Tabs Lite
           </a>
         </p>
       ) : (
         <>
           <p>Scan this code with your Android phone or tablet to finish signing in in the app:</p>
-          <LazyQrCode text={appLink}label="QR code of this sign-in link" />
+          <LazyQrCode text={`https://tabslite.com${appPath}`} label="QR code of this sign-in link" />
         </>
       )}
       <p class="hint">This link works once and expires after a few hours. If it doesn't work, ask for a new one.</p>

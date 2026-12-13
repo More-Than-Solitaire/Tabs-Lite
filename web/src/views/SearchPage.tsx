@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'preact/hooks';
 import { countMetric, reportError } from '../sentry';
 import { searchSongs, type Song } from '../data/songs';
-import { createUrl } from './CreateTabPage';
 import { SearchBox } from './components/SearchBox';
 import { SongList } from './components/SongList';
+import { useTitle } from './components/useTitle';
+import { createUrl } from './routes';
 
 type State = { kind: 'loading' } | { kind: 'loaded'; songs: Song[] } | { kind: 'error' };
 
 export function SearchPage({ query }: { query: string }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  useTitle(query || 'Search');
 
   useEffect(() => {
-    document.title = query ? `${query} · Tabs Lite` : 'Search · Tabs Lite';
     if (!query.trim()) {
       setState({ kind: 'loaded', songs: [] });
       return;
@@ -32,7 +33,7 @@ export function SearchPage({ query }: { query: string }) {
   }, [query]);
 
   return (
-    <section class="search">
+    <section>
       <SearchBox initial={query} />
       {state.kind === 'loading' && <p class="status">Searching…</p>}
       {state.kind === 'error' && <p class="status error">Search failed. Check your connection and try again.</p>}

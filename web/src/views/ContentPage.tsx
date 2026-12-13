@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { scrollToAnchor } from '../router';
+import { useTitle } from './components/useTitle';
 
 /** Static pages carried over from the old GitHub Pages site (`docs/`). */
 const PAGES = {
@@ -21,9 +22,9 @@ export function contentPageFor(path: string): ContentPageId | null {
 export function ContentPage({ page }: { page: ContentPageId }) {
   const { title, heading, load } = PAGES[page];
   const [html, setHtml] = useState<string | 'error' | null>(null);
+  useTitle(title);
 
   useEffect(() => {
-    document.title = `${title} · Tabs Lite`;
     // marked and the page text load only when a content page is opened
     Promise.all([load(), import('marked')]).then(
       ([content, { marked }]) => setHtml(marked.parse(content.default, { async: false })),

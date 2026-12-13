@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
-import { PLAY_STORE_URL } from './AppBanner';
+import { PLAY_STORE_URL } from '../links';
 import { Modal } from './Modal';
 
 /** Set once someone chooses Continue, so the warning shows once per visit (per browser tab). */
