@@ -104,10 +104,11 @@ extension SharedStubs.SongPickerState {
 extension SharedStubs.EditorContent {
     init(_ content: Shared.EditorContent) {
         self.init(lines: content.lines.map { docLine in
-            let line: SharedStubs.EditorLine = if let chords = docLine.line as? Shared.ChordLine {
+            let line: SharedStubs.EditorLine = switch onEnum(of: docLine.line) {
+            case .chordLine(let chords):
                 .chord(SharedStubs.ChordLine(chords.text, chords: chords.chords.map { SharedStubs.PlacedChord(offset: Int($0.offset), name: $0.name) }))
-            } else {
-                .raw(SharedStubs.RawLine((docLine.line as? Shared.RawLine)?.text ?? ""))
+            case .rawLine(let raw):
+                .raw(SharedStubs.RawLine(raw.text))
             }
             return SharedStubs.DocLine(line: line, origin: SharedStubs.LineOrigin(block: Int(docLine.origin.block), inTab: docLine.origin.inTab))
         })

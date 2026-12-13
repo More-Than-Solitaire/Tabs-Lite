@@ -119,7 +119,9 @@ final class Router {
     static func isTabRoute(_ route: Route) -> Bool {
         switch route {
         case .tab, .playlistEntry: return true
-        default: return false
+        case .playlist, .sharedPlaylist, .search, .artistSongs, .songVersion, .createTab, .createTabContent, .account,
+             .advancedSettings, .tuningPicker:
+            return false
         }
     }
 
@@ -174,7 +176,10 @@ final class Router {
         #if FOSS
         switch route {
         case .account, .createTab, .createTabContent: return false
-        default: return true
+        // listed, so a new route has to be put on one side or the other
+        case .tab, .playlistEntry, .playlist, .sharedPlaylist, .search, .artistSongs, .songVersion, .advancedSettings,
+             .tuningPicker:
+            return true
         }
         #else
         return true
@@ -217,7 +222,9 @@ final class Router {
         if ![.favorites, .popular, .playlists].contains(selectedTab) { selectedTab = .favorites }
         switch current.last {
         case nil, .search, .artistSongs, .songVersion: break
-        default: popToRoot()
+        case .tab, .playlistEntry, .playlist, .sharedPlaylist, .createTab, .createTabContent, .account, .advancedSettings,
+             .tuningPicker:
+            popToRoot()
         }
         searchRequested = true
     }

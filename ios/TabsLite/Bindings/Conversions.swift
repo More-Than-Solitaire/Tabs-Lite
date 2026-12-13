@@ -18,6 +18,7 @@ extension CaseIterable where Self: Equatable, AllCases == [Self] {
 }
 
 extension SharedStubs.MessageKey {
+    /// A message missing from `MessageKey` falls back to a general one; `KotlinMirrorAgreementTests` fails first
     init(_ message: Shared.Message) {
         self = SharedStubs.MessageKey(rawValue: message.key) ?? .messageTabLoadUnexpectedError
     }

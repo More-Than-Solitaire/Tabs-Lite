@@ -531,7 +531,7 @@ struct SongPickerSheet: View {
                     case .loading: ProgressView().frame(maxWidth: .infinity)
                     case .error: if let error = L.error(picker.searchState) { Text(error) }
                     case .success: if picker.results.isEmpty { Text(L.s("message_song_picker_no_results")) }
-                    default: EmptyView()
+                    case .notStarted: EmptyView()
                     }
                 }
 
