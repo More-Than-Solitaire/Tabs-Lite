@@ -312,13 +312,13 @@ the app's associated domains.
 
 The Windows machine can't run Xcode or build Kotlin/Native iOS targets. `.github/workflows/ios.yml` does both on a
 `macos-15` runner: it runs `:shared:iosSimulatorArm64Test` and compiles `:shared` for devices, then checks
-the string catalog is up to date, runs `xcodegen generate`, `xcodebuild build-for-testing`,
-`xcodebuild test-without-building` on an iPhone simulator, and then `ios/scripts/screenshots.sh`, which opens
-each main screen with `-tab`/`-route tabslite://...` launch arguments and saves light and dark screenshots as the
-`ios-screenshots` artifact (first the bound screens on the real backends, then every screen on the fakes), and runs the UI tests
-(`TabsLiteUITests`, on the fakes). It then builds the `TabsLite FOSS` scheme for the simulator, checks the app
-has no Firebase, Google sign-in, Sentry or StoreKit in it, and adds its screenshots (`screenshots.sh ... foss`)
-in `foss/`. Both app targets build the `Shared` framework themselves in a pre-build script
+the string catalog is up to date, runs `xcodegen generate`, `xcodebuild build-for-testing`, builds the
+`TabsLite FOSS` scheme and checks that app has no Firebase, Google sign-in, Sentry or StoreKit in it. Only then
+does it boot the simulators (xcodebuild stalls for minutes while one boots): `xcodebuild test-without-building`
+runs the unit and UI tests (`TabsLiteUITests`, on the fakes) on an iPhone simulator and the UI tests on an iPad,
+and `ios/scripts/screenshots.sh` opens each main screen with `-tab`/`-route tabslite://...` launch arguments and
+saves light and dark screenshots as the `ios-screenshots` artifact (first the bound screens on the real backends,
+then every screen on the fakes), then the FOSS app's (`screenshots.sh ... foss`) in `foss/`. Both app targets build the `Shared` framework themselves in a pre-build script
 (`./gradlew :shared:embedAndSignAppleFrameworkForXcode`), so a Mac needs JDK 21 and the job sets one up. The
 screenshots are only taken when `ios/` or `shared/` changed, or when the workflow is run by hand.
 

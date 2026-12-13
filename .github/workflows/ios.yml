@@ -99,10 +99,7 @@ jobs:
           restore-keys: spm-${{ runner.os }}-
 
       - name: Show Xcode
-        id: xcode
-        run: |
-          xcodebuild -version
-          echo "version=$(xcodebuild -version | tr -d '\n' | tr -c 'A-Za-z0-9.' '-')" >> "$GITHUB_OUTPUT"
+        run: xcodebuild -version
 
       # The shared Kotlin code's common tests on the iOS simulator, its device target compiled, and the simulator
       # framework the app links. Linking it here, alongside the tests' own link, leaves the app's Gradle build
@@ -156,21 +153,6 @@ jobs:
           path: ios/build/SourcePackages
           key: ${{ steps.spm.outputs.cache-primary-key }}
 
-      # What master's last build compiled, so the Swift packages (Firebase, Google Sign-In, Sentry and their
-      # dependencies) aren't compiled from source on every run: most of the build's 20 minutes. The packages'
-      # sources come from the cache above with the same timestamps, so Xcode's incremental build finds their
-      # products up to date, while the app's sources, checked out fresh, are always compiled again. Keyed on
-      # the Xcode version and the packages' resolved versions; another version starts from the closest entry.
-      - name: Restore the build products
-        id: products
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ios/build/Build
-            ios/build/ModuleCache.noindex
-          key: xcode-build-arm64-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('ios/TabsLite.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-          restore-keys: xcode-build-arm64-${{ runner.os }}-${{ steps.xcode.outputs.version }}-
-
       # The iPhone, and an iPad for the tablet layouts. They're only booted after the build, each right before its
       # tests: while a simulator boots, xcodebuild and actool stall (one build waited 9 minutes before xcodebuild
       # printed anything, and another 5 in it), which cost far more than the boot.
@@ -191,9 +173,8 @@ jobs:
           # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
           # reads it in CI. The timing summary (printed even when it fails) shows where the build's time goes,
           # and each line of the log gets the time, so the pauses longer than 20 s are printed too.
-          # Built for any simulator (arm64 only, like the Kotlin framework) rather than the one picked above: with a
-          # particular simulator, xcodebuild spent 8.5 minutes finding it before building anything, while the
-          # simulators boot. The tests below run this build on the iPhone and the iPad.
+          # Built for any simulator (arm64 only, like the Kotlin framework) rather than the one picked above, which
+          # it doesn't need; the tests below run this build on the iPhone and the iPad.
           set -o pipefail
           xcodebuild build-for-testing \
             -project TabsLite.xcodeproj -scheme TabsLite \
@@ -218,14 +199,47 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      - name: Save the build products
-        if: (github.ref == 'refs/heads/master' || github.head_ref == 'task/ios-ci-cache-packages') && steps.products.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ios/build/Build
-            ios/build/ModuleCache.noindex
-          key: ${{ steps.products.outputs.cache-primary-key }}
+      # The free software edition (the TabsLiteFoss target): the same sources without Firebase, Google
+      # sign-in, Sentry or StoreKit. Built before any simulator boots, like the full edition: with one running it
+      # took 4 to 8 minutes.
+      - name: Build the FOSS edition
+        run: |
+          xcodebuild build \
+            -project TabsLite.xcodeproj -scheme "TabsLite FOSS" \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
+            -derivedDataPath build -disableAutomaticPackageResolution \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            > build-foss.log 2>&1 || { grep -E "error:|^e: " build-foss.log | sort -u; tail -n 40 build-foss.log; exit 1; }
+          grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build-foss.log | sort -u || true
+
+      - name: Check the FOSS edition has no Firebase, Google sign-in, Sentry or StoreKit
+        run: |
+          PRODUCTS=build/Build/Products/Debug-iphonesimulator
+          APP=$PRODUCTS/TabsLiteFoss.app
+          FULL=$PRODUCTS/TabsLite.app
+          test -d "$APP" || { echo "::error::$APP wasn't built"; exit 1; }
+          test -d "$FULL" || { echo "::error::$FULL wasn't built"; exit 1; }
+          # the SDKs' classes, linked in statically, and the StoreKit framework, linked dynamically. The full
+          # app must match both checks, which shows they find what they look for.
+          SDKS="FIRFirestore|FIRAuth|GIDSignIn|SentrySDK"
+          links_storekit() {
+            # grep reads all of otool's output (no -q), so pipefail doesn't see otool cut off
+            find "$1" -type f \( -name "$2" -o -name '*.dylib' \) -exec otool -L {} \; | grep StoreKit > /dev/null
+          }
+          grep -rlaqE "$SDKS" "$FULL" || { echo "::error::The check found no SDK classes in the full app"; exit 1; }
+          links_storekit "$FULL" TabsLite || { echo "::error::The check found no StoreKit in the full app"; exit 1; }
+          # each edition's own privacy manifest (ios/PrivacyManifests): the full one declares data, FOSS none
+          plutil -lint "$FULL/PrivacyInfo.xcprivacy" "$APP/PrivacyInfo.xcprivacy"
+          grep -q NSPrivacyCollectedDataTypeCrashData "$FULL/PrivacyInfo.xcprivacy" || { echo "::error::The full app has the wrong privacy manifest"; exit 1; }
+          if grep -q NSPrivacyCollectedDataTypeCrashData "$APP/PrivacyInfo.xcprivacy"; then
+            echo "::error::The FOSS app has the full edition's privacy manifest"; exit 1
+          fi
+          if grep -rlaE "$SDKS" "$APP"; then
+            echo "::error::The FOSS app contains Firebase, Google sign-in or Sentry code"; exit 1
+          fi
+          if links_storekit "$APP" TabsLiteFoss; then
+            echo "::error::The FOSS app links StoreKit"; exit 1
+          fi
 
       # The app built above uses the demo-tabslite project on the local emulators, never production. They start
       # in the background while the tests run (which use the fakes), and the screenshots wait for them below.
@@ -282,47 +296,6 @@ jobs:
       - name: iPad screenshots
         if: steps.shots.outputs.take == 'true'
         run: bash scripts/screenshots.sh "${{ steps.ipad.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots/ipad tablet
-
-      # The free software edition (the TabsLiteFoss target): the same sources without Firebase, Google
-      # sign-in, Sentry or StoreKit
-      - name: Build the FOSS edition
-        run: |
-          xcodebuild build \
-            -project TabsLite.xcodeproj -scheme "TabsLite FOSS" \
-            -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
-            -derivedDataPath build -disableAutomaticPackageResolution \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
-            > build-foss.log 2>&1 || { grep -E "error:|^e: " build-foss.log | sort -u; tail -n 40 build-foss.log; exit 1; }
-          grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build-foss.log | sort -u || true
-
-      - name: Check the FOSS edition has no Firebase, Google sign-in, Sentry or StoreKit
-        run: |
-          PRODUCTS=build/Build/Products/Debug-iphonesimulator
-          APP=$PRODUCTS/TabsLiteFoss.app
-          FULL=$PRODUCTS/TabsLite.app
-          test -d "$APP" || { echo "::error::$APP wasn't built"; exit 1; }
-          test -d "$FULL" || { echo "::error::$FULL wasn't built"; exit 1; }
-          # the SDKs' classes, linked in statically, and the StoreKit framework, linked dynamically. The full
-          # app must match both checks, which shows they find what they look for.
-          SDKS="FIRFirestore|FIRAuth|GIDSignIn|SentrySDK"
-          links_storekit() {
-            # grep reads all of otool's output (no -q), so pipefail doesn't see otool cut off
-            find "$1" -type f \( -name "$2" -o -name '*.dylib' \) -exec otool -L {} \; | grep StoreKit > /dev/null
-          }
-          grep -rlaqE "$SDKS" "$FULL" || { echo "::error::The check found no SDK classes in the full app"; exit 1; }
-          links_storekit "$FULL" TabsLite || { echo "::error::The check found no StoreKit in the full app"; exit 1; }
-          # each edition's own privacy manifest (ios/PrivacyManifests): the full one declares data, FOSS none
-          plutil -lint "$FULL/PrivacyInfo.xcprivacy" "$APP/PrivacyInfo.xcprivacy"
-          grep -q NSPrivacyCollectedDataTypeCrashData "$FULL/PrivacyInfo.xcprivacy" || { echo "::error::The full app has the wrong privacy manifest"; exit 1; }
-          if grep -q NSPrivacyCollectedDataTypeCrashData "$APP/PrivacyInfo.xcprivacy"; then
-            echo "::error::The FOSS app has the full edition's privacy manifest"; exit 1
-          fi
-          if grep -rlaE "$SDKS" "$APP"; then
-            echo "::error::The FOSS app contains Firebase, Google sign-in or Sentry code"; exit 1
-          fi
-          if links_storekit "$APP" TabsLiteFoss; then
-            echo "::error::The FOSS app links StoreKit"; exit 1
-          fi
 
       - name: FOSS edition screenshots
         if: steps.shots.outputs.take == 'true'
