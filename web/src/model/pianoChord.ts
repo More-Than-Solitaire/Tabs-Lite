@@ -2,6 +2,7 @@
  * Piano voicings worked out from chord names, ported from the app's `PianoChord.kt` so piano
  * chords need no backend data.
  */
+import { NATURALS, noteNames } from './noteNames';
 
 export interface PianoVoicing {
   chord: string;
@@ -13,9 +14,8 @@ export interface PianoVoicing {
   inversion: number;
 }
 
-const NOTE_PITCH_CLASSES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+/** How a chord says "major", as in the app's `PianoChord` (which has no `Ma`, unlike chord simplifying) */
+const MAJOR_MARKS = ['maj', 'Maj', 'MAJ', 'M', 'Δ', '^'];
 const MAX_NOTES_FOR_INVERSIONS = 4;
 
 export function allKeys(v: PianoVoicing): number[] {
@@ -62,12 +62,11 @@ export function pianoVoicings(chordName: string): PianoVoicing[] | null {
 }
 
 export function noteName(key: number, useFlats: boolean): string {
-  const pc = ((key % 12) + 12) % 12;
-  return useFlats ? FLAT_NAMES[pc] : SHARP_NAMES[pc];
+  return noteNames(useFlats)[((key % 12) + 12) % 12];
 }
 
 function parseNote(text: string, start: number): [number, number] | null {
-  const natural = NOTE_PITCH_CLASSES[text.charAt(start)];
+  const natural = NATURALS[text.charAt(start)];
   if (natural === undefined) return null;
   const accidental = text.charAt(start + 1);
   if (accidental === '#' || accidental === '♯') return [(natural + 1) % 12, 2];
@@ -133,8 +132,7 @@ function parseIntervals(rawSuffix: string): number[] | null {
     return Number(digits);
   };
 
-  const majorPrefixes = ['maj', 'Maj', 'MAJ', 'M', 'Δ', '^'];
-  if (majorPrefixes.some(at)) {
+  if (MAJOR_MARKS.some(at)) {
     // major extension, handled in the loop
   } else if (at('min')) {
     third = 3;
@@ -191,9 +189,9 @@ function parseIntervals(rawSuffix: string): number[] | null {
     } else if (at('no5')) {
       fifth = null;
       i += 3;
-    } else if (!hasExtension && majorPrefixes.some(at)) {
+    } else if (!hasExtension && MAJOR_MARKS.some(at)) {
       const isDelta = at('Δ') || at('^');
-      i += majorPrefixes.find(at)!.length;
+      i += MAJOR_MARKS.find(at)!.length;
       const n = readNumber();
       if (n !== null) {
         if (!applyExtension(n, true)) return null;

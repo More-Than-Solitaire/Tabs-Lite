@@ -10,16 +10,18 @@
  * - Columns stay lined up across a stave: when a fret gets wider (9 to 11), the same column gets wider on
  *   every string, and frets that get narrower (10 to 8) are padded so the column keeps its width.
  */
+import { TAB_END, TAB_START } from './markup';
 
-const TAB_OPEN = '[tab]';
-const TAB_CLOSE = '[/tab]';
 /** A string name at the start of a line, followed by a space, bar or colon */
 const STRING_NAME = /^\s*[A-Ga-g][#b]?(?=[\s|:])/;
 /** The characters a line of tablature is made of, after its string name */
 const TAB_BODY = /^[-0-9|:hpbrstvxX/\\~()<>[\].*=^PHBRST ]*$/;
 /** A repeat count after the last bar, e.g. `| x4`, `|(4x)` */
 const REPEAT = /\|\s*\(?\s*(?:[xX]\s*\d+|\d+\s*[xX])\s*\)?\s*$/;
-/** A chord tag, which can sit inside a line of tablature to put the chord above a note */
+/**
+ * A chord tag, which can sit inside a line of tablature to put the chord above a note. Unlike
+ * markup.ts's, it may have no name: either way it takes no room in the line as it's drawn.
+ */
 const CHORD_TAG = /\{ch:[^}]*\}/g;
 const FILLERS = '- ';
 
@@ -49,13 +51,13 @@ function parseLine(line: string): TabLine | null {
     text = text.slice(0, -1);
     trail = '\r';
   }
-  if (text.endsWith(TAB_CLOSE)) {
-    text = text.slice(0, -TAB_CLOSE.length);
-    trail = TAB_CLOSE + trail;
+  if (text.endsWith(TAB_END)) {
+    text = text.slice(0, -TAB_END.length);
+    trail = TAB_END + trail;
   }
-  if (text.startsWith(TAB_OPEN)) {
-    text = text.slice(TAB_OPEN.length);
-    lead = TAB_OPEN;
+  if (text.startsWith(TAB_START)) {
+    text = text.slice(TAB_START.length);
+    lead = TAB_START;
   }
 
   // take out chord tags so they don't count as columns; they're put back where they were afterwards
