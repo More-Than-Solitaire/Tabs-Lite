@@ -76,7 +76,6 @@ export function usedChords(document: TabDocument): string[] {
 
 const SECTION_HEADER = /^\[[^[\]]+\]$/;
 
-/** Whether a line looks like a section header such as `[Chorus]`. */
 /**
  * The column each chord is drawn at in the editor, by index into `chords`. A chord sits above
  * its offset unless the chord before it would overlap, in which case it moves right to leave one
@@ -94,6 +93,7 @@ export function chordColumns(chords: PlacedChord[]): number[] {
   return columns;
 }
 
+/** Whether a line looks like a section header such as `[Chorus]`. */
 export function isSectionHeader(line: EditorLine): boolean {
   return line.kind === 'chord' && line.chords.length === 0 && SECTION_HEADER.test(line.text.trim());
 }

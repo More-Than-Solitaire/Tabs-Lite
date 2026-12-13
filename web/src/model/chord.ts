@@ -1,3 +1,5 @@
+import { CHORD_TAG, chordTag } from './markup';
+import { NATURALS, noteNames } from './noteNames';
 import { transposeTablature } from './tablature';
 
 /**
@@ -5,10 +7,6 @@ import { transposeTablature } from './tablature';
  * slash chord (e.g. G/B) is moved by the given number of half steps, then written with sharps or
  * flats as the user prefers.
  */
-
-const SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-const NATURALS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 /**
  * Splits a chord part into its root semitone and the rest (e.g. "F#m7" → 6, "m7"). A German H is
@@ -25,7 +23,7 @@ function splitRoot(part: string): { semitone: number; rest: string } | null {
 }
 
 export function transposeChord(chord: string, halfSteps: number, useFlats: boolean): string {
-  const names = useFlats ? FLATS : SHARPS;
+  const names = noteNames(useFlats);
   return chord
     .split('/')
     .map((part) => {
@@ -45,14 +43,12 @@ export function enharmonic(chord: string): string | null {
   return chord === sharp ? flat : sharp;
 }
 
-const CHORD_TAG = /\{ch:([^}]+?)\}/g;
-
 /**
  * Transposes the tablature fret numbers and every `{ch:X}` tag in tab content, like
  * `TabViewModel.transposedContentString`.
  */
 export function transposeContent(content: string, halfSteps: number, useFlats: boolean): string {
-  return transposeTablature(content, halfSteps).replace(CHORD_TAG,(_, chord: string) => `{ch:${transposeChord(chord, halfSteps, useFlats)}}`);
+  return transposeTablature(content, halfSteps).replace(CHORD_TAG, (_, chord: string) => chordTag(transposeChord(chord, halfSteps, useFlats)));
 }
 
 /**
@@ -62,7 +58,8 @@ export function transposeContent(content: string, halfSteps: number, useFlats: b
  * - `german`: B is written H, and the note between A and H (Bb or A#) is written B
  * - `solfege`: Do Re Mi Fa Sol La Si, keeping the accidental and the rest (Fa#m7, Sib/Re)
  */
-export type ChordNotation = 'english' | 'german' | 'solfege';
+export const CHORD_NOTATIONS = ['english', 'german', 'solfege'] as const;
+export type ChordNotation = (typeof CHORD_NOTATIONS)[number];
 
 const SOLFEGE: Record<string, string> = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
 

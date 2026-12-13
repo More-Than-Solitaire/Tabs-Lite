@@ -6,7 +6,7 @@
 import { getAccount, whenAccountReady } from './account/account';
 import { routeName } from './model/errors';
 import { FAVORITES_ID, isFavorite } from './model/playlists';
-import { duePeriods, libraryStats, settingsAttributes, tabSource, utcDay } from './model/usage';
+import { duePeriods, libraryStats, settingsAttributes, tabSource, utcDay, type UsagePeriod } from './model/usage';
 import { countMetric, recordMetric } from './sentry';
 import { getLibrary } from './store/library';
 import { getSavedTabs } from './store/offline';
@@ -43,16 +43,15 @@ export function startUsageMetrics(): void {
 /** Send `app.active` for the day (and the month), unless it was already sent today */
 function reportUsage(): void {
   const today = utcDay(new Date());
-  let lastDay: string | null;
+  let periods: UsagePeriod[];
   try {
-    lastDay = localStorage.getItem(LAST_REPORTED_KEY);
-    if (duePeriods(lastDay, today).length) localStorage.setItem(LAST_REPORTED_KEY, today);
+    periods = duePeriods(localStorage.getItem(LAST_REPORTED_KEY), today);
+    if (!periods.length) return;
+    localStorage.setItem(LAST_REPORTED_KEY, today);
   } catch {
     // without storage every page load would count as a new day
     return;
   }
-  const periods = duePeriods(lastDay, today);
-  if (!periods.length) return;
 
   const account = getAccount();
   const attributes = {
