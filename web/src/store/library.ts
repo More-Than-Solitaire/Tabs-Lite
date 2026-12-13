@@ -34,11 +34,6 @@ export function updateLibrary(change: (library: PlaylistLibrary) => PlaylistLibr
   return next;
 }
 
-/** Replaces the whole library without treating it as a local edit (used by account sync). */
-export function replaceLibrary(library: PlaylistLibrary) {
-  updateLibrary(() => library);
-}
-
 export function subscribeLibrary(listener: (library: PlaylistLibrary) => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

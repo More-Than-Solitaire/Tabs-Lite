@@ -297,7 +297,7 @@ public struct PlaylistUiState: Hashable, Sendable {
     public var isPlus = false
     public var shareLink: String? = nil
     public var isUpdatingShare = false
-    public var shareError: String? = nil
+    public var shareError: MessageKey? = nil
     /// How many people the playlist is shared with
     public var memberCount = 0
     /// The invite link made on this screen, once it's made

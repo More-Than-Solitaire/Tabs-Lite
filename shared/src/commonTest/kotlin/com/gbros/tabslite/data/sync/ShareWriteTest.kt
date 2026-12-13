@@ -19,15 +19,15 @@ class ShareWriteTest {
     @Test
     fun aWriteThatTimesOutIsAShareFailure() = runTest {
         val ex = assertFailsWith<ShareException> {
-            shareWrite(TIMEOUT_MS, "log", "Couldn't share") { awaitCancellation() }
+            shareWrite(TIMEOUT_MS, "log", ShareProblem.ShareFailed) { awaitCancellation() }
         }
-        assertEquals("Couldn't share", ex.message)
+        assertEquals(ShareProblem.ShareFailed, ex.problem)
     }
 
     @Test
     fun aWriteThatFailsIsAShareFailure() = runTest {
         assertFailsWith<ShareException> {
-            shareWrite(TIMEOUT_MS, "log", "Couldn't share") { throw IllegalStateException("offline") }
+            shareWrite(TIMEOUT_MS, "log", ShareProblem.ShareFailed) { throw IllegalStateException("offline") }
         }
     }
 
@@ -37,7 +37,7 @@ class ShareWriteTest {
         var thrown: Throwable? = null
         val job = launch {
             try {
-                shareWrite(TIMEOUT_MS, "log", "Couldn't share") {
+                shareWrite(TIMEOUT_MS, "log", ShareProblem.ShareFailed) {
                     started.complete(Unit)
                     awaitCancellation()
                 }
@@ -57,7 +57,7 @@ class ShareWriteTest {
 
     @Test
     fun aWriteThatSucceedsReturnsItsResult() = runTest {
-        assertEquals("done", shareWrite(TIMEOUT_MS, "log", "Couldn't share") { "done" })
+        assertEquals("done", shareWrite(TIMEOUT_MS, "log", ShareProblem.ShareFailed) { "done" })
     }
 
     private companion object {

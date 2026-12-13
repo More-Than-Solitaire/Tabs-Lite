@@ -57,6 +57,11 @@ enum class Message(val key: String) {
     PeopleLoadFailed("message_people_load_failed"),
     PlaylistSharedWithLink("message_playlist_shared_with_link"),
     PlaylistSharedWithPeople("message_playlist_shared_with_people"),
+    PlaylistNotShareable("message_playlist_not_shareable"),
+    PlaylistShareFailed("message_playlist_share_failed"),
+    PlaylistShareProNeeded("message_playlist_share_pro_needed"),
+    PlaylistShareSignInNeeded("message_playlist_share_sign_in_needed"),
+    PlaylistUnshareFailed("message_playlist_unshare_failed"),
     SharingNoInternet("message_sharing_no_internet"),
     TabJoinToOpen("message_tab_join_to_open"),
 }

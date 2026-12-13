@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { contentHash, contentOf, decide, DELETION, FAVORITES_SYNC_ID, merge, plan, switchAccount, type Content, type SyncEntry, type SyncedState } from '../src/model/playlistSync';
+import { FAVORITES_ID } from '../src/model/playlists';
+import {
+  contentHash,
+  contentOf,
+  decide,
+  DELETION,
+  merge,
+  parseSyncState,
+  plan,
+  switchAccount,
+  type Content,
+  type SyncEntry,
+  type SyncedState,
+  type SyncState,
+} from '../src/model/playlistSync';
 import { sha256Hex } from '../src/model/sha256';
 
 // Ported from the app's PlaylistSyncTest.kt
@@ -47,7 +61,7 @@ describe('content hash', () => {
 
   it("doesn't sync Favorites' title and description", () => {
     const entries = [entry('a')];
-    expect(hash(contentOf(FAVORITES_SYNC_ID, 'Favorites', 'old', entries))).toBe(hash(contentOf(FAVORITES_SYNC_ID, 'Favorites', 'new', entries)));
+    expect(hash(contentOf(FAVORITES_ID, 'Favorites', 'old', entries))).toBe(hash(contentOf(FAVORITES_ID, 'Favorites', 'new', entries)));
     expect(contentOf('p1', 'My list', 'd', entries).title).toBe('My list');
   });
 });
@@ -79,10 +93,10 @@ describe('decide', () => {
   });
 
   it('never deletes Favorites', () => {
-    const fav = local(content(['a']), FAVORITES_SYNC_ID);
-    expect(decide(FAVORITES_SYNC_ID, fav, remote(empty, FAVORITES_SYNC_ID, true), hash(fav.content))).toEqual({
+    const fav = local(content(['a']), FAVORITES_ID);
+    expect(decide(FAVORITES_ID, fav, remote(empty, FAVORITES_ID, true), hash(fav.content))).toEqual({
       kind: 'upload',
-      syncId: FAVORITES_SYNC_ID,
+      syncId: FAVORITES_ID,
       playlist: fav,
     });
   });
@@ -217,7 +231,7 @@ describe('switching accounts', () => {
     const gig = content(['c'], 'Gig');
     const favorites = content(['f'], '');
 
-    const toB = switchAccount(['a1'], [state('a1', roadTrip), state(FAVORITES_SYNC_ID, favorites)], [], newIds('b1'));
+    const toB = switchAccount(['a1'], [state('a1', roadTrip), state(FAVORITES_ID, favorites)], [], newIds('b1'));
     expect(toB.renames).toEqual({ a1: 'b1' });
     expect(toB.syncStates).toEqual([]);
     expect(plan([local(roadTrip, 'b1')], [remote(gig, 'b2')], {}).map((a) => [a.syncId, a.kind])).toEqual([
@@ -227,11 +241,11 @@ describe('switching accounts', () => {
 
     const toA = switchAccount(['b1', 'b2'], [state('b1', roadTrip), state('b2', gig)], toB.saved, newIds('c2'));
     expect(toA.renames).toEqual({ b1: 'a1', b2: 'c2' });
-    expect(new Set(toA.syncStates)).toEqual(new Set([state('a1', roadTrip), state(FAVORITES_SYNC_ID, favorites)]));
+    expect(new Set(toA.syncStates)).toEqual(new Set([state('a1', roadTrip), state(FAVORITES_ID, favorites)]));
     const hashes = Object.fromEntries(toA.syncStates.map((s) => [s.syncId, s.hash]));
     const actions = plan(
-      [local(roadTrip, 'a1'), local(gig, 'c2'), local(favorites, FAVORITES_SYNC_ID)],
-      [remote(roadTrip, 'a1'), remote(favorites, FAVORITES_SYNC_ID)],
+      [local(roadTrip, 'a1'), local(gig, 'c2'), local(favorites, FAVORITES_ID)],
+      [remote(roadTrip, 'a1'), remote(favorites, FAVORITES_ID)],
       hashes,
     );
     expect(actions).toEqual([{ kind: 'upload', syncId: 'c2', playlist: local(gig, 'c2') }]);
@@ -258,5 +272,61 @@ describe('switching accounts', () => {
     const toA = switchAccount([], [], toB.saved, newIds());
     expect(toA.syncStates).toEqual([state('a1', roadTrip)]);
     expect(plan([], [remote(roadTrip, 'a1')], { a1: hash(roadTrip) })).toEqual([{ kind: 'uploadDeletion', syncId: 'a1' }]);
+  });
+});
+
+describe('contentHash across platforms', () => {
+  // Hashes are stored on each device and compared with the account's copy, so this must stay
+  // byte-identical to the app's `PlaylistSync.Content.hash` (shared Kotlin). The expected value is
+  // the SHA-256 of `title \0 description (\0 tabId|transpose)*`; a change here needs the same change there.
+  it('hashes a known playlist to a known value', () => {
+    const playlist: Content = {
+      title: 'Road trip',
+      description: 'For the drive',
+      entries: [
+        { tabId: '7567-1234', transpose: -2, dateAdded: 1 },
+        { tabId: 'abc', transpose: 0, dateAdded: 2 },
+      ],
+    };
+    expect(contentHash(playlist)).toBe('55177c1505e10ede6edd85bfc90697ec0e4ad621d1bfdb8537b7cf95d924a3e4');
+  });
+});
+
+describe('parseSyncState', () => {
+  const roadTrip: Content = { title: 'Road trip', description: '', entries: [{ tabId: 'a', transpose: 1, dateAdded: 5 }] };
+
+  it('reads back what was stored', () => {
+    const state: SyncState = {
+      uid: 'u1',
+      hashes: { p1: 'h1' },
+      contents: { p1: roadTrip },
+      lastSynced: 123,
+      saved: { u2: [{ syncId: 'p2', localSyncId: 'p1', hash: null }, { syncId: 'p3', localSyncId: null, hash: 'h3', content: roadTrip }] },
+    };
+    expect(parseSyncState(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  });
+
+  it('is a first sync when no account is named', () => {
+    expect(parseSyncState(null)).toBeNull();
+    expect(parseSyncState('u1')).toBeNull();
+    expect(parseSyncState({ hashes: { p1: 'h1' } })).toBeNull();
+  });
+
+  it('drops whatever has the wrong shape', () => {
+    expect(
+      parseSyncState({
+        uid: 'u1',
+        hashes: { p1: 'h1', p2: 7 },
+        contents: { p1: { title: 'T', entries: [{ tabId: 'a' }, { transpose: 2 }, null] }, p2: 'gone' },
+        lastSynced: 'yesterday',
+        saved: { u2: [{ localSyncId: 'x' }, { syncId: 'p9', hash: 4 }], u3: 'nothing' },
+      }),
+    ).toEqual({
+      uid: 'u1',
+      hashes: { p1: 'h1' },
+      contents: { p1: { title: 'T', description: '', entries: [{ tabId: 'a', transpose: 0, dateAdded: 0 }] } },
+      saved: { u2: [{ syncId: 'p9', localSyncId: null, hash: null }], u3: [] },
+    });
+    expect(parseSyncState({ uid: 'u1' })).toEqual({ uid: 'u1', hashes: {} });
   });
 });

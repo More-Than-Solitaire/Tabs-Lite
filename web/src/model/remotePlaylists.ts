@@ -8,15 +8,18 @@
  * playlist is private. Favorites has a random ID like any other playlist, stored in
  * `users/{uid}.favoritesPlaylistId`; locally it keeps the ID `favorites`.
  */
+import { str } from './parse';
 import { FAVORITES_ID } from './playlists';
 import { contentOf, type Content, type RemotePlaylist } from './playlistSync';
-import { parseSharedPlaylist, type SharedPlaylist } from './sharedPlaylist';
+import { entriesOf, parseSharedPlaylist, type SharedPlaylist } from './sharedPlaylist';
 
 export const PLAYLISTS = 'playlists';
 export const USERS = 'users';
 export const FAVORITES_ID_FIELD = 'favoritesPlaylistId';
-export const PRIVATE = 'private';
-export const LINK = 'link';
+/** `visibility` of a playlist only its owner and `members` can open (the same as having none) */
+export const VISIBILITY_PRIVATE = 'private';
+/** `visibility` of a playlist anyone with its link can open */
+export const VISIBILITY_LINK = 'link';
 
 export type Names = Map<string, { songName: string; artistName: string }>;
 
@@ -59,17 +62,17 @@ export function playlistDocument(ownerUid: string, dateCreated: number, content:
 
 /** The fields that mark a playlist as deleted. It also stops being shared. */
 export function tombstone(ownerUid: string): Record<string, unknown> {
-  return { ownerUid, title: '', description: '', entries: [], deleted: true, visibility: PRIVATE };
+  return { ownerUid, title: '', description: '', entries: [], deleted: true, visibility: VISIBILITY_PRIVATE };
 }
 
 /** Reads one of the account's playlist documents for syncing; `id` is the local ID. */
 export function parseRemote(id: string, data: Record<string, unknown>): RemotePlaylist {
-  const entries = entriesOf(data).map((e) => ({ tabId: e.tabId as string, transpose: Number(e.transpose) || 0, dateAdded: Number(e.dateAdded) || 0 }));
+  const entries = entriesOf(data).map((e) => ({ tabId: e.tabId, transpose: Number(e.transpose) || 0, dateAdded: Number(e.dateAdded) || 0 }));
   return {
     syncId: id,
     dateCreated: Number(data.dateCreated) || 0,
     deleted: data.deleted === true,
-    content: contentOf(id, typeof data.title === 'string' ? data.title : '', typeof data.description === 'string' ? data.description : '', entries),
+    content: contentOf(id, str(data.title), str(data.description), entries),
   };
 }
 
@@ -77,16 +80,16 @@ export function parseRemote(id: string, data: Record<string, unknown>): RemotePl
 export function namesOf(data: Record<string, unknown> | undefined): Names {
   const names: Names = new Map();
   for (const e of data ? entriesOf(data) : []) {
-    const songName = typeof e.songName === 'string' ? e.songName : '';
-    const artistName = typeof e.artistName === 'string' ? e.artistName : '';
-    if (songName || artistName) names.set(e.tabId as string, { songName, artistName });
+    const songName = str(e.songName);
+    const artistName = str(e.artistName);
+    if (songName || artistName) names.set(e.tabId, { songName, artistName });
   }
   return names;
 }
 
 /** Whether a playlist document is shared with a link. */
 export function isShared(data: Record<string, unknown> | undefined): boolean {
-  return data?.visibility === LINK && data.deleted !== true;
+  return data?.visibility === VISIBILITY_LINK && data.deleted !== true;
 }
 
 /** Reads a playlist someone shared, or null if it's deleted or no longer shared. */
@@ -94,8 +97,3 @@ export function parseShared(id: string, data: Record<string, unknown>): SharedPl
   return isShared(data) ? parseSharedPlaylist(id, data) : null;
 }
 
-function entriesOf(data: Record<string, unknown>): Record<string, unknown>[] {
-  return (Array.isArray(data.entries) ? data.entries : []).filter(
-    (e): e is Record<string, unknown> => !!e && typeof e === 'object' && typeof (e as { tabId?: unknown }).tabId === 'string',
-  );
-}
