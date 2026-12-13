@@ -168,8 +168,8 @@ jobs:
           path: |
             ios/build/Build
             ios/build/ModuleCache.noindex
-          key: xcode-build-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('ios/TabsLite.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-          restore-keys: xcode-build-${{ runner.os }}-${{ steps.xcode.outputs.version }}-
+          key: xcode-build-arm64-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('ios/TabsLite.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: xcode-build-arm64-${{ runner.os }}-${{ steps.xcode.outputs.version }}-
 
       # The iPhone, and an iPad for the tablet layouts. They're only booted after the build, each right before its
       # tests: while a simulator boots, xcodebuild and actool stall (one build waited 9 minutes before xcodebuild
