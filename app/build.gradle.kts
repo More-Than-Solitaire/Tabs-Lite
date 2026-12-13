@@ -38,7 +38,7 @@ android {
         }
     }
     compileSdk {
-        version = release(37) {
+        version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = 2
         }
     }
@@ -49,9 +49,8 @@ android {
 
     defaultConfig {
         applicationId = "com.gbros.tabslite"
-        minSdk = 24
+        minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 37
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 4200
         versionName = "4.2.0"
     }
@@ -85,7 +84,6 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // signed by each flavor's signingConfig (debug builds keep the debug key)
             ndk.debugSymbolLevel = "FULL"
         }
     }
@@ -108,7 +106,7 @@ android {
     }
 
     dependenciesInfo {
-        includeInApk = false // don"t include Google signed dependency tree in APK to allow the app to be compatible with FDroid
+        includeInApk = false // the dependency tree block is encrypted for Google, which F-Droid does not accept
         includeInBundle = true
     }
     namespace = "com.gbros.tabslite"
@@ -122,26 +120,21 @@ android {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
+    // no code uses it: it sets the version of the AppCompat that Material's theme brings in
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material3.adaptive.layout)
-    implementation(libs.androidx.compose.material)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.compose.extended.gestures)
     implementation(libs.google.android.material)
     implementation(libs.androidx.compose.ui.text)
-    implementation(libs.org.jetbrains.kotlin.stdlib.jdk8)
     implementation(libs.org.jetbrains.kotlinx.coroutines.android)
     implementation(libs.org.jetbrains.kotlinx.coroutines.core)
     implementation(libs.org.jetbrains.kotlinx.serialization.json)
-    implementation(libs.org.jetbrains.kotlinx.datetime)
     implementation(libs.ktor.client.core)
     implementation(libs.compose.reorderable)
 
@@ -157,10 +150,8 @@ dependencies {
     "fullImplementation"(libs.android.billing.ktx)
     "fullImplementation"(platform(libs.sentry.bom))
     "fullImplementation"(libs.sentry.android)
-    "fullImplementation"(libs.sentry.android.fragment)
     "fullImplementation"(libs.sentry.android.sqlite)
     "fullImplementation"(libs.sentry.compose.android)
-    "fullImplementation"(libs.sentry.kotlin.extensions)
     "fullImplementation"(libs.sentry.okhttp)
 
     testImplementation(project(":testing"))
@@ -170,12 +161,12 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.org.jetbrains.kotlinx.coroutines.test)
+    testImplementation(libs.org.jetbrains.kotlinx.datetime)
 
     // Debug dependencies
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
-
 
 sentry {
     org.set("more-than-solitaire")
@@ -191,8 +182,6 @@ sentry {
     // own servers)
     telemetry.set(false)
 
-    // this will upload your source code to Sentry to show it as part of the stack traces
-    // disable if you don't want to expose your sources
     // Skip uploads on PR builds / machines without Sentry credentials (see sentryUploadEnabled).
     // includeSourceContext must be gated too: it always uploads the source bundle when enabled.
     includeSourceContext.set(sentryUploadEnabled)

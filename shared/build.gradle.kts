@@ -22,8 +22,8 @@ ksp {
 kotlin {
     android {
         namespace = "com.gbros.tabslite.shared"
-        compileSdk = 37
-        minSdk = 24
+        compileSdk = libs.versions.compileSdk.get().toInt()
+        minSdk = libs.versions.minSdk.get().toInt()
 
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_21)
@@ -101,10 +101,10 @@ dependencies {
     add("kspIosSimulatorArm64", libs.room.compiler)
 }
 
-// PR CI runs `testFullDebugUnitTest testFossDebugUnitTest` across the build (the app's two
-// editions); the multiplatform Android library has a single variant whose test task is named
-// differently, so these run it too (once, however many are asked for). Lint checks this module as
-// part of :app's lintFullDebug and lintFossDebug (checkDependencies there).
+// So `./gradlew testFullDebugUnitTest` (or testFossDebugUnitTest) runs this module's tests with the
+// app's: the multiplatform Android library has a single variant, whose test task has another name.
+// CI names :shared:testAndroidHostTest itself. Lint checks this module as part of :app's
+// lintFullDebug and lintFossDebug (checkDependencies there).
 listOf("testFullDebugUnitTest", "testFossDebugUnitTest").forEach { name ->
     tasks.register(name) {
         group = "verification"
