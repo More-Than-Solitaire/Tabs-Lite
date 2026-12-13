@@ -81,12 +81,14 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         }
     }
 
-    /// Compares case names, ignoring how each side writes them (`VERY_COMMON`, `veryCommon`)
+    /// Compares case names, ignoring how each side writes them (`VERY_COMMON`, `veryCommon`), and that Kotlin/Native
+    /// exports `NEW` as `theNew`, since `new` is an Objective-C method name
     private func assertSameCases<Kotlin: CaseIterable, Mirror: CaseIterable>(
         _ kotlin: Kotlin.Type, _ mirror: Mirror.Type, file: StaticString = #filePath, line: UInt = #line
     ) {
         func names<Enum: CaseIterable>(_ type: Enum.Type) -> [String] {
             type.allCases.map { String(describing: $0).lowercased().replacingOccurrences(of: "_", with: "") }
+                .map { $0 == "thenew" ? "new" : $0 }
         }
         XCTAssertEqual(names(kotlin), names(mirror), "\(mirror) doesn't have the cases of the Kotlin enum", file: file, line: line)
     }
