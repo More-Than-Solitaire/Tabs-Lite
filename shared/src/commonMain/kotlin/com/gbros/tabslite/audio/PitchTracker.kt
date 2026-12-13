@@ -26,8 +26,6 @@ data class TunerReading(
  * Turns raw per-frame pitch detections into a steady reading: drops unclear frames, rejects
  * one-off octave jumps with a short median filter, picks the target note or string with
  * hysteresis so it doesn't flicker between neighbors, and smooths the cents value.
- *
- * Pure Kotlin with no Android dependencies, so it can be unit tested.
  */
 class PitchTracker(
     private val minClarity: Double = DEFAULT_MIN_CLARITY,

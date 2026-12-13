@@ -44,7 +44,7 @@ internal object GsonCompatibleJson {
                 '\n' -> append("\\n")
                 '\r' -> append("\\r")
                 '\u000c' -> append("\\f")
-                '<', '>', '&', '=', '\'', ' ', ' ' -> appendUnicodeEscape(c)
+                '<', '>', '&', '=', '\'', '\u2028', '\u2029' -> appendUnicodeEscape(c)
                 else -> if (c < ' ') appendUnicodeEscape(c) else append(c)
             }
         }

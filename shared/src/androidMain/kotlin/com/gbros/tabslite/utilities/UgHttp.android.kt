@@ -5,7 +5,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import java.util.concurrent.TimeUnit
 
-internal actual fun ugHttpClient(): HttpClient = HttpClient(OkHttp) {
+internal actual fun platformHttpClient(): HttpClient = HttpClient(OkHttp) {
     engine {
         config {
             // requests set their own with HttpTimeout; these only bound one that doesn't
@@ -18,6 +18,4 @@ internal actual fun ugHttpClient(): HttpClient = HttpClient(OkHttp) {
     expectSuccess = false
 }
 
-internal actual object PlatformInfo {
-    actual val defaultUserAgent: String? = System.getProperty("http.agent")
-}
+internal actual val platformUserAgent: String? = System.getProperty("http.agent")

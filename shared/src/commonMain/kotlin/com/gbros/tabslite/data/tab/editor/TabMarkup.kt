@@ -1,28 +1,17 @@
 package com.gbros.tabslite.data.tab.editor
 
+import com.gbros.tabslite.data.tab.TabMarkupSyntax
+import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_END
+import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_START
+
 /**
- * Converts between stored tab markup and [TabDocument].
- *
- * Markup format (as read by [com.gbros.tabslite.data.tab.TabContent]):
- * - `{ch:NAME}` marks a chord. Inside a `[tab]...[/tab]` block it is drawn above the character that follows it;
- *   outside one it is drawn inline.
- * - Text between blocks is trimmed before rendering, as is the text inside each `[tab]` block. A blank line between
- *   two blocks is shown as a gap, which the editor keeps as an empty line.
+ * Converts between stored tab markup ([TabMarkupSyntax]) and [TabDocument]. A blank line between two blocks, which
+ * the tab screen shows as a gap, is an empty line in the document.
  *
  * [serialize] of a parsed document shows the same lines, text and chords as the original content (line endings are
  * normalized to `\n`), though lyric lines that shared a `[tab]` block each get their own; see [serialize].
  */
 object TabMarkup {
-    private const val CHORD_START = "{ch:"
-    private const val CHORD_END = "}"
-    private const val TAB_START = "[tab]"
-    private const val TAB_END = "[/tab]"
-
-    private val TAB_BLOCK = Regex("\\[tab]([\\s\\S]*?)\\[/tab]")
-
-    /** Two line breaks with only spaces between them (content is normalized to `\n` before this is used). */
-    private val BLANK_LINE = Regex("\\n[ \\t]*\\n")
-
     /**
      * Lines that look like guitar tablature, e.g. `e|-----0---|` or `|--3--5--|`.
      */
@@ -31,36 +20,20 @@ object TabMarkup {
     /**
      * Whether [line] looks like guitar tablature. Such lines are kept as they are and written in a `[tab]` block
      * with the lines around them, which the tab screen shows in a monospace font so they stay aligned.
+     *
+     * This is looser than what the staff editor can edit and transposing moves
+     * ([com.gbros.tabslite.data.tab.TablatureTranspose.isStaffLine]), which need to tell the frets apart: a line
+     * with words after its staff (`|--3--| play twice`) is still kept aligned here.
      */
     fun isTablatureLine(line: String): Boolean = TABLATURE.containsMatchIn(line)
 
     fun parse(content: String): TabDocument {
         val normalized = content.replace("\r\n", "\n").replace('\r', '\n')
-        val blocks = mutableListOf<EditorBlock>()
-        // a blank line between two blocks starts a new paragraph (a verse, in songs without [Verse] headings); it's
-        // kept as an empty line at the start of the next block
-        var blankLineBefore = false
-
-        fun addSegment(segment: String, inTab: Boolean) {
-            val trimmed = segment.trim()
-            if (trimmed.isEmpty()) {
-                blankLineBefore = blankLineBefore || hasBlankLine(segment)
-                return
-            }
-            blankLineBefore = blankLineBefore || hasBlankLine(segment.takeWhile { it.isWhitespace() })
-            val lines = trimmed.split('\n').map { parseLine(it) }
-            blocks.add(EditorBlock(inTab, if (blankLineBefore && blocks.isNotEmpty()) listOf(ChordLine("")) + lines else lines))
-            blankLineBefore = hasBlankLine(segment.takeLastWhile { it.isWhitespace() })
+        val blocks = TabMarkupSyntax.segments(normalized, blankLinesInsideTabBlocksCount = true).map { segment ->
+            val lines = segment.text.split('\n').map { parseLine(it) }
+            // the gap before a block is an empty line at its start
+            EditorBlock(segment.inTab, if (segment.blankLineBefore) listOf(ChordLine("")) + lines else lines)
         }
-
-        var lastIndex = 0
-        TAB_BLOCK.findAll(normalized).forEach { match ->
-            addSegment(normalized.substring(lastIndex, match.range.first), inTab = false)
-            addSegment(match.groupValues[1], inTab = true)
-            lastIndex = match.range.last + 1
-        }
-        addSegment(normalized.substring(lastIndex), inTab = false)
-
         return if (blocks.isEmpty()) TabDocument.empty() else TabDocument(blocks)
     }
 
@@ -88,12 +61,12 @@ object TabMarkup {
                 blankLineBefore = blankLineBefore || blankAfter
             } else {
                 // the tab screen trims the text between blocks, so blank lines at either end only matter as a gap
-                val first = block.lines.indexOfFirst { !it.isBlank() }
+                val first = block.lines.indexOfFirst { !it.isBlank }
                 if (first == -1) {
                     blankLineBefore = true
                     return@forEach
                 }
-                val last = block.lines.indexOfLast { !it.isBlank() }
+                val last = block.lines.indexOfLast { !it.isBlank }
                 emit(block.lines.subList(first, last + 1).joinToString("\n") { serializeLine(it) }, blankBefore = first > 0)
                 blankLineBefore = last < block.lines.lastIndex
             }
@@ -133,8 +106,8 @@ object TabMarkup {
             val pendingChordsOnly = chordsOnlyGroup
             chordsOnlyGroup = null
             when {
-                line.isBlank() -> {
-                    val nextLine = lines.subList(index + 1, lines.size).firstOrNull { !it.isBlank() }
+                line.isBlank -> {
+                    val nextLine = lines.subList(index + 1, lines.size).firstOrNull { !it.isBlank }
                     val run = rawRun
                     if (run != null && nextLine is RawLine) {
                         run.lines.add(line)
@@ -163,55 +136,42 @@ object TabMarkup {
 
     private fun EditorLine.isChordsOnly(): Boolean = this is ChordLine && text.isBlank() && chords.isNotEmpty()
 
+    /**
+     * A line of markup as a line of text with its chords; tablature and a line with a chord tag that's never
+     * closed are kept as they are
+     */
     internal fun parseLine(line: String): EditorLine {
-        if (isTablatureLine(line) || hasUnclosedChordTag(line)) {
-            return RawLine(line)
-        }
+        if (isTablatureLine(line)) return RawLine(line)
 
         val text = StringBuilder()
         val chords = mutableListOf<PlacedChord>()
         var index = 0
-        while (true) {
-            val start = line.indexOf(CHORD_START, index)
-            if (start == -1) break
-            val end = line.indexOf(CHORD_END, start + CHORD_START.length)
-            text.append(line, index, start)
-            chords.add(PlacedChord(text.length, line.substring(start + CHORD_START.length, end)))
-            index = end + CHORD_END.length
+        for (tag in TabMarkupSyntax.CHORD_TAG.findAll(line)) {
+            text.append(line, index, tag.range.first)
+            chords.add(PlacedChord(text.length, tag.groupValues[1]))
+            index = tag.range.last + 1
         }
-        text.append(line.substring(index))
+        val rest = line.substring(index)
+        if (TabMarkupSyntax.CHORD_START in rest) return RawLine(line)
 
-        return ChordLine(text.toString(), chords)
+        return ChordLine(text.append(rest).toString(), chords)
     }
 
-    internal fun serializeLine(line: EditorLine): String {
-        return when (line) {
-            is RawLine -> line.text
-            is ChordLine -> {
-                val maxOffset = line.chords.maxOfOrNull { it.offset } ?: 0
-                val result = StringBuilder(line.text.padEnd(maxOffset))
-                // insert from the right so earlier offsets stay valid; reversed so same-offset chords keep their order
-                line.chords.sortedBy { it.offset }.asReversed().forEach { chord ->
-                    result.insert(chord.offset, CHORD_START + chord.name + CHORD_END)
-                }
-                result.toString()
+    /**
+     * [line] as markup
+     *
+     * @param chordTag how a chord of that name is written
+     */
+    internal fun serializeLine(line: EditorLine, chordTag: (String) -> String = TabMarkupSyntax::chordTag): String = when (line) {
+        is RawLine -> line.text
+        is ChordLine -> {
+            val maxOffset = line.chords.maxOfOrNull { it.offset } ?: 0
+            val result = StringBuilder(line.text.padEnd(maxOffset))
+            // insert from the right so earlier offsets stay valid; reversed so same-offset chords keep their order
+            line.chords.sortedBy { it.offset }.asReversed().forEach { chord ->
+                result.insert(chord.offset, chordTag(chord.name))
             }
+            result.toString()
         }
     }
-
-    private fun hasUnclosedChordTag(line: String): Boolean {
-        var index = 0
-        while (true) {
-            val start = line.indexOf(CHORD_START, index)
-            if (start == -1) return false
-            val end = line.indexOf(CHORD_END, start + CHORD_START.length)
-            if (end == -1) return true
-            index = end + CHORD_END.length
-        }
-    }
-
-    private fun EditorLine.isBlank(): Boolean = text.isBlank() && (this !is ChordLine || chords.isEmpty())
-
-    /** Whether [whitespace] holds an empty line, that is two line breaks with only spaces between them. */
-    private fun hasBlankLine(whitespace: String): Boolean = BLANK_LINE.containsMatchIn(whitespace)
 }

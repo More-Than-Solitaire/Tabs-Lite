@@ -1,6 +1,7 @@
 package com.gbros.tabslite.audio
 
 import com.gbros.tabslite.data.chord.ChordSequence
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
 
@@ -47,8 +48,7 @@ data class ChordFollowState(
  * so the offset between written and heard chords is worked out first by following with all 12
  * offsets at once and keeping the one that explains the audio best.
  *
- * Pure Kotlin with no Android dependencies or clock reads (times are passed in), so it can be
- * unit tested.
+ * It never reads the clock (times are passed in), so tests can run it at any speed.
  *
  * @param sequence The chords to follow. Must not be empty.
  * @param capo The tab's capo fret, the most likely key offset
@@ -224,7 +224,7 @@ class ChordFollower(
         val threshold = fluxMean + ONSET_DEVIATIONS * fluxDeviation
         val onset = flux > threshold && flux > MIN_ONSET_FLUX &&
             (lastOnsetMs?.let { timeMs - it >= ONSET_REFRACTORY_MS } ?: true)
-        fluxDeviation += FLUX_SMOOTHING * (kotlin.math.abs(flux - fluxMean) - fluxDeviation)
+        fluxDeviation += FLUX_SMOOTHING * (abs(flux - fluxMean) - fluxDeviation)
         fluxMean += FLUX_SMOOTHING * (flux - fluxMean)
         if (onset) {
             lastOnsetMs = timeMs
@@ -354,6 +354,7 @@ class ChordFollower(
         private const val MIN_SECONDS_PER_CHORD = 0.4
         private const val MAX_SECONDS_PER_CHORD = 8.0
         private const val TEMPO_SMOOTHING = 0.3
+        /** The time between frames when it isn't known yet: [ChordFollowListener]'s hop of 2048 samples at 48 kHz */
         private const val DEFAULT_FRAME_SECONDS = 0.043
         private const val MAX_FRAME_SECONDS = 0.5
 

@@ -16,8 +16,6 @@ import kotlin.coroutines.cancellation.CancellationException
  * emails or account IDs in a message or tag; tab and playlist IDs are fine.
  */
 object ErrorReports {
-    private const val TAG = "ErrorReports"
-
     /**
      * Where reports go, set by the app when it starts
      */
@@ -79,7 +77,7 @@ object ErrorReports {
      */
     fun scrub(text: String): String = SEARCH_PARAMETER.replace(text, "$1[query]")
 
-    private val SEARCH_PARAMETER = Regex("""([?&](?:title|q)=)[^&\s'"]*""")
+    private val SEARCH_PARAMETER = Regex("""([?&](?:$UG_SEARCH_QUERY_PARAMETER|$UG_SUGGESTION_QUERY_PARAMETER)=)[^&\s'"]*""")
 
     fun capture(report: () -> Unit) {
         try {

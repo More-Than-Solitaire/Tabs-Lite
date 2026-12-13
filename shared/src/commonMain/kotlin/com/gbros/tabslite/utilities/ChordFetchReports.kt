@@ -13,8 +13,8 @@ object ChordFetchReports {
      * The server has no shapes for [chord] in [tuning], on the tab [tabId] (null if not on a tab)
      */
     fun notFound(chord: String, tuning: ChordTuning, tabId: String?) {
-        capture {
-            reporter().captureWarning(
+        ErrorReports.capture {
+            ErrorReports.reporter.captureWarning(
                 "No chord shapes on ${instrument(tuning)} in ${tuning.notes}",
                 tags = tags(tuning, tabId) + ("chord" to chord),
                 fingerprint = listOf("chord-shapes-not-found", instrument(tuning), tuning.notes),
@@ -28,8 +28,8 @@ object ChordFetchReports {
      */
     fun queryFailed(chords: List<String>, tuning: ChordTuning, tabId: String?, ex: Exception) {
         if (ErrorReports.isExpected(ex)) return
-        capture {
-            reporter().captureException(
+        ErrorReports.capture {
+            ErrorReports.reporter.captureException(
                 ex,
                 tags = tags(tuning, tabId),
                 extras = mapOf("chords" to chords.joinToString(", ")),
@@ -41,8 +41,8 @@ object ChordFetchReports {
      * The shapes document [documentId] in [tuning], fetched for the tab [tabId], couldn't be read
      */
     fun unreadable(documentId: String, tuning: ChordTuning, tabId: String?, ex: Exception) {
-        capture {
-            reporter().captureException(
+        ErrorReports.capture {
+            ErrorReports.reporter.captureException(
                 ex,
                 tags = tags(tuning, tabId),
                 extras = mapOf("document" to documentId),
@@ -54,8 +54,4 @@ object ChordFetchReports {
         mapOf("instrument" to instrument(tuning), "tuning" to tuning.notes) + listOfNotNull(tabId?.let { "tab_id" to it })
 
     private fun instrument(tuning: ChordTuning): String = tuning.instrument.firestoreId ?: tuning.instrument.name
-
-    private fun reporter(): ErrorReporter = ErrorReports.reporter
-
-    private fun capture(report: () -> Unit) = ErrorReports.capture(report)
 }

@@ -1,5 +1,7 @@
 package com.gbros.tabslite.data.firebase
 
+import com.gbros.tabslite.utilities.AccessDeniedException
+import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -99,6 +101,7 @@ class FirebaseBridgeException(val code: String, message: String) : Exception(mes
     companion object {
         const val UNAVAILABLE = "UNAVAILABLE"
         const val PERMISSION_DENIED = "PERMISSION_DENIED"
+        const val NOT_FOUND = "NOT_FOUND"
     }
 }
 
@@ -295,5 +298,20 @@ private fun kotlinx.coroutines.CancellableContinuation<Unit>.writeCallback() = o
 }
 
 private fun FirebaseBridgeError.toException() = FirebaseBridgeException(code, message)
+
+/**
+ * Run a request whose failures the caller tells apart: turns the rules refusing it into
+ * [AccessDeniedException], and the server being out of reach into [TabsBackend.NoInternetException],
+ * as `firestoreCall` does in Android's `BackendConnection`
+ */
+internal suspend fun <T> firestoreCall(request: suspend () -> T): T = try {
+    request()
+} catch (ex: FirebaseBridgeException) {
+    throw when (ex.code) {
+        FirebaseBridgeException.PERMISSION_DENIED, FirebaseBridgeException.NOT_FOUND -> AccessDeniedException("Firestore refused the request (${ex.code})", ex)
+        FirebaseBridgeException.UNAVAILABLE -> TabsBackend.NoInternetException("Firestore couldn't be reached", ex)
+        else -> ex
+    }
+}
 
 //#endregion

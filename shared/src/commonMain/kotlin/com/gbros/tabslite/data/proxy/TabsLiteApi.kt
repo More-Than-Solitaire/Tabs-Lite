@@ -1,9 +1,10 @@
 package com.gbros.tabslite.data.proxy
 
+import com.gbros.tabslite.data.TABSLITE_ORIGIN
 import com.gbros.tabslite.utilities.NetworkErrors
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
-import com.gbros.tabslite.utilities.ugHttpClient
+import com.gbros.tabslite.utilities.platformHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
@@ -43,6 +44,7 @@ internal class TabsLiteApi(
      */
     suspend fun tabs(ids: List<String>): List<Map<String, Any?>> {
         require(ids.size <= MAX_TABS_PER_REQUEST) { "At most $MAX_TABS_PER_REQUEST tabs per request" }
+        // sorted, so the same tabs are the same request, which the CDN can answer from its cache
         return get(url(listOf("tabs"), "ids" to ids.sorted().joinToString(",") { it.encodeURLParameter() })).documents("tabs")
     }
 
@@ -142,7 +144,7 @@ internal class TabsLiteApi(
     }
 
     companion object {
-        const val BASE_URL = "https://tabslite.com/api/v1"
+        const val BASE_URL = "$TABSLITE_ORIGIN/api/v1"
 
         /** The most tabs [tabs] takes at once */
         const val MAX_TABS_PER_REQUEST = 15
@@ -153,7 +155,7 @@ internal class TabsLiteApi(
         private const val CONNECT_TIMEOUT_MS = 15_000L
         private const val REQUEST_TIMEOUT_MS = 30_000L
 
-        private val defaultClient: HttpClient by lazy { ugHttpClient() }
+        private val defaultClient: HttpClient by lazy { platformHttpClient() }
 
         private fun JsonObject.toPlain(): Map<String, Any?> = mapValues { (_, value) -> value.toPlain() }
 

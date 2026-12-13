@@ -11,11 +11,10 @@ import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
 /**
- * [Playlist] represents any playlists the user may have on the device.  Playlist ID -1
- * ([FAVORITES_PLAYLIST_ID]) and -2 ([TOP_TABS_PLAYLIST_ID]) are reserved special playlists
- * for favorite/popular tabs.  That playlist doesn't have an entry in the playlist table so that it
- * doesn't show up in the playlists view, however entries are still found by ID in the
- * playlist_entry database.
+ * A playlist on the device: one of the user's, or one of the two reserved ones, Favorites
+ * ([FAVORITES_PLAYLIST_ID]) and Popular ([TOP_TABS_PLAYLIST_ID]). The reserved playlists' rows are
+ * inserted on launch by [com.gbros.tabslite.data.DefaultData], so Favorites can have entries
+ * before it has a row.
  */
 @Serializable
 @Entity(tableName = "playlist", indices = [Index(value = ["sync_id"], unique = true)])
@@ -26,7 +25,8 @@ data class Playlist(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val playlistId: Int = 0,
 
     /**
-     * Whether this playlist was system generated (false, e.g. the Favorites playlist) or user created (true).
+     * False for Popular. Not a way to tell the user's playlists apart, since Favorites is stored
+     * with true and written to backups with false: use [isUserPlaylist].
      */
     @ColumnInfo(name = "user_created") val userCreated: Boolean,
 
@@ -82,5 +82,15 @@ data class Playlist(
          * The reserved playlist ID for the Popular/Top Tabs system playlist
          */
         const val TOP_TABS_PLAYLIST_ID = -2
+
+        /**
+         * The lowest ID a playlist of the user's can have: negative IDs are reserved
+         */
+        const val FIRST_USER_PLAYLIST_ID = 0
+
+        /**
+         * Whether [playlistId] is one of the user's playlists, not a reserved one (Favorites, Popular)
+         */
+        fun isUserPlaylist(playlistId: Int): Boolean = playlistId >= FIRST_USER_PLAYLIST_ID
     }
 }

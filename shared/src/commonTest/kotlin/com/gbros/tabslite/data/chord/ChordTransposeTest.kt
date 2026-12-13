@@ -90,5 +90,38 @@ class ChordTransposeTest {
     fun textThatIsNotAChordIsLeftAlone() {
         assertEquals("N.C.", up("N.C.", 2))
         assertEquals("x", up("x", -3))
+        assertEquals("N.C.", up("N.C.", 0, flats = true))
+        assertEquals("", up("", 5))
+    }
+
+    @Test
+    fun onlyTheNotesOfASlashChordMove() {
+        assertEquals("D6/9", up("C6/9", 2))
+        assertEquals("Eb/G", up("D/F#", 1, flats = true))
+        assertEquals("A/", up("G/", 2))
+        assertEquals("/B", up("/A", 2))
+        assertEquals("Am7/G/E", up("Gm7/F/D", 2))
+    }
+
+    @Test
+    fun aChordThatIsNotMovedKeepsItsSpelling() {
+        assertEquals("Cb", up("Cb", 0))
+        assertEquals("E#m", up("E#m", 0, flats = true))
+        assertEquals("am", up("am", 0))
+        assertEquals("Bb", up("Bb", 0, flats = true))
+    }
+
+    @Test
+    fun lowercaseRootsAreReadAsNotes() {
+        assertEquals("Bm", up("am", 2))
+        assertEquals("A#", up("bb", 0))
+        assertEquals("A", up("bb", -1))
+    }
+
+    @Test
+    fun movingByMoreThanAnOctaveWraps() {
+        assertEquals("D", up("C", 14))
+        assertEquals("Bb", up("C", -14, flats = true))
+        assertEquals("B", up("Cb", 12))
     }
 }

@@ -47,9 +47,9 @@ class SavedDataCopyTest {
         copy.copySavedData(file)
 
         copy.dataAccess().run {
-            val favorites = getPlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID).first()
-            assertEquals(listOf("Wonderwall"), favorites.map { it.tab.songName })
-            assertEquals("[ch]Em7[/ch] Today", favorites.single().tab.content)
+            val favorites = observePlaylistEntries(Playlist.FAVORITES_PLAYLIST_ID).first()
+            assertEquals(listOf("Wonderwall"), favorites.map { it.tab?.songName })
+            assertEquals("[ch]Em7[/ch] Today", favorites.single().tab?.content)
             assertEquals(2, favorites.single().entry.transpose)
             assertEquals(listOf("Setlist"), getPlaylists().map { it.title })
             assertEquals("0123456789abcdef", getPreferenceValue(Preference.DEVICE_ID))
