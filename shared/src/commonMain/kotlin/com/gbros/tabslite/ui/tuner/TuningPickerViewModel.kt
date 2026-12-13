@@ -148,7 +148,7 @@ class TuningPickerViewModel(
         viewModelScope.launch { settings.change() }
     }
 
-    companion object {
+    private companion object {
         const val CUSTOM_ID_PREFIX = "custom_"
     }
 }

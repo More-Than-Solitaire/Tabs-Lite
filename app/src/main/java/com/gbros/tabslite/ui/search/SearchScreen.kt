@@ -154,7 +154,6 @@ fun NavGraphBuilder.listSongsByArtistIdScreen(
 private fun SearchDestination(
     query: String = "",
     artistId: String? = null,
-    allowPending: Boolean = false,
     letUserChooseTypes: Boolean = true,
     onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
     onNavigateToSearch: (String) -> Unit,
@@ -165,7 +164,7 @@ private fun SearchDestination(
     tabPane: TabPane? = null,
 ) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel { SearchViewModel(query, artistId, allowPending, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying, app.edition) }
+    val viewModel = viewModel { SearchViewModel(query, artistId, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying, app.account) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
 

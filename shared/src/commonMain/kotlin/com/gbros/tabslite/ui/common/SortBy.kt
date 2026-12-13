@@ -1,7 +1,7 @@
 package com.gbros.tabslite.ui.common
 
 /**
- * The ways a song list can be sorted, and their string representations
+ * The ways a song list can be sorted
  */
 enum class SortBy {
     DateAdded,

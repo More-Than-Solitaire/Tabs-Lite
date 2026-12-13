@@ -39,9 +39,9 @@ class IosViewModels(private val app: AppContainer) {
         documents = app.documents,
     )
 
-    fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, allowPending = false, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying, app.edition)
+    fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying, app.account)
 
-    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, allowPending = false, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying, app.edition)
+    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying, app.account)
 
 
     fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, app.nowPlaying, type)
@@ -72,7 +72,7 @@ class IosViewModels(private val app: AppContainer) {
 
     fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account)
 
-    fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.edition)
+    fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.account)
 
     /**
      * @param songId the song the tab is for, or null for a new tab whose song is picked in the editor

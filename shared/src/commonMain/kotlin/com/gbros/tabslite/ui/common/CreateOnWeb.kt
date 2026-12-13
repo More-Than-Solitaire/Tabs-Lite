@@ -4,7 +4,8 @@ import io.ktor.http.encodeURLParameter
 
 /**
  * The tabslite.com pages for creating and editing tabs, which an edition without accounts
- * ([com.gbros.tabslite.Edition.FOSS]) opens instead of its own create screens
+ * ([com.gbros.tabslite.Edition.FOSS]) opens instead of its own create screens. The website reads these
+ * paths and parameters in `web/src/views/CreateTabPage.tsx`, so they change together.
  */
 object CreateOnWeb {
     private const val ORIGIN = "https://tabslite.com"

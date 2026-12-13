@@ -19,7 +19,6 @@ import kotlinx.coroutines.CancellationException
 import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.common.SongSelectionUiState
 import com.gbros.tabslite.ui.common.UserMessage
-import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,7 +48,7 @@ data class PlaylistUiState(
     val isLoading: Boolean = false,
 
     /**
-     * Whether the signed in account has Tabs Lite Plus, which sharing needs
+     * Whether the signed in account has Tabs Lite Pro, which sharing needs
      */
     val isPlus: Boolean = false,
 
@@ -70,7 +69,8 @@ data class PlaylistUiState(
     val isUpdatingShare: Boolean = false,
 
     /**
-     * The last sharing error to show, or null
+     * The last sharing error to show, or null. Text rather than a [Message]: it's what the
+     * [ShareException] said, which the share sheet shows as it is.
      */
     val shareError: Message? = null,
 
@@ -216,17 +216,17 @@ class PlaylistViewModel(
         if (shareProgress.value.isUpdating) return
         shareProgress.update { it.copy(isUpdating = true, error = null) }
         viewModelScope.launch {
+            // sharing reports every failure as a ShareException, so nothing else needs catching
             try {
                 action()
-                shareProgress.update { it.copy(isUpdating = false) }
             } catch (ex: PrivateTabsException) {
-                shareProgress.update { it.copy(isUpdating = false) }
                 userMessage.value = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)
             } catch (ex: SharedWithPeopleException) {
-                shareProgress.update { it.copy(isUpdating = false) }
                 userMessage.value = UserMessage(Message.PlaylistSharedWithPeople, isError = true)
             } catch (ex: ShareException) {
-                shareProgress.update { it.copy(isUpdating = false, error = ex.problem.message()) }
+                shareProgress.update { it.copy(error = ex.problem.message()) }
+            } finally {
+                shareProgress.update { it.copy(isUpdating = false) }
             }
         }
     }
@@ -300,21 +300,6 @@ class PlaylistViewModel(
     //#endregion
 
     //#region editing
-
-    /**
-     * Move the song at [fromIndex] to [toIndex], as indexes in the songs the state shows now
-     */
-    fun reorderPlaylistEntry(fromIndex: Int, toIndex: Int) {
-        if (fromIndex == toIndex) return
-        val songs = state.value.songs
-        val moving = songs.getOrNull(fromIndex)
-        val target = songs.getOrNull(toIndex)
-        if (moving == null || target == null) {
-            ErrorReports.problem(TAG, "Can't move song $fromIndex to $toIndex in a playlist of ${songs.size}", "playlist.move")
-            return
-        }
-        moveEntry(moving.entry.entryId, target.entry.entryId, after = toIndex > fromIndex)
-    }
 
     /**
      * Move the song in the entry with [entryId] to just after the one in [targetEntryId] if
