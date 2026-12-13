@@ -54,7 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -82,7 +81,10 @@ import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.SizeClass
+import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.common.supportEmailUri
+import com.gbros.tabslite.utilities.AppLinks
 import java.text.DateFormat
 import java.util.Date
 import kotlin.time.Clock
@@ -94,27 +96,16 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object AccountRoute
 
-/**
- * The website's account page, where Pro can be bought with the same account
- */
-private const val WEB_ACCOUNT_URL = "https://tabslite.com/account"
-
-/**
- * Screens shorter than this (Material's compact height, a phone in landscape) hide the top bar while
- * the keyboard is open
- */
-private const val SHORT_SCREEN_HEIGHT_DP = 480
-
 fun NavController.navigateToAccount() {
     navigate(AccountRoute)
 }
 
 fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
     composable<AccountRoute> {
-        val account = LocalContext.current.appContainer.account
+        val context = LocalContext.current
+        val account = context.appContainer.account
         val viewModel = viewModel { AccountViewModel(account) }
         val state by viewModel.state.collectAsStateWithLifecycle()
-        val context = LocalContext.current
         AccountScreen(
             state = state,
             isGoogleSignInAvailable = account.isGoogleSignInAvailable,
@@ -149,11 +140,9 @@ fun AccountScreen(
     onDeleteAccount: () -> Unit,
     onDismissError: () -> Unit
 ) {
-    val isBusy = state.isBusy
-
-    // on a short screen (a phone in landscape) the keyboard leaves room for the email field or the
+    // on a short window (a phone in landscape) the keyboard leaves room for the email field or the
     // top bar, not both with the button: hide the bar while typing. Back closes the keyboard first.
-    val isShortScreen = LocalConfiguration.current.screenHeightDp < SHORT_SCREEN_HEIGHT_DP
+    val isShortScreen = currentWindowSize().heightClass == SizeClass.Compact
     val showTopBar = !(isShortScreen && WindowInsets.isImeVisible)
 
     // the app is edge to edge: shrink the screen above the keyboard, so the email field and its button
@@ -171,7 +160,7 @@ fun AccountScreen(
         } else {
             Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.safeDrawing))
         }
-        if (isBusy) {
+        if (state.isBusy) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
@@ -193,7 +182,6 @@ fun AccountScreen(
             if (state.isSignedIn) {
                 SignedInContent(
                     state = state,
-                    isBusy = isBusy,
                     onSubscribe = onSubscribe,
                     onRetryLink = onRetryLink,
                     onSignOut = onSignOut,
@@ -202,7 +190,6 @@ fun AccountScreen(
             } else {
                 SignedOutContent(
                     state = state,
-                    isBusy = isBusy,
                     isGoogleSignInAvailable = isGoogleSignInAvailable,
                     onSignInWithGoogle = onSignInWithGoogle,
                     onSendEmailLink = onSendEmailLink,
@@ -266,7 +253,7 @@ private fun SubscribeButton(price: String?, purchaseFailed: Boolean, onSubscribe
 private fun BuyOnWebsite(message: String) {
     val context = LocalContext.current
     InfoCard(text = message)
-    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { context.openWebPage(WEB_ACCOUNT_URL) }) {
+    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { context.openWebPage(AppLinks.WEB_ACCOUNT) }) {
         Text(text = stringResource(id = R.string.plus_action_buy_on_web))
     }
 }
@@ -297,7 +284,6 @@ private fun FinishEmailSignIn(isBusy: Boolean, onFinishEmailSignIn: (email: Stri
 @Composable
 private fun SignedOutContent(
     state: AccountUiState,
-    isBusy: Boolean,
     isGoogleSignInAvailable: Boolean,
     onSignInWithGoogle: () -> Unit,
     onSendEmailLink: (email: String) -> Unit,
@@ -305,7 +291,7 @@ private fun SignedOutContent(
 ) {
 
     if (state.needsEmailToFinishSignIn) {
-        FinishEmailSignIn(isBusy, onFinishEmailSignIn)
+        FinishEmailSignIn(state.isBusy, onFinishEmailSignIn)
         return
     }
 
@@ -315,13 +301,12 @@ private fun SignedOutContent(
     InfoCard(
         text = stringResource(id = if (state.hasUnlinkedPurchase) R.string.plus_finish_setup else R.string.account_sign_in_prompt)
     )
-    SignInOptions(state, isBusy, isGoogleSignInAvailable, onSignInWithGoogle, onSendEmailLink)
+    SignInOptions(state, isGoogleSignInAvailable, onSignInWithGoogle, onSendEmailLink)
 }
 
 @Composable
 private fun SignInOptions(
     state: AccountUiState,
-    isBusy: Boolean,
     isGoogleSignInAvailable: Boolean,
     onSignInWithGoogle: () -> Unit,
     onSendEmailLink: (email: String) -> Unit
@@ -329,12 +314,12 @@ private fun SignInOptions(
     var email by rememberSaveable { mutableStateOf("") }
 
     if (isGoogleSignInAvailable) {
-        Button(modifier = Modifier.fillMaxWidth(), onClick = onSignInWithGoogle, enabled = !isBusy) {
+        Button(modifier = Modifier.fillMaxWidth(), onClick = onSignInWithGoogle, enabled = !state.isBusy) {
             Text(text = stringResource(id = R.string.account_action_sign_in_google))
         }
     }
 
-    val canSubmit = !isBusy && isPlausibleEmail(email)
+    val canSubmit = !state.isBusy && isPlausibleEmail(email)
     val submit = rememberSubmitAndHideKeyboard { onSendEmailLink(email) }
 
     EmailForm(email = email, onEmailChange = { email = it }, canSubmit = canSubmit, onSubmit = submit) {
@@ -434,43 +419,36 @@ private fun rememberSubmitAndHideKeyboard(submit: () -> Unit): () -> Unit {
 @Composable
 private fun SignedInContent(
     state: AccountUiState,
-    isBusy: Boolean,
     onSubscribe: () -> Unit,
     onRetryLink: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit
 ) {
-    val email = state.signedInEmail
-    val isPlus = state.isPlus
-    val expiresAt = state.plusExpiresAt
-    val hasNoEndDate = state.plusHasNoEndDate
-    val hasPlaySubscription = state.hasPlaySubscription
-    val price = state.plusPrice
-    val hasUnlinkedPurchase = state.hasUnlinkedPurchase
-    val linkState = state.linkState
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
 
-    Text(text = stringResource(id = R.string.account_signed_in_as, email ?: ""), style = MaterialTheme.typography.titleMedium)
+    Text(text = stringResource(id = R.string.account_signed_in_as, state.signedInEmail ?: ""), style = MaterialTheme.typography.titleMedium)
 
-    if (isPlus) {
-        if (hasNoEndDate) {
+    if (state.isPlus) {
+        if (state.plusHasNoEndDate) {
             InfoCard(text = stringResource(id = R.string.account_plus_active_no_end_date))
         } else {
-            val formattedDate = expiresAt?.let { DateFormat.getDateInstance(DateFormat.LONG).format(Date(it.toEpochMilliseconds())) } ?: ""
+            val formattedDate = state.plusExpiresAt?.let { DateFormat.getDateInstance(DateFormat.LONG).format(Date(it.toEpochMilliseconds())) } ?: ""
             InfoCard(text = stringResource(id = R.string.account_plus_active, formattedDate))
         }
-    } else if (hasUnlinkedPurchase) {
-        when (linkState) {
-            is AccountRepository.LinkState.BelongsToAnotherAccount -> ErrorCard(text = stringResource(id = R.string.account_link_other_account))
+    } else if (state.hasUnlinkedPurchase) {
+        when (state.linkState) {
+            AccountRepository.LinkState.BelongsToAnotherAccount -> ErrorCard(text = stringResource(id = R.string.account_link_other_account))
             is AccountRepository.LinkState.Failed -> {
                 ErrorCard(text = stringResource(id = R.string.account_link_failed))
                 Button(modifier = Modifier.fillMaxWidth(), onClick = onRetryLink) {
                     Text(text = stringResource(id = R.string.account_action_retry))
                 }
             }
-            else -> {
+            AccountRepository.LinkState.Idle,
+            AccountRepository.LinkState.Linking,
+            AccountRepository.LinkState.Linked -> {
                 Text(text = stringResource(id = R.string.account_linking))
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
@@ -478,10 +456,10 @@ private fun SignedInContent(
     } else {
         InfoCard(text = stringResource(id = R.string.account_plus_inactive))
         PlusBenefits()
-        SubscribeButton(price = price, purchaseFailed = state.purchaseFailed, onSubscribe = onSubscribe, enabled = !isBusy)
+        SubscribeButton(price = state.plusPrice, purchaseFailed = state.purchaseFailed, onSubscribe = onSubscribe, enabled = !state.isBusy)
     }
 
-    if (isPlus) {
+    if (state.isPlus) {
         Button(
             modifier = Modifier.fillMaxWidth(),
             onClick = { uriHandler.tryOpenUri(proSupportEmailUri(context)) }
@@ -491,22 +469,20 @@ private fun SignedInContent(
     }
 
     // a manual grant has nothing for Play to manage
-    if (hasPlaySubscription || hasUnlinkedPurchase) {
+    if (state.hasPlaySubscription || state.hasUnlinkedPurchase) {
         OutlinedButton(
             modifier = Modifier.fillMaxWidth(),
-            onClick = {
-                uriHandler.tryOpenUri("https://play.google.com/store/account/subscriptions?sku=${AccountRepository.PLUS_PRODUCT_ID}&package=${context.packageName}")
-            }
+            onClick = { uriHandler.tryOpenUri(AppLinks.playSubscription(AccountRepository.PLUS_PRODUCT_ID, context.packageName)) }
         ) {
             Text(text = stringResource(id = R.string.account_action_manage_subscription))
         }
     }
 
-    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onSignOut, enabled = !isBusy) {
+    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onSignOut, enabled = !state.isBusy) {
         Text(text = stringResource(id = R.string.account_action_sign_out))
     }
 
-    TextButton(modifier = Modifier.fillMaxWidth(), onClick = { showDeleteConfirmation = true }, enabled = !isBusy) {
+    TextButton(modifier = Modifier.fillMaxWidth(), onClick = { showDeleteConfirmation = true }, enabled = !state.isBusy) {
         Text(text = stringResource(id = R.string.account_action_delete), color = MaterialTheme.colorScheme.error)
     }
 

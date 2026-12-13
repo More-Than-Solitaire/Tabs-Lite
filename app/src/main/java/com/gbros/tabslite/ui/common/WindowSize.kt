@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
  * screen, so split screen and freeform windows count), for choosing a layout: compact is a phone,
  * medium and expanded a tablet, a foldable opened or a large window.
  */
-enum class WindowSizeClass { Compact, Medium, Expanded }
+enum class SizeClass { Compact, Medium, Expanded }
 
 /**
  * How big the app's window is, for layouts that change with it rather than with the orientation
@@ -19,19 +19,19 @@ enum class WindowSizeClass { Compact, Medium, Expanded }
  */
 data class WindowSize(val width: Dp, val height: Dp) {
     /** Compact below 600dp, medium below 840dp, expanded from there */
-    val widthClass: WindowSizeClass
+    val widthClass: SizeClass
         get() = when {
-            width < 600.dp -> WindowSizeClass.Compact
-            width < 840.dp -> WindowSizeClass.Medium
-            else -> WindowSizeClass.Expanded
+            width < 600.dp -> SizeClass.Compact
+            width < 840.dp -> SizeClass.Medium
+            else -> SizeClass.Expanded
         }
 
     /** Compact below 480dp (a phone in landscape), medium below 900dp, expanded from there */
-    val heightClass: WindowSizeClass
+    val heightClass: SizeClass
         get() = when {
-            height < 480.dp -> WindowSizeClass.Compact
-            height < 900.dp -> WindowSizeClass.Medium
-            else -> WindowSizeClass.Expanded
+            height < 480.dp -> SizeClass.Compact
+            height < 900.dp -> SizeClass.Medium
+            else -> SizeClass.Expanded
         }
 
     /**
@@ -39,14 +39,14 @@ data class WindowSize(val width: Dp, val height: Dp) {
      * neither a phone in portrait (compact width) nor in landscape (compact height)
      */
     val isLarge: Boolean
-        get() = widthClass != WindowSizeClass.Compact && heightClass != WindowSizeClass.Compact
+        get() = widthClass != SizeClass.Compact && heightClass != SizeClass.Compact
 
     /**
      * Whether the window is wider than it's tall with too little height for a stacked layout, as a
      * phone in landscape, where content goes side by side
      */
     val isShortAndWide: Boolean
-        get() = widthClass != WindowSizeClass.Compact && heightClass == WindowSizeClass.Compact
+        get() = widthClass != SizeClass.Compact && heightClass == SizeClass.Compact
 
     /**
      * Whether content that's stacked on a phone in portrait goes side by side: a phone in
