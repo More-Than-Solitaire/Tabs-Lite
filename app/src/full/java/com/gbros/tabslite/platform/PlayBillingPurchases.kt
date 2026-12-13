@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.os.Bundle
-import android.util.Log
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
@@ -22,6 +21,7 @@ import com.android.billingclient.api.queryPurchasesAsync
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.UiHost
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -42,7 +42,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * to the foreground, so a pending purchase that completed meanwhile (or one bought elsewhere) is
  * picked up and linked.
  */
-class PlayBillingPurchases(private val context: Context, private val scope: CoroutineScope) : ProPurchases, PurchasesUpdatedListener {
+class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) : ProPurchases, PurchasesUpdatedListener {
+    private val context = context.applicationContext
+
     @Volatile
     private var billingClient: BillingClient? = null
 
@@ -56,6 +58,7 @@ class PlayBillingPurchases(private val context: Context, private val scope: Coro
     /**
      * The Pro subscription's Play listing, which the purchase flow needs
      */
+    @Volatile
     private var plusProductDetails: ProductDetails? = null
 
     private val _product = MutableStateFlow<ProPurchases.Product?>(null)
@@ -70,13 +73,13 @@ class PlayBillingPurchases(private val context: Context, private val scope: Coro
     override fun start() {
         if (billingClient != null) return
 
-        val client = BillingClient.newBuilder(context.applicationContext)
+        val client = BillingClient.newBuilder(context)
             .setListener(this)
             .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
             .enableAutoServiceReconnection()
             .build()
         billingClient = client
-        (context.applicationContext as? Application)?.registerActivityLifecycleCallbacks(ForegroundWatcher())
+        (context as? Application)?.registerActivityLifecycleCallbacks(ForegroundWatcher())
 
         connect(client)
     }
@@ -99,19 +102,19 @@ class PlayBillingPurchases(private val context: Context, private val scope: Coro
                             refreshPurchases()
                         }
                     } else {
-                        Log.i(TAG, "Play Billing unavailable: ${billingResult.responseCode} ${billingResult.debugMessage}")
+                        AppLog.i(TAG, "Play Billing unavailable: ${billingResult.responseCode} ${billingResult.debugMessage}")
                         retryConnection(client, billingResult.responseCode)
                     }
                 }
 
                 override fun onBillingServiceDisconnected() {
                     // automatic service reconnection is enabled, so the next call reconnects
-                    Log.i(TAG, "Play Billing service disconnected")
+                    AppLog.i(TAG, "Play Billing service disconnected")
                 }
             })
         } catch (ex: Exception) {
             // devices without the Play Store can throw here instead of returning an error code
-            Log.i(TAG, "Couldn't connect to Play Billing", ex)
+            AppLog.i(TAG, "Couldn't connect to Play Billing", ex)
             connecting.set(false)
         }
     }
@@ -203,7 +206,7 @@ class PlayBillingPurchases(private val context: Context, private val scope: Coro
                 handlePurchases(result.purchasesList)
             }
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't query Play purchases", ex)
+            AppLog.w(TAG, "Couldn't query Play purchases", ex)
         }
     }
 
@@ -216,18 +219,18 @@ class PlayBillingPurchases(private val context: Context, private val scope: Coro
                 when (plusPurchase?.purchaseState) {
                     Purchase.PurchaseState.PURCHASED -> UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.SUCCESS)
                     Purchase.PurchaseState.PENDING -> UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.PENDING)
-                    else -> Log.i(TAG, "Purchases updated without a Pro purchase: ${plusPurchase?.purchaseState}")
+                    else -> AppLog.i(TAG, "Purchases updated without a Pro purchase: ${plusPurchase?.purchaseState}")
                 }
                 scope.launch { handlePurchases(purchases.orEmpty()) }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
-                Log.i(TAG, "Pro purchase cancelled")
+                AppLog.i(TAG, "Pro purchase cancelled")
                 UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.CANCELLED)
             }
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
                 // this Play account already has Pro (e.g. bought on another device, or a pending
                 // purchase that has since completed): load it so it's linked to the signed in account
-                Log.i(TAG, "Pro is already owned; reloading purchases")
+                AppLog.i(TAG, "Pro is already owned; reloading purchases")
                 scope.launch { refreshPurchases() }
             }
             else -> {
@@ -262,10 +265,10 @@ class PlayBillingPurchases(private val context: Context, private val scope: Coro
                 ProPurchases.Product(formattedPrice = details.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice)
             }
             if (product == null) {
-                Log.i(TAG, "Pro product not found: ${result.billingResult.responseCode} ${result.billingResult.debugMessage}")
+                AppLog.i(TAG, "Pro product not found: ${result.billingResult.responseCode} ${result.billingResult.debugMessage}")
             }
         } catch (ex: Exception) {
-            Log.w(TAG, "Couldn't load the Pro product", ex)
+            AppLog.w(TAG, "Couldn't load the Pro product", ex)
         }
     }
 
@@ -281,7 +284,7 @@ class PlayBillingPurchases(private val context: Context, private val scope: Coro
                 val ackResult = billingClient?.acknowledgePurchase(
                     AcknowledgePurchaseParams.newBuilder().setPurchaseToken(plusPurchase.purchaseToken).build()
                 )
-                Log.i(TAG, "Pro purchase acknowledged: ${ackResult?.responseCode}")
+                AppLog.i(TAG, "Pro purchase acknowledged: ${ackResult?.responseCode}")
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Couldn't acknowledge the Pro purchase", ex, "pro.acknowledge")
             }

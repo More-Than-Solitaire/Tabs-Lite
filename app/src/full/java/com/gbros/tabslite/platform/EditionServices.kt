@@ -41,14 +41,14 @@ object EditionServices {
 
     fun accountFunctions(): AccountFunctions = FirebaseAccountFunctions()
 
-    fun purchases(context: Context, scope: CoroutineScope): ProPurchases = PlayBillingPurchases(context.applicationContext, scope)
+    fun purchases(context: Context, scope: CoroutineScope): ProPurchases = PlayBillingPurchases(context, scope)
 
     fun remotePlaylists(): RemotePlaylistStore = FirestoreRemotePlaylistStore()
 
     /**
      * Feedback goes to Sentry's User Feedback
      */
-    fun feedback(context: Context): FeedbackSender = SentryFeedback
+    fun feedback(): FeedbackSender = SentryFeedback
 
     /**
      * Keep the backend's cache in memory instead of on the device's storage, which is full. Called
@@ -60,11 +60,12 @@ object EditionServices {
      * Start Sentry, and send error reports, metrics and StrictMode violations to it
      */
     fun initDiagnostics(app: Application) {
-        initSentry(app)
+        val debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        initSentry(app, debuggable)
         ErrorReports.reporter = SentryErrorReporter
         UsageMetrics.sink = SentryMetricsSink(app)
         // after Sentry has started, which reads its settings and cache from the disk
-        StrictModeWatcher.start(app, debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
+        StrictModeWatcher.start(app, debuggable)
     }
 
     /**
@@ -84,11 +85,10 @@ object EditionServices {
      * Starts Sentry (its automatic start is off in the manifest, which still supplies the DSN and
      * environment) with the filters that keep issues about bugs and keep personal data out.
      */
-    private fun initSentry(app: Application) {
+    private fun initSentry(app: Application, debuggable: Boolean) {
         SentryAndroid.init(app) { options ->
             // enough to see slow screens and startup; errors and metrics aren't sampled. Debug
             // builds keep every trace, so performance work on a phone shows up right away.
-            val debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
             options.tracesSampleRate = if (debuggable) 1.0 else 0.2
             options.isEnableTimeToFullDisplayTracing = true
 

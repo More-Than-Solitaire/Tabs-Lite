@@ -57,7 +57,7 @@ class AndroidAppContainer private constructor(
     nowPlayingSource = MediaSessionNowPlayingSource(context),
     documents = ContentResolverDocumentFiles(context.contentResolver),
     tabPdfWriter = AndroidTabPdfWriter,
-    feedback = EditionServices.feedback(context),
+    feedback = EditionServices.feedback(),
     newAudioInput = { MicrophoneAudioInput(context) },
     newAudioOutput = { AudioTrackOutput() },
     compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") },
