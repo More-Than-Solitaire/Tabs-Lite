@@ -41,32 +41,9 @@ scripts/check-foss-deps.sh
 
 **Local signed builds (optional):** the `release` signing config reads `TABSLITE_KEYSTORE_FILE`, `TABSLITE_KEYSTORE_PASSWORD`, `TABSLITE_KEY_ALIAS` and `TABSLITE_KEY_PASSWORD`, and falls back to the debug key when they're unset. Sentry uploads run only when `SENTRY_AUTH_TOKEN` is set or a local `sentry.properties` exists.
 
-## One-time GitHub setup (repo admin)
+## Release secrets
 
-Already done for this repository; this is what to recreate on a new one.
-
-**`release` environment** (Settings → Environments). There is no required reviewer, because only an admin can push a release tag. Instead, set *Deployment branches and tags* to *Selected branches and tags*, with the tag rule `v*` and the branch rule `master` (which allows dry runs). Add these environment secrets, not repository secrets, so no PR workflow can read them:
-
-| Secret                      | How to get it |
-|-----------------------------|---------------|
-| `KEYSTORE_BASE64`           | `[Convert]::ToBase64String([IO.File]::ReadAllBytes("path\to\keystore.jks"))` in PowerShell, or `base64 -w0 keystore.jks` |
-| `KEYSTORE_PASSWORD`         | keystore password |
-| `KEY_ALIAS`                 | key alias |
-| `KEY_PASSWORD`              | key password |
-| `SENTRY_AUTH_TOKEN`         | Sentry → Settings → Auth Tokens (org token with `project:releases`, `project:write` and `org:read`) |
-| `PLAY_SERVICE_ACCOUNT_JSON` | the full JSON key of the Play service account (below) |
-
-**Rulesets** (Settings → Rules → Rulesets), both with Repository admin on the bypass list:
-- `master` (default branch): require a pull request (0 approvals, since a solo maintainer can't approve their own PR), require the `format`, `lint`, `test` and `build` checks, and block force pushes and deletion.
-- `release tags` (tags matching `v*`): restrict creation, updates and deletion, so only admins can push the tags that trigger a release.
-
-**Actions settings** (Settings → Actions → General): workflow permissions *Read repository contents and packages* (the release workflow asks for `contents: write` itself), and require approval for fork pull request workflows from first-time contributors.
-
-**Google Play service account:**
-1. In Google Cloud, create a service account and a JSON key for it.
-2. In Play Console → Users and permissions → *Invite new users*, add its email, and grant **Release apps to testing tracks** and *View app information* for Tabs Lite.
-3. Store the JSON key as `PLAY_SERVICE_ACCOUNT_JSON` in the `release` environment.
-4. Check that Tabs Lite uses **Play App Signing** (Play Console → Test and release → App integrity). Then the keystore in CI is only the *upload* key, which Play support can reset if it leaks.
+The Release workflow runs in the `release` environment (Settings → Environments), which only deploys `master` and `v*` tags. Its secrets are `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` (the upload key), `SENTRY_AUTH_TOKEN` (an org token with `project:releases`, `project:write` and `org:read`) and `PLAY_SERVICE_ACCOUNT_JSON` (the Play service account's JSON key, allowed to release to testing tracks). Replace one by editing it there. Tabs Lite uses Play App Signing, so the keystore is only the upload key, which Play support can reset if it leaks.
 
 ## F-Droid
 
