@@ -129,7 +129,7 @@ data class EditorContent(val lines: List<DocLine>) {
         val empty = DocLine(ChordLine(""), origin)
         val current = lines.getOrNull(line)
         val newLines = lines.toMutableList()
-        val headerAt = if (current != null && current.line.isEmptyLine()) {
+        val headerAt = if (current != null && current.line.isBlank) {
             newLines[line] = header
             line
         } else {
@@ -237,9 +237,9 @@ data class EditorContent(val lines: List<DocLine>) {
             // empty lines between two staff lines join the staff
             var i = 0
             while (i < lines.size) {
-                if (!staff[i] && lines[i].line.isEmptyLine() && i > 0 && staff[i - 1]) {
+                if (!staff[i] && lines[i].line.isBlank && i > 0 && staff[i - 1]) {
                     var j = i
-                    while (j < lines.size && !staff[j] && lines[j].line.isEmptyLine()) j++
+                    while (j < lines.size && !staff[j] && lines[j].line.isBlank) j++
                     if (j < lines.size && staff[j]) for (k in i until j) staff[k] = true
                     i = j
                 } else {
@@ -292,11 +292,7 @@ data class EditorContent(val lines: List<DocLine>) {
             val newTexts = newText.split('\n')
             if (old.isEmpty()) return newTexts.map { DocLine(ChordLine(it), newOrigin) }
 
-            val maxCommon = minOf(oldText.length, newText.length)
-            var prefix = 0
-            while (prefix < maxCommon && oldText[prefix] == newText[prefix]) prefix++
-            var suffix = 0
-            while (suffix < maxCommon - prefix && oldText[oldText.length - 1 - suffix] == newText[newText.length - 1 - suffix]) suffix++
+            val (prefix, suffix) = commonAffix(oldText, newText)
             val oldEnd = oldText.length - suffix
             val newEnd = newText.length - suffix
 
@@ -340,4 +336,3 @@ data class EditorContent(val lines: List<DocLine>) {
     }
 }
 
-private fun EditorLine.isEmptyLine(): Boolean = text.isBlank() && (this !is ChordLine || chords.isEmpty())

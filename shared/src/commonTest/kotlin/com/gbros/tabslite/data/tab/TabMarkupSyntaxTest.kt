@@ -1,0 +1,84 @@
+package com.gbros.tabslite.data.tab
+
+import com.gbros.tabslite.data.tab.editor.ChordLine
+import com.gbros.tabslite.data.tab.editor.PlacedChord
+import com.gbros.tabslite.data.tab.editor.RawLine
+import com.gbros.tabslite.data.tab.editor.TabMarkup
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class TabMarkupSyntaxTest {
+    private fun segments(content: String) = TabMarkupSyntax.segments(content).map { Triple(it.text, it.inTab, it.blankLineBefore) }
+
+    @Test
+    fun contentIsSplitAtItsTabBlocks() {
+        assertEquals(
+            listOf(Triple("Intro", false, false), Triple("{ch:C}one", true, false), Triple("between", false, false), Triple("two\nthree", true, false)),
+            segments("Intro\n[tab]{ch:C}one[/tab]\nbetween\n[tab]two\nthree[/tab]\n"),
+        )
+    }
+
+    @Test
+    fun emptySegmentsAreLeftOut() {
+        assertEquals(emptyList(), segments(""))
+        assertEquals(emptyList(), segments(" \n[tab] [/tab]\n"))
+        assertEquals(listOf(Triple("a", true, false)), segments("[tab]a[/tab]"))
+    }
+
+    @Test
+    fun aBlankLineBetweenSegmentsIsRemembered() {
+        assertEquals(listOf(Triple("a", true, false), Triple("b", true, true)), segments("[tab]a[/tab]\n\n[tab]b[/tab]"))
+        assertEquals(listOf(Triple("a", true, false), Triple("b", true, false)), segments("[tab]a[/tab]\n[tab]b[/tab]"))
+        assertEquals(listOf(Triple("a", true, false), Triple("b", true, true)), segments("[tab]a[/tab]\r\n \r\n[tab]b[/tab]"))
+        assertEquals(listOf(Triple("a", true, false), Triple("b", true, true)), segments("[tab]a[/tab]\n[tab]\n\n[/tab]\n[tab]b[/tab]"))
+        assertEquals(listOf(Triple("text", false, false), Triple("b", true, true)), segments("text\n\n[tab]b[/tab]"))
+        assertEquals(listOf(Triple("a", true, false), Triple("text", false, true)), segments("[tab]a[/tab]\n\ntext"))
+    }
+
+    @Test
+    fun thereIsNoGapBeforeTheFirstSegment() {
+        assertEquals(listOf(Triple("a", true, false)), segments("\n\n[tab]a[/tab]"))
+    }
+
+    @Test
+    fun blankLinesAtTheEdgesOfATabBlockAreNotAGap() {
+        assertEquals(listOf(Triple("a", true, false), Triple("b", true, false)), segments("[tab]a\n\n[/tab][tab]\n\nb[/tab]"))
+    }
+
+    @Test
+    fun theEditorSplitsContentWhereTheTabScreenDoes() {
+        val content = "Intro {ch:C}\n\n[tab]{ch:Am}one[/tab]\n[tab]two\n\n[/tab]text\n\n[tab]e|--0--|\nB|--1--|[/tab]"
+        val shown = TabContent(content).contentBlocks.map { it.tab to it.spaceBefore }
+        val edited = TabMarkup.parse(content).blocks.map { it.inTab to (it.lines.first() == ChordLine("")) }
+        assertEquals(shown, edited)
+    }
+
+    @Test
+    fun aSectionHeaderIsALineOfOneBracketedName() {
+        assertEquals("Chorus", TabMarkupSyntax.sectionName("[Chorus]"))
+        assertEquals("Verse 2", TabMarkupSyntax.sectionName("  [Verse 2] "))
+        assertNull(TabMarkupSyntax.sectionName("[a] and [b]"))
+        assertNull(TabMarkupSyntax.sectionName("Chorus"))
+        assertNull(TabMarkupSyntax.sectionName("[]"))
+    }
+
+    @Test
+    fun aLineIsReadWithItsChordsWhereTheirTagsWere() {
+        assertEquals(ChordLine("Hello world", listOf(PlacedChord(0, "C"), PlacedChord(6, "G/B"))), TabMarkup.parseLine("{ch:C}Hello {ch:G/B}world"))
+        assertEquals(ChordLine("no chords"), TabMarkup.parseLine("no chords"))
+    }
+
+    @Test
+    fun aLineWithAChordTagThatIsNeverClosedIsKeptAsItIs() {
+        assertEquals(RawLine("{ch:C}Hello {ch:G"), TabMarkup.parseLine("{ch:C}Hello {ch:G"))
+        assertEquals(RawLine("{ch:"), TabMarkup.parseLine("{ch:"))
+    }
+
+    @Test
+    fun aLineIsWrittenBackWithItsChordTags() {
+        val line = "{ch:C}Hello {ch:G/B}world"
+        assertEquals(line, TabMarkup.serializeLine(TabMarkup.parseLine(line)))
+        assertEquals("[C]Hello [G/B]world", TabMarkup.serializeLine(TabMarkup.parseLine(line)) { "[$it]" })
+    }
+}

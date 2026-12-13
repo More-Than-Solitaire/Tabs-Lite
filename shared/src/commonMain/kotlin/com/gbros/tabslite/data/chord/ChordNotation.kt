@@ -52,7 +52,7 @@ enum class ChordNotation {
     }
 
     private companion object {
-        val NATURALS = mapOf('C' to 0, 'D' to 2, 'E' to 4, 'F' to 5, 'G' to 7, 'A' to 9, 'B' to 11)
+        val NATURALS = NoteNames.NATURAL_PITCH_CLASSES
         val SOLFEGE = mapOf('C' to "Do", 'D' to "Re", 'E' to "Mi", 'F' to "Fa", 'G' to "Sol", 'A' to "La", 'B' to "Si")
     }
 }

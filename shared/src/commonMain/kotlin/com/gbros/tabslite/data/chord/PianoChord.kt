@@ -27,9 +27,6 @@ data class PianoChordVoicing(
  * Works out piano voicings from chord names, so piano chords don't need any data from the backend.
  */
 object PianoChord {
-    private val NOTE_PITCH_CLASSES = mapOf('C' to 0, 'D' to 2, 'E' to 4, 'F' to 5, 'G' to 7, 'A' to 9, 'B' to 11)
-    private val SHARP_NAMES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-    private val FLAT_NAMES = listOf("C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B")
 
     /**
      * Chords with more notes than this only get a root position voicing, since inversions of big
@@ -44,24 +41,12 @@ object PianoChord {
      * @return The voicings for this chord, or null if the chord name couldn't be understood
      */
     fun voicings(chordName: String): List<PianoChordVoicing>? {
-        val name = chordName.trim().replace("6/9", "69")
-        val slashIndex = name.indexOf('/')
-        val chordPart = if (slashIndex >= 0) name.substring(0, slashIndex) else name
-
-        val bassPitchClass = if (slashIndex >= 0) {
-            val (pitchClass, length) = parseNote(name, slashIndex + 1) ?: return null
-            if (slashIndex + 1 + length != name.length) return null  // something other than a note after the slash
-            pitchClass
-        } else {
-            null
-        }
-
-        val (rootPitchClass, rootLength) = parseNote(chordPart, 0) ?: return null
-        val intervals = parseIntervals(chordPart.substring(rootLength)) ?: return null
+        val notes = notes(chordName) ?: return null
+        val bassPitchClass = notes.bass
 
         // with a separate bass note, play the chord in the octave above it
         val chordOffset = if (bassPitchClass != null) 12 else 0
-        val rootPosition = intervals.map { it + rootPitchClass + chordOffset }.sorted()
+        val rootPosition = notes.intervals.map { it + notes.root + chordOffset }.sorted()
 
         val inversionCount = if (rootPosition.size <= MAX_NOTES_FOR_INVERSIONS) rootPosition.size else 1
         val voicings = (0 until inversionCount).map { inversion ->
@@ -87,31 +72,44 @@ object PianoChord {
     }
 
     /**
+     * The notes of a chord, as pitch classes (C = 0)
+     *
+     * @param bass The bass note of a slash chord (the B in G/B), or null
+     * @param intervals The chord's notes in semitones above its [root], starting with 0 for the root
+     */
+    internal class Notes(val root: Int, val bass: Int?, val intervals: List<Int>) {
+        /** Every pitch class in the chord, including the bass note */
+        val pitchClasses: Set<Int> get() = (intervals.map { (root + it) % 12 } + listOfNotNull(bass)).toSet()
+    }
+
+    /**
+     * The notes of a chord name like Am7, G/B or F#m7b5, or null if the name couldn't be understood
+     */
+    internal fun notes(chordName: String): Notes? {
+        val name = chordName.trim().replace("6/9", "69")
+        val slashIndex = name.indexOf('/')
+        val chordPart = if (slashIndex >= 0) name.substring(0, slashIndex) else name
+
+        val bassPitchClass = if (slashIndex >= 0) {
+            val (pitchClass, length) = NoteNames.noteAt(name, slashIndex + 1) ?: return null
+            if (slashIndex + 1 + length != name.length) return null  // something other than a note after the slash
+            pitchClass
+        } else {
+            null
+        }
+
+        val (rootPitchClass, rootLength) = NoteNames.noteAt(chordPart) ?: return null
+        val intervals = parseIntervals(chordPart.substring(rootLength)) ?: return null
+        return Notes(rootPitchClass, bassPitchClass, intervals)
+    }
+
+    /**
      * Get the name of the note for a key on the keyboard
      *
      * @param key The semitone index from the C at the left edge of the keyboard
      * @param useFlats Whether to name black keys with flats (Bb) or sharps (A#)
      */
-    fun noteName(key: Int, useFlats: Boolean): String {
-        val pitchClass = ((key % 12) + 12) % 12
-        return if (useFlats) FLAT_NAMES[pitchClass] else SHARP_NAMES[pitchClass]
-    }
-
-    /**
-     * Parse a note name (e.g. C, F#, Bb) at the start index of the passed text.
-     *
-     * @return The pitch class of the note (C = 0) and how many characters it used, or null if
-     * there's no note at the start index
-     */
-    private fun parseNote(text: String, start: Int): Pair<Int, Int>? {
-        val letter = text.getOrNull(start) ?: return null
-        val natural = NOTE_PITCH_CLASSES[letter] ?: return null
-        return when (text.getOrNull(start + 1)) {
-            '#', '♯' -> Pair((natural + 1) % 12, 2)
-            'b', '♭' -> Pair((natural + 11) % 12, 2)
-            else -> Pair(natural, 1)
-        }
-    }
+    fun noteName(key: Int, useFlats: Boolean): String = NoteNames.name(key.mod(12), useFlats)
 
     /**
      * Turn a chord suffix (everything after the root note, e.g. m7b5, maj9, 7sus4, add9) into the
