@@ -30,8 +30,7 @@ class ChromaFrame(val chroma: DoubleArray, val rms: Double, val flux: Double, va
  * places each at its interpolated frequency, and adds its log-compressed level to the nearest
  * pitch class.
  *
- * Pure Kotlin with no Android dependencies, so it can be unit tested. Not thread safe: buffers
- * are reused between calls.
+ * Not thread safe: buffers are reused between calls.
  *
  * @param sampleRate Sample rate of the audio passed to [process]
  * @param windowSize Samples analyzed per call. Must be a power of two.

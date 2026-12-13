@@ -8,7 +8,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 @Composable
@@ -18,24 +20,24 @@ fun RemovePlaylistEntryConfirmationDialog(onConfirm: () -> Unit, onDismiss: () -
             Icon(Icons.Default.Delete, contentDescription = null)
         },
         title = {
-            Text(text = "Remove from playlist?")
+            Text(text = stringResource(R.string.remove_playlist_entry_dialog_title))
         },
         text = {
-            Text(text = "You'll have to go find the song again if you want to add it back to the playlist.")
+            Text(text = stringResource(R.string.remove_playlist_entry_dialog_message))
         },
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
             ) {
-                Text("Delete", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.generic_action_delete), color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss
             ) {
-                Text("Cancel")
+                Text(stringResource(R.string.generic_action_cancel))
             }
         }
     )

@@ -4,7 +4,8 @@
  * loads are kept and sent once it has.
  *
  * Report unexpected failures with [reportError]; expected ones (offline, a closed popup) are
- * dropped. Never put search queries, emails or account IDs in messages or tags.
+ * dropped. Never put emails or account IDs in messages or tags (tab, song and playlist IDs and
+ * search queries are fine).
  */
 import { isExpected, routeName } from './model/errors';
 

@@ -30,7 +30,9 @@ public final class FakeJoinViewModel: JoinViewModeling {
     }
 
     public var state: JoinUiState {
-        JoinUiState(target: target, isSignedIn: store.isSignedIn, name: name, nameRevision: 1, status: status)
+        var state = JoinUiState(target: target, isSignedIn: store.isSignedIn, name: name, nameRevision: 1, status: status)
+        state.fillDerivedValues()
+        return state
     }
 
     public func onNameChange(name: String) { self.name = name }
@@ -76,6 +78,7 @@ public final class FakeTabSharingViewModel: TabSharingViewModeling {
         state.hasLeft = hasLeft
         state.message = message
         state.proAvailable = store.accountsAvailable
+        state.fillDerivedValues()
         return state
     }
 

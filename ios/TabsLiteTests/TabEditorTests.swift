@@ -1,8 +1,8 @@
 import SharedStubs
 import XCTest
 
-// Ports of shared/src/{commonTest,androidHostTest}/.../data/tab/editor/{TabStaffTest,EditorContentTest,TabMarkupTest}.kt, so the Swift stand-ins
-// behave like the Kotlin editor the adapter will use
+// Ports of shared/src/{commonTest,androidHostTest}/.../data/tab/editor/{TabStaffTest,EditorContentTest,TabMarkupTest}.kt, so the Swift port
+// the fake editor runs (SharedStubs/Editor) behaves like the Kotlin editor
 
 final class SanitizeChordNameTests: XCTestCase {
     /// As Kotlin's, which filters the characters "\r" and "\n": Swift counts "\r\n" as one Character

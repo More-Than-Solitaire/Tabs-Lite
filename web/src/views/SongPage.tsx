@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { artistUrl, fetchSong, fetchSongVersions, type Song } from '../data/songs';
 import type { Tab } from '../data/tabs';
 import { ratingSummary } from '../model/rating';
 import { selectedType, typeCounts, versionsOfType } from '../model/versions';
 import { navigate } from '../router';
-import { createTabUrl } from './CreateTabPage';
 import { SearchBox } from './components/SearchBox';
+import { useTitle } from './components/useTitle';
+import { createTabUrl, tabUrl } from './routes';
+import { capitalize } from './text';
 
 type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'loaded'; song: Song | null; versions: Tab[] };
 
@@ -36,13 +38,12 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
   const artistName = state.kind === 'loaded' ? (state.song?.artistName ?? state.versions[0]?.artistName ?? '') : '';
   const artistId = state.kind === 'loaded' ? state.song?.artistId || state.versions[0]?.artistId : undefined;
 
-  useEffect(() => {
-    if (songName) document.title = `${songName} by ${artistName} · Tabs Lite`;
-  }, [songName, artistName]);
+  useTitle(songName ? `${songName} by ${artistName}` : null);
 
   // a type picked from a link may be on a pill that's scrolled out of view
+  const selectedPill = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    document.querySelector('.type-pills [aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    selectedPill.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [state.kind, type]);
 
   switch (state.kind) {
@@ -69,7 +70,7 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
     navigate(url.pathname + url.search, true);
   };
   return (
-    <article class="song-page">
+    <article>
       <header class="tab-header">
         <h1>{songName}</h1>
         {artistName && (
@@ -87,7 +88,14 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
       )}
       <div class="type-pills" role="radiogroup" aria-label="Type">
         {types.map(({ type: t, count }) => (
-          <button key={t} type="button" role="radio" aria-checked={t === shownType} onClick={() => selectType(t)}>
+          <button
+            key={t}
+            ref={t === shownType ? selectedPill : undefined}
+            type="button"
+            role="radio"
+            aria-checked={t === shownType}
+            onClick={() => selectType(t)}
+          >
             {t}
             <span class="count">{count}</span>
           </button>
@@ -101,7 +109,7 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
         <ul class="version-list">
           {versions.map((tab) => (
             <li key={tab.id}>
-              <a href={`/tab/${encodeURIComponent(tab.id)}`}>
+              <a href={tabUrl(tab.id)}>
                 {tab.part ? `${capitalize(tab.part)} · ` : ''}Version {tab.version || 1}
               </a>
               <span class="song-meta">
@@ -116,6 +124,3 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
   );
 }
 
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}

@@ -20,9 +20,9 @@ class UgJsonTest {
         t.status, t.tabAccessType, t.tonalityName, t.versionDescription, t.isVerified, t.versionsCount,
     ).joinToString("|")
 
-    private val wonderwall1 = "7567-2165047|7567-12658|Wonderwall|Oasis|7567-1146|Chords||13|4521|4.81457|1121731200|approved|public|F#m|Capo 2 & <strum> 'pattern'|true|4"
-    private val wonderwall2 = "7567-2165048|7567-12658|Wonderwall|Oasis|7567-1146|Tabs|intro|2|12|4.0|1131731200|approved|public|||false|4"
-    private val senorita = "7567-99|7567-7|Señorita – 日本|Ünïcode \"Band\"|7567-8|Ukulele Chords||1|0|0.0|0|pending|public|C||false|2"
+    private val wonderwall1 = "7567-2165047|7567-12658|Wonderwall|Oasis|7567-1146|Chords||13|4521|4.81457|1121731200|approved|public|F#m|Capo 2 & <strum> 'pattern'|true|2"
+    private val wonderwall2 = "7567-2165048|7567-12658|Wonderwall|Oasis|7567-1146|Tabs|intro|2|12|4.0|1131731200|approved|public|||false|2"
+    private val senorita = "7567-99|7567-7|Señorita – 日本|Ünïcode \"Band\"|7567-8|Ukulele Chords||1|0|0.0|0|pending|public|C||false|1"
 
     @Test
     fun aSearchPageReadsAsGsonReadIt() {
@@ -60,7 +60,7 @@ class UgJsonTest {
     fun missingFieldsGetDefaults() {
         // Gson left missing text fields null, so building the tab failed; defaults are used now
         val page = UgJson.searchPage("""{"tabs":[{"id":5,"song_id":6,"song_name":"X","artist_id":7,"artist_name":"Y"}],"artists":[]}""")
-        assertEquals(listOf("7567-5|7567-6|X|Y|7567-7|||0|0|0.0|0|||||false|2"), page.getTabsInOrder().map(::dump))
+        assertEquals(listOf("7567-5|7567-6|X|Y|7567-7|||0|0|0.0|0|||||false|1"), page.getTabsInOrder().map(::dump))
         assertNull(UgJson.searchPage("""{"tabs":[],"artists":[]}""").didYouMean)
     }
 

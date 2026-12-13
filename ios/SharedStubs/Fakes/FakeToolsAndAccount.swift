@@ -35,6 +35,7 @@ public final class FakeTunerViewModel: TunerViewModeling {
         state.isPlus = store.isPlus
         state.proAvailable = store.accountsAvailable
         state.microphoneError = microphoneError
+        state.fillDerivedValues()
         return state
     }
 
@@ -96,6 +97,7 @@ public final class FakeTuningPickerViewModel: TuningPickerViewModeling {
         state.notation = store.settings.chordNotation
         state.isPlus = store.isPlus
         state.proAvailable = store.accountsAvailable
+        state.fillDerivedValues()
         return state
     }
 
@@ -133,6 +135,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         state.isPlus = store.isPlus
         state.proAvailable = store.accountsAvailable
         state.chordNotation = store.settings.chordNotation
+        state.fillDerivedValues()
         return state
     }
 
@@ -220,47 +223,16 @@ public final class FakeFeedbackSender: FeedbackSender {
     public func send(message: String, email: String?, tags: [String: String]) async {}
 }
 
-/// A 110 Hz tone (the A string) with a little noise
-public final class FakeAudioInput: AudioInput {
-    public let sampleRate = 44_100
-    public init() {}
-    public func windows(windowSize: Int, hopSize: Int) -> AsyncThrowingStream<[Float], Error> {
-        let rate = Double(sampleRate)
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                var start = 0
-                while !Task.isCancelled {
-                    let window = (0..<windowSize).map { i in Float(sin(2 * .pi * 110 * Double(start + i) / rate)) * 0.5 + Float.random(in: -0.01...0.01) }
-                    continuation.yield(window)
-                    start += hopSize
-                    try? await Task.sleep(nanoseconds: UInt64(Double(hopSize) / rate * 1_000_000_000))
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
-    public func requestPermission() async -> Bool { true }
-}
-
 public final class FakeGoogleSignIn: GoogleSignInProvider {
     public init() {}
     @MainActor public func signIn() async throws -> SignInCredential { SignInCredential(provider: .google, idToken: "fake-google-token") }
-}
-
-public final class FakeAppleSignIn: AppleSignInProvider {
-    public init() {}
-    public func newNonce() -> (raw: String, hashed: String) { ("fake-nonce", "fake-nonce-sha256") }
 }
 
 public final class FakeStoreBilling: StoreBilling {
     public init() {}
     /// Tabs Lite Pro is $8.99 a year on iOS; StoreKit gives the localized price (`Product.displayPrice`)
     public var plusPrice: String? { "$8.99" }
-    public var purchaseToken: String? { nil }
     public func purchase(appAccountToken: UUID) async throws -> Bool { true }
-    public func refreshPurchases() async {}
-    @MainActor public func showManageSubscriptions() async {}
 }
 
 public final class FakeTabPdfRenderer: TabPdfRenderer {
@@ -281,7 +253,7 @@ public final class FakeViewModelFactory: ViewModelFactory {
     }
 
     public static func fakeServices(pdf: TabPdfRenderer = FakeTabPdfRenderer()) -> PlatformServices {
-        PlatformServices(audioInput: FakeAudioInput(), feedback: FakeFeedbackSender(), storage: FakeStorageStatus(), googleSignIn: FakeGoogleSignIn(), appleSignIn: FakeAppleSignIn(), billing: FakeStoreBilling(), pdf: pdf)
+        PlatformServices(feedback: FakeFeedbackSender(), storage: FakeStorageStatus(), googleSignIn: FakeGoogleSignIn(), billing: FakeStoreBilling(), pdf: pdf)
     }
 
     public func home() -> any HomeViewModeling { FakeHomeViewModel(store: store, storage: services.storage, feedback: services.feedback) }

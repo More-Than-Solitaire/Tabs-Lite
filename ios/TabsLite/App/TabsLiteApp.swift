@@ -10,7 +10,7 @@ struct TabsLiteApp: App {
 
     init() {
         // the fakes start with a free account; screenshots of the Pro states launch with `-pro`
-        if ScreenshotOptions.pro { FakeStore.shared.isPlus = true }
+        if LaunchArguments.current.pro { FakeStore.shared.isPlus = true }
         #if FOSS
         // the edition without accounts, on the fakes too
         FakeStore.shared.accountsAvailable = false

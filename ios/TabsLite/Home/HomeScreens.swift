@@ -52,10 +52,7 @@ struct SongListScreen: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 CreateTabMenu(
-                    onCreate: {
-                        // without accounts, tabs are created on tabslite.com
-                        if let web = state.createTabOnWebUrl, let url = URL(string: web) { openURL(url) } else { router.push(.createTab(importUri: nil)) }
-                    },
+                    onCreate: { router.push(.createTab(importUri: nil), orOpen: state.createTabOnWebUrl, with: openURL) },
                     onImport: state.showImportTab ? { importingTab = true } : nil
                 )
             }
@@ -267,8 +264,7 @@ struct SettingsScreen: View {
 
             Section(L.s("action_create_tab")) {
                 Button {
-                    // without accounts, tabs are created on tabslite.com
-                    if let web = state.createTabOnWebUrl, let url = URL(string: web) { openURL(url) } else { router.push(.createTab(importUri: nil)) }
+                    router.push(.createTab(importUri: nil), orOpen: state.createTabOnWebUrl, with: openURL)
                 } label: {
                     Label(L.s("menu_action_create_tab"), systemImage: "square.and.pencil")
                 }

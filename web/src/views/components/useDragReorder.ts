@@ -16,7 +16,7 @@ interface Session {
   frame: number;
 }
 
-export interface DragState {
+interface DragState {
   from: number;
   to: number;
   offset: number;

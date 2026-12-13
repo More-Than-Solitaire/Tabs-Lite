@@ -74,17 +74,15 @@ struct TunerScreen: View {
         .sensoryFeedback(.success, trigger: state.reading?.inTune == true) { wasInTune, inTune in
             !wasInTune && inTune && state.hapticsEnabled
         }
-        // listens while the screen is showing and the app is in the foreground, as Android's LifecycleResumeEffect
-        // tuning is hands-free, so the screen stays on as on Android (`KeepScreenOn()` in TunerScreen.kt); onAppear
-        // and onDisappear alternate, so `visible` keeps acquire and release paired
+        // Listens while the screen is showing and the app is in the foreground, as Android's LifecycleResumeEffect
+        // does. Tuning is hands-free, so the screen stays on (`KeepScreenOn()` in TunerScreen.kt).
+        .keepsScreenOn()
         .onAppear {
-            if !visible { KeepScreenOn.acquire() }
             visible = true
             listenIfAllowed()
-            if ScreenshotOptions.sheet == .tunerSettings { showingSettings = true }
+            if LaunchArguments.current.sheet == .tunerSettings { showingSettings = true }
         }
         .onDisappear {
-            if visible { KeepScreenOn.release() }
             visible = false
             viewModel.stopListening()
         }
@@ -389,7 +387,7 @@ struct TuningPickerScreen: View {
             }
             Button {
                 if state.isPlus {
-                    editing = Tuning(id: UUID().uuidString, instrument: instrument, strings: TuningPresets.all.first { $0.instrument == instrument }?.strings ?? [40, 45, 50, 55, 59, 64], isPlus: true, customName: L.s("tuner_custom_default_name"))
+                    editing = newCustomTuning()
                 } else {
                     router.push(.account)
                 }
@@ -400,6 +398,17 @@ struct TuningPickerScreen: View {
                 Button(L.s("plus_action_get")) { router.push(.account) }
             }
         }
+    }
+
+    /// A custom tuning to edit, starting from the instrument's standard tuning (its first preset)
+    private func newCustomTuning() -> Tuning {
+        Tuning(
+            id: UUID().uuidString,
+            instrument: instrument,
+            strings: state.presetsFor(instrument).first?.strings ?? TuningPresets.guitarStandard.strings,
+            isPlus: true,
+            customName: L.s("tuner_custom_default_name")
+        )
     }
 
     private func tuningRow(_ tuning: Tuning) -> some View {

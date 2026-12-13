@@ -2,6 +2,7 @@ package com.gbros.tabslite.data.chord
 
 import com.gbros.tabslite.data.tab.ChordSpan
 import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.data.tab.TabMarkupSyntax
 import com.gbros.tabslite.data.tab.TabText
 
 /**
@@ -43,7 +44,6 @@ class ChordSequence(
     val distinctChords: List<ChordEvent> = events.distinctBy { it.name }
 
     companion object {
-        private val SECTION_HEADER = Regex("^\\s*\\[[^\\]\\[]+]\\s*$")
 
         val EMPTY = ChordSequence(emptyList(), emptyList())
 
@@ -76,13 +76,13 @@ class ChordSequence(
                         annotationIndex++
                     }
 
-                    if (lineAnnotations.isEmpty() && SECTION_HEADER.matches(text.substring(lineStart, lineEnd))) {
+                    if (lineAnnotations.isEmpty() && TabMarkupSyntax.sectionName(text.substring(lineStart, lineEnd)) != null) {
                         sectionPending = true
                     }
 
                     for (annotation in lineAnnotations) {
                         val name = annotation.chord.trim()
-                        val notes = notesOf(name) ?: continue
+                        val notes = PianoChord.notes(name) ?: continue
                         if (sectionPending) {
                             sectionStarts.add(events.size)
                             sectionPending = false
@@ -106,17 +106,6 @@ class ChordSequence(
             }
 
             return ChordSequence(events, sectionStarts)
-        }
-
-        private data class ChordNotes(val root: Int, val bass: Int?, val pitchClasses: Set<Int>)
-
-        private fun notesOf(chordName: String): ChordNotes? {
-            val voicings = PianoChord.voicings(chordName) ?: return null
-            // the root position voicing has the root as its lowest key
-            val rootPosition = voicings.firstOrNull { it.inversion == 0 } ?: return null
-            val root = rootPosition.keys.first() % 12
-            val bass = rootPosition.bassKey?.let { it % 12 }
-            return ChordNotes(root, bass, rootPosition.allKeys.map { it % 12 }.toSet())
         }
     }
 }

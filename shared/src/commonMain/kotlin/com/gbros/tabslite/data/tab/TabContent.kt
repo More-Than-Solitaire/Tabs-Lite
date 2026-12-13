@@ -4,8 +4,6 @@ import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordSimplifier
-import com.gbros.tabslite.utilities.AppLog
-import com.gbros.tabslite.utilities.TAG
 
 /**
  * Tab content (with `{ch:...}` chord tags) split into blocks to show, each a [TabText] with its
@@ -20,185 +18,72 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
     val chords: Set<String>
 
     init {
-        val processedResult = processTabContent(content)
-        this.contentBlocks = processedResult.first
-        this.chords = processedResult.second
-    }
-
-    //region Process Tab Content
-
-    /**
-     * Split a tab into blocks, marking every chord and link. Does not add click functionality.
-     */
-    private fun processTabContent(tabContent: String): Pair<List<TabContentBlock>, Set<String>> {
-        val tagPattern = Regex("\\[tab]([\\s\\S]*?)\\[/tab]")
-        val chordsSet = mutableSetOf<String>()
-        val contentBlocks = mutableListOf<TabContentBlock>()
-
-        // whether a blank line has been skipped since the last block: songs without [Verse] headings only mark
-        // where one verse ends with a blank line between their [tab] lines
-        var blankLineBefore = false
-
-        fun addOutsideText(raw: String) {
-            val text = raw.trim()
-            if (text.isEmpty()) {
-                blankLineBefore = blankLineBefore || hasBlankLine(raw)
-                return
-            }
-            blankLineBefore = blankLineBefore || hasBlankLine(raw.takeWhile { it.isWhitespace() })
-            val block = buildContentBlock(text, chordsSet, inline = true)
-            contentBlocks.add(TabContentBlock(block, tab = false, spaceBefore = blankLineBefore && contentBlocks.isNotEmpty()))
-            blankLineBefore = hasBlankLine(raw.takeLastWhile { it.isWhitespace() })
-        }
-
-        var lastIndex = 0
-        tagPattern.findAll(tabContent).forEach { matchResult ->
-            // Process text before the match (outside [tab] block)
-            addOutsideText(tabContent.substring(lastIndex, matchResult.range.first))
-
-            // Process the content inside the [tab] block
-            val tabBlockContent = matchResult.groupValues[1].trim()
-            if (tabBlockContent.isNotEmpty()) {
-                val tabBlock = buildContentBlock(tabBlockContent, chordsSet, inline = false)
+        val chordNames = mutableSetOf<String>()
+        contentBlocks = TabMarkupSyntax.segments(content).map { segment ->
+            val text = buildContentBlock(segment.text, chordNames, inline = !segment.inTab)
+            TabContentBlock(
+                text,
+                tab = segment.inTab,
                 // several lines in one [tab] block (tablature, chord charts) only line up in a monospace font
-                contentBlocks.add(
-                    TabContentBlock(
-                        tabBlock,
-                        tab = true,
-                        monospace = tabBlock.text.contains('\n'),
-                        spaceBefore = blankLineBefore && contentBlocks.isNotEmpty()
-                    )
-                )
-                blankLineBefore = false
-            } else {
-                blankLineBefore = blankLineBefore || hasBlankLine(matchResult.groupValues[1])
-            }
-
-            lastIndex = matchResult.range.last + 1
+                monospace = segment.inTab && text.text.contains('\n'),
+                spaceBefore = segment.blankLineBefore,
+            )
         }
-
-        // Process any remaining text after the last match (outside [tab] block)
-        if (lastIndex < tabContent.length) {
-            addOutsideText(tabContent.substring(lastIndex))
-        }
-
-        return Pair(contentBlocks, chordsSet)
-    }
-
-    /** Whether [whitespace] holds an empty line, that is two line breaks with only spaces between them. */
-    private fun hasBlankLine(whitespace: String): Boolean = BLANK_LINE_PATTERN.containsMatchIn(whitespace)
-
-    /**
-     * Build a block's text with its chords and hyperlinks
-     */
-    private fun buildContentBlock(content: String, chordsSet: MutableSet<String>, inline: Boolean): TabText {
-        return TabText.build {
-            appendChordContent(content, this, chordsSet, inline)
-
-            // Add active hyperlinks
-            val hyperlinks = getHyperLinks(currentText)
-            for (hyperlink in hyperlinks) {
-                // group 1 is the link itself, without the non-word character the pattern may match
-                // before it. It ends where the match does (MatchGroup.range is only on the JVM).
-                val linkGroup = hyperlink.groups[1] ?: continue
-                val end = hyperlink.range.last + 1
-                link(normalizeUrl(linkGroup.value), end - linkGroup.value.length, end)
-            }
-        }
-    }
-    /**
-     * Represents a found chord match, including its start and end indices in the original text,
-     * and the extracted chord name.
-     */
-    private data class ChordMatch(val start: Int, val end: Int, val chordName: String)
-
-    /**
-     * Finds the next occurrence of a chord tag (either [ch]...[/ch] or {ch:...}) starting from
-     * a given index.
-     * @param text The text to search within.
-     * @param startIndex The index to start the search from.
-     * @return A [ChordMatch] object if a chord is found, or null otherwise.
-     */
-    private fun findNextChordMatch(text: CharSequence, startIndex: Int): ChordMatch? {
-        val newStartTag = "{ch:"
-        val newEndTag = "}"
-
-        val nextNewStart = text.indexOf(newStartTag, startIndex)
-
-        // If no chords found at all
-        if (nextNewStart == -1) {
-            return null
-        }
-
-        // New format is first or only one
-        val firstIndex = nextNewStart
-        val endIndex = text.indexOf(newEndTag, firstIndex + newStartTag.length)
-        if (endIndex == -1) {
-            AppLog.w(TAG, "Couldn't find closing $newEndTag tag for chord starting at position $firstIndex")
-            return null // Malformed tag, skip this one
-        }
-        val chordName = text.subSequence(firstIndex + newStartTag.length, endIndex).toString()
-        return ChordMatch(firstIndex, endIndex + newEndTag.length, chordName)
+        chords = chordNames
     }
 
     /**
-     * Append a line with chords to the given builder, marking each chord
+     * Build a block's text with its chords and links marked, adding each chord's name to [chordNames]
      */
-    private fun appendChordContent(content: CharSequence, builder: TabText.Builder, chords: MutableSet<String>, inline: Boolean = false) {
-        var currentIndex = 0 // the index of the last already-consumed character in text
+    private fun buildContentBlock(content: String, chordNames: MutableSet<String>, inline: Boolean): TabText = TabText.build {
+        appendChordContent(content, chordNames, inline)
 
-        while (true) {
-            val chordMatch = findNextChordMatch(content, currentIndex) ?: break // No more chords found in the line
+        for (hyperlink in URL_PATTERN.findAll(currentText)) {
+            // group 1 is the link itself, without the non-word character the pattern may match
+            // before it. It ends where the match does (MatchGroup.range is only on the JVM).
+            val linkGroup = hyperlink.groups[1] ?: continue
+            val end = hyperlink.range.last + 1
+            link(normalizeUrl(linkGroup.value), end - linkGroup.value.length, end)
+        }
+    }
 
-            // Append any non-chord text before the current chord
-            builder.append(content.subSequence(currentIndex, chordMatch.start))
+    /**
+     * Append [content] without its chord tags, marking each chord: an [inline] one where its tag
+     * was, the others on the character after their tag
+     */
+    private fun TabText.Builder.appendChordContent(content: String, chordNames: MutableSet<String>, inline: Boolean) {
+        var index = 0 // how much of the content has been appended
+        for (tag in TabMarkupSyntax.CHORD_TAG.findAll(content)) {
+            append(content.substring(index, tag.range.first))
+            index = tag.range.last + 1
 
-            currentIndex = chordMatch.end
-            chords.add(chordMatch.chordName)
-
-            // get the next character after the chord tag. This is what we will attach the chord annotation to
-            var nextContentCharacter = content.elementAtOrNull(currentIndex)
-            if (inline || nextContentCharacter == null || nextContentCharacter == '{') {
-                nextContentCharacter = ' ' // chord tags should be ignored; use a space as the character to put the chord annotation on
-            } else {
-                currentIndex++ // consume the next character
-            }
-
-            // Append the next character, marked with the chord
-            builder.chord(chordMatch.chordName, inline) {
-                if (inline) {
-                    // leave content for the button to cover so the spacing isn't weird
-                    mark(TextMark.Hidden) {
-                        append(notation.display(chordMatch.chordName))
-                    }
-                    append('\u00A0')  // non-breaking space to give room for button padding
-                } else {
-                    append(nextContentCharacter)
+            val name = tag.groupValues[1]
+            chordNames.add(name)
+            if (inline) {
+                chord(name, inline = true) {
+                    // room for the chord's button, so the text around it isn't under it
+                    mark(TextMark.Hidden) { append(notation.display(name)) }
+                    append(' ') // the button's padding
                 }
+            } else {
+                // the chord goes on the character after its tag, or on a space if another tag or
+                // nothing follows it
+                val next = content.getOrNull(index)
+                val under = if (next == null || next == '{') ' ' else next.also { index++ }
+                chord(name, inline = false) { append(under) }
             }
         }
-
-        // Append any remaining non-chords after the last chord (or the entire line if no chords were found)
-        builder.append(content.substring(currentIndex))
+        append(content.substring(index))
     }
-
-    private fun getHyperLinks(s: String): Sequence<MatchResult> {
-        return URL_PATTERN.findAll(s)
-    }
-
-    //endregion Process Tab Content
 
     companion object {
-        private val CHORD_TAG = Regex("\\{ch:([^}]+?)\\}")
-        private val BLANK_LINE_PATTERN = Regex("\\n[ \\t\\r]*\\n")
-
         /**
          * Transpose [content] by [halfSteps]: its chords, and the fret numbers in its tablature.
          * Chords are written with flats if [useFlats], otherwise with sharps.
          */
         fun transpose(content: String, halfSteps: Int, useFlats: Boolean): String =
-            CHORD_TAG.replace(TablatureTranspose.transpose(content, halfSteps)) {
-                "{ch:" + Chord.transposeChord(it.groupValues[1], halfSteps, useFlats) + "}"
+            TabMarkupSyntax.CHORD_TAG.replace(TablatureTranspose.transpose(content, halfSteps)) {
+                TabMarkupSyntax.chordTag(Chord.transposeChord(it.groupValues[1], halfSteps, useFlats))
             }
 
         /**
@@ -210,13 +95,13 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
         fun simplify(content: String, profile: ChordProfile): String =
             content.split('\n').joinToString("\n") { line ->
                 var previous: String? = null
-                CHORD_TAG.replace(line) {
+                TabMarkupSyntax.CHORD_TAG.replace(line) {
                     val chord = ChordSimplifier.simplify(it.groupValues[1], profile)
                     if (profile.removeRepeats && chord == previous) {
                         ""
                     } else {
                         previous = chord
-                        "{ch:$chord}"
+                        TabMarkupSyntax.chordTag(chord)
                     }
                 }
             }

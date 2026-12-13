@@ -5,10 +5,11 @@ import { fetchPopularSongs, type Song } from '../data/songs';
 import { fetchTabs, type Tab } from '../data/tabs';
 import type { Playlist } from '../model/playlists';
 import { useLibrary } from '../store/library';
-import { FEATURES } from './AboutPage';
-import { isAndroid, openInAppUrl, PLAY_STORE_URL } from './components/AppBanner';
+import { FeatureList } from './components/FeatureList';
 import { SearchBox } from './components/SearchBox';
 import { SongList } from './components/SongList';
+import { isAndroid, openInAppUrl, PLAY_STORE_URL } from './links';
+import { playlistUrl, tabUrl } from './routes';
 
 /**
  * The landing page. Signed-in Pro accounts get search and browse; everyone else is pointed to the
@@ -59,21 +60,7 @@ function AppPromoHome() {
         </div>
       </section>
 
-      <section class="features" aria-labelledby="features-heading">
-        <h2 id="features-heading">What you can do</h2>
-        <ul>
-          {FEATURES.map((f) => (
-            <li key={f.title} class="feature">
-              <svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d={f.icon} />
-              </svg>
-              <h3>{f.title}</h3>
-              <p>{f.text}</p>
-              {f.href && <a href={f.href}>{f.link} →</a>}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <FeatureList />
 
       <p class="home-contribute">
         Missing a song, or know a better version? <a href="/create">Contribute a tab</a>.
@@ -191,7 +178,6 @@ function YourLibrary() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idKey]);
 
   return (
@@ -207,7 +193,7 @@ function YourLibrary() {
               const tab = tabs?.get(entry.tabId);
               return (
                 <li key={entry.tabId}>
-                  <a href={`/tab/${encodeURIComponent(entry.tabId)}`}>
+                  <a href={tabUrl(entry.tabId)}>
                     <span class="song-name">{tab?.songName ?? (tabs ? entry.tabId : 'Loading…')}</span>
                     {tab && <span class="song-artist">{tab.artistName}</span>}
                   </a>
@@ -242,7 +228,7 @@ function PlaylistCard({ playlist }: { playlist: Playlist }) {
   const count = playlist.entries.length;
   return (
     <li>
-      <a class="playlist-card" href={`/playlist/${encodeURIComponent(playlist.id)}`}>
+      <a class="playlist-card" href={playlistUrl(playlist.id)}>
         <span class="playlist-title">{playlist.title || 'Untitled playlist'}</span>
         {playlist.description && <span class="playlist-description">{playlist.description}</span>}
         <span class="song-meta">{count === 1 ? '1 song' : `${count} songs`}</span>

@@ -3,6 +3,7 @@ import {
   applyCustomization,
   LEVEL_DESCRIPTIONS,
   LEVEL_NAMES,
+  LEVEL_SHORT_NAMES,
   ORIGINAL_LEVEL,
   profileForLevel,
   QUALITIES,
@@ -14,8 +15,6 @@ import type { Preferences } from '../../store/settings';
 import { Modal } from './Modal';
 import { ProBadge } from './ProBadge';
 
-const SHORT_NAMES = ['Majors only', 'Majors & minors', '7ths & sus', 'With bass notes'];
-
 /**
  * The label for the button that opens this dialog, like the app's: "Simplify" while chords are
  * shown as written, otherwise a couple of words saying how they're simplified.
@@ -23,7 +22,7 @@ const SHORT_NAMES = ['Majors only', 'Majors & minors', '7ths & sus', 'With bass 
 export function simplifyLabel(prefs: Preferences, isPlus: boolean, active: boolean): string {
   if (!active) return 'Simplify';
   if (prefs.simplifyCustom && isPlus) return 'Custom';
-  return SHORT_NAMES[prefs.simplifyLevel] ?? 'Simplify';
+  return LEVEL_SHORT_NAMES[prefs.simplifyLevel] ?? 'Simplify';
 }
 
 /**
@@ -88,6 +87,7 @@ export function SimplifyChordsDialog({
                     type="button"
                     aria-pressed={kept}
                     disabled={!isPlus}
+                    // every other kind of chord simplifies down to a major chord, so those are always kept
                     onClick={() => quality !== 'MAJOR' && customize((c) => withQuality(c, quality, !kept))}
                   >
                     C{SUFFIX[quality]}

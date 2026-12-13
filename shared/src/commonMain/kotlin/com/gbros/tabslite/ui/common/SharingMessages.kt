@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.common
 
+import com.gbros.tabslite.data.sync.ShareProblem
 import com.gbros.tabslite.data.sync.SharingException
 import com.gbros.tabslite.data.sync.SharingProblem
 import com.gbros.tabslite.utilities.AppLog
@@ -32,4 +33,17 @@ internal fun sharingFailureMessage(ex: Exception, logTag: String, logMessage: St
         ErrorReports.unexpected(logTag, logMessage, ex, what)
         fallback
     }
+}
+
+/**
+ * What to tell the user when a playlist couldn't be shared or unshared because of this problem
+ */
+internal fun ShareProblem.message(): Message = when (this) {
+    ShareProblem.SignInNeeded -> Message.PlaylistShareSignInNeeded
+    ShareProblem.ProNeeded -> Message.PlaylistShareProNeeded
+    ShareProblem.NotShareable -> Message.PlaylistNotShareable
+    ShareProblem.ShareFailed -> Message.PlaylistShareFailed
+    ShareProblem.UnshareFailed -> Message.PlaylistUnshareFailed
+    ShareProblem.PrivateTabs -> Message.PrivateTabInSharedPlaylist
+    ShareProblem.SharedWithPeople -> Message.PlaylistSharedWithPeople
 }

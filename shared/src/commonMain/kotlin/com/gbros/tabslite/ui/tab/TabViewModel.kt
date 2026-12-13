@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.common.CreateOnWeb
+import com.gbros.tabslite.ui.common.createUserPlaylist
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.ChordFollowListener
@@ -100,6 +101,17 @@ private const val SIMPLIFY_START_LEVEL = 1
 private const val UG_TAB_ID_PREFIX = "7567-"
 
 /**
+ * The transposition shown: what the user set on this screen ([local]), or else the one saved for
+ * the tab
+ */
+private fun shownTranspose(local: Int?, saved: Int?): Int = local ?: saved ?: 0
+
+/**
+ * Whether the tab is one people rate: private tabs aren't
+ */
+private val Tab?.isRated: Boolean get() = this?.isPrivate != true
+
+/**
  * The user playlist a tab was opened from
  */
 data class TabPlaylistUiState(
@@ -159,12 +171,15 @@ data class AutoscrollUiState(
 /**
  * Where on the tab screen the user switched between sharps and flats
  */
-enum class UseFlatsToggleLocation {
+enum class UseFlatsToggleLocation(
+    /** What usage metrics call this place. Saved queries use it, so it doesn't follow the constant's name. */
+    val metricName: String,
+) {
     /** The chord sheet shown when a chord is tapped */
-    ChordSheet,
+    ChordSheet("ChordSheet"),
 
     /** The tab's three-dot menu */
-    Menu,
+    Menu("Menu"),
 }
 
 /**
@@ -408,7 +423,7 @@ data class TabUiState(
      * Whether the "your rating" row is shown under the tab: not for private tabs, and not without
      * accounts, where nothing is rated
      */
-    val showRating: Boolean get() = accountsAvailable && tab?.isPrivate != true
+    val showRating: Boolean get() = accountsAvailable && tab.isRated
 
     /**
      * Whether the menu offers a note (or signing in to write one); there are none without accounts
@@ -564,7 +579,7 @@ class TabViewModel(
         else -> flowOf(false)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private fun currentTranspose(): Int = screen.value.localTranspose ?: source.value?.savedTranspose ?: 0
+    private fun currentTranspose(): Int = shownTranspose(screen.value.localTranspose, source.value?.savedTranspose)
 
     /**
      * Makes the transposition writes run one at a time, so the last one saves the latest value
@@ -592,7 +607,7 @@ class TabViewModel(
         combine(settings.settings, account.isPlus) { settings, isPlus -> settings.chordProfile(isPlus) }.distinctUntilChanged(),
         settings.observe { it.chordNotation },
     ) { source, localTranspose, useFlats, simplify, notation ->
-        ContentOptions(source?.tab?.content.orEmpty(), localTranspose ?: source?.savedTranspose ?: 0, useFlats, simplify, notation)
+        ContentOptions(source?.tab?.content.orEmpty(), shownTranspose(localTranspose, source?.savedTranspose), useFlats, simplify, notation)
     }.distinctUntilChanged().mapLatest { (content, transpose, useFlats, simplify, notation) ->
         // mapLatest, so quick taps on transpose drop the work for values they've already passed
         // transposing first, so a simplified chord is spelled like the transposed one
@@ -602,12 +617,16 @@ class TabViewModel(
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /**
-     * The instrument from the settings, except that ukulele chord tabs show ukulele chords to
-     * someone who'd otherwise see guitar ones, until they pick an instrument here; with the tuning
-     * chosen for it (null for piano). Pro instruments and tunings fall back to guitar and the
-     * standard tuning without Tabs Lite Pro.
+     * The instrument chords are shown for, with the tuning chosen for it (null for piano)
      */
-    private val instrument: Flow<Pair<Instrument, ChordTuning?>> = combine(
+    private data class InstrumentChoice(val instrument: Instrument, val tuning: ChordTuning?)
+
+    /**
+     * The instrument from the settings, except that ukulele chord tabs show ukulele chords to
+     * someone who'd otherwise see guitar ones, until they pick an instrument here. Pro instruments
+     * and tunings fall back to guitar and the standard tuning without Tabs Lite Pro.
+     */
+    private val instrument: Flow<InstrumentChoice> = combine(
         settings.settings,
         account.isPlus,
         source.map { it?.tab?.tabType }.distinctUntilChanged(),
@@ -616,24 +635,31 @@ class TabViewModel(
         val preferred = chosenHere
             ?: if (tabType == TabType.Ukulele && settings.instrument == Instrument.Guitar) Instrument.Ukulele else settings.instrument
         val instrument = if (preferred.isPlus && !isPlus) Instrument.Guitar else preferred
-        instrument to settings.chordTuning(instrument, isPlus)
+        InstrumentChoice(instrument, settings.chordTuning(instrument, isPlus))
     }.distinctUntilChanged()
 
-    private val pinnedChords: Flow<Pair<List<ChordVariation>, List<PianoChordVoicing>>> = combine(
+    private val tuning: Flow<ChordTuning?> = instrument.map { it.tuning }.distinctUntilChanged()
+
+    /**
+     * One diagram for each chord in the tab: shapes for a stringed instrument, voicings for piano
+     */
+    private data class PinnedChords(val variations: List<ChordVariation> = emptyList(), val pianoVoicings: List<PianoChordVoicing> = emptyList())
+
+    private val pinnedChords: Flow<PinnedChords> = combine(
         transposed.map { it?.content?.chords?.toList().orEmpty() }.distinctUntilChanged(),
-        instrument.map { it.second }.distinctUntilChanged(),
+        tuning,
     ) { chords, tuning -> chords to tuning }.flatMapLatest { (chords, tuning) ->
         if (tuning == null) {
-            flowOf(emptyList<ChordVariation>() to chords.mapNotNull { PianoChord.voicings(it)?.firstOrNull() })
+            flowOf(PinnedChords(pianoVoicings = chords.mapNotNull { PianoChord.voicings(it)?.firstOrNull() }))
         } else {
             downloadChords(chords, tuning)
-            tabs.observeFirstChordVariations(chords, tuning).map { it to emptyList() }
+            tabs.observeFirstChordVariations(chords, tuning).map { PinnedChords(variations = it) }
         }
     }.flowOn(ioDispatcher) // working out every chord's piano voicing is too slow for the main thread
 
     private val chordDetails: Flow<ChordDetailsUiState?> = combine(
         screen.map { it.chordDetailsChord }.distinctUntilChanged(),
-        instrument.map { it.second }.distinctUntilChanged(),
+        tuning,
     ) { chord, tuning -> chord to tuning }.flatMapLatest { (chord, tuning) ->
         when {
             chord == null -> flowOf(null)
@@ -647,19 +673,27 @@ class TabViewModel(
         }
     }.flowOn(ioDispatcher)
 
-    private val chords: Flow<Pair<TabChordsUiState, ChordDetailsUiState?>> = combine(settings.settings, instrument, pinnedChords, chordDetails, account.isPlus) { settings, (instrument, tuning), pinned, details, isPlus ->
-        TabChordsUiState(
-            instrument = instrument,
-            tuning = tuning,
-            isPlus = isPlus,
-            proAvailable = account.proAvailable,
-            useFlats = settings.useFlats,
-            chordNotation = settings.chordNotation,
-            pinned = settings.pinChords,
-            pinnedVariations = pinned.first,
-            pinnedPianoChords = pinned.second,
-            simplify = simplifyUiState(settings, isPlus),
-        ) to details
+    /**
+     * What the screen shows about chords, with the chord sheet if it's open
+     */
+    private data class ChordsPart(val chords: TabChordsUiState, val details: ChordDetailsUiState?)
+
+    private val chordsPart: Flow<ChordsPart> = combine(settings.settings, instrument, pinnedChords, chordDetails, account.isPlus) { settings, choice, pinned, details, isPlus ->
+        ChordsPart(
+            TabChordsUiState(
+                instrument = choice.instrument,
+                tuning = choice.tuning,
+                isPlus = isPlus,
+                proAvailable = account.proAvailable,
+                useFlats = settings.useFlats,
+                chordNotation = settings.chordNotation,
+                pinned = settings.pinChords,
+                pinnedVariations = pinned.variations,
+                pinnedPianoChords = pinned.pianoVoicings,
+                simplify = simplifyUiState(settings, isPlus),
+            ),
+            details,
+        )
     }
 
     /**
@@ -682,51 +716,86 @@ class TabViewModel(
         )
     }
 
+    /**
+     * The playlist an entry is in, and its neighbours there
+     */
+    private data class PlaylistLinks(val playlistId: Int, val nextEntryId: Int?, val previousEntryId: Int?)
+
     private val playlist: Flow<TabPlaylistUiState?> = source
-        .map { it?.entry?.let { entry -> Triple(entry.playlistId, entry.nextEntryId, entry.prevEntryId) } }
+        .map { it?.entry?.let { entry -> PlaylistLinks(entry.playlistId, entry.nextEntryId, entry.prevEntryId) } }
         .distinctUntilChanged()
         .flatMapLatest { links ->
             // Favorites and Popular aren't user playlists, so their entries have no playlist navigation
-            if (links == null || links.first <= 0) {
+            if (links == null || links.playlistId <= 0) {
                 flowOf(null)
             } else {
-                playlists.observePlaylist(links.first).map { p -> TabPlaylistUiState(p?.title.orEmpty(), links.second, links.third) }
+                playlists.observePlaylist(links.playlistId).map { p -> TabPlaylistUiState(p?.title.orEmpty(), links.nextEntryId, links.previousEntryId) }
             }
         }
+
+    /**
+     * What decides which versions the version picker lists for a tab
+     */
+    private data class VersionsKey(val songId: String, val type: String, val tabId: String)
 
     // only versions of the same type, so a chords tab's version picker doesn't list bass or drum tabs,
     // and only the pending, private and taken-down tabs that are this one, the user's own or saved in a playlist
     private val songVersions: Flow<List<Tab>> = combine(
-        source.map { it?.tab?.let { tab -> Triple(tab.songId, tab.type, tab.tabId) } }.distinctUntilChanged(),
+        source.map { it?.tab?.let { tab -> VersionsKey(tab.songId, tab.type, tab.tabId) } }.distinctUntilChanged(),
         account.signedInUid,
-    ) { song, uid -> song to uid }
-        .flatMapLatest { (song, uid) ->
-            if (song == null) {
+    ) { key, uid -> key to uid }
+        .flatMapLatest { (key, uid) ->
+            if (key == null) {
                 flowOf(emptyList())
             } else {
-                tabs.observeVersions(song.first, includeTabId = song.third, viewerUid = uid).map { versions -> versions.filter { it.type == song.second } }
+                tabs.observeVersions(key.songId, includeTabId = key.tabId, viewerUid = uid).map { versions -> versions.filter { it.type == key.type } }
             }
         }
 
     /**
      * What the screen shows about the stored tab, with the transposition saved for it
      */
-    private val tabPart: Flow<Pair<TabUiState, Int?>> = combine(source, transposed, isFavorite, songVersions, playlist) { source, transposed, isFavorite, versions, playlist ->
+    private data class TabPart(val state: TabUiState, val savedTranspose: Int?)
+
+    private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, songVersions, playlist) { source, transposed, isFavorite, versions, playlist ->
         val content = transposed?.content
-        TabUiState(
-            tab = source?.tab,
-            content = content?.contentBlocks.orEmpty(),
-            // until the content is stored, assume there are chords so the transpose controls don't flicker
-            hasChords = content == null || content.contentBlocks.isEmpty() || content.chords.isNotEmpty(),
-            isFavorite = isFavorite,
-            songVersions = versions,
-            playlist = playlist,
-        ) to source?.savedTranspose
+        TabPart(
+            TabUiState(
+                tab = source?.tab,
+                content = content?.contentBlocks.orEmpty(),
+                // until the content is stored, assume there are chords so the transpose controls don't flicker
+                hasChords = content == null || content.contentBlocks.isEmpty() || content.chords.isNotEmpty(),
+                isFavorite = isFavorite,
+                songVersions = versions,
+                playlist = playlist,
+            ),
+            source?.savedTranspose,
+        )
     }
 
-    private val pageTurnerMode: Flow<PageTurnerMode> = combine(settings.observe { it.pageTurnerMode }, account.isPlus) { mode, isPlus ->
-        if (isPlus) mode else PageTurnerMode.Off
-    }
+    /**
+     * What the screen shows that isn't about this tab: the user's settings, account and playlists
+     */
+    private data class UserPart(
+        val fontStyle: FontStyle,
+        val autoscrollButtonOpacity: Float,
+        val autoscrollHideSystemBars: Boolean,
+        val pageTurnerMode: PageTurnerMode,
+        val signedInUid: String?,
+        val playlists: List<Playlist>,
+    )
+
+    private val userPart: Flow<UserPart> = combine(settings.settings, account.isPlus, account.signedInUid, playlists.observePlaylists()) { settings, isPlus, uid, allPlaylists ->
+        UserPart(
+            fontStyle = settings.fontStyle,
+            // the button opacity, hiding the system bars and the page turner are Tabs Lite Pro settings
+            autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
+            autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
+            pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
+            signedInUid = uid,
+            playlists = allPlaylists,
+        )
+    }.distinctUntilChanged()
 
     //#region chord following
 
@@ -754,8 +823,12 @@ class TabViewModel(
         if (mode == AutoscrollMode.FollowChords && canFollow && !unavailable) AutoscrollMode.FollowChords else AutoscrollMode.Timed
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoscrollMode.Timed)
 
-    private val followPart: Flow<Triple<ChordSequence, AutoscrollMode, Boolean>> =
-        combine(chordSequence, autoscrollMode, canFollowChords) { sequence, mode, canFollow -> Triple(sequence, mode, canFollow) }
+    /**
+     * The chords to follow, whether there are enough of them to, and the autoscroll mode in effect
+     */
+    private data class FollowPart(val sequence: ChordSequence, val canFollow: Boolean, val mode: AutoscrollMode)
+
+    private val followPart: Flow<FollowPart> = combine(chordSequence, canFollowChords, autoscrollMode, ::FollowPart)
 
     private var listener: ChordFollowListener? = null
     private var listenJob: Job? = null
@@ -766,48 +839,38 @@ class TabViewModel(
 
     //#endregion
 
-    val state: StateFlow<TabUiState> = combine(
-        tabPart,
-        chords,
-        combine(
-            // the button opacity and hiding the system bars are Tabs Lite Pro settings
-            combine(settings.settings, account.isPlus) { settings, isPlus ->
-                Triple(settings.fontStyle, settings.autoscrollButtonOpacity(isPlus), settings.autoscrollHideSystemBars(isPlus))
-            }.distinctUntilChanged(),
-            pageTurnerMode,
-            account.signedInUid
-        ) { display, mode, uid -> Triple(display, mode, uid) },
-        combine(playlists.observePlaylists(), followPart) { allPlaylists, follow -> allPlaylists to follow },
-        screen,
-    ) { (tabPart, savedTranspose), (chords, chordDetails), (display, pageTurnerMode, uid), (allPlaylists, follow), screen ->
-        val (fontStyle, buttonOpacity, hideSystemBars) = display
-        val (sequence, autoscrollMode, canFollowChords) = follow
+    val state: StateFlow<TabUiState> = combine(tabPart, chordsPart, userPart, followPart, screen) { tabPart, chordsPart, user, follow, screen ->
         val followState = screen.followState.takeIf { screen.listening }
-        val signedIn = uid != null
-        val tab = tabPart.tab
-        tabPart.copy(
+        val signedIn = user.signedInUid != null
+        val tab = tabPart.state.tab
+        tabPart.state.copy(
             // content means the tab loaded, even if a reload is in progress or failed
-            loadingState = if (tabPart.content.isNotEmpty()) LoadingState.Success else screen.loadingState,
-            transpose = screen.localTranspose ?: savedTranspose ?: 0,
-            isFavorite = screen.localFavorite ?: tabPart.isFavorite,
+            loadingState = if (tabPart.state.content.isNotEmpty()) LoadingState.Success else screen.loadingState,
+            transpose = shownTranspose(screen.localTranspose, tabPart.savedTranspose),
+            isFavorite = screen.localFavorite ?: tabPart.state.isFavorite,
             myRating = screen.myRating,
-            // private tabs aren't rated
-            canRate = signedIn && tab?.isPrivate != true,
+            canRate = signedIn && tab.isRated,
             myNote = screen.myNote,
             canEditNote = signedIn,
             accountsAvailable = account.accountsAvailable,
-            isOwnTab = tab?.isWrittenBy(uid) == true,
-            canEditOwn = tab?.isEditableBy(uid) == true,
+            isOwnTab = tab?.isWrittenBy(user.signedInUid) == true,
+            canEditOwn = tab?.isEditableBy(user.signedInUid) == true,
             isChangingStatus = screen.changingStatus,
             fontSizeSp = screen.fontSizeSp,
-            fontStyle = fontStyle,
-            pageTurnerMode = pageTurnerMode,
-            autoscroll = screen.autoscroll.copy(mode = autoscrollMode, canFollowChords = canFollowChords, followStatus = followState?.status, buttonOpacity = buttonOpacity, hideSystemBars = hideSystemBars),
-            chords = chords,
-            chordDetails = chordDetails,
-            addToPlaylist = AddToPlaylistUiState(allPlaylists, screen.selectedPlaylist ?: allPlaylists.firstOrNull()),
-            chordSequence = sequence,
-            currentChord = followState?.let { sequence.events.getOrNull(it.eventIndex) },
+            fontStyle = user.fontStyle,
+            pageTurnerMode = user.pageTurnerMode,
+            autoscroll = screen.autoscroll.copy(
+                mode = follow.mode,
+                canFollowChords = follow.canFollow,
+                followStatus = followState?.status,
+                buttonOpacity = user.autoscrollButtonOpacity,
+                hideSystemBars = user.autoscrollHideSystemBars,
+            ),
+            chords = chordsPart.chords,
+            chordDetails = chordsPart.details,
+            addToPlaylist = AddToPlaylistUiState(user.playlists, screen.selectedPlaylist ?: user.playlists.firstOrNull()),
+            chordSequence = follow.sequence,
+            currentChord = followState?.let { follow.sequence.events.getOrNull(it.eventIndex) },
             userMessage = screen.userMessage,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
@@ -826,68 +889,96 @@ class TabViewModel(
         return entryId?.let { playlists.entryTabId(it) }.also { resolvedTabId = it }
     }
 
+    /**
+     * How a load ended: what the screen shows, and what usage metrics record
+     */
+    private data class LoadResult(val loadingState: LoadingState, val outcome: UsageMetrics.Outcome)
+
     private fun load(forceReload: Boolean = false) {
         screen.update { it.copy(loadingState = LoadingState.Loading) }
         viewModelScope.launch(ioDispatcher) {
             val started = TimeSource.Monotonic.markNow()
-            var outcome = UsageMetrics.Outcome.ERROR
-            val loadingState = try {
-                val id = resolveTabId()
-                if (id == null) {
-                    ErrorReports.problem(TAG, "Couldn't get the tab for tab $tabId / playlist entry $entryId", "tab.load.no_id")
-                    if (entryId != null) LoadingState.Error(Message.TabLoadFromPlaylistUnexpectedError) else LoadingState.Error(Message.TabLoadUnexpectedError, "tabId and entryId both null")
-                } else {
-                    if (openContext == null) openContext = openContext(id)
-                    val tab = tabs.load(id, forceDownload = forceReload, viewerUid = account.signedInUid.value)
-                    openedTabType = tab.type
-                    refreshVersions(tab, force = forceReload)
-                    outcome = UsageMetrics.Outcome.SUCCESS
-                    LoadingState.Success
-                }
+            val result = try {
+                fetch(forceReload)
             } catch (ex: CancellationException) {
                 throw ex
-            } catch (ex: TabRepository.AccessLostException) {
-                AppLog.i(TAG, "Private tab $resolvedTabId isn't shared with the user any more")
-                outcome = UsageMetrics.Outcome.UNAVAILABLE
-                LoadingState.Error(Message.TabAccessLost)
-            } catch (ex: TabsBackend.NoInternetException) {
-                AppLog.i(TAG, "No internet while fetching tab $tabId / playlist entry $entryId", ex)
-                outcome = UsageMetrics.Outcome.OFFLINE
-                LoadingState.Error(Message.TabLoadNoInternet)
-            } catch (ex: TabsBackend.UnavailableForLegalReasonsException) {
-                AppLog.i(TAG, "Tab $tabId / playlist entry $entryId unavailable for legal reasons.")
-                outcome = UsageMetrics.Outcome.UNAVAILABLE
-                LoadingState.Error(Message.TabUnavailableForLegalReasons)
-            } catch (ex: NotFoundException) {
-                if (resolvedTabId?.startsWith(UG_TAB_ID_PREFIX) == true) {
-                    // Ultimate Guitar search still lists tabs that were taken down (usually at the copyright
-                    // holder's request), but their content was never stored in Firestore, so this is expected
-                    AppLog.i(TAG, "Tab $resolvedTabId / playlist entry $entryId not found; probably taken down.")
-                    outcome = UsageMetrics.Outcome.UNAVAILABLE
-                    LoadingState.Error(Message.TabUnavailableForLegalReasons)
-                } else if (openedWithInvite) {
-                    // a private tab the user hasn't joined yet
-                    AppLog.i(TAG, "Tab $resolvedTabId, opened from an invite, isn't readable yet")
-                    outcome = UsageMetrics.Outcome.UNAVAILABLE
-                    LoadingState.Error(Message.TabJoinToOpen)
-                } else {
-                    // this shouldn't happen. Tabs Lite's own tabs are only ever opened from IDs the app got from Firestore.
-                    ErrorReports.unexpected(TAG, "Tab $resolvedTabId / playlist entry $entryId not found.", ex, "tab.load.not_found", ErrorReports.tags("tab_id" to resolvedTabId))
-                    if (entryId != null) LoadingState.Error(Message.TabPlaylistEntryNotFound) else LoadingState.Error(Message.TabNotFound)
-                }
             } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Unexpected error loading tab $tabId / playlist entry $entryId: ${ex.message}", ex, "tab.load", ErrorReports.tags("tab_id" to (resolvedTabId ?: tabId)))
-                LoadingState.Error(Message.TabLoadUnexpectedError, ex.message.toString())
+                loadFailure(ex)
             }
             val opened = openContext
-            UsageMetrics.tabLoaded(outcome, started.elapsedNow().toDouble(DurationUnit.MILLISECONDS), opened)
+            UsageMetrics.tabLoaded(result.outcome, started.elapsedNow().toDouble(DurationUnit.MILLISECONDS), opened)
             if (opened != null && !openReported) {
                 openReported = true
-                UsageMetrics.tabOpened(opened, outcome, openedTabType)
+                UsageMetrics.tabOpened(opened, result.outcome, openedTabType)
             }
-            screen.update { it.copy(loadingState = loadingState) }
+            screen.update { it.copy(loadingState = result.loadingState) }
         }
     }
+
+    /**
+     * Make sure the tab is stored with its content, downloading it if it isn't or if [forceReload]
+     */
+    private suspend fun fetch(forceReload: Boolean): LoadResult {
+        val id = resolveTabId()
+        if (id == null) {
+            ErrorReports.problem(TAG, "Couldn't get the tab for $logName", "tab.load.no_id")
+            val error = if (entryId != null) LoadingState.Error(Message.TabLoadFromPlaylistUnexpectedError) else LoadingState.Error(Message.TabLoadUnexpectedError, "tabId and entryId both null")
+            return LoadResult(error, UsageMetrics.Outcome.ERROR)
+        }
+        if (openContext == null) openContext = loadOpenContext(id)
+        val tab = tabs.load(id, forceDownload = forceReload, viewerUid = account.signedInUid.value)
+        openedTabType = tab.type
+        refreshVersions(tab, force = forceReload)
+        return LoadResult(LoadingState.Success, UsageMetrics.Outcome.SUCCESS)
+    }
+
+    /**
+     * What to show and record when loading the tab failed with [ex], reporting it if it's unexpected
+     */
+    private fun loadFailure(ex: Exception): LoadResult = when (ex) {
+        is TabRepository.AccessLostException -> {
+            AppLog.i(TAG, "Private $logName isn't shared with the user any more")
+            LoadResult(LoadingState.Error(Message.TabAccessLost), UsageMetrics.Outcome.UNAVAILABLE)
+        }
+        is TabsBackend.NoInternetException -> {
+            AppLog.i(TAG, "No internet while fetching $logName", ex)
+            LoadResult(LoadingState.Error(Message.TabLoadNoInternet), UsageMetrics.Outcome.OFFLINE)
+        }
+        is TabsBackend.UnavailableForLegalReasonsException -> {
+            AppLog.i(TAG, "$logName is unavailable for legal reasons")
+            LoadResult(LoadingState.Error(Message.TabUnavailableForLegalReasons), UsageMetrics.Outcome.UNAVAILABLE)
+        }
+        is NotFoundException -> notFound(ex)
+        else -> {
+            ErrorReports.unexpected(TAG, "Unexpected error loading $logName: ${ex.message}", ex, "tab.load", ErrorReports.tags("tab_id" to resolvedTabId))
+            LoadResult(LoadingState.Error(Message.TabLoadUnexpectedError, ex.message.toString()), UsageMetrics.Outcome.ERROR)
+        }
+    }
+
+    private fun notFound(ex: NotFoundException): LoadResult = when {
+        resolvedTabId?.startsWith(UG_TAB_ID_PREFIX) == true -> {
+            // Ultimate Guitar search still lists tabs that were taken down (usually at the copyright
+            // holder's request), but their content was never stored in Firestore, so this is expected
+            AppLog.i(TAG, "$logName not found; probably taken down")
+            LoadResult(LoadingState.Error(Message.TabUnavailableForLegalReasons), UsageMetrics.Outcome.UNAVAILABLE)
+        }
+        openedWithInvite -> {
+            // a private tab the user hasn't joined yet
+            AppLog.i(TAG, "$logName, opened from an invite, isn't readable yet")
+            LoadResult(LoadingState.Error(Message.TabJoinToOpen), UsageMetrics.Outcome.UNAVAILABLE)
+        }
+        else -> {
+            // this shouldn't happen. Tabs Lite's own tabs are only ever opened from IDs the app got from Firestore.
+            ErrorReports.unexpected(TAG, "$logName not found", ex, "tab.load.not_found", ErrorReports.tags("tab_id" to resolvedTabId))
+            val error = if (entryId != null) LoadingState.Error(Message.TabPlaylistEntryNotFound) else LoadingState.Error(Message.TabNotFound)
+            LoadResult(error, UsageMetrics.Outcome.ERROR)
+        }
+    }
+
+    /**
+     * What the logs call this tab
+     */
+    private val logName: String get() = "tab $resolvedTabId / playlist entry $entryId"
 
     /**
      * Fill the version picker: store the other versions of [tab]'s song if they're missing, or if
@@ -953,7 +1044,7 @@ class TabViewModel(
      * Where the tab with [tabId] was opened from, whether it was saved on the device, and which of
      * the user's lists it's in
      */
-    private suspend fun openContext(tabId: String): UsageMetrics.TabOpenContext? = try {
+    private suspend fun loadOpenContext(tabId: String): UsageMetrics.TabOpenContext? = try {
         val source = openedFrom ?: entryId?.let { id ->
             when (playlists.entryPlaylistId(id)) {
                 Playlist.FAVORITES_PLAYLIST_ID -> UsageMetrics.TabSource.FAVORITES
@@ -1063,7 +1154,7 @@ class TabViewModel(
             return
         }
         if (halfSteps != 0) userTransposed = true
-        screen.update { it.copy(localTranspose = ((it.localTranspose ?: source.value?.savedTranspose ?: 0) + halfSteps) % 12) }
+        screen.update { it.copy(localTranspose = (shownTranspose(it.localTranspose, source.value?.savedTranspose) + halfSteps) % 12) }
         val entryId = source.value?.entry?.entryId
         playlists.edit {
             // the latest value, in case another tap came while this one waited
@@ -1149,7 +1240,7 @@ class TabViewModel(
             // picking it again is the way to retry after the microphone was refused
             screen.update { it.copy(microphoneUnavailable = false) }
         }
-        viewModelScope.launch(ioDispatcher) { settings.setAutoscrollMode(mode) }
+        viewModelScope.launch { settings.setAutoscrollMode(mode) }
         UsageMetrics.tabAutoscrollModeChanged(mode)
     }
 
@@ -1163,8 +1254,9 @@ class TabViewModel(
     }
 
     /**
-     * Start following the chords through the microphone, from the last known position. Restarts
-     * if it's already listening (e.g. after the tab was transposed, which changes its chords).
+     * Start following the chords through the microphone, from the last known position, or restart
+     * if it's already listening. It follows the chords the tab has now, so the screen calls this
+     * again when [TabUiState.chordSequence] changes while listening (the tab was transposed, say).
      */
     fun startListening() {
         val input = audioInput ?: return
@@ -1249,9 +1341,46 @@ class TabViewModel(
     }
 
     /**
-     * Loads the user's rating of this tab, so a newer load or a new rating can cancel it
+     * Something of the signed in user's about this tab (their rating, their note), which [fetch]
+     * loads and [show] puts on the screen: nothing while it loads or nobody is signed in
      */
-    private var myRatingLoad: Job? = null
+    private inner class OwnValue<T>(private val name: String, private val fetch: suspend (tabId: String) -> T?, private val show: (T?) -> Unit) {
+        private var load: Job? = null
+
+        /**
+         * Stop a load in progress, which would overwrite what the user just set
+         */
+        fun cancelLoad() {
+            load?.cancel()
+        }
+
+        /**
+         * Load it, and again whenever the tab or the user changes
+         */
+        fun keepLoaded() {
+            viewModelScope.launch {
+                combine(source.map { it?.tab?.tabId }, account.signedInUid) { id, uid -> id to uid }
+                    .distinctUntilChanged()
+                    .collect { (id, uid) ->
+                        load?.cancel()
+                        show(null)
+                        if (id != null && uid != null) load = viewModelScope.launch(ioDispatcher) { fetchAndShow(id) }
+                    }
+            }
+        }
+
+        private suspend fun fetchAndShow(tabId: String) {
+            try {
+                show(fetch(tabId))
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                AppLog.w(this@TabViewModel.TAG, "Couldn't load the user's $name for tab $tabId", ex)
+            }
+        }
+    }
+
+    private val myRating = OwnValue("rating", tabs::myRating) { rating -> screen.update { it.copy(myRating = rating) } }
 
     /**
      * Rate this tab [stars] (1-5). Shows the new rating right away, and puts the old one back if
@@ -1264,7 +1393,7 @@ class TabViewModel(
             return
         }
         // a rating that's still loading would overwrite this one
-        myRatingLoad?.cancel()
+        myRating.cancelLoad()
         val previous = screen.value.myRating
         screen.update { it.copy(myRating = stars) }
         val secondsViewed = secondsOpen()
@@ -1286,10 +1415,7 @@ class TabViewModel(
         }
     }
 
-    /**
-     * Loads the user's note on this tab, so a newer load or a saved note can cancel it
-     */
-    private var myNoteLoad: Job? = null
+    private val myNote = OwnValue("note", tabs::myNote) { note -> screen.update { it.copy(myNote = note) } }
 
     /**
      * Save [text] as the user's private note on this tab; a blank note deletes it. Shows the new
@@ -1302,7 +1428,7 @@ class TabViewModel(
             return
         }
         // a note that's still loading would overwrite this one
-        myNoteLoad?.cancel()
+        myNote.cancelLoad()
         val previous = screen.value.myNote
         val note = TabRepository.normalizeNote(text)
         if (note == previous) return
@@ -1324,7 +1450,8 @@ class TabViewModel(
     }
 
     /**
-     * Add the tab to the playlist selected in the Add to playlist dialog
+     * Add the tab to the playlist selected in the Add to playlist dialog. The selection is read from
+     * [screen] first, which has a playlist the user just made before [state] has caught up.
      */
     fun onAddToPlaylist() {
         val playlist = screen.value.selectedPlaylist ?: state.value.addToPlaylist.selected ?: return
@@ -1391,16 +1518,8 @@ class TabViewModel(
     //#endregion
 
     fun onCreatePlaylist(title: String, description: String) {
-        viewModelScope.launch(ioDispatcher) {
-            val playlist = try {
-                playlists.createPlaylist(title, description)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Couldn't create a playlist", ex, "playlist.create")
-                return@launch
-            }
-            UsageMetrics.playlistCreated("tab", hasDescription = description.isNotBlank())
+        viewModelScope.launch {
+            val playlist = playlists.createUserPlaylist(title, description, from = "tab", logTag = TAG) ?: return@launch
             screen.update { it.copy(selectedPlaylist = playlist) }
         }
     }
@@ -1430,7 +1549,7 @@ class TabViewModel(
      */
     fun onInstrumentSelected(instrument: Instrument) {
         screen.update { it.copy(instrumentChosenHere = instrument) }
-        viewModelScope.launch(ioDispatcher) { settings.setInstrument(instrument) }
+        viewModelScope.launch { settings.setInstrument(instrument) }
     }
 
     /**
@@ -1438,7 +1557,7 @@ class TabViewModel(
      */
     fun onTuningSelected(tuning: ChordTuning) {
         screen.update { it.copy(instrumentChosenHere = tuning.instrument) }
-        viewModelScope.launch(ioDispatcher) {
+        viewModelScope.launch {
             settings.setInstrument(tuning.instrument)
             settings.setChordTuning(tuning)
         }
@@ -1450,21 +1569,21 @@ class TabViewModel(
      * @param from Where the user flipped it, recorded to see which place people use
      */
     fun onUseFlatsToggled(useFlats: Boolean, from: UseFlatsToggleLocation) {
-        UsageMetrics.tabUseFlatsToggled(useFlats, from.name)
+        UsageMetrics.tabUseFlatsToggled(useFlats, from.metricName)
         // transposing by 0 writes the chord with the right accidental
         screen.update { it.copy(chordDetailsChord = it.chordDetailsChord?.let { chord -> Chord.transposeChord(chord, 0, useFlats) }) }
-        viewModelScope.launch(ioDispatcher) { settings.setUseFlats(useFlats) }
+        viewModelScope.launch { settings.setUseFlats(useFlats) }
     }
 
     /**
      * Show chord and note names in [notation]
      */
     fun onChordNotationChange(notation: ChordNotation) {
-        viewModelScope.launch(ioDispatcher) { settings.setChordNotation(notation) }
+        viewModelScope.launch { settings.setChordNotation(notation) }
     }
 
     fun onChordsPinnedToggled(pinChords: Boolean) {
-        viewModelScope.launch(ioDispatcher) { settings.setPinChords(pinChords) }
+        viewModelScope.launch { settings.setPinChords(pinChords) }
     }
 
     /**
@@ -1473,7 +1592,7 @@ class TabViewModel(
      * changes are cleared, so the Customize section shows the level's chords.
      */
     fun onSimplifyLevelChange(level: Int) {
-        viewModelScope.launch(ioDispatcher) { settings.setChordSimplify(level, ChordCustomization()) }
+        viewModelScope.launch { settings.setChordSimplify(level, ChordCustomization()) }
     }
 
     /**
@@ -1483,7 +1602,7 @@ class TabViewModel(
      * may not have loaded yet, so customized chords are never reset.)
      */
     fun onSimplifyOpened() {
-        viewModelScope.launch(ioDispatcher) {
+        viewModelScope.launch {
             val current = settings.current()
             if (current.chordSimplifyLevel == ChordProfile.ORIGINAL_LEVEL && !current.chordSimplifyCustom) {
                 settings.setChordSimplifyLevel(SIMPLIFY_START_LEVEL)
@@ -1496,7 +1615,7 @@ class TabViewModel(
      * what they'd do; they only apply with Tabs Lite Pro.
      */
     fun onSimplifyCustomizeToggled(customize: Boolean) {
-        viewModelScope.launch(ioDispatcher) { settings.setChordSimplifyCustom(customize) }
+        viewModelScope.launch { settings.setChordSimplifyCustom(customize) }
     }
 
     /**
@@ -1520,7 +1639,7 @@ class TabViewModel(
      */
     private fun customize(change: (ChordCustomization) -> ChordCustomization) {
         if (!account.isPlus.value) return
-        viewModelScope.launch(ioDispatcher) {
+        viewModelScope.launch {
             val current = settings.current()
             val (level, customization) = change(current.chordCustomization).normalize(current.chordSimplifyLevel)
             settings.setChordSimplify(level, customization)
@@ -1529,6 +1648,8 @@ class TabViewModel(
 
     //#endregion
 
+    // Last in the class: it starts work that uses the properties declared above, which a property
+    // initialized after it would reset.
     init {
         // show the stored value again once it has caught up with the user's last tap
         viewModelScope.launch {
@@ -1583,49 +1704,8 @@ class TabViewModel(
             }
         }
 
-        // load the signed in user's rating of this tab, again whenever the tab or the user changes
-        viewModelScope.launch {
-            combine(source.map { it?.tab?.tabId }, account.signedInUid) { id, uid -> id to uid }
-                .distinctUntilChanged()
-                .collect { (id, uid) ->
-                    myRatingLoad?.cancel()
-                    screen.update { it.copy(myRating = null) }
-                    if (id != null && uid != null) {
-                        myRatingLoad = viewModelScope.launch(ioDispatcher) {
-                            try {
-                                val rating = tabs.myRating(id)
-                                screen.update { it.copy(myRating = rating) }
-                            } catch (ex: CancellationException) {
-                                throw ex
-                            } catch (ex: Exception) {
-                                AppLog.w(TAG, "Couldn't load the user's rating of tab $id", ex)
-                            }
-                        }
-                    }
-                }
-        }
-
-        // load the signed in user's note on this tab, again whenever the tab or the user changes
-        viewModelScope.launch {
-            combine(source.map { it?.tab?.tabId }, account.signedInUid) { id, uid -> id to uid }
-                .distinctUntilChanged()
-                .collect { (id, uid) ->
-                    myNoteLoad?.cancel()
-                    screen.update { it.copy(myNote = null) }
-                    if (id != null && uid != null) {
-                        myNoteLoad = viewModelScope.launch(ioDispatcher) {
-                            try {
-                                val note = tabs.myNote(id)
-                                screen.update { it.copy(myNote = note) }
-                            } catch (ex: CancellationException) {
-                                throw ex
-                            } catch (ex: Exception) {
-                                AppLog.w(TAG, "Couldn't load the user's note on tab $id", ex)
-                            }
-                        }
-                    }
-                }
-        }
+        myRating.keepLoaded()
+        myNote.keepLoaded()
     }
 
     override fun onCleared() {

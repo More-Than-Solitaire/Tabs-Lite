@@ -2,6 +2,7 @@ import { collection, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc
 import { getAccount, loadAuth } from '../account/account';
 import { db } from '../firebase';
 import {
+  DIFFICULTIES,
   newArtistDocument,
   newSongDocument,
   newTabDocument,
@@ -11,9 +12,11 @@ import {
   type SongInfo,
   type TabFixFields,
 } from '../model/newTab';
-import { nextStatuses, PENDING, PRIVATE } from '../model/sharing';
+import { str } from '../model/parse';
+import { nextStatuses } from '../model/sharing';
 import type { SongWriter } from '../model/songPicker';
-import { cacheTab, toTab, type Tab } from './tabs';
+import { PENDING, PRIVATE, toTab, type Tab } from '../model/tab';
+import { cacheTab } from './tabs';
 
 /*
  * Creating songs, artists and tabs, and suggesting fixes to tabs, as the app's BackendConnection
@@ -78,7 +81,6 @@ export async function fetchSongInfo(songId: string): Promise<SongInfo | null> {
   const snapshot = await getDoc(doc(db, 'songs', songId));
   if (!snapshot.exists()) return null;
   const d = snapshot.data();
-  const str = (v: unknown) => (typeof v === 'string' ? v : '');
   return {
     songId,
     songName: str(d.song_name),
@@ -122,12 +124,11 @@ export async function fetchMyTabFix(tabId: string): Promise<TabFixFields | null>
   const snapshot = await getDoc(doc(db, 'tabs', tabId, 'edits', uid));
   if (!snapshot.exists()) return null;
   const d = snapshot.data();
-  const str = (v: unknown) => (typeof v === 'string' ? v : '');
   const difficulty = str(d.difficulty);
   return {
     content: str(d.content),
     versionDescription: str(d.version_description),
-    difficulty: difficulty === 'novice' || difficulty === 'intermediate' || difficulty === 'advanced' ? difficulty : '',
+    difficulty: DIFFICULTIES.find((d) => d === difficulty) ?? '',
     tuning: str(d.tuning),
     capo: typeof d.capo === 'number' ? d.capo : 0,
     summary: str(d.summary),

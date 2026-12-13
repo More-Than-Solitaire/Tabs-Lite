@@ -6,8 +6,6 @@ import { FIRESTORE_IDS, standardTuning, type StringInstrument } from '../model/c
 import { getSavedChordShapes, saveChordShapes } from '../store/offline';
 import { reportChordFetch } from '../sentry';
 
-export type Instrument = StringInstrument;
-
 const cache = new Map<string, Promise<ChordShape[]>>();
 
 /**
@@ -15,7 +13,7 @@ const cache = new Map<string, Promise<ChordShape[]>>();
  * before tunings could be chosen, so shapes saved then still work), `instrument:tuning:chord`
  * otherwise.
  */
-export function chordKey(chord: string, instrument: Instrument, tuning: string = standardTuning(instrument).notes): string {
+export function chordKey(chord: string, instrument: StringInstrument, tuning: string = standardTuning(instrument).notes): string {
   return tuning === standardTuning(instrument).notes ? `${instrument}:${chord}` : `${instrument}:${tuning}:${chord}`;
 }
 
@@ -26,7 +24,7 @@ export function chordKey(chord: string, instrument: Instrument, tuning: string =
  */
 export function fetchChordShapes(
   chord: string,
-  instrument: Instrument,
+  instrument: StringInstrument,
   tuning: string = standardTuning(instrument).notes,
 ): Promise<ChordShape[]> {
   const key = chordKey(chord, instrument, tuning);
@@ -54,7 +52,7 @@ export function fetchChordShapes(
   return result;
 }
 
-async function queryShapes(chord: string, instrument: Instrument, tuning: string): Promise<ChordShape[]> {
+async function queryShapes(chord: string, instrument: StringInstrument, tuning: string): Promise<ChordShape[]> {
   const q = query(
     collection(db, 'chordVariations', FIRESTORE_IDS[instrument], tuning),
     where('chord', '==', chord),

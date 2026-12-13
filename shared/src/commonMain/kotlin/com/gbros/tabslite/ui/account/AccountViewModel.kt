@@ -89,7 +89,9 @@ data class AccountUiState(
     val isBusy: Boolean = false,
 
     /**
-     * The last error to show, or null
+     * The last error to show, or null. Text rather than a [com.gbros.tabslite.ui.common.Message]:
+     * it's what [AccountRepository] or the sign-in provider said went wrong, which the screen shows
+     * as it is.
      */
     val errorMessage: String? = null,
 )

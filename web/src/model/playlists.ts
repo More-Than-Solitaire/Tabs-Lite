@@ -3,13 +3,21 @@
  * (`PlaylistFileExportType` / `SelfContainedPlaylist` in the Android app). Pure functions only, so
  * they're unit tested directly.
  */
+import { isObject } from './parse';
 import { sha256Hex } from './sha256';
+import { UG_ID_PREFIX } from './tab';
 
 /** The sync ID the app uses for Favorites on every device (`PlaylistSync.FAVORITES_SYNC_ID`). */
 export const FAVORITES_ID = 'favorites';
 
+/** The longest a playlist's title and description can be typed */
+export const MAX_PLAYLIST_TITLE_LENGTH = 200;
+export const MAX_PLAYLIST_DESCRIPTION_LENGTH = 2000;
+
 /** `Playlist.FAVORITES_PLAYLIST_ID` in the app's export files. */
 const FILE_FAVORITES_PLAYLIST_ID = -1;
+/** `Playlist.TOP_TABS_PLAYLIST_ID`: the app's Popular playlist, which isn't the user's to import. */
+const FILE_TOP_TABS_PLAYLIST_ID = -2;
 
 export interface PlaylistEntry {
   tabId: string;
@@ -60,9 +68,6 @@ export function upgradePlaylistId(id: string): string {
 export function isFavorite(library: PlaylistLibrary, tabId: string): boolean {
   return library.favorites.entries.some((e) => e.tabId === tabId);
 }
-
-/** Old exports used bare numeric UG IDs; current IDs carry the `7567-` prefix. */
-const UG_ID_PREFIX = '7567-';
 
 // ---- Library edits (return new objects; callers save them) ----
 
@@ -203,8 +208,7 @@ export function importPlaylistFile(library: PlaylistLibrary, file: PlaylistFile,
         const added = p.entries.filter((e) => !existing.has(e.tabId)).map((e) => ({ ...e, dateAdded: now }));
         return added.length ? { ...fav, entries: [...fav.entries, ...added], dateModified: now } : fav;
       });
-    } else if (p.playlistId !== -2) {
-      // -2 is the app's Popular playlist, which it never exports on purpose
+    } else if (p.playlistId !== FILE_TOP_TABS_PLAYLIST_ID) {
       const playlist: Playlist = {
         id: makeId(),
         title: p.title || 'Imported playlist',
@@ -245,8 +249,4 @@ function parsePlaylist(value: unknown): Playlist | null {
     dateModified: Number(value.dateModified) || 0,
     entries,
   };
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

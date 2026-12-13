@@ -143,100 +143,60 @@ jobs:
           path: ios/build/SourcePackages
           key: ${{ steps.spm.outputs.cache-primary-key }}
 
+      # The iPhone, and an iPad for the tablet layouts. They're only booted after the build, each right before its
+      # tests: while a simulator boots, xcodebuild and actool stall (one build waited 9 minutes before xcodebuild
+      # printed anything, and another 5 in it), which cost far more than the boot.
       - name: Pick a simulator
         id: sim
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$UDID" || true
 
-      # An iPad too, for the tablet layouts. It boots in the background while the app builds (bootstatus -b
-      # boots it and waits until it's ready), and the iPad's tests wait for it below.
       - name: Pick an iPad simulator
         id: ipad
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py ipad)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          nohup bash -c "date +%T; xcrun simctl bootstatus '$UDID' -b; date +%T" > ipad-boot.log 2>&1 &
 
       - name: Build
         run: |
           # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
-          # reads it in CI. The timing summary (printed even when it fails) shows where the build's time goes.
+          # reads it in CI. The timing summary (printed even when it fails) shows where the build's time goes,
+          # and each line of the log gets the time, so the pauses longer than 20 s are printed too.
+          # Built for any simulator (arm64 only, like the Kotlin framework) rather than the one picked above, which
+          # it doesn't need; the tests below run this build on the iPhone and the iPad.
+          set -o pipefail
           xcodebuild build-for-testing \
             -project TabsLite.xcodeproj -scheme TabsLite \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
             -derivedDataPath build -disableAutomaticPackageResolution \
             -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
-            > build.log 2>&1 || { grep -E "error:|^e: " build.log | sort -u; sed -n '/Build Timing Summary/,$p' build.log | head -n 20; tail -n 40 build.log; exit 1; }
+            2>&1 | perl -MPOSIX -ne '$|=1; print strftime("%H:%M:%S ", gmtime), $_' > build.log \
+            || { grep -E "error:| e: " build.log | sort -u; sed -n '/Build Timing Summary/,$p' build.log | head -n 20; tail -n 40 build.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build.log | sort -u || true
           sed -n '/Build Timing Summary/,$p' build.log | head -n 40
+          echo "Started $(head -c 8 build.log), finished $(tail -n 1 build.log | head -c 8). Pauses over 20 s:"
+          awk '{ split($1, t, ":"); s = t[1] * 3600 + t[2] * 60 + t[3]; if (NR > 1 && s - last > 20) printf "%d s after: %s\n", s - last, substr(prev, 1, 200); last = s; prev = $0 }' build.log
 
-      # The app built above uses the demo-tabslite project on the local emulators, never production. They start
-      # in the background while the tests run (which use the fakes), and the screenshots wait for them below.
-      - name: Start the Firebase emulators
-        if: steps.shots.outputs.take == 'true'
-        working-directory: .
-        run: |
-          nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
-
-      - name: Test
-        run: |
-          # unit tests, then the UI tests of the main flows (on the fakes). A test that fails is run up to twice
-          # more: the CI simulators are slow enough that a UI query sometimes times out
-          # ("Timed out while evaluating UI query"), and a test that keeps failing still fails the job
-          xcodebuild test-without-building \
-            -project TabsLite.xcodeproj -scheme TabsLite \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build -disableAutomaticPackageResolution \
-            -resultBundlePath build/TestResults.xcresult \
-            -retry-tests-on-failure -test-iterations 3 \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
-
-      # Its own step, so the time the boot still needs shows on its own. In one run the iPad's tests waited
-      # 15 minutes for it before the first test started.
-      - name: Wait for the iPad simulator
-        run: |
-          xcrun simctl bootstatus "${{ steps.ipad.outputs.udid }}" -b > /dev/null
-          echo "Background boot (started, finished):"; grep -E '^[0-9]{2}:[0-9]{2}:[0-9]{2}$' ipad-boot.log || true
-
-      # the same build (the app runs on iPhone and iPad), so this only adds the UI tests' run time
-      - name: UI tests on an iPad
-        run: |
-          xcodebuild test-without-building \
-            -project TabsLite.xcodeproj -scheme TabsLite \
-            -destination "id=${{ steps.ipad.outputs.udid }}" \
-            -only-testing:TabsLiteUITests \
-            -derivedDataPath build -disableAutomaticPackageResolution \
-            -resultBundlePath build/TestResults-iPad.xcresult \
-            -retry-tests-on-failure -test-iterations 3 \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
-
-      - name: Add the sample data to the Firebase emulators
-        if: steps.shots.outputs.take == 'true'
-        working-directory: .
-        run: |
-          for i in $(seq 1 90); do curl -s localhost:8080 > /dev/null && break; sleep 2; done
-          curl -s localhost:8080 > /dev/null || { echo "::error::The Firebase emulators didn't start"; cat emulators.log; exit 1; }
-          node ios/scripts/seed-emulator.mjs
-
-      - name: Screenshots
-        if: steps.shots.outputs.take == 'true'
-        run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots
-
-      - name: iPad screenshots
-        if: steps.shots.outputs.take == 'true'
-        run: bash scripts/screenshots.sh "${{ steps.ipad.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots/ipad tablet
+      - name: Upload the build log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-build-log
+          path: ios/build.log
+          retention-days: 7
+          if-no-files-found: ignore
 
       # The free software edition (the TabsLiteFoss target): the same sources without Firebase, Google
-      # sign-in, Sentry or StoreKit
+      # sign-in, Sentry or StoreKit. Built before any simulator boots, like the full edition: with one running it
+      # took 4 to 8 minutes.
       - name: Build the FOSS edition
         run: |
           xcodebuild build \
             -project TabsLite.xcodeproj -scheme "TabsLite FOSS" \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
             -derivedDataPath build -disableAutomaticPackageResolution \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             > build-foss.log 2>&1 || { grep -E "error:|^e: " build-foss.log | sort -u; tail -n 40 build-foss.log; exit 1; }
@@ -270,6 +230,62 @@ jobs:
           if links_storekit "$APP" TabsLiteFoss; then
             echo "::error::The FOSS app links StoreKit"; exit 1
           fi
+
+      # The app built above uses the demo-tabslite project on the local emulators, never production. They start
+      # in the background while the tests run (which use the fakes), and the screenshots wait for them below.
+      - name: Start the Firebase emulators
+        if: steps.shots.outputs.take == 'true'
+        working-directory: .
+        run: |
+          nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
+
+      - name: Boot the iPhone simulator
+        run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b > /dev/null
+
+      - name: Test
+        run: |
+          # unit tests, then the UI tests of the main flows (on the fakes). A test that fails is run up to twice
+          # more: the CI simulators are slow enough that a UI query sometimes times out
+          # ("Timed out while evaluating UI query"), and a test that keeps failing still fails the job
+          xcodebuild test-without-building \
+            -project TabsLite.xcodeproj -scheme TabsLite \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build -disableAutomaticPackageResolution \
+            -resultBundlePath build/TestResults.xcresult \
+            -retry-tests-on-failure -test-iterations 3 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+      # in its own step (bootstatus -b boots it and waits until it's ready), so the boot's time shows on its own
+      - name: Boot the iPad simulator
+        run: xcrun simctl bootstatus "${{ steps.ipad.outputs.udid }}" -b > /dev/null
+
+      # the same build (the app runs on iPhone and iPad), so this only adds the UI tests' run time
+      - name: UI tests on an iPad
+        run: |
+          xcodebuild test-without-building \
+            -project TabsLite.xcodeproj -scheme TabsLite \
+            -destination "id=${{ steps.ipad.outputs.udid }}" \
+            -only-testing:TabsLiteUITests \
+            -derivedDataPath build -disableAutomaticPackageResolution \
+            -resultBundlePath build/TestResults-iPad.xcresult \
+            -retry-tests-on-failure -test-iterations 3 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+      - name: Add the sample data to the Firebase emulators
+        if: steps.shots.outputs.take == 'true'
+        working-directory: .
+        run: |
+          for i in $(seq 1 90); do curl -s localhost:8080 > /dev/null && break; sleep 2; done
+          curl -s localhost:8080 > /dev/null || { echo "::error::The Firebase emulators didn't start"; cat emulators.log; exit 1; }
+          node ios/scripts/seed-emulator.mjs
+
+      - name: Screenshots
+        if: steps.shots.outputs.take == 'true'
+        run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots
+
+      - name: iPad screenshots
+        if: steps.shots.outputs.take == 'true'
+        run: bash scripts/screenshots.sh "${{ steps.ipad.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots/ipad tablet
 
       - name: FOSS edition screenshots
         if: steps.shots.outputs.take == 'true'

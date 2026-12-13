@@ -4,7 +4,7 @@ import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.incrementAndFetch
 
 /**
- * A short, one-time message to show the user (e.g. the result of an action). Displayed by [UserMessageSnackbarHost].
+ * A short, one-time message to show the user (e.g. the result of an action), which the screen shows in a snackbar.
  *
  * ViewModels expose the current message in their UI state and clear it once the UI reports that it has been
  * shown, so it isn't shown again on recomposition or configuration change.

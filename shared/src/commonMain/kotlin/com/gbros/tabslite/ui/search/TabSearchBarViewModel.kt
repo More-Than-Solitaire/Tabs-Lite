@@ -50,7 +50,7 @@ data class SearchSuggestionsUiState(
 )
 
 /**
- * The search bar at the top of several screens ([TabsSearchBar]). Part of the screen's view model,
+ * The search bar at the top of several screens. Part of the screen's view model,
  * running in its [scope].
  */
 @OptIn(ExperimentalCoroutinesApi::class)

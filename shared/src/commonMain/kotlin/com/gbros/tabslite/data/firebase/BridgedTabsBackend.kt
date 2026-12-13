@@ -3,6 +3,7 @@ package com.gbros.tabslite.data.firebase
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
+import com.gbros.tabslite.data.servertypes.FetchedDocuments
 import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
@@ -11,7 +12,6 @@ import com.gbros.tabslite.data.servertypes.TabRequestTypeFields
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ChordFetchReports
 import com.gbros.tabslite.utilities.ErrorReports
@@ -95,18 +95,7 @@ class BridgedTabsBackend(
 
     override suspend fun fetchSongDetails(songId: String): SongRequestType? {
         if (songId.isBlank()) return null
-        val fields = firestore.get("$SONGS/$songId")?.fields ?: return null
-        return SongRequestType(
-            song_id = fields.string("song_id"),
-            song_name = fields.string("song_name"),
-            artist_name = fields.string("artist_name"),
-            artist_id = fields.string("artist_id"),
-            song_genre = fields.string("song_genre"),
-            total_votes = (fields["total_votes"] as? Number)?.toInt() ?: 0,
-            versions_count = (fields["versions_count"] as? Number)?.toInt() ?: 0,
-            status = fields["status"] as? String ?: "pending",
-            created_by = fields.string("created_by"),
-        )
+        return firestore.get("$SONGS/$songId")?.fields?.let(FetchedDocuments::song)
     }
 
     override suspend fun createArtist(artistName: String): String {
@@ -177,7 +166,7 @@ class BridgedTabsBackend(
 
     //#region chords
 
-    override suspend fun fetchChordVariations(chordIds: List<CharSequence>, tuning: ChordTuning, tabId: String?): Map<String, List<ChordVariation>> {
+    override suspend fun fetchChordVariations(chordIds: List<String>, tuning: ChordTuning, tabId: String?): Map<String, List<ChordVariation>> {
         // piano chords are generated locally (PianoChord), so they have no Firestore id
         val instrumentPath = tuning.instrument.firestoreId
         if (chordIds.isEmpty() || instrumentPath == null) return emptyMap()
@@ -185,7 +174,7 @@ class BridgedTabsBackend(
 
         // Firestore 'in' queries support at most 30 comparison values, so query in chunks
         val fetched = mutableSetOf<String>() // chords whose query succeeded, found or not
-        val documents = chordIds.map { it.toString() }.distinct().chunked(FIRESTORE_MAX_IN_VALUES).flatMap { chunk ->
+        val documents = chordIds.distinct().chunked(FIRESTORE_MAX_IN_VALUES).flatMap { chunk ->
             try {
                 firestore.get(FirestoreQuery(collection, FirestoreFilter.InArray("chord", chunk))).documents.also { fetched += chunk }
             } catch (ex: CancellationException) {
@@ -197,24 +186,7 @@ class BridgedTabsBackend(
             }
         }
 
-        val result = mutableMapOf<String, List<ChordVariation>>()
-        for (document in documents) {
-            try {
-                val chord = TabRequestTypeFields.chord(document.fields)
-                result[chord.chord] = chord.variations.map { variation -> variation.toChordVariation(chord.chord, tuning) }
-            } catch (ex: Exception) {
-                AppLog.e(TAG, "Failed to fetch chord variation for '${document.id}'.", ex)
-                ChordFetchReports.unreadable(document.id, tuning, tabId, ex)
-            }
-        }
-
-        // the server has no shapes for these chords in this tuning; they're fetched again next time
-        val notFound = fetched.filter { it !in result }
-        if (notFound.isNotEmpty()) {
-            AppLog.w(TAG, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes} (tab $tabId)")
-            notFound.forEach { ChordFetchReports.notFound(it, tuning, tabId) }
-        }
-        return result
+        return FetchedDocuments.chordVariations(documents, fetched, tuning, tabId, TAG)
     }
 
     //#endregion
@@ -343,7 +315,7 @@ class BridgedTabsBackend(
                     TABS,
                     FirestoreFilter.And(
                         listOf(
-                            FirestoreFilter.EqualTo("status", "takedown"),
+                            FirestoreFilter.EqualTo("status", Tab.STATUS_TAKEDOWN),
                             FirestoreFilter.EqualTo("contributor.user_id", uid),
                             FirestoreFilter.InArray("id", tabIds),
                         ),
@@ -378,7 +350,7 @@ class BridgedTabsBackend(
     override suspend fun fetchTabsBySongId(songId: String): List<Tab> = fetchTabsWithContent(
         FirestoreQuery(
             TABS,
-            FirestoreFilter.And(listOf(FirestoreFilter.EqualTo("status", "approved"), FirestoreFilter.EqualTo("song_id", songId))),
+            FirestoreFilter.And(listOf(FirestoreFilter.EqualTo("status", Tab.STATUS_APPROVED), FirestoreFilter.EqualTo("song_id", songId))),
             limit = 150,
         ),
         "for songId $songId",
@@ -389,7 +361,7 @@ class BridgedTabsBackend(
             TABS,
             FirestoreFilter.And(
                 listOf(
-                    FirestoreFilter.InArray("status", if (allowPending) listOf("approved", "pending") else listOf("approved")),
+                    FirestoreFilter.InArray("status", if (allowPending) PUBLIC_STATUSES else listOf(Tab.STATUS_APPROVED)),
                     FirestoreFilter.EqualTo("song_name", songName),
                 ),
             ),
@@ -409,15 +381,7 @@ class BridgedTabsBackend(
         } catch (ex: Exception) {
             throw TabFetchException("Error fetching tabs $what from Firestore.", ex)
         }
-        return documents.mapNotNull { document ->
-            try {
-                TabRequestTypeFields.tab(document.fields).toTab().takeIf { it.content.isNotBlank() }
-                    ?: null.also { AppLog.w(TAG, "Fetched tab ${document.id} has blank content. Skipping.") }
-            } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Error processing a tab document (${document.id}) $what", ex, "tab.parse", mapOf("tab_id" to document.id))
-                null
-            }
-        }
+        return FetchedDocuments.tabsWithContent(documents, what, TAG)
     }
 
     //#endregion
@@ -501,19 +465,6 @@ class BridgedTabsBackend(
 
     private fun tabAccess(tabId: String) = "$TABS/$tabId/${SharingRules.ACCESS_COLLECTION}"
 
-    /**
-     * Run a request, turning its failures into the app's: [AccessDeniedException] when the rules
-     * refuse it, and [NoInternetException] when the server can't be reached (`firestoreCall` on Android)
-     */
-    private suspend fun <T> firestoreCall(request: suspend () -> T): T = try {
-        request()
-    } catch (ex: FirebaseBridgeException) {
-        throw when (ex.code) {
-            FirebaseBridgeException.PERMISSION_DENIED, "NOT_FOUND" -> AccessDeniedException("Firestore refused the request (${ex.code})", ex)
-            FirebaseBridgeException.UNAVAILABLE -> NoInternetException("Firestore couldn't be reached", ex)
-            else -> ex
-        }
-    }
 
     override suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite) {
         firestoreCall {
@@ -593,7 +544,7 @@ class BridgedTabsBackend(
         const val FIRESTORE_MAX_IN_VALUES = 30
 
         /** The statuses of tabs anyone can read */
-        val PUBLIC_STATUSES = listOf("approved", Tab.STATUS_PENDING)
+        val PUBLIC_STATUSES = listOf(Tab.STATUS_APPROVED, Tab.STATUS_PENDING)
 
         /** Two disjunctions per tab (approved or pending) when nobody is signed in; Firestore allows 30 */
         const val SIGNED_OUT_TABS_PER_QUERY = 15

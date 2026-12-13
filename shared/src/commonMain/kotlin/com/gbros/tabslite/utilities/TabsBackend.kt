@@ -32,8 +32,11 @@ enum class OwnTabStatus(val serverName: String) {
 }
 
 /**
- * Everything the app fetches from or sends to the network. [BackendConnection] is the real
- * implementation; tests use an in-memory fake.
+ * Everything the app fetches from or sends to the network. Each edition and platform has its
+ * implementation (Android's `BackendConnection`,
+ * [com.gbros.tabslite.data.firebase.BridgedTabsBackend] on iOS and
+ * [com.gbros.tabslite.data.proxy.ProxyTabsBackend] in the foss edition); tests use an in-memory
+ * fake.
  *
  * Methods only fetch or send: none of them write to the local database. Callers decide what to
  * store.
@@ -101,7 +104,7 @@ interface TabsBackend {
      * @param tabId the tab the chords are on, if any, so reports of missing shapes name it
      * @return Map from chord name to its fingerings. Chords that couldn't be fetched are left out.
      */
-    suspend fun fetchChordVariations(chordIds: List<CharSequence>, tuning: ChordTuning, tabId: String? = null): Map<String, List<ChordVariation>>
+    suspend fun fetchChordVariations(chordIds: List<String>, tuning: ChordTuning, tabId: String? = null): Map<String, List<ChordVariation>>
 
     /**
      * Create a new song, or find the existing one with the same name, artist and genre. Songs,
@@ -256,14 +259,6 @@ interface TabsBackend {
 
     //#endregion
 
-    companion object {
-        /**
-         * The most tabs [fetchTabs] takes at once. Firestore allows 30 disjunctions per query, and a
-         * signed-in fetch has three per tab: approved, pending, or private and readable by the user.
-         */
-        const val MAX_TABS_PER_FETCH = 10
-    }
-
     //#region errors
 
     /**
@@ -273,7 +268,6 @@ interface TabsBackend {
         constructor() : super()
         constructor(message: String) : super(message)
         constructor(message: String, cause: Throwable) : super(message, cause)
-        constructor(cause: Throwable) : super(cause)
     }
 
     class SearchException(message: String, cause: Throwable) : Exception(message, cause)
@@ -289,6 +283,14 @@ interface TabsBackend {
     class UnavailableForLegalReasonsException(message: String) : NotFoundException(message)
 
     //#endregion
+
+    companion object {
+        /**
+         * The most tabs [fetchTabs] takes at once. Firestore allows 30 disjunctions per query, and a
+         * signed-in fetch has three per tab: approved, pending, or private and readable by the user.
+         */
+        const val MAX_TABS_PER_FETCH = 10
+    }
 }
 
 /**

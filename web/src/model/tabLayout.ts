@@ -31,3 +31,14 @@ export function chordRailWidth(width: number, height: number): 0 | 1 | 2 {
 export function chordRailColumns(maxColumns: number, oneColumnHeight: number, availableHeight: number): number {
   return oneColumnHeight > availableHeight ? Math.max(1, maxColumns) : 1;
 }
+
+/** Whether the viewport is a tablet's, for the styles that follow the rules above. */
+export function isTablet(width: number, height: number): boolean {
+  return Math.min(width, height) >= TABLET_MIN_SIZE;
+}
+
+/**
+ * The line height of tab text, as a multiple of its font size. A line with chords is twice as high,
+ * for the row of chords above it. The stylesheet takes it from `--tab-line-height`.
+ */
+export const TAB_LINE_HEIGHT = 1.4;

@@ -3,27 +3,24 @@ import {
   chordColumns,
   addChord,
   appendBlock,
-  appendEmptyLine,
   chordSuggestions,
   deleteLine,
   documentLines,
   editLineText,
   emptyTablatureBlock,
-  insertSectionAfter,
   isSectionHeader,
   mergeWithPrevious,
-  moveChord,
   previousAddress,
   removeChord,
   renameChord,
   sameAddress,
   sanitizeChordName,
-  splitLine,
   usedChords,
   type LineAddress,
   type LineRef,
   type TabDocument,
 } from '../../model/tabDocument';
+import { appendLine, insertSection, moveChordBy, splitLineAt } from '../../model/tabEditing';
 import { parseLine, serializeLine } from '../../model/tabMarkup';
 import { Modal } from './Modal';
 
@@ -44,6 +41,9 @@ interface FocusRequest {
 
 const key = (a: LineAddress) => `${a.block}:${a.line}`;
 
+/** Text whose width, divided by its length, is the width of one character of the editor's font */
+const PROBE = '0000000000';
+
 /**
  * Visual editor for tab content (port of the app's `VisualTabEditor`): each line is an input with
  * its chords drawn above it, as the tab view renders them. Click above a character to add a chord;
@@ -63,22 +63,28 @@ export function VisualTabEditor({ document, onEdit }: { document: TabDocument; o
 
   // The editor is monospace, so one character's width converts click positions to offsets.
   useLayoutEffect(() => {
-    if (probe.current) setCharWidth(probe.current.getBoundingClientRect().width / 10);
+    if (probe.current) setCharWidth(probe.current.getBoundingClientRect().width / PROBE.length);
   }, []);
 
-  // A layout effect, so keys typed straight after Enter land in the new line.
+  // A layout effect, so keys typed straight after Enter land in the new line. The request stays
+  // until its line is on the page, which may be a render after it was made.
   useLayoutEffect(() => {
     if (!pendingFocus) return;
     const input = inputs.current.get(key(pendingFocus.address));
-    if (input) {
-      input.focus();
-      const cursor = Math.min(pendingFocus.cursor, input.value.length);
-      input.setSelectionRange(cursor, cursor);
-    }
+    if (!input) return;
+    input.focus();
+    const cursor = Math.min(pendingFocus.cursor, input.value.length);
+    input.setSelectionRange(cursor, cursor);
     setPendingFocus(null);
   }, [pendingFocus, document]);
 
   const focusLine = (address: LineAddress, cursor: number) => setPendingFocus({ address, cursor });
+
+  /** Makes an edit that says which line the cursor goes to afterwards. */
+  const editAndFocus = ([edited, focus]: [TabDocument, LineAddress]) => {
+    onEdit(() => edited);
+    focusLine(focus, 0);
+  };
 
   const onKeyDown = (ref: LineRef, index: number, e: KeyboardEvent) => {
     const input = e.currentTarget as HTMLInputElement;
@@ -86,8 +92,7 @@ export function VisualTabEditor({ document, onEdit }: { document: TabDocument; o
     const end = input.selectionEnd ?? start;
     if (e.key === 'Enter') {
       e.preventDefault();
-      onEdit((d) => splitLine(d, ref.address, start));
-      focusLine({ ...ref.address, line: ref.address.line + 1 }, 0);
+      editAndFocus(splitLineAt(document, ref.address, start));
     } else if (e.key === 'Backspace' && start === 0 && end === 0) {
       const previous = previousAddress(document, ref.address);
       if (!previous) return;
@@ -105,25 +110,20 @@ export function VisualTabEditor({ document, onEdit }: { document: TabDocument; o
     }
   };
 
+  // a document always has a line (`emptyDocument`), so there is a last one
   const addSection = (name: string) => {
     const after = lines.find((l) => sameAddress(l.address, focusedLine))?.address ?? lines[lines.length - 1].address;
-    onEdit((d) => insertSectionAfter(d, after, name));
-    focusLine({ ...after, line: after.line + 2 }, 0);
-  };
-
-  const addLine = () => {
-    const last = lines[lines.length - 1]?.address;
-    onEdit(appendEmptyLine);
-    if (last) focusLine({ ...last, line: last.line + 1 }, 0);
+    editAndFocus(insertSection(document, after, name));
   };
 
   return (
     <div class="visual-editor">
       <p class="hint">Click above a word to add a chord. Click a chord to change, move or delete it.</p>
-      <span ref={probe} class="ch-probe" aria-hidden="true">
-        0000000000
-      </span>
       <div class="editor-lines">
+        {/* inside the lines, so it's measured in their font */}
+        <span ref={probe} class="ch-probe" aria-hidden="true">
+          {PROBE}
+        </span>
         {lines.map((ref, index) => {
           const { line, address } = ref;
           const columnsAt = line.kind === 'chord' ? chordColumns(line.chords) : [];
@@ -188,7 +188,7 @@ export function VisualTabEditor({ document, onEdit }: { document: TabDocument; o
         })}
       </div>
       <div class="actions editor-toolbar">
-        <button type="button" onClick={addLine}>
+        <button type="button" onClick={() => editAndFocus(appendLine(document))}>
           + Line
         </button>
         <select
@@ -277,15 +277,9 @@ function ChordMenu({
   if (!chord) return null;
 
   const move = (delta: number) => {
-    const offset = Math.max(0, chord.offset + delta);
-    const moved = moveChord(document, address, index, delta);
+    const [moved, newIndex] = moveChordBy(document, address, index, delta);
     onEdit(() => moved);
-    // moving re-sorts the chords, so follow this one to its new index
-    const movedLine = moved.blocks[address.block].lines[address.line];
-    if (movedLine.kind === 'chord') {
-      const newIndex = movedLine.chords.findIndex((c) => c.offset === offset && c.name === chord.name);
-      if (newIndex !== -1) onIndexChange(newIndex);
-    }
+    onIndexChange(newIndex);
   };
 
   return (

@@ -99,7 +99,8 @@ public struct TunerReading: Hashable, Sendable {
     }
 }
 
-/// `TuningPresets`, the presets the stand-in data uses
+/// A sample of `TuningPresets` for the fakes, each instrument's standard tuning first. The app lists Kotlin's
+/// presets (`TuningPickerUiState.presets`), which has more; it only uses `guitarStandard` from here.
 public enum TuningPresets {
     public static let guitarStandard = Tuning(id: "guitar_standard", instrument: .guitar, strings: [40, 45, 50, 55, 59, 64], nameKey: "tuner_tuning_standard")
     public static let all: [Tuning] = [
@@ -190,6 +191,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageAccessRemoveFailed = "message_access_remove_failed"
     case messageChordFollowMicrophoneError = "message_chord_follow_microphone_error"
     case messageChordFollowNeedsMicrophone = "message_chord_follow_needs_microphone"
+    /// Not one of Kotlin's: the fakes show it for a chord the sample data has no shape for
     case messageChordLoadFailed = "message_chord_load_failed"
     case messageErrorCreatingSong = "message_error_creating_song"
     case messageExportFailed = "message_export_failed"
@@ -218,6 +220,11 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messagePlaylistImportUnreadable = "message_playlist_import_unreadable"
     case messagePlaylistSharedWithLink = "message_playlist_shared_with_link"
     case messagePlaylistSharedWithPeople = "message_playlist_shared_with_people"
+    case messagePlaylistNotShareable = "message_playlist_not_shareable"
+    case messagePlaylistShareFailed = "message_playlist_share_failed"
+    case messagePlaylistShareProNeeded = "message_playlist_share_pro_needed"
+    case messagePlaylistShareSignInNeeded = "message_playlist_share_sign_in_needed"
+    case messagePlaylistUnshareFailed = "message_playlist_unshare_failed"
     case messagePrefillingTabFailed = "message_prefilling_tab_failed"
     case messagePrivateTabInSharedPlaylist = "message_private_tab_in_shared_playlist"
     case messageRatingFailed = "message_rating_failed"

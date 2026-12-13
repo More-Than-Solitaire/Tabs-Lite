@@ -1,6 +1,11 @@
 package com.gbros.tabslite.data.tab
 
 import com.gbros.tabslite.data.chord.ChordSimplifier
+import com.gbros.tabslite.data.tab.TabMarkupSyntax.CHORD_START
+import com.gbros.tabslite.data.tab.TabMarkupSyntax.CHORD_TAG
+import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_BLOCK
+import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_END
+import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_START
 import com.gbros.tabslite.data.tab.editor.ChordLine
 import com.gbros.tabslite.data.tab.editor.EditorBlock
 import com.gbros.tabslite.data.tab.editor.EditorLine
@@ -42,14 +47,10 @@ data class ImportedTab(val content: String, val capo: Int?)
 object TabFile {
     private const val UG_CHORD_START = "[ch]"
     private const val UG_CHORD_END = "[/ch]"
-    private const val TAB_START = "[tab]"
-    private const val TAB_END = "[/tab]"
+    private const val BYTE_ORDER_MARK = "\uFEFF"
 
-    private val APP_CHORD = Regex("\\{ch:([^}]*)\\}")
     private val UG_CHORD = Regex("\\[ch](.*?)\\[/ch]")
-    private val TAB_BLOCK = Regex("\\[tab]([\\s\\S]*?)\\[/tab]")
     private val UG_TAGS = Regex("\\[/?(ch|tab)]")
-    private val SECTION_HEADER = Regex("^\\s*\\[([^\\[\\]]+)]\\s*$")
     // Android's regex engine (ICU) needs a literal } escaped, unlike the JVM's that the unit tests run on
     private val CHORDPRO_DIRECTIVE = Regex("^\\s*\\{\\s*([A-Za-z_-]+)\\s*(?::\\s*(.*?))?\\s*\\}\\s*$")
     private val CHORDPRO_CHORD = Regex("\\[([^\\[\\]]*)]")
@@ -106,17 +107,14 @@ object TabFile {
                     (line is RawLine || preformatted) && line.text.isNotBlank() -> {
                         if (!inTabEnvironment) out.add("{start_of_tab}")
                         inTabEnvironment = true
-                        out.add(APP_CHORD.replace(line.text) { "[${it.groupValues[1]}]" })
+                        out.add(CHORD_TAG.replace(line.text) { chordProChord(it.groupValues[1]) })
                     }
                     // a blank line between two staves stays inside the tablature section
-                    line.text.isBlank() && (line !is ChordLine || line.chords.isEmpty()) -> out.add("")
-                    line is ChordLine && line.isSectionHeader -> {
-                        endTab()
-                        out.add("{comment: ${SECTION_HEADER.find(line.text)!!.groupValues[1].trim()}}")
-                    }
+                    line.isBlank -> out.add("")
                     line is ChordLine -> {
                         endTab()
-                        out.add(chordProLine(line))
+                        val sectionName = line.sectionName
+                        out.add(if (sectionName != null) "{comment: $sectionName}" else TabMarkup.serializeLine(line, ::chordProChord))
                     }
                 }
             }
@@ -125,13 +123,7 @@ object TabFile {
         return out.joinToString("\n").trimEnd() + "\n"
     }
 
-    private fun chordProLine(line: ChordLine): String {
-        val maxOffset = line.chords.maxOfOrNull { it.offset } ?: 0
-        val result = StringBuilder(line.text.padEnd(maxOffset))
-        // insert from the right so earlier offsets stay valid; reversed so same-offset chords keep their order
-        line.chords.sortedBy { it.offset }.asReversed().forEach { result.insert(it.offset, "[${it.name}]") }
-        return result.toString()
-    }
+    private fun chordProChord(name: String): String = "[$name]"
 
     /**
      * [content] as Ultimate Guitar markup: inside `[tab]` blocks, each line of lyrics with chords becomes a line of
@@ -152,7 +144,7 @@ object TabFile {
         return out.toString()
     }
 
-    private fun toUgChords(text: String): String = APP_CHORD.replace(text) { UG_CHORD_START + it.groupValues[1] + UG_CHORD_END }
+    private fun toUgChords(text: String): String = CHORD_TAG.replace(text) { UG_CHORD_START + it.groupValues[1] + UG_CHORD_END }
 
     /**
      * One line inside a `[tab]` block in Ultimate Guitar markup: a line of chords above the lyrics, or the line itself
@@ -189,9 +181,9 @@ object TabFile {
      * @throws IllegalArgumentException if the file has no content
      */
     fun read(text: String): ImportedTab {
-        val normalized = normalize(text).removePrefix("\uFEFF")
+        val normalized = normalize(text).removePrefix(BYTE_ORDER_MARK)
         val imported = when {
-            normalized.contains("{ch:") -> ImportedTab(normalized, null)
+            normalized.contains(CHORD_START) -> ImportedTab(normalized, null)
             normalized.contains(UG_CHORD_START) || normalized.contains(TAB_START) -> ImportedTab(fromUgMarkup(normalized), null)
             isChordPro(normalized) -> fromChordPro(normalized)
             else -> ImportedTab(fromUgMarkup(fromPlainText(normalized)), null)
@@ -217,7 +209,7 @@ object TabFile {
     fun songOf(text: String): Song? {
         var title: String? = null
         var artist: String? = null
-        normalize(text).removePrefix(Char(0xFEFF).toString()).lineSequence().forEach { line ->
+        normalize(text).removePrefix(BYTE_ORDER_MARK).lineSequence().forEach { line ->
             val directive = CHORDPRO_DIRECTIVE.matchEntire(line.trimEnd()) ?: return@forEach
             val value = directive.groupValues[2].trim().ifEmpty { return@forEach }
             when (directive.groupValues[1].lowercase()) {
@@ -230,7 +222,7 @@ object TabFile {
 
     private fun isChordPro(text: String): Boolean = text.lineSequence().any { line ->
         CHORDPRO_DIRECTIVE.matches(line) ||
-            (SECTION_HEADER.find(line) == null && CHORDPRO_CHORD.findAll(line).any { ChordSimplifier.parse(it.groupValues[1]) != null })
+            (TabMarkupSyntax.sectionName(line) == null && CHORDPRO_CHORD.findAll(line).any { ChordSimplifier.parse(it.groupValues[1]) != null })
     }
 
     /**
@@ -251,7 +243,7 @@ object TabFile {
         return out.toString()
     }
 
-    private fun fromUgChords(text: String): String = UG_CHORD.replace(text) { "{ch:${it.groupValues[1]}}" }
+    private fun fromUgChords(text: String): String = UG_CHORD.replace(text) { TabMarkupSyntax.chordTag(it.groupValues[1]) }
 
     /** Whether [line] has `[ch]` tags and nothing else but spaces */
     private fun isUgChordLine(line: String): Boolean = line.contains(UG_CHORD_START) && UG_CHORD.replace(line, "").isBlank()
@@ -390,7 +382,7 @@ object TabFile {
                 inTabEnvironment -> if (line.isBlank()) addBlank() else add(RawLine(line), inTab = true)
                 line.trimStart().startsWith("#") -> Unit // a comment in the file
                 line.isBlank() -> addBlank()
-                SECTION_HEADER.matches(line) && ChordSimplifier.parse(SECTION_HEADER.find(line)!!.groupValues[1]) == null -> add(ChordLine(line.trim()), inTab = false)
+                isSectionHeader(line) -> add(ChordLine(line.trim()), inTab = false)
                 else -> {
                     val parsed = chordProLyricLine(line)
                     // chords above lyrics go in a [tab] block; a line of only chords shows them inline, without an empty
@@ -403,6 +395,9 @@ object TabFile {
         val content = if (blocks.isEmpty()) "" else TabMarkup.serialize(TabDocument(blocks))
         return ImportedTab(content, capo)
     }
+
+    /** Whether [line] is a heading like `[Chorus]`, and not a chord by itself in brackets (`[Am]`) */
+    private fun isSectionHeader(line: String): Boolean = TabMarkupSyntax.sectionName(line)?.let { ChordSimplifier.parse(it) == null } == true
 
     private fun chordProLyricLine(line: String): ChordLine {
         val text = StringBuilder()

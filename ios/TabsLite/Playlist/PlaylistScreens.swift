@@ -122,7 +122,7 @@ struct PlaylistScreen: View {
             if !descriptionEdited { description = newDescription }
         }
         .onAppear {
-            if ScreenshotOptions.sheet == .sharePlaylist && state.canShare { showingShare = true }
+            if LaunchArguments.current.sheet == .sharePlaylist && state.canShare { showingShare = true }
         }
         .onDisappear(perform: saveEdits)
         .onChange(of: editMode.isEditing) { _, editing in
@@ -153,8 +153,8 @@ struct PlaylistScreen: View {
             presenting: state.shareError
         ) { _ in
             Button(L.s("generic_action_close")) { viewModel.dismissShareError() }
-        } message: { error in
-            Text(error)
+        } message: { (error: MessageKey) in
+            Text(L.s(error.rawValue))
         }
         .sheet(isPresented: $addingToPlaylist) {
             AddToPlaylistSheet(
@@ -211,7 +211,7 @@ private struct SharePlaylistSheet: View {
                 Section {
                     Text(L.s("playlist_share_dialog_message"))
                     if let error = state.shareError {
-                        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                        Label(L.s(error.rawValue), systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                     }
                     if let link, let url = URL(string: link) {
                         ShareLinkField(link: link)

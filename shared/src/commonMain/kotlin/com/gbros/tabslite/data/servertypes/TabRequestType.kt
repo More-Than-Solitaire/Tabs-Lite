@@ -26,7 +26,7 @@ class TabRequestType(
     var verified: Int = 0,
     var unique_chords: String = "",
     var difficulty: String = "",
-    var tuning: String = TabTuning.Standard.toString(),
+    var tuning: String = TabTuning.Standard.notes,
     var capo: Int = 0,
 
     // stored as "is_tab_ml" (see TabRequestTypeFields), not "_tab_ml" as Java Bean naming would have it
@@ -42,40 +42,6 @@ class TabRequestType(
     var readers: List<String> = emptyList(),
     var shared_via: List<String> = emptyList(),
 ) {
-    class RecordingInfo(var is_acoustic: Int = 0, var tonality_name: String = "", var performance: PerformanceInfo? = null, var recording_artists: List<RecordingArtistsInfo> = emptyList()) {
-        class RecordingArtistsInfo(var join_field: String = "", var artist: ContributorInfo = ContributorInfo()) {
-            override fun toString(): String {
-                return artist.username
-            }
-        }
-
-        class PerformanceInfo(var name: String = "", var serie: SerieInfo? = null, var venue: VenueInfo? = null, var date_start: Long = 0, var cancelled: Int = 0, var type: String = "", var comment: String = "", var video_urls: List<String> = emptyList()) {
-            class VenueInfo(var name: String = "", var area: AreaInfo = AreaInfo()) {
-                class AreaInfo(var name: String = "", var country: CountryInfo = CountryInfo()) {
-                    class CountryInfo(var name_english: String = "")
-                }
-            }
-
-            class SerieInfo(var name: String = "", var type: String = "")
-
-            override fun toString(): String {
-                return "$name; $comment"
-            }
-        }
-
-        fun getArtists(): ArrayList<String> {
-            val result = ArrayList<String>()
-            for (artist in recording_artists) {
-                result.add(artist.toString())
-            }
-            return result
-        }
-    }
-
-    class VersionInfo(
-        var id: Int = 0, var song_id: Int = 0, var song_name: String = "", var artist_name: String = "", var artist_id: String = "", var type: String = "", var part: String = "", var version: Int = 0, var votes: Int = 0, var rating: Double = 0.0, var date: String = "", var status: String = "", var preset_id: Int = 0,
-        var tab_access_type: String = "", var tp_version: Int = 0, var tonality_name: String = "", var version_description: String? = "", var verified: Int = 0, var recording: RecordingInfo = RecordingInfo())
-
     class ContributorInfo(var user_id: String = "0", var username: String = "Unregistered")
     class ChordInfo(var chord: String = "", var variations: List<VarInfo> = emptyList()) {
         class VarInfo(
@@ -100,10 +66,8 @@ class TabRequestType(
                                         finger = finger
                                     )
                                 )
-                            } else {
-                                //Log.e(javaClass.simpleName, "Chord variation with fret number > 0 (fret= $fretNumber), but no finger (finger= $finger).  This shouldn't happen. String= $string, chordName= $chordName")
-                                // this is all the barred notes.  We can ignore it since we take care of bars below.
                             }
+                            // a fretted string with no finger is under a bar, which listCapos gives below
                         }
 
                         fretNumber == 0 -> {
@@ -134,45 +98,32 @@ class TabRequestType(
                 )
             }
         }
-
-        fun getChordVariations(tuning: ChordTuning): List<ChordVariation> {
-            val result = ArrayList<ChordVariation>()
-            for (variation in variations) {
-                result.add(variation.toChordVariation(chord, tuning))
-            }
-
-            return result
-        }
     }
 
-    fun toTab(): Tab {
-        val tab = Tab(
-            tabId = id,
-            songId = song_id,
-            songName = song_name,
-            songGenre = song_genre,
-            artistName = artist_name,
-            artistId = artist_id,
-            type = type,
-            part = part,
-            version = version,
-            votes = votes,
-            isVerified = verified == 1,
-            rating = rating,
-            date = date,
-            status = status,
-            tabAccessType = tab_access_type,
-            tonalityName = tonality_name,
-            capo = capo,
-            contributorUserId = contributor.user_id,
-            contributorUserName = contributor.username,
-            versionsCount = versions_count,
-            versionDescription = version_description ?: "",
-            content = content,
-            readers = readers,
-            sharedVia = shared_via,
-        )
-
-        return tab
-    }
+    fun toTab(): Tab = Tab(
+        tabId = id,
+        songId = song_id,
+        songName = song_name,
+        songGenre = song_genre,
+        artistName = artist_name,
+        artistId = artist_id,
+        type = type,
+        part = part,
+        version = version,
+        votes = votes,
+        isVerified = verified == 1,
+        rating = rating,
+        date = date,
+        status = status,
+        tabAccessType = tab_access_type,
+        tonalityName = tonality_name,
+        capo = capo,
+        contributorUserId = contributor.user_id,
+        contributorUserName = contributor.username,
+        versionsCount = versions_count,
+        versionDescription = version_description ?: "",
+        content = content,
+        readers = readers,
+        sharedVia = shared_via,
+    )
 }

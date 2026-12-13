@@ -35,19 +35,6 @@ enum Route: Hashable {
     case tuningPicker(instrument: TunerInstrument?)
 }
 
-/// Launch arguments for CI screenshots
-enum LaunchOptions {
-    /// `-openChord <name>`: open the chord sheet for this chord when a tab opens
-    static var openChord: String? {
-        let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: "-openChord"), i + 1 < args.count else { return nil }
-        return args[i + 1]
-    }
-
-    /// `-fretPad`: put the cursor in the first staff of tablature when the tab editor opens, which opens the fret pad
-    static var openFretPad: Bool { ProcessInfo.processInfo.arguments.contains("-fretPad") }
-}
-
 /// The tab bar's sections
 enum AppTab: String, CaseIterable, Hashable {
     case favorites, popular, playlists, tuner, settings
@@ -60,14 +47,10 @@ final class Router {
     var selectedTab: AppTab = .favorites
     var paths: [AppTab: [Route]] = [:]
 
-    init(launchArguments: [String] = []) {
-        // `-tab <name>` and `-route <url>` open a screen at launch, for CI screenshots
-        if let i = launchArguments.firstIndex(of: "-tab"), i + 1 < launchArguments.count, let tab = AppTab(rawValue: launchArguments[i + 1]) {
-            selectedTab = tab
-        }
-        if let i = launchArguments.firstIndex(of: "-route"), i + 1 < launchArguments.count, let url = URL(string: launchArguments[i + 1]) {
-            open(url)
-        }
+    /// `launchArguments` can open a screen at launch (`-tab`, `-route`), for CI screenshots
+    init(launchArguments: LaunchArguments? = nil) {
+        if let tab = launchArguments?.tab { selectedTab = tab }
+        if let url = launchArguments?.route { open(url) }
     }
 
     /// The tabs that show the tab picked beside their list on a wide (regular width) window, as
@@ -109,7 +92,7 @@ final class Router {
     /// The first window opens the launch arguments' screen; a window opened with a link (`openWindow`) opens it.
     @MainActor
     static func forNewWindow(opening link: URL?) -> Router {
-        let router = launchArgumentsTaken ? Router() : Router(launchArguments: ProcessInfo.processInfo.arguments)
+        let router = launchArgumentsTaken ? Router() : Router(launchArguments: LaunchArguments.current)
         launchArgumentsTaken = true
         if let link { router.open(link) }
         return router
@@ -119,7 +102,9 @@ final class Router {
     static func isTabRoute(_ route: Route) -> Bool {
         switch route {
         case .tab, .playlistEntry: return true
-        default: return false
+        case .playlist, .sharedPlaylist, .search, .artistSongs, .songVersion, .createTab, .createTabContent, .account,
+             .advancedSettings, .tuningPicker:
+            return false
         }
     }
 
@@ -159,6 +144,13 @@ final class Router {
         current.append(route)
     }
 
+    /// Push `route`, or open `webUrl` in its place when the state has one: the edition without accounts writes
+    /// and edits tabs on tabslite.com
+    @MainActor
+    func push(_ route: Route, orOpen webUrl: String?, with openURL: OpenURLAction) {
+        if let webUrl, let url = URL(string: webUrl) { openURL(url) } else { push(route) }
+    }
+
     /// Whether this edition has accounts (`Edition.accountsAvailable`)
     static var accountsAvailable: Bool {
         #if FOSS
@@ -174,7 +166,10 @@ final class Router {
         #if FOSS
         switch route {
         case .account, .createTab, .createTabContent: return false
-        default: return true
+        // listed, so a new route has to be put on one side or the other
+        case .tab, .playlistEntry, .playlist, .sharedPlaylist, .search, .artistSongs, .songVersion, .advancedSettings,
+             .tuningPicker:
+            return true
         }
         #else
         return true
@@ -217,7 +212,9 @@ final class Router {
         if ![.favorites, .popular, .playlists].contains(selectedTab) { selectedTab = .favorites }
         switch current.last {
         case nil, .search, .artistSongs, .songVersion: break
-        default: popToRoot()
+        case .tab, .playlistEntry, .playlist, .sharedPlaylist, .createTab, .createTabContent, .account, .advancedSettings,
+             .tuningPicker:
+            popToRoot()
         }
         searchRequested = true
     }

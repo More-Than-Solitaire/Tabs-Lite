@@ -171,8 +171,7 @@ public enum EditorMode: String, CaseIterable, Hashable, Sendable {
 
 // MARK: - Tab content
 
-/// One block of tab content, as plain text with typed spans. The Kotlin `TabContentBlock` is moving from
-/// `AnnotatedString` to this shape (text plus spans), so the iOS screens never see Compose types.
+/// One block of tab content, as plain text with typed spans (the Kotlin `TabContentBlock`)
 public struct TabContentBlock: Hashable, Sendable {
     public var text: String
     public var spans: [TabSpan]

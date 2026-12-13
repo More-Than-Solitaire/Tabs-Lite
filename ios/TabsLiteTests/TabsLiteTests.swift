@@ -169,12 +169,19 @@ final class ChordTests: XCTestCase {
         XCTAssertEqual(ChordNotation.solfege.display("N.C."), "N.C.")
     }
 
-    func testAutoscrollCurve() {
-        XCTAssertNil(Autoscroll.delayMs(sliderPosition: 0))
-        XCTAssertEqual(Autoscroll.pointsPerSecond(sliderPosition: 0), 0)
-        XCTAssertEqual(Autoscroll.delayMs(sliderPosition: 0.0001)!, 74, accuracy: 0.05)
-        XCTAssertEqual(Autoscroll.delayMs(sliderPosition: 0.5)!, 15, accuracy: 0.001)
-        XCTAssertEqual(Autoscroll.delayMs(sliderPosition: 1)!, 1, accuracy: 0.001)
+    /// The fake's copy of the speed curve (the app's delay is Kotlin's), and the delay as points per second
+    func testAutoscrollSpeed() throws {
+        let tab = FakeTabViewModel(store: FakeStore(), tabId: "sample-amazing-grace")
+        tab.onAutoscrollSliderValueChange(newValue: 0)
+        XCTAssertNil(tab.state.autoscroll.delayMs)
+        XCTAssertEqual(Autoscroll.pointsPerSecond(delayMs: nil), 0)
+        tab.onAutoscrollSliderValueChange(newValue: 0.0001)
+        XCTAssertEqual(try XCTUnwrap(tab.state.autoscroll.delayMs), 74, accuracy: 0.05)
+        tab.onAutoscrollSliderValueChange(newValue: 0.5)
+        XCTAssertEqual(try XCTUnwrap(tab.state.autoscroll.delayMs), 15, accuracy: 0.001)
+        tab.onAutoscrollSliderValueChange(newValue: 1)
+        XCTAssertEqual(try XCTUnwrap(tab.state.autoscroll.delayMs), 1, accuracy: 0.001)
+        XCTAssertEqual(Autoscroll.pointsPerSecond(delayMs: 15), 1000 / 15 / 2.75, accuracy: 0.001)
     }
 }
 
@@ -646,8 +653,8 @@ final class EditionTests: XCTestCase {
         XCTAssertFalse(picker.showCustomTunings)
         XCTAssertFalse(picker.shows(TunerInstrument.mandolin))
         XCTAssertTrue(picker.presetsFor(.guitar).allSatisfy { !$0.isPlus })
+        XCTAssertFalse(picker.presetsFor(.guitar).isEmpty)
         XCTAssertEqual(picker.customTuningsFor(.guitar), [])
-        XCTAssertEqual(picker.tuningCount(.guitar), picker.presetsFor(.guitar).count)
     }
 
     func testPlaylistsCantBeSharedAndPrivateOnesArentFound() {

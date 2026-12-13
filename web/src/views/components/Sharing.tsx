@@ -1,9 +1,9 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
 import { inviteToTab, leaveTab, removeTabReader, ShareError, tabAccessList } from '../../account/sharing';
 import type { Tab } from '../../data/tabs';
-import { isAuthor } from '../../model/sharing';
-import type { Access } from '../../model/sharing';
+import { INVITE_LIFETIME_MS, isAuthor, type Access, type InviteTarget } from '../../model/sharing';
 import { reportError } from '../../sentry';
 import { Modal } from './Modal';
 
@@ -29,15 +29,69 @@ export function MembersIcon({ count }: { count: number }) {
 }
 
 /**
- * Making an invite link (Pro): a button, then the link to copy or send. Each press makes a new
- * link, which works for 7 days.
+ * A link to copy or send: the address in a field, then `error` if there is one, then the Copy and
+ * (where the browser can share) Send buttons, followed by `children`.
  */
-export function InviteLink({ title, create, what }: { title: string; create: () => Promise<string>; what: string }) {
+export function CopyableLink({
+  link,
+  title,
+  label,
+  error,
+  onError,
+  disabled,
+  children,
+}: {
+  link: string;
+  /** What's being shared, for the share sheet */
+  title: string;
+  /** The field's accessible name */
+  label: string;
+  error: string | null;
+  onError: (message: string) => void;
+  disabled?: boolean;
+  children?: ComponentChildren;
+}) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      onError("Couldn't copy the link. Select it and copy it instead.");
+    }
+  };
+  return (
+    <>
+      <p>
+        <input class="share-link" type="text" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label={label} />
+      </p>
+      {error && <p class="status error">{error}</p>}
+      <div class="actions">
+        <button type="button" class="primary" onClick={copy} disabled={disabled}>
+          {copied ? 'Copied' : 'Copy link'}
+        </button>
+        {typeof navigator.share === 'function' && (
+          <button type="button" disabled={disabled} onClick={() => navigator.share({ title, url: link }).catch(() => undefined)}>
+            Send link
+          </button>
+        )}
+        {children}
+      </div>
+    </>
+  );
+}
+
+const INVITE_LIFETIME_DAYS = INVITE_LIFETIME_MS / (24 * 60 * 60 * 1000);
+
+/**
+ * Making an invite link (Pro): a button, then the link to copy or send. Each press makes a new
+ * link, which works for `INVITE_LIFETIME_MS`.
+ */
+export function InviteLink({ title, create, what }: { title: string; create: () => Promise<string>; what: InviteTarget }) {
   const account = useAccount();
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
 
   if (!account.isPlus) {
     return (
@@ -50,7 +104,6 @@ export function InviteLink({ title, create, what }: { title: string; create: () 
   const make = async () => {
     setBusy(true);
     setError('');
-    setCopied(false);
     try {
       setLink(await create());
     } catch (e) {
@@ -61,49 +114,29 @@ export function InviteLink({ title, create, what }: { title: string; create: () 
     }
   };
 
-  const copy = async () => {
-    if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    } catch {
-      setError("Couldn't copy the link. Select it and copy it instead.");
-    }
-  };
-
   return (
     <div class="stack">
       <p>
-        Anyone who opens an invite link in the next 7 days and signs in can view this {what}. They can't change it. Send each link only to
-        the people you mean to share with.
+        Anyone who opens an invite link in the next {INVITE_LIFETIME_DAYS} days and signs in can view this {what}. They can't change it. Send
+        each link only to the people you mean to share with.
       </p>
-      {link && (
-        <p>
-          <input class="share-link" type="text" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
-        </p>
-      )}
-      {error && <p class="status error">{error}</p>}
-      <div class="actions">
-        {link ? (
-          <>
-            <button type="button" class="primary" onClick={copy}>
-              {copied ? 'Copied' : 'Copy link'}
-            </button>
-            {typeof navigator.share === 'function' && (
-              <button type="button" onClick={() => navigator.share({ title, url: link }).catch(() => undefined)}>
-                Send link
-              </button>
-            )}
-            <button type="button" disabled={busy} onClick={make}>
-              New link
-            </button>
-          </>
-        ) : (
-          <button type="button" class="primary" disabled={busy} onClick={make}>
-            {busy ? 'Creating…' : 'Create invite link'}
+      {link ? (
+        // keyed, so a new link isn't marked as copied
+        <CopyableLink key={link} link={link} title={title} label="Invite link" error={error} onError={setError}>
+          <button type="button" disabled={busy} onClick={make}>
+            New link
           </button>
-        )}
-      </div>
+        </CopyableLink>
+      ) : (
+        <>
+          {error && <p class="status error">{error}</p>}
+          <div class="actions">
+            <button type="button" class="primary" disabled={busy} onClick={make}>
+              {busy ? 'Creating…' : 'Create invite link'}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -117,7 +150,7 @@ export function PeopleWithAccess({
 }: {
   load: () => Promise<Access[]>;
   remove: (uid: string) => Promise<void>;
-  what: string;
+  what: InviteTarget;
   onChange?: (people: Access[]) => void;
 }) {
   const [people, setPeople] = useState<Access[] | null>(null);
@@ -138,7 +171,6 @@ export function PeopleWithAccess({
 
   useEffect(() => {
     void reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const removePerson = async (person: Access) => {
@@ -166,7 +198,7 @@ export function PeopleWithAccess({
         <ul class="people-list">
           {people.map((person) => (
             <li key={person.uid}>
-              <span class="person">
+              <span>
                 <span class="name">{person.name || 'Someone'}</span>
                 {person.playlist && <span class="hint"> · through a playlist</span>}
               </span>

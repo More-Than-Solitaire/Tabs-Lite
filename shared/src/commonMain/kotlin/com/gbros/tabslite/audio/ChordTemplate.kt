@@ -10,8 +10,8 @@ object ChordTemplate {
     private const val TONE_WEIGHT = 0.8
 
     /** Real strings also sound each note's 3rd harmonic (a fifth up) and 5th (a major third up) */
-    private const val FIFTH_HARMONIC_WEIGHT = 0.25
-    private const val THIRD_HARMONIC_WEIGHT = 0.1
+    private const val FIFTH_ABOVE_WEIGHT = 0.25
+    private const val MAJOR_THIRD_ABOVE_WEIGHT = 0.1
 
     /**
      * The expected chroma of a chord
@@ -28,8 +28,8 @@ object ChordTemplate {
         }
         val template = notes.copyOf()
         for (pitchClass in 0 until 12) {
-            template[(pitchClass + 7) % 12] += notes[pitchClass] * FIFTH_HARMONIC_WEIGHT
-            template[(pitchClass + 4) % 12] += notes[pitchClass] * THIRD_HARMONIC_WEIGHT
+            template[(pitchClass + 7) % 12] += notes[pitchClass] * FIFTH_ABOVE_WEIGHT
+            template[(pitchClass + 4) % 12] += notes[pitchClass] * MAJOR_THIRD_ABOVE_WEIGHT
         }
         return DoubleArray(12) { template[((it - offset) % 12 + 12) % 12] }
     }

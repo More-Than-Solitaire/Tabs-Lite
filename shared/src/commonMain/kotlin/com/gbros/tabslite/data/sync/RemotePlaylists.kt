@@ -21,6 +21,10 @@ object RemotePlaylists {
     const val OWNER_FIELD = "ownerUid"
     const val VISIBILITY_FIELD = "visibility"
     const val UPDATED_AT_FIELD = "updatedAt"
+    private const val DELETED_FIELD = "deleted"
+    private const val TITLE_FIELD = "title"
+    private const val DESCRIPTION_FIELD = "description"
+    private const val ENTRIES_FIELD = "entries"
 
     /**
      * Only the owner can open the playlist. A playlist without a visibility is private too.
@@ -33,6 +37,11 @@ object RemotePlaylists {
     const val LINK = "link"
 
     private val ID_PATTERN = Regex("[0-9a-f]{32}")
+
+    /**
+     * Whether a playlist document is the tombstone of a deleted playlist
+     */
+    fun isDeleted(fields: Map<String, Any?>): Boolean = fields[DELETED_FIELD] == true
 
     /**
      * A new random playlist ID: 32 lowercase hex characters, the only shape the rules accept
@@ -80,11 +89,11 @@ object RemotePlaylists {
      */
     fun document(ownerUid: String, dateCreated: Long, content: PlaylistSync.Content, names: Map<String, Pair<String, String>>): Map<String, Any> = mapOf(
         OWNER_FIELD to ownerUid,
-        "title" to content.title,
-        "description" to content.description,
+        TITLE_FIELD to content.title,
+        DESCRIPTION_FIELD to content.description,
         "dateCreated" to dateCreated,
-        "deleted" to false,
-        "entries" to content.entries.map { entry ->
+        DELETED_FIELD to false,
+        ENTRIES_FIELD to content.entries.map { entry ->
             val (songName, artistName) = names[entry.tabId] ?: ("" to "")
             mapOf(
                 "tabId" to entry.tabId,
@@ -101,10 +110,10 @@ object RemotePlaylists {
      */
     fun tombstone(ownerUid: String): Map<String, Any> = mapOf(
         OWNER_FIELD to ownerUid,
-        "title" to "",
-        "description" to "",
-        "entries" to emptyList<Any>(),
-        "deleted" to true,
+        TITLE_FIELD to "",
+        DESCRIPTION_FIELD to "",
+        ENTRIES_FIELD to emptyList<Any>(),
+        DELETED_FIELD to true,
         VISIBILITY_FIELD to PRIVATE,
     )
 
@@ -124,8 +133,8 @@ object RemotePlaylists {
         return PlaylistSync.RemotePlaylist(
             syncId = syncId,
             dateCreated = (fields["dateCreated"] as? Number)?.toLong() ?: 0L,
-            deleted = fields["deleted"] as? Boolean ?: false,
-            content = PlaylistSync.contentOf(syncId, fields["title"] as? String ?: "", fields["description"] as? String ?: "", entries),
+            deleted = isDeleted(fields),
+            content = PlaylistSync.contentOf(syncId, fields[TITLE_FIELD] as? String ?: "", fields[DESCRIPTION_FIELD] as? String ?: "", entries),
         )
     }
 
@@ -142,7 +151,7 @@ object RemotePlaylists {
      * @return The playlist, or null if it's deleted or no longer shared (with them)
      */
     fun parseShared(fields: Map<String, Any?>, viewerUid: String? = null): SharedPlaylist.Snapshot? {
-        if (fields["deleted"] == true) return null
+        if (isDeleted(fields)) return null
         val isMember = fields[OWNER_FIELD] != viewerUid && SharingRules.isMember(fields, viewerUid)
         if (fields[VISIBILITY_FIELD] != LINK && !isMember) return null
         val entries = entriesOf(fields).map { (tabId, item) ->
@@ -153,11 +162,11 @@ object RemotePlaylists {
                 artistName = item["artistName"] as? String ?: "",
             )
         }
-        return SharedPlaylist.Snapshot(fields["title"] as? String ?: "", fields["description"] as? String ?: "", entries, isMember = isMember && fields[VISIBILITY_FIELD] != LINK)
+        return SharedPlaylist.Snapshot(fields[TITLE_FIELD] as? String ?: "", fields[DESCRIPTION_FIELD] as? String ?: "", entries, isMember = isMember && fields[VISIBILITY_FIELD] != LINK)
     }
 
     private fun entriesOf(fields: Map<String, Any?>): List<Pair<String, Map<*, *>>> =
-        (fields["entries"] as? List<*>).orEmpty().mapNotNull { item ->
+        (fields[ENTRIES_FIELD] as? List<*>).orEmpty().mapNotNull { item ->
             val entry = item as? Map<*, *> ?: return@mapNotNull null
             val tabId = entry["tabId"] as? String ?: return@mapNotNull null
             tabId to entry

@@ -49,13 +49,16 @@ public final class FakeTabViewModel: TabViewModeling {
     public var state: TabUiState {
         var state = TabUiState()
         let settings = store.settings
+        state.accountsAvailable = store.accountsAvailable
         guard let tab else {
             state.loadingState = .error(message: entryId == nil ? .messageTabNotFound : .messageTabPlaylistEntryNotFound)
+            state.fillDerivedValues()
             return state
         }
         guard store.canRead(tab) else {
             // a private tab the account hasn't joined
             state.loadingState = .error(message: openedWithInvite ? .messageTabJoinToOpen : .messageTabNotFound)
+            state.fillDerivedValues()
             return state
         }
         state.loadingState = .success
@@ -114,7 +117,7 @@ public final class FakeTabViewModel: TabViewModeling {
         state.chordSequence = sequence
         state.currentChord = currentChordIndex.flatMap { i in sequence.events.indices.contains(i) ? sequence.events[i] : nil }
         state.userMessage = userMessage
-        state.accountsAvailable = store.accountsAvailable
+        state.fillDerivedValues()
         return state
     }
 

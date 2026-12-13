@@ -159,8 +159,6 @@ class TunerViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TunerUiState(proAvailable = proAvailable))
 
-    //#region private state
-
     private val tracker = PitchTracker()
     private val tonePlayer = ReferenceTonePlayer(audioOutput, audioDispatcher)
     private var toneJob: Job? = null
@@ -203,10 +201,6 @@ class TunerViewModel(
             }
         }
     }
-
-    //#endregion
-
-    //#region public methods
 
     /**
      * Start listening to the microphone. Call when the screen is resumed and the permission is granted.
@@ -304,10 +298,6 @@ class TunerViewModel(
         UsageMetrics.tunerPermissionResult(granted)
     }
 
-    //#endregion
-
-    //#region private methods
-
     private fun onFrame(result: PitchDetector.Result?) {
         val now = nowMs()
         val frameResult = if (now < ignoreAudioUntilMs) null else result
@@ -316,18 +306,17 @@ class TunerViewModel(
         trailBuffer.addLast(newReading?.cents?.toFloat())
         while (trailBuffer.size > TRAIL_LENGTH) trailBuffer.removeFirst()
 
-        val stringIndex = newReading?.stringIndex
-        val newlyTuned = newReading != null && newReading.inTune && stringIndex != null && stringIndex !in live.value.tunedStrings
+        val newlyTunedString = newReading?.takeIf { it.inTune }?.stringIndex?.takeIf { it !in live.value.tunedStrings }
         live.update {
             it.copy(
                 reading = newReading,
                 trail = trailBuffer.toList(),
-                tunedStrings = if (newlyTuned) it.tunedStrings + stringIndex!! else it.tunedStrings,
+                tunedStrings = if (newlyTunedString != null) it.tunedStrings + newlyTunedString else it.tunedStrings,
             )
         }
-        if (newlyTuned) {
+        if (newlyTunedString != null) {
             sessionStringsTuned++
-            if (config.value.mode == TunerMode.Manual) advanceToNextUntunedString(stringIndex!!)
+            if (config.value.mode == TunerMode.Manual) advanceToNextUntunedString(newlyTunedString)
         }
     }
 
@@ -346,7 +335,6 @@ class TunerViewModel(
         }
     }
 
-    @Suppress("MissingPermission") // only restarts when already listening, which needed the permission
     private fun restartListeningIfWindowChanged() {
         val windowSize = windowSizeFor(config.value.tuning)
         if (windowSize != listeningWindowSize && listenJob != null) {
@@ -381,8 +369,6 @@ class TunerViewModel(
             )
         }
     }
-
-    //#endregion
 
     companion object {
         private const val SMALL_WINDOW = 4096

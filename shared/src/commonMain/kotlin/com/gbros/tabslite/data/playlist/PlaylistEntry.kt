@@ -6,6 +6,7 @@ import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
@@ -13,7 +14,8 @@ import com.gbros.tabslite.utilities.TAG
 /**
  * A tab in a playlist (a tab can be in a playlist more than once). Playlists are doubly linked
  * lists of entries, so inserting, removing or reordering entries must keep both links right.
- * Playlist ID -1 is a special playlist for Favorites.
+ *
+ * When adding a field, add it to [COLUMNS] and [toBindArgs] too.
  */
 @Entity(tableName = "playlist_entry")
 data class PlaylistEntry(
@@ -46,7 +48,23 @@ data class PlaylistEntry(
      */
     @ColumnInfo(name = "transpose") val transpose: Int,
 ) {
+    /**
+     * This entry's values in [COLUMNS] order, for writing entries with raw SQL
+     * ([com.gbros.tabslite.data.AppDatabase.replaceTopTabs])
+     */
+    fun toBindArgs(): List<Any?> = listOf(entryId, playlistId, tabId, nextEntryId, prevEntryId, dateAdded, transpose)
+
+    /**
+     * What a synced playlist keeps of this entry
+     */
+    fun toSyncEntry() = PlaylistSync.Entry(tabId, transpose, dateAdded)
+
     companion object {
+        /**
+         * Every column of the playlist_entry table, in [toBindArgs] order
+         */
+        val COLUMNS = listOf("entry_id", "playlist_id", "tab_id", "next_entry_id", "prev_entry_id", "date_added", "transpose")
+
         /**
          * Order [items] by following their entries' links from the first entry.
          *

@@ -6,7 +6,7 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
     private let store: FakeStore
     private let playlistId: Int
     private var isUpdatingShare = false
-    private var shareError: String?
+    private var shareError: MessageKey?
     private var selectedEntryIds: Set<Int> = []
     private var targetPlaylistId: Int?
     private var userMessage: UserMessage?
@@ -31,13 +31,15 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
 
     public var state: PlaylistUiState {
         var state = PlaylistUiState()
+        // the edition is known before the playlist arrives
+        state.accountsAvailable = store.accountsAvailable
+        state.fillDerivedValues()
         guard loaded else { return state }
         let playlist = store.playlist(playlistId)
         state.title = playlist?.title ?? ""
         state.description = playlist?.description ?? ""
         state.songs = store.playlistTabs(playlistId)
         state.isPlus = store.isPlus
-        state.accountsAvailable = store.accountsAvailable
         if let syncId = playlist?.syncId, store.sharedSyncIds.contains(syncId) {
             state.shareLink = SharedPlaylist.link(shareId: syncId)
         }
@@ -124,6 +126,7 @@ public final class FakeSharedPlaylistViewModel: SharedPlaylistViewModeling {
         self.store = store
         self.shareId = shareId
         state = SharedPlaylistUiState(accountsAvailable: store.accountsAvailable)
+        state.fillDerivedValues()
         retry()
     }
 

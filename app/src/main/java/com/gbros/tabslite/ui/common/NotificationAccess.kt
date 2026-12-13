@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
-import android.util.Log
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.AlertDialog
@@ -17,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.media.NowPlayingListenerService
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -79,7 +79,7 @@ private fun openNotificationAccessSettings(context: Context) {
             return
         } catch (ex: ActivityNotFoundException) {
             // some devices (e.g. Android Go) leave these pages out; try the next
-            Log.i("tabslite.NotificationAccess", "No notification access settings for ${intent.action}: ${ex.message}")
+            AppLog.i("tabslite.NotificationAccess", "No notification access settings for ${intent.action}: ${ex.message}")
         }
     }
 }
