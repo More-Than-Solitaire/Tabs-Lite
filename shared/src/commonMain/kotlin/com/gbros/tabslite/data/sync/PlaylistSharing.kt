@@ -126,11 +126,11 @@ class PlaylistSharing(
      * @throws ShareException if it couldn't be shared
      */
     suspend fun share(playlistId: Int): String {
-        val uid = account.signedInUid.value ?: throw ShareException("Sign in to share playlists")
-        if (!account.isPlus.value) throw ShareException("Sharing playlists needs Tabs Lite Pro")
+        val uid = account.signedInUid.value ?: throw ShareException(ShareProblem.SignInNeeded, "Sign in to share playlists")
+        if (!account.isPlus.value) throw ShareException(ShareProblem.ProNeeded, "Sharing playlists needs Tabs Lite Pro")
         val playlist = dataAccess.getPlaylist(playlistId)
         if (playlist.syncId == PlaylistSync.FAVORITES_SYNC_ID || !RemotePlaylists.isId(playlist.syncId)) {
-            throw ShareException("This playlist can't be shared")
+            throw ShareException(ShareProblem.NotShareable, "Playlist $playlistId can't be shared")
         }
         val link = SharedPlaylist.link(playlist.syncId)
         if (playlist.syncId in shared.value) return link
@@ -139,7 +139,7 @@ class PlaylistSharing(
         // the rules don't allow both
         if (members.value[playlist.syncId].orEmpty().isNotEmpty()) throw SharedWithPeopleException()
 
-        shareWrite(WRITE_TIMEOUT_MS, "Couldn't share playlist ${playlist.syncId}", "Couldn't share the playlist. Check your internet connection and try again.") {
+        shareWrite(WRITE_TIMEOUT_MS, "Couldn't share playlist ${playlist.syncId}", ShareProblem.ShareFailed) {
             if (store.existsOnServer(playlist.syncId)) {
                 store.update(playlist.syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.LINK)
             } else {
@@ -168,7 +168,7 @@ class PlaylistSharing(
      */
     suspend fun stopSharing(syncId: String) {
         if (syncId !in shared.value) return
-        shareWrite(WRITE_TIMEOUT_MS, "Couldn't stop sharing playlist $syncId", "Couldn't stop sharing the playlist. Check your internet connection and try again.") {
+        shareWrite(WRITE_TIMEOUT_MS, "Couldn't stop sharing playlist $syncId", ShareProblem.UnshareFailed) {
             store.update(syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.PRIVATE)
         }
     }
@@ -320,16 +320,16 @@ class PlaylistSharing(
 
 /**
  * Run [write], giving up after [timeoutMs]. If it fails or times out, [logMessage] is logged and a
- * [ShareException] with [failureMessage] (shown to the user) is thrown. The coroutine being
+ * [ShareException] for [problem] (which the screen shows to the user) is thrown. The coroutine being
  * cancelled isn't a failure: that cancellation is passed on as it is.
  */
-internal suspend fun <T> shareWrite(timeoutMs: Long, logMessage: String, failureMessage: String, write: suspend () -> T): T =
+internal suspend fun <T> shareWrite(timeoutMs: Long, logMessage: String, problem: ShareProblem, write: suspend () -> T): T =
     try {
         withTimeout(timeoutMs) { write() }
     } catch (ex: Exception) {
         if (ex is CancellationException && ex !is TimeoutCancellationException) throw ex
         AppLog.w("PlaylistSharing", logMessage, ex)
-        throw ShareException(failureMessage, ex)
+        throw ShareException(problem, logMessage, ex)
     }
 
 /**
@@ -341,17 +341,44 @@ internal suspend fun DataAccess.loadTabNames(tabIds: Collection<String>): Map<St
         .associate { name -> name.tabId to (name.songName to name.artistName) }
 
 /**
- * Thrown when a playlist couldn't be shared or unshared; the message is shown to the user
+ * Why a playlist couldn't be shared or unshared, so the screen can say so in the user's language
  */
-open class ShareException(message: String, cause: Throwable? = null) : Exception(message, cause)
+enum class ShareProblem {
+    /** Nobody is signed in */
+    SignInNeeded,
+
+    /** Sharing playlists needs Tabs Lite Pro */
+    ProNeeded,
+
+    /** Favorites, or a playlist that isn't synced, can't be shared */
+    NotShareable,
+
+    /** Sharing failed or timed out, most likely because the device is offline */
+    ShareFailed,
+
+    /** Unsharing failed or timed out, most likely because the device is offline */
+    UnshareFailed,
+
+    /** The playlist has private tabs in it */
+    PrivateTabs,
+
+    /** The playlist is shared with people */
+    SharedWithPeople,
+}
+
+/**
+ * Thrown when a playlist couldn't be shared or unshared, because of [problem]. The message is only for logs: the
+ * screen shows the text for [problem].
+ */
+open class ShareException(val problem: ShareProblem, message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
  * The playlist has private tabs in it, so it can't be shared with a link, where anyone with the link
  * could see them
  */
-class PrivateTabsException : ShareException("The playlist has private tabs in it")
+class PrivateTabsException : ShareException(ShareProblem.PrivateTabs, "The playlist has private tabs in it")
 
 /**
  * The playlist is shared with people, so it can't also be shared with a link
  */
-class SharedWithPeopleException : ShareException("The playlist is shared with people")
+class SharedWithPeopleException : ShareException(ShareProblem.SharedWithPeople, "The playlist is shared with people")

@@ -102,7 +102,7 @@ private fun PlaylistList(
                         top = WindowInsets.safeDrawing.getTop(LocalDensity.current)
                     )))
                 }
-                items(playlists) { playlist ->
+                items(playlists, key = { it.playlistId }) { playlist ->
                     PlaylistListItem(
                         playlist = playlist,
                         isShared = playlist.syncId in sharedSyncIds,

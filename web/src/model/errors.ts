@@ -3,15 +3,36 @@
  * so it can be tested.
  */
 
+/** Thrown when something isn't saved on this device and the browser is offline. */
+export class OfflineError extends Error {
+  constructor() {
+    super("You're offline, and this isn't saved on this device.");
+    this.name = 'OfflineError';
+  }
+}
+
+/** The Firebase error code of a failure (`permission-denied`, `auth/popup-blocked`, …), if it has one. */
+export function errorCode(error: unknown): string | undefined {
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+/** What Firebase Auth reports when the user closes the sign-in popup, or opens a second one */
+const CANCELLED_SIGN_IN_CODES = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'];
+
+/** Whether a sign-in failed only because the user gave it up. */
+export function isCancelledSignIn(error: unknown): boolean {
+  return CANCELLED_SIGN_IN_CODES.includes(errorCode(error) ?? '');
+}
+
+/** Whether Firestore refused because the document is gone or this account may not use it. */
+export function isDeniedOrMissing(error: unknown): boolean {
+  const code = errorCode(error);
+  return code === 'permission-denied' || code === 'not-found';
+}
+
 /** Firebase error codes for failures that aren't bugs: offline, or the user closed a popup */
-const EXPECTED_CODES = new Set([
-  'unavailable',
-  'cancelled',
-  'auth/network-request-failed',
-  'auth/popup-closed-by-user',
-  'auth/cancelled-popup-request',
-  'auth/user-cancelled',
-]);
+const EXPECTED_CODES = new Set(['unavailable', 'cancelled', 'auth/network-request-failed', 'auth/user-cancelled', ...CANCELLED_SIGN_IN_CODES]);
 
 /** What browsers say when a request or a lazily loaded chunk couldn't be fetched */
 const NETWORK_MESSAGES = [
@@ -32,9 +53,9 @@ export function isExpected(error: unknown, online = true): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 10 && current != null; depth++) {
     if (typeof current === 'object') {
-      const { name, code, message } = current as { name?: unknown; code?: unknown; message?: unknown };
-      if (name === 'AbortError' || name === 'OfflineError') return true;
-      if (typeof code === 'string' && EXPECTED_CODES.has(code)) return true;
+      const { name, message } = current as { name?: unknown; message?: unknown };
+      if (current instanceof OfflineError || name === 'AbortError') return true;
+      if (EXPECTED_CODES.has(errorCode(current) ?? '')) return true;
       if (typeof message === 'string' && isNetworkMessage(message)) return true;
       current = (current as { cause?: unknown }).cause;
     } else {

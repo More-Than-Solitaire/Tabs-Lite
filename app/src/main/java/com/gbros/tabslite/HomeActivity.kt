@@ -3,24 +3,28 @@ package com.gbros.tabslite
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyboardShortcutGroup
 import android.view.Menu
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.ui.theme.useDarkTheme
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
 import com.gbros.tabslite.utilities.KeyboardShortcutHelp
 import kotlinx.coroutines.Dispatchers
@@ -34,9 +38,24 @@ class HomeActivity : ComponentActivity() {
      */
     private val newIntents = MutableSharedFlow<Intent>(extraBufferCapacity = 1)
 
+    private companion object {
+        /**
+         * The app theme setting last shown, so a recreated activity (after rotating, or a theme change) draws
+         * its first frame without waiting for the setting to load again; null until it's first loaded
+         */
+        @Volatile
+        var lastTheme: ThemeSelection? = null
+
+        /** The navigation bar's scrims behind 3-button navigation, as [enableEdgeToEdge] uses by default */
+        val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()  // enabled by default on Android 15+ (API 35+), but this is for lower Android versions
+        // enabled by default on Android 15+ (API 35+), but this is for lower Android versions. The bar styles
+        // follow the app theme once its setting has loaded (see setContent below)
+        enableEdgeToEdge()
 
         appContainer.startBackgroundWork()
         // a recreated activity (after rotating, a theme change, or the process being restored)
@@ -49,7 +68,23 @@ class HomeActivity : ComponentActivity() {
 
         val composeView = ComposeView(this).apply {
             setContent {
-                AppTheme(theme = appTheme.collectAsState(ThemeSelection.System).value) {
+                // nothing is drawn until the setting has loaded (only on the first start: after that the last
+                // theme is used straight away), so the screens never show a frame in the system's theme
+                // when the app's is forced the other way
+                val theme = appTheme.collectAsState<ThemeSelection, ThemeSelection?>(lastTheme).value
+                    ?: return@setContent
+                lastTheme = theme
+                val darkTheme = useDarkTheme(theme)
+                // enableEdgeToEdge's default bar styles follow the system's night mode, not the app's theme,
+                // which would draw light icons on a light status bar when the app is forced light
+                DisposableEffect(darkTheme) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
+                        navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { darkTheme },
+                    )
+                    onDispose { }
+                }
+                AppTheme(theme = theme) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()

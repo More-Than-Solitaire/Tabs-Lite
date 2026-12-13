@@ -1,57 +1,21 @@
-import { and, collection, getDocs, limit, or, query, where, type DocumentData, type Query } from 'firebase/firestore/lite';
+import { and, collection, getDocs, limit, or, query, where, type Query, type QueryConstraint } from 'firebase/firestore/lite';
 import { getAccount, subscribeAccount, whenAccountReady, type AccountState } from '../account/account';
 import { db } from '../firebase';
+import { errorCode, OfflineError } from '../model/errors';
 import { needsRefresh } from '../model/offline';
-import { PRIVATE } from '../model/sharing';
-import { deleteSavedPrivateTabs, deleteSavedTabs, getSavedTabs, saveTabs } from '../store/offline';
+import { APPROVED, PENDING, PRIVATE, TAKEDOWN, toTab, UG_ID_PREFIX, type Tab } from '../model/tab';
+import { deleteSavedTabs, deleteSavedTabsWithStatus, getSavedTabs, saveTabs } from '../store/offline';
 
-/** A tab as stored in the Firestore `tabs` collection (subset of `TabRequestType`). */
-export interface Tab {
-  id: string;
-  songId: string;
-  songName: string;
-  artistName: string;
-  artistId: string;
-  type: string;
-  part: string;
-  version: number;
-  votes: number;
-  rating: number;
-  capo: number;
-  tuning: string;
-  tonality: string;
-  difficulty: string;
-  versionDescription: string;
-  content: string;
-  /** `approved`, `pending`, `private` (see model/sharing.ts) or `takedown`; blank on copies saved by older versions */
-  status: string;
-  /** Who can read a private tab, including its author */
-  readers: string[];
-  /** Playlists whose members can add themselves to a private tab */
-  sharedVia: string[];
-  /** The uid of the account that wrote it, or "0" for tabs without a signed-in author */
-  contributorUid: string;
-}
+export type { Tab };
 
 /** Firestore rules only allow tab queries that filter on these statuses. */
-export const READABLE_STATUSES = ['approved', 'pending'];
+export const READABLE_STATUSES: readonly Tab['status'][] = [APPROVED, PENDING];
 
 /** Statuses only some accounts can read, so copies saved on this browser belong to the signed-in account. */
-export const RESTRICTED_STATUSES = [PRIVATE, 'takedown'];
-
-/** Prefix for tab IDs imported from ultimate-guitar.com. Old share links used the bare number. */
-const UG_ID_PREFIX = '7567-';
+export const RESTRICTED_STATUSES: readonly Tab['status'][] = [PRIVATE, TAKEDOWN];
 
 export function normalizeTabId(tabId: string): string {
   return /^\d+$/.test(tabId) ? UG_ID_PREFIX + tabId : tabId;
-}
-
-/** Thrown when a tab isn't saved on this device and the browser is offline. */
-export class OfflineError extends Error {
-  constructor() {
-    super("You're offline, and this isn't saved on this device.");
-    this.name = 'OfflineError';
-  }
 }
 
 /** Tabs already loaded by this page. Saved copies (IndexedDB) and Firestore come after it. */
@@ -93,12 +57,12 @@ export async function refreshTab(tabId: string): Promise<Tab | null> {
   return (await download([id])).get(id) ?? null;
 }
 
-/** Signed out: 2 statuses × 15 IDs, Firestore's limit of 30 disjunctions per query. */
-const MAX_IDS_PER_QUERY = 15;
-/** Signed in: 3 status branches (approved, pending, or private and readable) × 10 IDs. */
-const MAX_IDS_PER_SIGNED_IN_QUERY = 10;
-/** One status, so a query can hold 30 IDs. */
-const MAX_OWN_IDS_PER_QUERY = 30;
+/** The most disjunctions Firestore allows in a query: the IDs asked for × the status branches. */
+const MAX_DISJUNCTIONS = 30;
+const MAX_IDS_PER_QUERY = Math.floor(MAX_DISJUNCTIONS / READABLE_STATUSES.length);
+/** Signed in, there's one more branch: private and readable. */
+const MAX_IDS_PER_SIGNED_IN_QUERY = Math.floor(MAX_DISJUNCTIONS / (READABLE_STATUSES.length + 1));
+const MAX_IDS_PER_SINGLE_STATUS_QUERY = MAX_DISJUNCTIONS;
 
 /** Adds a tab to the caches, e.g. one this browser just created. */
 export function cacheTab(tab: Tab) {
@@ -136,55 +100,24 @@ function chunked(ids: string[], size: number): string[][] {
 }
 
 /**
- * Whether the signed-in query (public statuses OR private and readable) works here. It needs the
- * rules and index that came with private tabs; if Firestore turns it down, this page falls back to
- * one query for public tabs and another for private ones.
+ * Whether the signed-in query (public statuses OR private and readable) works here. It needs its
+ * own rules and index; if Firestore turns it down, this page falls back to one query for public
+ * tabs and another for private ones.
  */
 let combinedQueryWorks = true;
+
+/** How Firestore turns down a query the rules don't allow, or that has no index. */
+const QUERY_REFUSED_CODES = ['permission-denied', 'failed-precondition'];
 
 /** Downloads tabs from Firestore and saves them. Throws [OfflineError] when there's no connection. */
 async function download(ids: string[]): Promise<Map<string, Tab>> {
   const result = new Map<string, Tab>();
   if (ids.length === 0) return result;
   if (!navigator.onLine) throw new OfflineError();
-  const tabs = collection(db, 'tabs');
-  const add = (docs: { data: () => DocumentData }[]) => docs.forEach((d) => result.set(String(d.data().id), toTab(d.data())));
-  const run = (queries: Query[]) => Promise.all(queries.map(async (q) => add((await getDocs(q)).docs)));
   try {
     const uid = (await whenAccountReady()).user?.uid;
-    let done = false;
-    if (uid && combinedQueryWorks) {
-      try {
-        await run(
-          chunked(ids, MAX_IDS_PER_SIGNED_IN_QUERY).map((chunk) =>
-            query(
-              tabs,
-              and(
-                chunk.length === 1 ? where('id', '==', chunk[0]) : where('id', 'in', chunk),
-                or(where('status', 'in', READABLE_STATUSES), and(where('status', '==', PRIVATE), where('readers', 'array-contains', uid))),
-              ),
-            ),
-          ),
-        );
-        done = true;
-      } catch (e) {
-        if (!navigator.onLine) throw e;
-        combinedQueryWorks = false;
-        result.clear();
-        console.warn('The combined tab query failed, so querying public and private tabs separately', e);
-      }
-    }
-    if (!done) {
-      await run(
-        chunked(ids, MAX_IDS_PER_QUERY).map((chunk) =>
-          chunk.length === 1
-            ? query(tabs, where('status', 'in', READABLE_STATUSES), where('id', '==', chunk[0]), limit(1))
-            : query(tabs, where('status', 'in', READABLE_STATUSES), where('id', 'in', chunk)),
-        ),
-      );
-      if (uid) (await downloadPrivate(ids.filter((id) => !result.has(id)), uid)).forEach((tab) => result.set(tab.id, tab));
-    }
-    if (uid) (await downloadOwnTakenDown(ids.filter((id) => !result.has(id)), uid)).forEach((tab) => result.set(tab.id, tab));
+    const tabs = uid ? await queryAsAccount(ids, uid) : await queryPublic(ids);
+    tabs.forEach((tab) => result.set(tab.id, tab));
   } catch (e) {
     // the connection dropped part way through
     if (!navigator.onLine) throw new OfflineError();
@@ -196,34 +129,66 @@ async function download(ids: string[]): Promise<Map<string, Tab>> {
   return result;
 }
 
-/** Private tabs among `ids` that `uid` can read, for when the combined query isn't available. */
-async function downloadPrivate(ids: string[], uid: string): Promise<Tab[]> {
-  return downloadRestricted(ids, () => [where('status', '==', PRIVATE), where('readers', 'array-contains', uid)], 'private');
+async function runQueries(queries: Query[]): Promise<Tab[]> {
+  const snapshots = await Promise.all(queries.map((q) => getDocs(q)));
+  return snapshots.flatMap((snapshot) => snapshot.docs.map((d) => toTab(d.data(), d.id)));
 }
 
-/**
- * The signed-in user's own tabs among `ids` that were taken down after a copyright notice (status
- * `takedown`). The Firestore rules keep those readable by their author only, as private tabs, so
- * the public status filter never returns them.
- */
-async function downloadOwnTakenDown(ids: string[], uid: string): Promise<Tab[]> {
-  return downloadRestricted(ids, () => [where('status', '==', 'takedown'), where('contributor.user_id', '==', uid)], 'taken-down');
+const tabsCollection = () => collection(db, 'tabs');
+
+function queryPublic(ids: string[]): Promise<Tab[]> {
+  return runQueries(
+    chunked(ids, MAX_IDS_PER_QUERY).map((chunk) =>
+      chunk.length === 1
+        ? query(tabsCollection(), where('status', 'in', READABLE_STATUSES), where('id', '==', chunk[0]), limit(1))
+        : query(tabsCollection(), where('status', 'in', READABLE_STATUSES), where('id', 'in', chunk)),
+    ),
+  );
 }
 
-async function downloadRestricted(ids: string[], filters: () => ReturnType<typeof where>[], what: string): Promise<Tab[]> {
-  if (ids.length === 0) return [];
-  const tabs: Tab[] = [];
-  try {
-    for (const chunk of chunked(ids, MAX_OWN_IDS_PER_QUERY)) {
-      const snapshot = await getDocs(query(collection(db, 'tabs'), ...filters(), where('id', 'in', chunk)));
-      snapshot.docs.forEach((d) => tabs.push(toTab(d.data())));
+/** The tabs among `ids` that `uid` can read: public ones, private ones shared with them, and their own taken-down ones. */
+async function queryAsAccount(ids: string[], uid: string): Promise<Tab[]> {
+  const missingFrom = (tabs: Tab[]) => ids.filter((id) => !tabs.some((tab) => tab.id === id));
+  let tabs: Tab[] | null = null;
+  if (combinedQueryWorks) {
+    try {
+      tabs = await runQueries(
+        chunked(ids, MAX_IDS_PER_SIGNED_IN_QUERY).map((chunk) =>
+          query(
+            tabsCollection(),
+            and(
+              chunk.length === 1 ? where('id', '==', chunk[0]) : where('id', 'in', chunk),
+              or(where('status', 'in', READABLE_STATUSES), and(where('status', '==', PRIVATE), where('readers', 'array-contains', uid))),
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!QUERY_REFUSED_CODES.includes(errorCode(e) ?? '')) throw e;
+      combinedQueryWorks = false;
+      console.warn('The combined tab query was refused, so querying public and private tabs separately', e);
     }
+  }
+  if (!tabs) {
+    tabs = await queryPublic(ids);
+    tabs.push(...(await queryRestricted(missingFrom(tabs), [where('status', '==', PRIVATE), where('readers', 'array-contains', uid)], 'private')));
+  }
+  // The rules keep a taken-down tab readable by its author only, so no public status filter returns it.
+  const takenDown = [where('status', '==', TAKEDOWN), where('contributor.user_id', '==', uid)];
+  tabs.push(...(await queryRestricted(missingFrom(tabs), takenDown, 'taken-down')));
+  return tabs;
+}
+
+/** The tabs among `ids` that match `filters`, which select one restricted status. A refusal leaves them not found. */
+async function queryRestricted(ids: string[], filters: QueryConstraint[], what: string): Promise<Tab[]> {
+  if (ids.length === 0) return [];
+  try {
+    return await runQueries(chunked(ids, MAX_IDS_PER_SINGLE_STATUS_QUERY).map((chunk) => query(tabsCollection(), ...filters, where('id', 'in', chunk))));
   } catch (e) {
-    // denied until the rules that allow this are live; missing tabs are shown as not found
     if (!navigator.onLine) throw e;
     console.warn(`Couldn't check for your ${what} tabs`, e);
+    return [];
   }
-  return tabs;
 }
 
 /**
@@ -260,42 +225,8 @@ export function startPrivateTabCleanup() {
     }
     if (previous === uid || previous === null) return;
     for (const [id, tab] of tabCache) if (RESTRICTED_STATUSES.includes(tab.status)) tabCache.delete(id);
-    void deleteSavedPrivateTabs(RESTRICTED_STATUSES);
+    void deleteSavedTabsWithStatus(RESTRICTED_STATUSES);
   };
   subscribeAccount(check);
   check(getAccount());
 }
-
-export function toTab(d: DocumentData): Tab {
-  return {
-    id: str(d.id),
-    songId: str(d.song_id),
-    songName: str(d.song_name),
-    artistName: str(d.artist_name),
-    artistId: str(d.artist_id),
-    type: str(d.type),
-    part: str(d.part),
-    version: num(d.version),
-    votes: num(d.votes),
-    rating: num(d.rating),
-    capo: num(d.capo),
-    tuning: str(d.tuning),
-    tonality: str(d.tonality_name),
-    difficulty: str(d.difficulty),
-    versionDescription: str(d.version_description),
-    content: str(d.content),
-    status: str(d.status),
-    readers: strings(d.readers),
-    sharedVia: strings(d.shared_via),
-    contributorUid: str((d.contributor as DocumentData | undefined)?.user_id),
-  };
-}
-
-/** A tab saved by an older version of this page, with the fields added since filled in. */
-export function withDefaults(tab: Partial<Tab> & Pick<Tab, 'id'>): Tab {
-  return { ...toTab({}), ...tab };
-}
-
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
-const num = (v: unknown): number => (typeof v === 'number' ? v : Number(v) || 0);
-const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);

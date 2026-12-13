@@ -6,6 +6,7 @@
  *   attached to the next character and drawn above the line.
  * - `{ch:X}` outside `[tab]` blocks is an inline chord, drawn in place (intros, interludes).
  */
+import { BLANK_LINE, nextChord, TAB_BLOCK } from './markup';
 
 /** A piece of an inline line: plain text, a link or a chord drawn in place. */
 export type InlinePart =
@@ -36,12 +37,6 @@ export interface ParsedTab {
   /** Distinct chords, in order of first appearance. */
   chords: string[];
 }
-
-const TAB_BLOCK = /\[tab\]([\s\S]*?)\[\/tab\]/g;
-/** Two line breaks with only spaces between them. */
-const BLANK_LINE = /\n[ \t\r]*\n/;
-const CHORD_START = '{ch:';
-const CHORD_END = '}';
 
 // Same pattern as TabContent.URL_PATTERN; group 1 is the link without the leading non-word char.
 const URL_PATTERN =
@@ -83,15 +78,6 @@ export function parseTabContent(content: string): ParsedTab {
   addOutsideText(content.substring(lastIndex));
 
   return { blocks, chords: [...chords] };
-}
-
-/** Finds the next well-formed `{ch:X}` tag at or after `from`. */
-function nextChord(line: string, from: number): { start: number; end: number; chord: string } | null {
-  const start = line.indexOf(CHORD_START, from);
-  if (start === -1) return null;
-  const close = line.indexOf(CHORD_END, start + CHORD_START.length);
-  if (close === -1) return null; // malformed tag: leave the rest of the line as text
-  return { start, end: close + CHORD_END.length, chord: line.substring(start + CHORD_START.length, close) };
 }
 
 function tabBlock(content: string, chords: Set<string>, spaceBefore: boolean): ContentBlock {
