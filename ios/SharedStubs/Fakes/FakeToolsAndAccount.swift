@@ -35,6 +35,7 @@ public final class FakeTunerViewModel: TunerViewModeling {
         state.isPlus = store.isPlus
         state.proAvailable = store.accountsAvailable
         state.microphoneError = microphoneError
+        state.fillDerivedValues()
         return state
     }
 
@@ -96,6 +97,7 @@ public final class FakeTuningPickerViewModel: TuningPickerViewModeling {
         state.notation = store.settings.chordNotation
         state.isPlus = store.isPlus
         state.proAvailable = store.accountsAvailable
+        state.fillDerivedValues()
         return state
     }
 
@@ -133,6 +135,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         state.isPlus = store.isPlus
         state.proAvailable = store.accountsAvailable
         state.chordNotation = store.settings.chordNotation
+        state.fillDerivedValues()
         return state
     }
 

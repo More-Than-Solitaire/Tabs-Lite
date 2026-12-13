@@ -119,6 +119,12 @@ extension SharedStubs.SharedPlaylistUiState {
                 isJoiningTabs: loaded.isJoiningTabs
             )
         }
-        self.init(status: status, isSaving: state.isSaving, accountsAvailable: state.accountsAvailable)
+        self.init(
+            status: status,
+            isSaving: state.isSaving,
+            accountsAvailable: state.accountsAvailable,
+            showSharedByPro: state.showSharedByPro,
+            notFoundMayBePrivate: state.notFoundMayBePrivate
+        )
     }
 }

@@ -106,8 +106,8 @@ struct TabScreen: View {
         // switching to following chords stops timed scrolling, and refusing the microphone falls back to timed
         // scrolling while still playing
         .onChange(of: state.autoscroll.mode) { _, _ in updateAutoscroll() }
-        .onChange(of: state.autoscroll.sliderPosition) { _, position in
-            autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(sliderPosition: position)
+        .onChange(of: state.autoscroll.delayMs) { _, delayMs in
+            autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(delayMs: delayMs)
         }
         .onChange(of: state.wantsMicrophone) { _, wants in
             if wants { requestMicrophone() } else { viewModel.stopListening() }
@@ -382,7 +382,7 @@ struct TabScreen: View {
 
     private func updateAutoscroll() {
         let paused = state.autoscroll.paused
-        autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(sliderPosition: state.autoscroll.sliderPosition)
+        autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(delayMs: state.autoscroll.delayMs)
         autoscroll.onReachedEnd = { [viewModel] in
             if !viewModel.state.autoscroll.paused { viewModel.onAutoscrollButtonClick() }
         }

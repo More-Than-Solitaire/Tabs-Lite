@@ -389,7 +389,7 @@ struct TuningPickerScreen: View {
             }
             Button {
                 if state.isPlus {
-                    editing = Tuning(id: UUID().uuidString, instrument: instrument, strings: TuningPresets.all.first { $0.instrument == instrument }?.strings ?? [40, 45, 50, 55, 59, 64], isPlus: true, customName: L.s("tuner_custom_default_name"))
+                    editing = newCustomTuning()
                 } else {
                     router.push(.account)
                 }
@@ -400,6 +400,17 @@ struct TuningPickerScreen: View {
                 Button(L.s("plus_action_get")) { router.push(.account) }
             }
         }
+    }
+
+    /// A custom tuning to edit, starting from the instrument's standard tuning (its first preset)
+    private func newCustomTuning() -> Tuning {
+        Tuning(
+            id: UUID().uuidString,
+            instrument: instrument,
+            strings: state.presetsFor(instrument).first?.strings ?? TuningPresets.guitarStandard.strings,
+            isPlus: true,
+            customName: L.s("tuner_custom_default_name")
+        )
     }
 
     private func tuningRow(_ tuning: Tuning) -> some View {
