@@ -1,5 +1,5 @@
 /** Tuner settings, in localStorage like the other settings. Mirrors the app's TUNER_* preferences. */
-import { DEFAULT_A4_HZ, fromStored, MAX_A4_HZ, MIN_A4_HZ, type StoredCustomTuning, type Tuning, type TunerMode, toStored } from '../model/tuner';
+import { DEFAULT_A4_HZ, fromStored, MAX_A4_HZ, MIN_A4_HZ, presetsFor, type StoredCustomTuning, type Tuning, type TunerMode, toStored } from '../model/tuner';
 
 export interface TunerSettings {
   tuningId: string;
@@ -45,4 +45,11 @@ export function withCustomTuning(settings: TunerSettings, tuning: Tuning): [Tune
   const saved = { ...tuning, id: tuning.id || `custom_${crypto.randomUUID()}`, isCustom: true, isPlus: true };
   const others = settings.customTunings.filter((t) => t.id !== saved.id);
   return [{ ...settings, customTunings: [...others, toStored(saved)], tuningId: saved.id }, saved];
+}
+
+/** Remove a custom tuning. If it was the selected one, its instrument's first preset is selected instead. */
+export function withoutCustomTuning(settings: TunerSettings, tuning: Tuning): TunerSettings {
+  const customTunings = settings.customTunings.filter((t) => t.id !== tuning.id);
+  const tuningId = settings.tuningId === tuning.id ? presetsFor(tuning.instrument)[0].id : settings.tuningId;
+  return { ...settings, customTunings, tuningId };
 }

@@ -91,6 +91,8 @@ export const LEVEL_DESCRIPTIONS = [
   'Also keeps the bass notes of slash chords like D/F#.',
   'Chords are shown as written.',
 ];
+/** A couple of words for the button that opens the simplify dialog */
+export const LEVEL_SHORT_NAMES = ['Majors only', 'Majors & minors', '7ths & sus', 'With bass notes', 'Every chord'];
 
 const ORIGINAL: ChordProfile = { kept: new Set(QUALITIES), keepBass: true, keepExtras: true, removeRepeats: false };
 
