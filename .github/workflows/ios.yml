@@ -171,21 +171,20 @@ jobs:
           key: xcode-build-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('ios/TabsLite.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: xcode-build-${{ runner.os }}-${{ steps.xcode.outputs.version }}-
 
+      # The iPhone, and an iPad for the tablet layouts. They're only booted after the build, each right before its
+      # tests: while a simulator boots, xcodebuild and actool stall (one build waited 9 minutes before xcodebuild
+      # printed anything, and another 5 in it), which cost far more than the boot.
       - name: Pick a simulator
         id: sim
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$UDID" || true
 
-      # An iPad too, for the tablet layouts. It boots in the background while the app builds (bootstatus -b
-      # boots it and waits until it's ready), and the iPad's tests wait for it below.
       - name: Pick an iPad simulator
         id: ipad
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py ipad)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          nohup bash -c "date +%T; xcrun simctl bootstatus '$UDID' -b; date +%T" > ipad-boot.log 2>&1 &
 
       - name: Build
         run: |
@@ -236,6 +235,9 @@ jobs:
         run: |
           nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
 
+      - name: Boot the iPhone simulator
+        run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b > /dev/null
+
       - name: Test
         run: |
           # unit tests, then the UI tests of the main flows (on the fakes). A test that fails is run up to twice
@@ -249,12 +251,9 @@ jobs:
             -retry-tests-on-failure -test-iterations 3 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
 
-      # Its own step, so the time the boot still needs shows on its own. In one run the iPad's tests waited
-      # 15 minutes for it before the first test started.
-      - name: Wait for the iPad simulator
-        run: |
-          xcrun simctl bootstatus "${{ steps.ipad.outputs.udid }}" -b > /dev/null
-          echo "Background boot (started, finished):"; cat ipad-boot.log | grep -E '^[0-9]{2}:[0-9]{2}:[0-9]{2}$' || true
+      # in its own step (bootstatus -b boots it and waits until it's ready), so the boot's time shows on its own
+      - name: Boot the iPad simulator
+        run: xcrun simctl bootstatus "${{ steps.ipad.outputs.udid }}" -b > /dev/null
 
       # the same build (the app runs on iPhone and iPad), so this only adds the UI tests' run time
       - name: UI tests on an iPad
