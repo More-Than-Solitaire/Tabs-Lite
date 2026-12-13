@@ -151,13 +151,13 @@ object TabStaff {
         val newLines = lines.mapIndexed { i, line ->
             if (i in staff) line.padEnd(at.column).let { it.substring(0, at.column) + c + it.substring(at.column) } else line
         }
-        return StaffEdit(newLines, StaffCursor(at.line, at.column))
+        return StaffEdit(newLines, at)
     }
 
     private fun write(lines: List<String>, cursor: StaffCursor, value: String): StaffEdit {
         if (lines.isEmpty()) return StaffEdit(lines, StaffCursor(0, 0))
         var current = lines
-        var at = clamp(current, cursor)
+        val at = clamp(current, cursor)
         // the cursor is on a bar (or there's no room): make a column for the note
         if (current[at.line].getOrNull(at.column).let { it == null || it == BAR }) {
             current = insert(current, at, FILLER).lines
@@ -178,8 +178,6 @@ object TabStaff {
             }
         }
         text = text.replaceRange(at.column, at.column + cells, value)
-        current = current.toMutableList().also { it[at.line] = text }
-        at = StaffCursor(at.line, at.column)
-        return StaffEdit(current, at)
+        return StaffEdit(current.toMutableList().also { it[at.line] = text }, at)
     }
 }

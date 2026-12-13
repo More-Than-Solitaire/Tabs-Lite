@@ -37,7 +37,9 @@ data class ChordTuning(
         /**
          * Every tuning, by instrument. Each instrument's standard tuning is first and the only free
          * one. Firestore subcollections can't be listed from the app, so these must match the
-         * collections under `chordVariations`.
+         * collections under `chordVariations`, which the backend makes from its
+         * `functions/src/chords/instruments.ts`. The iOS app's stand-in in
+         * `ios/SharedStubs/ChordModels.swift` lists them too.
          */
         private val ALL: Map<Instrument, List<ChordTuning>> = mapOf(
             Instrument.Guitar to listOf(

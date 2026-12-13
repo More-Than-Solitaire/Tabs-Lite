@@ -40,8 +40,8 @@ data class Tab(
     @ColumnInfo(name = "is_tab_ml") val isTabMl: Boolean = false,
     @ColumnInfo(name = "versions_count") val versionsCount: Int = 1,
     @ColumnInfo(name = "recommended") val recommended: ArrayList<String> = ArrayList(0),
-    @ColumnInfo(name = "difficulty") val difficulty: String = "novice",
-    @ColumnInfo(name = "tuning") val tuning: String = "E A D G B E",
+    @ColumnInfo(name = "difficulty") val difficulty: String = TabDifficulty.novice.name,
+    @ColumnInfo(name = "tuning") val tuning: String = TabTuning.Standard.notes,
     @ColumnInfo(name = "capo") val capo: Int = 0,
     @ColumnInfo(name = "contributor_user_id") val contributorUserId: String = "0",
 

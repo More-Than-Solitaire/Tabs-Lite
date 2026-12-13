@@ -26,7 +26,7 @@ class TabRequestType(
     var verified: Int = 0,
     var unique_chords: String = "",
     var difficulty: String = "",
-    var tuning: String = TabTuning.Standard.toString(),
+    var tuning: String = TabTuning.Standard.notes,
     var capo: Int = 0,
 
     // stored as "is_tab_ml" (see TabRequestTypeFields), not "_tab_ml" as Java Bean naming would have it

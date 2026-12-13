@@ -3,7 +3,7 @@ package com.gbros.tabslite.data.tuner
 import kotlinx.serialization.Serializable
 
 /**
- * An instrument the tuner has tunings for
+ * An instrument the tuner has tunings for. Saved custom tunings hold its name, so entries can't be renamed.
  */
 enum class TunerInstrument(val isPlus: Boolean) {
     Guitar(isPlus = false),
@@ -70,7 +70,7 @@ data class StoredCustomTuning(
 }
 
 /**
- * What the tuner compares the detected pitch against
+ * What the tuner compares the detected pitch against. The setting holds its name, so entries can't be renamed.
  */
 enum class TunerMode {
     /**
