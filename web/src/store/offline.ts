@@ -3,9 +3,9 @@
  * soft: if IndexedDB is unavailable (some private windows, tests), nothing is saved and reads find
  * nothing, so callers fall back to the network.
  */
-import type { Tab } from '../data/tabs';
 import type { ChordShape } from '../model/chordDiagram';
 import type { SavedTabInfo } from '../model/offline';
+import { withDefaults, type Tab } from '../model/tab';
 
 interface SavedTab {
   id: string;
@@ -70,9 +70,7 @@ export async function getSavedTabs(ids: string[], now = Date.now()): Promise<Map
       request.onsuccess = () => {
         const saved = request.result;
         if (!saved) return;
-        // fields added since older versions saved it
-        const defaults: Pick<Tab, 'status' | 'readers' | 'sharedVia' | 'contributorUid'> = { status: '', readers: [], sharedVia: [], contributorUid: '' };
-        found.set(id, { ...saved, tab: Object.assign(defaults, saved.tab) });
+        found.set(id, { ...saved, tab: withDefaults(saved.tab) });
         store.put({ ...saved, usedAt: now });
       };
     }
@@ -111,7 +109,7 @@ export async function deleteSavedTabs(ids: string[]): Promise<void> {
 }
 
 /** Deletes every saved tab with one of these statuses, e.g. private tabs when the account signs out. */
-export async function deleteSavedPrivateTabs(statuses: string[]): Promise<void> {
+export async function deleteSavedTabsWithStatus(statuses: readonly Tab['status'][]): Promise<void> {
   await transaction(TABS, 'readwrite', (store) => {
     const request = store.openCursor();
     request.onsuccess = () => {
@@ -133,7 +131,7 @@ export async function saveChordShapes(key: string, shapes: ChordShape[]): Promis
   });
 }
 
-/** Keys of every saved chord (`instrument:chord`). */
+/** Keys of every saved chord (see `chordKey` in data/chords.ts). */
 export async function savedChordKeys(): Promise<Set<string>> {
   const keys = await transaction(CHORDS, 'readonly', (store) => store.getAllKeys());
   return new Set((keys ?? []).map(String));

@@ -87,17 +87,22 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHighest = md_theme_dark_surfaceContainerHighest,
 )
 
+/**
+ * Whether the app is dark with this theme setting
+ */
+@Composable
+fun useDarkTheme(theme: ThemeSelection): Boolean = when (theme) {
+    ThemeSelection.ForceLight -> false
+    ThemeSelection.ForceDark -> true
+    ThemeSelection.System -> isSystemInDarkTheme()
+}
+
 @Composable
 fun AppTheme(
     theme: ThemeSelection = ThemeSelection.System,
     content: @Composable() () -> Unit
 ) {
-    val useDarkTheme = when (theme) {
-        ThemeSelection.ForceLight -> false
-        ThemeSelection.ForceDark -> true
-        ThemeSelection.System -> isSystemInDarkTheme()
-    }
-    val colors = if (!useDarkTheme) {
+    val colors = if (!useDarkTheme(theme)) {
         LightColors
     } else {
         DarkColors

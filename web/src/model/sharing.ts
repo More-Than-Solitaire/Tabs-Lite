@@ -12,29 +12,26 @@
  *   for a tab, the playlist it was shared through) and adds the joiner to `readers` or `members`;
  *   the Firestore rules check the two together.
  */
+import { strings } from './parse';
+import { VISIBILITY_LINK } from './remotePlaylists';
+import { PENDING, PRIVATE, type Tab, type TabStatus } from './tab';
 
 /**
  * How long an invite link works. The Firestore rules' `maxInviteLifetime()` and the app's
  * `SharingRules` have the same value; change all three together.
  */
-export const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+export const INVITE_LIFETIME_DAYS = 7;
+export const INVITE_LIFETIME_MS = INVITE_LIFETIME_DAYS * 24 * 60 * 60 * 1000;
 /**
  * How much earlier than the full lifetime invites expire, so a device clock running a little fast
  * doesn't put the expiry past what the rules allow.
  */
 const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
 
-/** The most people a private tab can be shared with, counting its author. */
-export const MAX_READERS = 50;
-/** The most people a playlist can be shared with. */
-export const MAX_MEMBERS = 50;
 /** The most playlists a private tab can be shared through. */
 export const MAX_SHARED_VIA = 20;
 /** The longest name someone can show the owner when they join. */
 export const MAX_NAME_LENGTH = 100;
-
-export const PRIVATE = 'private';
-export const PENDING = 'pending';
 
 const LINK_ORIGIN = 'https://tabslite.com';
 const SECRET_BYTES = 32;
@@ -62,7 +59,10 @@ export function inviteLink(target: InviteTarget, id: string, secret: string): st
   return `${LINK_ORIGIN}/${target}/${encodeURIComponent(id)}?invite=${encodeURIComponent(secret)}`;
 }
 
-/** The invite in a tab or playlist link, or null if it isn't one. Any origin, so local builds work too. */
+/**
+ * The invite in a tab or playlist link, or null if it isn't one. Any origin, so local builds work too.
+ * The pages read the link's parts from the router instead; this is kept in step with `SharingRules`.
+ */
 export function parseInviteLink(url: string): { target: InviteTarget; id: string; secret: string } | null {
   let parsed: URL;
   try {
@@ -170,14 +170,8 @@ export function peopleWithAccess(uids: string[], access: Access[], ownerUid: str
     .sort((a, b) => (a.name || '￿').localeCompare(b.name || '￿') || a.joinedAt - b.joinedAt);
 }
 
-/** The private tab fields sharing needs (see `data/tabs.ts`). */
-export interface PrivateTabInfo {
-  id: string;
-  status: string;
-  readers: string[];
-  sharedVia: string[];
-  contributorUid: string;
-}
+/** The tab fields sharing needs. */
+export type PrivateTabInfo = Pick<Tab, 'id' | 'status' | 'readers' | 'sharedVia' | 'contributorUid'>;
 
 export function isPrivate(tab: Pick<PrivateTabInfo, 'status'>): boolean {
   return tab.status === PRIVATE;
@@ -188,13 +182,13 @@ export function isAuthor(tab: Pick<PrivateTabInfo, 'contributorUid'>, uid: strin
   return !!uid && tab.contributorUid === uid;
 }
 
-/** Whether a private tab is shared with anyone besides its author. */
+/** Whether a private tab is shared with anyone besides its author. Not used by the pages; kept in step with `SharingRules`. */
 export function isSharedWithOthers(tab: Pick<PrivateTabInfo, 'status' | 'readers'>): boolean {
   return isPrivate(tab) && tab.readers.length > 1;
 }
 
 /** The statuses an author can move their own tab to from `status`: submitting it for review, or taking it back. */
-export function nextStatuses(status: string): string[] {
+export function nextStatuses(status: Tab['status']): TabStatus[] {
   if (status === PRIVATE) return [PENDING];
   if (status === PENDING) return [PRIVATE];
   return [];
@@ -234,7 +228,7 @@ export function hasMembers(data: Record<string, unknown> | undefined): boolean {
 
 /** The uids in a document's `members` or `readers`. */
 export function uidsOf(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+  return strings(value);
 }
 
 /**
@@ -242,7 +236,7 @@ export function uidsOf(value: unknown): string[] {
  * made an invite to it that may still be used (`invitedUntil`, epoch milliseconds).
  */
 export function isSharedWithPeople(data: Record<string, unknown> | undefined, invitedUntil: number | undefined, now: number): boolean {
-  if (!data || data.deleted === true || data.visibility === 'link') return false;
+  if (!data || data.deleted === true || data.visibility === VISIBILITY_LINK) return false;
   return hasMembers(data) || (invitedUntil ?? 0) > now;
 }
 

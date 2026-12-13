@@ -24,8 +24,9 @@ function serviceWorker(): Plugin {
       }
       for (const f of publicFiles) hash.update(f).update(readFileSync(`public/${f}`));
       const source = readFileSync('sw/sw.js', 'utf8')
-        .replace('self.__VERSION__', JSON.stringify(hash.digest('hex').slice(0, 12)))
-        .replace('self.__PRECACHE__', JSON.stringify(files));
+        .replaceAll('self.__VERSION__', JSON.stringify(hash.digest('hex').slice(0, 12)))
+        .replaceAll('self.__PRECACHE__', JSON.stringify(files));
+      if (source.includes('self.__')) this.error('sw/sw.js has a placeholder that was not filled in');
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
     },
   };

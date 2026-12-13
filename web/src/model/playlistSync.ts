@@ -8,11 +8,10 @@
  * changed since; if both did, they're merged against that last-synced copy (`merge`), so a removal
  * or reorder on either side isn't undone.
  */
+import { isObject, str } from './parse';
+import { FAVORITES_ID } from './playlists';
 import { sha256Hex } from './sha256';
 
-export const FAVORITES_SYNC_ID = 'favorites';
-/** The app's Popular playlist; never synced. */
-export const TOP_TABS_SYNC_ID = 'top-tabs';
 /** What `plan`'s `rejectedHashes` holds for a playlist whose deletion the account refused. */
 export const DELETION = 'deleted';
 
@@ -37,7 +36,7 @@ export function contentHash(content: Content): string {
 
 /** Favorites' title and description aren't synced (fixed text that differs between versions). */
 export function contentOf(syncId: string, title: string, description: string, entries: SyncEntry[]): Content {
-  return syncId === FAVORITES_SYNC_ID ? { title: '', description: '', entries } : { title, description, entries };
+  return syncId === FAVORITES_ID ? { title: '', description: '', entries } : { title, description, entries };
 }
 
 export interface LocalPlaylist {
@@ -99,7 +98,10 @@ export function writtenHash(action: Action): string | null {
       return contentHash(action.merged);
     case 'uploadDeletion':
       return DELETION;
-    default:
+    case 'applyRemote':
+    case 'deleteLocal':
+    case 'markSynced':
+    case 'forget':
       return null;
   }
 }
@@ -126,7 +128,7 @@ export function decide(
   // deleted in the account
   if (remote && remote.deleted) {
     if (!local) return lastSyncedHash !== undefined ? { kind: 'forget', syncId } : null;
-    if (syncId === FAVORITES_SYNC_ID) return { kind: 'upload', syncId, playlist: local };
+    if (syncId === FAVORITES_ID) return { kind: 'upload', syncId, playlist: local };
     if (contentHash(local.content) === lastSyncedHash) return { kind: 'deleteLocal', syncId };
     return { kind: 'upload', syncId, playlist: local }; // edited here after the other device deleted it
   }
@@ -236,7 +238,7 @@ export interface AccountSwitch {
  * before leaving keeps its sync state, so its deletion is still sent.
  */
 export function switchAccount(localSyncIds: string[], current: SyncedState[], returning: SavedState[], newId: () => string): AccountSwitch {
-  const here = new Set([...localSyncIds, FAVORITES_SYNC_ID]);
+  const here = new Set([...localSyncIds, FAVORITES_ID]);
 
   // every new ID differs from every current one, so the playlists can be renamed one at a time
   const returningIds = new Map(returning.filter((s) => s.localSyncId !== null).map((s) => [s.localSyncId!, s.syncId]));
@@ -261,4 +263,59 @@ export function switchAccount(localSyncIds: string[], current: SyncedState[], re
     .filter((s) => s.hash !== null && (s.localSyncId === null || here.has(s.localSyncId)))
     .map((s) => ({ syncId: s.syncId, hash: s.hash!, content: s.content }));
   return { renames, syncStates, saved };
+}
+
+/** What a browser remembers between syncs. */
+export interface SyncState {
+  /** The account these belong to */
+  uid: string;
+  /** Content hash each playlist had when it was last in sync, by sync ID */
+  hashes: Record<string, string>;
+  /** The content each playlist had when it was last in sync, by sync ID: the base of a merge */
+  contents?: Record<string, Content>;
+  lastSynced?: number;
+  /** The sync states of accounts this browser switched away from, by uid (see `switchAccount`) */
+  saved?: Record<string, SavedState[]>;
+}
+
+/**
+ * Reads a stored sync state, dropping whatever doesn't have the expected shape. Null if it names no
+ * account, which makes the next sync a first sync.
+ */
+export function parseSyncState(value: unknown): SyncState | null {
+  if (!isObject(value) || typeof value.uid !== 'string' || !value.uid) return null;
+  const state: SyncState = { uid: value.uid, hashes: {} };
+  for (const [syncId, hash] of entriesOf(value.hashes)) if (typeof hash === 'string') state.hashes[syncId] = hash;
+  const contents = entriesOf(value.contents).flatMap(([syncId, content]) => (isObject(content) ? [[syncId, parseContent(content)] as const] : []));
+  if (contents.length) state.contents = Object.fromEntries(contents);
+  if (typeof value.lastSynced === 'number') state.lastSynced = value.lastSynced;
+  if (isObject(value.saved)) {
+    state.saved = Object.fromEntries(
+      entriesOf(value.saved).map(([uid, states]) => [uid, (Array.isArray(states) ? states : []).flatMap((s: unknown) => parseSavedState(s) ?? [])]),
+    );
+  }
+  return state;
+}
+
+const entriesOf = (value: unknown): [string, unknown][] => (isObject(value) ? Object.entries(value) : []);
+
+function parseContent(value: Record<string, unknown>): Content {
+  const entries: unknown[] = Array.isArray(value.entries) ? value.entries : [];
+  return {
+    title: str(value.title),
+    description: str(value.description),
+    entries: entries.flatMap((e) =>
+      isObject(e) && typeof e.tabId === 'string' ? [{ tabId: e.tabId, transpose: Number(e.transpose) || 0, dateAdded: Number(e.dateAdded) || 0 }] : [],
+    ),
+  };
+}
+
+function parseSavedState(value: unknown): SavedState | null {
+  if (!isObject(value) || typeof value.syncId !== 'string') return null;
+  return {
+    syncId: value.syncId,
+    localSyncId: typeof value.localSyncId === 'string' ? value.localSyncId : null,
+    hash: typeof value.hash === 'string' ? value.hash : null,
+    ...(isObject(value.content) ? { content: parseContent(value.content) } : {}),
+  };
 }

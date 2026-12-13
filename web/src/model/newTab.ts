@@ -3,6 +3,7 @@
  * (`SongRequestType`, `ArtistRequestType`, `TabRequestType`). The backend's Firestore rules check
  * the exact key sets and values, so keep these in step with the app.
  */
+import { PENDING, PRIVATE } from './tab';
 
 /** `SongGenre`: stored value (its `toString()`) and a label. `''` ("Other") is no genre, which a new song may have. */
 export const SONG_GENRES: { value: string; label: string }[] = [
@@ -110,12 +111,27 @@ export function validateNewTab(fields: NewTabFields, song: Pick<SongInfo, 'songN
   if (!song) return 'Pick the song this is a tab of.';
   if (!song.songName) return 'The song is missing.';
   if (!song.artistName) return 'The song has no artist.';
+  return validateFields(fields);
+}
+
+/** Why these fields can't be saved yet, whatever they're for (a new tab, an edit or a fix), or null if they can. */
+function validateFields(fields: NewTabFields): string | null {
   if (!fields.difficulty) return 'Choose a difficulty.';
   if (!ALLOWED_TUNINGS.includes(fields.tuning)) return 'Choose a tuning.';
   if (!Number.isInteger(fields.capo) || fields.capo < 0 || fields.capo > MAX_CAPO) return `Capo must be between 0 and ${MAX_CAPO}.`;
   if (fields.versionDescription.length > MAX_DESCRIPTION_LENGTH) return `The version description is over ${MAX_DESCRIPTION_LENGTH} characters.`;
   if (!fields.content) return 'The tab is empty.';
   return null;
+}
+
+function sameFields(a: NewTabFields, b: NewTabFields): boolean {
+  return (
+    a.content === b.content &&
+    a.versionDescription === b.versionDescription &&
+    a.difficulty === b.difficulty &&
+    a.tuning === b.tuning &&
+    a.capo === b.capo
+  );
 }
 
 /**
@@ -137,7 +153,7 @@ export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields,
     votes: 0,
     rating: 0,
     date: Math.trunc(now),
-    status: isPrivate ? 'private' : 'pending',
+    status: isPrivate ? PRIVATE : PENDING,
     tab_access_type: 'public',
     tonality_name: '',
     version_description: fields.versionDescription,
@@ -172,15 +188,7 @@ export function ownTabUpdate(fields: NewTabFields) {
 
 /** Why an edit to the author's own tab can't be saved yet, or null if it can. */
 export function validateOwnTabEdit(fields: NewTabFields, original: NewTabFields): string | null {
-  const problem = validateNewTab(fields, { songName: '-', artistName: '-' });
-  if (problem) return problem;
-  const unchanged =
-    fields.content === original.content &&
-    fields.versionDescription === original.versionDescription &&
-    fields.difficulty === original.difficulty &&
-    fields.tuning === original.tuning &&
-    fields.capo === original.capo;
-  return unchanged ? 'Nothing has changed.' : null;
+  return validateFields(fields) ?? (sameFields(fields, original) ? 'Nothing has changed.' : null);
 }
 
 /** The `songs/{id}` document for a new song, submitted by the signed-in user `uid`. */
@@ -193,14 +201,14 @@ export function newSongDocument(id: string, songName: string, artistId: string, 
     song_genre: songGenre,
     total_votes: 0,
     versions_count: 0,
-    status: 'pending',
+    status: PENDING,
     created_by: uid,
   };
 }
 
 /** The `artists/{id}` document for a new artist, submitted by the signed-in user `uid`. */
 export function newArtistDocument(id: string, artistName: string, uid: string) {
-  return { artist_id: id, artist_name: artistName, status: 'pending', created_by: uid };
+  return { artist_id: id, artist_name: artistName, status: PENDING, created_by: uid };
 }
 
 /** A suggested fix to a tab: the fields it can change, plus what the user says they changed. */
@@ -213,20 +221,10 @@ export interface TabFixFields extends NewTabFields {
  * change something.
  */
 export function validateTabFix(fields: TabFixFields, original: NewTabFields): string | null {
-  if (!fields.difficulty) return 'Choose a difficulty.';
-  if (!ALLOWED_TUNINGS.includes(fields.tuning)) return 'Choose a tuning.';
-  if (!Number.isInteger(fields.capo) || fields.capo < 0 || fields.capo > MAX_CAPO) return `Capo must be between 0 and ${MAX_CAPO}.`;
-  if (fields.versionDescription.length > MAX_DESCRIPTION_LENGTH) return `The version description is over ${MAX_DESCRIPTION_LENGTH} characters.`;
+  const problem = validateFields(fields);
+  if (problem) return problem;
   if (fields.summary.length > MAX_SUMMARY_LENGTH) return `What you changed is over ${MAX_SUMMARY_LENGTH} characters.`;
-  if (!fields.content) return 'The tab is empty.';
-  const unchanged =
-    fields.content === original.content &&
-    fields.versionDescription === original.versionDescription &&
-    fields.difficulty === original.difficulty &&
-    fields.tuning === original.tuning &&
-    fields.capo === original.capo;
-  if (unchanged) return 'Change something to suggest a fix.';
-  return null;
+  return sameFields(fields, original) ? 'Change something to suggest a fix.' : null;
 }
 
 /**
@@ -242,6 +240,6 @@ export function newTabEditDocument(tabId: string, fields: TabFixFields) {
     tuning: fields.tuning,
     capo: fields.capo,
     summary: fields.summary,
-    status: 'pending',
+    status: PENDING,
   };
 }

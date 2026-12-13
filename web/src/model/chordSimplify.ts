@@ -2,6 +2,7 @@
  * Simplifying chords (D7/G → D), ported from the app's `ChordSimplifier.kt`. Keep the two in step:
  * test/chordSimplify.test.ts has the same cases as `ChordSimplifierTest`.
  */
+import { CHORD_TAG, chordTag } from './markup';
 
 /** The kinds of chord simplifying knows, in the order the Customize chips list them. */
 export const QUALITIES = [
@@ -210,7 +211,10 @@ export function parseChord(chord: string): ParsedChord | null {
 }
 
 type Triad = 'major' | 'minor' | 'dim' | 'halfDim' | 'aug' | 'power';
+/** How a chord says "major" straight after its root */
 const MAJOR_MARKS = ['maj', 'Maj', 'MAJ', 'Ma', 'M', 'Δ', '^'];
+/** How it says so later on, as in m(maj7) or 7M: fewer spellings, as in the app's `ChordSimplifier` */
+const LATER_MAJOR_MARKS = ['maj', 'Maj', 'M', 'Δ', '^'];
 
 /** The kind of chord the suffix after a root describes, and whether it describes nothing more. */
 function classify(suffix: string): { quality: ChordQuality; exact: boolean } | null {
@@ -244,7 +248,7 @@ function classify(suffix: string): { quality: ChordQuality; exact: boolean } | n
   else if (eat('ø')) triad = 'halfDim';
   else if (eat('aug', '+')) triad = 'aug';
   // a minor chord's major seventh: m(maj7), mM7
-  if (triad === 'minor' && eat('maj', 'Maj', 'M', 'Δ', '^')) majorSeventh = true;
+  if (triad === 'minor' && eat(...LATER_MAJOR_MARKS)) majorSeventh = true;
 
   while (i < s.length) {
     if (isDigit(s[i])) {
@@ -271,7 +275,7 @@ function classify(suffix: string): { quality: ChordQuality; exact: boolean } | n
       if (number() === null) return null;
       extras = true;
     } else if (eat('alt')) extras = true;
-    else if (eat('maj', 'Maj', 'M', 'Δ', '^')) {
+    else if (eat(...LATER_MAJOR_MARKS)) {
       majorSeventh = true;
       if (!isDigit(s[i])) extension = extension ?? 7;
     } else if (eat('b', '-', '♭')) {
@@ -312,8 +316,6 @@ function classify(suffix: string): { quality: ChordQuality; exact: boolean } | n
   return { quality, exact: !extras };
 }
 
-const CHORD_TAG = /\{ch:([^}]+?)\}/g;
-
 /**
  * Simplifies the chords in tab content, like the app's `TabContent.simplify`. With
  * `profile.removeRepeats`, a chord that's the same as the chord before it on its line is removed.
@@ -327,7 +329,7 @@ export function simplifyContent(content: string, profile: ChordProfile): string 
         const chord = simplifyChord(name, profile);
         if (profile.removeRepeats && chord === previous) return '';
         previous = chord;
-        return `{ch:${chord}}`;
+        return chordTag(chord);
       });
     })
     .join('\n');

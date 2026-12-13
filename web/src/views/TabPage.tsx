@@ -3,10 +3,12 @@ import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } 
 import { fetchMyRating, rateTab } from '../data/ratings';
 import { fetchMyNote, saveMyNote } from '../data/notes';
 import { MAX_NOTE_LENGTH, normalizeNote } from '../model/note';
-import { cacheTab, fetchTab, normalizeTabId, OfflineError, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
+import { cacheTab, fetchTab, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
 import { InviteError, joinTab } from '../account/sharing';
 import { setOwnTabStatus } from '../data/create';
-import { canEditDirectly, isAuthor, isPrivate, isSecret, PENDING, PRIVATE } from '../model/sharing';
+import { OfflineError } from '../model/errors';
+import { canEditDirectly, isAuthor, isPrivate, isSecret } from '../model/sharing';
+import { PENDING, PRIVATE } from '../model/tab';
 import { navigate } from '../router';
 import { JoinInvite } from './components/JoinInvite';
 import { MembersIcon, TabShareDialog } from './components/Sharing';
