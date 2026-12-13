@@ -277,7 +277,7 @@ describe('switching accounts', () => {
 
 describe('contentHash across platforms', () => {
   // Hashes are stored on each device and compared with the account's copy, so this must stay
-  // byte-identical to the app's `PlaylistSync.contentHash` (shared Kotlin). The expected value is
+  // byte-identical to the app's `PlaylistSync.Content.hash` (shared Kotlin). The expected value is
   // the SHA-256 of `title \0 description (\0 tabId|transpose)*`; a change here needs the same change there.
   it('hashes a known playlist to a known value', () => {
     const playlist: Content = {
