@@ -22,8 +22,25 @@ fun UriHandler.tryOpenUri(uri: String) {
     }
 }
 
-/** How to report copyright infringement (DMCA notices), and the rules for submitting tabs */
-const val COPYRIGHT_POLICY_URL = "https://tabslite.com/dmca"
+/**
+ * The web pages the app links to
+ */
+object AppLinks {
+    /** How to report copyright infringement (DMCA notices), and the rules for submitting tabs */
+    const val COPYRIGHT_POLICY = "https://tabslite.com/dmca"
+    const val PRIVACY_POLICY = "https://tabslite.com/privacy"
+
+    /** The website's account page, where Pro can be bought with the same account */
+    const val WEB_ACCOUNT = "https://tabslite.com/account"
+    const val DONATE = "https://github.com/sponsors/More-Than-Solitaire"
+
+    /** The app's page on Google Play, where reviews are left */
+    fun playStoreListing(packageName: String) = "https://play.google.com/store/apps/details?id=$packageName"
+
+    /** Google Play's page for managing the subscription to [productId] */
+    fun playSubscription(productId: String, packageName: String) =
+        "https://play.google.com/store/account/subscriptions?sku=$productId&package=$packageName"
+}
 
 /**
  * Open one of tabslite.com's own pages (the privacy policy, the copyright policy, the web account

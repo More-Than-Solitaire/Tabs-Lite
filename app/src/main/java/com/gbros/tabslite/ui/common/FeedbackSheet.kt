@@ -52,12 +52,11 @@ import androidx.core.graphics.createBitmap
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.BitmapScreenshot
+import com.gbros.tabslite.utilities.AppLinks
 import com.gbros.tabslite.utilities.MarkPrivateWhileShown
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.captureScreenshot
 import com.gbros.tabslite.utilities.openWebPage
-
-private const val PRIVACY_POLICY_URL = "https://tabslite.com/privacy"
 
 /**
  * The Send feedback form, as a bottom sheet over the current screen. It takes a screenshot of that
@@ -207,7 +206,7 @@ private fun FeedbackForm(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            TextButton(onClick = { context.openWebPage(PRIVACY_POLICY_URL) }) {
+            TextButton(onClick = { context.openWebPage(AppLinks.PRIVACY_POLICY) }) {
                 Text(stringResource(R.string.feedback_privacy_policy), style = MaterialTheme.typography.bodySmall)
             }
         }
