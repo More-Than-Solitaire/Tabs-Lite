@@ -30,7 +30,7 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func chooseSelectionTargetPlaylist(playlist: Playlist)
     func createSelectionTargetPlaylist(title: String, description: String)
     func addSelectedSongsToPlaylist()
-    /// Write the backup to a file the user picked (Kotlin takes the platform file through session (c)'s file interface)
+    /// Write the backup to a file the user picked
     func exportPlaylists(destinationFile: URL)
     func importPlaylists(sourceFile: URL)
     /// iOS can't attach a screenshot, so there's no screenshot argument
@@ -260,8 +260,8 @@ public protocol AccountViewModeling: AnyObject, Observable {
 }
 
 /// Builds each screen's ViewModel from its route's arguments, as each Android destination does with
-/// `viewModel { XxxViewModel(...) }` and the repositories in `AppContainer`. The KMP build supplies one that
-/// wraps the Kotlin ViewModels in adapters; `FakeViewModelFactory` supplies fakes.
+/// `viewModel { XxxViewModel(...) }` and the repositories in `AppContainer`. `SharedViewModelFactory` wraps the
+/// Kotlin ViewModels in adapters; `FakeViewModelFactory` supplies fakes.
 public protocol ViewModelFactory: AnyObject {
     func home() -> any HomeViewModeling
     func search(query: String) -> any SearchViewModeling

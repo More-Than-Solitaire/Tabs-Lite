@@ -19,14 +19,6 @@ final class StateCollector {
         }
     }
 
-    init<T>(_ flow: SkieSwiftOptionalStateFlow<T>, _ onValue: @escaping @MainActor (T?) -> Void) {
-        task = Task { @MainActor in
-            for await value in flow {
-                onValue(value)
-            }
-        }
-    }
-
     deinit { task?.cancel() }
 }
 
