@@ -31,9 +31,12 @@ jobs:
             tasks: lintFullDebug lintFossDebug
             artifact: app/build/reports/lint-results-*Debug.*
           - name: test
-            # the scenario tests run in both, each with its flavor's application and resources
-            tasks: testFullDebugUnitTest testFossDebugUnitTest
-            artifact: app/build/reports/tests
+            # the scenario tests run in both, each with its flavor's application and resources. :shared's
+            # tests are named too, so they don't depend on its aliases of the app's task names.
+            tasks: :shared:testAndroidHostTest testFullDebugUnitTest testFossDebugUnitTest
+            artifact: |
+              app/build/reports/tests
+              shared/build/reports/tests
           - name: build
             # assembleRelease runs R8 so minification/ProGuard breakage shows up on the PR,
             # not at release time. It is debug-signed and skips Sentry uploads (no secrets here).
