@@ -164,7 +164,7 @@ jobs:
           packageName: com.gbros.tabslite
           releaseFiles: ${{ steps.files.outputs.dir }}/tabslite-${{ steps.version.outputs.name }}.aab
           releaseName: ${{ steps.version.outputs.name }}
-          track: internal
+          tracks: internal
           status: completed
           mappingFile: ${{ steps.files.outputs.dir }}/mapping.txt
           whatsNewDirectory: ${{ steps.whatsnew.outputs.dir }}
