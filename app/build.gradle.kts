@@ -52,8 +52,8 @@ android {
         minSdk = 24
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 4200
-        versionName = "4.2.0"
+        versionCode = 5000
+        versionName = "5.0.0"
     }
 
     // Two editions with the same application ID (see Edition in :shared). `full` is the Google
