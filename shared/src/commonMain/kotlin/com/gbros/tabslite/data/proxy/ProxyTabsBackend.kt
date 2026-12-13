@@ -3,6 +3,8 @@ package com.gbros.tabslite.data.proxy
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
+import com.gbros.tabslite.data.firebase.FirestoreDocument
+import com.gbros.tabslite.data.servertypes.FetchedDocuments
 import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
@@ -14,7 +16,6 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.AccountsUnavailableException
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ChordFetchReports
-import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.RatingResult
@@ -53,12 +54,14 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> {
         AppLog.v(TAG, "Loading tabs ${tabIds.joinToString()} from tabslite.com.")
-        // sorted, so the same tabs are the same request, which tabslite.com's CDN can answer from its cache
-        // a blank id can't be a tab, and the server refuses a request with one
+        // A blank id can't be a tab, and the server refuses a request with one. Sorted before
+        // chunking, so the same tabs make the same requests, which tabslite.com's CDN can answer
+        // from its cache.
         val documents = tabIds.filter { it.isNotBlank() }.distinct().sorted().chunked(TabsLiteApi.MAX_TABS_PER_REQUEST).flatMap { chunk ->
             try {
                 api.tabs(chunk)
             } catch (ex: NoInternetException) {
+                // name the tabs, which the API's own message doesn't
                 throw NoInternetException("Can't fetch tabs (${chunk.joinToString()}). No internet access.", ex)
             }
         }
@@ -89,16 +92,7 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
         } catch (ex: Exception) {
             throw TabFetchException("Error fetching tabs $what from tabslite.com.", ex)
         }
-        return documents.mapNotNull { fields ->
-            val id = fields["id"] as? String ?: "?"
-            try {
-                TabRequestTypeFields.tab(fields).toTab().takeIf { it.content.isNotBlank() }
-                    ?: null.also { AppLog.w(TAG, "Fetched tab $id has blank content. Skipping.") }
-            } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Error processing a tab document ($id) $what", ex, "tab.parse", mapOf("tab_id" to id))
-                null
-            }
-        }
+        return FetchedDocuments.tabsWithContent(documents.map { fields -> FirestoreDocument(fields["id"] as? String ?: "?", fields) }, what, TAG)
     }
 
     //#endregion
@@ -107,30 +101,19 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     override suspend fun fetchSongDetails(songId: String): SongRequestType? {
         if (songId.isBlank()) return null
-        val fields = api.song(songId) ?: return null
-        return SongRequestType(
-            song_id = fields.string("song_id"),
-            song_name = fields.string("song_name"),
-            artist_name = fields.string("artist_name"),
-            artist_id = fields.string("artist_id"),
-            song_genre = fields.string("song_genre"),
-            total_votes = (fields["total_votes"] as? Number)?.toInt() ?: 0,
-            versions_count = (fields["versions_count"] as? Number)?.toInt() ?: 0,
-            status = fields["status"] as? String ?: "pending",
-            created_by = fields.string("created_by"),
-        )
+        return api.song(songId)?.let(FetchedDocuments::song)
     }
 
     //#endregion
 
     //#region chords
 
-    override suspend fun fetchChordVariations(chordIds: List<CharSequence>, tuning: ChordTuning, tabId: String?): Map<String, List<ChordVariation>> {
+    override suspend fun fetchChordVariations(chordIds: List<String>, tuning: ChordTuning, tabId: String?): Map<String, List<ChordVariation>> {
         // piano chords are generated locally (PianoChord), so they have no Firestore id
         val instrumentId = tuning.instrument.firestoreId
         if (chordIds.isEmpty() || instrumentId == null) return emptyMap()
 
-        val (names, unrequestable) = chordIds.map { it.toString() }.distinct().partition(::isRequestableChordName)
+        val (names, unrequestable) = chordIds.distinct().partition(::isRequestableChordName)
         // chords whose request succeeded, found or not. Names the server can't be asked for can't
         // match a chord, so they count as asked for and not found, as a Firestore query would find
         // nothing for them
@@ -147,25 +130,7 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
             }
         }
 
-        val result = mutableMapOf<String, List<ChordVariation>>()
-        for (fields in documents) {
-            val id = fields["chord"] as? String ?: "?"
-            try {
-                val chord = TabRequestTypeFields.chord(fields)
-                result[chord.chord] = chord.variations.map { variation -> variation.toChordVariation(chord.chord, tuning) }
-            } catch (ex: Exception) {
-                AppLog.e(TAG, "Failed to fetch chord variation for '$id'.", ex)
-                ChordFetchReports.unreadable(id, tuning, tabId, ex)
-            }
-        }
-
-        // the server has no shapes for these chords in this tuning; they're fetched again next time
-        val notFound = fetched.filter { it !in result }
-        if (notFound.isNotEmpty()) {
-            AppLog.w(TAG, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes} (tab $tabId)")
-            notFound.forEach { ChordFetchReports.notFound(it, tuning, tabId) }
-        }
-        return result
+        return FetchedDocuments.chordVariations(documents.map { fields -> FirestoreDocument(fields["chord"] as? String ?: "?", fields) }, fetched, tuning, tabId, TAG)
     }
 
     //#endregion
@@ -212,7 +177,6 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     //#endregion
 
-    private fun Map<String, Any?>.string(name: String): String = this[name] as? String ?: ""
 
     /**
      * Whether [name] can be sent in a chords request: the server splits the names on commas and

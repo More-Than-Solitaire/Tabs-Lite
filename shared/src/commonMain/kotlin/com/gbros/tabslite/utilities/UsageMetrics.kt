@@ -466,7 +466,7 @@ object UsageMetrics {
             null,
             mapOf(
                 "in_favorites" to (playlistId == Playlist.FAVORITES_PLAYLIST_ID),
-                "in_playlist" to (playlistId != null && playlistId >= 0),
+                "in_playlist" to (playlistId != null && Playlist.isUserPlaylist(playlistId)),
             ),
         )
     }
@@ -478,6 +478,7 @@ object UsageMetrics {
      *   song for a new tab)
      */
     fun searchScreenOpened(kind: String) {
+        // the metric keeps the name it has always had, so its history stays in one series
         count("search.performed", null, mapOf("kind" to kind))
     }
 
@@ -650,17 +651,16 @@ object UsageMetrics {
 
     //#region helpers
 
-    private fun distribution(name: String, value: Double, unit: String?, state: TabDisplayState?, extra: Map<String, Any> = emptyMap()) {
-        try {
-            sink.distribution(name, value, unit, attributes(state, extra))
-        } catch (ex: Exception) {
-            AppLog.w(TAG, "Couldn't record metric $name: ${ex.message}", ex)
-        }
-    }
+    private fun distribution(name: String, value: Double, unit: String?, state: TabDisplayState?, extra: Map<String, Any> = emptyMap()) =
+        record(name) { sink.distribution(name, value, unit, attributes(state, extra)) }
 
-    private fun count(name: String, state: TabDisplayState?, extra: Map<String, Any> = emptyMap()) {
+    private fun count(name: String, state: TabDisplayState?, extra: Map<String, Any> = emptyMap()) =
+        record(name) { sink.count(name, attributes(state, extra)) }
+
+    /** A metric that can't be recorded must never break what the user is doing */
+    private inline fun record(name: String, send: () -> Unit) {
         try {
-            sink.count(name, attributes(state, extra))
+            send()
         } catch (ex: Exception) {
             AppLog.w(TAG, "Couldn't record metric $name: ${ex.message}", ex)
         }

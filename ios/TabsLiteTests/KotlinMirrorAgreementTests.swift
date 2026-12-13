@@ -1,0 +1,95 @@
+import Shared
+import SharedStubs
+import XCTest
+@testable import TabsLite
+
+/// The Swift mirrors of Kotlin enums, messages and small rules are kept by hand. These fail when one falls out of
+/// step with the Kotlin it mirrors, which the adapters would otherwise map to the wrong value without an error.
+final class KotlinMirrorAgreementTests: XCTestCase {
+    /// `sameCase(in:)` maps a Kotlin enum to its mirror by position, so each pair needs the same cases in the same
+    /// order. Add a pair here when adding a mirror enum.
+    func testMirrorEnumsHaveTheKotlinCasesInOrder() {
+        assertSameCases(Shared.ArtistMatch.self, SharedStubs.ArtistMatch.self)
+        assertSameCases(Shared.AutoscrollMode.self, SharedStubs.AutoscrollMode.self)
+        assertSameCases(Shared.ChordCommonness.self, SharedStubs.ChordCommonness.self)
+        assertSameCases(Shared.ChordFollowStatus.self, SharedStubs.ChordFollowStatus.self)
+        assertSameCases(Shared.ChordNotation.self, SharedStubs.ChordNotation.self)
+        assertSameCases(Shared.ChordQuality.self, SharedStubs.ChordQuality.self)
+        assertSameCases(Shared.EditorMode.self, SharedStubs.EditorMode.self)
+        assertSameCases(Shared.Finger.self, SharedStubs.Finger.self)
+        assertSameCases(Shared.FontStyle.self, SharedStubs.FontStyle.self)
+        assertSameCases(Shared.Instrument.self, SharedStubs.Instrument.self)
+        assertSameCases(Shared.PageTurnerMode.self, SharedStubs.PageTurnerMode.self)
+        assertSameCases(Shared.PlaylistsSortBy.self, SharedStubs.PlaylistsSortBy.self)
+        assertSameCases(Shared.SongGenre.self, SharedStubs.SongGenre.self)
+        assertSameCases(Shared.SortBy.self, SharedStubs.SortBy.self)
+        assertSameCases(Shared.SubmitProblem.self, SharedStubs.SubmitProblem.self)
+        assertSameCases(Shared.TabDifficulty.self, SharedStubs.TabDifficulty.self)
+        assertSameCases(Shared.TabFileFormat.self, SharedStubs.TabFileFormat.self)
+        assertSameCases(Shared.TabTuning.self, SharedStubs.TabTuning.self)
+        assertSameCases(Shared.TabType.self, SharedStubs.TabType.self)
+        assertSameCases(Shared.ThemeSelection.self, SharedStubs.ThemeSelection.self)
+        assertSameCases(Shared.TunerInstrument.self, SharedStubs.TunerInstrument.self)
+        assertSameCases(Shared.TunerMode.self, SharedStubs.TunerMode.self)
+    }
+
+    /// A Kotlin `Message` without a `MessageKey` would be shown as "couldn't load tab"
+    func testEveryKotlinMessageHasAKey() {
+        for message in Shared.Message.allCases {
+            XCTAssertNotNil(SharedStubs.MessageKey(rawValue: message.key), message.key)
+        }
+    }
+
+    func testProInstrumentsAreKotlins() {
+        for instrument in Shared.Instrument.allCases {
+            XCTAssertEqual(instrument.sameCase(in: SharedStubs.Instrument.self).isPlus, instrument.isPlus, "\(instrument)")
+        }
+        for instrument in Shared.TunerInstrument.allCases {
+            XCTAssertEqual(instrument.sameCase(in: SharedStubs.TunerInstrument.self).isPlus, instrument.isPlus, "\(instrument)")
+        }
+    }
+
+    func testChordQualitiesAreKotlins() {
+        for quality in Shared.ChordQuality.allCases {
+            let mirror = quality.sameCase(in: SharedStubs.ChordQuality.self)
+            XCTAssertEqual(mirror.suffix, quality.suffix, "\(quality)")
+            XCTAssertEqual(mirror.commonness, quality.commonness.sameCase(in: SharedStubs.ChordCommonness.self), "\(quality)")
+        }
+    }
+
+    func testSimplifyLevelsKeepTheChordsKotlinKeeps() {
+        let originalLevel = Int(Shared.ChordProfile.companion.ORIGINAL_LEVEL)
+        XCTAssertEqual(SharedStubs.SimplifyChordsUiState.originalLevel, originalLevel)
+        for level in 0...originalLevel {
+            let kotlin = Shared.ChordProfile.companion.forLevel(level: Int32(level)).kept
+            let kept = Set(kotlin.map { $0.sameCase(in: SharedStubs.ChordQuality.self) })
+            XCTAssertEqual(SharedStubs.ChordCustomization.keptQualities(level: level), kept, "level \(level)")
+        }
+    }
+
+    func testTabLinksAreKotlins() {
+        for tabId in ["", "123", "7567-123", "abc", "12a", "aB3-_x"] {
+            XCTAssertEqual(SharedStubs.TabLink.normalizeTabId(tabId), Shared.TabLink.shared.normalizeTabId(tabId: tabId), tabId)
+            XCTAssertEqual(SharedStubs.TabLink.link(tabId: tabId), Shared.TabLink.shared.link(tabId: tabId), tabId)
+        }
+    }
+
+    func testInviteSecretsAreKotlins() {
+        let secret = String(repeating: "aZ0-_", count: 9)
+        for text in ["", secret, String(secret.prefix(43)), String(secret.prefix(42)), String(secret.prefix(42)) + "=", String(secret.prefix(42)) + "é"] {
+            XCTAssertEqual(SharedStubs.SharingRules.isSecret(text), Shared.SharingRules.shared.isSecret(text: text), text)
+        }
+    }
+
+    /// Compares case names, ignoring how each side writes them (`VERY_COMMON`, `veryCommon`), and that Kotlin/Native
+    /// exports `NEW` as `theNew`, since `new` is an Objective-C method name
+    private func assertSameCases<Kotlin: CaseIterable, Mirror: CaseIterable>(
+        _ kotlin: Kotlin.Type, _ mirror: Mirror.Type, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        func names<Enum: CaseIterable>(_ type: Enum.Type) -> [String] {
+            type.allCases.map { String(describing: $0).lowercased().replacingOccurrences(of: "_", with: "") }
+                .map { $0 == "thenew" ? "new" : $0 }
+        }
+        XCTAssertEqual(names(kotlin), names(mirror), "\(mirror) doesn't have the cases of the Kotlin enum", file: file, line: line)
+    }
+}

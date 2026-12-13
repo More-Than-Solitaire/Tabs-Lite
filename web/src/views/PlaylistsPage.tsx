@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { ShareButton } from './components/ShareButton';
-import { createPlaylist, importPlaylistFile, parsePlaylistFile, toPlaylistFile, type Playlist } from '../model/playlists';
+import { createPlaylist, importPlaylistFile, parsePlaylistFile, type Playlist } from '../model/playlists';
 import { navigate } from '../router';
 import { getLibrary, updateLibrary, useLibrary } from '../store/library';
+import { exportLibrary } from './components/exportLibrary';
 import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
-import { Modal } from './components/Modal';
+import { PlaylistDialog } from './components/PlaylistDialog';
+import { useTitle } from './components/useTitle';
+import { playlistUrl } from './routes';
 
 export function PlaylistsPage() {
   const library = useLibrary();
@@ -13,27 +16,19 @@ export function PlaylistsPage() {
   const fileInput = useRef<HTMLInputElement>(null);
   const localOnly = useLocalOnlyGuard();
 
-  useEffect(() => {
-    document.title = 'Playlists · Tabs Lite';
-  }, []);
+  useTitle('Playlists');
 
   const importFile = async (file: File) => {
     try {
       const parsed = parsePlaylistFile(await file.text());
-      const before = getCounts();
-      updateLibrary((lib) => importPlaylistFile(lib, parsed));
-      const after = getCounts();
-      setMessage({
-        text: `Imported ${after.playlists - before.playlists} playlists and ${after.favorites - before.favorites} new favorites.`,
-      });
+      const before = getLibrary();
+      const after = updateLibrary((lib) => importPlaylistFile(lib, parsed));
+      const playlists = after.playlists.length - before.playlists.length;
+      const favorites = after.favorites.entries.length - before.favorites.entries.length;
+      setMessage({ text: `Imported ${playlists} playlists and ${favorites} new favorites.` });
     } catch (e) {
       setMessage({ text: e instanceof Error ? e.message : String(e), error: true });
     }
-  };
-
-  const getCounts = () => {
-    const lib = getLibrary();
-    return { playlists: lib.playlists.length, favorites: lib.favorites.entries.length };
   };
 
   return (
@@ -77,16 +72,13 @@ export function PlaylistsPage() {
       {library.playlists.length === 0 && <p class="status">No playlists yet. Create one, or add a tab to a playlist from the tab page.</p>}
 
       {creating && (
-        <CreatePlaylistDialog
+        <PlaylistDialog
+          heading="New playlist"
           onClose={() => setCreating(false)}
-          onCreate={(title, description) => {
-            let id = '';
-            updateLibrary((lib) => {
-              const [next, playlist] = createPlaylist(lib, title, description);
-              id = playlist.id;
-              return next;
-            });
-            navigate(`/playlist/${id}`);
+          onSave={(title, description) => {
+            const [withPlaylist, playlist] = createPlaylist(getLibrary(), title, description);
+            updateLibrary(() => withPlaylist);
+            navigate(playlistUrl(playlist.id));
           }}
         />
       )}
@@ -99,7 +91,7 @@ function PlaylistRow({ playlist }: { playlist: Playlist }) {
   const count = playlist.entries.length;
   return (
     <li>
-      <a href={`/playlist/${encodeURIComponent(playlist.id)}`}>
+      <a href={playlistUrl(playlist.id)}>
         <span class="song-name">{playlist.title || 'Untitled playlist'}</span>
         {playlist.description && <span class="song-artist">{playlist.description}</span>}
       </a>
@@ -107,60 +99,4 @@ function PlaylistRow({ playlist }: { playlist: Playlist }) {
       <ShareButton playlistId={playlist.id} title={playlist.title} compact />
     </li>
   );
-}
-
-export function CreatePlaylistDialog({
-  onClose,
-  onCreate,
-  initial,
-  heading = 'New playlist',
-}: {
-  onClose: () => void;
-  onCreate: (title: string, description: string) => void;
-  initial?: { title: string; description: string };
-  heading?: string;
-}) {
-  const [title, setTitle] = useState(initial?.title ?? '');
-  const [description, setDescription] = useState(initial?.description ?? '');
-  return (
-    <Modal title={heading} onClose={onClose}>
-      <form
-        class="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onCreate(title, description);
-          onClose();
-        }}
-      >
-        <label>
-          Name
-          <input type="text" value={title} required maxLength={200} autoFocus onInput={(e) => setTitle(e.currentTarget.value)} />
-        </label>
-        <label>
-          Description
-          <textarea value={description} rows={3} maxLength={2000} onInput={(e) => setDescription(e.currentTarget.value)} />
-        </label>
-        <div class="actions">
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" class="primary">
-            Save
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-/** Downloads every playlist, including Favorites, in the app's file format. */
-export function exportLibrary() {
-  const file = toPlaylistFile(getLibrary());
-  const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `tabslite-playlists-${new Date().toISOString().slice(0, 10)}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

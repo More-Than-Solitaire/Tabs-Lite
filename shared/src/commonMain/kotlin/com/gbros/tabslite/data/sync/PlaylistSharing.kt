@@ -93,7 +93,7 @@ class PlaylistSharing(
     }
 
     private fun onOwnedPlaylists(uid: String, snapshot: RemotePlaylistStore.Snapshot) {
-        val live = snapshot.documents.filter { it.fields["deleted"] != true }
+        val live = snapshot.documents.filterNot { RemotePlaylists.isDeleted(it.fields) }
         _shared.value = live.filter { it.fields[RemotePlaylists.VISIBILITY_FIELD] == RemotePlaylists.LINK }.map { it.id }.toSet()
         _members.value = live.associate { it.id to RemotePlaylists.membersOf(it.fields) }.filterValues { it.isNotEmpty() }
         if (snapshot.isFromCache) return
@@ -139,7 +139,7 @@ class PlaylistSharing(
         // the rules don't allow both
         if (members.value[playlist.syncId].orEmpty().isNotEmpty()) throw SharedWithPeopleException()
 
-        shareWrite(WRITE_TIMEOUT_MS, "Couldn't share playlist ${playlist.syncId}", ShareProblem.ShareFailed) {
+        shareWrite(SERVER_WRITE_TIMEOUT_MS, "Couldn't share playlist ${playlist.syncId}", ShareProblem.ShareFailed) {
             if (store.existsOnServer(playlist.syncId)) {
                 store.update(playlist.syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.LINK)
             } else {
@@ -155,8 +155,7 @@ class PlaylistSharing(
      */
     private suspend fun documentOf(uid: String, playlistId: Int): Map<String, Any> {
         val playlist = dataAccess.getPlaylist(playlistId)
-        val entries = dataAccess.getOrderedEntriesInPlaylist(playlistId)
-            .map { entry -> PlaylistSync.Entry(entry.tabId, entry.transpose, entry.dateAdded) }
+        val entries = dataAccess.getOrderedEntriesInPlaylist(playlistId).map { it.toSyncEntry() }
         val content = PlaylistSync.contentOf(playlist.syncId, playlist.title, playlist.description, entries)
         return RemotePlaylists.document(uid, playlist.dateCreated, content, dataAccess.loadTabNames(entries.map { it.tabId }))
     }
@@ -168,7 +167,7 @@ class PlaylistSharing(
      */
     suspend fun stopSharing(syncId: String) {
         if (syncId !in shared.value) return
-        shareWrite(WRITE_TIMEOUT_MS, "Couldn't stop sharing playlist $syncId", ShareProblem.UnshareFailed) {
+        shareWrite(SERVER_WRITE_TIMEOUT_MS, "Couldn't stop sharing playlist $syncId", ShareProblem.UnshareFailed) {
             store.update(syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.PRIVATE)
         }
     }
@@ -311,10 +310,6 @@ class PlaylistSharing(
         if (!RemotePlaylists.isId(shareId)) return null
         // the rules only let others read a playlist while it's shared
         return store.read(shareId)?.let { fields -> RemotePlaylists.parseShared(fields, account.signedInUid.value) }
-    }
-
-    companion object {
-        private const val WRITE_TIMEOUT_MS = 15_000L
     }
 }
 

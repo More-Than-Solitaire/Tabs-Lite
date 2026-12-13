@@ -43,27 +43,31 @@ data class ChordProfile(
     val removeRepeats: Boolean = true,
 ) {
     companion object {
-        /** The levels of the simplify slider, from 0 (beginner) to [ORIGINAL_LEVEL] (every chord as written) */
-        const val ORIGINAL_LEVEL = 4
-
         /** Every chord as written */
         val ORIGINAL = ChordProfile(ChordQuality.entries.toSet(), keepBass = true, keepExtras = true, removeRepeats = false)
 
+        private val MAJORS_AND_MINORS = setOf(ChordQuality.MAJOR, ChordQuality.MINOR)
+        private val UP_TO_SEVENTHS = MAJORS_AND_MINORS + setOf(ChordQuality.DOM7, ChordQuality.MIN7, ChordQuality.SUS4)
+
         /**
-         * The chords a level of the simplify slider keeps: majors only, then minors too, then 7, m7
+         * What each level of the simplify slider keeps: majors only, then minors too, then 7, m7
          * and sus chords, then slash bass notes, then everything
          */
-        fun forLevel(level: Int): ChordProfile {
-            val majorsAndMinors = setOf(ChordQuality.MAJOR, ChordQuality.MINOR)
-            val sevenths = majorsAndMinors + setOf(ChordQuality.DOM7, ChordQuality.MIN7, ChordQuality.SUS4)
-            return when (level) {
-                0 -> ChordProfile(setOf(ChordQuality.MAJOR), keepBass = false)
-                1 -> ChordProfile(majorsAndMinors, keepBass = false)
-                2 -> ChordProfile(sevenths, keepBass = false)
-                3 -> ChordProfile(sevenths, keepBass = true)
-                else -> ORIGINAL
-            }
-        }
+        private val LEVELS = listOf(
+            ChordProfile(setOf(ChordQuality.MAJOR), keepBass = false),
+            ChordProfile(MAJORS_AND_MINORS, keepBass = false),
+            ChordProfile(UP_TO_SEVENTHS, keepBass = false),
+            ChordProfile(UP_TO_SEVENTHS, keepBass = true),
+            ORIGINAL,
+        )
+
+        /** The last level of the simplify slider, which starts at 0 (beginner): every chord as written */
+        val ORIGINAL_LEVEL: Int = LEVELS.lastIndex
+
+        /**
+         * The chords a level of the simplify slider keeps. A level that doesn't exist keeps everything.
+         */
+        fun forLevel(level: Int): ChordProfile = LEVELS.getOrElse(level) { ORIGINAL }
 
         /**
          * The chords to show for a slider [level], with the user's [customization] on top if they
@@ -182,12 +186,7 @@ object ChordSimplifier {
     }
 
     /** The note name (C, F#, Bb) at the start of [text], or null if it doesn't start with one */
-    private fun noteAt(text: String): String? {
-        val letter = text.firstOrNull() ?: return null
-        if (letter !in 'A'..'G') return null
-        val accidental = text.getOrNull(1)
-        return if (accidental != null && accidental in "#b♯♭") text.substring(0, 2) else letter.toString()
-    }
+    private fun noteAt(text: String): String? = NoteNames.noteAt(text)?.let { (_, length) -> text.substring(0, length) }
 
     private enum class Triad { Major, Minor, Dim, HalfDim, Aug, Power }
 

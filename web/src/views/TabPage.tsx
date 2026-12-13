@@ -1,3 +1,4 @@
+import type { RefObject } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
 import { fetchMyRating, rateTab } from '../data/ratings';
@@ -10,6 +11,17 @@ import { OfflineError } from '../model/errors';
 import { canEditDirectly, isAuthor, isPrivate, isSecret } from '../model/sharing';
 import { PENDING, PRIVATE } from '../model/tab';
 import { navigate } from '../router';
+import {
+  createTabUrl,
+  dropInvite,
+  editTabUrl,
+  playlistTabUrl,
+  playlistUrl,
+  songUrl,
+  suggestFixUrl,
+  tabUrl,
+  type PlaylistContext,
+} from './routes';
 import { JoinInvite } from './components/JoinInvite';
 import { MembersIcon, TabShareDialog } from './components/Sharing';
 import { normalizeTranspose, transposeContent } from '../model/chord';
@@ -20,29 +32,22 @@ import { isApplePlatform, tabShortcut, TYPING_SELECTOR } from '../model/shortcut
 import { ratingSummary } from '../model/rating';
 import { ratingChange, votesBucket } from '../model/usage';
 import { tabOpenContext } from '../usage';
-import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist } from '../model/playlists';
+import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist, type Playlist } from '../model/playlists';
 import { useAccount, whenAccountReady } from '../account/account';
 import { artistUrl } from '../data/songs';
 import { updateLibrary, useLibrary } from '../store/library';
 import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
-import {
-  DEFAULT_FONT_SIZE,
-  loadPreferences,
-  loadTabSettings,
-  savePreferences,
-  saveTabSettings,
-  type Preferences,
-  type TabSettings,
-} from '../store/settings';
+import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type TabSettings } from '../store/settings';
 import { chordChoice } from '../model/chordInstruments';
 import { ChordDialog } from './components/ChordDialog';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
-import { chordRailWidth, defaultFontSize } from '../model/tabLayout';
+import { chordRailWidth, defaultFontSize, isTablet, TAB_LINE_HEIGHT } from '../model/tabLayout';
 import { TabDescription } from './components/TabDescription';
-import { createTabUrl, editTabUrl, suggestFixUrl } from './CreateTabPage';
+import { useTitle } from './components/useTitle';
+import { useUidChange } from './components/useUidChange';
 
 type State =
   | { kind: 'loading' }
@@ -53,19 +58,6 @@ type State =
   | { kind: 'invite'; secret: string }
   | { kind: 'loaded'; tab: Tab };
 
-/** Where the tab was opened from, when it's part of a playlist (?playlist=<id>&i=<index>). */
-export interface PlaylistContext {
-  playlistId: string;
-  index: number;
-}
-
-/** The tab page's URL without its invite, once the invite has been used (or isn't needed). */
-function dropInvite() {
-  const url = new URL(location.href);
-  if (!url.searchParams.has('invite')) return;
-  url.searchParams.delete('invite');
-  navigate(url.pathname + url.search + url.hash, true);
-}
 
 export function TabPage({ tabId, context, invite }: { tabId: string; context?: PlaylistContext; invite?: string }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -74,12 +66,9 @@ export function TabPage({ tabId, context, invite }: { tabId: string; context?: P
   const secret = invite && isSecret(invite) ? invite : null;
   // Signing in may make a missing tab readable, and signing out hides private ones: load it again then.
   const [reload, setReload] = useState(0);
-  const lastUid = useRef(uid);
-  useEffect(() => {
-    if (uid === lastUid.current) return;
-    lastUid.current = uid;
+  useUidChange(uid, () => {
     if (state.kind !== 'loaded' || RESTRICTED_STATUSES.includes(state.tab.status)) setReload((n) => n + 1);
-  }, [uid]);
+  });
 
   // the first load is the tab being opened; later ones (signing in or out) aren't
   const opening = useMemo(() => tabOpenContext(tabId, context?.playlistId ?? null), [tabId]);
@@ -116,9 +105,7 @@ export function TabPage({ tabId, context, invite }: { tabId: string; context?: P
     };
   }, [tabId, secret, reload]);
 
-  useEffect(() => {
-    if (state.kind === 'loaded') document.title = `${state.tab.songName} by ${state.tab.artistName} · Tabs Lite`;
-  }, [state]);
+  useTitle(state.kind === 'loaded' ? `${state.tab.songName} by ${state.tab.artistName}` : null);
 
   switch (state.kind) {
     case 'loading':
@@ -177,25 +164,34 @@ const MAX_SPEED = 10;
 /** Autoscroll speed slider value → pixels per second (gentle at the low end). */
 const pixelsPerSecond = (speed: number) => 4 * 1.4 ** speed;
 
+/** The link to entry `index` of a playlist, or null past either of its ends. */
+function playlistEntryUrl(playlist: Playlist, playlistId: string, index: number): string | null {
+  const entry = playlist.entries[index];
+  return entry ? playlistTabUrl(entry.tabId, { playlistId, index }) : null;
+}
+
 function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistContext; onTabChange: (tab: Tab | null) => void }) {
-  const [sharingPrivately, setSharingPrivately] = useState(false);
-  const [statusBusy, setStatusBusy] = useState(false);
-  const [statusError, setStatusError] = useState('');
+  const { isPlus, user } = useAccount();
+  const uid = user?.uid ?? null;
+  const library = useLibrary();
   const [settings, setSettings] = useState<TabSettings>(() => loadTabSettings(tab.id));
-  const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
+  const [prefs, updatePrefs] = usePreferences();
   const [openChord, setOpenChord] = useState<string | null>(null);
   const [scrolling, setScrolling] = useState(false);
-  const [addingToPlaylist, setAddingToPlaylist] = useState(false);
   const [simplifying, setSimplifying] = useState(false);
-  const [shareMessage, setShareMessage] = useState('');
-  const library = useLibrary();
-  const favorite = isFavorite(library, tab.id);
-  const localOnly = useLocalOnlyGuard();
-  const toggleFavoriteTab = () => updateLibrary((lib) => toggleFavorite(lib, tab.id, transpose));
+  const toggleScrolling = () => setScrolling((s) => !s);
+
+  // Functional updates so quick repeated clicks build on each other instead of on a stale render.
+  const updateSettings = (change: (current: TabSettings) => Partial<TabSettings>) =>
+    setSettings((current) => {
+      const next = { ...current, ...change(current) };
+      saveTabSettings(tab.id, next);
+      return next;
+    });
 
   // Opened from a playlist: the entry's transpose applies, like the app's playlist entries.
   const playlist = context ? getPlaylist(library, context.playlistId) : undefined;
-  const entry = playlist?.entries[context!.index]?.tabId === tab.id ? playlist.entries[context!.index] : undefined;
+  const entry = context && playlist?.entries[context.index]?.tabId === tab.id ? playlist.entries[context.index] : undefined;
   const transpose = entry ? entry.transpose : settings.transpose;
   const setTranspose = (change: (current: number) => number) => {
     if (entry && context) {
@@ -207,59 +203,192 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
     }
   };
 
-  // Functional updates so quick repeated clicks build on each other instead of on a stale render.
-  const updateSettings = (change: (current: TabSettings) => Partial<TabSettings>) =>
-    setSettings((current) => {
-      const next = { ...current, ...change(current) };
-      saveTabSettings(tab.id, next);
-      return next;
-    });
-  const updatePrefs = (change: (current: Preferences) => Partial<Preferences>) =>
-    setPrefs((current) => {
-      const next = { ...current, ...change(current) };
-      savePreferences(next);
-      return next;
-    });
-
   // Customizing which chords simplifying keeps is a Pro feature, like page turner support.
-  const { isPlus } = useAccount();
   const simplify = effectiveProfile(prefs.simplifyLevel, prefs.simplifyCustom && isPlus ? prefs.chordCustomization : null);
   const parsed = useMemo(() => {
     // transposing first, so a simplified chord is spelled like the transposed one
     const transposed = transposeContent(tab.content, transpose, prefs.useFlats);
     return parseTabContent(simplify ? simplifyContent(transposed, simplify) : transposed);
   }, [tab.content, transpose, prefs.useFlats, prefs.simplifyLevel, prefs.simplifyCustom, prefs.chordCustomization, isPlus]);
+  const hasChords = parsed.chords.length > 0;
 
   // Tablets get bigger text by default; in landscape, pinned chords go in a rail at the right of the tab.
   const viewport = useViewport();
   const fontSize = settings.fontSize ?? defaultFontSize(DEFAULT_FONT_SIZE, viewport.width, viewport.height);
-  const railWidth = prefs.pinChords && parsed.chords.length > 0 ? chordRailWidth(viewport.width, viewport.height) : 0;
+  const changeFontSize = (delta: number) =>
+    updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, Math.max(MIN_FONT, (s.fontSize ?? fontSize) + delta)) }));
+  const railWidth = prefs.pinChords && hasChords ? chordRailWidth(viewport.width, viewport.height) : 0;
   const toolbar = useRef<HTMLDivElement>(null);
   const stickyHeight = useHeight(toolbar);
 
   useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), () => setScrolling(false));
   // Page turner and foot pedal support is a Pro feature, like in the app.
-  usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', fontSize, () => setScrolling((s) => !s));
+  usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', fontSize, toggleScrolling);
   // Moving through the playlist from the keyboard goes with the page turner as a Pro feature; the links are for everyone.
-  const playlistIndex = entry && context ? context.index : -1;
-  const songUrl = (i: number) =>
-    isPlus && playlist && context && i >= 0 && i < playlist.entries.length
-      ? `/tab/${encodeURIComponent(playlist.entries[i].tabId)}?playlist=${encodeURIComponent(context.playlistId)}&i=${i}`
-      : null;
+  const playlistShortcut = (step: number) => (isPlus && playlist && entry && context ? playlistEntryUrl(playlist, context.playlistId, context.index + step) : null);
   useTabShortcuts({
-    textBigger: () => updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, (s.fontSize ?? fontSize) + 1) })),
-    textSmaller: () => updateSettings((s) => ({ fontSize: Math.max(MIN_FONT, (s.fontSize ?? fontSize) - 1) })),
+    textBigger: () => changeFontSize(1),
+    textSmaller: () => changeFontSize(-1),
     transposeUp: () => setTranspose((t) => t + 1),
     transposeDown: () => setTranspose((t) => t - 1),
-    toggleAutoscroll: () => setScrolling((s) => !s),
-    nextSong: playlistIndex >= 0 ? songUrl(playlistIndex + 1) : null,
-    previousSong: playlistIndex >= 0 ? songUrl(playlistIndex - 1) : null,
+    toggleAutoscroll: toggleScrolling,
+    nextSong: playlistShortcut(1),
+    previousSong: playlistShortcut(-1),
   });
 
-  const { user } = useAccount();
-  const uid = user?.uid ?? null;
+  const chordStrip = {
+    chords: parsed.chords,
+    choice: chordChoice(prefs, isPlus),
+    useFlats: prefs.useFlats,
+    notation: prefs.chordNotation,
+    pinned: prefs.pinChords,
+    onPinnedChange: (pinChords: boolean) => updatePrefs({ pinChords }),
+    onChord: setOpenChord,
+  };
+  // in the side rail, pinned chords stick on their own, beside the tab
+  const pinnedAbove = prefs.pinChords && hasChords && railWidth === 0;
+
+  const content = (
+    <>
+      <TabNote tabId={tab.id} />
+      <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} notation={prefs.chordNotation} fontSize={fontSize} />
+    </>
+  );
+
+  return (
+    // `data-tablet` is for the stylesheet, so it follows the same rule as the text size and the rail's width
+    <article data-tablet={isTablet(viewport.width, viewport.height) ? '' : undefined}>
+      <TabHeader tab={tab} uid={uid} isPlus={isPlus} />
+      <TabActions tab={tab} uid={uid} transpose={transpose} onTabChange={onTabChange} />
+
+      {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
+      <div class={pinnedAbove ? 'tab-controls pinned' : 'tab-controls'}>
+        {hasChords && railWidth === 0 && <ChordStrip {...chordStrip} />}
+        <TabToolbar
+          toolbarRef={toolbar}
+          transpose={transpose}
+          onTranspose={setTranspose}
+          simplifyLabel={hasChords || simplify ? simplifyLabel(prefs, isPlus, simplify !== null) : null}
+          simplified={simplify !== null}
+          onSimplify={() => setSimplifying(true)}
+          useFlats={prefs.useFlats}
+          onUseFlatsChange={(useFlats) => updatePrefs({ useFlats })}
+          fontSize={fontSize}
+          onFontSizeChange={changeFontSize}
+          scrolling={scrolling}
+          onScrollingChange={setScrolling}
+          scrollSpeed={settings.scrollSpeed}
+          onScrollSpeedChange={(scrollSpeed) => updateSettings(() => ({ scrollSpeed }))}
+        />
+      </div>
+
+      {railWidth > 0 ? (
+        <div class="tab-body">
+          <div class="tab-main">{content}</div>
+          <aside class="chord-rail-wrapper" style={{ '--tab-sticky-top': `${stickyHeight}px` }}>
+            <ChordStrip {...chordStrip} rail railMaxColumns={railWidth} />
+          </aside>
+        </div>
+      ) : (
+        content
+      )}
+
+      {/* after the content, so a tab is rated once it's been seen; private tabs can't be rated */}
+      {!isPrivate(tab) && <TabRating tab={tab} />}
+
+      {playlist && entry && context && <PlaylistNavigation playlist={playlist} playlistId={context.playlistId} index={context.index} />}
+
+      {simplifying && <SimplifyChordsDialog prefs={prefs} isPlus={isPlus} onChange={updatePrefs} onClose={() => setSimplifying(false)} />}
+
+      {openChord && (
+        <ChordDialog
+          chord={openChord}
+          choice={chordStrip.choice}
+          chordTunings={prefs.chordTunings}
+          isPlus={isPlus}
+          useFlats={prefs.useFlats}
+          notation={prefs.chordNotation}
+          onChoiceChange={updatePrefs}
+          onClose={() => setOpenChord(null)}
+        />
+      )}
+    </article>
+  );
+}
+
+/** The song, its artist, whether the tab is private or waiting for review, and its details. */
+function TabHeader({ tab, uid, isPlus }: { tab: Tab; uid: string | null; isPlus: boolean }) {
   const privateTab = isPrivate(tab);
-  const mine = isAuthor(tab, uid);
+  const details = [
+    tab.type,
+    tab.capo > 0 ? `Capo ${tab.capo}` : 'No capo',
+    tab.tuning && `Tuning: ${tab.tuning}`,
+    tab.tonality && `Key: ${tab.tonality}`,
+  ].filter(Boolean);
+
+  return (
+    <header class="tab-header">
+      <h1>
+        {tab.songName}
+        {tab.version > 1 && <span class="version"> (ver {tab.version})</span>}
+      </h1>
+      {isPlus ? (
+        <p class="artist">
+          <a href={artistUrl(tab.artistId, tab.artistName)}>{tab.artistName}</a>
+          {tab.songId && (
+            <>
+              {' · '}
+              <a href={songUrl(tab.songId)}>Other versions</a>
+            </>
+          )}
+        </p>
+      ) : (
+        <p class="artist">{tab.artistName}</p>
+      )}
+      {(privateTab || (isAuthor(tab, uid) && tab.status === PENDING)) && (
+        <p class="tab-status">
+          {privateTab ? <span class="private-badge">🔒 Private</span> : <span class="pending-badge">Waiting for review</span>}
+          {privateTab && tab.readers.length > 1 && (
+            <>
+              {' '}
+              <MembersIcon count={tab.readers.length - 1} />
+            </>
+          )}
+        </p>
+      )}
+      <p class="details">{details.join(' · ')}</p>
+      <TabDescription key={tab.id} text={tab.versionDescription} />
+    </header>
+  );
+}
+
+/**
+ * The buttons under the header: favorite, add to a playlist, share, and what the tab's author (edit,
+ * submit for review) or its other readers (suggest a fix, write a new version) can do with it.
+ */
+function TabActions({
+  tab,
+  uid,
+  transpose,
+  onTabChange,
+}: {
+  tab: Tab;
+  uid: string | null;
+  /** The transpose the tab is shown in, which a favorite or playlist entry made here keeps */
+  transpose: number;
+  onTabChange: (tab: Tab | null) => void;
+}) {
+  const library = useLibrary();
+  const localOnly = useLocalOnlyGuard();
+  const [addingToPlaylist, setAddingToPlaylist] = useState(false);
+  const [sharingPrivately, setSharingPrivately] = useState(false);
+  const [shareMessage, setShareMessage] = useState('');
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [statusError, setStatusError] = useState('');
+  const favorite = isFavorite(library, tab.id);
+  const toggleFavoriteTab = () => updateLibrary((lib) => toggleFavorite(lib, tab.id, transpose));
+  const privateTab = isPrivate(tab);
+  const editable = canEditDirectly(tab, uid);
 
   /** Submit the author's private tab for review, or take a pending one back. */
   const changeStatus = async (status: typeof PRIVATE | typeof PENDING) => {
@@ -285,7 +414,7 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
       setSharingPrivately(true);
       return;
     }
-    const url = `${location.origin}/tab/${encodeURIComponent(tab.id)}`;
+    const url = location.origin + tabUrl(tab.id);
     const title = `${tab.songName} by ${tab.artistName}`;
     try {
       if (navigator.share) {
@@ -300,71 +429,10 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
     setTimeout(() => setShareMessage(''), 4000);
   };
 
-  const details = [
-    tab.type,
-    tab.capo > 0 ? `Capo ${tab.capo}` : 'No capo',
-    tab.tuning && `Tuning: ${tab.tuning}`,
-    tab.tonality && `Key: ${tab.tonality}`,
-  ].filter(Boolean);
-
-  // in the side rail, pinned chords stick on their own, beside the tab
-  const pinChords = prefs.pinChords && parsed.chords.length > 0 && railWidth === 0;
-  const transposeLabel =transpose > 0 ? `+${transpose}` : String(transpose);
-
-  const content = (
-    <>
-      <TabNote tabId={tab.id} />
-      <div class="tab-content" style={{ fontSize: `${fontSize}px` }}>
-        <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} notation={prefs.chordNotation} />
-      </div>
-    </>
-  );
-
   return (
-    <article>
-      <header class="tab-header">
-        <h1>
-          {tab.songName}
-          {tab.version > 1 && <span class="version"> (ver {tab.version})</span>}
-        </h1>
-        {isPlus ? (
-          <p class="artist">
-            <a href={artistUrl(tab.artistId, tab.artistName)}>{tab.artistName}</a>
-            {tab.songId && (
-              <>
-                {' · '}
-                <a href={`/song/${encodeURIComponent(tab.songId)}`}>Other versions</a>
-              </>
-            )}
-          </p>
-        ) : (
-          <p class="artist">{tab.artistName}</p>
-        )}
-        {(privateTab || (mine && tab.status === PENDING)) && (
-          <p class="tab-status">
-            {privateTab ? (
-              <span class="private-badge">🔒 Private</span>
-            ) : (
-              <span class="pending-badge">Waiting for review</span>
-            )}
-            {privateTab && tab.readers.length > 1 && (
-              <>
-                {' '}
-                <MembersIcon count={tab.readers.length - 1} />
-              </>
-            )}
-          </p>
-        )}
-        <p class="details">{details.join(' · ')}</p>
-        <TabDescription key={tab.id} text={tab.versionDescription} />
-      </header>
-
+    <>
       <div class="tab-actions">
-        <button
-          type="button"
-          aria-pressed={favorite}
-          onClick={() => (favorite ? toggleFavoriteTab() : localOnly.guard(toggleFavoriteTab))}
-        >
+        <button type="button" aria-pressed={favorite} onClick={() => (favorite ? toggleFavoriteTab() : localOnly.guard(toggleFavoriteTab))}>
           {favorite ? '★ Favorite' : '☆ Favorite'}
         </button>
         <button type="button" onClick={() => localOnly.guard(() => setAddingToPlaylist(true))}>
@@ -373,7 +441,7 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
         <button type="button" onClick={share}>
           Share
         </button>
-        {tab.songId && canEditDirectly(tab, uid) && (
+        {tab.songId && editable && (
           <>
             <a class="button" href={editTabUrl(tab.songId, tab.id)}>
               Edit
@@ -389,7 +457,7 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
             )}
           </>
         )}
-        {tab.songId && !canEditDirectly(tab, uid) && !privateTab && (
+        {tab.songId && !editable && !privateTab && (
           <>
             <a
               class="button"
@@ -411,149 +479,96 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
         {statusError && <span class="status error">{statusError}</span>}
       </div>
 
-      {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
-      <div class={pinChords ? 'tab-controls pinned' : 'tab-controls'}>
-        {parsed.chords.length > 0 && railWidth === 0 && (
-          <ChordStrip
-            chords={parsed.chords}
-            choice={chordChoice(prefs, isPlus)}
-            useFlats={prefs.useFlats}
-            notation={prefs.chordNotation}
-            pinned={prefs.pinChords}
-            onPinnedChange={(pinned) => updatePrefs(() => ({ pinChords: pinned }))}
-            onChord={setOpenChord}
-          />
-        )}
-        <div ref={toolbar} class="toolbar" role="toolbar" aria-label="Tab controls">
-          <div class="group" role="group" aria-label="Transpose">
-            <button
-              type="button"
-              aria-label="Transpose down"
-              onClick={() => setTranspose((t) => t - 1)}
-            >
-              −
-            </button>
-            <button
-              type="button"
-              class="value"
-              title="Reset transpose"
-              disabled={transpose === 0}
-              onClick={() => setTranspose(() => 0)}
-            >
-              <span class="wide-only">Transpose </span>
-              {transposeLabel}
-            </button>
-            <button
-              type="button"
-              aria-label="Transpose up"
-              onClick={() => setTranspose((t) => t + 1)}
-            >
-              +
-            </button>
-          </div>
-          {parsed.chords.length > 0 || simplify ? (
-            <button type="button" title="Simplify chords" aria-pressed={simplify !== null} onClick={() => setSimplifying(true)}>
-              {simplifyLabel(prefs, isPlus, simplify !== null)}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            aria-pressed={prefs.useFlats}
-            title="Use flats instead of sharps"
-            onClick={() => updatePrefs((p) => ({ useFlats: !p.useFlats }))}
-          >
-            {prefs.useFlats ? '♭' : '♯'}
-          </button>
-          <div class="group" role="group" aria-label="Text size">
-            <button
-              type="button"
-              aria-label="Smaller text"
-              disabled={fontSize <= MIN_FONT}
-              onClick={() => updateSettings((s) => ({ fontSize: Math.max(MIN_FONT, (s.fontSize ?? fontSize) - 1) }))}
-            >
-              A−
-            </button>
-            <button
-              type="button"
-              aria-label="Larger text"
-              disabled={fontSize >= MAX_FONT}
-              onClick={() => updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, (s.fontSize ?? fontSize) + 1) }))}
-            >
-              A+
-            </button>
-          </div>
-          <div class="group" role="group" aria-label="Autoscroll">
-            <button type="button" aria-pressed={scrolling} onClick={() => setScrolling(!scrolling)}>
-              {scrolling ? '❚❚ Pause' : '▶ Scroll'}
-            </button>
-            <input
-              type="range"
-              min={MIN_SPEED}
-              max={MAX_SPEED}
-              value={settings.scrollSpeed}
-              aria-label="Autoscroll speed"
-              onInput={(e) => {
-                const scrollSpeed = Number(e.currentTarget.value);
-                updateSettings(() => ({ scrollSpeed }));
-              }}
-            />
-          </div>
-          <button type="button" class="print" onClick={() => window.print()}>
-            Print
-          </button>
-        </div>
-      </div>
-
-      {railWidth > 0 ? (
-        <div class="tab-body">
-          <div class="tab-main">{content}</div>
-          <aside class="chord-rail-wrapper" style={{ '--tab-sticky-top': `${stickyHeight}px` }}>
-            <ChordStrip
-              chords={parsed.chords}
-              choice={chordChoice(prefs, isPlus)}
-              useFlats={prefs.useFlats}
-              notation={prefs.chordNotation}
-              pinned={prefs.pinChords}
-              onPinnedChange={(pinned) => updatePrefs(() => ({ pinChords: pinned }))}
-              onChord={setOpenChord}
-              rail
-              railMaxColumns={railWidth}
-            />
-          </aside>
-        </div>
-      ) : (
-        content
-      )}
-
-      {/* rate the tab once you've seen all of it */}
-      {/* private tabs can't be rated */}
-      {!privateTab && <TabRating tab={tab} />}
-
-      {playlist && context && entry && <PlaylistNavigation playlistId={context.playlistId} index={context.index} />}
-
-      {simplifying && (
-        <SimplifyChordsDialog prefs={prefs} isPlus={isPlus} onChange={(change) => updatePrefs(() => change)} onClose={() => setSimplifying(false)} />
-      )}
-
       {addingToPlaylist && (
         <AddToPlaylistDialog tabId={tab.id} transpose={transpose} isPrivate={privateTab} onClose={() => setAddingToPlaylist(false)} />
       )}
       {sharingPrivately && <TabShareDialog tab={tab} onClose={() => setSharingPrivately(false)} onChange={onTabChange} />}
       {localOnly.dialog}
+    </>
+  );
+}
 
-      {openChord && (
-        <ChordDialog
-          chord={openChord}
-          choice={chordChoice(prefs, isPlus)}
-          chordTunings={prefs.chordTunings}
-          isPlus={isPlus}
-          useFlats={prefs.useFlats}
-          notation={prefs.chordNotation}
-          onChoiceChange={(change) => updatePrefs(() => change)}
-          onClose={() => setOpenChord(null)}
-        />
+/** The sticky row of controls over the tab: transpose, simplify, flats, text size, autoscroll and print. */
+function TabToolbar({
+  toolbarRef,
+  transpose,
+  onTranspose,
+  simplifyLabel,
+  simplified,
+  onSimplify,
+  useFlats,
+  onUseFlatsChange,
+  fontSize,
+  onFontSizeChange,
+  scrolling,
+  onScrollingChange,
+  scrollSpeed,
+  onScrollSpeedChange,
+}: {
+  toolbarRef: RefObject<HTMLDivElement | null>;
+  transpose: number;
+  onTranspose: (change: (current: number) => number) => void;
+  /** What the simplify button says, or null to leave it out (a tab without chords) */
+  simplifyLabel: string | null;
+  simplified: boolean;
+  onSimplify: () => void;
+  useFlats: boolean;
+  onUseFlatsChange: (useFlats: boolean) => void;
+  fontSize: number;
+  /** Called with +1 or -1 */
+  onFontSizeChange: (delta: number) => void;
+  scrolling: boolean;
+  onScrollingChange: (scrolling: boolean) => void;
+  scrollSpeed: number;
+  onScrollSpeedChange: (speed: number) => void;
+}) {
+  return (
+    <div ref={toolbarRef} class="toolbar" role="toolbar" aria-label="Tab controls">
+      <div class="group" role="group" aria-label="Transpose">
+        <button type="button" aria-label="Transpose down" onClick={() => onTranspose((t) => t - 1)}>
+          −
+        </button>
+        <button type="button" class="value" title="Reset transpose" disabled={transpose === 0} onClick={() => onTranspose(() => 0)}>
+          <span class="wide-only">Transpose </span>
+          {transpose > 0 ? `+${transpose}` : transpose}
+        </button>
+        <button type="button" aria-label="Transpose up" onClick={() => onTranspose((t) => t + 1)}>
+          +
+        </button>
+      </div>
+      {simplifyLabel !== null && (
+        <button type="button" title="Simplify chords" aria-pressed={simplified} onClick={onSimplify}>
+          {simplifyLabel}
+        </button>
       )}
-    </article>
+      <button type="button" aria-pressed={useFlats} title="Use flats instead of sharps" onClick={() => onUseFlatsChange(!useFlats)}>
+        {useFlats ? '♭' : '♯'}
+      </button>
+      <div class="group" role="group" aria-label="Text size">
+        <button type="button" aria-label="Smaller text" disabled={fontSize <= MIN_FONT} onClick={() => onFontSizeChange(-1)}>
+          A−
+        </button>
+        <button type="button" aria-label="Larger text" disabled={fontSize >= MAX_FONT} onClick={() => onFontSizeChange(1)}>
+          A+
+        </button>
+      </div>
+      <div class="group" role="group" aria-label="Autoscroll">
+        <button type="button" aria-pressed={scrolling} onClick={() => onScrollingChange(!scrolling)}>
+          {scrolling ? '❚❚ Pause' : '▶ Scroll'}
+        </button>
+        <input
+          type="range"
+          min={MIN_SPEED}
+          max={MAX_SPEED}
+          value={scrollSpeed}
+          aria-label="Autoscroll speed"
+          onInput={(e) => onScrollSpeedChange(Number(e.currentTarget.value))}
+        />
+      </div>
+      <button type="button" class="print" onClick={() => window.print()}>
+        Print
+      </button>
+    </div>
   );
 }
 
@@ -750,26 +765,24 @@ function TabNote({ tabId }: { tabId: string }) {
 }
 
 /** Previous/next links through the playlist the tab was opened from. */
-function PlaylistNavigation({ playlistId, index }: { playlistId: string; index: number }) {
-  const library = useLibrary();
-  const playlist = getPlaylist(library, playlistId);
-  if (!playlist) return null;
-  const href = (i: number) => `/tab/${encodeURIComponent(playlist.entries[i].tabId)}?playlist=${encodeURIComponent(playlistId)}&i=${i}`;
+function PlaylistNavigation({ playlist, playlistId, index }: { playlist: Playlist; playlistId: string; index: number }) {
+  const previous = playlistEntryUrl(playlist, playlistId, index - 1);
+  const next = playlistEntryUrl(playlist, playlistId, index + 1);
   const name = playlistId === FAVORITES_ID ? 'Favorites' : playlist.title || 'Playlist';
   return (
     <nav class="playlist-nav" aria-label="Playlist">
-      {index > 0 ? (
-        <a class="button" href={href(index - 1)} rel="prev">
+      {previous ? (
+        <a class="button" href={previous} rel="prev">
           ‹ Previous
         </a>
       ) : (
         <span />
       )}
-      <a href={`/playlist/${encodeURIComponent(playlistId)}`}>
+      <a href={playlistUrl(playlistId)}>
         {name} · {index + 1} of {playlist.entries.length}
       </a>
-      {index < playlist.entries.length - 1 ? (
-        <a class="button" href={href(index + 1)} rel="next">
+      {next ? (
+        <a class="button" href={next} rel="next">
           Next ›
         </a>
       ) : (
@@ -787,8 +800,10 @@ function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: number, to
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, button, a, dialog, [contenteditable]')) return;
-      const action = pageTurnerAction(event.key, event.repeat, mode, window.innerHeight, fontSize * 2.8);
+      if (target?.closest(`${TYPING_SELECTOR}, button, a, dialog`)) return;
+      // a line of lyrics with its chords above it
+      const lineHeight = fontSize * TAB_LINE_HEIGHT * 2;
+      const action = pageTurnerAction(event.key, event.repeat, mode, window.innerHeight, lineHeight);
       if (!action) return;
       event.preventDefault();
       if (action.kind === 'toggleAutoscroll') toggleRef.current();

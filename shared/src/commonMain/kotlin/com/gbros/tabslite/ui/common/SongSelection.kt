@@ -1,10 +1,8 @@
 package com.gbros.tabslite.ui.common
 
 import com.gbros.tabslite.data.PlaylistRepository
-import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
-import kotlinx.coroutines.CancellationException
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import kotlinx.coroutines.CoroutineScope
@@ -87,16 +85,7 @@ class SongSelection(
      */
     fun createTarget(title: String, description: String) {
         scope.launch {
-            val playlist = try {
-                playlists.createPlaylist(title, description)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Couldn't create a playlist for the picked songs", ex, "playlist.create")
-                return@launch
-            }
-            UsageMetrics.playlistCreated("selection", hasDescription = description.isNotBlank())
-            chooseTarget(playlist)
+            playlists.createUserPlaylist(title, description, from = "selection", logTag = TAG)?.let(::chooseTarget)
         }
     }
 

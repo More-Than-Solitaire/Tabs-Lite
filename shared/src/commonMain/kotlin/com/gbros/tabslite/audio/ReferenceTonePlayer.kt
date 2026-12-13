@@ -45,6 +45,12 @@ class ReferenceTonePlayer(
         private set
 
     /**
+     * Whether [close] was called, after which no tone plays
+     */
+    @Volatile
+    private var closed = false
+
+    /**
      * Play a tone, stopping any tone that's already playing. If the calling coroutine is cancelled
      * before the tone starts, or the player is [closed][close], it doesn't play.
      */
@@ -71,12 +77,6 @@ class ReferenceTonePlayer(
     suspend fun stop() = withContext(dispatcher) {
         lock.withLock { output.stop() }
     }
-
-    /**
-     * Whether [close] was called, after which no tone plays
-     */
-    @Volatile
-    private var closed = false
 
     /**
      * Stop the tone right away and play no more, from a thread that can't wait (when the screen
@@ -149,13 +149,4 @@ interface AudioOutput {
      * Stop playing, if anything is
      */
     fun stop()
-
-    /**
-     * Plays nothing, for tests
-     */
-    object None : AudioOutput {
-        override fun play(samples: FloatArray, sampleRate: Int) = Unit
-
-        override fun stop() = Unit
-    }
 }

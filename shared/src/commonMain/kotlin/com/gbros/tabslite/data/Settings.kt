@@ -136,6 +136,8 @@ data class Settings(
     fun autoscrollHideSystemBars(isPlus: Boolean): Boolean = isPlus && autoscrollHideSystemBars
 
     companion object {
+        private const val TAG = "tabslite.Settings"
+
         private const val DEFAULT_AUTOSCROLL_BUTTON_OPACITY = 0.5f
 
         /**
@@ -192,7 +194,7 @@ data class Settings(
                     instrument to notes
                 }.toMap()
             } catch (ex: Exception) {
-                AppLog.w("tabslite.Settings", "Couldn't read chord tunings: ${ex.message}", ex)
+                AppLog.w(TAG, "Couldn't read chord tunings: ${ex.message}", ex)
                 emptyMap()
             }
         }
@@ -213,7 +215,7 @@ data class Settings(
             return try {
                 Json.decodeFromString<List<StoredCustomTuning>>(json).mapNotNull { it.toTuning() }
             } catch (ex: Exception) {
-                AppLog.w("tabslite.Settings", "Couldn't read custom tunings: ${ex.message}", ex)
+                AppLog.w(TAG, "Couldn't read custom tunings: ${ex.message}", ex)
                 emptyList()
             }
         }
@@ -223,7 +225,7 @@ data class Settings(
             return try {
                 Json.decodeFromString<ChordCustomization>(json)
             } catch (ex: Exception) {
-                AppLog.w("tabslite.Settings", "Couldn't read chord customization: ${ex.message}", ex)
+                AppLog.w(TAG, "Couldn't read chord customization: ${ex.message}", ex)
                 ChordCustomization()
             }
         }
@@ -275,18 +277,19 @@ class SettingsRepository(private val dataAccess: DataAccess) {
         save(Preference.SEARCH_TAB_TYPES, TabType.entries.filter { it in types }.joinToString(",") { it.name })
     }
 
-    suspend fun setChordSimplifyLevel(level: Int) =
-        save(Preference.CHORD_SIMPLIFY_LEVEL, level.coerceIn(0, ChordProfile.ORIGINAL_LEVEL).toString())
+    suspend fun setChordSimplifyLevel(level: Int) = dataAccess.upsert(simplifyLevelRow(level))
     suspend fun setChordSimplifyCustom(enabled: Boolean) = save(Preference.CHORD_SIMPLIFY_CUSTOM, enabled.toString())
-    suspend fun setChordCustomization(customization: ChordCustomization) =
-        save(Preference.CHORD_SIMPLIFY_CUSTOMIZATION, Json.encodeToString(customization))
+
     /** Sets the simplify slider [level] and the changes to it together, so chords never show one without the other */
     suspend fun setChordSimplify(level: Int, customization: ChordCustomization) = dataAccess.upsertPreferences(
         listOf(
-            Preference(Preference.CHORD_SIMPLIFY_LEVEL, level.coerceIn(0, ChordProfile.ORIGINAL_LEVEL).toString()),
+            simplifyLevelRow(level),
             Preference(Preference.CHORD_SIMPLIFY_CUSTOMIZATION, Json.encodeToString(customization)),
         ),
     )
+
+    private fun simplifyLevelRow(level: Int) = Preference(Preference.CHORD_SIMPLIFY_LEVEL, level.coerceIn(0, ChordProfile.ORIGINAL_LEVEL).toString())
+
     suspend fun setSuggestNowPlaying(enabled: Boolean) = save(Preference.SEARCH_SUGGEST_NOW_PLAYING, enabled.toString())
     suspend fun setNowPlayingBannerDismissed(dismissed: Boolean) = save(Preference.NOW_PLAYING_BANNER_DISMISSED, dismissed.toString())
     suspend fun setImportTabFormatsDismissed(dismissed: Boolean) = save(Preference.IMPORT_TAB_FORMATS_DISMISSED, dismissed.toString())

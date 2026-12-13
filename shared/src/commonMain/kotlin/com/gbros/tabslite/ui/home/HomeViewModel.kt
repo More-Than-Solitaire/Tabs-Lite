@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.home
 
 import com.gbros.tabslite.ui.common.CreateOnWeb
+import com.gbros.tabslite.ui.common.createUserPlaylist
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
@@ -252,7 +253,7 @@ class HomeViewModel(
      * screen that started it is gone. Each outcome's message is made once, since the screen shows
      * every new message.
      */
-    private val import = playlists.importStatus.map { status ->
+    private val runningImport = playlists.importStatus.map { status ->
         when (status) {
             is ImportStatus.Running -> Progress(importProgress = status.progress.coerceAtLeast(JUST_VISIBLE_PROGRESS))
             is ImportStatus.Finished -> Progress(userMessage = status.result.toUserMessage())
@@ -266,13 +267,14 @@ class HomeViewModel(
         combine(playlists.sharedSyncIds, playlists.sharedWithPeopleSyncIds) { link, people -> link to people },
         account.isPlus,
         progress,
-        import,
+        runningImport,
     ) { state, (shared, withPeople), isPlus, progress, import ->
         state.copy(
             sharedPlaylistSyncIds = shared,
             playlistsSharedWithPeople = withPeople,
             isPlus = isPlus,
             importProgress = if (import.importProgress > 0f) import.importProgress else progress.importProgress,
+            // onUserMessageShown clears them in the same order
             userMessage = progress.userMessage ?: import.userMessage,
             storageFull = storage.startedFull,
             accountsAvailable = account.accountsAvailable,
@@ -344,8 +346,8 @@ class HomeViewModel(
     //#region playlists and backups
 
     fun createPlaylist(title: String, description: String) {
-        playlists.edit { createPlaylist(title, description) }
-        UsageMetrics.playlistCreated("home", hasDescription = description.isNotBlank())
+        val tag = TAG
+        playlists.edit { createUserPlaylist(title, description, from = "home", logTag = tag) }
     }
 
     /**
@@ -390,6 +392,7 @@ class HomeViewModel(
      * platform's file picker returned, see [DocumentFiles])
      */
     fun exportPlaylists(destinationFile: String) {
+        // An export is too quick to measure, so the bar only shows its steps: started, read, written.
         progress.update { it.copy(importProgress = 0.2f) }
         viewModelScope.launch {
             val message = try {
@@ -397,7 +400,7 @@ class HomeViewModel(
                 progress.update { it.copy(importProgress = 0.8f) }
                 withContext(ioDispatcher) { documents.write(destinationFile, backup.encodeToByteArray()) }
                 progress.update { it.copy(importProgress = 1f) }
-                delay(700)
+                delay(EXPORT_FINISHED_SHOWN_MS)
                 UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.SUCCESS)
                 UserMessage(Message.PlaylistExportSuccess)
             } catch (ex: CancellationException) {
@@ -474,6 +477,7 @@ class HomeViewModel(
      * Called once the screen has shown the user message, so it isn't shown again
      */
     fun onUserMessageShown() {
+        // this screen's own message is shown before the import's (see [state]), so it's the one that was shown
         if (progress.value.userMessage != null) {
             progress.update { it.copy(userMessage = null) }
         } else {
@@ -488,6 +492,11 @@ class HomeViewModel(
          * Progress that shows an import or export has started
          */
         private const val JUST_VISIBLE_PROGRESS = 0.05f
+
+        /**
+         * How long the full progress bar stays after an export, so it's seen to finish
+         */
+        private const val EXPORT_FINISHED_SHOWN_MS = 700L
 
         fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy): List<PlaylistTab> = when (sortBy) {
             SortBy.Name -> songs.sortedBy { it.tab.songName }

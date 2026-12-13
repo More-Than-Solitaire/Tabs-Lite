@@ -186,4 +186,11 @@ export function freeFallback(selected: Tuning): Tuning {
   return presetsFor(selected.instrument).find((p) => !p.isPlus) ?? GUITAR_STANDARD;
 }
 
-export type TunerMode = 'Auto' | 'Manual' | 'Chromatic';
+export const TUNER_MODES = ['Auto', 'Manual', 'Chromatic'] as const;
+export type TunerMode = (typeof TUNER_MODES)[number];
+
+/** Like "+4¢" or "−12¢", clamped to ±99. */
+export function formatCents(cents: number): string {
+  const rounded = Math.max(-99, Math.min(99, Math.round(cents)));
+  return rounded > 0 ? `+${rounded}¢` : rounded < 0 ? `−${-rounded}¢` : '0¢';
+}

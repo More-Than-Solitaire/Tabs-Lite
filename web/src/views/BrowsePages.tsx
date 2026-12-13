@@ -1,40 +1,37 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { artistsByLetterPager, fetchPopularArtists, popularSongsPager, songsByLetterPager, type ArtistItem, type Pager } from '../data/browse';
 import { LETTERS, type ArtistSummary } from '../model/browse';
 import { SongList } from './components/SongList';
+import { useTitle } from './components/useTitle';
 
-/** `/songs` (most voted first) and `/songs?letter=A`. */
+/** `/songs` (most voted first) and `/songs?letter=A`. Keyed on the letter, so another letter starts a new list. */
 export function BrowseSongsPage({ letter }: { letter?: string }) {
-  useEffect(() => {
-    document.title = `${letter ? `Songs: ${letter}` : 'Popular songs'} · Tabs Lite`;
-  }, [letter]);
-  const list = usePager(() => (letter ? songsByLetterPager(letter) : popularSongsPager()), letter ?? '');
+  useTitle(letter ? `Songs: ${letter}` : 'Popular songs');
+  const list = usePager(() => (letter ? songsByLetterPager(letter) : popularSongsPager()));
   return (
-    <section class="browse">
+    <section>
       <h1>Browse songs</h1>
-      <LetterBar base="/songs" current={letter} popularLabel="Popular" />
+      <LetterBar base="/songs" current={letter} />
       <PagedList list={list} empty="No songs here yet." render={(songs) => <SongList songs={songs} />} />
     </section>
   );
 }
 
-/** `/artists` (artists of the most voted songs) and `/artists?letter=A`. */
+/** `/artists` (artists of the most voted songs) and `/artists?letter=A`. Keyed on the letter, like the songs. */
 export function BrowseArtistsPage({ letter }: { letter?: string }) {
-  useEffect(() => {
-    document.title = `${letter ? `Artists: ${letter}` : 'Popular artists'} · Tabs Lite`;
-  }, [letter]);
+  useTitle(letter ? `Artists: ${letter}` : 'Popular artists');
   return (
-    <section class="browse">
+    <section>
       <h1>Browse artists</h1>
-      <LetterBar base="/artists" current={letter} popularLabel="Popular" />
+      <LetterBar base="/artists" current={letter} />
       {letter ? <ArtistsByLetter key={letter} letter={letter} /> : <PopularArtists />}
     </section>
   );
 }
 
 function ArtistsByLetter({ letter }: { letter: string }) {
-  const list = usePager(() => artistsByLetterPager(letter), letter);
+  const list = usePager(() => artistsByLetterPager(letter));
   return <PagedList list={list} empty="No artists here yet." render={(artists) => <ArtistList artists={artists} />} />;
 }
 
@@ -53,7 +50,7 @@ function PopularArtists() {
 
 function ArtistList({ artists }: { artists: (ArtistItem | ArtistSummary)[] }) {
   return (
-    <ul class="song-list artist-list">
+    <ul class="song-list">
       {artists.map((a) => (
         <li key={a.artistId}>
           <a href={`/artist/${encodeURIComponent(a.artistId)}`}>
@@ -65,11 +62,11 @@ function ArtistList({ artists }: { artists: (ArtistItem | ArtistSummary)[] }) {
   );
 }
 
-function LetterBar({ base, current, popularLabel }: { base: string; current?: string; popularLabel: string }) {
+function LetterBar({ base, current }: { base: string; current?: string }) {
   return (
     <nav class="letter-bar" aria-label="Browse by letter">
       <a href={base} aria-current={!current ? 'page' : undefined}>
-        {popularLabel}
+        Popular
       </a>
       {LETTERS.map((l) => (
         <a key={l} href={`${base}?letter=${encodeURIComponent(l)}`} aria-current={current === l ? 'page' : undefined}>
@@ -88,33 +85,28 @@ interface PagedState<T> {
   more: () => void;
 }
 
-/** Loads the first page of a pager, and more on request. A new `key` starts over. */
-function usePager<T>(create: () => Pager<T>, key: string): PagedState<T> {
-  const pager = useRef<Pager<T> | null>(null);
+/**
+ * Loads the first page of the pager `create` makes, and more on request. The pager is made once: a
+ * component that shows another list is keyed, so it starts over.
+ */
+function usePager<T>(create: () => Pager<T>): PagedState<T> {
+  const pager = useMemo(create, []);
   const [state, setState] = useState<Omit<PagedState<T>, 'more'>>({ items: [], loading: true, error: false, done: false });
 
-  const load = (p: Pager<T>, reset: boolean) => {
-    setState((s) => ({ ...s, items: reset ? [] : s.items, loading: true, error: false }));
-    p.next().then(
-      (next) => {
-        if (pager.current !== p) return;
-        setState((s) => ({ items: [...(reset ? [] : s.items), ...next], loading: false, error: false, done: p.done }));
-      },
+  const load = () => {
+    setState((s) => ({ ...s, loading: true, error: false }));
+    pager.next().then(
+      (next) => setState((s) => ({ items: [...s.items, ...next], loading: false, error: false, done: pager.done })),
       (e) => {
         reportError(e, 'browse.page');
-        if (pager.current === p) setState((s) => ({ ...s, loading: false, error: true }));
+        setState((s) => ({ ...s, loading: false, error: true }));
       },
     );
   };
 
-  useEffect(() => {
-    const p = create();
-    pager.current = p;
-    load(p, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  useEffect(load, []);
 
-  return { ...state, more: () => pager.current && !state.loading && load(pager.current, false) };
+  return { ...state, more: () => !state.loading && load() };
 }
 
 function PagedList<T>({ list, empty, render }: { list: PagedState<T>; empty: string; render: (items: T[]) => preact.ComponentChildren }) {

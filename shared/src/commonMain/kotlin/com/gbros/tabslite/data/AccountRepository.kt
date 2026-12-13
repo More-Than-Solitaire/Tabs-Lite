@@ -443,7 +443,7 @@ class AccountRepository(
             }
             _linkState.value = LinkState.Linked
         } catch (ex: AccountFunctions.FunctionException) {
-            // report the platform's own exception, as before it was wrapped
+            // report the platform's own exception, which Sentry groups better than the wrapper
             val reported = ex.cause ?: ex
             // already linked to another account, or bought while signed in to another one
             val belongsToAnother = ex.code == AccountFunctions.FunctionException.ALREADY_EXISTS ||
@@ -539,17 +539,15 @@ class AccountRepository(
         const val PLUS_PRODUCT_ID = "tabslite_plus_yearly"
 
         /**
-         * Where an email sign-in link continues to when it's opened somewhere the app doesn't handle it,
-         * such as a computer. That page (docs/sign-in.md) shows a QR code to finish on a phone, or an
-         * Open in Tabs Lite button on Android; the app handles tabslite.com links, so either way the
-         * link ends up here. Must be an authorized domain in Firebase Auth (tabslite.com is).
+         * Where an email sign-in link continues to when it's opened somewhere the app doesn't
+         * handle it, such as a computer: the website's sign-in page. Must be on an authorized
+         * domain in Firebase Auth.
          *
-         * The link itself is on the project's default Firebase Hosting domain,
-         * tabslite.firebaseapp.com/__/auth/links, which the manifest's intent filter opens in the app.
-         * Dynamic Links was shut down, so that's where email links live now. ActionCodeSettings'
-         * linkDomain must not be set to that default domain; it's only for custom Hosting domains, and
-         * Firebase rejects the default one there.
+         * The emailed link itself is on the project's default Firebase Hosting domain
+         * (tabslite.firebaseapp.com/__/auth/links), which the manifest's intent filter opens in
+         * the app. Don't set ActionCodeSettings' linkDomain to that domain: it's only for custom
+         * Hosting domains, and Firebase rejects the default one.
          */
-        private const val EMAIL_LINK_CONTINUE_URL = "https://tabslite.com/sign-in/"
+        private const val EMAIL_LINK_CONTINUE_URL = "$TABSLITE_ORIGIN/sign-in/"
     }
 }

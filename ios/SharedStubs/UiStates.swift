@@ -1,5 +1,7 @@
-// Swift mirrors of each Kotlin `XxxUiState`, field by field, with the Kotlin defaults. Computed Kotlin
-// properties (`isSelecting`, `delayMs`, ...) are computed here too.
+// Swift mirrors of each Kotlin `XxxUiState`, field by field, with the Kotlin defaults. What Kotlin works out
+// from the other fields (`showAccount`, `tuningOptions`, `delayMs`, ...) is a stored field here too, marked
+// "Kotlin's": the adapters copy it from the Kotlin state, so each rule is written once, in Kotlin. The fakes set
+// those fields with their own copy of the rules (`Fakes/FakeDerivedState.swift`).
 import Foundation
 
 // MARK: - Common
@@ -48,16 +50,15 @@ public struct HomeUiState: Hashable, Sendable {
     public var storageFull = false
     /// Whether this edition has accounts (false in the `TabsLiteFoss` target)
     public var accountsAvailable = true
+    /// Kotlin's: whether the menu has the account entry (Tabs Lite Pro)
+    public var showAccount = true
+    /// Kotlin's: whether the menu offers importing a tab file, which needs sign-in to submit
+    public var showImportTab = true
+    /// Kotlin's: where Create tab goes without accounts (the website), or nil for the app's own create screen
+    public var createTabOnWebUrl: String? = nil
+    /// Kotlin's: whether Send feedback is an email to support (without accounts) rather than the feedback form
+    public var sendsFeedbackByEmail = false
     public init() {}
-
-    /// Whether the menu has the account entry (Tabs Lite Pro)
-    public var showAccount: Bool { accountsAvailable }
-    /// Whether the menu offers importing a tab file, which needs sign-in to submit
-    public var showImportTab: Bool { accountsAvailable }
-    /// Where Create tab goes without accounts (the website), or nil for the app's own create screen
-    public var createTabOnWebUrl: String? { accountsAvailable ? nil : CreateOnWeb.create() }
-    /// Whether Send feedback is an email to support (without accounts) rather than the feedback form
-    public var sendsFeedbackByEmail: Bool { !accountsAvailable }
 }
 
 // MARK: - Search
@@ -81,17 +82,17 @@ public struct SearchUiState: Hashable, Sendable {
     public var allResultsLoaded = false
     /// Whether this edition has accounts. Without them tabs are written on tabslite.com.
     public var accountsAvailable = true
-    public init(query: String = "", results: [SongSearchResult] = [], selectedTypes: Set<TabType>? = nil, loadingState: LoadingState = .loading, allResultsLoaded: Bool = false, accountsAvailable: Bool = true) {
+    /// Kotlin's: where "Write a tab" goes without accounts (the website), or nil for the app's own create screen
+    public var createTabOnWebUrl: String? = nil
+    public init(query: String = "", results: [SongSearchResult] = [], selectedTypes: Set<TabType>? = nil, loadingState: LoadingState = .loading, allResultsLoaded: Bool = false, accountsAvailable: Bool = true, createTabOnWebUrl: String? = nil) {
         self.query = query
         self.results = results
         self.selectedTypes = selectedTypes
         self.loadingState = loadingState
         self.allResultsLoaded = allResultsLoaded
         self.accountsAvailable = accountsAvailable
+        self.createTabOnWebUrl = createTabOnWebUrl
     }
-
-    /// Where "Write a tab" goes without accounts (the website), or nil for the app's own create screen
-    public var createTabOnWebUrl: String? { accountsAvailable ? nil : CreateOnWeb.create(songQuery: query) }
 }
 
 /// `ui.search.SongVersionUiState`
@@ -133,31 +134,21 @@ public struct AutoscrollUiState: Hashable, Sendable {
     public var followStatus: ChordFollowStatus? = nil
     public var buttonOpacity: Double = 1
     public var hideSystemBars = false
+    /// Kotlin's: whether the navigation, tab and status bars are hidden now
+    public var systemBarsHidden = false
+    /// Kotlin's: the delay in milliseconds between 1px autoscrolls for `sliderPosition` (the speed curve,
+    /// `autoscrollDelayMs`), or nil at the bottom of the slider, which stops scrolling
+    public var delayMs: Double? = 15
     public init() {}
-
-    public var systemBarsHidden: Bool { hideSystemBars && !paused }
-    /// The delay between 1px autoscrolls (`autoscrollDelayMs(sliderPosition)`), or nil at the bottom of the slider, which stops scrolling
-    public var delayMs: Double? { Autoscroll.delayMs(sliderPosition: sliderPosition) }
 }
 
-/// `autoscrollDelayMs()`: the autoscroll speed curve, a power curve from 74 just above 0, through (0.5, 15), to (1, 1); nil (stopped) at 0
 public enum Autoscroll {
-    public static let minDelayMs = 1.0
-    public static let middleDelayMs = 15.0
-    public static let maxDelayMs = 74.0
-    static let curveExponent = log2((maxDelayMs - minDelayMs) / (middleDelayMs - minDelayMs))
-
-    public static func delayMs(sliderPosition: Double) -> Double? {
-        if sliderPosition <= 0 { return nil }
-        let distanceFromFastest = 1 - min(sliderPosition, 1)
-        return minDelayMs + (maxDelayMs - minDelayMs) * pow(distanceFromFastest, curveExponent)
-    }
-
-    /// How fast to scroll in points per second. The Android curve is in pixels; a typical Android phone has
-    /// about 2.75 pixels per dp, so one Android pixel is roughly 0.36 iOS points.
-    public static func pointsPerSecond(sliderPosition: Double) -> Double {
-        guard let delay = delayMs(sliderPosition: sliderPosition) else { return 0 }
-        return 1000 / delay / 2.75
+    /// How fast to scroll in points per second for an `AutoscrollUiState.delayMs`. The delay is between
+    /// Android pixels; a typical Android phone has about 2.75 pixels per dp, so one Android pixel is roughly
+    /// 0.36 iOS points.
+    public static func pointsPerSecond(delayMs: Double?) -> Double {
+        guard let delayMs, delayMs > 0 else { return 0 }
+        return 1000 / delayMs / 2.75
     }
 }
 
@@ -174,16 +165,16 @@ public struct SimplifyChordsUiState: Hashable, Sendable {
     /// Whether Pro features are shown at all; without Pro in this edition, customizing is hidden
     public var proAvailable = true
     public var notation: ChordNotation = .english
+    /// Kotlin's: whether the user's changes apply and change what the level keeps, so the level is shown as custom
+    public var isCustom = false
+    /// Kotlin's: whether the chords shown are simplified at all
+    public var active = false
+    /// Kotlin's: whether customizing the level's chords (a Pro feature) is shown, locked or not
+    public var showCustomize = true
     public init() {}
+    /// `ChordProfile.ORIGINAL_LEVEL`: the top of the simplify slider, every chord as written (a test checks the
+    /// two are the same)
     public static let originalLevel = 4
-    /// Whether the user's changes apply and change what the level keeps, so the level is shown as custom
-    public var isCustom: Bool {
-        customize && isPlus && (!customization.added.isEmpty || !customization.removed.isEmpty || customization.keepBass != nil || (customization.keepRepeats && level < Self.originalLevel))
-    }
-    /// Whether the chords shown are simplified at all
-    public var active: Bool { level < Self.originalLevel || (customize && isPlus && !customization.removed.isEmpty) }
-    /// Whether customizing the level's chords (a Pro feature) is shown, locked or not
-    public var showCustomize: Bool { proAvailable }
 }
 
 /// `ui.tab.TabChordsUiState`
@@ -199,13 +190,12 @@ public struct TabChordsUiState: Hashable, Sendable {
     public var pinnedVariations: [ChordVariation] = []
     public var pinnedPianoChords: [PianoChordVoicing] = []
     public var simplify = SimplifyChordsUiState()
+    /// Kotlin's: the instruments the chord settings offer. Pro ones are marked (and locked without Pro), or left
+    /// out without Pro in this edition.
+    public var instrumentOptions: [Instrument] = Instrument.allCases
+    /// Kotlin's: the tunings offered for `instrument`, with Pro ones left out as for `instrumentOptions`
+    public var tuningOptions: [ChordTuning] = []
     public init() {}
-
-    /// The instruments the chord settings offer: Pro ones are marked (and locked without Pro), or left out
-    /// without Pro in this edition
-    public var instrumentOptions: [Instrument] { Instrument.allCases.filter { proAvailable || !$0.isPlus } }
-    /// The tunings offered for `instrument`, with Pro ones left out as for `instrumentOptions`
-    public var tuningOptions: [ChordTuning] { ChordTuning.all(instrument).filter { proAvailable || !$0.isPlus } }
 }
 
 /// `ui.tab.ChordDetailsUiState`: the chord sheet
@@ -261,30 +251,25 @@ public struct TabUiState: Hashable, Sendable {
     /// Whether this edition has accounts. Without them there's no rating row or notes, Edit tab opens the
     /// website, and problems are reported by email.
     public var accountsAvailable = true
+    /// Kotlin's: whether the microphone is needed now (following chords, and playing)
+    public var wantsMicrophone = false
+    /// Kotlin's: whether the "your rating" row is shown under the tab: not for private tabs, and not without
+    /// accounts, where nothing is rated
+    public var showRating = true
+    /// Kotlin's: whether a note (or signing in to write one) is offered; there are none without accounts
+    public var showNote = true
+    /// Kotlin's: Share opens a private tab's share sheet (inviting people) rather than sharing its link;
+    /// there's no inviting without accounts
+    public var sharesPrivateTab = false
+    /// Kotlin's: where Edit tab's "Add a new version" goes without accounts (the website), or nil for the
+    /// create screen
+    public var newVersionOnWebUrl: String? = nil
+    /// Kotlin's: where Edit tab's "Suggest a fix" goes without accounts (the website), or nil for the create
+    /// screen
+    public var suggestFixOnWebUrl: String? = nil
+    /// Kotlin's: whether Report a problem is an email to support (without accounts) rather than the feedback form
+    public var reportsProblemsByEmail = false
     public init() {}
-
-    /// Whether the microphone is needed now (`TabUiState.wantsMicrophone`)
-    public var wantsMicrophone: Bool { autoscroll.mode == .followChords && !autoscroll.paused }
-    /// Whether the "your rating" row is shown under the tab: not for private tabs, and not without accounts,
-    /// where nothing is rated
-    public var showRating: Bool { accountsAvailable && tab?.status != "private" }
-    /// Whether a note (or signing in to write one) is offered; there are none without accounts
-    public var showNote: Bool { accountsAvailable }
-    /// `TabUiState.sharesPrivateTab`: Share opens a private tab's share sheet (inviting people) rather than
-    /// sharing its link; there's no inviting without accounts
-    public var sharesPrivateTab: Bool { accountsAvailable && tab?.isPrivate == true }
-    /// Where Edit tab's "Add a new version" goes without accounts (the website), or nil for the create screen
-    public var newVersionOnWebUrl: String? {
-        guard !accountsAvailable, let tab else { return nil }
-        return CreateOnWeb.newVersion(songId: tab.songId, tabId: tab.tabId)
-    }
-    /// Where Edit tab's "Suggest a fix" goes without accounts (the website), or nil for the create screen
-    public var suggestFixOnWebUrl: String? {
-        guard !accountsAvailable, let tab else { return nil }
-        return CreateOnWeb.suggestFix(songId: tab.songId, tabId: tab.tabId)
-    }
-    /// Whether Report a problem is an email to support (without accounts) rather than the feedback form
-    public var reportsProblemsByEmail: Bool { !accountsAvailable }
 }
 
 // MARK: - Playlists
@@ -312,10 +297,9 @@ public struct PlaylistUiState: Hashable, Sendable {
     public var userMessage: UserMessage? = nil
     /// Whether this edition has accounts. Without them the playlist can't be shared.
     public var accountsAvailable = true
+    /// Kotlin's: whether the playlist has a Share button; playlists can't be shared without accounts
+    public var canShare = true
     public init() {}
-
-    /// Whether the playlist has a Share button; playlists can't be shared without accounts
-    public var canShare: Bool { accountsAvailable }
 }
 
 /// `ui.playlist.SharedPlaylistUiState`
@@ -334,16 +318,18 @@ public struct SharedPlaylistUiState: Hashable, Sendable {
     public var isSaving = false
     /// Whether this edition has accounts. Without them a playlist shared with people (not a link) is `notFound`.
     public var accountsAvailable = true
-    public init(status: Status = .loading, isSaving: Bool = false, accountsAvailable: Bool = true) {
+    /// Kotlin's: whether the playlist says a Pro user shared it; without accounts there's no Pro to mention
+    public var showSharedByPro = true
+    /// Kotlin's: the not found message says the playlist may be private, which an edition without accounts
+    /// can't open
+    public var notFoundMayBePrivate = false
+    public init(status: Status = .loading, isSaving: Bool = false, accountsAvailable: Bool = true, showSharedByPro: Bool = true, notFoundMayBePrivate: Bool = false) {
         self.status = status
         self.isSaving = isSaving
         self.accountsAvailable = accountsAvailable
+        self.showSharedByPro = showSharedByPro
+        self.notFoundMayBePrivate = notFoundMayBePrivate
     }
-
-    /// Whether the playlist says a Pro user shared it; without accounts there's no Pro to mention
-    public var showSharedByPro: Bool { accountsAvailable }
-    /// The not found message says the playlist may be private, which an edition without accounts can't open
-    public var notFoundMayBePrivate: Bool { !accountsAvailable }
 }
 
 // MARK: - Creating songs and tabs
@@ -483,10 +469,9 @@ public struct TunerUiState: Hashable, Sendable {
     /// Whether Pro features are shown at all; without Pro in this edition, the A4 pitch is hidden
     public var proAvailable = true
     public var microphoneError = false
+    /// Kotlin's: whether the tuner settings show the reference pitch (A4, a Pro setting), locked or not
+    public var showA4 = true
     public init() {}
-
-    /// Whether the tuner settings show the reference pitch (A4, a Pro setting), locked or not
-    public var showA4: Bool { proAvailable }
 }
 
 /// `ui.tuner.TuningPickerUiState`
@@ -501,24 +486,23 @@ public struct TuningPickerUiState: Hashable, Sendable {
     /// Whether Pro features are shown at all; without Pro in this edition, Pro instruments, Pro tunings and
     /// custom tunings are hidden rather than locked
     public var proAvailable = true
+    /// Kotlin's (`shows(instrument)`): the instruments listed. Pro ones are left out without Pro in this edition.
+    public var shownInstruments: Set<TunerInstrument> = Set(TunerInstrument.allCases)
+    /// Kotlin's (`presetsFor(instrument)`): the built-in tunings listed for each instrument, its standard
+    /// tuning first. Pro ones are left out without Pro in this edition.
+    public var presets: [TunerInstrument: [Tuning]] = [:]
+    /// Kotlin's (`customTuningsFor(instrument)`): the custom tunings listed for each instrument
+    public var listedCustomTunings: [TunerInstrument: [Tuning]] = [:]
+    /// Kotlin's: whether custom tunings (a Pro feature) are listed, with the button to create one
+    public var showCustomTunings = true
     public init() {}
 
-    /// Whether `instrument` is listed: Pro instruments are left out without Pro in this edition
-    public func shows(_ instrument: TunerInstrument) -> Bool { proAvailable || !instrument.isPlus }
-    /// Whether `tuning` is listed: Pro and custom tunings are left out without Pro in this edition
-    public func shows(_ tuning: Tuning) -> Bool { proAvailable || tuning.isAvailable(isPlus: isPlus) }
-    /// Whether custom tunings (a Pro feature) are listed, with the button to create one
-    public var showCustomTunings: Bool { proAvailable }
+    /// Whether `instrument` is listed
+    public func shows(_ instrument: TunerInstrument) -> Bool { shownInstruments.contains(instrument) }
     /// The built-in tunings listed for `instrument`
-    public func presetsFor(_ instrument: TunerInstrument) -> [Tuning] {
-        TuningPresets.all.filter { $0.instrument == instrument && shows($0) }
-    }
+    public func presetsFor(_ instrument: TunerInstrument) -> [Tuning] { presets[instrument] ?? [] }
     /// The custom tunings listed for `instrument`
-    public func customTuningsFor(_ instrument: TunerInstrument) -> [Tuning] {
-        showCustomTunings ? customTunings.filter { $0.instrument == instrument } : []
-    }
-    /// How many tunings are listed for `instrument`
-    public func tuningCount(_ instrument: TunerInstrument) -> Int { presetsFor(instrument).count + customTuningsFor(instrument).count }
+    public func customTuningsFor(_ instrument: TunerInstrument) -> [Tuning] { listedCustomTunings[instrument] ?? [] }
 }
 
 // MARK: - Settings and account
@@ -532,10 +516,10 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     /// Whether Pro features are shown at all; without Pro in this edition, the Pro settings are hidden
     public var proAvailable = true
     public var chordNotation: ChordNotation = .english
+    /// Kotlin's: whether the Pro settings (autoscroll button opacity, hiding the system bars, page turner) are
+    /// shown, locked or not
+    public var showProSettings = true
     public init() {}
-
-    /// Whether the Pro settings (autoscroll button opacity, hiding the system bars, page turner) are shown, locked or not
-    public var showProSettings: Bool { proAvailable }
 }
 
 /// `ui.account.AccountUiState`

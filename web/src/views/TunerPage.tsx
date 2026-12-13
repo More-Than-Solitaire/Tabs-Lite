@@ -15,17 +15,28 @@ import {
   nameWithOctave,
   presetById,
   presetsFor,
+  formatCents,
   GUITAR_STANDARD,
+  TUNER_MODES,
   type Tuning,
   type TunerInstrument,
   type TunerMode,
 } from '../model/tuner';
 import { displayChord, type ChordNotation } from '../model/chord';
 import { noteName } from '../model/pianoChord';
-import { loadPreferences } from '../store/settings';
-import { clampA4, customTunings, loadTunerSettings, saveTunerSettings, withCustomTuning, type TunerSettings } from '../store/tuner';
+import { usePreferences } from '../store/settings';
+import {
+  clampA4,
+  customTunings,
+  loadTunerSettings,
+  saveTunerSettings,
+  withCustomTuning,
+  withoutCustomTuning,
+  type TunerSettings,
+} from '../store/tuner';
 import { Modal } from './components/Modal';
 import { ProBadge } from './components/ProBadge';
+import { useTitle } from './components/useTitle';
 
 /** About 3 seconds of readings. */
 const TRAIL_LENGTH = 140;
@@ -42,7 +53,7 @@ export function TunerPage() {
     saveTunerSettings(next);
     setSettingsState(next);
   };
-  const { useFlats, chordNotation: notation } = loadPreferences();
+  const [{ useFlats, chordNotation: notation }] = usePreferences();
 
   const custom = customTunings(settings);
   const saved = presetById(settings.tuningId) ?? custom.find((t) => t.id === settings.tuningId) ?? GUITAR_STANDARD;
@@ -62,13 +73,13 @@ export function TunerPage() {
   const ignoreUntil = useRef(0);
   const advanceTimer = useRef<number | undefined>(undefined);
   // the frame callback runs outside render, so it reads the latest state through refs
-  const state = useRef({ mode, tuning, tuned, trail: [] as (number | null)[] });
+  const state = useRef({ mode, tuning, tuned });
   state.current.mode = mode;
   state.current.tuning = tuning;
   state.current.tuned = tuned;
 
+  useTitle('Tuner');
   useEffect(() => {
-    document.title = 'Tuner · Tabs Lite';
     return () => {
       listener.current?.stop();
       stopTone();
@@ -100,10 +111,7 @@ export function TunerPage() {
   function onFrame(result: PitchResult | null, now: number) {
     const next = tracker.process(now < ignoreUntil.current ? null : result, now);
     setReading(next);
-    const t = state.current.trail;
-    t.push(next ? next.cents : null);
-    while (t.length > TRAIL_LENGTH) t.shift();
-    setTrail([...t]);
+    setTrail((trail) => [...trail, next ? next.cents : null].slice(-TRAIL_LENGTH));
 
     const index = next?.stringIndex;
     if (next?.inTune && index != null && !state.current.tuned.has(index)) {
@@ -181,7 +189,7 @@ export function TunerPage() {
           <span class="visually-hidden">Tuning</span>
           <select
             value={tuning.id}
-            onChange={(e) => setSettings({ ...settings, tuningId: (e.currentTarget as HTMLSelectElement).value })}
+            onChange={(e) => setSettings({ ...settings, tuningId: e.currentTarget.value })}
           >
             {INSTRUMENT_IDS.map((instrument) => (
               <optgroup key={instrument} label={INSTRUMENTS[instrument].name + (INSTRUMENTS[instrument].isPlus && !isPlus ? ' (Pro)' : '')}>
@@ -205,7 +213,7 @@ export function TunerPage() {
           </select>
         </label>
         <div class="segmented" role="radiogroup" aria-label="Mode">
-          {(['Auto', 'Manual', 'Chromatic'] as TunerMode[]).map((m) => (
+          {TUNER_MODES.map((m) => (
             <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}>
               {m}
             </button>
@@ -295,7 +303,7 @@ export function TunerPage() {
               step={0.5}
               disabled={!isPlus}
               value={a4Hz}
-              onChange={(e) => setSettings({ ...settings, a4Hz: clampA4(Number((e.currentTarget as HTMLInputElement).value)) })}
+              onChange={(e) => setSettings({ ...settings, a4Hz: clampA4(Number(e.currentTarget.value)) })}
             />
             Hz
             <button type="button" disabled={!isPlus || a4Hz === DEFAULT_A4_HZ} onClick={() => setSettings({ ...settings, a4Hz: DEFAULT_A4_HZ })}>
@@ -335,15 +343,14 @@ export function TunerPage() {
           onClose={() => setEditing(null)}
           onPlay={(midi) => playTone(frequency(midi, a4Hz))}
           onSave={(t) => {
-            setSettings(withCustomTuning(settings, t)[0]);
+            const [withTuning] = withCustomTuning(settings, t);
+            setSettings(withTuning);
             setEditing(null);
           }}
           onDelete={
             editing.id
               ? () => {
-                  const remaining = settings.customTunings.filter((c) => c.id !== editing.id);
-                  const tuningId = settings.tuningId === editing.id ? presetsFor(editing.instrument)[0].id : settings.tuningId;
-                  setSettings({ ...settings, customTunings: remaining, tuningId });
+                  setSettings(withoutCustomTuning(settings, editing));
                   setEditing(null);
                 }
               : undefined
@@ -363,11 +370,6 @@ function statusText(reading: TunerReading | null, allTuned: boolean, mic: MicSta
   return reading.cents < 0 ? 'Tune up' : 'Tune down';
 }
 
-/** Like "+4¢" or "−12¢", clamped to ±99. */
-export function formatCents(cents: number): string {
-  const rounded = Math.max(-99, Math.min(99, Math.round(cents)));
-  return rounded > 0 ? `+${rounded}¢` : rounded < 0 ? `−${-rounded}¢` : '0¢';
-}
 
 /** Blend from the error color (far off) to green (on pitch). */
 function tuningColor(cents: number | undefined): string {
@@ -455,11 +457,11 @@ function CustomTuningEditor({
       >
         <label class="field">
           Name
-          <input value={name} maxLength={60} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} />
+          <input value={name} maxLength={60} onInput={(e) => setName(e.currentTarget.value)} />
         </label>
         <label class="field">
           Instrument
-          <select value={instrument} onChange={(e) => changeInstrument((e.currentTarget as HTMLSelectElement).value as TunerInstrument)}>
+          <select value={instrument} onChange={(e) => changeInstrument(e.currentTarget.value as TunerInstrument)}>
             {INSTRUMENT_IDS.map((id) => (
               <option key={id} value={id}>
                 {INSTRUMENTS[id].name}

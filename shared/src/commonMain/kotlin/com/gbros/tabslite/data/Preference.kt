@@ -4,99 +4,68 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-@Entity(
-    tableName = "preferences"
-)
-
 /**
- * Store user preferences by name in the local database.
+ * One stored value by name: a user setting (read and written through [Settings]) or something
+ * this install remembers
  */
+@Entity(tableName = "preferences")
 data class Preference(
     /**
-     * The name of the preference.  Usually stored in the Constants class.
+     * One of the names in the companion object
      */
-    @PrimaryKey @ColumnInfo(name = "name") var name: String,
+    @PrimaryKey @ColumnInfo(name = "name") val name: String,
 
     /**
-     * The preference value (e.g. "true" or "a-z")
+     * The value as text (e.g. "true" or an enum constant's name)
      */
-    @ColumnInfo(name = "value") var value: String = "",
+    @ColumnInfo(name = "value") val value: String = "",
 ) {
-
     companion object {
-        /**
-         * The preference name for the user preference of which order the favorites playlist should
-         * be ordered in
-         */
+        /** The order the Favorites playlist is shown in */
         const val FAVORITES_SORT: String = "FAVORITES_SORT"
 
-        /**
-         * The preference name for which order the popular tabs playlist should be ordered in
-         */
+        /** The order the Popular playlist is shown in */
         const val POPULAR_SORT: String = "POPULAR_SORT"
 
-        /**
-         * The preference name for which order the user-created playlists should be sorted in
-         */
+        /** The order the user's playlists are listed in */
         const val PLAYLIST_SORT: String = "PLAYLIST_SORT"
 
         /**
-         * The preference name for the delay in ms between 1px scrolls during autoscroll
+         * The autoscroll speed slider's position, from 0 to 1 (not a delay, despite the name)
          */
         const val AUTOSCROLL_DELAY: String = "AUTOSCROLL_DELAY"
 
-        /**
-         * The preference name for which instrument to display chords for
-         */
+        /** The instrument chords are shown for */
         const val INSTRUMENT: String = "INSTRUMENT"
 
-        /**
-         * The preference name for whether to use the flats forms of chords vs sharps
-         */
+        /** Whether chords are spelled with flats rather than sharps */
         const val USE_FLATS: String = "USE_FLATS"
 
-        /**
-         * The preference name for the [com.gbros.tabslite.data.chord.ChordNotation] chord and note
-         * names are shown in
-         */
+        /** The [com.gbros.tabslite.data.chord.ChordNotation] chord and note names are shown in */
         const val CHORD_NOTATION: String = "CHORD_NOTATION"
 
-        /**
-         * The preference name for the [ThemeSelection] to use
-         */
+        /** The [ThemeSelection] */
         const val APP_THEME: String = "APP_THEME"
 
-        /**
-         * The preference name for whether to display chord fingerings pinned to the top of the tab screen
-         */
+        /** Whether chord fingerings are pinned to the top of the tab screen */
         const val PIN_CHORDS: String = "PIN_CHORDS"
 
-        /**
-         * The preference name for the font style to use
-         */
+        /** The [FontStyle] tabs are shown in */
         const val FONT_STYLE: String = "FONT_STYLE"
 
         /**
-         * The preference name for the [PageTurnerMode] that decides what a Bluetooth page turner or
-         * foot pedal press does on the tab screen
+         * The [PageTurnerMode]: what a Bluetooth page turner or foot pedal press does on the tab
+         * screen
          */
         const val PAGE_TURNER_MODE: String = "PAGE_TURNER_MODE"
 
-        /**
-         * The preference name for the [AutoscrollMode]: scroll at a set speed, or follow the
-         * chords being played
-         */
+        /** The [AutoscrollMode]: scroll at a set speed, or follow the chords being played */
         const val AUTOSCROLL_MODE: String = "AUTOSCROLL_MODE"
 
-        /**
-         * The preference name for how opaque the autoscroll button is while autoscroll runs (0 to 1)
-         */
+        /** How opaque the autoscroll button is while autoscroll runs (0 to 1) */
         const val AUTOSCROLL_BUTTON_OPACITY: String = "AUTOSCROLL_BUTTON_OPACITY"
 
-        /**
-         * The preference name for whether the status and navigation bars are hidden on the tab
-         * screen while autoscroll runs
-         */
+        /** Whether the status and navigation bars are hidden on the tab screen while autoscroll runs */
         const val AUTOSCROLL_HIDE_SYSTEM_BARS: String = "AUTOSCROLL_HIDE_SYSTEM_BARS"
 
         /**
@@ -129,20 +98,6 @@ data class Preference(
          * Not a user setting, so it isn't in [Settings].
          */
         const val LAST_ACTIVE_REPORT_DAY: String = "LAST_ACTIVE_REPORT_DAY"
-
-        /**
-         * The rows that belong to this install rather than to the user, which are forgotten when a
-         * backup is restored onto a device: the client ID sent to ultimate-guitar.com (a new
-         * device makes up its own), the email a sign-in link was sent to (the restored device
-         * isn't signed in, and the email shouldn't outlive the sign-in it was for), and when this
-         * device last reported use or cleared its cache for low storage.
-         */
-        val DEVICE_SPECIFIC: List<String> = listOf(
-            DEVICE_ID,
-            PENDING_SIGN_IN_EMAIL,
-            LAST_ACTIVE_REPORT_DAY,
-            LAST_TAB_CACHE_CLEAR,
-        )
 
         /**
          * The id of the tuning selected in the tuner (see [com.gbros.tabslite.data.tuner.TuningPresets])
@@ -214,5 +169,18 @@ data class Preference(
          */
         const val IMPORT_TAB_FORMATS_DISMISSED: String = "IMPORT_TAB_FORMATS_DISMISSED"
 
+        /**
+         * The rows that belong to this install rather than to the user, which are forgotten when a
+         * backup is restored onto a device: the client ID sent to ultimate-guitar.com (a new
+         * device makes up its own), the email a sign-in link was sent to (the restored device
+         * isn't signed in, and the email shouldn't outlive the sign-in it was for), and when this
+         * device last reported use or cleared its cache for low storage.
+         */
+        val DEVICE_SPECIFIC: List<String> = listOf(
+            DEVICE_ID,
+            PENDING_SIGN_IN_EMAIL,
+            LAST_ACTIVE_REPORT_DAY,
+            LAST_TAB_CACHE_CLEAR,
+        )
     }
 }

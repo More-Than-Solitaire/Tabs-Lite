@@ -10,6 +10,10 @@ import { UG_ID_PREFIX } from './tab';
 /** The sync ID the app uses for Favorites on every device (`PlaylistSync.FAVORITES_SYNC_ID`). */
 export const FAVORITES_ID = 'favorites';
 
+/** The longest a playlist's title and description can be typed */
+export const MAX_PLAYLIST_TITLE_LENGTH = 200;
+export const MAX_PLAYLIST_DESCRIPTION_LENGTH = 2000;
+
 /** `Playlist.FAVORITES_PLAYLIST_ID` in the app's export files. */
 const FILE_FAVORITES_PLAYLIST_ID = -1;
 /** `Playlist.TOP_TABS_PLAYLIST_ID`: the app's Popular playlist, which isn't the user's to import. */

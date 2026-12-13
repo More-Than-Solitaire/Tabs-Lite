@@ -1,5 +1,5 @@
-// A Swift stand-in for the Kotlin `TabContent` and `Chord.transposeChord`, so the fakes can show real tab
-// content. Once `:shared` exists the Kotlin versions produce `TabUiState.content` and this goes away.
+// A Swift port of the Kotlin `TabContent` and `Chord.transposeChord`, so the fakes can show real tab content.
+// On the Kotlin code, Kotlin parses and transposes: `TabUiState.content` arrives as blocks.
 import Foundation
 
 public enum TabContentParser {

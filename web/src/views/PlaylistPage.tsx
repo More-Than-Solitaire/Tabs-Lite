@@ -4,10 +4,12 @@ import { fetchTabs, type Tab } from '../data/tabs';
 import { deletePlaylist, FAVORITES_ID, getPlaylist, moveEntry, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
 import { navigate } from '../router';
 import { updateLibrary, useLibrary } from '../store/library';
-import { loadPreferences, updatePreferences, type SortBy } from '../store/settings';
-import { CreatePlaylistDialog } from './PlaylistsPage';
+import { usePreferences, type SortBy } from '../store/settings';
 import { occurrenceKeys } from '../model/reorder';
 import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
+import { PlaylistDialog } from './components/PlaylistDialog';
+import { useTitle } from './components/useTitle';
+import { playlistTabUrl } from './routes';
 import { ShareButton } from './components/ShareButton';
 import { useDragReorder } from './components/useDragReorder';
 
@@ -19,7 +21,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const [tabs, setTabs] = useState<Map<string, Tab> | null>(null);
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [sortBy, setSortBy] = useState<SortBy>(() => loadPreferences().favoritesSort);
+  const [{ favoritesSort: sortBy }, updatePreferences] = usePreferences();
   const localOnly = useLocalOnlyGuard();
 
   const ids = useMemo(() => playlist?.entries.map((e) => e.tabId) ?? [], [playlist]);
@@ -29,9 +31,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
     updateLibrary((lib) => updatePlaylist(lib, playlistId, (p) => moveEntry(p, from, to))),
   );
 
-  useEffect(() => {
-    document.title = `${isFavorites ? 'Favorites' : playlist?.title || 'Playlist'} · Tabs Lite`;
-  }, [isFavorites, playlist?.title]);
+  useTitle(isFavorites ? 'Favorites' : playlist?.title || 'Playlist');
 
   useEffect(() => {
     let cancelled = false;
@@ -46,7 +46,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idKey]);
 
   if (!playlist) {
@@ -67,7 +66,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   }
 
   const edit = (change: Parameters<typeof updatePlaylist>[2]) => updateLibrary((lib) => updatePlaylist(lib, playlistId, change));
-  const query = (index: number) => `?playlist=${encodeURIComponent(playlistId)}&i=${index}`;
+  const entryUrl = (row: (typeof rows)[number]) => playlistTabUrl(row.entry.tabId, { playlistId, index: row.index });
 
   return (
     <section>
@@ -75,7 +74,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
         <h1>{isFavorites ? 'Favorites' : playlist.title || 'Untitled playlist'}</h1>
         <div class="actions">
           {rows.length > 0 && (
-            <a class="button primary" href={`/tab/${encodeURIComponent(rows[0].entry.tabId)}${query(rows[0].index)}`}>
+            <a class="button primary" href={entryUrl(rows[0])}>
               ▶ Play
             </a>
           )}
@@ -84,11 +83,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
               Sort{' '}
               <select
                 value={sortBy}
-                onChange={(e) => {
-                  const value = e.currentTarget.value as SortBy;
-                  setSortBy(value);
-                  updatePreferences({ favoritesSort: value });
-                }}
+                onChange={(e) => updatePreferences({ favoritesSort: e.currentTarget.value as SortBy })}
               >
                 <option value="dateAdded">Date added</option>
                 <option value="songName">Song name</option>
@@ -126,17 +121,18 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
       )}
 
       <ol ref={listRef} class={`song-list entry-list${reorder.drag ? ' reordering' : ''}`}>
-        {rows.map(({ entry, index, key, tab }) => (
+        {rows.map((row) => (
           <EntryRow
-            key={key}
-            entry={entry}
-            tab={tab}
+            key={row.key}
+            entry={row.entry}
+            tab={row.tab}
             loading={!tabs}
-            href={`/tab/${encodeURIComponent(entry.tabId)}${query(index)}`}
-            onRemove={() => localOnly.guard(() => edit((p) => removeEntry(p, index)))}
-            dragging={reorder.drag?.from === index}
-            style={reorder.itemStyle(index)}
-            handle={isFavorites || rows.length < 2 ? undefined : reorder.handleProps(index)}
+            href={entryUrl(row)}
+            onRemove={() => localOnly.guard(() => edit((p) => removeEntry(p, row.index)))}
+            dragging={reorder.drag?.from === row.index}
+            style={reorder.itemStyle(row.index)}
+            // Favorites are sorted, so their rows aren't in the order the reordering works in
+            handle={isFavorites || rows.length < 2 ? undefined : reorder.handleProps(row.index)}
           />
         ))}
       </ol>
@@ -145,11 +141,11 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
       </p>
 
       {editing && (
-        <CreatePlaylistDialog
+        <PlaylistDialog
           heading="Edit playlist"
           initial={{ title: playlist.title, description: playlist.description }}
           onClose={() => setEditing(false)}
-          onCreate={(title, description) => edit((p) => ({ ...p, title: title.trim(), description: description.trim(), dateModified: Date.now() }))}
+          onSave={(title, description) => edit((p) => ({ ...p, title: title.trim(), description: description.trim(), dateModified: Date.now() }))}
         />
       )}
       {localOnly.dialog}

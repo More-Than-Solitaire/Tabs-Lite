@@ -88,7 +88,7 @@ fun NavGraphBuilder.sharedPlaylistScreen(
         val app = LocalContext.current.appContainer
         // without accounts nobody can join, so an invite link opens like any other link
         val invite = SharingRules.inviteToJoin(route.invite, app.edition.accountsAvailable)
-        val viewModel = viewModel { SharedPlaylistViewModel(shareId, app.playlists, app.edition) }
+        val viewModel = viewModel { SharedPlaylistViewModel(shareId, app.playlists, app.account) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         // the sheet to join a playlist opened from an invite link, which the user can close and reopen
         var showJoinSheet by rememberSaveable { mutableStateOf(invite != null) }

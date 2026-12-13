@@ -339,7 +339,7 @@ object BackendConnection : TabsBackend {
      * @return Map from chord ID to the list of [ChordVariation] for that chord
      */
     override suspend fun fetchChordVariations(
-        chordIds: List<CharSequence>,
+        chordIds: List<String>,
         tuning: ChordTuning,
         tabId: String?,
     ): Map<String, List<ChordVariation>> = withContext(Dispatchers.IO) {

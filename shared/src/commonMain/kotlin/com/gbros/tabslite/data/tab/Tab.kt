@@ -40,8 +40,8 @@ data class Tab(
     @ColumnInfo(name = "is_tab_ml") val isTabMl: Boolean = false,
     @ColumnInfo(name = "versions_count") val versionsCount: Int = 1,
     @ColumnInfo(name = "recommended") val recommended: ArrayList<String> = ArrayList(0),
-    @ColumnInfo(name = "difficulty") val difficulty: String = "novice",
-    @ColumnInfo(name = "tuning") val tuning: String = "E A D G B E",
+    @ColumnInfo(name = "difficulty") val difficulty: String = TabDifficulty.novice.name,
+    @ColumnInfo(name = "tuning") val tuning: String = TabTuning.Standard.notes,
     @ColumnInfo(name = "capo") val capo: Int = 0,
     @ColumnInfo(name = "contributor_user_id") val contributorUserId: String = "0",
 
@@ -87,12 +87,6 @@ data class Tab(
     fun isEditableBy(uid: String?): Boolean = isWrittenBy(uid) && (status == STATUS_PRIVATE || status == STATUS_PENDING)
 
     /**
-     * The names of the chords used in this tab, each once
-     */
-    fun getAllChordNames(): List<String> =
-        Regex("\\{ch:(.*?)\\}").findAll(content).map { it.groupValues[1] }.distinct().toList()
-
-    /**
      * This tab's values in [COLUMNS] order, for writing tabs with raw SQL
      * ([com.gbros.tabslite.data.AppDatabase.upsertTabs]).
      */
@@ -118,11 +112,23 @@ data class Tab(
             "readers", "shared_via",
         )
 
+        /** The start of the IDs of tabs, songs and artists from ultimate-guitar.com, whose own IDs are plain numbers */
+        const val UG_ID_PREFIX = "7567-"
+
+        /** The ID that the tab, song or artist with ultimate-guitar.com's [number] has here */
+        fun ugId(number: Int): String = "$UG_ID_PREFIX$number"
+
+        /** The status of a tab a moderator approved, which search and song pages list */
+        const val STATUS_APPROVED = "approved"
+
         /** The status of a tab only its [readers] can see */
         const val STATUS_PRIVATE = "private"
 
         /** The status of a tab waiting for a moderator's review, which anyone with its link can see */
         const val STATUS_PENDING = "pending"
+
+        /** The status of a tab taken down for legal reasons, which only its signed-in author can see */
+        const val STATUS_TAKEDOWN = "takedown"
 
         private val converters = Converters()
     }

@@ -1,5 +1,8 @@
 package com.gbros.tabslite.data.tab
 
+import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_END
+import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_START
+
 /**
  * Transposes tablature (`e|--3--5h7--|`) by moving every fret number by the same number of half steps,
  * on the same string. Chord tags are left alone; they're transposed separately.
@@ -16,8 +19,6 @@ package com.gbros.tabslite.data.tab
  * The web app's `web/src/model/tablature.ts` does the same; keep them in step.
  */
 object TablatureTranspose {
-    private const val TAB_OPEN = "[tab]"
-    private const val TAB_CLOSE = "[/tab]"
 
     /** A string name at the start of a line, followed by a space, bar or colon */
     private val STRING_NAME = Regex("^\\s*[A-Ga-g][#b]?(?=[\\s|:])")
@@ -29,9 +30,6 @@ object TablatureTranspose {
     private val REPEAT = Regex("\\|\\s*\\(?\\s*(?:[xX]\\s*\\d+|\\d+\\s*[xX])\\s*\\)?\\s*$")
 
     private val DIGITS = Regex("\\d+")
-
-    /** A chord tag, which can sit inside a line of tablature to put the chord above a note */
-    private val CHORD_TAG = Regex("\\{ch:[^}]*\\}")
 
     /** Characters a column can be padded with */
     private const val FILLERS = "- "
@@ -78,7 +76,8 @@ object TablatureTranspose {
 
     /**
      * Whether [line] is one string of a stave: an optional string name, then only tab characters with at least two
-     * dashes. The tab editor edits these lines as a grid.
+     * dashes. The tab editor edits these lines as a grid. Stricter than
+     * [com.gbros.tabslite.data.tab.editor.TabMarkup.isTablatureLine], which only decides what's kept aligned.
      */
     internal fun isStaffLine(line: String): Boolean = parseLine(line) != null
 
@@ -90,20 +89,21 @@ object TablatureTranspose {
             text = text.dropLast(1)
             trail = "\r"
         }
-        if (text.endsWith(TAB_CLOSE)) {
-            text = text.dropLast(TAB_CLOSE.length)
-            trail = TAB_CLOSE + trail
+        if (text.endsWith(TAB_END)) {
+            text = text.dropLast(TAB_END.length)
+            trail = TAB_END + trail
         }
-        if (text.startsWith(TAB_OPEN)) {
-            text = text.drop(TAB_OPEN.length)
-            lead = TAB_OPEN
+        if (text.startsWith(TAB_START)) {
+            text = text.drop(TAB_START.length)
+            lead = TAB_START
         }
 
-        // take out chord tags so they don't count as columns; they're put back where they were afterwards
+        // take out chord tags, which can sit inside a line to put a chord above a note, so they don't count as
+        // columns; they're put back where they were afterwards
         val chords = ArrayList<Pair<Int, String>>()
         val plain = StringBuilder()
         var copied = 0
-        for (tag in CHORD_TAG.findAll(text)) {
+        for (tag in TabMarkupSyntax.CHORD_TAG.findAll(text)) {
             plain.append(text, copied, tag.range.first)
             chords.add(plain.length to tag.value)
             copied = tag.range.last + 1

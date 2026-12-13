@@ -210,7 +210,11 @@ class TestPlaylistScreen internal constructor(
     /**
      * Drag the song at [fromIndex] to [toIndex]
      */
-    fun drag(fromIndex: Int, toIndex: Int) = viewModel.reorderPlaylistEntry(fromIndex, toIndex)
+    fun drag(fromIndex: Int, toIndex: Int) {
+        if (fromIndex == toIndex) return
+        val songs = state.value.songs
+        viewModel.moveEntry(songs[fromIndex].entry.entryId, songs[toIndex].entry.entryId, after = toIndex > fromIndex)
+    }
 
     /**
      * Drop the song in the entry with [entryId] just after the one in [targetEntryId] (or just

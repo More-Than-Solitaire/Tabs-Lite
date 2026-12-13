@@ -95,9 +95,7 @@ object PlaylistSync {
         data class UploadDeletion(override val syncId: String) : Action()
 
         /** Both sides already match; just remember the content they match at */
-        data class MarkSynced(override val syncId: String, val content: Content) : Action() {
-            val hash: String get() = content.hash
-        }
+        data class MarkSynced(override val syncId: String, val content: Content) : Action()
 
         /** Stop tracking a playlist that's deleted everywhere */
         data class Forget(override val syncId: String) : Action()
@@ -140,7 +138,7 @@ object PlaylistSync {
             is Action.Upload -> playlist.content.hash
             is Action.Merge -> merged.hash
             is Action.UploadDeletion -> DELETION
-            else -> null
+            is Action.ApplyRemote, is Action.DeleteLocal, is Action.MarkSynced, is Action.Forget -> null
         }
 
     /**

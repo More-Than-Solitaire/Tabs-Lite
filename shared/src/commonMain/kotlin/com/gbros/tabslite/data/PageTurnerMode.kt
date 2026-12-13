@@ -22,13 +22,5 @@ enum class PageTurnerMode {
     /**
      * Forward scrolls down a line; back scrolls up a line
      */
-    LineDown;
-
-    companion object {
-        /**
-         * Parse a stored preference value, falling back to [Autoscroll] if it's missing or unknown
-         */
-        fun fromPreferenceValue(value: String?): PageTurnerMode =
-            entries.firstOrNull { it.name == value } ?: Autoscroll
-    }
+    LineDown,
 }

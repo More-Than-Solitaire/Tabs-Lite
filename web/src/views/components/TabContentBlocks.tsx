@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useMemo } from 'preact/hooks';
 import { displayChord, type ChordNotation } from '../../model/chord';
 import { isTablatureLine } from '../../model/pageTurner';
+import { TAB_LINE_HEIGHT } from '../../model/tabLayout';
 import { toLyricUnits, type ContentBlock, type InlinePart, type LyricUnit, type TabLine } from '../../model/tabContent';
 
 type ChordProps = {
@@ -15,17 +16,25 @@ export function TabContentBlocks({
   blocks,
   onChord,
   notation = 'english',
+  fontSize,
+  class: className,
 }: {
   blocks: ContentBlock[];
   onChord: (chord: string) => void;
   notation?: ChordNotation;
+  /** In px; the page's text size if left out */
+  fontSize?: number;
+  class?: string;
 }) {
   return (
-    <>
+    <div
+      class={className ? `tab-content ${className}` : 'tab-content'}
+      style={{ fontSize: fontSize === undefined ? undefined : `${fontSize}px`, '--tab-line-height': TAB_LINE_HEIGHT }}
+    >
       {blocks.map((block, i) => (
         <Block key={i} block={block} onChord={onChord} notation={notation} />
       ))}
-    </>
+    </div>
   );
 }
 

@@ -1,5 +1,7 @@
 package com.gbros.tabslite.data.tab.editor
 
+import com.gbros.tabslite.data.tab.TabMarkupSyntax
+
 /**
  * Structured representation of tab content markup, used by the visual tab editor.
  *
@@ -29,6 +31,11 @@ sealed interface EditorLine {
      * The visible text of the line, without chord markup.
      */
     val text: String
+
+    /**
+     * Whether the line shows nothing: no text and no chords
+     */
+    val isBlank: Boolean get() = text.isBlank() && (this !is ChordLine || chords.isEmpty())
 }
 
 /**
@@ -38,13 +45,11 @@ sealed interface EditorLine {
  */
 data class ChordLine(override val text: String, val chords: List<PlacedChord> = emptyList()) : EditorLine {
     /**
-     * Whether this line looks like a section header such as `[Chorus]`.
+     * The section's name if this line is a section header such as `[Chorus]`, otherwise null
      */
-    val isSectionHeader: Boolean get() = chords.isEmpty() && SECTION_HEADER.matches(text.trim())
+    val sectionName: String? get() = if (chords.isEmpty()) TabMarkupSyntax.sectionName(text.trim())?.trim() else null
 
-    private companion object {
-        val SECTION_HEADER = Regex("\\[[^\\[\\]]+]")
-    }
+    val isSectionHeader: Boolean get() = sectionName != null
 }
 
 /**

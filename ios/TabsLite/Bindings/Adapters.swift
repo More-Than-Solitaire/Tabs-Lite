@@ -19,15 +19,32 @@ final class StateCollector {
         }
     }
 
-    init<T>(_ flow: SkieSwiftOptionalStateFlow<T>, _ onValue: @escaping @MainActor (T?) -> Void) {
-        task = Task { @MainActor in
-            for await value in flow {
-                onValue(value)
-            }
-        }
-    }
-
     deinit { task?.cancel() }
+}
+
+/// Whoever asked for something a Kotlin ViewModel answers once in its state, like a link to send
+/// (`linkToSend`) or a saved copy to open.
+///
+/// `keepsUnclaimed` leaves a value nobody is waiting for in the ViewModel's state, for whoever asks next.
+/// Otherwise it is cleared, so a later request can't be answered with an old value.
+final class OneShotCallback<Value> {
+    private let keepsUnclaimed: Bool
+    private var callback: ((Value) -> Void)?
+
+    init(keepsUnclaimed: Bool = false) { self.keepsUnclaimed = keepsUnclaimed }
+
+    func wait(_ callback: @escaping (Value) -> Void) { self.callback = callback }
+
+    /// Passes `value` to whoever is waiting for it, after `taken` tells the ViewModel so (which clears it from
+    /// the state). With nobody waiting, the value is cleared all the same, unless `keepsUnclaimed`.
+    func deliver(_ value: Value?, taken: () -> Void) {
+        guard let value else { return }
+        let waiting = callback
+        if waiting == nil && keepsUnclaimed { return }
+        callback = nil
+        taken()
+        waiting?(value)
+    }
 }
 
 // MARK: - Search bar
@@ -215,7 +232,7 @@ final class PlaylistAdapter: PlaylistViewModeling {
     private(set) var state: SharedStubs.PlaylistUiState
     @ObservationIgnored private var collector: StateCollector?
     /// Called once with the link the ViewModel made (its `linkToSend`), to send it
-    @ObservationIgnored private var onLink: ((String) -> Void)?
+    private let onLink = OneShotCallback<String>()
 
     init(_ kotlin: Shared.PlaylistViewModel) {
         self.kotlin = kotlin
@@ -224,18 +241,14 @@ final class PlaylistAdapter: PlaylistViewModeling {
         collector = StateCollector(kotlin.state) { [weak self] value in
             guard let self else { return }
             state = SharedStubs.PlaylistUiState(value)
-            if let link = value.linkToSend {
-                kotlin.onLinkSent()
-                onLink?(link)
-                onLink = nil
-            }
+            onLink.deliver(value.linkToSend) { self.kotlin.onLinkSent() }
         }
     }
 
     deinit { lifetime.clear() }
 
     func share(onShared: @escaping (String) -> Void) {
-        onLink = onShared
+        onLink.wait(onShared)
         kotlin.share()
     }
     func stopSharing() { kotlin.stopSharing() }
@@ -252,7 +265,7 @@ final class PlaylistAdapter: PlaylistViewModeling {
     func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
     func invite(onInvited: @escaping (String) -> Void) {
-        onLink = onInvited
+        onLink.wait(onInvited)
         kotlin.invite()
     }
     func loadPeople() { kotlin.loadPeople() }

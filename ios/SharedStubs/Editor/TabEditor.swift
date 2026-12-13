@@ -1,9 +1,11 @@
 import Foundation
 
-// Swift stand-ins for `com.gbros.tabslite.data.tab.editor` (TabDocument.kt, EditorContent.kt, TabMarkup.kt,
-// TabStaff.kt, TabDocumentOps.kt), which the visual tab editor edits. They're in `:shared`'s commonMain, so this file
-// is a line-for-line port and goes away once the adapter reads the Kotlin types. Offsets are UTF-16 code units, as
-// Kotlin string indices are.
+// A line-for-line Swift port of `com.gbros.tabslite.data.tab.editor` (TabDocument.kt, EditorContent.kt, TabMarkup.kt,
+// TabStaff.kt, TabDocumentOps.kt). The editor screens draw these types: on the Kotlin code the adapter converts
+// Kotlin's editor state to them (`CreateAdapters.swift`) and Kotlin does the editing, while the fake editor
+// (`FakeCreateTabViewModel`, which the screenshots and UI tests run) edits with the functions here.
+// `TabEditorTests` ports the Kotlin tests, to keep the two alike. Offsets are UTF-16 code units, as Kotlin string
+// indices are.
 
 // MARK: - Document
 

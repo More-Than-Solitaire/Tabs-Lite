@@ -5,7 +5,7 @@ import { navigate } from '../../router';
 import { countMetric } from '../../sentry';
 import { clearRecentSearches, forgetSearch, getRecentSearches, rememberSearch } from '../../store/recentSearches';
 
-export function searchUrl(query: string): string {
+function searchUrl(query: string): string {
   return `/search?q=${encodeURIComponent(query.trim())}`;
 }
 
@@ -151,6 +151,7 @@ export function SearchBox({ initial = '', autoFocus = false, large = false }: { 
           ref={input}
           type="search"
           name="q"
+          data-search-field
           value={text}
           placeholder="Search songs or artists"
           aria-label="Search songs or artists"

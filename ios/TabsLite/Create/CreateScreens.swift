@@ -122,10 +122,10 @@ struct CreateTabContentScreen: View {
         }
         .task {
             // CI screenshots: open the fret pad on the first staff of tablature
-            if LaunchOptions.openFretPad, let staff = state.editor.content.sections.firstIndex(where: { $0.kind == .staff }) {
+            if LaunchArguments.current.openFretPad, let staff = state.editor.content.sections.firstIndex(where: { $0.kind == .staff }) {
                 viewModel.staffCellTapped(sectionIndex: staff, line: 0, column: 4)
             }
-            if ScreenshotOptions.sheet == .songPicker && state.canChangeSong { pickingSong = true }
+            if LaunchArguments.current.sheet == .songPicker && state.canChangeSong { pickingSong = true }
         }
         .sheet(isPresented: Binding(get: { state.askForTuning }, set: { if !$0 { viewModel.tuningSheetClosed() } })) {
             TuningChoiceSheet(selected: state.tuning) { viewModel.tuningUpdated(tuning: $0) }
@@ -531,7 +531,7 @@ struct SongPickerSheet: View {
                     case .loading: ProgressView().frame(maxWidth: .infinity)
                     case .error: if let error = L.error(picker.searchState) { Text(error) }
                     case .success: if picker.results.isEmpty { Text(L.s("message_song_picker_no_results")) }
-                    default: EmptyView()
+                    case .notStarted: EmptyView()
                     }
                 }
 

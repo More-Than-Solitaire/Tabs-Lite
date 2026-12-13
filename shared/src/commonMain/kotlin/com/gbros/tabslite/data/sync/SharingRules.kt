@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.sync
 
+import com.gbros.tabslite.data.TABSLITE_ORIGIN
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.secureRandomBytes
 import kotlin.io.encoding.Base64
@@ -56,7 +57,7 @@ object SharingRules {
     const val INVITES_COLLECTION = "invites"
     const val ACCESS_COLLECTION = "access"
 
-    private const val LINK_ORIGIN = "https://tabslite.com"
+
     private const val SECRET_BYTES = 32
     private val SECRET_PATTERN = Regex("[A-Za-z0-9_-]{43}")
     private val LINK_PATTERN = Regex("^[a-z]+://[^/?#]+/(tab|playlist)/([^/?#]+)/?\\?([^#]*)(#.*)?$")
@@ -100,7 +101,7 @@ object SharingRules {
     /**
      * The link that opens [target] [id] with the invite [secret]
      */
-    fun inviteLink(target: Target, id: String, secret: String): String = "$LINK_ORIGIN/${target.path}/${encode(id)}?invite=${encode(secret)}"
+    fun inviteLink(target: Target, id: String, secret: String): String = "$TABSLITE_ORIGIN/${target.path}/${encode(id)}?invite=${encode(secret)}"
 
     /**
      * The invite in a tab or playlist link
@@ -271,14 +272,14 @@ object SharingRules {
      * Whether [uid] is a member of a playlist document that isn't deleted
      */
     fun isMember(fields: Map<String, Any?>?, uid: String?): Boolean =
-        uid != null && fields != null && fields["deleted"] != true && uid in uidsOf(fields[MEMBERS_FIELD])
+        uid != null && fields != null && !RemotePlaylists.isDeleted(fields) && uid in uidsOf(fields[MEMBERS_FIELD])
 
     /**
      * Whether tabs added to a playlist should be shared through it: it has members, or this device
      * made an invite to it that may still be used ([invitedUntilMs], epoch milliseconds)
      */
     fun isSharedWithPeople(fields: Map<String, Any?>?, invitedUntilMs: Long?, nowMs: Long): Boolean {
-        if (fields == null || fields["deleted"] == true || fields[RemotePlaylists.VISIBILITY_FIELD] == RemotePlaylists.LINK) return false
+        if (fields == null || RemotePlaylists.isDeleted(fields) || fields[RemotePlaylists.VISIBILITY_FIELD] == RemotePlaylists.LINK) return false
         return hasMembers(fields) || (invitedUntilMs ?: 0L) > nowMs
     }
 

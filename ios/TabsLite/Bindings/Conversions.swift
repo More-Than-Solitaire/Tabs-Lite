@@ -18,6 +18,7 @@ extension CaseIterable where Self: Equatable, AllCases == [Self] {
 }
 
 extension SharedStubs.MessageKey {
+    /// A message missing from `MessageKey` falls back to a general one; `KotlinMirrorAgreementTests` fails first
     init(_ message: Shared.Message) {
         self = SharedStubs.MessageKey(rawValue: message.key) ?? .messageTabLoadUnexpectedError
     }
@@ -270,6 +271,10 @@ extension SharedStubs.HomeUiState {
         selection = SharedStubs.SongSelectionUiState(state.selection)
         storageFull = state.storageFull
         accountsAvailable = state.accountsAvailable
+        showAccount = state.showAccount
+        showImportTab = state.showImportTab
+        createTabOnWebUrl = state.createTabOnWebUrl
+        sendsFeedbackByEmail = state.sendsFeedbackByEmail
     }
 }
 
@@ -287,7 +292,8 @@ extension SharedStubs.SearchUiState {
             selectedTypes: state.selectedTypes.map { Set($0.map { $0.sameCase(in: SharedStubs.TabType.self) }) },
             loadingState: SharedStubs.LoadingState(state.loadingState),
             allResultsLoaded: state.allResultsLoaded,
-            accountsAvailable: state.accountsAvailable
+            accountsAvailable: state.accountsAvailable,
+            createTabOnWebUrl: state.createTabOnWebUrl
         )
     }
 }
@@ -337,6 +343,8 @@ extension SharedStubs.TabUiState {
         autoscroll.followStatus = state.autoscroll.followStatus.map { $0.sameCase(in: SharedStubs.ChordFollowStatus.self) }
         autoscroll.buttonOpacity = Double(state.autoscroll.buttonOpacity)
         autoscroll.hideSystemBars = state.autoscroll.hideSystemBars
+        autoscroll.systemBarsHidden = state.autoscroll.systemBarsHidden
+        autoscroll.delayMs = state.autoscroll.delayMs.map { Double($0.floatValue) }
         self.autoscroll = autoscroll
 
         var chords = SharedStubs.TabChordsUiState()
@@ -349,6 +357,8 @@ extension SharedStubs.TabUiState {
         chords.pinned = state.chords.pinned
         chords.pinnedVariations = state.chords.pinnedVariations.map(SharedStubs.ChordVariation.init)
         chords.pinnedPianoChords = state.chords.pinnedPianoChords.map(SharedStubs.PianoChordVoicing.init)
+        chords.instrumentOptions = state.chords.instrumentOptions.map { $0.sameCase(in: SharedStubs.Instrument.self) }
+        chords.tuningOptions = state.chords.tuningOptions.map(SharedStubs.ChordTuning.init)
         var simplify = SharedStubs.SimplifyChordsUiState()
         simplify.level = Int(state.chords.simplify.level)
         simplify.customize = state.chords.simplify.customize
@@ -356,6 +366,9 @@ extension SharedStubs.TabUiState {
         simplify.isPlus = state.chords.simplify.isPlus
         simplify.proAvailable = state.chords.simplify.proAvailable
         simplify.notation = state.chords.simplify.notation.sameCase(in: SharedStubs.ChordNotation.self)
+        simplify.isCustom = state.chords.simplify.isCustom
+        simplify.active = state.chords.simplify.active
+        simplify.showCustomize = state.chords.simplify.showCustomize
         chords.simplify = simplify
         self.chords = chords
 
@@ -375,6 +388,13 @@ extension SharedStubs.TabUiState {
         currentChord = state.currentChord.map(SharedStubs.ChordEvent.init)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         accountsAvailable = state.accountsAvailable
+        wantsMicrophone = state.wantsMicrophone
+        showRating = state.showRating
+        showNote = state.showNote
+        sharesPrivateTab = state.sharesPrivateTab
+        newVersionOnWebUrl = state.newVersionOnWebUrl
+        suggestFixOnWebUrl = state.suggestFixOnWebUrl
+        reportsProblemsByEmail = state.reportsProblemsByEmail
     }
 }
 
@@ -397,5 +417,6 @@ extension SharedStubs.PlaylistUiState {
         selection = SharedStubs.SongSelectionUiState(state.selection)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         accountsAvailable = state.accountsAvailable
+        canShare = state.canShare
     }
 }

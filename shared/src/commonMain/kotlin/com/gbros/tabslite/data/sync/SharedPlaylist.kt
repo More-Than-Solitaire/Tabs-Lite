@@ -1,5 +1,7 @@
 package com.gbros.tabslite.data.sync
 
+import com.gbros.tabslite.data.TABSLITE_ORIGIN
+
 /**
  * Playlists that Tabs Lite Pro subscribers share with a link
  * (`https://tabslite.com/playlist/{id}`). A shared playlist is the owner's synced playlist
@@ -7,7 +9,7 @@ package com.gbros.tabslite.data.sync
  * current playlist. [PlaylistSharing] reads and writes them.
  */
 object SharedPlaylist {
-    private const val LINK_PREFIX = "https://tabslite.com/playlist/"
+    private const val LINK_PREFIX = "$TABSLITE_ORIGIN/playlist/"
 
     /**
      * The deep link pattern for a shared playlist, with `{shareId}` (the playlist's document ID) as

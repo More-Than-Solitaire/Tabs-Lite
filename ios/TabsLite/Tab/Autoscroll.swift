@@ -53,12 +53,17 @@ final class AutoscrollDriver: NSObject {
     /// Scroll by a distance at once, for page turner presses (negative scrolls up)
     func scroll(by distance: CGFloat) {
         guard let scrollView else { return }
-        let maxY = max(scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height, -scrollView.adjustedContentInset.top)
+        let maxY = Self.maxOffsetY(scrollView)
         let y = min(max(scrollView.contentOffset.y + distance, -scrollView.adjustedContentInset.top), maxY)
         scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: y), animated: true)
         position = Double(y)
         // setting the offset each frame would cut the animation short; carry on from its end
         animatingUntil = CACurrentMediaTime() + 0.35
+    }
+
+    /// The offset at the end of the tab. A tab shorter than the screen can't scroll: its end is where it starts.
+    private static func maxOffsetY(_ scrollView: UIScrollView) -> CGFloat {
+        max(scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height, -scrollView.adjustedContentInset.top)
     }
 
     var pageHeight: CGFloat { (scrollView?.bounds.height ?? 600) * 0.85 }
@@ -77,8 +82,7 @@ final class AutoscrollDriver: NSObject {
         // the tab may have moved some other way since the last frame (scrolling to the top)
         if abs(Double(scrollView.contentOffset.y) - position) > 2 { position = Double(scrollView.contentOffset.y) }
         position += pointsPerSecond * elapsed
-        // a tab shorter than the screen can't scroll: its end is where it starts, as in scroll(by:)
-        let maxY = Double(max(scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height, -scrollView.adjustedContentInset.top))
+        let maxY = Double(Self.maxOffsetY(scrollView))
         if position >= maxY {
             position = maxY
             scrollView.contentOffset.y = CGFloat(maxY)

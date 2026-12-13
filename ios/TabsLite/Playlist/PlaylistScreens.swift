@@ -122,7 +122,7 @@ struct PlaylistScreen: View {
             if !descriptionEdited { description = newDescription }
         }
         .onAppear {
-            if ScreenshotOptions.sheet == .sharePlaylist && state.canShare { showingShare = true }
+            if LaunchArguments.current.sheet == .sharePlaylist && state.canShare { showingShare = true }
         }
         .onDisappear(perform: saveEdits)
         .onChange(of: editMode.isEditing) { _, editing in

@@ -32,8 +32,8 @@ packages:
     from: "9.0.0"
 
 targets:
-  # The Swift stand-in for the Kotlin `:shared` module: UI state types, ViewModel protocols and fakes with
-  # sample data. See INTEGRATION.md for how it's replaced.
+  # What the screens are written against: Swift mirrors of the Kotlin UI state types, the ViewModel protocols,
+  # and fakes with sample data (for previews, screenshots and UI tests). See INTEGRATION.md.
   SharedStubs:
     type: framework
     platform: iOS
