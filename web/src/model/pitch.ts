@@ -285,7 +285,7 @@ export class PitchTracker {
     if (this._mode === 'Chromatic' || strings.length === 0) {
       const kept = this.currentTarget;
       target =
-        kept !== null && this.currentStringIndex === null && Math.abs(midi - kept) < NOTE_HYSTERESIS ? kept : roundHalfUp(midi);
+        kept !== null && this.currentStringIndex === null && Math.abs(midi - kept) < NOTE_HYSTERESIS ? kept : Math.round(midi);
       stringIndex = null;
     } else if (this._mode === 'Manual') {
       stringIndex = Math.min(Math.max(this._selectedString, 0), strings.length - 1);
@@ -340,11 +340,6 @@ export class PitchTracker {
     }
     return best;
   }
-}
-
-/** Kotlin's Math.round rounds half up; so does Math.round in JS, but be explicit. */
-function roundHalfUp(x: number): number {
-  return Math.floor(x + 0.5);
 }
 
 function sameNumbers(a: number[], b: number[]): boolean {

@@ -3,7 +3,8 @@ import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
 import { createTab, fetchMyTabFix, fetchSongInfo, songWriter, submitTabFix, updateOwnTab } from '../data/create';
 import { fetchTab, type Tab } from '../data/tabs';
-import { canEditDirectly, PENDING } from '../model/sharing';
+import { canEditDirectly } from '../model/sharing';
+import { PENDING } from '../model/tab';
 import {
   DIFFICULTIES,
   MAX_CAPO,

@@ -20,6 +20,7 @@ export function midiFromFrequency(hz: number, a4Hz = DEFAULT_A4_HZ): number {
   return A4_MIDI + 12 * Math.log2(hz / a4Hz);
 }
 
+/** Not used by the tuner page; kept in step with the app's `Note`. */
 export function nearestMidi(hz: number, a4Hz = DEFAULT_A4_HZ): number {
   return Math.round(midiFromFrequency(hz, a4Hz));
 }

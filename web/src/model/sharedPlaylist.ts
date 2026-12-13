@@ -5,6 +5,7 @@
  * Shared links use the same path as local playlists: a playlist in this browser's library opens
  * as its own, any other as a shared one.
  */
+import { isObject, str } from './parse';
 import { appendEntry, createPlaylist, type PlaylistLibrary } from './playlists';
 
 const LINK_PREFIX = 'https://tabslite.com/playlist/';
@@ -31,21 +32,23 @@ export function shareLink(id: string): string {
   return LINK_PREFIX + id;
 }
 
+/** The entries of a playlist document that name a tab. */
+export function entriesOf(data: Record<string, unknown>): (Record<string, unknown> & { tabId: string })[] {
+  const entries: unknown[] = Array.isArray(data.entries) ? data.entries : [];
+  return entries.filter((e): e is Record<string, unknown> & { tabId: string } => isObject(e) && typeof e.tabId === 'string');
+}
+
 export function parseSharedPlaylist(id: string, data: Record<string, unknown>): SharedPlaylist {
-  const str = (v: unknown) => (typeof v === 'string' ? v : '');
-  const entries = Array.isArray(data.entries) ? data.entries : [];
   return {
     id,
     title: str(data.title),
     description: str(data.description),
-    entries: entries
-      .filter((e): e is Record<string, unknown> => !!e && typeof e === 'object' && typeof (e as { tabId?: unknown }).tabId === 'string')
-      .map((e) => ({
-        tabId: e.tabId as string,
-        transpose: Number.isInteger(e.transpose) ? (e.transpose as number) : 0,
-        songName: str(e.songName),
-        artistName: str(e.artistName),
-      })),
+    entries: entriesOf(data).map((e) => ({
+      tabId: e.tabId,
+      transpose: Number.isInteger(e.transpose) ? (e.transpose as number) : 0,
+      songName: str(e.songName),
+      artistName: str(e.artistName),
+    })),
   };
 }
 

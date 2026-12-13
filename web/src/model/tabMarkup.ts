@@ -10,16 +10,8 @@
  * `serializeMarkup` of a parsed document renders the same as the original content (line endings
  * are normalized to `\n`).
  */
+import { BLANK_LINE, CHORD_START, chordTag, nextChord, TAB_BLOCK, TAB_END, TAB_START } from './markup';
 import { chordLine, emptyDocument, isBlankLine, rawLine, type EditorBlock, type EditorLine, type PlacedChord, type TabDocument } from './tabDocument';
-
-const CHORD_START = '{ch:';
-const CHORD_END = '}';
-const TAB_START = '[tab]';
-const TAB_END = '[/tab]';
-
-const TAB_BLOCK = /\[tab\]([\s\S]*?)\[\/tab\]/g;
-/** Two line breaks with only spaces between them (content is normalized to `\n` first). */
-const BLANK_LINE = /\n[ \t]*\n/;
 
 /** Lines that look like guitar tablature, e.g. `e|-----0---|` or `|--3--5--|`. */
 const TABLATURE = /\|.*-{2,}|-{2,}.*\|/;
@@ -79,22 +71,20 @@ export function serializeMarkup(document: TabDocument): string {
 }
 
 export function parseLine(line: string): EditorLine {
-  if (TABLATURE.test(line) || hasUnclosedChordTag(line)) return rawLine(line);
+  if (TABLATURE.test(line)) return rawLine(line);
 
   let text = '';
   const chords: PlacedChord[] = [];
   let index = 0;
-  for (;;) {
-    const start = line.indexOf(CHORD_START, index);
-    if (start === -1) break;
-    const end = line.indexOf(CHORD_END, start + CHORD_START.length);
-    text += line.substring(index, start);
-    chords.push({ offset: text.length, name: line.substring(start + CHORD_START.length, end) });
-    index = end + CHORD_END.length;
+  for (let tag = nextChord(line, index); tag; tag = nextChord(line, index)) {
+    text += line.substring(index, tag.start);
+    chords.push({ offset: text.length, name: tag.chord });
+    index = tag.end;
   }
-  text += line.substring(index);
+  // a tag that never closes can't be placed, so the line stays as it was typed
+  if (line.includes(CHORD_START, index)) return rawLine(line);
 
-  return chordLine(text, chords);
+  return chordLine(text + line.substring(index), chords);
 }
 
 export function serializeLine(line: EditorLine): string {
@@ -104,7 +94,7 @@ export function serializeLine(line: EditorLine): string {
   // insert from the right so earlier offsets stay valid; reversed so same-offset chords keep their order
   const sorted = [...line.chords].sort((a, b) => a.offset - b.offset).reverse();
   for (const chord of sorted) {
-    result = result.substring(0, chord.offset) + CHORD_START + chord.name + CHORD_END + result.substring(chord.offset);
+    result = result.substring(0, chord.offset) + chordTag(chord.name) + result.substring(chord.offset);
   }
   return result;
 }
@@ -115,17 +105,6 @@ export function serializeLine(line: EditorLine): string {
  */
 export function insertChordTag(text: string, selectionStart: number, selectionEnd: number, chord: string): { text: string; cursor: number } {
   if (!chord) return { text, cursor: selectionEnd };
-  const tag = CHORD_START + chord + CHORD_END;
+  const tag = chordTag(chord);
   return { text: text.substring(0, selectionStart) + tag + text.substring(selectionEnd), cursor: selectionStart + tag.length };
-}
-
-function hasUnclosedChordTag(line: string): boolean {
-  let index = 0;
-  for (;;) {
-    const start = line.indexOf(CHORD_START, index);
-    if (start === -1) return false;
-    const end = line.indexOf(CHORD_END, start + CHORD_START.length);
-    if (end === -1) return true;
-    index = end + CHORD_END.length;
-  }
 }

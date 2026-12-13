@@ -1,5 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { isExpected, routeName } from '../src/model/errors';
+import { errorCode, isCancelledSignIn, isDeniedOrMissing, isExpected, OfflineError, routeName } from '../src/model/errors';
+
+describe('error codes', () => {
+  it('reads the code of a Firebase error, and of nothing else', () => {
+    expect(errorCode(Object.assign(new Error('no'), { code: 'permission-denied' }))).toBe('permission-denied');
+    expect(errorCode(new Error('no'))).toBeUndefined();
+    expect(errorCode(null)).toBeUndefined();
+    expect(errorCode({ code: 7 })).toBeUndefined();
+  });
+
+  it('knows a sign-in the user gave up', () => {
+    expect(isCancelledSignIn({ code: 'auth/popup-closed-by-user' })).toBe(true);
+    expect(isCancelledSignIn({ code: 'auth/cancelled-popup-request' })).toBe(true);
+    expect(isCancelledSignIn({ code: 'auth/popup-blocked' })).toBe(false);
+  });
+
+  it('knows a refusal from a failure', () => {
+    expect(isDeniedOrMissing({ code: 'permission-denied' })).toBe(true);
+    expect(isDeniedOrMissing({ code: 'not-found' })).toBe(true);
+    expect(isDeniedOrMissing({ code: 'unavailable' })).toBe(false);
+  });
+});
 
 describe('isExpected', () => {
   it('treats everything as expected while offline', () => {
@@ -13,7 +34,8 @@ describe('isExpected', () => {
     expect(isExpected(Object.assign(new Error('aborted'), { name: 'AbortError' }))).toBe(true);
     expect(isExpected(Object.assign(new Error('offline'), { code: 'unavailable' }))).toBe(true);
     expect(isExpected(Object.assign(new Error('closed'), { code: 'auth/popup-closed-by-user' }))).toBe(true);
-    expect(isExpected(Object.assign(new Error('offline'), { name: 'OfflineError' }))).toBe(true);
+    expect(isExpected(new OfflineError())).toBe(true);
+    expect(isExpected(new Error('wrapped', { cause: new OfflineError() }))).toBe(true);
   });
 
   it('expects chunks from an older deploy failing to load', () => {

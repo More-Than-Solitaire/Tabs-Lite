@@ -8,6 +8,7 @@ import { getAccount, subscribeAccount } from '../account/account';
 import { transposeContent } from '../model/chord';
 import { chordChoice } from '../model/chordInstruments';
 import { libraryTabIds, missingTabIds, tabsToEvict } from '../model/offline';
+import type { PlaylistLibrary } from '../model/playlists';
 import { parseTabContent } from '../model/tabContent';
 import { getLibrary, subscribeLibrary } from '../store/library';
 import { deleteSavedTabs, savedChordKeys, savedTabInfo } from '../store/offline';
@@ -20,6 +21,8 @@ const DELAY_MS = 2000;
 let running = false;
 let again = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** The instrument, tuning and tabs the chord diagrams were last downloaded for (see `chordCheckIsDue`) */
+let lastChordCheck = '';
 
 export function startOfflineSync() {
   const schedule = () => {
@@ -59,16 +62,18 @@ async function syncOnce() {
   if (!navigator.onLine || ids.length === 0) return;
 
   // downloads (and saves) only the missing ones; the rest come from IndexedDB
-  if (missingTabIds(ids, saved.map((t) => t.id)).length === 0 && !(await chordsMissing(ids))) return;
+  if (missingTabIds(ids, saved.map((t) => t.id)).length === 0 && !chordCheckIsDue(ids)) return;
   const tabs = await fetchTabs(ids);
   // try again next time if the connection dropped part way
   if (!(await saveChords(neededChords(tabs, library)))) lastChordCheck = '';
 }
 
-let lastChordCheck = '';
-
-/** Whether the chord diagrams for the library on the chosen instrument might not all be saved. */
-async function chordsMissing(ids: string[]): Promise<boolean> {
+/**
+ * Whether the chosen instrument, its tuning or the library's tabs changed since the chord diagrams
+ * were last downloaded, and remembers them as they are now. It doesn't look at what's saved:
+ * `saveChords` does, and skips the diagrams that are.
+ */
+function chordCheckIsDue(ids: string[]): boolean {
   const prefs = loadPreferences();
   const { instrument, tuning } = chordChoice(prefs, getAccount().isPlus);
   const check = `${instrument}|${tuning?.notes}|${prefs.useFlats}|${ids.join(',')}`;
@@ -78,7 +83,7 @@ async function chordsMissing(ids: string[]): Promise<boolean> {
 }
 
 /** Chord names as the tab page shows them: transposed per playlist entry and per tab setting. */
-function neededChords(tabs: Map<string, { content: string }>, library: ReturnType<typeof getLibrary>): Set<string> {
+function neededChords(tabs: Map<string, { content: string }>, library: PlaylistLibrary): Set<string> {
   const { useFlats } = loadPreferences();
   const chords = new Set<string>();
   const add = (tabId: string, transpose: number) => {

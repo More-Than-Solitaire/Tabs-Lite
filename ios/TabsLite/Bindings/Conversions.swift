@@ -387,7 +387,7 @@ extension SharedStubs.PlaylistUiState {
         isPlus = state.isPlus
         shareLink = state.shareLink
         isUpdatingShare = state.isUpdatingShare
-        shareError = state.shareError
+        shareError = state.shareError.map(SharedStubs.MessageKey.init)
         memberCount = Int(state.memberCount)
         inviteLink = state.inviteLink
         isCreatingInvite = state.isCreatingInvite
