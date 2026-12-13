@@ -14,11 +14,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    ignore:
-      # Hilt 2.61 (the latest Dagger) can't read Kotlin 2.5 class metadata yet, so hiltJavaCompile fails
-      # with "maximum supported version is 2.4.0". Remove this once a Dagger release supports Kotlin 2.5.
-      - dependency-name: "org.jetbrains.kotlin*"
-        versions: [">= 2.5.0"]
     groups:
       # The Sentry SDK (sentrySdk, added by hand since the plugin's auto-installation is off) and
       # the Sentry Gradle plugin (sentry) in one PR, so they stay versions that work together. A

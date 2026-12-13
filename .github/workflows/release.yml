@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag matching the app's versionName (e.g. v4.2.0) to build a signed release.
-# See docs/RELEASING.md for the full process and one-time setup.
+# See RELEASING.md for the full process and one-time setup.
 on:
   push:
     tags: ['v*']
@@ -99,12 +99,14 @@ jobs:
 
       - name: Collect release files
         id: files
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
           out="$RUNNER_TEMP/dist"
           mkdir -p "$out"
-          cp app/build/outputs/bundle/fullRelease/app-full-release.aab "$out/tabslite-${{ steps.version.outputs.name }}.aab"
-          cp app/build/outputs/apk/full/release/app-full-release.apk "$out/tabslite-${{ steps.version.outputs.name }}.apk"
-          cp app/build/outputs/apk/foss/release/app-foss-release.apk "$out/tabslite-foss-${{ steps.version.outputs.name }}.apk"
+          cp app/build/outputs/bundle/fullRelease/app-full-release.aab "$out/tabslite-$VERSION_NAME.aab"
+          cp app/build/outputs/apk/full/release/app-full-release.apk "$out/tabslite-$VERSION_NAME.apk"
+          cp app/build/outputs/apk/foss/release/app-foss-release.apk "$out/tabslite-foss-$VERSION_NAME.apk"
           # the full build's, for the Play upload and for reading its stack traces
           cp app/build/outputs/mapping/fullRelease/mapping.txt "$out/mapping.txt"
           echo "dir=$out" >> "$GITHUB_OUTPUT"
@@ -138,6 +140,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CHANGELOG: ${{ steps.version.outputs.changelog }}
+          DIST: ${{ steps.files.outputs.dir }}
         run: |
           if [ -n "$CHANGELOG" ]; then notes=(--notes-file "$CHANGELOG"); else notes=(--generate-notes); fi
           gh release create "$GITHUB_REF_NAME" \
@@ -145,15 +148,17 @@ jobs:
             --verify-tag \
             --title "$GITHUB_REF_NAME" \
             "${notes[@]}" \
-            "${{ steps.files.outputs.dir }}"/*
+            "$DIST"/*
 
       - name: Prepare Play release notes
         id: whatsnew
         if: ${{ env.DRY_RUN != 'true' && steps.version.outputs.changelog != '' }}
+        env:
+          CHANGELOG: ${{ steps.version.outputs.changelog }}
         run: |
           dir="$RUNNER_TEMP/whatsnew"
           mkdir -p "$dir"
-          cp "${{ steps.version.outputs.changelog }}" "$dir/whatsnew-en-US"
+          cp "$CHANGELOG" "$dir/whatsnew-en-US"
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
       - name: Upload to Play internal track

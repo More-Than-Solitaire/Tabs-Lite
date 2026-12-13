@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalAtomicApi::class)
-
 package com.gbros.tabslite.utilities
 
 import android.content.Context
@@ -16,13 +14,12 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.type
 import com.gbros.tabslite.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
  * The modifier keys held with a key, for matching keyboard shortcuts without a [KeyEvent]
@@ -50,11 +47,14 @@ internal data class KeyModifiers(
 internal val KeyEvent.modifiers: KeyModifiers
     get() = KeyModifiers(ctrl = isCtrlPressed, alt = isAltPressed, shift = isShiftPressed, meta = isMetaPressed)
 
+/** The key that opens search with Ctrl, as in browsers */
+private val SEARCH_SHORTCUT_KEY = Key.F
+
 /**
- * Whether this key opens search: Ctrl+F, as in browsers
+ * Whether this key opens search: Ctrl+F
  */
 internal fun isSearchShortcut(key: Key, modifiers: KeyModifiers): Boolean =
-    key == Key.F && modifiers.ctrlOnly && !modifiers.shift
+    key == SEARCH_SHORTCUT_KEY && modifiers.ctrlOnly && !modifiers.shift
 
 /**
  * Handle [event] as [shortcut] if it matches: act on key down, and consume the key up too so it
@@ -101,31 +101,29 @@ object KeyboardShortcutHelp {
     private val app = ShortcutHelpGroup(
         title = R.string.app_name,
         shortcuts = listOf(
-            ShortcutHelp(R.string.app_action_description_search, android.view.KeyEvent.KEYCODE_F, android.view.KeyEvent.META_CTRL_ON),
+            ShortcutHelp(R.string.app_action_description_search, SEARCH_SHORTCUT_KEY.nativeKeyCode, android.view.KeyEvent.META_CTRL_ON),
         )
     )
 
-    private val screenGroups = AtomicReference<List<ShortcutHelpGroup>>(emptyList())
+    /** Only used on the main thread: by the screens' compositions and by the activity when the helper opens */
+    private var screenGroups = emptyList<ShortcutHelpGroup>()
 
     /**
      * The groups to show: the app-wide shortcuts, then those of the screens showing
      */
-    fun groups(context: Context): List<KeyboardShortcutGroup> = (listOf(app) + screenGroups.load()).map { group ->
+    fun groups(context: Context): List<KeyboardShortcutGroup> = (listOf(app) + screenGroups).map { group ->
         KeyboardShortcutGroup(
             context.getString(group.title),
             group.shortcuts.map { KeyboardShortcutInfo(context.getString(it.label), it.keyCode, it.modifiers) }
         )
     }
 
-    internal fun add(group: ShortcutHelpGroup) = update { it + group }
+    internal fun add(group: ShortcutHelpGroup) {
+        screenGroups += group
+    }
 
-    internal fun remove(group: ShortcutHelpGroup) = update { it - group }
-
-    private inline fun update(change: (List<ShortcutHelpGroup>) -> List<ShortcutHelpGroup>) {
-        while (true) {
-            val current = screenGroups.load()
-            if (screenGroups.compareAndSet(current, change(current))) return
-        }
+    internal fun remove(group: ShortcutHelpGroup) {
+        screenGroups -= group
     }
 }
 

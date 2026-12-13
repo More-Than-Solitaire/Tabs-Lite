@@ -1,9 +1,7 @@
 package com.gbros.tabslite.utilities
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -153,12 +151,6 @@ private fun Context.microphonePreferences() = applicationContext.getSharedPrefer
  */
 fun Context.loadMicrophonePreferences() {
     microphonePreferences().all
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }
 
 private const val PREFERENCES_NAME = "microphone_permission"

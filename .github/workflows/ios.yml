@@ -5,7 +5,7 @@ name: iOS
 # PRs queue for them, and the app's build reuses the Kotlin the tests compiled.
 on:
   pull_request:
-    paths:
+    paths: &paths
       - 'ios/**'
       - 'shared/**'
       - 'testing/**'
@@ -18,17 +18,7 @@ on:
       - '.github/workflows/ios.yml'
   push:
     branches: [master]
-    paths:
-      - 'ios/**'
-      - 'shared/**'
-      - 'testing/**'
-      - 'gradle/**'
-      - '*.gradle.kts'
-      - 'gradle.properties'
-      - 'app/src/main/res/values/strings.xml'
-      # the catalog takes the translations too (ios/scripts/generate-strings.mjs)
-      - 'app/src/main/res/values-*/strings.xml'
-      - '.github/workflows/ios.yml'
+    paths: *paths
   workflow_dispatch:
 
 # A new push cancels a PR's run, but master's runs finish (a newer one waits): they save the Gradle, Kotlin/Native
@@ -51,7 +41,7 @@ jobs:
       run:
         working-directory: ios
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # the parent commit too, to see what changed
           fetch-depth: 2
@@ -303,7 +293,7 @@ jobs:
 
       - name: Upload screenshots
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-screenshots
           path: ios/screenshots/
@@ -311,7 +301,7 @@ jobs:
 
       - name: Upload test results
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-test-results
           path: ios/build/TestResults*.xcresult

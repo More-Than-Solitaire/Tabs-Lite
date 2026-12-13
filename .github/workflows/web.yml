@@ -119,7 +119,8 @@ jobs:
             cat deploy.json
             exit 1
           fi
-          url=$(jq -r '.result | to_entries[0].value.url' deploy.json)
+          # -e fails the step when the output has no URL, instead of commenting "null"
+          url=$(jq -er '.result | to_entries[0].value.url' deploy.json)
           echo "url=$url" >> "$GITHUB_OUTPUT"
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}

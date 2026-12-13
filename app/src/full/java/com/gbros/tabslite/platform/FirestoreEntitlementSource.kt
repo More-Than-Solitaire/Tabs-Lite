@@ -1,7 +1,7 @@
 package com.gbros.tabslite.platform
 
-import android.util.Log
 import com.gbros.tabslite.data.EntitlementSource
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
@@ -18,7 +18,7 @@ class FirestoreEntitlementSource : EntitlementSource {
         val registration = Firebase.firestore.collection("entitlements").document(uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    Log.w(TAG, "Couldn't load the Pro entitlement", error)
+                    AppLog.w(TAG, "Couldn't load the Pro entitlement", error)
                     trySend(EntitlementSource.Update.Failed)
                 } else {
                     val fields = if (snapshot != null && snapshot.exists()) snapshot.data.orEmpty().toPlain() else null

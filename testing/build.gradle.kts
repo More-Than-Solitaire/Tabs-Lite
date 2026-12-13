@@ -11,8 +11,8 @@ plugins {
 kotlin {
     android {
         namespace = "com.gbros.tabslite.testing"
-        compileSdk = 37
-        minSdk = 24
+        compileSdk = libs.versions.compileSdk.get().toInt()
+        minSdk = libs.versions.minSdk.get().toInt()
 
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_21)

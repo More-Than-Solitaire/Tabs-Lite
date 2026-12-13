@@ -1,47 +1,32 @@
 package com.gbros.tabslite.utilities
 
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
+import java.util.WeakHashMap
 
 /**
- * Keep screen on for the current view
+ * Keep the screen on while this is in the composition
  */
-@OptIn(ExperimentalUuidApi::class)
 @Composable
 fun KeepScreenOn() {
-    val currentView = LocalView.current
-    val myUserId = Uuid.random()  // the ID of *this* instance of this composable
-
-    DisposableEffect(Unit) {
-        ScreenOnHelper.screenOnUsers.putIfAbsent(currentView.id, mutableListOf())
-        ScreenOnHelper.screenOnUsers[currentView.id]!!.add(myUserId)
-        currentView.keepScreenOn = true
-        AppLog.d(TAG, "enabled keepScreenOn for ${currentView.id}")
+    val view = LocalView.current
+    DisposableEffect(view) {
+        keepScreenOnUsers[view] = (keepScreenOnUsers[view] ?: 0) + 1
+        view.keepScreenOn = true
 
         onDispose {
-            ScreenOnHelper.screenOnUsers[currentView.id]!!.remove(myUserId)
-            if (ScreenOnHelper.screenOnUsers[currentView.id]!!.isEmpty()) {
-                // we were the last ones needing this screen kept on; disable
-                currentView.keepScreenOn = false
-                AppLog.d(TAG, "disabling keepScreenOn for ${currentView.id}")
+            val remaining = (keepScreenOnUsers[view] ?: 1) - 1
+            if (remaining > 0) {
+                keepScreenOnUsers[view] = remaining
+            } else {
+                keepScreenOnUsers.remove(view)
+                view.keepScreenOn = false
             }
         }
     }
 }
 
-/**
- * Singleton object to keep track across views which users need the screen on
- */
-private object ScreenOnHelper {
-    /**
-     * A list of all the people currently requiring the screen to be kept on. When this list empties
-     * the screenOn requirement is no longer needed
-     *
-     * This list represents <ViewId, <list of users for that view>>
-     */
-    @OptIn(ExperimentalUuidApi::class)
-    val screenOnUsers: MutableMap<Int, MutableList<Uuid>> = mutableMapOf()
-}
+/** How many composables are keeping each view's screen on, so the first to leave doesn't turn it off for the rest */
+private val keepScreenOnUsers = WeakHashMap<View, Int>()

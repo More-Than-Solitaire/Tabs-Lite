@@ -1,8 +1,6 @@
 package com.gbros.tabslite.ui.account
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -78,6 +76,7 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.platform.ActivityUiHost
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.findActivity
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.ui.common.ErrorCard
@@ -538,15 +537,6 @@ private fun SignedInContent(
  */
 private fun proSupportEmailUri(context: Context): String =
     supportEmailUri(context, subject = "[Pro] Tabs Lite support", accountReference = context.appContainer.account.currentUser.value?.uid?.take(8) ?: "")
-
-/**
- * Find the activity hosting a composable, which Play Billing needs to show its purchase sheet
- */
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 @Composable @Preview
 private fun AccountScreenSignedOutPreview() {

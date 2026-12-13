@@ -24,17 +24,6 @@
     </issue>
 
     <issue
-        id="GradleDependency"
-        message="A newer version of org.jetbrains.kotlin:kotlin-stdlib-jdk8 than 2.4.21 is available: 2.5.0"
-        errorLine1="kotlinStdlibJdk8 = &quot;2.4.21&quot;"
-        errorLine2="                   ~~~~~~~~">
-        <location
-            file="$HOME/repos/Tabs-Lite/.claude/worktrees/github-actions-workflow-releases-e95f27/gradle/libs.versions.toml"
-            line="20"
-            column="20"/>
-    </issue>
-
-    <issue
         id="NewerVersionAvailable"
         message="A newer version of org.jetbrains.kotlin.plugin.compose than 2.4.21 is available: 2.5.0"
         errorLine1="kotlin = &quot;2.4.21&quot;"
