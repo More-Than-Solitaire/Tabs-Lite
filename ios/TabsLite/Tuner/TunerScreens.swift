@@ -74,17 +74,15 @@ struct TunerScreen: View {
         .sensoryFeedback(.success, trigger: state.reading?.inTune == true) { wasInTune, inTune in
             !wasInTune && inTune && state.hapticsEnabled
         }
-        // listens while the screen is showing and the app is in the foreground, as Android's LifecycleResumeEffect
-        // tuning is hands-free, so the screen stays on as on Android (`KeepScreenOn()` in TunerScreen.kt); onAppear
-        // and onDisappear alternate, so `visible` keeps acquire and release paired
+        // Listens while the screen is showing and the app is in the foreground, as Android's LifecycleResumeEffect
+        // does. Tuning is hands-free, so the screen stays on (`KeepScreenOn()` in TunerScreen.kt).
+        .keepsScreenOn()
         .onAppear {
-            if !visible { KeepScreenOn.acquire() }
             visible = true
             listenIfAllowed()
             if LaunchArguments.current.sheet == .tunerSettings { showingSettings = true }
         }
         .onDisappear {
-            if visible { KeepScreenOn.release() }
             visible = false
             viewModel.stopListening()
         }

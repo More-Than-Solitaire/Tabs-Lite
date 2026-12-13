@@ -144,6 +144,13 @@ final class Router {
         current.append(route)
     }
 
+    /// Push `route`, or open `webUrl` in its place when the state has one: the edition without accounts writes
+    /// and edits tabs on tabslite.com
+    @MainActor
+    func push(_ route: Route, orOpen webUrl: String?, with openURL: OpenURLAction) {
+        if let webUrl, let url = URL(string: webUrl) { openURL(url) } else { push(route) }
+    }
+
     /// Whether this edition has accounts (`Edition.accountsAvailable`)
     static var accountsAvailable: Bool {
         #if FOSS
