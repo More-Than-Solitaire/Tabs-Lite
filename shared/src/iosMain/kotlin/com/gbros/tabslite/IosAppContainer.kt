@@ -38,8 +38,9 @@ import kotlinx.coroutines.flow.flowOf
  * app start, with the Swift implementations of the platform interfaces.
  *
  * @param purchases StoreKit subscriptions, given the container's app-wide scope
- * @param errorReporter where [ErrorReports] and [UsageMetrics] send what they record (e.g. Sentry
- * Cocoa), or null to only log
+ * @param errorReporter where [ErrorReports] sends what it records (e.g. Sentry Cocoa), or null to
+ * only log
+ * @param metrics where [UsageMetrics] sends what it records, or null to only log
  */
 fun createIosAppContainer(
     backend: TabsBackend,

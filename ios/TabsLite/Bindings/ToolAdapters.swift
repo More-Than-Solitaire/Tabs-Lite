@@ -131,6 +131,7 @@ extension SharedStubs.TunerUiState {
         isPlus = state.isPlus
         proAvailable = state.proAvailable
         microphoneError = state.microphoneError
+        showA4 = state.showA4
     }
 }
 
@@ -144,6 +145,15 @@ extension SharedStubs.TuningPickerUiState {
         notation = state.notation.sameCase(in: SharedStubs.ChordNotation.self)
         isPlus = state.isPlus
         proAvailable = state.proAvailable
+        showCustomTunings = state.showCustomTunings
+        // what the picker lists for each instrument is Kotlin's (`TuningPresets` and the edition's rules)
+        shownInstruments = []
+        for instrument in Shared.TunerInstrument.allCases {
+            let mirror = instrument.sameCase(in: SharedStubs.TunerInstrument.self)
+            if state.shows(instrument: instrument) { shownInstruments.insert(mirror) }
+            presets[mirror] = state.presetsFor(instrument: instrument).map(SharedStubs.Tuning.init)
+            listedCustomTunings[mirror] = state.customTuningsFor(instrument: instrument).map(SharedStubs.Tuning.init)
+        }
     }
 }
 
@@ -156,5 +166,6 @@ extension SharedStubs.AdvancedSettingsUiState {
         isPlus = state.isPlus
         proAvailable = state.proAvailable
         chordNotation = state.chordNotation.sameCase(in: SharedStubs.ChordNotation.self)
+        showProSettings = state.showProSettings
     }
 }

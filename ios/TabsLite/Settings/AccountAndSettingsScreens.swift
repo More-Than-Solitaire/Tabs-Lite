@@ -201,7 +201,7 @@ struct AccountScreen: View {
                     Button(L.s("account_action_retry")) { viewModel.retryLink() }
                 }
             case .belongsToAnotherAccount: Text(L.s("account_link_other_account")).foregroundStyle(.red)
-            default: EmptyView()
+            case .idle, .linked: EmptyView()
             }
         }
     }

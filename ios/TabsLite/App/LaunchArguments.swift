@@ -1,0 +1,45 @@
+import Foundation
+
+/// The launch arguments the app reads. They're all for CI: the UI tests and `ios/scripts/screenshots.sh` pass
+/// them to start on a screen, with a sheet open, on the fakes.
+struct LaunchArguments {
+    /// The arguments this process was launched with
+    static let current = LaunchArguments(ProcessInfo.processInfo.arguments)
+
+    enum Sheet: String {
+        case simplify, tunerSettings, sharePlaylist, shareTab, songPicker
+    }
+
+    private let arguments: [String]
+
+    init(_ arguments: [String]) { self.arguments = arguments }
+
+    /// `-fakes`: use the fake ViewModels over sample data instead of the Kotlin ones
+    var fakes: Bool { has("-fakes") }
+
+    /// `-pro`: start with a Tabs Lite Pro account instead of a free one
+    var pro: Bool { has("-pro") }
+
+    /// `-tab <name>`: start on this tab of the tab bar (an `AppTab`)
+    var tab: AppTab? { value(after: "-tab").flatMap(AppTab.init(rawValue:)) }
+
+    /// `-route <url>`: open this link's screen at launch
+    var route: URL? { value(after: "-route").flatMap { URL(string: $0) } }
+
+    /// `-openChord <name>`: open the chord sheet for this chord when a tab opens
+    var openChord: String? { value(after: "-openChord") }
+
+    /// `-fretPad`: put the cursor in the first staff of tablature when the tab editor opens, which opens the fret pad
+    var openFretPad: Bool { has("-fretPad") }
+
+    /// `-openSheet <name>`: open this sheet when its screen appears (the tab screen's simplify sheet, the
+    /// tuner's settings, a private tab's or playlist's share sheet, a new tab's song picker)
+    var sheet: Sheet? { value(after: "-openSheet").flatMap(Sheet.init(rawValue:)) }
+
+    private func has(_ flag: String) -> Bool { arguments.contains(flag) }
+
+    private func value(after flag: String) -> String? {
+        guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1]
+    }
+}

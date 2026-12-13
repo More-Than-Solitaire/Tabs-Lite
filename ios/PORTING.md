@@ -1,10 +1,10 @@
 # Porting the Android screens to SwiftUI
 
-The iOS app is a native SwiftUI screen layer over the shared Kotlin code (the `:shared` KMP module, which
-doesn't exist yet). Each Android screen has a SwiftUI counterpart that shows the same UI state and sends the
-same events, through a Swift protocol named after its Kotlin ViewModel (`ios/SharedStubs/ViewModels.swift`).
-Until `:shared` exists the protocols are implemented by fakes over sample data (`ios/SharedStubs/Fakes`);
-`INTEGRATION.md` says how they get replaced.
+The iOS app is a native SwiftUI screen layer over the shared Kotlin code (the `:shared` KMP module). Each
+Android screen has a SwiftUI counterpart that shows the same UI state and sends the same events, through a
+Swift protocol named after its Kotlin ViewModel (`ios/SharedStubs/ViewModels.swift`). The app implements the
+protocols with adapters over the Kotlin ViewModels; previews, UI tests and most screenshots use fakes over
+sample data (`ios/SharedStubs/Fakes`). `INTEGRATION.md` describes the binding.
 
 It's the same app with the same features, laid out the iOS way rather than copying the Material layout:
 
@@ -71,8 +71,8 @@ navigate only through `Router`.
 - **Hiding the system bars** maps to hiding the navigation bar, tab bar and status bar; there's no navigation
   bar to hide on iOS.
 - **Feedback screenshots**: Android attaches a screenshot of the screen to feedback. That isn't done on iOS.
-- **Storage full restart**: `StorageStatus.restartApp()` can't relaunch an iOS app; the iOS implementation will
-  reopen the database instead.
+- **Storage full**: iOS doesn't watch for full storage (`IosViewModels.home()` passes
+  `StorageStatus.Available`), so `StorageFullBanner` only shows on the fakes.
 
 ## Tabs Lite Pro
 
@@ -104,8 +104,8 @@ website; see `INTEGRATION.md`. A `tabslite://` scheme opens any screen, which CI
 
 Android also navigates to the account screen when a sign-in email link is opened
 (`AccountRepository.emailLinkNeedsAccountScreen`, then `accountScreenOpenedForEmailLink()` so it opens once per
-link). On iOS the email link is a Universal Link to the Firebase auth domain; the account adapter will push
-`Route.account` the same way.
+link). On iOS the email link is a Universal Link to the Firebase auth domain; `SignInLinks` finishes the
+sign-in and opens the account screen (`Router.openAccount`).
 
 ## Strings and translations
 

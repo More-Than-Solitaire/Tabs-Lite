@@ -164,15 +164,13 @@ final class FirebaseFirestoreBridge: NSObject, Shared.FirestoreBridge {
         guard let db else { return callback.onError(error: FirebaseValues.notConfigured) }
         let batch = db.batch()
         for write in writes {
-            switch write {
-            case let set as Shared.FirestoreWrite.Set:
+            switch onEnum(of: write) {
+            case .set(let set):
                 batch.setData(FirebaseValues.toFirestoreMap(set.fields), forDocument: db.document(set.path), merge: set.merge)
-            case let update as Shared.FirestoreWrite.Update:
+            case .update(let update):
                 batch.updateData(FirebaseValues.toFirestoreMap(update.fields), forDocument: db.document(update.path))
-            case let delete as Shared.FirestoreWrite.Delete:
+            case .delete(let delete):
                 batch.deleteDocument(db.document(delete.path))
-            default:
-                preconditionFailure("Unknown write \(write)")
             }
         }
         batch.commit { error in
@@ -235,19 +233,17 @@ final class FirebaseFirestoreBridge: NSObject, Shared.FirestoreBridge {
     }
 
     private static func firestoreFilter(_ filter: Shared.FirestoreFilter) -> Filter {
-        switch filter {
-        case let equal as Shared.FirestoreFilter.EqualTo:
+        switch onEnum(of: filter) {
+        case .equalTo(let equal):
             return Filter.whereField(equal.field, isEqualTo: FirebaseValues.toFirestore(equal.value))
-        case let among as Shared.FirestoreFilter.InArray:
+        case .inArray(let among):
             return Filter.whereField(among.field, in: among.values.map { FirebaseValues.toFirestore($0) })
-        case let contains as Shared.FirestoreFilter.ArrayContains:
+        case .arrayContains(let contains):
             return Filter.whereField(contains.field, arrayContains: FirebaseValues.toFirestore(contains.value))
-        case let all as Shared.FirestoreFilter.And:
+        case .and(let all):
             return Filter.andFilter(all.filters.map { firestoreFilter($0) })
-        case let either as Shared.FirestoreFilter.Or:
+        case .or(let either):
             return Filter.orFilter(either.filters.map { firestoreFilter($0) })
-        default:
-            preconditionFailure("Unknown filter \(filter)")
         }
     }
 

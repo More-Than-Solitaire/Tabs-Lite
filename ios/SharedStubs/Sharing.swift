@@ -99,21 +99,15 @@ public struct JoinUiState: Hashable, Sendable {
     /// Goes up when the ViewModel changes `name` itself (to the account's name once someone signs in)
     public var nameRevision = 0
     public var status: JoinStatus = .idle
-    public init(target: SharingRules.Target = .tab, isSignedIn: Bool = false, name: String = "", nameRevision: Int = 0, status: JoinStatus = .idle) {
+    /// Kotlin's: whether the Join button works (signed in, with a name, and not joining or joined already)
+    public var canJoin = false
+    public init(target: SharingRules.Target = .tab, isSignedIn: Bool = false, name: String = "", nameRevision: Int = 0, status: JoinStatus = .idle, canJoin: Bool = false) {
         self.target = target
         self.isSignedIn = isSignedIn
         self.name = name
         self.nameRevision = nameRevision
         self.status = status
-    }
-
-    /// Whether the Join button works
-    public var canJoin: Bool {
-        guard isSignedIn, SharingRules.isValidName(name) else { return false }
-        switch status {
-        case .idle, .failed: return true
-        default: return false
-        }
+        self.canJoin = canJoin
     }
 }
 
@@ -141,8 +135,7 @@ public struct TabSharingUiState: Hashable, Sendable {
     public var message: UserMessage? = nil
     /// Whether Pro features are shown at all; without Pro in this edition the Pro badge is hidden
     public var proAvailable = true
+    /// Kotlin's: whether inviting people is marked as a Pro feature
+    public var showProBadge = true
     public init() {}
-
-    /// Whether inviting people is marked as a Pro feature
-    public var showProBadge: Bool { proAvailable }
 }

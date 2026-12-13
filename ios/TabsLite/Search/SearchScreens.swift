@@ -96,8 +96,7 @@ struct SearchResultsScreen: View {
 
     private var writeTabButton: some View {
         Button {
-            // without accounts, tabs are written on tabslite.com
-            if let web = state.createTabOnWebUrl, let url = URL(string: web) { openURL(url) } else { router.push(.createTab(importUri: nil, songQuery: state.query)) }
+            router.push(.createTab(importUri: nil, songQuery: state.query), orOpen: state.createTabOnWebUrl, with: openURL)
         } label: {
             Label(L.s("action_write_tab_for", state.query.trimmingCharacters(in: .whitespaces)), systemImage: "square.and.pencil")
         }

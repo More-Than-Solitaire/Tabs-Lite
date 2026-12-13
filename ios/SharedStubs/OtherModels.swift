@@ -99,7 +99,8 @@ public struct TunerReading: Hashable, Sendable {
     }
 }
 
-/// `TuningPresets`, the presets the stand-in data uses
+/// A sample of `TuningPresets` for the fakes, each instrument's standard tuning first. The app lists Kotlin's
+/// presets (`TuningPickerUiState.presets`), which has more; it only uses `guitarStandard` from here.
 public enum TuningPresets {
     public static let guitarStandard = Tuning(id: "guitar_standard", instrument: .guitar, strings: [40, 45, 50, 55, 59, 64], nameKey: "tuner_tuning_standard")
     public static let all: [Tuning] = [
@@ -190,6 +191,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageAccessRemoveFailed = "message_access_remove_failed"
     case messageChordFollowMicrophoneError = "message_chord_follow_microphone_error"
     case messageChordFollowNeedsMicrophone = "message_chord_follow_needs_microphone"
+    /// Not one of Kotlin's: the fakes show it for a chord the sample data has no shape for
     case messageChordLoadFailed = "message_chord_load_failed"
     case messageErrorCreatingSong = "message_error_creating_song"
     case messageExportFailed = "message_export_failed"

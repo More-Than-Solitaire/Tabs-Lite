@@ -27,8 +27,6 @@ struct TabScreen: View {
     @FocusState private var focused: Bool
     /// Whether this screen is the one showing, so only it takes the Tab menu's keyboard shortcuts
     @State private var showing = false
-    /// Whether this screen has asked `KeepScreenOn` to keep the screen on
-    @State private var keepingScreenOn = false
     /// The pinch in progress, reset when it ends or is cancelled
     @GestureState private var pinch = PinchZoom()
     @Environment(\.scenePhase) private var scenePhase
@@ -72,50 +70,37 @@ struct TabScreen: View {
         view
         .onAppear {
             showing = true
-            if !keepingScreenOn {
-                keepingScreenOn = true
-                KeepScreenOn.acquire()
-            }
-            if let chord = LaunchOptions.openChord { viewModel.onChordClick(chord: chord) }
-            if ScreenshotOptions.sheet == .simplify { showingSimplify = true }
-            if ScreenshotOptions.sheet == .shareTab && state.sharesPrivateTab { showingShare = true }
+            if let chord = LaunchArguments.current.openChord { viewModel.onChordClick(chord: chord) }
+            if LaunchArguments.current.sheet == .simplify { showingSimplify = true }
+            if LaunchArguments.current.sheet == .shareTab && state.sharesPrivateTab { showingShare = true }
         }
         .onDisappear {
             showing = false
-            if keepingScreenOn {
-                keepingScreenOn = false
-                KeepScreenOn.release()
-            }
-            autoscroll.stop()
-            viewModel.stopListening()
-            viewModel.onScreenHidden()
+            pause()
         }
+        .keepsScreenOn()
         // in the background, pause as Android does on ON_STOP; timed autoscroll stays paused on coming back
         .onChange(of: scenePhase) { old, phase in
             guard showing else { return }
             if phase == .background {
-                autoscroll.stop()
-                viewModel.stopListening()
-                viewModel.onScreenHidden()
+                pause()
             } else if phase == .active, old == .background {
                 // the microphone may have been allowed in Settings meanwhile
-                if state.wantsMicrophone, AVAudioApplication.shared.recordPermission == .granted { viewModel.startListening() }
+                listenIfAllowed()
             }
         }
         .onChange(of: state.autoscroll.paused, initial: true) { _, _ in updateAutoscroll() }
         // switching to following chords stops timed scrolling, and refusing the microphone falls back to timed
         // scrolling while still playing
         .onChange(of: state.autoscroll.mode) { _, _ in updateAutoscroll() }
-        .onChange(of: state.autoscroll.sliderPosition) { _, position in
-            autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(sliderPosition: position)
+        .onChange(of: state.autoscroll.delayMs) { _, delayMs in
+            autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(delayMs: delayMs)
         }
         .onChange(of: state.wantsMicrophone) { _, wants in
             if wants { requestMicrophone() } else { viewModel.stopListening() }
         }
         // listening restarts when the chords change (e.g. transposing), as ChordFollowMicrophone.kt does
-        .onChange(of: state.chordSequence) { _, _ in
-            if state.wantsMicrophone, AVAudioApplication.shared.recordPermission == .granted { viewModel.startListening() }
-        }
+        .onChange(of: state.chordSequence) { _, _ in listenIfAllowed() }
     }
 
     private func sheets(_ view: some View) -> some View {
@@ -326,21 +311,21 @@ struct TabScreen: View {
                             }
                         } else {
                             Button {
-                                if let web = state.suggestFixOnWebUrl, let url = URL(string: web) {
-                                    openURL(url)
-                                } else {
-                                    router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil))
-                                }
+                                router.push(
+                                    .createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil),
+                                    orOpen: state.suggestFixOnWebUrl,
+                                    with: openURL
+                                )
                             } label: {
                                 Label(L.s("action_suggest_fix"), systemImage: "pencil")
                             }
                         }
                         Button {
-                            if let web = state.newVersionOnWebUrl, let url = URL(string: web) {
-                                openURL(url)
-                            } else {
-                                router.push(.createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil))
-                            }
+                            router.push(
+                                .createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil),
+                                orOpen: state.newVersionOnWebUrl,
+                                with: openURL
+                            )
                         } label: {
                             Label(L.s("action_add_new_version"), systemImage: "plus.square.on.square")
                         }
@@ -382,7 +367,7 @@ struct TabScreen: View {
 
     private func updateAutoscroll() {
         let paused = state.autoscroll.paused
-        autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(sliderPosition: state.autoscroll.sliderPosition)
+        autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(delayMs: state.autoscroll.delayMs)
         autoscroll.onReachedEnd = { [viewModel] in
             if !viewModel.state.autoscroll.paused { viewModel.onAutoscrollButtonClick() }
         }
@@ -392,6 +377,18 @@ struct TabScreen: View {
         } else {
             autoscroll.stop()
         }
+    }
+
+    /// The screen is hidden (closed, or the app is in the background): stop scrolling and listening
+    private func pause() {
+        autoscroll.stop()
+        viewModel.stopListening()
+        viewModel.onScreenHidden()
+    }
+
+    /// Listen for chords if the tab is following them and the microphone is allowed
+    private func listenIfAllowed() {
+        if state.wantsMicrophone, AVAudioApplication.shared.recordPermission == .granted { viewModel.startListening() }
     }
 
     private func requestMicrophone() {

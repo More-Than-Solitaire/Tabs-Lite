@@ -33,6 +33,7 @@ class IosViewModels(private val app: AppContainer) {
         settings = app.settings,
         nowPlaying = app.nowPlaying,
         ioDispatcher = Dispatchers.IO,
+        // iOS doesn't watch for full storage, so the storage-full banner never shows there
         storage = StorageStatus.Available,
         feedback = app.feedback,
         documents = app.documents,

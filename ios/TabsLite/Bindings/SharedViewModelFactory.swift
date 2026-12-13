@@ -63,7 +63,7 @@ final class SharedApp {
 enum ViewModelSource {
     /// `-fakes` on the command line, or running unit tests (whose host app shouldn't touch the network)
     static var useFakes: Bool {
-        ProcessInfo.processInfo.arguments.contains("-fakes") || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        LaunchArguments.current.fakes || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 
     static func makeFactory() -> any ViewModelFactory {

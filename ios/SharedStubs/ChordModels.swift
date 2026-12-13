@@ -127,6 +127,8 @@ public struct ChordTuning: Hashable, Sendable {
 
     public static func standard(_ instrument: Instrument) -> ChordTuning? { all(instrument).first }
 
+    /// A sample of `ChordTuning.forInstrument`, standard first, for the fakes. The app offers Kotlin's list
+    /// (`TabChordsUiState.tuningOptions`), which has more.
     public static func all(_ instrument: Instrument) -> [ChordTuning] {
         switch instrument {
         case .guitar:

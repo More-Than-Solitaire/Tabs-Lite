@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 /// Keeps the screen on while any screen that asks for it is showing (`KeepScreenOn` on Android). The idle timer
@@ -20,5 +21,33 @@ enum KeepScreenOn {
 
     private static func update() {
         UIApplication.shared.isIdleTimerDisabled = requests > 0
+    }
+}
+
+extension View {
+    /// Keeps the screen on while this view is showing
+    func keepsScreenOn() -> some View { modifier(KeepScreenOnModifier()) }
+}
+
+@MainActor
+private struct KeepScreenOnModifier: ViewModifier {
+    /// Whether this view has asked for the screen to stay on, so each `acquire` gets one `release` even if
+    /// appearing or disappearing is reported twice in a row
+    @State private var acquired = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                if !acquired {
+                    acquired = true
+                    KeepScreenOn.acquire()
+                }
+            }
+            .onDisappear {
+                if acquired {
+                    acquired = false
+                    KeepScreenOn.release()
+                }
+            }
     }
 }
