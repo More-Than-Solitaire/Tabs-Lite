@@ -23,19 +23,27 @@ final class StateCollector {
 }
 
 /// Whoever asked for something a Kotlin ViewModel answers once in its state, like a link to send
-/// (`linkToSend`) or a saved copy to open
+/// (`linkToSend`) or a saved copy to open.
+///
+/// `keepsUnclaimed` leaves a value nobody is waiting for in the ViewModel's state, for whoever asks next.
+/// Otherwise it is cleared, so a later request can't be answered with an old value.
 final class OneShotCallback<Value> {
+    private let keepsUnclaimed: Bool
     private var callback: ((Value) -> Void)?
+
+    init(keepsUnclaimed: Bool = false) { self.keepsUnclaimed = keepsUnclaimed }
 
     func wait(_ callback: @escaping (Value) -> Void) { self.callback = callback }
 
     /// Passes `value` to whoever is waiting for it, after `taken` tells the ViewModel so (which clears it from
-    /// the state). Without a value, or with nobody waiting, it does nothing and the value stays in the state.
+    /// the state). With nobody waiting, the value is cleared all the same, unless `keepsUnclaimed`.
     func deliver(_ value: Value?, taken: () -> Void) {
-        guard let value, let callback else { return }
-        self.callback = nil
+        guard let value else { return }
+        let waiting = callback
+        if waiting == nil && keepsUnclaimed { return }
+        callback = nil
         taken()
-        callback(value)
+        waiting?(value)
     }
 }
 

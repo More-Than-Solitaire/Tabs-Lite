@@ -72,7 +72,7 @@ final class SharedPlaylistAdapter: SharedPlaylistViewModeling {
     private(set) var state: SharedStubs.SharedPlaylistUiState
     @ObservationIgnored private var collector: StateCollector?
     /// Called once with the copy the ViewModel saved (its `savedCopyPlaylistId`)
-    private let onSavedCopy = OneShotCallback<Int>()
+    private let onSavedCopy = OneShotCallback<Int>(keepsUnclaimed: true)
 
     init(_ kotlin: Shared.SharedPlaylistViewModel) {
         self.kotlin = kotlin
