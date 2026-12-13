@@ -190,7 +190,9 @@ jobs:
       - name: Build
         run: |
           # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
-          # reads it in CI. The timing summary (printed even when it fails) shows where the build's time goes.
+          # reads it in CI. The timing summary (printed even when it fails) shows where the build's time goes,
+          # and each line of the log gets the time, so the pauses longer than 20 s are printed too.
+          set -o pipefail
           xcodebuild build-for-testing \
             -project TabsLite.xcodeproj -scheme TabsLite \
             -destination "id=${{ steps.sim.outputs.udid }}" \
@@ -198,9 +200,21 @@ jobs:
             -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
-            > build.log 2>&1 || { grep -E "error:|^e: " build.log | sort -u; sed -n '/Build Timing Summary/,$p' build.log | head -n 20; tail -n 40 build.log; exit 1; }
+            2>&1 | perl -MPOSIX -ne '$|=1; print strftime("%H:%M:%S ", gmtime), $_' > build.log \
+            || { grep -E "error:| e: " build.log | sort -u; sed -n '/Build Timing Summary/,$p' build.log | head -n 20; tail -n 40 build.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build.log | sort -u || true
           sed -n '/Build Timing Summary/,$p' build.log | head -n 40
+          echo "Started $(head -c 8 build.log), finished $(tail -n 1 build.log | head -c 8). Pauses over 20 s:"
+          awk '{ split($1, t, ":"); s = t[1] * 3600 + t[2] * 60 + t[3]; if (NR > 1 && s - last > 20) printf "%d s after: %s\n", s - last, substr(prev, 1, 200); last = s; prev = $0 }' build.log
+
+      - name: Upload the build log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-build-log
+          path: ios/build.log
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Save the build products
         if: (github.ref == 'refs/heads/master' || github.head_ref == 'task/ios-ci-cache-packages') && steps.products.outputs.cache-hit != 'true'
