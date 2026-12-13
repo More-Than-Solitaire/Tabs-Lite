@@ -12,9 +12,8 @@ import {
 } from 'firebase/firestore/lite';
 import { db } from '../firebase';
 import { prefixEnd, queryVariants, rankSongs, songArtistSplits, type SongHit } from '../model/search';
-import { toTab, type Tab } from './tabs';
-
-const APPROVED = 'approved';
+import { str } from '../model/parse';
+import { APPROVED, toTab, type Tab } from '../model/tab';
 
 export type Song = SongHit;
 
@@ -34,7 +33,7 @@ export async function fetchSongVersions(songId: string): Promise<Tab[]> {
   // would need one, so sort here.
   const q = query(collection(db, 'tabs'), where('status', '==', APPROVED), where('song_id', '==', songId), limit(100));
   const snapshot = await getDocs(q);
-  return snapshot.docs.map((d) => toTab(d.data())).sort(byRatingThenVotes);
+  return snapshot.docs.map((d) => toTab(d.data(), d.id)).sort(byRatingThenVotes);
 }
 
 /** Best first: the rating pulled toward an average one until a version has enough votes to trust. */
@@ -104,10 +103,10 @@ async function run(q: Query): Promise<Song[]> {
 
 export function toSong(id: string, d: DocumentData): Song {
   return {
-    id: typeof d.song_id === 'string' && d.song_id ? d.song_id : id,
-    songName: typeof d.song_name === 'string' ? d.song_name : '',
-    artistName: typeof d.artist_name === 'string' ? d.artist_name : '',
-    artistId: typeof d.artist_id === 'string' ? d.artist_id : '',
+    id: str(d.song_id) || id,
+    songName: str(d.song_name),
+    artistName: str(d.artist_name),
+    artistId: str(d.artist_id),
     votes: Number(d.total_votes) || 0,
     versions: Number(d.versions_count) || 0,
   };
