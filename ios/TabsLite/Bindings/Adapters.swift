@@ -22,6 +22,23 @@ final class StateCollector {
     deinit { task?.cancel() }
 }
 
+/// Whoever asked for something a Kotlin ViewModel answers once in its state, like a link to send
+/// (`linkToSend`) or a saved copy to open
+final class OneShotCallback<Value> {
+    private var callback: ((Value) -> Void)?
+
+    func wait(_ callback: @escaping (Value) -> Void) { self.callback = callback }
+
+    /// Passes `value` to whoever is waiting for it, after `taken` tells the ViewModel so (which clears it from
+    /// the state). Without a value, or with nobody waiting, it does nothing and the value stays in the state.
+    func deliver(_ value: Value?, taken: () -> Void) {
+        guard let value, let callback else { return }
+        self.callback = nil
+        taken()
+        callback(value)
+    }
+}
+
 // MARK: - Search bar
 
 @Observable
@@ -207,7 +224,7 @@ final class PlaylistAdapter: PlaylistViewModeling {
     private(set) var state: SharedStubs.PlaylistUiState
     @ObservationIgnored private var collector: StateCollector?
     /// Called once with the link the ViewModel made (its `linkToSend`), to send it
-    @ObservationIgnored private var onLink: ((String) -> Void)?
+    private let onLink = OneShotCallback<String>()
 
     init(_ kotlin: Shared.PlaylistViewModel) {
         self.kotlin = kotlin
@@ -216,18 +233,14 @@ final class PlaylistAdapter: PlaylistViewModeling {
         collector = StateCollector(kotlin.state) { [weak self] value in
             guard let self else { return }
             state = SharedStubs.PlaylistUiState(value)
-            if let link = value.linkToSend {
-                kotlin.onLinkSent()
-                onLink?(link)
-                onLink = nil
-            }
+            onLink.deliver(value.linkToSend) { self.kotlin.onLinkSent() }
         }
     }
 
     deinit { lifetime.clear() }
 
     func share(onShared: @escaping (String) -> Void) {
-        onLink = onShared
+        onLink.wait(onShared)
         kotlin.share()
     }
     func stopSharing() { kotlin.stopSharing() }
@@ -244,7 +257,7 @@ final class PlaylistAdapter: PlaylistViewModeling {
     func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
     func invite(onInvited: @escaping (String) -> Void) {
-        onLink = onInvited
+        onLink.wait(onInvited)
         kotlin.invite()
     }
     func loadPeople() { kotlin.loadPeople() }

@@ -72,7 +72,7 @@ final class SharedPlaylistAdapter: SharedPlaylistViewModeling {
     private(set) var state: SharedStubs.SharedPlaylistUiState
     @ObservationIgnored private var collector: StateCollector?
     /// Called once with the copy the ViewModel saved (its `savedCopyPlaylistId`)
-    @ObservationIgnored private var onSavedCopy: ((Int) -> Void)?
+    private let onSavedCopy = OneShotCallback<Int>()
 
     init(_ kotlin: Shared.SharedPlaylistViewModel) {
         self.kotlin = kotlin
@@ -81,11 +81,7 @@ final class SharedPlaylistAdapter: SharedPlaylistViewModeling {
         collector = StateCollector(kotlin.state) { [weak self] value in
             guard let self else { return }
             state = SharedStubs.SharedPlaylistUiState(value)
-            if let playlistId = value.savedCopyPlaylistId, let onSaved = onSavedCopy {
-                onSavedCopy = nil
-                kotlin.onSavedCopyOpened()
-                onSaved(Int(playlistId.intValue))
-            }
+            onSavedCopy.deliver(value.savedCopyPlaylistId.map { Int($0.intValue) }) { self.kotlin.onSavedCopyOpened() }
         }
     }
 
@@ -94,7 +90,7 @@ final class SharedPlaylistAdapter: SharedPlaylistViewModeling {
     func retry() { kotlin.retry() }
 
     func saveCopy(onSaved: @escaping (Int) -> Void) {
-        onSavedCopy = onSaved
+        onSavedCopy.wait(onSaved)
         kotlin.saveCopy()
     }
 }

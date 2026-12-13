@@ -34,7 +34,7 @@ final class TabSharingAdapter: TabSharingViewModeling {
     private(set) var state: SharedStubs.TabSharingUiState
     @ObservationIgnored private var collector: StateCollector?
     /// Called once with the invite link the ViewModel made (its `linkToSend`), to send it
-    @ObservationIgnored private var onCreatedLink: ((String) -> Void)?
+    private let onCreatedLink = OneShotCallback<String>()
 
     init(_ kotlin: Shared.TabSharingViewModel) {
         self.kotlin = kotlin
@@ -43,18 +43,14 @@ final class TabSharingAdapter: TabSharingViewModeling {
         collector = StateCollector(kotlin.state) { [weak self] value in
             guard let self else { return }
             state = SharedStubs.TabSharingUiState(value)
-            if let link = value.linkToSend {
-                kotlin.onLinkSent()
-                onCreatedLink?(link)
-                onCreatedLink = nil
-            }
+            onCreatedLink.deliver(value.linkToSend) { self.kotlin.onLinkSent() }
         }
     }
 
     deinit { lifetime.clear() }
 
     func createInvite(onCreated: @escaping (String) -> Void) {
-        onCreatedLink = onCreated
+        onCreatedLink.wait(onCreated)
         kotlin.createInvite()
     }
     func loadPeople() { kotlin.loadPeople() }

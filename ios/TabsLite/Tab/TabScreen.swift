@@ -76,9 +76,9 @@ struct TabScreen: View {
                 keepingScreenOn = true
                 KeepScreenOn.acquire()
             }
-            if let chord = LaunchOptions.openChord { viewModel.onChordClick(chord: chord) }
-            if ScreenshotOptions.sheet == .simplify { showingSimplify = true }
-            if ScreenshotOptions.sheet == .shareTab && state.sharesPrivateTab { showingShare = true }
+            if let chord = LaunchArguments.current.openChord { viewModel.onChordClick(chord: chord) }
+            if LaunchArguments.current.sheet == .simplify { showingSimplify = true }
+            if LaunchArguments.current.sheet == .shareTab && state.sharesPrivateTab { showingShare = true }
         }
         .onDisappear {
             showing = false

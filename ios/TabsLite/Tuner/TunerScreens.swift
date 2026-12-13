@@ -81,7 +81,7 @@ struct TunerScreen: View {
             if !visible { KeepScreenOn.acquire() }
             visible = true
             listenIfAllowed()
-            if ScreenshotOptions.sheet == .tunerSettings { showingSettings = true }
+            if LaunchArguments.current.sheet == .tunerSettings { showingSettings = true }
         }
         .onDisappear {
             if visible { KeepScreenOn.release() }
