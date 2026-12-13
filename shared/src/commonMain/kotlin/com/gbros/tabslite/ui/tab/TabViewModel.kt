@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.common.CreateOnWeb
+import com.gbros.tabslite.ui.common.createUserPlaylist
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.ChordFollowListener
@@ -1449,7 +1450,8 @@ class TabViewModel(
     }
 
     /**
-     * Add the tab to the playlist selected in the Add to playlist dialog
+     * Add the tab to the playlist selected in the Add to playlist dialog. The selection is read from
+     * [screen] first, which has a playlist the user just made before [state] has caught up.
      */
     fun onAddToPlaylist() {
         val playlist = screen.value.selectedPlaylist ?: state.value.addToPlaylist.selected ?: return
@@ -1516,16 +1518,8 @@ class TabViewModel(
     //#endregion
 
     fun onCreatePlaylist(title: String, description: String) {
-        viewModelScope.launch(ioDispatcher) {
-            val playlist = try {
-                playlists.createPlaylist(title, description)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Couldn't create a playlist", ex, "playlist.create")
-                return@launch
-            }
-            UsageMetrics.playlistCreated("tab", hasDescription = description.isNotBlank())
+        viewModelScope.launch {
+            val playlist = playlists.createUserPlaylist(title, description, from = "tab", logTag = TAG) ?: return@launch
             screen.update { it.copy(selectedPlaylist = playlist) }
         }
     }
