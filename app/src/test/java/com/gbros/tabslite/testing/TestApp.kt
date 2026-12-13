@@ -388,12 +388,11 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             SearchViewModel(
                 query = query,
                 artistId = artistId,
-                allowPending = false,
                 letUserChooseTypes = true,
                 tabs = tabs,
                 settings = SettingsRepository(dataAccess),
                 nowPlaying = nowPlaying,
-                edition = edition,
+                account = account,
             )
         )
         return TestSearchScreen(viewModel).also(::open)
@@ -411,7 +410,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the playlist shared as [shareId], as from its link
      */
     fun newSharedPlaylist(shareId: String): TestSharedPlaylistScreen {
-        val viewModel = keep(SharedPlaylistViewModel(shareId = shareId, playlists = playlists, edition = edition))
+        val viewModel = keep(SharedPlaylistViewModel(shareId = shareId, playlists = playlists, account = account))
         return TestSharedPlaylistScreen(viewModel).also(::open)
     }
 

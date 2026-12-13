@@ -1,9 +1,9 @@
 package com.gbros.tabslite.ui.playlist
 
-import com.gbros.tabslite.Edition
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.utilities.ErrorReports
@@ -83,7 +83,7 @@ data class SharedPlaylistUiState(
 class SharedPlaylistViewModel(
     private val shareId: String,
     private val playlists: PlaylistRepository,
-    private val edition: Edition,
+    private val account: AccountRepository,
 ) : ViewModel() {
 
     private val reloads = MutableStateFlow(0)
@@ -112,8 +112,8 @@ class SharedPlaylistViewModel(
         }
     }
 
-    val state: StateFlow<SharedPlaylistUiState> = combine(status, isSaving, savedCopy) { status, isSaving, savedCopy -> SharedPlaylistUiState(status, isSaving, edition.accountsAvailable, savedCopy) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SharedPlaylistUiState(accountsAvailable = edition.accountsAvailable))
+    val state: StateFlow<SharedPlaylistUiState> = combine(status, isSaving, savedCopy) { status, isSaving, savedCopy -> SharedPlaylistUiState(status, isSaving, account.accountsAvailable, savedCopy) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SharedPlaylistUiState(accountsAvailable = account.accountsAvailable))
 
     /**
      * Load the playlist again, e.g. after the user joined it

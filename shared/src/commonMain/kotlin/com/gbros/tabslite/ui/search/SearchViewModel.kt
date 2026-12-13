@@ -4,8 +4,8 @@ import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.NowPlayingRepository
-import com.gbros.tabslite.Edition
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.SettingsRepository
@@ -83,12 +83,11 @@ data class SearchUiState(
 class SearchViewModel(
     private val query: String,
     private val artistId: String?,
-    private val allowPending: Boolean,
     private val letUserChooseTypes: Boolean,
     private val tabs: TabRepository,
     private val settings: SettingsRepository,
     nowPlaying: NowPlayingRepository,
-    private val edition: Edition,
+    private val account: AccountRepository,
 ) : ViewModel() {
 
     private data class Pages(
@@ -117,7 +116,7 @@ class SearchViewModel(
     /**
      * Tabs whose song is named exactly the query, or none when there's no query (an artist's songs)
      */
-    private val exactMatches = if (query.isBlank()) flowOf(emptyList()) else tabs.observeExactMatches(query, allowPending)
+    private val exactMatches = if (query.isBlank()) flowOf(emptyList()) else tabs.observeExactMatches(query, allowPending = false)
 
     val state: StateFlow<SearchUiState> = combine(pages, activeTypes, exactMatches) { pages, types, exactMatches ->
         val active = types ?: TabType.DEFAULT_SEARCH_TYPES
@@ -128,9 +127,9 @@ class SearchViewModel(
             selectedTypes = if (letUserChooseTypes) types else null,
             loadingState = pages.loadingState,
             allResultsLoaded = pages.allLoaded,
-            accountsAvailable = edition.accountsAvailable,
+            accountsAvailable = account.accountsAvailable,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query, accountsAvailable = edition.accountsAvailable))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query, accountsAvailable = account.accountsAvailable))
 
     val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query, tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
 
@@ -209,18 +208,12 @@ class SearchViewModel(
     }
 
     init {
-        UsageMetrics.searchScreenOpened(
-            when {
-                artistId != null -> "artist"
-                allowPending -> "song_selection"
-                else -> "title"
-            }
-        )
+        UsageMetrics.searchScreenOpened(if (artistId != null) "artist" else "title")
 
         if (query.isNotBlank()) viewModelScope.launch {
             // best effort: the main search results don't depend on this
             try {
-                tabs.refreshExactMatches(query, allowPending)
+                tabs.refreshExactMatches(query, allowPending = false)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
