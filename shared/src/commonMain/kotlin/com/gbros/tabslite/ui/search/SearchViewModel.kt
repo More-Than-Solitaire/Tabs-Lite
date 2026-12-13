@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -113,7 +114,12 @@ class SearchViewModel(
 
     private var pageJob: Job? = null
 
-    val state: StateFlow<SearchUiState> = combine(pages, activeTypes, tabs.observeExactMatches(query, allowPending)) { pages, types, exactMatches ->
+    /**
+     * Tabs whose song is named exactly the query, or none when there's no query (an artist's songs)
+     */
+    private val exactMatches = if (query.isBlank()) flowOf(emptyList()) else tabs.observeExactMatches(query, allowPending)
+
+    val state: StateFlow<SearchUiState> = combine(pages, activeTypes, exactMatches) { pages, types, exactMatches ->
         val active = types ?: TabType.DEFAULT_SEARCH_TYPES
         SearchUiState(
             query = query,
@@ -130,9 +136,23 @@ class SearchViewModel(
 
     /**
      * Fetch the next page of results, unless one is already being fetched or there are no more. A
-     * page that takes longer than 15 seconds is retried once.
+     * page that takes longer than 15 seconds is retried once. After a page fails this does nothing
+     * until the user retries ([onRetry]), so a failing network isn't asked again and again.
      */
     fun onMoreSearchResultsNeeded() {
+        if (pages.value.loadingState is LoadingState.Error) return
+        loadNextPage()
+    }
+
+    /**
+     * Try again to fetch the page that failed
+     */
+    fun onRetry() {
+        if (pages.value.loadingState !is LoadingState.Error) return
+        loadNextPage()
+    }
+
+    private fun loadNextPage() {
         val currentSearch = search ?: return  // the types aren't known yet
         if (pageJob?.isActive == true || pages.value.allLoaded) return
         pages.update { it.copy(loadingState = LoadingState.Loading) }
@@ -197,7 +217,7 @@ class SearchViewModel(
             }
         )
 
-        viewModelScope.launch {
+        if (query.isNotBlank()) viewModelScope.launch {
             // best effort: the main search results don't depend on this
             try {
                 tabs.refreshExactMatches(query, allowPending)
