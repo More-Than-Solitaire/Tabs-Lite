@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -70,7 +71,17 @@ import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.AppLinks
 import com.gbros.tabslite.utilities.tryOpenUri
+
+/**
+ * The settings the main menu changes itself, without opening another screen
+ */
+class MenuSettingsActions(
+    val onThemeChange: (ThemeSelection) -> Unit = {},
+    val onFontStyleChange: (FontStyle) -> Unit = {},
+    val onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
+)
 
 /**
  * The app's main menu, opened from the app icon in the home screen's search bar. Creating and
@@ -78,11 +89,12 @@ import com.gbros.tabslite.utilities.tryOpenUri
  * are in Advanced settings.
  */
 @Composable
-fun AboutDialog(
+fun MainMenuDialog(
     modifier: Modifier = Modifier,
     selectedTheme: ThemeSelection,
     selectedFontStyle: FontStyle,
     selectedAutoscrollMode: AutoscrollMode,
+    settingsActions: MenuSettingsActions,
     onDismissRequest: () -> Unit,
     /**
      * Opens the account screen (Tabs Lite Pro), or null to hide it, in an edition without accounts
@@ -102,9 +114,6 @@ fun AboutDialog(
     onExportPlaylistsClicked: () -> Unit,
     onImportPlaylistsClicked: () -> Unit,
     onNavigateToTuner: () -> Unit,
-    onSwitchThemeMode: (ThemeSelection) -> Unit,
-    onSwitchFontStyle: (FontStyle) -> Unit,
-    onSwitchAutoscrollMode: (AutoscrollMode) -> Unit,
     onNavigateToAdvancedSettings: () -> Unit,
     onSendFeedbackClicked: () -> Unit,
 ) {
@@ -128,46 +137,50 @@ fun AboutDialog(
                     MenuHeader(isWide = isWide, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount, showLeaveReview = showLeaveReview)
 
                     // creating and importing tabs, the tuner, and backups
-                    val actions = @Composable { shapeOf: @Composable (Int) -> Shape ->
-                        MenuSection(shape = shapeOf(0)) {
-                            CreateImportButtons(onCreateTabClicked = onCreateTabClicked, onImportTabClicked = onImportTabClicked)
-                        }
-                        MenuSection(shape = shapeOf(1)) {
-                            MenuRow(
-                                icon = Icons.Default.GraphicEq,
-                                title = stringResource(id = R.string.tuner_title),
-                                onClick = onNavigateToTuner,
-                                showChevron = true
-                            )
-                        }
-                        MenuSection(shape = shapeOf(2), title = stringResource(id = R.string.menu_section_backup)) {
-                            MenuRow(
-                                icon = ImageVector.vectorResource(id = R.drawable.ic_download),
-                                title = stringResource(id = R.string.app_action_import_playlists),
-                                description = stringResource(id = R.string.menu_description_import_playlists),
-                                onClick = onImportPlaylistsClicked
-                            )
-                            MenuRow(
-                                icon = ImageVector.vectorResource(id = R.drawable.ic_upload),
-                                title = stringResource(id = R.string.app_action_export_playlists),
-                                onClick = onExportPlaylistsClicked
-                            )
-                        }
-                    }
-                    val settings = @Composable { shape: Shape ->
+                    val actions: List<MenuSectionContent> = listOf(
+                        { shape ->
+                            MenuSection(shape = shape) {
+                                CreateImportButtons(onCreateTabClicked = onCreateTabClicked, onImportTabClicked = onImportTabClicked)
+                            }
+                        },
+                        { shape ->
+                            MenuSection(shape = shape) {
+                                MenuRow(
+                                    icon = Icons.Default.GraphicEq,
+                                    title = stringResource(id = R.string.tuner_title),
+                                    onClick = onNavigateToTuner,
+                                    showChevron = true
+                                )
+                            }
+                        },
+                        { shape ->
+                            MenuSection(shape = shape, title = stringResource(id = R.string.menu_section_backup)) {
+                                MenuRow(
+                                    icon = ImageVector.vectorResource(id = R.drawable.ic_download),
+                                    title = stringResource(id = R.string.app_action_import_playlists),
+                                    description = stringResource(id = R.string.menu_description_import_playlists),
+                                    onClick = onImportPlaylistsClicked
+                                )
+                                MenuRow(
+                                    icon = ImageVector.vectorResource(id = R.drawable.ic_upload),
+                                    title = stringResource(id = R.string.app_action_export_playlists),
+                                    onClick = onExportPlaylistsClicked
+                                )
+                            }
+                        },
+                    )
+                    val settings: MenuSectionContent = { shape ->
                         MenuSection(shape = shape, title = stringResource(id = R.string.menu_section_settings)) {
                             SettingsRows(
                                 selectedTheme = selectedTheme,
                                 selectedFontStyle = selectedFontStyle,
                                 selectedAutoscrollMode = selectedAutoscrollMode,
-                                onSwitchThemeMode = onSwitchThemeMode,
-                                onSwitchFontStyle = onSwitchFontStyle,
-                                onSwitchAutoscrollMode = onSwitchAutoscrollMode,
+                                actions = settingsActions,
                                 onNavigateToAdvancedSettings = onNavigateToAdvancedSettings
                             )
                         }
                     }
-                    val feedback = @Composable { shape: Shape ->
+                    val feedback: MenuSectionContent = { shape ->
                         MenuSection(shape = shape) {
                             MenuRow(
                                 icon = Icons.Default.Feedback,
@@ -192,15 +205,14 @@ fun AboutDialog(
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                actions { index -> groupedShape(index, count = 4) }
-                                feedback(groupedShape(3, count = 4))
+                                MenuSectionGroup(actions + feedback)
                             }
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .verticalScroll(rememberScrollState())
                             ) {
-                                settings(MaterialTheme.shapes.extraLarge)
+                                MenuSectionGroup(listOf(settings))
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -212,11 +224,15 @@ fun AboutDialog(
                                 .padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            actions { index -> groupedShape(index, count = 5) }
-                            settings(groupedShape(3, count = 5))
-                            feedback(groupedShape(4, count = 5))
+                            MenuSectionGroup(actions + settings + feedback)
                         }
-                        ReviewDonateButtons(onNavigateToAccount, showLeaveReview)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            ProReviewDonateButtons(onNavigateToAccount, showLeaveReview)
+                        }
                     }
 
                     AboutCredit()
@@ -226,26 +242,32 @@ fun AboutDialog(
     }
 }
 
+/** A card of the menu, drawn with the shape its place in a group of cards gives it */
+private typealias MenuSectionContent = @Composable (shape: Shape) -> Unit
+
 /**
- * The shape of the card at [index] of [count] cards stacked as one group: round on the outside
- * corners of the group, nearly square where the cards meet
+ * Cards stacked as one group: round on the outside corners of the group, nearly square where the
+ * cards meet. Emits them into the column it's called from.
  */
 @Composable
-private fun groupedShape(index: Int, count: Int): Shape {
+private fun MenuSectionGroup(sections: List<MenuSectionContent>) {
     val outer = MaterialTheme.shapes.extraLarge
     val inner = MaterialTheme.shapes.extraSmall
-    return when {
-        count == 1 -> outer
-        index == 0 -> outer.copy(bottomStart = inner.bottomStart, bottomEnd = inner.bottomEnd)
-        index == count - 1 -> outer.copy(topStart = inner.topStart, topEnd = inner.topEnd)
-        else -> inner
+    sections.forEachIndexed { index, section ->
+        section(
+            when {
+                sections.size == 1 -> outer
+                index == 0 -> outer.copy(bottomStart = inner.bottomStart, bottomEnd = inner.bottomEnd)
+                index == sections.lastIndex -> outer.copy(topStart = inner.topStart, topEnd = inner.topEnd)
+                else -> inner
+            }
+        )
     }
 }
 
 @Composable
 private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
     if (isWide) {
-        val uriHandler = LocalUriHandler.current
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -261,20 +283,8 @@ private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigate
                 modifier = Modifier.padding(start = 8.dp)
             )
             Spacer(modifier = Modifier.weight(1f))
-            // the Pro, Review and Donate buttons, which sit under the menu in portrait
-            if (onNavigateToAccount != null) {
-                TextButton(onClick = onNavigateToAccount) {
-                    Text(text = stringResource(id = R.string.plus_title))
-                }
-            }
-            if (showLeaveReview) {
-                TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
-                    Text(text = stringResource(id = R.string.app_action_leave_review))
-                }
-            }
-            TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
-                Text(text = stringResource(id = R.string.app_action_donate))
-            }
+            // these sit under the menu in portrait
+            ProReviewDonateButtons(onNavigateToAccount, showLeaveReview)
         }
     } else {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -287,6 +297,28 @@ private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigate
                 modifier = Modifier.align(Alignment.Center)
             )
         }
+    }
+}
+
+/**
+ * The Pro, Leave a review and Donate buttons, for the row they're called from
+ */
+@Composable
+private fun ProReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    if (onNavigateToAccount != null) {
+        TextButton(onClick = onNavigateToAccount) {
+            Text(text = stringResource(id = R.string.plus_title))
+        }
+    }
+    if (showLeaveReview) {
+        TextButton(onClick = { uriHandler.tryOpenUri(AppLinks.playStoreListing(context.packageName)) }) {
+            Text(text = stringResource(id = R.string.app_action_leave_review))
+        }
+    }
+    TextButton(onClick = { uriHandler.tryOpenUri(AppLinks.DONATE) }) {
+        Text(text = stringResource(id = R.string.app_action_donate))
     }
 }
 
@@ -377,11 +409,10 @@ private fun SettingsRows(
     selectedTheme: ThemeSelection,
     selectedFontStyle: FontStyle,
     selectedAutoscrollMode: AutoscrollMode,
-    onSwitchThemeMode: (ThemeSelection) -> Unit,
-    onSwitchFontStyle: (FontStyle) -> Unit,
-    onSwitchAutoscrollMode: (AutoscrollMode) -> Unit,
+    actions: MenuSettingsActions,
     onNavigateToAdvancedSettings: () -> Unit,
 ) {
+    // the options are listed in the order the menu shows them, which isn't the enums' own
     DropdownSetting(
         label = stringResource(R.string.theme_selection_title),
         selected = selectedTheme,
@@ -389,13 +420,13 @@ private fun SettingsRows(
         optionLabel = { theme ->
             stringResource(
                 id = when (theme) {
-                    ThemeSelection.ForceDark -> R.string.theme_selection_dark
+                    ThemeSelection.System -> R.string.theme_selection_system
                     ThemeSelection.ForceLight -> R.string.theme_selection_light
-                    else -> R.string.theme_selection_system
+                    ThemeSelection.ForceDark -> R.string.theme_selection_dark
                 }
             )
         },
-        onSelect = onSwitchThemeMode
+        onSelect = actions.onThemeChange
     )
     DropdownSetting(
         label = stringResource(R.string.font_style_selection_title),
@@ -409,7 +440,7 @@ private fun SettingsRows(
                 }
             )
         },
-        onSelect = onSwitchFontStyle
+        onSelect = actions.onFontStyleChange
     )
     // Smart Scroll: autoscroll follows the chords being played instead of a set speed
     val smartScroll = selectedAutoscrollMode == AutoscrollMode.FollowChords
@@ -426,7 +457,7 @@ private fun SettingsRows(
         modifier = Modifier.toggleable(
             value = smartScroll,
             role = Role.Switch,
-            onValueChange = { on -> onSwitchAutoscrollMode(if (on) AutoscrollMode.FollowChords else AutoscrollMode.Timed) }
+            onValueChange = { on -> actions.onAutoscrollModeChange(if (on) AutoscrollMode.FollowChords else AutoscrollMode.Timed) }
         )
     )
     // settings most people won't need to change, including the page turner
@@ -503,37 +534,14 @@ private fun AboutCredit() {
     )
 }
 
-@Composable
-private fun ReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        val uriHandler = LocalUriHandler.current
-        if (onNavigateToAccount != null) {
-            TextButton(onClick = onNavigateToAccount) {
-                Text(text = stringResource(id = R.string.plus_title))
-            }
-        }
-        if (showLeaveReview) {
-            TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
-                Text(text = stringResource(id = R.string.app_action_leave_review))
-            }
-        }
-        TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
-            Text(text = stringResource(id = R.string.app_action_donate))
-        }
-    }
-}
-
 @Composable @Preview
-private fun AboutDialogPreview() {
+private fun MainMenuDialogPreview() {
     AppTheme {
-        AboutDialog(
+        MainMenuDialog(
             selectedTheme = ThemeSelection.System,
             selectedFontStyle = FontStyle.Modern,
             selectedAutoscrollMode = AutoscrollMode.Timed,
+            settingsActions = MenuSettingsActions(),
             onDismissRequest = {},
             onNavigateToAccount = {},
             onCreateTabClicked = {},
@@ -541,9 +549,6 @@ private fun AboutDialogPreview() {
             onExportPlaylistsClicked = {},
             onImportPlaylistsClicked = {},
             onNavigateToTuner = {},
-            onSwitchThemeMode = {},
-            onSwitchFontStyle = {},
-            onSwitchAutoscrollMode = {},
             onNavigateToAdvancedSettings = {},
             onSendFeedbackClicked = {},
         )
@@ -551,12 +556,13 @@ private fun AboutDialogPreview() {
 }
 
 @Composable @Preview
-private fun AboutDialogWithoutAccountsPreview() {
+private fun MainMenuDialogWithoutAccountsPreview() {
     AppTheme {
-        AboutDialog(
+        MainMenuDialog(
             selectedTheme = ThemeSelection.System,
             selectedFontStyle = FontStyle.Modern,
             selectedAutoscrollMode = AutoscrollMode.Timed,
+            settingsActions = MenuSettingsActions(),
             onDismissRequest = {},
             onNavigateToAccount = null,
             showLeaveReview = false,
@@ -565,9 +571,6 @@ private fun AboutDialogWithoutAccountsPreview() {
             onExportPlaylistsClicked = {},
             onImportPlaylistsClicked = {},
             onNavigateToTuner = {},
-            onSwitchThemeMode = {},
-            onSwitchFontStyle = {},
-            onSwitchAutoscrollMode = {},
             onNavigateToAdvancedSettings = {},
             onSendFeedbackClicked = {},
         )

@@ -15,7 +15,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -36,21 +35,21 @@ import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.utilities.AppLog
-import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.CenteredListWidth
 import com.gbros.tabslite.ui.common.InfoCard
-import com.gbros.tabslite.ui.common.SongListItem
+import com.gbros.tabslite.ui.common.SongListItemRow
+import com.gbros.tabslite.ui.common.SongSelection
+import com.gbros.tabslite.ui.common.songCardColors
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
- * Represents a playlist of songs.  Handles reordering of songs.
+ * The songs of a playlist, which can be dragged into another order and swiped away
  */
 @Composable
 fun PlaylistSongList(
     songs: List<PlaylistTab>,
-    navigateToTabByPlaylistEntryId: (entryId: Int) -> Unit,
+    onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     /**
      * Move the song in the entry with `entryId` to just after (if `after`) or before the one in
      * `targetEntryId`, once a drag ends
@@ -71,26 +70,23 @@ fun PlaylistSongList(
      */
     isLoading: Boolean = false,
 ) {
-    // Use remember to create a MutableState object with a mutable collection type
-    var reorderedSongsForDisplay by remember { mutableStateOf(songs) }
+    // the songs in the order shown, which a drag changes before the move is saved
+    var shownSongs by remember { mutableStateOf(songs) }
 
-    // Observe changes in songs and update current songs accordingly
     DisposableEffect(songs) {
-        // normally this effect will run when the list is reordered, in which case reorderedSongsForDisplay
-        // should already match the incoming list. Avoiding reassigning reorderedSongsForDisplay prevents
-        // the need for a redraw with a new list, allowing reorder animations to complete.
-        if (!equals(songs, reorderedSongsForDisplay)) {
-            AppLog.d(TAG, "Reassigning reorderedSongsForDisplay due to list inequality")
-            reorderedSongsForDisplay = songs.toMutableList()
+        // after a drag the saved order comes back the same as the one shown: keeping the list that's
+        // shown then lets the reorder animation finish
+        if (songs.map { it.entry.entryId } != shownSongs.map { it.entry.entryId }) {
+            shownSongs = songs
         }
-        onDispose { }  // only run this effect once per update to songs
+        onDispose { }
     }
 
     // the entry being dragged, so where it's dropped can be saved once the drag ends
     var draggedEntryId: Int? by remember { mutableStateOf(null) }
     val lazyListState = rememberLazyListState()
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        reorderedSongsForDisplay = reorderedSongsForDisplay.toMutableList().apply {
+        shownSongs = shownSongs.toMutableList().apply {
             add(to.index, removeAt(from.index))
         }
         draggedEntryId = from.key as? Int
@@ -99,7 +95,6 @@ fun PlaylistSongList(
     if (isLoading) {
         // shows nothing until the playlist is read, which is quick, so a spinner would only flash
     } else if (songs.isEmpty()) {
-        // empty playlist
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -108,8 +103,7 @@ fun PlaylistSongList(
         ) {
             InfoCard(text = stringResource(id = R.string.playlist_empty_description))
         }
-    }
-    else {
+    } else {
         CenteredListWidth(contentPadding = PaddingValues(8.dp)) { padding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -119,59 +113,76 @@ fun PlaylistSongList(
             ) {
                 // key by entry ID, not the entry itself: lazy list keys are kept in saved instance state, and
                 // the entry includes the full tab content, which overflows the binder limit for big playlists
-                items(reorderedSongsForDisplay, key = { it.entry.entryId }) {
-                    ReorderableItem(reorderableLazyListState, key = it.entry.entryId) { isDragging ->
+                items(shownSongs, key = { it.entry.entryId }) { song ->
+                    val entryId = song.entry.entryId
+                    ReorderableItem(reorderableLazyListState, key = entryId) { isDragging ->
                         val interactionSource = remember { MutableInteractionSource() }
-                        MaterialSwipeToDismiss(
-                            onRemove = { onRemove(it) },
-                            enable = !isDragging && selectedEntryIds.isEmpty(),
-                            content = {
-                                val selected = it.entry.entryId in selectedEntryIds
-                                Card(
-                                    modifier = Modifier
-                                        .clip(CardDefaults.shape)
-                                        .combinedClickable(
-                                            interactionSource = interactionSource,
-                                            indication = ripple(),
-                                            onClick = {
-                                                if (selectedEntryIds.isEmpty()) navigateToTabByPlaylistEntryId(it.entry.entryId)
-                                                else onToggleSelected(it.entry.entryId)
-                                            },
-                                            onLongClick = { onToggleSelected(it.entry.entryId) },
-                                        ),
-                                    colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
-                                ) {
-                                    Row {
-                                        IconButton(
-                                            modifier = Modifier.draggableHandle(
-                                                onDragStopped = {
-                                                    // save where the song was dropped, by its new neighbour's
-                                                    // entry ID: the shown list can be ahead of the state while
-                                                    // an earlier move is still being saved
-                                                    draggedEntryId?.let { entryId ->
-                                                        dropTarget(reorderedSongsForDisplay, entryId)?.let { (targetEntryId, after) ->
-                                                            onReorder(entryId, targetEntryId, after)
-                                                        }
-                                                    }
-                                                    draggedEntryId = null
-                                                },
-                                                interactionSource = interactionSource
-                                            ),
-                                            onClick = {},
-                                        ) {
-                                            Icon(
-                                                imageVector = ImageVector.vectorResource(R.drawable.ic_drag_handle),
-                                                contentDescription = stringResource(R.string.generic_action_drag_to_reorder)
-                                            )
+                        SwipeToRemove(
+                            onRemove = { onRemove(song) },
+                            enabled = !isDragging && selectedEntryIds.isEmpty(),
+                        ) {
+                            PlaylistSongRow(
+                                song = song.tab,
+                                selected = entryId in selectedEntryIds,
+                                interactionSource = interactionSource,
+                                onClick = { if (selectedEntryIds.isEmpty()) onNavigateToPlaylistEntry(entryId) else onToggleSelected(entryId) },
+                                onLongClick = { onToggleSelected(entryId) },
+                                dragHandleModifier = Modifier.draggableHandle(
+                                    onDragStopped = {
+                                        // save where the song was dropped, by its new neighbour's
+                                        // entry ID: the shown list can be ahead of the state while
+                                        // an earlier move is still being saved
+                                        draggedEntryId?.let { dragged ->
+                                            dropTarget(shownSongs, dragged)?.let { (targetEntryId, after) ->
+                                                onReorder(dragged, targetEntryId, after)
+                                            }
                                         }
-                                        SongListItem(song = it.tab, selected = selected)
-                                    }
-                                }
-                            }
-                        )
+                                        draggedEntryId = null
+                                    },
+                                    interactionSource = interactionSource
+                                ),
+                            )
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * A song's card in a playlist, with the handle it's dragged by
+ *
+ * @param interactionSource Shared by the card and the handle, so pressing either shows on the card
+ */
+@Composable
+private fun PlaylistSongRow(
+    song: Tab,
+    selected: Boolean,
+    interactionSource: MutableInteractionSource,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    dragHandleModifier: Modifier,
+) {
+    Card(
+        modifier = Modifier
+            .clip(CardDefaults.shape)
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+        colors = songCardColors(selected),
+    ) {
+        Row {
+            IconButton(modifier = dragHandleModifier, onClick = {}) {
+                Icon(
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_drag_handle),
+                    contentDescription = stringResource(R.string.generic_action_drag_to_reorder)
+                )
+            }
+            SongListItemRow(song = song, selected = selected)
         }
     }
 }
@@ -190,27 +201,10 @@ private fun dropTarget(songs: List<PlaylistTab>, entryId: Int): Pair<Int, Boolea
     }
 }
 
-/**
- * Check equality of two playlists. Checks that the entries are the same entries, not just the contents
- */
-private fun equals (playlist1: List<PlaylistTab>, playlist2: List<PlaylistTab>): Boolean {
-    if (playlist1.size != playlist2.size) {
-        return false
-    }
-
-    for (i in playlist1.indices) {
-        if (playlist1[i].entry.entryId != playlist2[i].entry.entryId) {
-            return false
-        }
-    }
-
-    return true
-}
-
 @Composable @Preview
 private fun PlaylistSongListPreview() {
     AppTheme {
-        PlaylistSongList(songs = createListOfTabWithPlaylistEntry(20), navigateToTabByPlaylistEntryId = {}, onReorder = { _, _, _ -> }, onRemove = {})
+        PlaylistSongList(songs = playlistSongsForPreview(20), onNavigateToPlaylistEntry = {}, onReorder = { _, _, _ -> }, onRemove = {})
     }
 }
 
@@ -219,21 +213,16 @@ private fun EmptyPlaylistSongListPreview() {
     AppTheme {
         PlaylistSongList(
             songs = listOf(),
-            navigateToTabByPlaylistEntryId = {},
+            onNavigateToPlaylistEntry = {},
             onReorder = { _, _, _ -> },
             onRemove = {}
         )
     }
 }
 
-private fun createListOfTabWithPlaylistEntry(size: Int): List<PlaylistTab> {
-    val listOfEntries = mutableListOf<PlaylistTab>()
-    for (id in 0..size) {
-        listOfEntries.add(PlaylistTab(
-            tab = Tab(tabId = (id * 20).toString(), songId = "12", songName = "Song $id", artistName = "Artist name", versionsCount = 4, type = "Chords", part = "part", version = 2, tonalityName = "D", versionDescription = "version desc"),
-            entry = PlaylistEntry(entryId = id, playlistId = 1, tabId = (id * 20).toString(), nextEntryId = if (id < size) id + 1 else null, prevEntryId = if (id > 0) id - 1 else null, dateAdded = 0, transpose = 0),
-        ))
-    }
-
-    return listOfEntries
+internal fun playlistSongsForPreview(size: Int): List<PlaylistTab> = List(size) { id ->
+    PlaylistTab(
+        tab = Tab(tabId = (id * 20).toString(), songId = "12", songName = "Song $id", artistName = "Artist name", versionsCount = 4, type = "Chords", part = "part", version = 2, tonalityName = "D", versionDescription = "version desc"),
+        entry = PlaylistEntry(entryId = id, playlistId = 1, tabId = (id * 20).toString(), nextEntryId = if (id < size - 1) id + 1 else null, prevEntryId = if (id > 0) id - 1 else null, dateAdded = 0, transpose = 0),
+    )
 }

@@ -351,21 +351,15 @@ class HomeViewModel(
     /**
      * The last home page reported, so returning to the screen or rotating it doesn't count again
      */
-    private var viewedPage: Int? = null
+    private var viewedPage: HomePage? = null
 
     /**
-     * The user settled on a page of the home screen (0 Favorites, 1 Popular, 2 Playlists)
+     * The user settled on a page of the home screen
      */
-    fun onPageViewed(page: Int) {
+    fun onPageViewed(page: HomePage) {
         if (page == viewedPage) return
         viewedPage = page
-        val name = when (page) {
-            0 -> "favorites"
-            1 -> "popular"
-            2 -> "playlists"
-            else -> return
-        }
-        UsageMetrics.homePageViewed(name)
+        UsageMetrics.homePageViewed(page.metricName)
     }
 
     /**

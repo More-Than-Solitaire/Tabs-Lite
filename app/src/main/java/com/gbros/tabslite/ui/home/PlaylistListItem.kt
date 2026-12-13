@@ -1,4 +1,4 @@
-package com.gbros.tabslite.ui.common
+package com.gbros.tabslite.ui.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable

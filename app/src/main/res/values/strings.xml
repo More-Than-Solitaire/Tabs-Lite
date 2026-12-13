@@ -106,6 +106,13 @@
     <string name="list_detail_show_list">Show the list</string>
     <string name="generic_action_next">Next</string>
     <string name="generic_action_delete">Delete</string>
+    <string name="generic_action_cancel">Cancel</string>
+    <string name="playlist_delete_confirm_title" translation_description="Title of the dialog that asks whether to delete a playlist">Delete playlist?</string>
+    <string name="playlist_delete_confirm_message" translation_description="Text of the dialog that asks whether to delete a playlist">Deleting a playlist cannot be undone.</string>
+    <string name="playlist_entry_remove_confirm_title" translation_description="Title of the dialog that asks whether to remove a song from a playlist">Remove from playlist?</string>
+    <string name="playlist_entry_remove_confirm_message" translation_description="Text of the dialog that asks whether to remove a song from a playlist">You\'ll have to go find the song again if you want to add it back to the playlist.</string>
+    <string name="playlists_empty_description" translation_description="Shown on the home screen's Playlists page while the user has no playlists">Create your first playlist by clicking the + button here, or find a song to start and then select the three dot menu at the top right of the screen</string>
+    <string name="playlists_action_create_description" translation_description="Accessibility text for the button on the home screen's Playlists page that creates a playlist">Create Playlist</string>
     <string name="generic_action_save">Save</string>
     <string name="generic_action_drag_to_reorder">Drag to reorder</string>
     <string name="generic_action_play">Play</string>

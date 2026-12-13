@@ -49,16 +49,16 @@ private const val SAVE_EDIT_DELAY_MS = 1_000L
 fun PlaylistHeader(
     title: String,
     description: String,
-    titleChanged: (title: String) -> Unit,
-    descriptionChanged: (description: String) -> Unit,
-    navigateBack: () -> Unit,
-    deletePlaylist: () -> Unit,
-    sharePlaylist: (() -> Unit)? = null,
+    onTitleChange: (title: String) -> Unit,
+    onDescriptionChange: (description: String) -> Unit,
+    onNavigateBack: () -> Unit,
+    onDeletePlaylist: () -> Unit,
+    onSharePlaylist: (() -> Unit)? = null,
     isShared: Boolean = false,
     isSharedWithPeople: Boolean = false,
 ) {
-    val titleField = rememberEditedText(title, titleChanged)
-    val descriptionField = rememberEditedText(description, descriptionChanged)
+    val titleField = rememberEditedText(title, onTitleChange)
+    val descriptionField = rememberEditedText(description, onDescriptionChange)
     val focusManager = LocalFocusManager.current
 
     Column {
@@ -78,13 +78,13 @@ fun PlaylistHeader(
                 )
             },
             navigationIcon = {
-                IconButton(onClick = navigateBack) {
+                IconButton(onClick = onNavigateBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.generic_action_back))
                 }
             },
             actions = {
-                if (sharePlaylist != null) {
-                    IconButton(onClick = sharePlaylist) {
+                if (onSharePlaylist != null) {
+                    IconButton(onClick = onSharePlaylist) {
                         if (isShared) {
                             Icon(Icons.Default.Link, stringResource(R.string.playlist_share_dialog_title), tint = MaterialTheme.colorScheme.primary)
                         } else if (isSharedWithPeople) {
@@ -94,7 +94,7 @@ fun PlaylistHeader(
                         }
                     }
                 }
-                IconButton(onClick = deletePlaylist) {
+                IconButton(onClick = onDeletePlaylist) {
                     Icon(Icons.Default.Delete, stringResource(R.string.generic_action_delete))
                 }
             }
@@ -193,6 +193,6 @@ private class EditedText(
 @Composable @Preview
 private fun PlaylistHeaderPreview() {
     AppTheme {
-        PlaylistHeader("Playlist title", "playlist description", {}, {}, {}, {}, sharePlaylist = {}, isShared = true)
+        PlaylistHeader("Playlist title", "playlist description", {}, {}, {}, {}, onSharePlaylist = {}, isShared = true)
     }
 }

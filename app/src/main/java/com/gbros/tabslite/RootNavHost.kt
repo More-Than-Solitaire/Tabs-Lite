@@ -22,12 +22,12 @@ import com.gbros.tabslite.ui.create.navigateToSuggestTabFix
 import com.gbros.tabslite.ui.home.HomeRoute
 import com.gbros.tabslite.ui.home.homeScreen
 import com.gbros.tabslite.ui.home.popUpToHome
-import com.gbros.tabslite.ui.playlist.navigateToPlaylistDetail
-import com.gbros.tabslite.ui.playlist.playlistDetailScreen
-import com.gbros.tabslite.ui.search.listSongsByArtistIdScreen
-import com.gbros.tabslite.ui.search.navigateToArtistIdSongList
+import com.gbros.tabslite.ui.playlist.navigateToPlaylist
+import com.gbros.tabslite.ui.playlist.playlistScreen
+import com.gbros.tabslite.ui.search.artistSongsScreen
+import com.gbros.tabslite.ui.search.navigateToArtistSongs
 import com.gbros.tabslite.ui.search.navigateToSearch
-import com.gbros.tabslite.ui.search.searchByTitleScreen
+import com.gbros.tabslite.ui.search.searchScreen
 import com.gbros.tabslite.ui.playlist.sharedPlaylistScreen
 import com.gbros.tabslite.ui.search.navigateToSongVersion
 import com.gbros.tabslite.ui.search.songVersionScreen
@@ -39,6 +39,7 @@ import com.gbros.tabslite.ui.tab.swapToTab
 import com.gbros.tabslite.ui.tab.tabScreen
 import com.gbros.tabslite.ui.tab.tabPane
 import com.gbros.tabslite.platform.EditionServices
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
 import com.gbros.tabslite.utilities.SearchShortcut
 import com.gbros.tabslite.utilities.handleShortcut
@@ -54,10 +55,9 @@ import com.gbros.tabslite.ui.tuner.tunerScreen
 import com.gbros.tabslite.ui.tuner.tuningPickerScreen
 
 /**
- * This nav graph is a collection of all pages in the app, and has the responsibility of passing nav
- * args between screens to keep each screen definition modular and decoupled
- */
-/**
+ * Every screen of the app. Screens don't reference each other: this passes each one the navigation
+ * to the others.
+ *
  * @param newIntents Links that opened the app while it was already running. The link that launched
  * it is handled by the [NavHost] itself.
  */
@@ -80,18 +80,18 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
     // Without accounts (the foss edition) there's no account screen, and tabs are created and
     // edited on tabslite.com, so those routes aren't registered. The screens hide the buttons that
-    // would open them, and the navigation to them does nothing.
+    // would open them; navigation from one that doesn't only logs a warning.
     val app = LocalContext.current.appContainer
     val accounts = app.edition.accountsAvailable
-    val navigateToAccount: () -> Unit = if (accounts) navController::navigateToAccount else ({})
+    val navigateToAccount: () -> Unit = if (accounts) navController::navigateToAccount else ({ logNoAccounts("the account screen") })
     val navigateToCreateTab: (importUri: String?, songQuery: String?) -> Unit =
-        if (accounts) { importUri, songQuery -> navController.navigateToCreateTab(importUri, songQuery) } else ({ _, _ -> })
+        if (accounts) { importUri, songQuery -> navController.navigateToCreateTab(importUri, songQuery) } else ({ _, _ -> logNoAccounts("create tab") })
     val navigateToNewVersion: (String, String, String?) -> Unit =
-        if (accounts) navController::navigateToPrefilledCreateTabContent else ({ _, _, _ -> })
+        if (accounts) navController::navigateToPrefilledCreateTabContent else ({ _, _, _ -> logNoAccounts("new tab version") })
     val navigateToSuggestFix: (String, String, String?) -> Unit =
-        if (accounts) navController::navigateToSuggestTabFix else ({ _, _, _ -> })
+        if (accounts) navController::navigateToSuggestTabFix else ({ _, _, _ -> logNoAccounts("suggest a fix") })
     val navigateToEditOwnTab: (String, String, String?) -> Unit =
-        if (accounts) navController::navigateToEditOwnTab else ({ _, _, _ -> })
+        if (accounts) navController::navigateToEditOwnTab else ({ _, _, _ -> logNoAccounts("edit own tab") })
 
     if (accounts) {
         // a sign-in link opened on a device that didn't request it: the account screen asks for the
@@ -110,7 +110,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     // on a wide window, the lists of songs show the tab picked beside them
     val tabPane = remember(navController, accounts) {
         tabPane(
-            onNavigateToArtistIdSongList = navController::navigateToArtistIdSongList,
+            onNavigateToArtistIdSongList = navController::navigateToArtistSongs,
             onNavigateToNewVersion = navigateToNewVersion,
             onNavigateToSuggestFix = navigateToSuggestFix,
             onNavigateToEditOwnTab = navigateToEditOwnTab,
@@ -132,7 +132,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         homeScreen(
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTab = navController::navigateToTab,
-            onNavigateToPlaylist = navController::navigateToPlaylistDetail,
+            onNavigateToPlaylist = navController::navigateToPlaylist,
             onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
             onNavigateToCreateTab = { importUri -> navigateToCreateTab(importUri, null) },
             onNavigateToAccount = navigateToAccount,
@@ -140,12 +140,6 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToAdvancedSettings = navController::navigateToAdvancedSettings,
             tabPane = tabPane,
         )
-
-        if (accounts) {
-            accountScreen(
-                onNavigateBack = navController::popBackStack
-            )
-        }
 
         advancedSettingsScreen(
             onNavigateBack = navController::popBackStack,
@@ -157,7 +151,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onSavedCopy = { playlistId ->
                 // replace the shared playlist with the saved copy, so Back doesn't return to it
                 navController.popBackStack()
-                navController.navigateToPlaylistDetail(playlistId)
+                navController.navigateToPlaylist(playlistId)
             },
             onNavigateToAccount = navigateToAccount,
             onNavigateBack = navController::popBackStack,
@@ -177,7 +171,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
         tabScreen(
             onNavigateBack = navController::popBackStack,
-            onNavigateToArtistIdSongList = navController::navigateToArtistIdSongList,
+            onNavigateToArtistIdSongList = navController::navigateToArtistSongs,
             onNavigateToTabVersionById = navController::swapToTab,
             onNavigateToPlaylistEntry = { navController.navigateToPlaylistEntry(it, TabSource.PLAYLIST_NAVIGATION) },
             onNavigateToNewVersion = navigateToNewVersion,
@@ -186,14 +180,14 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToAccount = navigateToAccount
         )
 
-        playlistDetailScreen(
+        playlistScreen(
             onNavigateToTabByPlaylistEntryId = { navController.navigateToPlaylistEntry(it, TabSource.PLAYLIST) },
-            onNavigateToPlus = navigateToAccount,
+            onNavigateToAccount = navigateToAccount,
             onNavigateBack = navController::popBackStack,
             tabPane = tabPane,
         )
 
-        searchByTitleScreen(
+        searchScreen(
             onNavigateToSongId = navController::navigateToSongVersion,
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
@@ -203,7 +197,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             tabPane = tabPane,
         )
 
-        listSongsByArtistIdScreen(
+        artistSongsScreen(
             onNavigateToSongId = navController::navigateToSongVersion,
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
@@ -220,8 +214,9 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             tabPane = tabPane,
         )
 
-        // creating, importing and editing tabs (submitting them needs an account)
+        // the account screen, and creating, importing and editing tabs (submitting them needs an account)
         if (accounts) {
+            accountScreen(onNavigateBack = navController::popBackStack)
             createTabContentScreen(
                 onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.CREATED) },
                 onNavigateBack = navController::popBackStack,
@@ -229,4 +224,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             )
         }
     }
+}
+
+private fun logNoAccounts(destination: String) {
+    AppLog.w("TabsLiteNavGraph", "Navigation to $destination, which this edition (without accounts) doesn't have")
 }

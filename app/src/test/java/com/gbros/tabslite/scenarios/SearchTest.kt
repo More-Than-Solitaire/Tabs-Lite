@@ -6,7 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.search.SearchScreen
-import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
+import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.FakeTabsBackend
@@ -106,16 +106,14 @@ class SearchTest {
             AppTheme {
                 SearchScreen(
                     state = state,
-                    searchBarQuery = "Wonderwall",
-                    searchBarSuggestions = SearchSuggestionsUiState(),
+                    searchBar = TabsSearchBarState(query = "Wonderwall"),
                     onMoreSearchResultsNeeded = { pagesRequested++ },
                     onRetry = { retries++ },
-                    onTabSearchBarQueryChange = {},
-                    onTurnOnNowPlaying = {},
-                    onDismissNowPlayingBanner = {},
-                    onNavigateToSongVersionsBySongId = { _, _ -> },
+                    onNavigateToSongVersions = { _, _ -> },
                     onNavigateBack = {},
                     onNavigateToSearch = {},
+                    onNavigateToTab = {},
+                    onNavigateToPlaylistEntry = {},
                 )
             }
         }

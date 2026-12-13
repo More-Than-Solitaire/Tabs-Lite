@@ -6,7 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import com.gbros.tabslite.ui.search.SearchScreen
-import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
+import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
@@ -55,16 +55,14 @@ class TabletLayoutTest {
             AppTheme {
                 SearchScreen(
                     state = state,
-                    searchBarQuery = "Wonder",
-                    searchBarSuggestions = SearchSuggestionsUiState(),
+                    searchBar = TabsSearchBarState(query = "Wonder"),
                     onMoreSearchResultsNeeded = {},
                     onRetry = {},
-                    onTabSearchBarQueryChange = {},
-                    onTurnOnNowPlaying = {},
-                    onDismissNowPlayingBanner = {},
-                    onNavigateToSongVersionsBySongId = { _, _ -> },
+                    onNavigateToSongVersions = { _, _ -> },
                     onNavigateBack = {},
                     onNavigateToSearch = {},
+                    onNavigateToTab = {},
+                    onNavigateToPlaylistEntry = {},
                 )
             }
         }

@@ -1,4 +1,4 @@
-package com.gbros.tabslite.ui.common
+package com.gbros.tabslite.ui.search
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Icon

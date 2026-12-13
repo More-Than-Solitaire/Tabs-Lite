@@ -1,7 +1,5 @@
 package com.gbros.tabslite.ui.common
 
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,19 +67,6 @@ fun PeopleWithAccess(
             }
         }
     }
-}
-
-/**
- * Open the system share sheet to send an invite or shared link
- */
-fun sendLink(context: Context, link: String, title: String) {
-    val sendIntent = Intent().apply {
-        action = Intent.ACTION_SEND
-        putExtra(Intent.EXTRA_TEXT, link)
-        putExtra(Intent.EXTRA_TITLE, title)
-        type = "text/plain"
-    }
-    context.startActivity(Intent.createChooser(sendIntent, null))
 }
 
 @Composable @Preview(showBackground = true)

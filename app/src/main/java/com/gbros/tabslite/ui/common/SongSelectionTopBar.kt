@@ -27,6 +27,23 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
+ * What a screen whose songs can be picked (see [SongSelection]) does with them, passed through the
+ * screen as one value
+ */
+class SongSelectionActions(
+    /** Pick or unpick the song in a playlist entry */
+    val onToggleSong: (entryId: Int) -> Unit = {},
+    /** Stop picking songs */
+    val onClear: () -> Unit = {},
+    /** Choose the playlist the picked songs will be added to */
+    val onChooseTarget: (Playlist) -> Unit = {},
+    /** Create a playlist and choose it for the picked songs */
+    val onCreateTarget: (title: String, description: String) -> Unit = { _, _ -> },
+    /** Add the picked songs to the chosen playlist */
+    val onAddToPlaylist: () -> Unit = {},
+)
+
+/**
  * The bar shown over the top of a song list while songs are picked: how many are picked, a button
  * to stop picking, and a button to add them to a playlist. The back button also stops picking.
  */
@@ -34,10 +51,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 @Composable
 fun SongSelectionTopBar(
     selection: SongSelectionUiState,
-    onClear: () -> Unit,
-    onChooseTarget: (Playlist) -> Unit,
-    onCreateTarget: (title: String, description: String) -> Unit,
-    onAddToPlaylist: () -> Unit,
+    actions: SongSelectionActions,
     modifier: Modifier = Modifier,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
 ) {
@@ -48,7 +62,7 @@ fun SongSelectionTopBar(
         windowInsets = windowInsets,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         navigationIcon = {
-            IconButton(onClick = onClear) {
+            IconButton(onClick = actions.onClear) {
                 Icon(Icons.Default.Close, stringResource(R.string.song_selection_action_clear))
             }
         },
@@ -67,18 +81,18 @@ fun SongSelectionTopBar(
         AddToPlaylistDialog(
             playlists = selection.playlists,
             selectedPlaylistDropdownText = selection.targetPlaylist?.title,
-            onSelectionChange = onChooseTarget,
+            onSelectionChange = actions.onChooseTarget,
             confirmButtonEnabled = selection.targetPlaylist != null,
-            onCreatePlaylist = onCreateTarget,
+            onCreatePlaylist = actions.onCreateTarget,
             onConfirm = {
                 showAddToPlaylistDialog = false
-                onAddToPlaylist()
+                actions.onAddToPlaylist()
             },
             onDismiss = { showAddToPlaylistDialog = false },
         )
     }
 
-    BackHandler(onBack = onClear)
+    BackHandler(onBack = actions.onClear)
 }
 
 @Composable @Preview
@@ -86,10 +100,7 @@ private fun SongSelectionTopBarPreview() {
     AppTheme {
         SongSelectionTopBar(
             selection = SongSelectionUiState(selectedEntryIds = setOf(1, 2, 3)),
-            onClear = {},
-            onChooseTarget = {},
-            onCreateTarget = { _, _ -> },
-            onAddToPlaylist = {},
+            actions = SongSelectionActions(),
         )
     }
 }

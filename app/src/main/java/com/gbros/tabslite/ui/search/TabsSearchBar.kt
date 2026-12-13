@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
@@ -43,12 +42,43 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gbros.tabslite.R
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.common.NotificationAccessDialog
 import com.gbros.tabslite.ui.theme.AppTheme
+
+/**
+ * What a [TabsSearchBar] shows and what it tells its [TabSearchBarViewModel], passed through the
+ * screens that have a search bar as one value
+ */
+class TabsSearchBarState(
+    val query: String,
+    val suggestions: SearchSuggestionsUiState = SearchSuggestionsUiState(),
+    val onQueryChange: (newQuery: String) -> Unit = {},
+    val onTurnOnNowPlaying: () -> Unit = {},
+    val onDismissNowPlayingBanner: () -> Unit = {},
+)
+
+/**
+ * The search bar of [viewModel]. What the field shows is kept here, so typing never waits on the
+ * ViewModel; it takes the ViewModel's text again when [queryRevision] changes (the ViewModel set the
+ * text itself).
+ */
+@Composable
+fun rememberTabsSearchBarState(viewModel: TabSearchBarViewModel, queryRevision: Int = 0): TabsSearchBarState {
+    var query by remember(queryRevision) { mutableStateOf(viewModel.query) }
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    return TabsSearchBarState(
+        query = query,
+        suggestions = suggestions,
+        onQueryChange = { query = it; viewModel.onQueryChange(it) },
+        onTurnOnNowPlaying = viewModel::onTurnOnNowPlaying,
+        onDismissNowPlayingBanner = viewModel::onDismissNowPlayingBanner,
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -59,22 +89,16 @@ fun TabsSearchBar(
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant
     )},
-    query: String,
-    suggestions: SearchSuggestionsUiState,
-    onQueryChange: (newQuery: String) -> Unit,
+    state: TabsSearchBarState,
     onSearch: (query: String) -> Unit,
-    onTurnOnNowPlaying: () -> Unit,
-    onDismissNowPlayingBanner: () -> Unit,
-    onNavigateToTabById: ((tabId: String) -> Unit)? = null,
-    onNavigateToPlaylistEntryById: ((playlistEntryId: Int) -> Unit)? = null
+    onNavigateToTab: (tabId: String) -> Unit,
+    onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
 ) {
+    val query = state.query
+    val suggestions = state.suggestions
     var askForAccess by remember { mutableStateOf(false) }
-    var active by remember { mutableStateOf(false) }
-    val lazyColumnState = rememberLazyListState()
-    val focusRequester = remember { FocusRequester() }
+    var expanded by remember { mutableStateOf(false) }
     val inputFocusRequester = remember { FocusRequester() }
-
-    val onActiveChange = {expanded: Boolean -> active = expanded}
 
     // Ctrl+F opens the search bar, here or (from a screen without one) once this screen is shown
     OnKeyboardShortcut { event ->
@@ -96,32 +120,31 @@ fun TabsSearchBar(
     }
 
     SearchBar(
-        modifier = modifier.focusRequester(focusRequester),
-        expanded = active,
-        onExpandedChange = onActiveChange,
+        modifier = modifier,
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
         windowInsets = WindowInsets.safeDrawing,
         inputField = {
             SearchBarDefaults.InputField(
                 modifier = Modifier.focusRequester(inputFocusRequester),
                 query = query,
-                onQueryChange = onQueryChange,
+                onQueryChange = state.onQueryChange,
                 onSearch = { q ->
                     if (q.isNotBlank()) {
                         UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.TYPED)
                         onSearch(q)
                     }
                 },
-                expanded = active,
-                onExpandedChange = onActiveChange,
-                enabled = true,
+                expanded = expanded,
+                onExpandedChange = { expanded = it },
                 placeholder = {
                     Text(text = stringResource(id = R.string.app_action_search))
                 },
                 leadingIcon = leadingIcon,
                 trailingIcon = {
                     IconButton(onClick = {
-                        onQueryChange("")
-                        focusRequester.requestFocus()
+                        state.onQueryChange("")
+                        inputFocusRequester.requestFocus()
                     }) {
                         if (query.isNotEmpty()) {
                             Icon(Icons.Filled.Clear, stringResource(R.string.generic_action_clear))
@@ -136,7 +159,7 @@ fun TabsSearchBar(
             )
         },
         content = {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), state = lazyColumnState, modifier = Modifier.weight(1f)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
                 items(items = suggestions.nowPlaying) { nowPlayingSuggestion ->
                     NowPlayingSuggestion(
                         suggestionText = nowPlayingSuggestion,
@@ -153,12 +176,14 @@ fun TabsSearchBar(
                                 .fillMaxWidth(),
                             suggestion = suggestedTab,
                             onClick = {
-                                val entryId = suggestedTab.entryId
                                 UsageMetrics.searchTabSuggestionOpened(suggestedTab.playlistId)
-                                when {
-                                    entryId != null && entryId > 0 && (suggestedTab.playlistId ?: 0) > 0 && onNavigateToPlaylistEntryById != null -> onNavigateToPlaylistEntryById(entryId)
-                                    onNavigateToTabById != null -> onNavigateToTabById(suggestedTab.tab.tabId)
-                                    else -> onSearch(suggestedTab.tab.songName)
+                                // from one of the user's playlists it opens as that entry, with the
+                                // playlist's next and previous songs
+                                val entryId = suggestedTab.entryId
+                                if (entryId != null && suggestedTab.isInUserPlaylist) {
+                                    onNavigateToPlaylistEntry(entryId)
+                                } else {
+                                    onNavigateToTab(suggestedTab.tab.tabId)
                                 }
                             }
                         )
@@ -178,8 +203,8 @@ fun TabsSearchBar(
             }
             if (suggestions.offerNowPlaying) {
                 NowPlayingBanner(
-                    onTurnOn = { if (suggestions.nowPlayingNeedsAccess) askForAccess = true else onTurnOnNowPlaying() },
-                    onDismiss = onDismissNowPlayingBanner,
+                    onTurnOn = { if (suggestions.nowPlayingNeedsAccess) askForAccess = true else state.onTurnOnNowPlaying() },
+                    onDismiss = state.onDismissNowPlayingBanner,
                     // just above the keyboard, or the navigation bar while the keyboard is closed. The search bar
                     // marks those insets as used without padding its content for them, so read their raw size
                     modifier = Modifier.padding(bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()),
@@ -189,7 +214,7 @@ fun TabsSearchBar(
                 NotificationAccessDialog(
                     onContinue = {
                         askForAccess = false
-                        onTurnOnNowPlaying()
+                        state.onTurnOnNowPlaying()
                     },
                     onDismiss = { askForAccess = false },
                 )
@@ -202,24 +227,18 @@ fun TabsSearchBar(
 fun TabsSearchBarPreview() {
     AppTheme {
         TabsSearchBar(
-            query = "Test query",
-            suggestions = SearchSuggestionsUiState(
-                tabs = listOf(TabSuggestion(Tab("0"), entryId = null, playlistId = null)),
-                searches = listOf("suggestion1", "suggestion 2"),
-                nowPlaying = listOf("Test query song"),
-                offerNowPlaying = true,
+            state = TabsSearchBarState(
+                query = "Test query",
+                suggestions = SearchSuggestionsUiState(
+                    tabs = listOf(TabSuggestion(Tab("0"), entryId = null, playlistId = null)),
+                    searches = listOf("suggestion1", "suggestion 2"),
+                    nowPlaying = listOf("Test query song"),
+                    offerNowPlaying = true,
+                ),
             ),
-            leadingIcon = { Icon(
-                imageVector = ImageVector.vectorResource(id = R.drawable.ic_launcher_foreground),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )},
-            onQueryChange = {},
             onSearch = {},
-            onTurnOnNowPlaying = {},
-            onDismissNowPlayingBanner = {},
-            onNavigateToTabById = {},
-            onNavigateToPlaylistEntryById = {}
+            onNavigateToTab = {},
+            onNavigateToPlaylistEntry = {},
         )
     }
 }
