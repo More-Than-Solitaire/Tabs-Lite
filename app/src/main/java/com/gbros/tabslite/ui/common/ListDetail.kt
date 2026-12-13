@@ -19,12 +19,11 @@ import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculateThreePaneScaffoldValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,12 +41,18 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gbros.tabslite.R
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /**
  * A tab to show: by its ID, or a playlist entry (which can move to the next and previous entries)
  */
+@Serializable
 sealed interface TabTarget {
+    @Serializable
     data class Tab(val tabId: String, val source: TabSource) : TabTarget
+
+    @Serializable
     data class PlaylistEntry(val entryId: Int, val source: TabSource?) : TabTarget
 }
 
@@ -77,19 +82,13 @@ fun interface TabPane {
     fun Content(target: TabTarget, controls: TabPaneControls)
 }
 
-/**
- * Whether this is drawn in the list pane of a [TabListDetail] beside a tab, where a screen has
- * the width of a phone even in landscape
- */
-val LocalInListPane = compositionLocalOf { false }
-
 /** About how wide the list pane beside a tab is (the scaffold's default preferred pane width) */
 val LIST_PANE_WIDTH = 360.dp
 
 /**
- * A list of songs that, on a wide window (expanded width, and not a phone's landscape height), shows the tab the user picks beside it instead of
- * navigating to it, with a control on the tab to hide the list while playing. On narrower windows
- * it's just the [list], which navigates as before.
+ * A list of songs that shows the tab the user picks beside it instead of navigating to it, on a
+ * wide window (expanded width, and taller than a phone in landscape). The tab has a control to hide
+ * the list while playing. On narrower windows it's just the [list], which navigates.
  *
  * @param tabPane Shows the picked tab; null to always navigate
  * @param listWidth How wide the list is beside the tab
@@ -109,7 +108,7 @@ fun TabListDetail(
 
     val adaptiveInfo = currentWindowAdaptiveInfo()
     val directive = calculatePaneScaffoldDirective(adaptiveInfo)
-    // a phone in landscape is wide enough too, but too short for a list beside the tab: it stays as it was
+    // a phone in landscape is wide enough too, but too short for a list beside the tab
     val wide = tabPane != null && directive.maxHorizontalPartitions > 1 &&
         adaptiveInfo.windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
     val openTab: (TabTarget, () -> Unit) -> Unit = { target, navigate ->
@@ -118,7 +117,7 @@ fun TabListDetail(
 
     val shownTab = selected
     if (tabPane == null || (!wide && shownTab == null)) {
-        // a phone (or a window too narrow for two panes): unchanged
+        // a phone (or a window too narrow for two panes): just the list, which navigates
         list(openTab)
         return
     }
@@ -135,12 +134,8 @@ fun TabListDetail(
 
     // Back shows the list again: after hiding it, or when the window got too narrow for both
     BackHandler(enabled = !listVisible) {
-        if (wide) {
-            listHidden = false
-        } else {
-            selected = null
-            listHidden = false
-        }
+        if (!wide) selected = null
+        listHidden = false
     }
 
     // each tab's ViewModel is kept while it's shown, and cleared when another tab replaces it
@@ -154,9 +149,7 @@ fun TabListDetail(
                 // a Box like a navigation destination's, so a screen's overlapping layers (its
                 // floating buttons, snackbars) stack on its content as they do there
                 Box(modifier = Modifier.fillMaxSize()) {
-                    CompositionLocalProvider(LocalInListPane provides true) {
-                        list(openTab)
-                    }
+                    list(openTab)
                 }
             }
         },
@@ -235,19 +228,7 @@ private class PaneViewModelStores : ViewModel() {
     }
 }
 
-private val TabTargetSaver = listSaver<TabTarget?, Any>(
-    save = { target ->
-        when (target) {
-            is TabTarget.Tab -> listOf("tab", target.tabId, target.source.value)
-            is TabTarget.PlaylistEntry -> listOf("entry", target.entryId, target.source?.value.orEmpty())
-            null -> emptyList()
-        }
-    },
-    restore = { saved ->
-        when (saved.firstOrNull()) {
-            "tab" -> TabTarget.Tab(saved[1] as String, TabSource.fromValue(saved[2] as String) ?: TabSource.LINK)
-            "entry" -> TabTarget.PlaylistEntry(saved[1] as Int, TabSource.fromValue(saved[2] as String))
-            else -> null
-        }
-    },
+private val TabTargetSaver = Saver<TabTarget?, String>(
+    save = { target -> target?.let { Json.encodeToString(it) } },
+    restore = { Json.decodeFromString<TabTarget>(it) },
 )
