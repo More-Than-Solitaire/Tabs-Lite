@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Auth, User } from 'firebase/auth';
 import { doc, getDoc, Timestamp } from 'firebase/firestore/lite';
-import { app, db, useEmulators } from '../firebase';
+import { app, db, EMULATOR, useEmulators } from '../firebase';
+import { errorCode, isCancelledSignIn } from '../model/errors';
 import { countMetric, failureOutcome } from '../sentry';
 
 /**
@@ -96,7 +97,7 @@ export function loadAuth(): Promise<Auth> {
   if (!authPromise) {
     authPromise = import('firebase/auth').then(({ getAuth, connectAuthEmulator, onAuthStateChanged }) => {
       const auth = getAuth(app);
-      if (useEmulators) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      if (useEmulators) connectAuthEmulator(auth, `http://${EMULATOR.host}:${EMULATOR.authPort}`, { disableWarnings: true });
       onAuthStateChanged(auth, (user) => onUser(user));
       return auth;
     });
@@ -136,16 +137,19 @@ export async function refreshEntitlement(): Promise<void> {
   }
 }
 
+/** The stores an entitlement can come from: the keys of `sources`, as the backend's `entitlements.ts` writes them. */
+const SOURCE = { play: 'google_play', stripe: 'stripe', manual: 'manual' } as const;
+
 export function parseEntitlement(data: Record<string, unknown>): Entitlement {
   const sources = (data.sources ?? {}) as Record<string, Record<string, unknown> | undefined>;
-  const manual = sources.manual;
+  const manual = sources[SOURCE.manual];
   const expires = data.expiresAt;
   return {
     active: data.active === true,
     expiresAt: expires instanceof Timestamp ? expires.toDate() : null,
     hasNoEndDate: manual?.active === true && manual?.unlimited === true,
-    hasPlaySubscription: 'google_play' in sources,
-    hasStripeSubscription: 'stripe' in sources,
+    hasPlaySubscription: SOURCE.play in sources,
+    hasStripeSubscription: SOURCE.stripe in sources,
   };
 }
 
@@ -169,9 +173,7 @@ async function measureSignIn(method: string, signIn: () => Promise<void>): Promi
     await signIn();
     countMetric('account.sign_in', { method, outcome: 'success' });
   } catch (e) {
-    const code = (e as { code?: string }).code;
-    const cancelled = code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request';
-    countMetric('account.sign_in', { method, outcome: cancelled ? 'cancelled' : failureOutcome(e) });
+    countMetric('account.sign_in', { method, outcome: isCancelledSignIn(e) ? 'cancelled' : failureOutcome(e) });
     throw e;
   }
 }
@@ -255,7 +257,7 @@ export async function callFunction<T = unknown>(name: string, data?: unknown): P
   const { getFunctions, httpsCallable, connectFunctionsEmulator } = await import('firebase/functions');
   const functions = getFunctions(app);
   if (useEmulators && !connectedFunctionsEmulator) {
-    connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+    connectFunctionsEmulator(functions, EMULATOR.host, EMULATOR.functionsPort);
     connectedFunctionsEmulator = true;
   }
   const result = await httpsCallable(functions, name)(data);
@@ -272,13 +274,10 @@ export async function deleteAccount(): Promise<void> {
   await signOut();
 }
 
-/** Readable text for a Firebase error code. */
+/** Readable text for a Firebase error code, or `''` for a sign-in the user gave up. */
 export function describeAuthError(e: unknown): string {
-  const code = (e as { code?: string })?.code ?? '';
-  switch (code) {
-    case 'auth/popup-closed-by-user':
-    case 'auth/cancelled-popup-request':
-      return '';
+  if (isCancelledSignIn(e)) return '';
+  switch (errorCode(e)) {
     case 'auth/popup-blocked':
       return 'The sign-in window was blocked. Allow pop-ups for this site and try again.';
     case 'auth/invalid-email':

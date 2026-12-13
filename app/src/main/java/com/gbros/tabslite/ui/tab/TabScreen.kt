@@ -2,7 +2,6 @@ package com.gbros.tabslite.ui.tab
 
 import android.annotation.SuppressLint
 import android.net.Uri
-import android.util.Log
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
@@ -70,6 +69,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
@@ -557,7 +557,7 @@ fun TabScreen(
                 link = LinkAnnotation.Clickable(
                     tag = "artistId",
                     linkInteractionListener = LinkInteractionListener {
-                        Log.d(TAG, "artist $artistId ($artistName) clicked")
+                        AppLog.d(TAG, "artist $artistId ($artistName) clicked")
                         if (!artistId.isNullOrEmpty()) {
                             onArtistClicked(artistId)
                         }
@@ -717,7 +717,7 @@ fun TabScreen(
                         importUri = null
                         showEditChoice = true
                     } else {
-                        Log.w(TAG, "onEditTabClick called before the tab loaded")
+                        AppLog.w(TAG, "onEditTabClick called before the tab loaded")
                     }
                 },
                 onImportFile = { file ->
@@ -725,7 +725,7 @@ fun TabScreen(
                         importUri = file.toString()
                         showEditChoice = true
                     } else {
-                        Log.w(TAG, "onImportFile called before the tab loaded")
+                        AppLog.w(TAG, "onImportFile called before the tab loaded")
                     }
                 },
                 hasNote = state.myNote != null,

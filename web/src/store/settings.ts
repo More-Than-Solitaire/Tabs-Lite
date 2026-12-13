@@ -1,6 +1,7 @@
-import type { ChordNotation } from '../model/chord';
-import type { ChordInstrument, StringInstrument } from '../model/chordInstruments';
-import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, type ChordCustomization } from '../model/chordSimplify';
+import { CHORD_NOTATIONS, type ChordNotation } from '../model/chord';
+import { INSTRUMENTS, type ChordInstrument, type StringInstrument } from '../model/chordInstruments';
+import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, QUALITIES, type ChordCustomization, type ChordQuality } from '../model/chordSimplify';
+import { isObject } from '../model/parse';
 
 /** Settings remembered per tab, like the app does (#209). */
 export interface TabSettings {
@@ -13,11 +14,15 @@ export interface TabSettings {
 /** Chord diagrams: stringed instruments' shapes come from Firestore, piano voicings are computed. */
 export type { ChordInstrument };
 
-export type Theme = 'system' | 'light' | 'dark';
-export type FontStyle = 'mono' | 'modern';
+const THEMES = ['system', 'light', 'dark'] as const;
+export type Theme = (typeof THEMES)[number];
+const FONT_STYLES = ['mono', 'modern'] as const;
+export type FontStyle = (typeof FONT_STYLES)[number];
+const PAGE_TURNER_MODES = ['off', 'autoscroll', 'pageDown', 'lineDown'] as const;
 /** What arrow/PageDown keys (and the Bluetooth page turners that send them) do in the tab view. */
-export type PageTurnerMode = 'off' | 'autoscroll' | 'pageDown' | 'lineDown';
-export type SortBy = 'dateAdded' | 'songName' | 'artistName';
+export type PageTurnerMode = (typeof PAGE_TURNER_MODES)[number];
+const SORTS = ['dateAdded', 'songName', 'artistName'] as const;
+export type SortBy = (typeof SORTS)[number];
 
 /** Settings shared by all tabs, mirroring the app's `Preference` rows. */
 export interface Preferences {
@@ -58,7 +63,7 @@ const DEFAULT_PREFERENCES: Preferences = {
 };
 
 export function loadTabSettings(tabId: string): TabSettings {
-  return { ...DEFAULT_TAB_SETTINGS, ...read<Partial<TabSettings>>(`tab:${tabId}`) };
+  return parseTabSettings(read(`tab:${tabId}`));
 }
 
 export function saveTabSettings(tabId: string, settings: TabSettings): void {
@@ -66,7 +71,63 @@ export function saveTabSettings(tabId: string, settings: TabSettings): void {
 }
 
 export function loadPreferences(): Preferences {
-  return { ...DEFAULT_PREFERENCES, ...read<Partial<Preferences>>('preferences') };
+  return parsePreferences(read('preferences'));
+}
+
+/**
+ * Stored settings, with the default for each one that's missing or isn't a value this version
+ * knows: another version of the page may have stored it.
+ */
+export function parsePreferences(value: unknown): Preferences {
+  const stored = isObject(value) ? value : {};
+  const defaults = DEFAULT_PREFERENCES;
+  const level = stored.simplifyLevel;
+  return {
+    useFlats: bool(stored.useFlats, defaults.useFlats),
+    chordNotation: oneOf(CHORD_NOTATIONS, stored.chordNotation, defaults.chordNotation),
+    instrument: oneOf(
+      INSTRUMENTS.map((i) => i.id),
+      stored.instrument,
+      defaults.instrument,
+    ),
+    chordTunings: isObject(stored.chordTunings) ? Object.fromEntries(Object.entries(stored.chordTunings).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : {},
+    theme: oneOf(THEMES, stored.theme, defaults.theme),
+    fontStyle: oneOf(FONT_STYLES, stored.fontStyle, defaults.fontStyle),
+    pageTurnerMode: oneOf(PAGE_TURNER_MODES, stored.pageTurnerMode, defaults.pageTurnerMode),
+    pinChords: bool(stored.pinChords, defaults.pinChords),
+    favoritesSort: oneOf(SORTS, stored.favoritesSort, defaults.favoritesSort),
+    simplifyLevel: typeof level === 'number' && Number.isInteger(level) && level >= 0 && level <= ORIGINAL_LEVEL ? level : defaults.simplifyLevel,
+    simplifyCustom: bool(stored.simplifyCustom, defaults.simplifyCustom),
+    chordCustomization: parseCustomization(stored.chordCustomization),
+  };
+}
+
+function parseCustomization(value: unknown): ChordCustomization {
+  if (!isObject(value)) return NO_CUSTOMIZATION;
+  const qualities = (list: unknown): ChordQuality[] => (Array.isArray(list) ? list : []).filter((q): q is ChordQuality => QUALITIES.includes(q));
+  return {
+    added: qualities(value.added),
+    removed: qualities(value.removed),
+    keepBass: typeof value.keepBass === 'boolean' ? value.keepBass : null,
+    keepRepeats: bool(value.keepRepeats, false),
+  };
+}
+
+export function parseTabSettings(value: unknown): TabSettings {
+  const stored = isObject(value) ? value : {};
+  const number = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+  const settings: TabSettings = {
+    transpose: number(stored.transpose) ?? DEFAULT_TAB_SETTINGS.transpose,
+    scrollSpeed: number(stored.scrollSpeed) ?? DEFAULT_TAB_SETTINGS.scrollSpeed,
+  };
+  const fontSize = number(stored.fontSize);
+  return fontSize === undefined ? settings : { ...settings, fontSize };
+}
+
+const bool = (value: unknown, fallback: boolean): boolean => (typeof value === 'boolean' ? value : fallback);
+
+function oneOf<T>(allowed: readonly T[], value: unknown, fallback: T): T {
+  return allowed.find((a) => a === value) ?? fallback;
 }
 
 export function savePreferences(preferences: Preferences): void {
@@ -99,10 +160,10 @@ export function applyTheme(preferences: Preferences = loadPreferences()): void {
 
 const PREFIX = 'tabslite:';
 
-function read<T>(key: string): T | undefined {
+function read(key: string): unknown {
   try {
     const raw = localStorage.getItem(PREFIX + key);
-    return raw ? (JSON.parse(raw) as T) : undefined;
+    return raw ? JSON.parse(raw) : undefined;
   } catch {
     return undefined; // storage disabled or corrupt: fall back to defaults
   }

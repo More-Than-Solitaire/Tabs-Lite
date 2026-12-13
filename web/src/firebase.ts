@@ -6,11 +6,11 @@ if (!apiKey) {
   throw new Error('VITE_FIREBASE_API_KEY is not set (see web/.env).');
 }
 
-/**
- * Local development against the Firebase emulators (`VITE_USE_EMULATORS=true` in `.env.local`):
- * Firestore on 8080, Auth on 9099, Functions on 5001, as in the backend repo's firebase.json.
- */
+/** Local development against the Firebase emulators (`VITE_USE_EMULATORS=true` in `.env.local`). */
 export const useEmulators = import.meta.env.VITE_USE_EMULATORS === 'true';
+
+/** Where the emulators listen, as in the backend repo's firebase.json. */
+export const EMULATOR = { host: '127.0.0.1', firestorePort: 8080, authPort: 9099, functionsPort: 5001 };
 
 export const projectId = useEmulators ? import.meta.env.VITE_EMULATOR_PROJECT_ID || 'demo-tabslite' : 'tabslite';
 
@@ -25,4 +25,4 @@ export const app = initializeApp({
 /** Firestore Lite: plain REST reads, no realtime listeners or offline cache. */
 export const db = getFirestore(app);
 
-if (useEmulators) connectFirestoreEmulator(db, '127.0.0.1', 8080);
+if (useEmulators) connectFirestoreEmulator(db, EMULATOR.host, EMULATOR.firestorePort);
