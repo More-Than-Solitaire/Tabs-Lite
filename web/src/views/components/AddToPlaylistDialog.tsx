@@ -1,8 +1,11 @@
 import { useState } from 'preact/hooks';
 import { useShareLinks } from '../../account/sharing';
-import { appendEntry, createPlaylist, updatePlaylist } from '../../model/playlists';
-import { updateLibrary, useLibrary } from '../../store/library';
+import { appendEntry, createPlaylist, MAX_PLAYLIST_TITLE_LENGTH, updatePlaylist } from '../../model/playlists';
+import { getLibrary, updateLibrary, useLibrary } from '../../store/library';
 import { Modal } from './Modal';
+
+/** The playlist picker's option for making a new playlist, which no playlist's ID can be */
+const NEW_PLAYLIST = '__new';
 
 /**
  * Adds a tab to an existing or new playlist, like the app's Add to playlist dialog. A private tab
@@ -24,24 +27,15 @@ export function AddToPlaylistDialog({
   const [selected, setSelected] = useState(library.playlists[0]?.id ?? '');
   const [newTitle, setNewTitle] = useState('');
   const [added, setAdded] = useState<string | null>(null);
-  const creating = library.playlists.length === 0 || selected === '__new';
+  const creating = library.playlists.length === 0 || selected === NEW_PLAYLIST;
   const blockedHere = isPrivate && !creating && linkShared.has(selected);
 
   const add = () => {
-    let playlistId = selected;
-    let title = '';
-    updateLibrary((lib) => {
-      if (creating) {
-        const [next, playlist] = createPlaylist(lib, newTitle || 'New playlist');
-        playlistId = playlist.id;
-        title = playlist.title;
-        lib = next;
-      } else {
-        title = lib.playlists.find((p) => p.id === playlistId)?.title ?? '';
-      }
-      return updatePlaylist(lib, playlistId, (p) => appendEntry(p, tabId, transpose));
-    });
-    setAdded(title);
+    const current = getLibrary();
+    const [withPlaylist, playlist] = creating ? createPlaylist(current, newTitle) : [current, current.playlists.find((p) => p.id === selected)];
+    if (!playlist) return;
+    updateLibrary(() => updatePlaylist(withPlaylist, playlist.id, (p) => appendEntry(p, tabId, transpose)));
+    setAdded(playlist.title);
   };
 
   return (
@@ -75,7 +69,7 @@ export function AddToPlaylistDialog({
                     {p.title || 'Untitled playlist'}
                   </option>
                 ))}
-                <option value="__new">New playlist…</option>
+                <option value={NEW_PLAYLIST}>New playlist…</option>
               </select>
             </label>
           )}
@@ -87,7 +81,7 @@ export function AddToPlaylistDialog({
           {creating && (
             <label>
               New playlist name
-              <input type="text" value={newTitle} required maxLength={200} autoFocus onInput={(e) => setNewTitle(e.currentTarget.value)} />
+              <input type="text" value={newTitle} required maxLength={MAX_PLAYLIST_TITLE_LENGTH} autoFocus onInput={(e) => setNewTitle(e.currentTarget.value)} />
             </label>
           )}
           <div class="actions">

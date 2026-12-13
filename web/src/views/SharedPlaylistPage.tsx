@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, reportError } from '../sentry';
-import { doc, getDoc } from 'firebase/firestore/lite';
-import { db } from '../firebase';
 import { useAccount, whenAccountReady } from '../account/account';
 import { InviteError, joinPlaylist, joinTabsThroughPlaylist, nameInPlaylist } from '../account/sharing';
+import { fetchSharedPlaylist, type FetchedSharedPlaylist } from '../data/sharedPlaylists';
 import { fetchTabs, normalizeTabId } from '../data/tabs';
-import { isPlaylistId, parseShared, PLAYLISTS } from '../model/remotePlaylists';
-import { copySharedPlaylist, parseSharedPlaylist, type SharedPlaylist } from '../model/sharedPlaylist';
-import { isMember, isSecret, tabsToJoin } from '../model/sharing';
+import { isPlaylistId } from '../model/remotePlaylists';
+import { copySharedPlaylist, type SharedPlaylist } from '../model/sharedPlaylist';
+import { isSecret, tabsToJoin } from '../model/sharing';
 import { navigate } from '../router';
-import { updateLibrary } from '../store/library';
+import { getLibrary, updateLibrary } from '../store/library';
 import { JoinInvite } from './components/JoinInvite';
 import { useLocalOnlyGuard } from './components/LocalOnly';
+import { useTitle } from './components/useTitle';
+import { useUidChange } from './components/useUidChange';
+import { dropInvite, playlistUrl, tabUrl } from './routes';
 
 type State =
   | { kind: 'loading' }
@@ -19,19 +21,10 @@ type State =
   | { kind: 'error' }
   /** Opened with an invite to a playlist this account isn't a member of yet */
   | { kind: 'invite'; secret: string }
-  /** `member`: shared with this account by invitation, rather than with a link */
-  | { kind: 'loaded'; playlist: SharedPlaylist; member: boolean };
+  | ({ kind: 'loaded' } & FetchedSharedPlaylist);
 
 /** Tabs of member playlists this page already tried joining, so reopening it doesn't try again. */
 const triedJoining = new Set<string>();
-
-/** The page's URL without its invite, once it has been used. */
-function dropInvite() {
-  const url = new URL(location.href);
-  if (!url.searchParams.has('invite')) return;
-  url.searchParams.delete('invite');
-  navigate(url.pathname + url.search + url.hash, true);
-}
 
 /**
  * A playlist someone shared (/playlist/{shareId}): with a link, which anyone can open, signed in or
@@ -45,16 +38,8 @@ export function SharedPlaylistPage({ shareId, invite }: { shareId: string; invit
   const uid = user?.uid ?? null;
   const secret = invite && isSecret(invite) ? invite : null;
   // signing in or out changes which playlists this account is a member of
-  const lastUid = useRef(uid);
-  useEffect(() => {
-    if (uid === lastUid.current) return;
-    lastUid.current = uid;
-    setReload((n) => n + 1);
-  }, [uid]);
-
-  useEffect(() => {
-    document.title = 'Shared playlist · Tabs Lite';
-  }, []);
+  useUidChange(uid, () => setReload((n) => n + 1));
+  useTitle((state.kind === 'loaded' && state.playlist.title) || 'Shared playlist');
 
   useEffect(() => {
     let cancelled = false;
@@ -63,33 +48,20 @@ export function SharedPlaylistPage({ shareId, invite }: { shareId: string; invit
       return;
     }
     setState({ kind: 'loading' });
-    const load = async () => {
-      const account = await whenAccountReady();
-      try {
-        const snap = await getDoc(doc(db, PLAYLISTS, shareId));
-        const data = snap.exists() ? snap.data() : undefined;
-        if (data && isMember(data, account.user?.uid)) return { playlist: parseSharedPlaylist(shareId, data), member: true };
-        const linked = data ? parseShared(shareId, data) : null;
-        return linked ? { playlist: linked, member: false } : null;
-      } catch (e) {
-        // permission-denied: the playlist is private (not shared with this account) or was deleted
-        if ((e as { code?: string }).code === 'permission-denied') return null;
-        throw e;
-      }
-    };
-    load().then(
-      (loaded) => {
-        if (cancelled) return;
-        if (!loaded) return setState(secret ? { kind: 'invite', secret } : { kind: 'missing' });
-        if (secret) dropInvite();
-        setState({ kind: 'loaded', ...loaded });
-        document.title = `${loaded.playlist.title || 'Shared playlist'} · Tabs Lite`;
-      },
-      (e) => {
-        reportError(e, 'shared_playlist.load');
-        if (!cancelled) setState({ kind: 'error' });
-      },
-    );
+    whenAccountReady()
+      .then((account) => fetchSharedPlaylist(shareId, account.user?.uid))
+      .then(
+        (loaded) => {
+          if (cancelled) return;
+          if (!loaded) return setState(secret ? { kind: 'invite', secret } : { kind: 'missing' });
+          if (secret) dropInvite();
+          setState({ kind: 'loaded', ...loaded });
+        },
+        (e) => {
+          reportError(e, 'shared_playlist.load');
+          if (!cancelled) setState({ kind: 'error' });
+        },
+      );
     return () => {
       cancelled = true;
     };
@@ -133,17 +105,13 @@ export function SharedPlaylistPage({ shareId, invite }: { shareId: string; invit
 
   const { playlist, member } = state;
   const saveCopy = () => {
-    let newId = '';
-    updateLibrary((library) => {
-      const [next, id] = copySharedPlaylist(library, playlist);
-      newId = id;
-      return next;
-    });
-    navigate(`/playlist/${encodeURIComponent(newId)}`);
+    const [withCopy, id] = copySharedPlaylist(getLibrary(), playlist);
+    updateLibrary(() => withCopy);
+    navigate(playlistUrl(id));
   };
 
   return (
-    <section class="playlist-page">
+    <section>
       <h1>{playlist.title || 'Shared playlist'}</h1>
       {playlist.description && <p>{playlist.description}</p>}
       <p class="hint">
@@ -162,7 +130,7 @@ export function SharedPlaylistPage({ shareId, invite }: { shareId: string; invit
         <ol class="song-list">
           {playlist.entries.map((entry, i) => (
             <li key={`${entry.tabId}-${i}`}>
-              <a href={`/tab/${encodeURIComponent(entry.tabId)}`}>
+              <a href={tabUrl(entry.tabId)}>
                 <span class="song-name">{entry.songName || entry.tabId}</span>
                 <span class="song-artist">{entry.artistName}</span>
               </a>
@@ -225,14 +193,14 @@ function MemberEntries({ playlist }: { playlist: SharedPlaylist }) {
           </>
         );
         return (
-          <li key={`${entry.tabId}-${i}`} class={locked ? 'locked' : undefined}>
+          <li key={`${entry.tabId}-${i}`}>
             {locked ? (
               <span class="locked-entry" title="This tab is private, and hasn't been shared with you">
                 {name}
                 <span class="song-meta">🔒 Not shared with you</span>
               </span>
             ) : (
-              <a href={`/tab/${encodeURIComponent(entry.tabId)}`}>{name}</a>
+              <a href={tabUrl(entry.tabId)}>{name}</a>
             )}
             <Transpose transpose={entry.transpose} />
           </li>

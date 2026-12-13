@@ -21,6 +21,8 @@
   color-scheme: light dark;
 }
 
+/* The dark colors are listed twice: here for the system's setting, and below for the theme chosen in
+   Settings. Keep the two lists the same. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --bg: #1e1b16;
@@ -41,7 +43,7 @@
   }
 }
 
-/* A theme chosen in Settings overrides the system setting */
+/* A theme chosen in Settings overrides the system setting (the same colors as above) */
 :root[data-theme='dark'] {
   --bg: #1e1b16;
   --fg: #e9e1d8;
@@ -123,6 +125,16 @@ button[aria-pressed='true'] {
   color: #ba1a1a;
 }
 
+/* For screen readers only */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* App banner */
 
 .app-banner {
@@ -159,13 +171,10 @@ button[aria-pressed='true'] {
 }
 
 .site-header nav a {
-  color: var(--muted);
-  text-decoration: none;
-}
-
-.site-header nav a {
   padding: 0.25rem 0.75rem;
   border-radius: 1rem;
+  color: var(--muted);
+  text-decoration: none;
 }
 
 .site-header nav a:hover {
@@ -1122,10 +1131,11 @@ button[aria-pressed='true'] {
 
 /* Tab content */
 
+/* `--tab-line-height` is set by the page (TabContentBlocks, from `TAB_LINE_HEIGHT`), which also scrolls by lines */
 .tab-content {
   margin-top: 1.25rem;
   font-family: var(--mono);
-  line-height: 1.4;
+  line-height: var(--tab-line-height);
   /* Keep spacing, but let long lines wrap between words on narrow screens. */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1142,7 +1152,7 @@ button[aria-pressed='true'] {
 
 /* Lines with chords get room above every row (including wrapped rows) for the chords. */
 .lyric-line.has-chords {
-  line-height: 2.8;
+  line-height: calc(var(--tab-line-height) * 2);
 }
 
 /*
@@ -1172,8 +1182,8 @@ button[aria-pressed='true'] {
  * line above.
  */
 .word-chords {
-  margin-top: -1.4em;
-  line-height: 1.4;
+  margin-top: calc(var(--tab-line-height) * -1em);
+  line-height: var(--tab-line-height);
   white-space: pre-wrap;
 }
 
@@ -1217,56 +1227,58 @@ button[aria-pressed='true'] {
   padding: 0 0.1em;
 }
 
-/* Chord dialog */
+/* Modal dialogs */
 
-.chord-dialog {
+.modal {
+  width: min(28rem, 92vw);
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 1rem;
   background: var(--bg);
   color: var(--fg);
-  padding: 0;
-  width: min(22rem, 92vw);
 }
 
-.chord-dialog::backdrop {
+.modal::backdrop {
   background: rgb(0 0 0 / 45%);
 }
 
-.chord-dialog-content {
-  padding: 1rem;
+.modal-content {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  align-items: center;
+  padding: 1rem;
 }
 
-.chord-dialog header {
-  width: 100%;
+.modal header {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
-.chord-dialog h2 {
+.modal h2 {
   margin: 0;
+  font-size: 1.2rem;
+}
+
+/* Chord dialog: a narrower modal with its content centred, headed by the chord's name. After the
+   modal's rules, which these change. */
+
+.chord-dialog {
+  width: min(22rem, 92vw);
+}
+
+.chord-dialog .modal-content {
+  align-items: center;
+}
+
+.chord-dialog header {
+  width: 100%;
+}
+
+.chord-dialog h2 {
   font-family: var(--mono);
+  font-size: 1.5em;
   color: var(--chord);
-}
-
-.segmented {
-  display: flex;
-}
-
-.segmented button {
-  border-radius: 0;
-}
-
-.segmented button:first-child {
-  border-radius: 1.25rem 0 0 1.25rem;
-}
-
-.segmented button:last-child {
-  border-radius: 0 1.25rem 1.25rem 0;
 }
 
 .chord-instrument-picker {
@@ -1420,22 +1432,16 @@ button.primary,
   color: var(--muted);
 }
 
-/* Marks a playlist that's shared with a link */
+/* The pill button on a playlist that opens its share dialog, filled when the playlist is shared */
 .shared-badge {
   display: inline-block;
-  margin-right: 0.5rem;
   padding: 0.1rem 0.5rem;
+  border: 1px solid var(--secondary-container);
   border-radius: 999px;
   background: var(--secondary-container);
   color: var(--on-secondary-container);
   font-size: 0.8rem;
   font-weight: 600;
-}
-
-/* On the Playlists page the badge is a button that opens the share dialog */
-button.shared-badge {
-  margin-right: 0;
-  border: 1px solid var(--secondary-container);
   line-height: inherit;
 }
 
@@ -1542,39 +1548,6 @@ select {
 .settings legend {
   font-weight: 600;
   padding: 0 0.25rem;
-}
-
-/* Modal dialogs */
-
-.modal {
-  width: min(28rem, 92vw);
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: var(--bg);
-  color: var(--fg);
-}
-
-.modal::backdrop {
-  background: rgb(0 0 0 / 45%);
-}
-
-.modal-content {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 1rem;
-}
-
-.modal header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.modal h2 {
-  margin: 0;
-  font-size: 1.2rem;
 }
 
 /* Playlists */
@@ -1731,16 +1704,32 @@ button.danger {
   margin: 0.5rem 0 1rem;
 }
 
-/* Tuner */
+/* Segmented buttons: one choice of a few, side by side (the tuner's mode, the create page's editor) */
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+.segmented {
+  display: flex;
 }
+
+.segmented button {
+  border-radius: 0;
+}
+
+.segmented button:first-child {
+  border-radius: 1.25rem 0 0 1.25rem;
+}
+
+.segmented button:last-child {
+  border-radius: 0 1.25rem 1.25rem 0;
+}
+
+.segmented button[aria-checked='true'],
+.segmented button[aria-pressed='true'] {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  border-color: var(--border);
+}
+
+/* Tuner */
 
 .tuner {
   --in-tune: #2e9e6a;
@@ -1759,13 +1748,6 @@ button.danger {
 
 .tuner-controls select {
   max-width: 100%;
-}
-
-.segmented button[aria-checked='true'],
-.segmented button[aria-pressed='true'] {
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
-  border-color: var(--border);
 }
 
 .tuner-display {
@@ -2109,11 +2091,10 @@ fieldset.card legend {
   margin-top: 0;
 }
 
+/* Measures a character of the lines' font, which it's inside of */
 .ch-probe {
   position: absolute;
   visibility: hidden;
-  font-family: var(--mono);
-  font-size: 1rem;
   white-space: pre;
 }
 
@@ -2457,11 +2438,10 @@ fieldset.card legend {
   color: var(--muted);
 }
 
-/* Tablets (TabPage: `defaultFontSize`): a wider autoscroll speed slider, easier to set on a touch screen */
-@media (min-width: 600px) and (min-height: 600px) {
-  .toolbar input[type='range'] {
-    width: min(15rem, 25vw);
-  }
+/* Tablets (`data-tablet`, which TabPage sets by the rule its text size follows): a wider autoscroll
+   speed slider, easier to set on a touch screen */
+[data-tablet] .toolbar input[type='range'] {
+  width: min(15rem, 25vw);
 }
 
 /* Landscape (TabPage: `chordRailWidth`): pinned chord diagrams in a rail at the right of the tab,
@@ -2505,16 +2485,14 @@ fieldset.card legend {
   overflow-y: auto;
 }
 
-/* Landscape phones: smaller diagrams, like the phone strip */
-@media (max-height: 599px) {
-  .chord-rail .chord-diagram,
-  .chord-rail .chord-strip-missing {
-    height: 3.75rem;
-  }
+/* Landscape phones (a rail, not on a tablet): smaller diagrams, like the phone strip */
+article:not([data-tablet]) .chord-rail .chord-diagram,
+article:not([data-tablet]) .chord-rail .chord-strip-missing {
+  height: 3.75rem;
+}
 
-  .chord-rail .piano {
-    height: 2.75rem;
-  }
+article:not([data-tablet]) .chord-rail .piano {
+  height: 2.75rem;
 }
 
 @media print {
