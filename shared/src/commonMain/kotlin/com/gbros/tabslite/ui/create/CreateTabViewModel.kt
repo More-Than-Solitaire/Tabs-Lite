@@ -101,8 +101,10 @@ enum class SubmitProblem {
 }
 
 /**
- * What the create tab screen shows. The text the user types ([content], [versionDescription], [summary]) is here
- * too, but each field shows its own copy as it's typed and only takes the state's when its revision goes up.
+ * What the create tab screen shows, including the text the user is typing (the content in the text
+ * editor, the version description and the summary of a fix). The screen keeps what its text fields show
+ * in its own Compose state, seeded from here, and takes this text again only when [contentRevision] or
+ * [detailsRevision] goes up.
  */
 data class CreateTabUiState(
     val mode: CreateTabMode = CreateTabMode.NewTab,

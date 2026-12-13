@@ -14,16 +14,19 @@ import {
   where,
   writeBatch,
   type DocumentData,
+  type DocumentReference,
 } from 'firebase/firestore/lite';
 import { fetchTabs, normalizeTabId, refreshTab, type Tab } from '../data/tabs';
 import { db } from '../firebase';
-import { FAVORITES_ID, getPlaylist } from '../model/playlists';
+import { isDeniedOrMissing } from '../model/errors';
+import { FAVORITES_ID, getPlaylist, type Playlist } from '../model/playlists';
 import { contentOf } from '../model/playlistSync';
-import { isPlaylistId, LINK, namesOf, playlistDocument, PLAYLISTS, PRIVATE, type Names } from '../model/remotePlaylists';
+import { isPlaylistId, namesOf, playlistDocument, PLAYLISTS, VISIBILITY_LINK, VISIBILITY_PRIVATE, type Names } from '../model/remotePlaylists';
 import { shareLink } from '../model/sharedPlaylist';
 import {
   accessDocument,
   checkInvite,
+  INVITE_LIFETIME_DAYS,
   inviteLink,
   isAuthor,
   isPrivate,
@@ -38,9 +41,10 @@ import {
   uidsOf,
   cameThroughPlaylist,
   type Access,
+  type InviteTarget,
 } from '../model/sharing';
 import { getLibrary } from '../store/library';
-import { getAccount, loadAuth, subscribeAccount } from './account';
+import { getAccount, loadAuth, subscribeAccount, type AccountState } from './account';
 
 /**
  * Sharing, like the app's PlaylistSharing and TabRepository:
@@ -101,25 +105,41 @@ function setShares(next: Map<string, PlaylistShare>) {
 }
 
 export function startSharing() {
-  subscribeAccount((account) => {
+  const onAccount = (account: AccountState) => {
     const uid = account.user?.uid ?? null;
-    if (uid !== loadedFor) {
-      loadedFor = null;
-      setShares(new Map());
-      if (uid) void refreshShares().catch((e) => console.warn("Couldn't load shared playlists", e));
-    }
-  });
+    if (uid === loadedFor) return;
+    loadedFor = null;
+    setShares(new Map());
+    if (uid) void refreshShares().catch((e) => console.warn("Couldn't load shared playlists", e));
+  };
+  subscribeAccount(onAccount);
+  // subscribers aren't told the state as it is now
+  onAccount(getAccount());
 }
 
 /** How a playlist document is shared, or null if it isn't. */
 function shareOf(id: string, data: DocumentData, invited: Record<string, number>, now: number): PlaylistShare | null {
   if (data.deleted === true) return null;
   const share = {
-    link: data.visibility === LINK,
+    link: data.visibility === VISIBILITY_LINK,
     members: uidsOf(data.members).length,
     withPeople: isSharedWithPeople(data, invited[id], now),
   };
   return share.link || share.withPeople ? share : null;
+}
+
+/** Takes `docs`, the documents of all of `uid`'s playlists by ID, as how its playlists are shared now. */
+function setSharesFrom(uid: string, docs: Iterable<[string, DocumentData]>): Map<string, PlaylistShare> {
+  const now = Date.now();
+  const invited = invitedPlaylists();
+  const next = new Map<string, PlaylistShare>();
+  for (const [id, data] of docs) {
+    const share = shareOf(id, data, invited, now);
+    if (share) next.set(id, share);
+  }
+  loadedFor = uid;
+  setShares(next);
+  return next;
 }
 
 /**
@@ -128,16 +148,7 @@ function shareOf(id: string, data: DocumentData, invited: Record<string, number>
  */
 export async function updateShares(uid: string, docs: Map<string, DocumentData>): Promise<void> {
   if (getAccount().user?.uid !== uid) return;
-  const now = Date.now();
-  const invited = invitedPlaylists();
-  const next = new Map<string, PlaylistShare>();
-  docs.forEach((data, id) => {
-    const share = shareOf(id, data, invited, now);
-    if (share) next.set(id, share);
-  });
-  loadedFor = uid;
-  setShares(next);
-  for (const [id, share] of next) if (share.withPeople) await shareTabsThrough(id, uid);
+  for (const [id, share] of setSharesFrom(uid, docs)) if (share.withPeople) await shareTabsThrough(id, uid);
 }
 
 /** Reloads how the signed-in account's playlists are shared. */
@@ -146,49 +157,36 @@ export async function refreshShares(): Promise<Map<string, PlaylistShare>> {
   if (!uid) return new Map();
   const snapshot = await getDocs(query(collection(db, PLAYLISTS), where('ownerUid', '==', uid)));
   if (getAccount().user?.uid !== uid) return new Map();
-  const now = Date.now();
-  const invited = invitedPlaylists();
-  const next = new Map<string, PlaylistShare>();
-  for (const d of snapshot.docs) {
-    const share = shareOf(d.id, d.data(), invited, now);
-    if (share) next.set(d.id, share);
-  }
-  loadedFor = uid;
-  setShares(next);
-  return next;
+  return setSharesFrom(
+    uid,
+    snapshot.docs.map((d) => [d.id, d.data()]),
+  );
+}
+
+/** What `select` makes of how the account's playlists are shared, kept up to date. It's run again when `key` changes. */
+function useShares<T>(select: (shares: Map<string, PlaylistShare>) => T, key?: string): T {
+  const [selected, setSelected] = useState(() => select(shares));
+  useEffect(() => {
+    setSelected(select(shares));
+    const listener = (s: Map<string, PlaylistShare>) => setSelected(select(s));
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  }, [key]);
+  return selected;
 }
 
 /** How a playlist is shared, or null if it isn't. */
 export function usePlaylistShare(id: string): PlaylistShare | null {
-  const [share, setShare] = useState(() => shares.get(id) ?? null);
-  useEffect(() => {
-    setShare(shares.get(id) ?? null);
-    const listener = (s: Map<string, PlaylistShare>) => setShare(s.get(id) ?? null);
-    listeners.add(listener);
-    return () => void listeners.delete(listener);
-  }, [id]);
-  return share;
+  return useShares((s) => s.get(id) ?? null, id);
 }
 
 /** IDs of the account's playlists shared with a link. */
 export function useShareLinks(): Set<string> {
-  const linked = (s: Map<string, PlaylistShare>) => new Set([...s].filter(([, share]) => share.link).map(([id]) => id));
-  const [ids, setIds] = useState(() => linked(shares));
-  useEffect(() => {
-    setIds(linked(shares));
-    const listener = (s: Map<string, PlaylistShare>) => setIds(linked(s));
-    listeners.add(listener);
-    return () => void listeners.delete(listener);
-  }, []);
-  return ids;
+  return useShares((s) => new Set([...s].filter(([, share]) => share.link).map(([id]) => id)));
 }
 
-/** The link a playlist is shared at, or null if it isn't shared with a link. */
-export function useShareLink(id: string): string | null {
-  return usePlaylistShare(id)?.link ? shareLink(id) : null;
-}
-
-async function loadNames(tabIds: string[]): Promise<Names> {
+/** Song and artist names of the tabs that can be loaded, by the IDs given. */
+export async function loadNames(tabIds: string[]): Promise<Names> {
   const names: Names = new Map();
   if (!tabIds.length) return names;
   try {
@@ -213,7 +211,7 @@ function sharerUid(): string {
 }
 
 /** The account's playlist `id` in this browser, if it can be shared. */
-function shareablePlaylist(id: string) {
+function shareablePlaylist(id: string): Playlist {
   const playlist = getPlaylist(getLibrary(), id);
   if (!playlist || id === FAVORITES_ID || !isPlaylistId(id)) throw new ShareError("This playlist can't be shared.");
   return playlist;
@@ -223,8 +221,8 @@ function shareablePlaylist(id: string) {
  * The playlist's document, uploading the playlist first if it isn't synced to the account yet,
  * with names filled in for tabs the document doesn't have names for, so people opening it see them.
  */
-async function playlistDocumentFor(id: string, uid: string, visibility: string): Promise<DocumentData> {
-  const playlist = shareablePlaylist(id);
+async function playlistDocumentFor(playlist: Playlist, uid: string, visibility: string): Promise<DocumentData> {
+  const { id } = playlist;
   const ref = doc(db, PLAYLISTS, id);
   const existing = await getDoc(ref);
   if (existing.exists()) {
@@ -269,7 +267,7 @@ export async function sharePlaylist(id: string): Promise<string> {
     if ([...tabs.values()].some(isPrivate)) {
       throw new ShareError('This playlist has private tabs in it, so it can only be shared with people you invite.');
     }
-    await playlistDocumentFor(id, uid, LINK);
+    await playlistDocumentFor(playlist, uid, VISIBILITY_LINK);
     await refreshShares();
     return shareLink(id);
   } catch (e) {
@@ -283,7 +281,7 @@ export async function sharePlaylist(id: string): Promise<string> {
 export async function stopSharing(id: string): Promise<void> {
   if (!shares.get(id)?.link) return;
   try {
-    await updateDoc(doc(db, PLAYLISTS, id), { visibility: PRIVATE });
+    await updateDoc(doc(db, PLAYLISTS, id), { visibility: VISIBILITY_PRIVATE });
     await refreshShares();
   } catch (e) {
     console.warn(`Couldn't stop sharing playlist ${id}`, e);
@@ -292,28 +290,28 @@ export async function stopSharing(id: string): Promise<void> {
 }
 
 /**
- * Creates an invite, `{parent}/invites/{secret}` = `{by, expiresAt}`, made by `uid`, and returns its
- * secret and when it expires (epoch milliseconds).
+ * Creates an invite to `target`, `invites/{secret}` = `{by, expiresAt}` under it, made by `uid`, and
+ * returns its secret and when it expires (epoch milliseconds).
  */
-async function createInvite(parent: string[], uid: string): Promise<{ secret: string; expiresAt: number }> {
+async function createInvite(target: DocumentReference, uid: string): Promise<{ secret: string; expiresAt: number }> {
   const secret = newSecret();
   const invite = newInvite(uid, Date.now());
-  const [first, ...rest] = parent;
-  await setDoc(doc(db, first, ...rest, 'invites', secret), { by: invite.by, expiresAt: Timestamp.fromMillis(invite.expiresAt) });
+  await setDoc(doc(target, 'invites', secret), { by: invite.by, expiresAt: Timestamp.fromMillis(invite.expiresAt) });
   return { secret, expiresAt: invite.expiresAt };
 }
 
 /**
- * A new invite link to a playlist (Pro). Whoever opens it within 7 days and signs in can view the
- * playlist and the account's private tabs in it.
+ * A new invite link to a playlist (Pro). Whoever opens it before it expires and signs in can view
+ * the playlist and the account's private tabs in it.
  */
 export async function invitePlaylist(id: string): Promise<string> {
   const uid = sharerUid();
+  const playlist = shareablePlaylist(id);
   try {
     const current = loadedFor === uid ? shares : await refreshShares();
     if (current.get(id)?.link) throw new ShareError('Stop sharing this playlist with a link before inviting people to it.');
-    await playlistDocumentFor(id, uid, PRIVATE);
-    const { secret, expiresAt } = await createInvite([PLAYLISTS, id], uid);
+    await playlistDocumentFor(playlist, uid, VISIBILITY_PRIVATE);
+    const { secret, expiresAt } = await createInvite(doc(db, PLAYLISTS, id), uid);
     rememberInvite(id, expiresAt);
     await shareTabsThrough(id, uid);
     await refreshShares();
@@ -346,13 +344,13 @@ async function shareTabsThrough(playlistId: string, uid: string): Promise<void> 
 
 /**
  * A new invite link to a private tab (Pro). Its author and anyone it's shared with can invite more
- * people. Whoever opens the link within 7 days and signs in can view the tab.
+ * people. Whoever opens the link before it expires and signs in can view the tab.
  */
 export async function inviteToTab(tab: Tab): Promise<string> {
   const uid = sharerUid();
   if (!isPrivate(tab)) throw new ShareError('Only private tabs are shared by invitation. Anyone can open this tab with its link.');
   try {
-    const { secret } = await createInvite(['tabs', tab.id], uid);
+    const { secret } = await createInvite(doc(db, 'tabs', tab.id), uid);
     return inviteLink('tab', tab.id, secret);
   } catch (e) {
     if (e instanceof ShareError) throw e;
@@ -364,12 +362,11 @@ export async function inviteToTab(tab: Tab): Promise<string> {
 /** Thrown when an invite can't be used: it expired, was deleted, or the link is wrong. */
 export class InviteError extends Error {}
 
-function joinError(e: unknown, what: string): Error {
+const deadInvite = (what: InviteTarget) => new InviteError(`This invite doesn't work any more. Ask whoever sent it for a new link to the ${what}.`);
+
+function joinError(e: unknown, what: InviteTarget): Error {
   if (e instanceof InviteError) return e;
-  const code = (e as { code?: string })?.code;
-  if (code === 'permission-denied' || code === 'not-found') {
-    return new InviteError(`This invite doesn't work any more. Ask whoever sent it for a new link to the ${what}.`);
-  }
+  if (isDeniedOrMissing(e)) return deadInvite(what);
   return new Error(`Couldn't join the ${what}. Check your internet connection and try again.`);
 }
 
@@ -380,62 +377,49 @@ async function joinerUid(): Promise<string> {
   return uid;
 }
 
-/** Who made the invite `{parent}/invites/{secret}`, if it can still be used. Throws [InviteError] if not. */
-async function inviteBy(parent: string[], secret: string, what: string): Promise<string> {
-  const [first, ...rest] = parent;
-  const snapshot = await getDoc(doc(db, first, ...rest, 'invites', secret));
+/** Who made the invite `invites/{secret}` to `target`, if it can still be used. Throws [InviteError] if not. */
+async function inviteBy(target: DocumentReference, secret: string, what: InviteTarget): Promise<string> {
+  const snapshot = await getDoc(doc(target, 'invites', secret));
   const check = checkInvite(snapshot.exists() ? parseInvite(snapshot.data()) : null, Date.now());
   if (check.kind === 'expired') {
-    throw new InviteError(`This invite has expired. Invites last 7 days; ask whoever sent it for a new link to the ${what}.`);
+    throw new InviteError(`This invite has expired. Invites last ${INVITE_LIFETIME_DAYS} days; ask whoever sent it for a new link to the ${what}.`);
   }
-  if (check.kind === 'missing') throw new InviteError(`This invite doesn't work any more. Ask whoever sent it for a new link to the ${what}.`);
+  if (check.kind === 'missing') throw deadInvite(what);
   return check.by;
 }
 
 /**
- * Joins a private tab with an invite from its link, showing `name` to its author, and returns the
- * tab. Reads the invite (for who made it), then one batch: the access document naming the invite,
- * and this account added to `readers`.
+ * Joins `target`, a tab or a playlist, with an invite from its link, showing `name` to its owner.
+ * Reads the invite (for who made it), then one batch: the access document naming the invite, and
+ * this account added to `field`.
  */
-export async function joinTab(tabId: string, secret: string, name: string): Promise<Tab | null> {
+async function joinWithInvite(target: DocumentReference, field: 'readers' | 'members', secret: string, name: string, what: InviteTarget): Promise<void> {
   const uid = await joinerUid();
-  const id = normalizeTabId(tabId);
   try {
-    const invitedBy = await inviteBy(['tabs', id], secret, 'tab');
+    const invitedBy = await inviteBy(target, secret, what);
     const batch = writeBatch(db);
-    batch.set(doc(db, 'tabs', id, 'access', uid), {
+    batch.set(doc(target, 'access', uid), {
       ...accessDocument(uid, name, { invite: secret, invitedBy }),
       joinedAt: serverTimestamp(),
     });
-    batch.update(doc(db, 'tabs', id), { readers: arrayUnion(uid) });
+    batch.update(target, { [field]: arrayUnion(uid) });
     await batch.commit();
   } catch (e) {
-    console.warn(`Couldn't join tab ${id}`, e);
-    throw joinError(e, 'tab');
+    console.warn(`Couldn't join ${what} ${target.id}`, e);
+    throw joinError(e, what);
   }
+}
+
+/** Joins a private tab with an invite from its link, showing `name` to its author, and returns the tab. */
+export async function joinTab(tabId: string, secret: string, name: string): Promise<Tab | null> {
+  const id = normalizeTabId(tabId);
+  await joinWithInvite(doc(db, 'tabs', id), 'readers', secret, name, 'tab');
   return refreshTab(id);
 }
 
-/**
- * Joins a playlist with an invite from its link, showing `name` to its owner. Reads the invite (for
- * who made it), then one batch: the access document naming the invite, and this account added to
- * `members`.
- */
-export async function joinPlaylist(playlistId: string, secret: string, name: string): Promise<void> {
-  const uid = await joinerUid();
-  try {
-    const invitedBy = await inviteBy([PLAYLISTS, playlistId], secret, 'playlist');
-    const batch = writeBatch(db);
-    batch.set(doc(db, PLAYLISTS, playlistId, 'access', uid), {
-      ...accessDocument(uid, name, { invite: secret, invitedBy }),
-      joinedAt: serverTimestamp(),
-    });
-    batch.update(doc(db, PLAYLISTS, playlistId), { members: arrayUnion(uid) });
-    await batch.commit();
-  } catch (e) {
-    console.warn(`Couldn't join playlist ${playlistId}`, e);
-    throw joinError(e, 'playlist');
-  }
+/** Joins a playlist with an invite from its link, showing `name` to its owner. */
+export function joinPlaylist(playlistId: string, secret: string, name: string): Promise<void> {
+  return joinWithInvite(doc(db, PLAYLISTS, playlistId), 'members', secret, name, 'playlist');
 }
 
 /** The name this account showed the owner when it joined a playlist, to show the tabs' authors too. */
@@ -467,8 +451,7 @@ export async function joinTabsThroughPlaylist(playlistId: string, tabIds: string
       const tab = await refreshTab(id);
       if (tab) joined.set(tabId, tab);
     } catch (e) {
-      const code = (e as { code?: string })?.code;
-      if (code !== 'permission-denied' && code !== 'not-found') throw e;
+      if (!isDeniedOrMissing(e)) throw e;
     }
   }
   return joined;
@@ -538,4 +521,3 @@ export async function removePlaylistMember(playlistId: string, memberUid: string
   }
   await refreshShares().catch(() => undefined);
 }
-
