@@ -36,7 +36,7 @@ private const val SCROLL_MS = 600
 private const val MIN_MOVE_PX = 12f
 
 /** After the user scrolls by hand, how long to wait before following again from where they left it */
-private const val MANUAL_SCROLL_SETTLE_MS = 1500L
+private const val MANUAL_SCROLL_SETTLE_MS = 700L
 
 /** How long to wait for the chord being played to be laid out before giving up on this move */
 private const val POSITION_TIMEOUT_MS = 500L
@@ -82,11 +82,14 @@ fun FollowChordsScroll(
     var userScrolling by remember { mutableStateOf(false) }
     val currentSequence by rememberUpdatedState(sequence)
     val currentOnFollowPositionSet by rememberUpdatedState(onFollowPositionSet)
+    // the effects below outlive a composition, and pinning or unpinning chords shifts these indexes
+    val currentFirstBlockItemIndex by rememberUpdatedState(firstBlockItemIndex)
+    val currentStickyHeaderItemIndex by rememberUpdatedState(stickyHeaderItemIndex)
 
     fun readingLinePx(layout: LazyListLayoutInfo): Float {
         val viewport = layout.viewportEndOffset - layout.viewportStartOffset
         // don't put the chord behind the pinned chords
-        val covered = stickyHeaderItemIndex?.let { index ->
+        val covered = currentStickyHeaderItemIndex?.let { index ->
             layout.visibleItemsInfo.firstOrNull { it.index == index }?.let { (it.offset + it.size).coerceAtLeast(0) }
         } ?: 0
         return covered + (viewport - covered) * READING_LINE
@@ -96,9 +99,9 @@ fun FollowChordsScroll(
         val layout = scrollState.layoutInfo
         val line = readingLinePx(layout)
         val item = layout.visibleItemsInfo
-            .filter { it.index != stickyHeaderItemIndex }
+            .filter { it.index != currentStickyHeaderItemIndex }
             .firstOrNull { it.offset + it.size > line } ?: return null
-        val blockIndex = item.index - firstBlockItemIndex
+        val blockIndex = item.index - currentFirstBlockItemIndex
         return currentSequence.events.firstOrNull { it.blockIndex >= blockIndex }?.index
     }
 
@@ -128,7 +131,7 @@ fun FollowChordsScroll(
         val chord = currentChord ?: return@LaunchedEffect
         if (!following || userScrolling) return@LaunchedEffect
 
-        val itemIndex = firstBlockItemIndex + chord.blockIndex
+        val itemIndex = currentFirstBlockItemIndex + chord.blockIndex
         val layout = scrollState.layoutInfo
         if (layout.visibleItemsInfo.none { it.index == itemIndex }) {
             // too far away to be laid out yet: jump close first

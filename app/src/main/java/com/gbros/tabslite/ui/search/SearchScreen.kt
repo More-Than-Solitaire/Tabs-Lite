@@ -84,15 +84,15 @@ data class SearchRoute(val query: String)
  * Every song by an artist, from an artist name on a tab
  */
 @Serializable
-data class ArtistSongsRoute(val artistId: String)
+data class ArtistSongsRoute(val artistId: String, val artistName: String = "")
 
 fun NavController.navigateToSearch(query: String) {
     navigate(SearchRoute(query))
 }
 
-fun NavController.navigateToArtistIdSongList(artistId: String) {
+fun NavController.navigateToArtistIdSongList(artistId: String, artistName: String) {
     AppLog.d(TAG, "navigating to artist $artistId song list")
-    navigate(ArtistSongsRoute(artistId))
+    navigate(ArtistSongsRoute(artistId, artistName))
 }
 
 /**
@@ -137,6 +137,7 @@ fun NavGraphBuilder.listSongsByArtistIdScreen(
     composable<ArtistSongsRoute> { navBackStackEntry ->
         SearchDestination(
             artistId = navBackStackEntry.toRoute<ArtistSongsRoute>().artistId,
+            artistName = navBackStackEntry.toRoute<ArtistSongsRoute>().artistName,
             onNavigateToSongId = onNavigateToSongId,
             onNavigateToSearch = onNavigateToSearch,
             onNavigateBack = onNavigateBack,
@@ -154,6 +155,7 @@ fun NavGraphBuilder.listSongsByArtistIdScreen(
 private fun SearchDestination(
     query: String = "",
     artistId: String? = null,
+    artistName: String = "",
     letUserChooseTypes: Boolean = true,
     onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
     onNavigateToSearch: (String) -> Unit,
@@ -164,7 +166,7 @@ private fun SearchDestination(
     tabPane: TabPane? = null,
 ) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel { SearchViewModel(query, artistId, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying, app.account) }
+    val viewModel = viewModel { SearchViewModel(query, artistId, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying, app.account, artistName) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
 

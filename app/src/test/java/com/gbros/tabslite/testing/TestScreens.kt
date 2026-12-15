@@ -143,6 +143,11 @@ class TestHomeScreen internal constructor(
     fun sortFavorites(sortBy: SortBy) = viewModel.sortFavorites(sortBy)
 
     /**
+     * Type [query] in the Playlists tab's search field
+     */
+    fun searchPlaylists(query: String) = viewModel.searchPlaylists(query)
+
+    /**
      * Create a new, empty playlist from the Playlists tab
      */
     fun createPlaylist(title: String, description: String = "") = viewModel.createPlaylist(title, description)
@@ -239,9 +244,14 @@ class TestPlaylistScreen internal constructor(
     fun describe(description: String) = viewModel.descriptionChanged(description)
 
     /**
-     * Delete the playlist with the trash button, confirming the dialog
+     * Delete the playlist from the three dot menu, confirming the dialog
      */
     fun delete() = viewModel.playlistDeleted()
+
+    /**
+     * Write [message] in the three dot menu's Send feedback form and tap Send
+     */
+    fun sendFeedback(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
 
     /**
      * Share the playlist with a link, from the share button
@@ -583,7 +593,7 @@ class TestTabScreen internal constructor(
     fun saveNote(text: String) = viewModel.onSaveNote(text)
 
     /**
-     * Tap Report a problem in the three-dot menu, write [message] and tap Send
+     * Tap Send feedback in the three-dot menu, write [message] and tap Send
      */
     fun reportProblem(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
 
@@ -664,6 +674,16 @@ class TestTabScreen internal constructor(
     fun startListening() = viewModel.startListening()
 
     /**
+     * Stop listening to the microphone, as the screen does when following pauses
+     */
+    fun stopListening() = viewModel.stopListening()
+
+    /**
+     * Tell chord following which chord the player is at, as the screen does after scrolling by hand
+     */
+    fun setFollowPosition(eventIndex: Int) = viewModel.onFollowPositionSet(eventIndex)
+
+    /**
      * Export the tab in [format] to a new file named [file], as from the menu's Import / export, and return its name
      */
     fun export(format: TabFileFormat, file: String = "tab.${format.name.lowercase()}"): String {
@@ -683,6 +703,7 @@ class TestTabScreen internal constructor(
      * Tap Submit for review on the user's own private tab, and confirm
      */
     fun submitForReview() = viewModel.onSubmitForReview()
+    fun deleteTab() = viewModel.onDeleteTab()
 
     /**
      * Tap Cancel review on the user's own tab that's waiting for review

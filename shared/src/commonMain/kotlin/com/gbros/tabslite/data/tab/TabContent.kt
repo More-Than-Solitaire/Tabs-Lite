@@ -63,7 +63,7 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
                 chord(name, inline = true) {
                     // room for the chord's button, so the text around it isn't under it
                     mark(TextMark.Hidden) { append(notation.display(name)) }
-                    append(' ') // the button's padding
+                    append("  ") // the button's padding
                 }
             } else {
                 // the chord goes on the character after its tag, or on a space if another tag or

@@ -33,8 +33,8 @@ enum class OwnTabStatus(val serverName: String) {
 
 /**
  * Everything the app fetches from or sends to the network. Each edition and platform has its
- * implementation (Android's `BackendConnection`,
- * [com.gbros.tabslite.data.firebase.BridgedTabsBackend] on iOS and
+ * implementation ([com.gbros.tabslite.data.firebase.BridgedTabsBackend] in the full edition on Android
+ * and iOS, and
  * [com.gbros.tabslite.data.proxy.ProxyTabsBackend] in the foss edition); tests use an in-memory
  * fake.
  *
@@ -146,6 +146,15 @@ interface TabsBackend {
      * @throws IllegalStateException if nobody is signed in
      */
     suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus)
+
+    /**
+     * Delete the signed-in user's own private tab from the server, with its invites and access
+     * records. Only a private tab can be deleted, not one waiting for review.
+     *
+     * @throws IllegalStateException if nobody is signed in
+     * @throws AccessDeniedException if the server refuses
+     */
+    suspend fun deleteOwnTab(tabId: String)
 
     /**
      * @return The ID of the artist named [artistName]

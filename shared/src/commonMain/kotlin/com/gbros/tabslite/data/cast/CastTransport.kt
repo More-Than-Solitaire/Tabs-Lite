@@ -1,0 +1,43 @@
+package com.gbros.tabslite.data.cast
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
+
+/** Where the link to the TV stands, as the platform's transport sees it */
+sealed interface CastConnection {
+    data object Disconnected : CastConnection
+    data object Connecting : CastConnection
+    data class Connected(val tvName: String) : CastConnection
+    data class Failed(val message: String) : CastConnection
+}
+
+/**
+ * The channel to a TV app: Google Cast Connect on the full edition (`app/src/full`), nothing in the
+ * foss edition. It carries the JSON of [CastProtocol] as text, and knows nothing about it.
+ * Discovery is the platform's (the Cast dialog), so a session can also start or end outside
+ * [connect] and [disconnect]; [connection] says where it stands.
+ */
+interface CastTransport {
+    val connection: StateFlow<CastConnection>
+
+    /** Text the TV sent; only while connected */
+    val incoming: Flow<String>
+
+    /** Start a session with the TV [deviceId], and launch the TV app on it */
+    suspend fun connect(deviceId: String)
+
+    suspend fun send(message: String)
+
+    fun disconnect()
+}
+
+/** For builds without casting: never connects */
+object NoCastTransport : CastTransport {
+    override val connection: StateFlow<CastConnection> = MutableStateFlow(CastConnection.Disconnected)
+    override val incoming: Flow<String> = emptyFlow()
+    override suspend fun connect(deviceId: String) = Unit
+    override suspend fun send(message: String) = Unit
+    override fun disconnect() = Unit
+}

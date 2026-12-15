@@ -74,6 +74,7 @@ import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
@@ -97,6 +98,7 @@ import com.gbros.tabslite.data.tab.TabText
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HideSystemBars
 import com.gbros.tabslite.utilities.KeepScreenOn
+import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
 import com.gbros.tabslite.utilities.ProvideKeyboardShortcutHelp
@@ -193,7 +195,7 @@ fun NavController.navigateToPlaylistEntry(entryId: Int, source: UsageMetrics.Tab
  */
 fun NavGraphBuilder.tabScreen(
     onNavigateBack: () -> Unit,
-    onNavigateToArtistIdSongList: (artistId: String) -> Unit,
+    onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -248,7 +250,7 @@ fun NavGraphBuilder.tabScreen(
  * through a playlist and picking another version change the tab in the pane, so the list stays.
  */
 fun tabPane(
-    onNavigateToArtistIdSongList: (artistId: String) -> Unit,
+    onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -307,7 +309,7 @@ private fun TabDestination(
     source: UsageMetrics.TabSource? = null,
     lifecycleOwner: LifecycleOwner,
     onNavigateBack: () -> Unit,
-    onNavigateToArtistIdSongList: (artistId: String) -> Unit,
+    onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -424,6 +426,7 @@ private fun TabDestination(
             onEditOwnClick = onNavigateToEditOwnTab,
             onSubmitForReview = viewModel::onSubmitForReview,
             onCancelReview = viewModel::onCancelReview,
+            onDeleteTab = viewModel::onDeleteTab,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
             simplifyActions = SimplifyChordsActions(
@@ -436,6 +439,7 @@ private fun TabDestination(
                 onNavigateToAccount = onNavigateToAccount,
             ),
             onChordNotationChange = viewModel::onChordNotationChange,
+            onFontStyleChange = viewModel::onFontStyleChange,
             onSharePrivateTab = { showShareDialog = true },
             onJoinClick = if (invite != null) { { showJoinSheet = true } } else null,
             navigationIcon = navigationIcon,
@@ -472,7 +476,7 @@ fun TabScreen(
     state: TabUiState,
     onNavigateBack: () -> Unit,
     onNavigateToTabByTabId: (id: String) -> Unit,
-    onArtistClicked: (artistId: String) -> Unit,
+    onArtistClicked: (artistId: String, artistName: String) -> Unit,
     onPlaylistNextSongClick: () -> Unit,
     onPlaylistPreviousSongClick: () -> Unit,
     onTransposeUpClick: () -> Unit,
@@ -510,9 +514,11 @@ fun TabScreen(
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
     onChordNotationChange: (ChordNotation) -> Unit = {},
+    onFontStyleChange: (FontStyle) -> Unit = {},
     onEditOwnClick: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
     onSubmitForReview: () -> Unit = {},
     onCancelReview: () -> Unit = {},
+    onDeleteTab: () -> Unit = {},
     /**
      * Opens the share dialog of a private tab, which shares it with people rather than with its link
      */
@@ -527,6 +533,10 @@ fun TabScreen(
      */
     navigationIcon: (@Composable () -> Unit)? = null,
 ) {
+    // the user deleted their private tab from here, so there's nothing left to show
+    LaunchedEffect(state.isTabDeleted) {
+        if (state.isTabDeleted) onNavigateBack()
+    }
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     val openSimplifySheet = {
         simplifyActions.onOpened()
@@ -559,7 +569,7 @@ fun TabScreen(
                     linkInteractionListener = LinkInteractionListener {
                         AppLog.d(TAG, "artist $artistId ($artistName) clicked")
                         if (!artistId.isNullOrEmpty()) {
-                            onArtistClicked(artistId)
+                            onArtistClicked(artistId, artistName)
                         }
                     }
                 )) {
@@ -620,6 +630,19 @@ fun TabScreen(
             onToggleAutoscroll = onAutoscrollButtonClick,
             scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } },
         )
+    }
+
+    if (LocalIsTv.current) {
+        OnKeyboardShortcut { event ->
+            handleTvRemoteKeyEvent(
+                event = event,
+                atTop = !scrollState.canScrollBackward,
+                viewportHeightPx = scrollState.layoutInfo.viewportSize.height,
+                lineHeightPx = lineHeightPx,
+                onToggleAutoscroll = onAutoscrollButtonClick,
+                scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } },
+            )
+        }
     }
 
     // keyboard shortcuts. Moving through the playlist from the keyboard goes with the page turner
@@ -734,6 +757,8 @@ fun TabScreen(
                 showUseFlats = hasChords,
                 useFlats = state.chords.useFlats,
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
+                monospace = state.fontStyle == FontStyle.Mono,
+                onMonospaceToggled = { onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
                 onReportProblemClick = {
                     if (!state.reportsProblemsByEmail) {
                         showFeedbackSheet = true
@@ -773,6 +798,7 @@ fun TabScreen(
                     isChangingStatus = state.isChangingStatus,
                     onSubmitForReview = onSubmitForReview,
                     onCancelReview = onCancelReview,
+                    onDelete = onDeleteTab,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
@@ -1000,6 +1026,8 @@ fun TabScreen(
     if (showFeedbackSheet) {
         FeedbackSheet(
             title = stringResource(R.string.feedback_title_tab),
+            defaultEmail = state.accountEmail,
+            isPro = state.chords.isPlus,
             onSend = { message, email, screenshot ->
                 showFeedbackSheet = false
                 onSendFeedback(message, email, screenshot)
@@ -1136,7 +1164,7 @@ private fun TabViewPreview() {
             onInstrumentSelected = { },
             onTuningSelected = { },
             onUseFlatsToggled = { _, _ -> },
-            onArtistClicked = { },
+            onArtistClicked = { _, _ -> },
             onExport = { _, _ -> },
             onUserMessageShown = { },
             onRate = { },

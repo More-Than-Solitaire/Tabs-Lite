@@ -75,6 +75,38 @@ class FeedbackTest {
     }
 
     @Test
+    fun feedbackFormsStartWithTheSignedInEmailAndProStatus() = app.scenario {
+        signInWithPro("pro-user")
+
+        assertEquals("pro-user@example.com", newHome().state.shown().accountEmail)
+        assertEquals(true, newHome().state.shown().isPlus)
+        assertEquals("pro-user@example.com", newCreateTab().state.shown().accountEmail)
+    }
+
+    @Test
+    fun feedbackFromTheTabEditorIsSentAndThanked() = app.scenario {
+        signIn("free-user")
+        val create = newCreateTab()
+
+        create.sendFeedback("The chord buttons are small", null, screenshot = null)
+        settle()
+
+        assertEquals(Message.FeedbackSent, create.state.shown().userMessage?.message)
+        assertEquals(mapOf("signed_in" to "true", "pro" to "false", "screen" to "create_tab"), sentFeedback.single().tags)
+    }
+
+    @Test
+    fun feedbackFromAPlaylistsMenuIsSentAndThanked() = app.scenario {
+        newHome().createPlaylist("Gig")
+        val playlist = newPlaylistScreen(newHome().state.shown().playlists.single().playlistId)
+
+        playlist.sendFeedback("Let me reorder faster")
+
+        assertEquals(Message.FeedbackSent, playlist.state.shown().userMessage?.message)
+        assertEquals("Let me reorder faster", sentFeedback.single().message)
+    }
+
+    @Test
     fun emptyFeedbackIsntSent() = app.scenario {
         val home = newHome()
 

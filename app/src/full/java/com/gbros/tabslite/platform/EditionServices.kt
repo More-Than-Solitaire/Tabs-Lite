@@ -9,15 +9,18 @@ import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.GoogleSignIn
+import com.gbros.tabslite.data.firebase.BridgedRemotePlaylistStore
+import com.gbros.tabslite.data.firebase.BridgedTabsBackend
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
-import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.SentryFeedback
 import com.gbros.tabslite.utilities.SentryScreens
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import io.sentry.Sentry
 import io.sentry.SentryLogLevel
 import io.sentry.android.core.SentryAndroid
@@ -31,7 +34,11 @@ import kotlinx.coroutines.CoroutineScope
 object EditionServices {
     val edition = Edition.FULL
 
-    val backend: TabsBackend get() = BackendConnection
+    // the shared Kotlin code builds the queries; these run them with the Firebase SDK
+    private val firestore = FirebaseFirestoreBridge()
+    private val functions = FirebaseFunctionsBridge()
+
+    val backend: TabsBackend by lazy { BridgedTabsBackend(firestore, functions, signedInUid = { Firebase.auth.currentUser?.uid }) }
 
     fun auth(context: Context): AccountAuth = FirebaseAccountAuth(context)
 
@@ -43,7 +50,7 @@ object EditionServices {
 
     fun purchases(context: Context, scope: CoroutineScope): ProPurchases = PlayBillingPurchases(context, scope)
 
-    fun remotePlaylists(): RemotePlaylistStore = FirestoreRemotePlaylistStore()
+    fun remotePlaylists(): RemotePlaylistStore = BridgedRemotePlaylistStore(firestore)
 
     /**
      * Feedback goes to Sentry's User Feedback
@@ -54,7 +61,7 @@ object EditionServices {
      * Keep the backend's cache in memory instead of on the device's storage, which is full. Called
      * before anything uses Firestore.
      */
-    fun keepCacheInMemory() = BackendConnection.keepCacheInMemory()
+    fun keepCacheInMemory() = firestore.keepCacheInMemory()
 
     /**
      * Start Sentry, and send error reports, metrics and StrictMode violations to it

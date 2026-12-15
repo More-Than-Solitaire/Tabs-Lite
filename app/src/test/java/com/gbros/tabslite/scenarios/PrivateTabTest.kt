@@ -140,6 +140,60 @@ class PrivateTabTest {
     }
 
     @Test
+    fun theAuthorDeletesTheirPrivateTabEverywhere() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val writing = writeTab(wonderwall.songId)
+        writing.submitTab()
+        val tabId = writing.state.shown().createdTabId!!
+        assertEquals(listOf(tabId), newHome().state.shown().favorites.songs.map { it.tab.tabId })
+        val tabScreen = newTabScreen(tabId)
+        assertFalse(tabScreen.state.shown().isTabDeleted)
+
+        tabScreen.deleteTab()
+
+        assertTrue(tabScreen.state.shown().isTabDeleted)
+        assertNull(backend.tab(tabId))  // gone from the server, not just from here
+        assertTrue(newHome().state.shown().favorites.songs.isEmpty())
+        assertEquals(1, backend.tabsOf("Wonderwall").size)  // the song's other tab is untouched
+    }
+
+    @Test
+    fun aFailedDeleteKeepsTheTabAndSaysSo() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val writing = writeTab(wonderwall.songId)
+        writing.submitTab()
+        val tabId = writing.state.shown().createdTabId!!
+        val tabScreen = newTabScreen(tabId)
+        tabScreen.state.shown()
+
+        blockNetwork()
+        tabScreen.deleteTab()
+
+        assertEquals(Message.TabDeleteFailed, tabScreen.state.shown().userMessage?.message)
+        assertFalse(tabScreen.state.shown().isTabDeleted)
+        assertEquals(Tab.STATUS_PRIVATE, backend.tab(tabId)?.status)
+    }
+
+    @Test
+    fun aTabWaitingForReviewCantBeDeleted() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val writing = writeTab(wonderwall.songId)
+        writing.keepPrivateUpdated(false)
+        writing.submitTab()
+        val tabId = writing.state.shown().createdTabId!!
+        val tabScreen = newTabScreen(tabId)
+        tabScreen.state.shown()
+
+        tabScreen.deleteTab()
+
+        assertFalse(tabScreen.state.shown().isTabDeleted)
+        assertEquals(Tab.STATUS_PENDING, backend.tab(tabId)?.status)
+    }
+
+    @Test
     fun onlyTheAuthorCanChangeTheirTab() = app.scenario {
         val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice", readers = listOf("bob"))
         signIn("bob")
