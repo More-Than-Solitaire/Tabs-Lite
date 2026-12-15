@@ -20,9 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -85,14 +83,10 @@ fun HorizontalIndicatorPager(modifier: Modifier = Modifier, pageCount: Int, cont
                 val color = if (pagerState.currentPage == iteration) activeColor else inactiveColor
                 item(key = "item$iteration") {
                     val currentPage = pagerState.currentPage
-                    val firstVisibleIndex by remember { derivedStateOf { indicatorScrollState.firstVisibleItemIndex } }
-                    val lastVisibleIndex = indicatorScrollState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                    // sized by the current page only: sizing by what's visible made the dots
+                    // resize again as the row scrolled to follow the page, which looked like a glitch
                     val size by animateDpAsState(
-                        targetValue = when (iteration) {
-                            currentPage -> 10.dp
-                            in (firstVisibleIndex + 1) until lastVisibleIndex -> 10.dp
-                            else -> 6.dp
-                        },
+                        targetValue = if (iteration == currentPage) 10.dp else 6.dp,
                         label = "horizontal indicator size"
                     )
                     Box(

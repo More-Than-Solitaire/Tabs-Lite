@@ -664,6 +664,16 @@ class TestTabScreen internal constructor(
     fun startListening() = viewModel.startListening()
 
     /**
+     * Stop listening to the microphone, as the screen does when following pauses
+     */
+    fun stopListening() = viewModel.stopListening()
+
+    /**
+     * Tell chord following which chord the player is at, as the screen does after scrolling by hand
+     */
+    fun setFollowPosition(eventIndex: Int) = viewModel.onFollowPositionSet(eventIndex)
+
+    /**
      * Export the tab in [format] to a new file named [file], as from the menu's Import / export, and return its name
      */
     fun export(format: TabFileFormat, file: String = "tab.${format.name.lowercase()}"): String {
