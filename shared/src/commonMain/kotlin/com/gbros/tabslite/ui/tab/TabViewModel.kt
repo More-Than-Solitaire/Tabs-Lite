@@ -381,6 +381,11 @@ data class TabUiState(
      */
     val isChangingStatus: Boolean = false,
 
+    /**
+     * The user deleted this (their own private) tab, so the screen closes
+     */
+    val isTabDeleted: Boolean = false,
+
     val fontSizeSp: Float = 14f,
     val fontStyle: FontStyle = Settings().fontStyle,
 
@@ -558,6 +563,7 @@ class TabViewModel(
         val listening: Boolean = false,
         val followState: ChordFollowState? = null,
         val changingStatus: Boolean = false,
+        val deleted: Boolean = false,
     )
 
     private val screen = MutableStateFlow(ScreenState(fontSizeSp = defaultFontSize))
@@ -856,6 +862,7 @@ class TabViewModel(
             isOwnTab = tab?.isWrittenBy(user.signedInUid) == true,
             canEditOwn = tab?.isEditableBy(user.signedInUid) == true,
             isChangingStatus = screen.changingStatus,
+            isTabDeleted = screen.deleted,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = user.fontStyle,
             pageTurnerMode = user.pageTurnerMode,
@@ -1488,6 +1495,32 @@ class TabViewModel(
      * Take the user's own tab back to private while it's waiting for review
      */
     fun onCancelReview() = changeOwnTabStatus(OwnTabStatus.Private)
+
+    /**
+     * Delete the user's own private tab, here and on the server. [TabUiState.isTabDeleted] is set
+     * once it's gone, so the screen closes.
+     */
+    fun onDeleteTab() {
+        val tab = source.value?.tab ?: return
+        if (!tab.isPrivate || !tab.isWrittenBy(account.signedInUid.value) || screen.value.changingStatus) {
+            AppLog.w(TAG, "Delete of tab ${tab.tabId} ignored: not the user's own private tab, or already changing")
+            return
+        }
+        screen.update { it.copy(changingStatus = true) }
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                tabs.deleteOwnTab(tab)
+                screen.update { it.copy(deleted = true) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't delete tab ${tab.tabId}", ex, "tab.delete", ErrorReports.tags("tab_id" to tab.tabId))
+                screen.update { it.copy(userMessage = UserMessage(Message.TabDeleteFailed, isError = true)) }
+            } finally {
+                screen.update { it.copy(changingStatus = false) }
+            }
+        }
+    }
 
     private fun changeOwnTabStatus(status: OwnTabStatus) {
         val tab = source.value?.tab ?: return

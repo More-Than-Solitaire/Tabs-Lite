@@ -354,6 +354,15 @@ class FakeTabsBackend : TabsBackend {
         Unit
     }
 
+    override suspend fun deleteOwnTab(tabId: String): Unit = respond {
+        // like firestore.rules: the author deletes a private tab, not a pending one
+        val tab = tabs[tabId] ?: deny()
+        if (!tab.isPrivate || !tab.isWrittenBy(signedInUid)) deny()
+        tabAccess.keys.removeAll { it.first == tabId }
+        tabs.remove(tabId)
+        Unit
+    }
+
     /**
      * The tab with [tabId], if the signed-in user wrote it and it's private or pending
      *

@@ -424,6 +424,7 @@ private fun TabDestination(
             onEditOwnClick = onNavigateToEditOwnTab,
             onSubmitForReview = viewModel::onSubmitForReview,
             onCancelReview = viewModel::onCancelReview,
+            onDeleteTab = viewModel::onDeleteTab,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
             simplifyActions = SimplifyChordsActions(
@@ -513,6 +514,7 @@ fun TabScreen(
     onEditOwnClick: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
     onSubmitForReview: () -> Unit = {},
     onCancelReview: () -> Unit = {},
+    onDeleteTab: () -> Unit = {},
     /**
      * Opens the share dialog of a private tab, which shares it with people rather than with its link
      */
@@ -527,6 +529,10 @@ fun TabScreen(
      */
     navigationIcon: (@Composable () -> Unit)? = null,
 ) {
+    // the user deleted their private tab from here, so there's nothing left to show
+    LaunchedEffect(state.isTabDeleted) {
+        if (state.isTabDeleted) onNavigateBack()
+    }
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     val openSimplifySheet = {
         simplifyActions.onOpened()
@@ -773,6 +779,7 @@ fun TabScreen(
                     isChangingStatus = state.isChangingStatus,
                     onSubmitForReview = onSubmitForReview,
                     onCancelReview = onCancelReview,
+                    onDelete = onDeleteTab,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }

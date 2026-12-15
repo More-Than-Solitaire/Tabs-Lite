@@ -683,6 +683,7 @@ class TestTabScreen internal constructor(
      * Tap Submit for review on the user's own private tab, and confirm
      */
     fun submitForReview() = viewModel.onSubmitForReview()
+    fun deleteTab() = viewModel.onDeleteTab()
 
     /**
      * Tap Cancel review on the user's own tab that's waiting for review

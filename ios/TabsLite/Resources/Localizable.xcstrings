@@ -4618,6 +4618,18 @@
         }
       }
     },
+    "message_tab_delete_failed": {
+      "comment": "Error message shown when the user's private tab couldn't be deleted",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't delete your tab. Check your internet connection and try again."
+          }
+        }
+      }
+    },
     "message_tab_load_from_playlist_unexpected_error": {
       "comment": "Error message shown when we're trying to load a tab from a playlist and an unexpected error occurs.",
       "extractionState": "manual",

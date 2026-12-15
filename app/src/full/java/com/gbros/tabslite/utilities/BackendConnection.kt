@@ -255,6 +255,23 @@ object BackendConnection : TabsBackend {
         Unit
     }
 
+    override suspend fun deleteOwnTab(tabId: String) = withContext(Dispatchers.IO) {
+        signedInUidForSubmitting()
+        firestoreCall {
+            // the rules for these need the tab to exist, so they go first; ten at a time, to stay
+            // under the rules' limit on document reads
+            val children = listOf(tabAccess(tabId), tabInvites(tabId)).flatMap { collection ->
+                collection.get(Source.SERVER).await().documents.map { it.reference }
+            }
+            for (chunk in children.chunked(10)) {
+                db.batch().also { batch -> chunk.forEach { batch.delete(it) } }.commit().await()
+            }
+            db.collection("tabs").document(tabId).delete().await()
+        }
+        AppLog.v(TAG, "Deleted own tab $tabId")
+        Unit
+    }
+
     //#region sharing private tabs with people
 
     private fun tabInvites(tabId: String) = db.collection("tabs").document(tabId).collection(SharingRules.INVITES_COLLECTION)

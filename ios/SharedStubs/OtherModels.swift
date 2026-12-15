@@ -238,6 +238,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageTabCreationFailed = "message_tab_creation_failed"
     case messageTabCreationFailedMissingArguments = "message_tab_creation_failed_missing_arguments"
     case messageTabJoinToOpen = "message_tab_join_to_open"
+    case messageTabDeleteFailed = "message_tab_delete_failed"
     case messageTabLoadFromPlaylistUnexpectedError = "message_tab_load_from_playlist_unexpected_error"
     case messageTabLoadNoInternet = "message_tab_load_no_internet"
     case messageTabLoadUnexpectedError = "message_tab_load_unexpected_error"

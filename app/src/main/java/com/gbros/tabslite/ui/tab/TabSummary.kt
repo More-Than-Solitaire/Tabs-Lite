@@ -14,9 +14,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenu
@@ -30,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -127,6 +133,15 @@ fun TabSummary(
                                         modifier = Modifier.height(24.dp)
                                     ) {
                                         Text(stringResource(R.string.tab_version_number, selectionOption.version))
+                                        // versions only some people can see, or that aren't approved yet
+                                        if (selectionOption.isPrivate || selectionOption.status == Tab.STATUS_PENDING) {
+                                            Icon(
+                                                imageVector = if (selectionOption.isPrivate) Icons.Default.Lock else Icons.Default.HourglassTop,
+                                                contentDescription = stringResource(if (selectionOption.isPrivate) R.string.label_private_tab else R.string.label_tab_under_review),
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(start = 6.dp).size(18.dp).align(Alignment.CenterVertically),
+                                            )
+                                        }
                                         if (selectionOption.votes > 0) {
                                             Spacer(Modifier.weight(1f))
                                             val numStars = String.format(LocalConfiguration.current.locales[0], "%.1f", selectionOption.rating)
@@ -173,7 +188,7 @@ private fun TabSummaryPreview() {
             capo = 2,
             key = "C",
             version = 1,
-            songVersions = listOf(tab),
+            songVersions = listOf(tab, tab.copy(tabId = "1", version = 2, status = Tab.STATUS_PRIVATE), tab.copy(tabId = "2", version = 3, status = Tab.STATUS_PENDING)),
             onNavigateToTabById = {}
         )
     }
