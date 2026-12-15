@@ -362,6 +362,8 @@ fun HomeScreen(
     if (showFeedbackSheet) {
         FeedbackSheet(
             title = stringResource(R.string.feedback_title),
+            defaultEmail = state.accountEmail,
+            isPro = state.isPlus,
             onSend = { message, email, screenshot ->
                 showFeedbackSheet = false
                 onSendFeedback(message, email, screenshot)
@@ -440,38 +442,20 @@ fun HomeScreen(
         }
     }
 
-    // without accounts, tabs are written on the website, from the menu
-    val showCreateTab = state.createTabOnWebUrl == null && !state.selection.isSelecting
-    val createTabButton = @Composable { modifier: Modifier ->
-        FloatingActionButton(onClick = { onNavigateToCreateTab(null) }, modifier = modifier) {
-            Icon(imageVector = Icons.Default.Edit, contentDescription = stringResource(id = R.string.title_create_tab))
-        }
-    }
-
     // each page's list
-    val pageContent = @Composable { page: Int, showCreateTabButton: Boolean ->
+    val pageContent = @Composable { page: Int ->
         when (page) {
-            // Favorites page, where tabs the user writes are saved, so it's where a new one starts
-            0 -> Box(modifier = Modifier.fillMaxSize()) {
-                SongListView(
-                    songs = state.favorites.songs,
-                    isLoading = state.favorites.isLoading,
-                    emptyListText = stringResource(R.string.empty_favorites),
-                    navigateToTabById = { navigateToTabByTabId(it, TabSource.FAVORITES) },
-                    navigateToTabByPlaylistEntryId = { navigateToPlaylistEntryById(it, TabSource.FAVORITES) },
-                    navigateByPlaylistEntryId = false,
-                    selectedEntryIds = state.selection.selectedEntryIds,
-                    onToggleSelected = onToggleSongSelected,
-                )
-                if (showCreateTabButton && showCreateTab) {
-                    createTabButton(
-                        Modifier
-                            .padding(16.dp)
-                            .align(Alignment.BottomEnd)
-                            .navigationBarsPadding()
-                    )
-                }
-            }
+            // Favorites page, where tabs the user writes are saved
+            0 -> SongListView(
+                songs = state.favorites.songs,
+                isLoading = state.favorites.isLoading,
+                emptyListText = stringResource(R.string.empty_favorites),
+                navigateToTabById = { navigateToTabByTabId(it, TabSource.FAVORITES) },
+                navigateToTabByPlaylistEntryId = { navigateToPlaylistEntryById(it, TabSource.FAVORITES) },
+                navigateByPlaylistEntryId = false,
+                selectedEntryIds = state.selection.selectedEntryIds,
+                onToggleSelected = onToggleSongSelected,
+            )
 
             // Popular page
             1 -> SongListView(
@@ -512,9 +496,6 @@ fun HomeScreen(
                 onPageSelected = { currentPage = it },
                 onNavigateToTuner = onNavigateToTuner,
                 onOpenSettings = { showAboutDialog = true },
-                header = if (showCreateTab) {
-                    { createTabButton(Modifier) }
-                } else null,
             )
             Column(
                 modifier = Modifier
@@ -530,7 +511,7 @@ fun HomeScreen(
                         .fillMaxSize()
                         .padding(horizontal = 8.dp)
                 ) {
-                    pageContent(currentPage, false)
+                    pageContent(currentPage)
                 }
             }
         }
@@ -604,7 +585,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxHeight()
             ) { page ->
-                pageContent(page, true)
+                pageContent(page)
             }
         }
 
@@ -687,10 +668,8 @@ private fun HomeNavigationRail(
     onPageSelected: (Int) -> Unit,
     onNavigateToTuner: () -> Unit,
     onOpenSettings: () -> Unit,
-    header: (@Composable ColumnScope.() -> Unit)?,
 ) {
     NavigationRail(
-        header = header,
         containerColor = Color.Unspecified,
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical),
     ) {

@@ -1021,6 +1021,8 @@ fun TabScreen(
     if (showFeedbackSheet) {
         FeedbackSheet(
             title = stringResource(R.string.feedback_title_tab),
+            defaultEmail = state.accountEmail,
+            isPro = state.chords.isPlus,
             onSend = { message, email, screenshot ->
                 showFeedbackSheet = false
                 onSendFeedback(message, email, screenshot)
