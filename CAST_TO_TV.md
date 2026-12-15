@@ -1,0 +1,29 @@
+# Cast to TV (#487): design
+
+## Context
+PR #493 (wired Presentation API) is dropped. New model: **Tabs Lite runs on the TV as a real app** that loads tabs from the backend itself and owns playback. On the TV you browse and pick tabs directly (Favorites, Popular, playlists, search) with the TV remote. The phone can also connect to a TV on the local Wi-Fi like Spotify Connect: it launches the TV app on a tab, then becomes a remote (lyrics hidden; autoscroll controls, chord fingerings, transpose/simplify), sending commands and following the TV's state. **Google Cast (Cast Connect) is used only for discovery, waking/launching the TV app and the message channel**; the TV app, not a Cast receiver page, does all rendering and loading, so it draws at native resolution. No Firestore writes for casting. Because the Cast SDKs are proprietary, this is **full edition only** (consistent with it being a Tabs Lite Pro feature); the foss build must not contain them (`scripts/check-foss-deps.sh`). The TV mode itself (browsing on the TV) has no Cast dependency and works in foss.
+
+## Step 0: undo
+Close PR #493 unmerged, delete its remote branch, reset `task/cast-to-tv` to `origin/master`. Replace `CAST_TO_TV.md` with this design on the first PR.
+
+## Architecture
+**One app, TV mode.** Same `:app`/APK: add `LEANBACK_LAUNCHER` intent filter + banner, `touchscreen`/`leanback` features `required=false`. `HomeActivity` and existing navigation run on the TV (tablet layouts and `PageTurnerKeys` already exist). The work is a **D-pad/remote focus pass**: visible focus and sensible focus order on Home (Favorites, Popular, playlists), Search (system on-screen keyboard), playlist and tab screens; remote up/down scrolls the tab, select toggles autoscroll; larger default text and overscan-safe padding when `UiModeManager` says TV; behind a small `LocalIsTv` flag so phone/tablet UI is unchanged.
+
+**Data on the TV.** Popular and search are public. Favorites and playlists are in the TV's own Room DB, so they appear after signing in with a Pro account (existing sync). v1 reuses the Account screen; "approve on your phone" device-code sign-in is a follow-up.
+
+**Cast Connect link.**
+- Phone (full edition, `app/src/full`): Google Cast sender SDK with the Tabs Lite receiver app ID; the Cast button/dialog does device discovery. Choosing a TV starts a Cast Connect session, which **launches the installed Android TV app** (even from standby on Cast-built-in devices) with a launch intent carrying the `OpenTab` command.
+- TV (full edition): Cast Connect receiver library (`CastReceiverContext`/`MediaManager` not needed; we use a custom namespace `urn:x-cast:com.gbros.tabslite`). A receiver component in `:app` hands launch intents and messages to the TV's `TabViewModel`.
+- Protocol (in `:shared/commonMain`, `data/cast/`, no Cast types, so it is testable and reusable on iOS): kotlinx.serialization JSON, versioned. Phone → TV commands: `OpenTab{tabId, transpose, instrument, tuning, simplify…}`, `Transpose`, `Simplify`, `Autoscroll{start|stop|speed|mode}`, `ScrollBy{pages|lines}`, `SeekTo{percent}`, `Zoom`, `PinChords`, `Stop`; intent, not content (if the TV can't load a private/unsynced tab it replies `NeedsContent` and the phone sends the markup). TV → phone state: `{tabId, title, transpose, simplify, autoscroll, progress (0..1 through the tab), fontSizeSp, currentChord}`, throttled while scrolling. The TV is authoritative; the phone's own `TabViewModel` draws chord fingerings from the chord names.
+- `interface CastTransport` (`connect/send/messages`) in `:shared`; the Cast SDK implementations are `app/src/full` only (foss has a no-op and hides the feature through a `TabUiState` flag, like `accountsAvailable`). `CastRepository` + `CastUiState` over it; fakes in `:testing`. No own discovery, PIN or WebSocket server: Cast provides them.
+
+**Phone UI:** Cast button in the tab screen menu (hidden without Pro and in foss). While connected the tab screen shows **remote mode**: content replaced by a progress bar (tap or drag to seek to a percentage), page-turner-style previous/next page buttons, autoscroll controls, pinned chord fingerings, transpose/simplify and a "Casting to <TV> · Stop" bar. New `ui/tab/CastToTv.kt`, `ui/tab/TabRemote.kt`, small hooks in `TabScreen.kt`/`TabViewModel`. Strings, `UsageMetrics` + `METRICS.md`.
+
+## Slices (separate PRs)
+1. TV mode: leanback manifest + focus/remote pass (standalone, no phone link; verify on an Android TV device; foss included).
+2. Shared protocol, `CastRepository`, `CastTransport`, loopback/fake tests.
+3. Cast Connect, full only: phone sender + TV receiver launch/messages + phone remote-mode UI. Cast Application ID `57B97574` (receiver URL `https://tabslite.com/cast`, registered by you); first check that the page at that URL exists and loads the Cast receiver SDK (add a stub under `web/` if it doesn't).
+4. iOS phone remote (Google Cast iOS SDK, shared protocol). Non-Android TVs out of scope.
+
+## Verification
+`./gradlew spotlessCheck lintFullDebug lintFossDebug testFullDebugUnitTest testFossDebugUnitTest assembleDebug`, `scripts/check-foss-deps.sh` (Cast artifacts as `fullImplementation` only). Compose tests for focus order under a TV `@Config`; protocol/repository tests with the fake transport; scenario tests; foss hidden-item test. Hands-on needs the physical phone and an Android TV device with Cast built in on one Wi-Fi: D-pad navigation of every screen, search typing, remote scrolling/autoscroll, Cast dialog discovery, wake from standby, phone controls following both ways, stop from either side. Screenshots of phone and TV in each PR.

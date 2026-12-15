@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Piano
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -123,7 +122,7 @@ private fun ChordTuning.fullName(): String =
 private fun Instrument.icon(): ImageVector = when (this) {
     Instrument.Guitar, Instrument.SevenStringGuitar -> ImageVector.vectorResource(id = R.drawable.ic_tabslite_guitar)
     Instrument.Ukulele -> ImageVector.vectorResource(id = R.drawable.ic_ukulele)
-    Instrument.Banjo, Instrument.TenorBanjo -> Icons.Filled.MusicNote
+    Instrument.Banjo, Instrument.TenorBanjo -> ImageVector.vectorResource(id = R.drawable.ic_banjo)
     Instrument.Piano -> Icons.Filled.Piano
 }
 
