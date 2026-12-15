@@ -26,7 +26,7 @@ import { isFavorite, toggleFavorite } from '../model/playlists';
 import { parseTabContent } from '../model/tabContent';
 import { emptyDocument, usedChords, type EditorMode, type TabDocument } from '../model/tabDocument';
 import { insertChordTag, parseMarkup, serializeMarkup } from '../model/tabMarkup';
-import { navigate } from '../router';
+import { guardNavigation, navigate } from '../router';
 import { updateLibrary } from '../store/library';
 import { usePreferences } from '../store/settings';
 import { ChordDialog } from './components/ChordDialog';
@@ -213,13 +213,19 @@ export function CreateTabPage({
     };
   }, [baseTabId, mode, account.ready, uid]);
 
-  // Warn before leaving the page (reload, close) with unsaved work.
+  // Warn before leaving the page (reload, close, a link, Back) with unsaved work.
+  /** Set as soon as a submission succeeds, before the page re-renders, so leaving after it isn't questioned */
+  const submitted = useRef(false);
   const dirty = editor.content !== '' && editor.content !== original?.content && submission.kind !== 'done';
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    const removeGuard = guardNavigation(() => submitted.current || window.confirm('Discard this tab? What you wrote hasn’t been submitted.'));
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      removeGuard();
+    };
   }, [dirty]);
 
   const song = canChangeSong ? pickedSongNames(picked) : songState.kind === 'loaded' ? songState.song : null;
@@ -273,6 +279,7 @@ export function CreateTabPage({
     try {
       if (mode === 'edit' && ownTab) {
         await updateOwnTab(ownTab, fields);
+        submitted.current = true;
         setSubmission({ kind: 'done', tabId: ownTab.id });
         navigate(tabUrl(ownTab.id), true);
         return;
