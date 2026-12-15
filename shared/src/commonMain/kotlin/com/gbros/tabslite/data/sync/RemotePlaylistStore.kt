@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
  * The server side of synced and shared playlists: the `playlists/{id}` documents and the account's
  * `users/{uid}.favoritesPlaylistId` (see [RemotePlaylists] for their fields). [PlaylistSyncer] and
  * [PlaylistSharing] only reach the server through this, so each platform can supply its own; on
- * Android it's [com.gbros.tabslite.platform.FirestoreRemotePlaylistStore].
+ * the full edition it's [com.gbros.tabslite.data.firebase.BridgedRemotePlaylistStore].
  *
  * Documents are plain values: strings, booleans, numbers, lists and maps, with server times as
  * epoch milliseconds. Every write merges its fields into the document (so fields it doesn't
