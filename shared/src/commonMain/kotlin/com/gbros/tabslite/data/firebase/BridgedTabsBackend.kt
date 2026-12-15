@@ -28,10 +28,10 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 
 /**
- * [TabsBackend] over [FirestoreBridge] and [FunctionsBridge]: the iOS app's backend. It sends the
- * same Firestore queries and writes as the Android app's `BackendConnection` (keep the two in step,
- * since the backend's rules compatibility test replays every client's calls), and gets search,
- * suggestions and Popular from ultimate-guitar.com through [UltimateGuitarApi], as Android does.
+ * [TabsBackend] over [FirestoreBridge] and [FunctionsBridge]: the full edition's backend. Android and iOS
+ * implement the bridges over their Firebase SDKs, so both send the same Firestore queries and writes
+ * (the backend's rules compatibility test replays every client's calls), and get search,
+ * suggestions and Popular from ultimate-guitar.com through [UltimateGuitarApi].
  *
  * @param signedInUid the signed in account's uid, or null if nobody is signed in (Firebase Auth's
  * current user)

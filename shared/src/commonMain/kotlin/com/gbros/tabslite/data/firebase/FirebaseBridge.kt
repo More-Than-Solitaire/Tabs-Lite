@@ -7,10 +7,11 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 // Firestore and Cloud Functions as plain callbacks, for platforms that reach Firebase through an SDK
-// written in another language. The iOS app implements these in Swift over the Firebase iOS SDK
+// written in another language, or to keep the queries in one place. The Android app implements these over
+// the Firebase Android SDK (app/src/full/java/com/gbros/tabslite/platform/FirebaseBridges.kt) and the iOS app in Swift over the Firebase iOS SDK
 // (ios/TabsLite/Platform/FirebaseBridges.swift), and the Kotlin code that uses them
-// (BridgedTabsBackend, ...) runs the same queries as the Android app does with the Firebase Android
-// SDK. Swift can't implement Kotlin `suspend` functions or `Flow`s, so everything here is a
+// (BridgedTabsBackend, ...) runs the same queries on both. Swift can't implement Kotlin `suspend` functions or `Flow`s,
+// so everything here is a
 // callback; the suspend functions below wrap them.
 //
 // Values are plain: strings, booleans, Longs (integers), Doubles, lists and maps, and null. Times
@@ -302,7 +303,7 @@ private fun FirebaseBridgeError.toException() = FirebaseBridgeException(code, me
 /**
  * Run a request whose failures the caller tells apart: turns the rules refusing it into
  * [AccessDeniedException], and the server being out of reach into [TabsBackend.NoInternetException],
- * as `firestoreCall` does in Android's `BackendConnection`
+ * (what Android's Firebase SDK exceptions are named after)
  */
 internal suspend fun <T> firestoreCall(request: suspend () -> T): T = try {
     request()

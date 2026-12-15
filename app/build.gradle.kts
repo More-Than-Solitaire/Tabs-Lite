@@ -135,7 +135,6 @@ dependencies {
     implementation(libs.org.jetbrains.kotlinx.coroutines.android)
     implementation(libs.org.jetbrains.kotlinx.coroutines.core)
     implementation(libs.org.jetbrains.kotlinx.serialization.json)
-    implementation(libs.ktor.client.core)
     implementation(libs.compose.reorderable)
 
     // Only the full (Google Play) edition has Firebase, Google sign-in, Play Billing and Sentry.
@@ -154,6 +153,7 @@ dependencies {
     "fullImplementation"(libs.sentry.compose.android)
     "fullImplementation"(libs.sentry.okhttp)
 
+    testImplementation(libs.ktor.client.core) // ErrorReportsTest builds Ktor's network exceptions
     testImplementation(project(":testing"))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
