@@ -11,7 +11,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +30,7 @@ fun PlaylistListView(
     onCreatePlaylist: (title: String, description: String) -> Unit,
     navigateToPlaylistById: (id: Int) -> Unit
 ) {
-    var showCreatePlaylistDialog by remember { mutableStateOf(false) }
+    var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         PlaylistList(playlists = playlists, sharedSyncIds = sharedSyncIds, sharedWithPeopleSyncIds = sharedWithPeopleSyncIds, navigateToPlaylistById = navigateToPlaylistById)

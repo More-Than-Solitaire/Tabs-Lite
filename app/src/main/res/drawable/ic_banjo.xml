@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A banjo: a round drum with a head, a long neck and a headstock -->
+<vector
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- the rim of the drum, with the head cut out of it -->
+    <path
+        android:fillColor="#000"
+        android:fillType="evenOdd"
+        android:pathData="M8,9.5 A6.5,6.5 0 1,0 8,22.5 A6.5,6.5 0 1,0 8,9.5 Z M8,11.7 A4.3,4.3 0 1,1 8,20.3 A4.3,4.3 0 1,1 8,11.7 Z" />
+    <!-- the bridge on the head -->
+    <path
+        android:fillColor="#000"
+        android:pathData="M6.2,14.6 L9.8,18.2 L8.7,19.3 L5.1,15.7 Z" />
+    <!-- the neck -->
+    <path
+        android:fillColor="#000"
+        android:pathData="M11.9,13.6 L10.4,12.1 L17.9,4.6 L19.4,6.1 Z" />
+    <!-- the headstock -->
+    <path
+        android:fillColor="#000"
+        android:pathData="M17.2,3.9 L20.1,6.8 L22.4,4.5 L19.5,1.6 Z" />
+</vector>

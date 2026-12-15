@@ -10,10 +10,14 @@
 
     <!-- the tuner and chord following need a microphone, but the rest of the app doesn't -->
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- also runs on TVs, used with a remote (no touchscreen) -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <application
         android:name=".TabsLiteApplication"
         android:icon="@mipmap/ic_launcher"
+        android:banner="@mipmap/ic_banner"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:allowBackup="true"
@@ -35,6 +39,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
 
             <!-- Intent filter for opening web links -->

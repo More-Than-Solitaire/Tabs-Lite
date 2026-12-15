@@ -16,6 +16,7 @@ import com.gbros.tabslite.ui.account.accountScreen
 import com.gbros.tabslite.ui.account.navigateToAccount
 import com.gbros.tabslite.ui.create.createTabContentScreen
 import com.gbros.tabslite.ui.create.navigateToCreateTab
+import com.gbros.tabslite.ui.create.navigateToCreatedTab
 import com.gbros.tabslite.ui.create.navigateToEditOwnTab
 import com.gbros.tabslite.ui.create.navigateToPrefilledCreateTabContent
 import com.gbros.tabslite.ui.create.navigateToSuggestTabFix
@@ -223,7 +224,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         // creating, importing and editing tabs (submitting them needs an account)
         if (accounts) {
             createTabContentScreen(
-                onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.CREATED) },
+                onNavigateToTabByTabId = navController::navigateToCreatedTab,
                 onNavigateBack = navController::popBackStack,
                 onNavigateToAccount = navigateToAccount
             )

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.data.chord.ChordEvent
 import com.gbros.tabslite.data.chord.ChordSequence
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +41,15 @@ class FollowChordsScrollTest {
     private var following by mutableStateOf(true)
     private var currentChord by mutableStateOf<ChordEvent?>(events[0])
     private val scrollState = LazyListState()
+
+    private var headerItems by mutableStateOf(0)
+    private val followPositions = mutableListOf<Pair<Int, Int>>() // reported, and the block really at the reading line
+
+    private fun blockAtReadingLine(): Int {
+        val layout = scrollState.layoutInfo
+        val line = (layout.viewportEndOffset - layout.viewportStartOffset) * 0.3f
+        return layout.visibleItemsInfo.first { it.offset + it.size > line }.index - headerItems
+    }
 
     private fun setContent() {
         val position = FollowedChordPosition()
@@ -70,10 +80,10 @@ class FollowChordsScrollTest {
                 following = following,
                 currentChord = currentChord,
                 sequence = sequence,
-                firstBlockItemIndex = 0,
+                firstBlockItemIndex = headerItems,
                 stickyHeaderItemIndex = null,
                 position = position,
-                onFollowPositionSet = {},
+                onFollowPositionSet = { followPositions += it to blockAtReadingLine() },
             )
         }
     }
@@ -113,6 +123,24 @@ class FollowChordsScrollTest {
         compose.waitForIdle()
 
         assertTrue("first visible item ${scrollState.firstVisibleItemIndex}", scrollState.firstVisibleItemIndex in 25..30)
+    }
+
+    @Test
+    fun usesTheCurrentItemIndexesAfterTheListShifts() {
+        setContent()
+        compose.waitForIdle()
+
+        // pinning chords adds an item before the tab's blocks, shifting every block's index
+        headerItems = 1
+        compose.waitForIdle()
+        followPositions.clear()
+
+        compose.onNodeWithTag("tab").performTouchInput { swipeUp() }
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.waitForIdle()
+
+        assertTrue("nothing reported", followPositions.isNotEmpty())
+        followPositions.forEach { (reported, expected) -> assertEquals("reported $followPositions", expected, reported) }
     }
 
     private companion object {

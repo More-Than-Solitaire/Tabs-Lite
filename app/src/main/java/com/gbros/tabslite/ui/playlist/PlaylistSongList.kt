@@ -18,7 +18,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,8 +35,6 @@ import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.utilities.AppLog
-import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.ui.common.CenteredListWidth
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.SongListItem
@@ -71,26 +68,24 @@ fun PlaylistSongList(
      */
     isLoading: Boolean = false,
 ) {
-    // Use remember to create a MutableState object with a mutable collection type
-    var reorderedSongsForDisplay by remember { mutableStateOf(songs) }
+    // Only the order is kept here, for drag-to-reorder: each row reads its tab from [songs], so a
+    // change to a tab (its content arriving, a new status or name) shows right away.
+    var entryOrder by remember { mutableStateOf(songs.map { it.entry.entryId }) }
 
-    // Observe changes in songs and update current songs accordingly
-    DisposableEffect(songs) {
-        // normally this effect will run when the list is reordered, in which case reorderedSongsForDisplay
-        // should already match the incoming list. Avoiding reassigning reorderedSongsForDisplay prevents
-        // the need for a redraw with a new list, allowing reorder animations to complete.
-        if (!equals(songs, reorderedSongsForDisplay)) {
-            AppLog.d(TAG, "Reassigning reorderedSongsForDisplay due to list inequality")
-            reorderedSongsForDisplay = songs.toMutableList()
-        }
-        onDispose { }  // only run this effect once per update to songs
+    // Follow the incoming list when its entries change. Normally that's right after a reorder, when
+    // [entryOrder] already matches, which avoids a redraw so reorder animations can complete.
+    val incomingOrder = songs.map { it.entry.entryId }
+    if (incomingOrder.size != entryOrder.size || incomingOrder.toSet() != entryOrder.toSet()) {
+        entryOrder = incomingOrder
     }
+    val songsById = songs.associateBy { it.entry.entryId }
+    val reorderedSongsForDisplay = entryOrder.mapNotNull { songsById[it] }
 
     // the entry being dragged, so where it's dropped can be saved once the drag ends
     var draggedEntryId: Int? by remember { mutableStateOf(null) }
     val lazyListState = rememberLazyListState()
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        reorderedSongsForDisplay = reorderedSongsForDisplay.toMutableList().apply {
+        entryOrder = entryOrder.toMutableList().apply {
             add(to.index, removeAt(from.index))
         }
         draggedEntryId = from.key as? Int
@@ -149,7 +144,7 @@ fun PlaylistSongList(
                                                     // entry ID: the shown list can be ahead of the state while
                                                     // an earlier move is still being saved
                                                     draggedEntryId?.let { entryId ->
-                                                        dropTarget(reorderedSongsForDisplay, entryId)?.let { (targetEntryId, after) ->
+                                                        dropTarget(entryOrder, entryId)?.let { (targetEntryId, after) ->
                                                             onReorder(entryId, targetEntryId, after)
                                                         }
                                                     }
@@ -177,34 +172,17 @@ fun PlaylistSongList(
 }
 
 /**
- * Where the song in the entry with [entryId] was dropped in [songs]: the entry it's now just after,
+ * Where the song in the entry with [entryId] was dropped in [entryIds]: the entry it's now just after,
  * or the one it's just before if it's first (`after` is false). Null if it isn't there or is the
  * only song.
  */
-private fun dropTarget(songs: List<PlaylistTab>, entryId: Int): Pair<Int, Boolean>? {
-    val index = songs.indexOfFirst { it.entry.entryId == entryId }
+private fun dropTarget(entryIds: List<Int>, entryId: Int): Pair<Int, Boolean>? {
+    val index = entryIds.indexOf(entryId)
     return when {
         index < 0 -> null
-        index > 0 -> songs[index - 1].entry.entryId to true
-        else -> songs.getOrNull(1)?.let { it.entry.entryId to false }
+        index > 0 -> entryIds[index - 1] to true
+        else -> entryIds.getOrNull(1)?.let { it to false }
     }
-}
-
-/**
- * Check equality of two playlists. Checks that the entries are the same entries, not just the contents
- */
-private fun equals (playlist1: List<PlaylistTab>, playlist2: List<PlaylistTab>): Boolean {
-    if (playlist1.size != playlist2.size) {
-        return false
-    }
-
-    for (i in playlist1.indices) {
-        if (playlist1[i].entry.entryId != playlist2[i].entry.entryId) {
-            return false
-        }
-    }
-
-    return true
 }
 
 @Composable @Preview
