@@ -64,6 +64,8 @@ import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.tab.TabContentBlockView
+import com.gbros.tabslite.ui.tab.TabRoute
+import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +115,15 @@ fun NavController.navigateToSuggestTabFix(songId: String, tabId: String, importU
  */
 fun NavController.navigateToEditOwnTab(songId: String, tabId: String, importUri: String? = null) {
     navigate(CreateTabContentRoute(songId, editTabId = tabId, importUri = importUri, editOwn = true))
+}
+
+/**
+ * Open the tab that was just created, replacing the editor (which can no longer submit) in the back stack
+ */
+fun NavController.navigateToCreatedTab(tabId: String) {
+    navigate(TabRoute(tabId, source = UsageMetrics.TabSource.CREATED.value)) {
+        popUpTo<CreateTabContentRoute> { inclusive = true }
+    }
 }
 
 /**
