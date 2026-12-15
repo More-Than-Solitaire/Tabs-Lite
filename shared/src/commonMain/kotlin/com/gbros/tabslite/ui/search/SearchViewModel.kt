@@ -88,6 +88,8 @@ class SearchViewModel(
     private val settings: SettingsRepository,
     nowPlaying: NowPlayingRepository,
     private val account: AccountRepository,
+    /** The artist's name when listing their songs, shown in the search bar since there is no query */
+    artistName: String = "",
 ) : ViewModel() {
 
     private data class Pages(
@@ -131,7 +133,7 @@ class SearchViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query, accountsAvailable = account.accountsAvailable))
 
-    val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query, tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query.ifBlank { artistName }, tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
 
     /**
      * Fetch the next page of results, unless one is already being fetched or there are no more. A

@@ -71,6 +71,9 @@ class PianoChordTest {
         assertEquals(listOf("C", "E", "G", "A#", "D#"), notes("C7#9"))
         assertEquals(listOf("C", "E", "G", "A#", "C#"), notes("C7b9"))
         assertEquals(listOf("C", "E", "G", "A#", "D", "F"), notes("C11"))
+        // #13 is the note a half step above the natural 13th (A), not the 13th itself
+        assertEquals(listOf("C", "E", "G", "B", "A#"), notes("Cmaj7#13"))
+        assertEquals(listOf("C", "E", "G", "B", "G#"), notes("Cmaj7b13"))
     }
 
     @Test

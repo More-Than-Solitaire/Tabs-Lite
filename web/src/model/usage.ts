@@ -91,6 +91,7 @@ export function tabSource(previousScreen: string | null, playlistId: string | nu
       return 'favorites';
     case '/playlist/:id':
       return 'playlist';
+    case '/create':
     case '/create/tab':
       return 'created';
     default:

@@ -13,8 +13,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.supportEmailUri
+import com.gbros.tabslite.utilities.Screenshot
+import com.gbros.tabslite.utilities.tryOpenUri
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -62,7 +68,7 @@ fun NavGraphBuilder.playlistDetailScreen(
     composable<PlaylistRoute> { navBackStackEntry ->
         val playlistId = navBackStackEntry.toRoute<PlaylistRoute>().playlistId
         val app = LocalContext.current.appContainer
-        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.account) }
+        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         val context = LocalContext.current
         // sent from here, with the current activity, once the ViewModel made the link
@@ -93,6 +99,7 @@ fun NavGraphBuilder.playlistDetailScreen(
                 onCreateSelectionTargetPlaylist = viewModel::createSelectionTargetPlaylist,
                 onAddSelectedSongsToPlaylist = viewModel::addSelectedSongsToPlaylist,
                 onUserMessageShown = viewModel::onUserMessageShown,
+                onSendFeedback = viewModel::sendFeedback,
                 navigateToPlus = onNavigateToPlus,
                 navigateToTabByPlaylistEntryId = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.PLAYLIST)) { onNavigateToTabByPlaylistEntryId(id) } },
                 navigateBack = onNavigateBack
@@ -121,12 +128,15 @@ fun PlaylistScreen(
     onCreateSelectionTargetPlaylist: (title: String, description: String) -> Unit,
     onAddSelectedSongsToPlaylist: () -> Unit,
     onUserMessageShown: () -> Unit,
+    onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     navigateToPlus: () -> Unit,
     navigateToTabByPlaylistEntryId: (Int) -> Unit,
     navigateBack: () -> Unit
 ) {
     var deletePlaylistConfirmationDialogShowing by remember { mutableStateOf(false) }
     var shareDialogShowing by remember { mutableStateOf(false) }
+    var feedbackSheetShowing by rememberSaveable { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val title = state.title
@@ -145,6 +155,14 @@ fun PlaylistScreen(
                 navigateBack = navigateBack,
                 deletePlaylist = {
                     deletePlaylistConfirmationDialogShowing = true
+                },
+                sendFeedback = {
+                    focusManager.clearFocus()  // saves an edited title or description first
+                    if (state.sendsFeedbackByEmail) {
+                        uriHandler.tryOpenUri(supportEmailUri(context, subject = "Tabs Lite feedback"))
+                    } else {
+                        feedbackSheetShowing = true
+                    }
                 },
                 // playlists can't be shared without accounts
                 sharePlaylist = if (state.canShare) {
@@ -208,6 +226,17 @@ fun PlaylistScreen(
             onRemoveMember = removeMember,
             onGetPro = { shareDialogShowing = false; navigateToPlus() },
             onDismiss = { shareDialogShowing = false },
+        )
+    }
+
+    if (feedbackSheetShowing) {
+        FeedbackSheet(
+            title = stringResource(R.string.feedback_title),
+            onSend = { message, email, screenshot ->
+                feedbackSheetShowing = false
+                onSendFeedback(message, email, screenshot)
+            },
+            onDismiss = { feedbackSheetShowing = false }
         )
     }
 

@@ -11,17 +11,14 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
@@ -39,6 +36,10 @@ fun SongListItem(
      * Whether the song is picked (see [SongSelection]), which highlights it
      */
     selected: Boolean = false,
+    /**
+     * Whether a picked song has a check mark in front of it; false where the caller draws one itself
+     */
+    showSelectedIcon: Boolean = true,
 ) {
     Card(
         colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
@@ -48,7 +49,7 @@ fun SongListItem(
             modifier = modifier
                 .absolutePadding(5.dp, 5.dp, 5.dp, 5.dp)
         ) {
-            if (selected) {
+            if (selected && showSelectedIcon) {
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = stringResource(R.string.song_selected),
@@ -82,11 +83,9 @@ fun SongListItem(
             Column(horizontalAlignment = Alignment.End) {
                 TabTypeBadge(text = song.tabType?.label() ?: song.type)
                 if (song.isPrivate || song.status == Tab.STATUS_PENDING) {
-                    // a short chip without the touch target padding (it does nothing when tapped), so
-                    // these items are hardly taller than ones with a version
-                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                        TabStatusChip(isPrivate = song.isPrivate, modifier = Modifier.padding(top = 2.dp).height(24.dp))
-                    }
+                    // a short badge, so these items are hardly taller than ones with a version; tapping
+                    // it opens the song like tapping anywhere else on the item
+                    TabStatusChip(isPrivate = song.isPrivate, modifier = Modifier.padding(top = 2.dp).height(24.dp))
                 } else {
                     Text(
                         text = String.format(

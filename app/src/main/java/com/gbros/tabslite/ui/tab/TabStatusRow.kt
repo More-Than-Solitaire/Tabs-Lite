@@ -12,6 +12,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
  * @param [isOwnTab] whether the signed-in user wrote the tab, and so can submit or cancel its review
  * @param [isChangingStatus] whether a submission or cancellation is in progress
  * @param [sharedWithCount] how many people a private tab is shared with, besides its author
+ * @param [onDelete] deletes the tab, for its author while it is private
  */
 @Composable
 fun TabStatusRow(
@@ -48,6 +50,7 @@ fun TabStatusRow(
     sharedWithCount: Int = 0,
     onSubmitForReview: () -> Unit,
     onCancelReview: () -> Unit,
+    onDelete: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val isPrivate = status == Tab.STATUS_PRIVATE
@@ -55,12 +58,14 @@ fun TabStatusRow(
     if (!isPrivate && !(isOwnTab && status == Tab.STATUS_PENDING)) return
 
     var confirmSubmit by rememberSaveable { mutableStateOf(false) }
+    var showInfo by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier.fillMaxWidth()
     ) {
-        TabStatusChip(isPrivate = isPrivate)
+        TabStatusChip(isPrivate = isPrivate, onClick = { showInfo = true })
         if (isPrivate && sharedWithCount > 0) {
             AssistChip(
                 onClick = {},
@@ -87,6 +92,57 @@ fun TabStatusRow(
                 }
             }
         }
+    }
+
+    if (showInfo) {
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text(stringResource(if (isPrivate) R.string.title_private_tab_info else R.string.title_tab_under_review_info)) },
+            text = {
+                Text(
+                    stringResource(
+                        when {
+                            !isPrivate -> R.string.message_tab_under_review_info
+                            isOwnTab -> R.string.message_private_tab_info_own
+                            else -> R.string.message_private_tab_info_shared
+                        }
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showInfo = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = if (isPrivate && isOwnTab) {
+                {
+                    TextButton(onClick = { showInfo = false; confirmDelete = true }) {
+                        Text(stringResource(R.string.action_delete_tab), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            } else null,
+        )
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.title_delete_tab)) },
+            text = { Text(stringResource(R.string.message_delete_tab)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDelete()
+                }) {
+                    Text(stringResource(R.string.action_delete_tab), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
     }
 
     if (confirmSubmit) {

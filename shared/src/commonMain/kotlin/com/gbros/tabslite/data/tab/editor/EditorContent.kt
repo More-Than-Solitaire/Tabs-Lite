@@ -104,13 +104,23 @@ data class EditorContent(val lines: List<DocLine>) {
     }
 
     /**
-     * Move a chord by [delta] characters (negative moves left). Columns never go below zero.
+     * Move a chord by [delta] characters (negative moves left). Columns never go below zero. A chord that
+     * lands on another chord's column pushes it, and any in the way of that one, further in the same
+     * direction. If a chord pushed left would go below column zero, nothing moves.
      */
     fun moveChord(line: Int, chordIndex: Int, delta: Int): EditorContent = updateChordLine(line) {
-        if (chordIndex !in it.chords.indices) {
+        if (chordIndex !in it.chords.indices || delta == 0) {
             it
         } else {
-            it.copy(chords = it.chords.mapIndexed { i, c -> if (i == chordIndex) c.copy(offset = (c.offset + delta).coerceAtLeast(0)) else c }.sortedBy { c -> c.offset })
+            val offsets = it.chords.map { c -> c.offset }.toMutableList()
+            offsets[chordIndex] = (offsets[chordIndex] + delta).coerceAtLeast(0)
+            if (delta > 0) {
+                for (i in chordIndex + 1 until offsets.size) offsets[i] = maxOf(offsets[i], offsets[i - 1] + 1)
+            } else {
+                for (i in chordIndex - 1 downTo 0) offsets[i] = minOf(offsets[i], offsets[i + 1] - 1)
+            }
+            if (offsets.any { o -> o < 0 }) it
+            else it.copy(chords = it.chords.mapIndexed { i, c -> c.copy(offset = offsets[i]) }.sortedBy { c -> c.offset })
         }
     }
 

@@ -79,7 +79,6 @@ import com.gbros.tabslite.isStorageFull
 import com.gbros.tabslite.restartApp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
@@ -165,6 +164,7 @@ fun NavGraphBuilder.homeScreen(
                 onFavoriteSongListSortByChange = viewModel::sortFavorites,
                 onPopularSongListSortByChange = viewModel::sortPopular,
                 onPlaylistsSortByChange = viewModel::sortPlaylists,
+                onSearchPlaylists = viewModel::searchPlaylists,
                 searchBarQuery = searchBarQuery,
                 searchBarSuggestions = viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle().value,
                 onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
@@ -183,7 +183,6 @@ fun NavGraphBuilder.homeScreen(
                 onCreateSelectionTargetPlaylist = viewModel::createSelectionTargetPlaylist,
                 onAddSelectedSongsToPlaylist = viewModel::addSelectedSongsToPlaylist,
                 onThemeSelectionChange = viewModel::setAppTheme,
-                onFontStyleSelectionChange = viewModel::setTextStyle,
                 onAutoscrollModeSelectionChange = viewModel::setAutoscrollMode,
                 navigateToPlaylistById = onNavigateToPlaylist,
                 navigateToTabByTabId = { id, source -> openTab(TabTarget.Tab(id, source)) { onNavigateToTab(id, source) } },
@@ -205,6 +204,7 @@ fun HomeScreen(
     onFavoriteSongListSortByChange: (SortBy) -> Unit,
     onPopularSongListSortByChange: (SortBy) -> Unit,
     onPlaylistsSortByChange: (PlaylistsSortBy) -> Unit,
+    onSearchPlaylists: (query: String) -> Unit = {},
     searchBarQuery: String,
     searchBarSuggestions: SearchSuggestionsUiState,
     onTabSearchBarQueryChange: (query: String) -> Unit,
@@ -222,7 +222,6 @@ fun HomeScreen(
     onCreateSelectionTargetPlaylist: (title: String, description: String) -> Unit,
     onAddSelectedSongsToPlaylist: () -> Unit,
     onThemeSelectionChange: (ThemeSelection) -> Unit,
-    onFontStyleSelectionChange: (FontStyle) -> Unit,
     onAutoscrollModeSelectionChange: (AutoscrollMode) -> Unit,
     navigateToTabByTabId: (id: String, source: TabSource) -> Unit,
     navigateToPlaylistById: (id: Int) -> Unit,
@@ -293,7 +292,6 @@ fun HomeScreen(
         val context = LocalContext.current
         AboutDialog(
             selectedTheme = state.appTheme,
-            selectedFontStyle = state.fontStyle,
             selectedAutoscrollMode = state.autoscrollMode,
             onDismissRequest = { showAboutDialog = false },
             onCreateTabClicked = {
@@ -340,7 +338,6 @@ fun HomeScreen(
                 showAboutDialog = false
                 onNavigateToTuner()
             },
-            onSwitchFontStyle = onFontStyleSelectionChange,
             onSwitchAutoscrollMode = onAutoscrollModeSelectionChange,
             onNavigateToAdvancedSettings = {
                 showAboutDialog = false
@@ -360,6 +357,8 @@ fun HomeScreen(
     if (showFeedbackSheet) {
         FeedbackSheet(
             title = stringResource(R.string.feedback_title),
+            defaultEmail = state.accountEmail,
+            isPro = state.isPlus,
             onSend = { message, email, screenshot ->
                 showFeedbackSheet = false
                 onSendFeedback(message, email, screenshot)
@@ -438,38 +437,20 @@ fun HomeScreen(
         }
     }
 
-    // without accounts, tabs are written on the website, from the menu
-    val showCreateTab = state.createTabOnWebUrl == null && !state.selection.isSelecting
-    val createTabButton = @Composable { modifier: Modifier ->
-        FloatingActionButton(onClick = { onNavigateToCreateTab(null) }, modifier = modifier) {
-            Icon(imageVector = Icons.Default.Edit, contentDescription = stringResource(id = R.string.title_create_tab))
-        }
-    }
-
     // each page's list
-    val pageContent = @Composable { page: Int, showCreateTabButton: Boolean ->
+    val pageContent = @Composable { page: Int ->
         when (page) {
-            // Favorites page, where tabs the user writes are saved, so it's where a new one starts
-            0 -> Box(modifier = Modifier.fillMaxSize()) {
-                SongListView(
-                    songs = state.favorites.songs,
-                    isLoading = state.favorites.isLoading,
-                    emptyListText = stringResource(R.string.empty_favorites),
-                    navigateToTabById = { navigateToTabByTabId(it, TabSource.FAVORITES) },
-                    navigateToTabByPlaylistEntryId = { navigateToPlaylistEntryById(it, TabSource.FAVORITES) },
-                    navigateByPlaylistEntryId = false,
-                    selectedEntryIds = state.selection.selectedEntryIds,
-                    onToggleSelected = onToggleSongSelected,
-                )
-                if (showCreateTabButton && showCreateTab) {
-                    createTabButton(
-                        Modifier
-                            .padding(16.dp)
-                            .align(Alignment.BottomEnd)
-                            .navigationBarsPadding()
-                    )
-                }
-            }
+            // Favorites page, where tabs the user writes are saved
+            0 -> SongListView(
+                songs = state.favorites.songs,
+                isLoading = state.favorites.isLoading,
+                emptyListText = stringResource(R.string.empty_favorites),
+                navigateToTabById = { navigateToTabByTabId(it, TabSource.FAVORITES) },
+                navigateToTabByPlaylistEntryId = { navigateToPlaylistEntryById(it, TabSource.FAVORITES) },
+                navigateByPlaylistEntryId = false,
+                selectedEntryIds = state.selection.selectedEntryIds,
+                onToggleSelected = onToggleSongSelected,
+            )
 
             // Popular page
             1 -> SongListView(
@@ -488,6 +469,9 @@ fun HomeScreen(
                 playlists = state.playlists,
                 sharedSyncIds = state.sharedPlaylistSyncIds,
                 sharedWithPeopleSyncIds = state.playlistsSharedWithPeople,
+                playlistCount = state.playlistCount,
+                query = state.playlistQuery,
+                onQueryChange = onSearchPlaylists,
                 onCreatePlaylist = onCreatePlaylist,
                 navigateToPlaylistById = navigateToPlaylistById
             )
@@ -507,9 +491,6 @@ fun HomeScreen(
                 onPageSelected = { currentPage = it },
                 onNavigateToTuner = onNavigateToTuner,
                 onOpenSettings = { showAboutDialog = true },
-                header = if (showCreateTab) {
-                    { createTabButton(Modifier) }
-                } else null,
             )
             Column(
                 modifier = Modifier
@@ -525,7 +506,7 @@ fun HomeScreen(
                         .fillMaxSize()
                         .padding(horizontal = 8.dp)
                 ) {
-                    pageContent(currentPage, false)
+                    pageContent(currentPage)
                 }
             }
         }
@@ -599,7 +580,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxHeight()
             ) { page ->
-                pageContent(page, true)
+                pageContent(page)
             }
         }
 
@@ -682,10 +663,8 @@ private fun HomeNavigationRail(
     onPageSelected: (Int) -> Unit,
     onNavigateToTuner: () -> Unit,
     onOpenSettings: () -> Unit,
-    header: (@Composable ColumnScope.() -> Unit)?,
 ) {
     NavigationRail(
-        header = header,
         containerColor = Color.Unspecified,
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical),
     ) {
@@ -757,7 +736,6 @@ private fun HomeScreenPreview() {
             onCreateSelectionTargetPlaylist = {_,_->},
             onAddSelectedSongsToPlaylist = {},
             onThemeSelectionChange = {},
-            onFontStyleSelectionChange = {},
             onAutoscrollModeSelectionChange = {},
             navigateToTabByTabId = { _, _ -> },
             navigateToPlaylistById = {},

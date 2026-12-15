@@ -29,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -40,6 +41,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -100,6 +106,11 @@ fun TabTopAppBar(isFavorite: Boolean,
                  showUseFlats: Boolean = true,
                  useFlats: Boolean = false,
                  onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
+                 /**
+                  * Whether tabs are shown in a monospace font, and what switches it
+                  */
+                 monospace: Boolean = false,
+                 onMonospaceToggled: (monospace: Boolean) -> Unit = {},
                  /**
                   * Opens the feedback form, to report a problem with this tab
                   */
@@ -236,6 +247,16 @@ fun TabTopAppBar(isFavorite: Boolean,
                         }
                     )
                 }
+                DropdownMenuItem(
+                    text = { Text(text = stringResource(R.string.tab_use_monospace), modifier = Modifier.padding(top = 2.dp)) },
+                    // the whole item toggles it, so the switch itself takes no clicks
+                    trailingIcon = { Switch(checked = monospace, onCheckedChange = null) },
+                    onClick = { onMonospaceToggled(!monospace) },
+                    modifier = Modifier.semantics {
+                        role = Role.Switch
+                        toggleableState = ToggleableState(monospace)
+                    },
+                )
                 DropdownMenuItem(
                     text = {
                         Row {

@@ -135,6 +135,28 @@ class FilesAndMicrophoneTest {
     }
 
     @Test
+    fun followingAgainStartsFromThePositionSetNotWhereItLastStopped() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = "[Verse]\n[tab]{ch:C}Hey {ch:G}there {ch:Am}Delilah {ch:F}what[/tab]").tabId)
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        tab.tapAutoscroll()
+        settle()
+        tab.startListening()
+        settle()
+        tab.setFollowPosition(3)
+        assertEquals("F", tab.state.shown().currentChord?.name)
+        tab.stopListening()
+        settle()
+        assertEquals(null, tab.state.shown().currentChord)
+
+        // the player is back at the start; the tab shouldn't be sent to where it left off
+        tab.setFollowPosition(0)
+        tab.startListening()
+        settle()
+
+        assertEquals("C", tab.state.shown().currentChord?.name)
+    }
+
+    @Test
     fun aMicrophoneThatCantBeOpenedFallsBackToTimedScrolling() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
         tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)

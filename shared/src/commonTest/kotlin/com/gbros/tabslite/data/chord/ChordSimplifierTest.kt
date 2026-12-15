@@ -48,6 +48,16 @@ class ChordSimplifierTest {
     }
 
     @Test
+    fun seventhSusChordsAreKeptAtTheSeventhsLevelButNotTurnedIntoSevenths() {
+        assertEquals("F#7sus4", ChordSimplifier.simplify("F#7sus4", ChordProfile.forLevel(2)))
+        assertEquals("F#7sus", ChordSimplifier.simplify("F#7sus", ChordProfile.forLevel(2)))
+        assertEquals("F#", ChordSimplifier.simplify("F#7sus4", ChordProfile.forLevel(1)))
+        // with 7 chords kept but not sus, it's the sus chord that stays (here dropped), not a plain seventh
+        val noSus = ChordProfile(kept = setOf(ChordQuality.MAJOR, ChordQuality.DOM7), keepBass = false)
+        assertEquals("F#", ChordSimplifier.simplify("F#7sus4", noSus))
+    }
+
+    @Test
     fun chordsAlreadySimpleEnoughKeepTheirSpelling() {
         val profile = ChordProfile.forLevel(2)
         assertEquals("Amin", ChordSimplifier.simplify("Amin", profile))
@@ -147,7 +157,7 @@ class ChordSimplifierTest {
     fun removingMinorsMovesDownWithTheRestAdded() {
         val (level, changes) = ChordCustomization(removed = setOf(ChordQuality.MINOR)).normalize(2)
         assertEquals(0, level)
-        assertEquals(ChordCustomization(added = setOf(ChordQuality.DOM7, ChordQuality.MIN7, ChordQuality.SUS4)), changes)
+        assertEquals(ChordCustomization(added = setOf(ChordQuality.DOM7, ChordQuality.MIN7, ChordQuality.SUS4, ChordQuality.SEVEN_SUS4)), changes)
         assertEquals(ChordProfile.forLevel(2).kept - ChordQuality.MINOR, changes.applyTo(ChordProfile.forLevel(level)).kept)
     }
 
