@@ -194,7 +194,7 @@ fun NavController.navigateToPlaylistEntry(entryId: Int, source: UsageMetrics.Tab
  */
 fun NavGraphBuilder.tabScreen(
     onNavigateBack: () -> Unit,
-    onNavigateToArtistIdSongList: (artistId: String) -> Unit,
+    onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -249,7 +249,7 @@ fun NavGraphBuilder.tabScreen(
  * through a playlist and picking another version change the tab in the pane, so the list stays.
  */
 fun tabPane(
-    onNavigateToArtistIdSongList: (artistId: String) -> Unit,
+    onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -308,7 +308,7 @@ private fun TabDestination(
     source: UsageMetrics.TabSource? = null,
     lifecycleOwner: LifecycleOwner,
     onNavigateBack: () -> Unit,
-    onNavigateToArtistIdSongList: (artistId: String) -> Unit,
+    onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
     onNavigateToTabVersionById: (id: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -473,7 +473,7 @@ fun TabScreen(
     state: TabUiState,
     onNavigateBack: () -> Unit,
     onNavigateToTabByTabId: (id: String) -> Unit,
-    onArtistClicked: (artistId: String) -> Unit,
+    onArtistClicked: (artistId: String, artistName: String) -> Unit,
     onPlaylistNextSongClick: () -> Unit,
     onPlaylistPreviousSongClick: () -> Unit,
     onTransposeUpClick: () -> Unit,
@@ -560,7 +560,7 @@ fun TabScreen(
                     linkInteractionListener = LinkInteractionListener {
                         AppLog.d(TAG, "artist $artistId ($artistName) clicked")
                         if (!artistId.isNullOrEmpty()) {
-                            onArtistClicked(artistId)
+                            onArtistClicked(artistId, artistName)
                         }
                     }
                 )) {
@@ -1150,7 +1150,7 @@ private fun TabViewPreview() {
             onInstrumentSelected = { },
             onTuningSelected = { },
             onUseFlatsToggled = { _, _ -> },
-            onArtistClicked = { },
+            onArtistClicked = { _, _ -> },
             onExport = { _, _ -> },
             onUserMessageShown = { },
             onRate = { },
