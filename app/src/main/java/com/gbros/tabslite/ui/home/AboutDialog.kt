@@ -67,7 +67,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.data.AutoscrollMode
-import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.tryOpenUri
@@ -81,7 +80,6 @@ import com.gbros.tabslite.utilities.tryOpenUri
 fun AboutDialog(
     modifier: Modifier = Modifier,
     selectedTheme: ThemeSelection,
-    selectedFontStyle: FontStyle,
     selectedAutoscrollMode: AutoscrollMode,
     onDismissRequest: () -> Unit,
     /**
@@ -103,7 +101,6 @@ fun AboutDialog(
     onImportPlaylistsClicked: () -> Unit,
     onNavigateToTuner: () -> Unit,
     onSwitchThemeMode: (ThemeSelection) -> Unit,
-    onSwitchFontStyle: (FontStyle) -> Unit,
     onSwitchAutoscrollMode: (AutoscrollMode) -> Unit,
     onNavigateToAdvancedSettings: () -> Unit,
     onSendFeedbackClicked: () -> Unit,
@@ -158,10 +155,8 @@ fun AboutDialog(
                         MenuSection(shape = shape, title = stringResource(id = R.string.menu_section_settings)) {
                             SettingsRows(
                                 selectedTheme = selectedTheme,
-                                selectedFontStyle = selectedFontStyle,
                                 selectedAutoscrollMode = selectedAutoscrollMode,
                                 onSwitchThemeMode = onSwitchThemeMode,
-                                onSwitchFontStyle = onSwitchFontStyle,
                                 onSwitchAutoscrollMode = onSwitchAutoscrollMode,
                                 onNavigateToAdvancedSettings = onNavigateToAdvancedSettings
                             )
@@ -375,10 +370,8 @@ private fun MenuRow(icon: ImageVector?, title: String, onClick: () -> Unit, desc
 @Composable
 private fun SettingsRows(
     selectedTheme: ThemeSelection,
-    selectedFontStyle: FontStyle,
     selectedAutoscrollMode: AutoscrollMode,
     onSwitchThemeMode: (ThemeSelection) -> Unit,
-    onSwitchFontStyle: (FontStyle) -> Unit,
     onSwitchAutoscrollMode: (AutoscrollMode) -> Unit,
     onNavigateToAdvancedSettings: () -> Unit,
 ) {
@@ -396,20 +389,6 @@ private fun SettingsRows(
             )
         },
         onSelect = onSwitchThemeMode
-    )
-    DropdownSetting(
-        label = stringResource(R.string.font_style_selection_title),
-        selected = selectedFontStyle,
-        options = listOf(FontStyle.Modern, FontStyle.Mono),
-        optionLabel = { style ->
-            stringResource(
-                id = when (style) {
-                    FontStyle.Modern -> R.string.font_style_selection_modern
-                    FontStyle.Mono -> R.string.font_style_selection_mono
-                }
-            )
-        },
-        onSelect = onSwitchFontStyle
     )
     // Smart Scroll: autoscroll follows the chords being played instead of a set speed
     val smartScroll = selectedAutoscrollMode == AutoscrollMode.FollowChords
@@ -532,7 +511,6 @@ private fun AboutDialogPreview() {
     AppTheme {
         AboutDialog(
             selectedTheme = ThemeSelection.System,
-            selectedFontStyle = FontStyle.Modern,
             selectedAutoscrollMode = AutoscrollMode.Timed,
             onDismissRequest = {},
             onNavigateToAccount = {},
@@ -542,7 +520,6 @@ private fun AboutDialogPreview() {
             onImportPlaylistsClicked = {},
             onNavigateToTuner = {},
             onSwitchThemeMode = {},
-            onSwitchFontStyle = {},
             onSwitchAutoscrollMode = {},
             onNavigateToAdvancedSettings = {},
             onSendFeedbackClicked = {},
@@ -555,7 +532,6 @@ private fun AboutDialogWithoutAccountsPreview() {
     AppTheme {
         AboutDialog(
             selectedTheme = ThemeSelection.System,
-            selectedFontStyle = FontStyle.Modern,
             selectedAutoscrollMode = AutoscrollMode.Timed,
             onDismissRequest = {},
             onNavigateToAccount = null,
@@ -566,7 +542,6 @@ private fun AboutDialogWithoutAccountsPreview() {
             onImportPlaylistsClicked = {},
             onNavigateToTuner = {},
             onSwitchThemeMode = {},
-            onSwitchFontStyle = {},
             onSwitchAutoscrollMode = {},
             onNavigateToAdvancedSettings = {},
             onSendFeedbackClicked = {},

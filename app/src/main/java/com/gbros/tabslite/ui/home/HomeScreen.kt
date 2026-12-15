@@ -79,7 +79,6 @@ import com.gbros.tabslite.isStorageFull
 import com.gbros.tabslite.restartApp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
@@ -183,7 +182,6 @@ fun NavGraphBuilder.homeScreen(
                 onCreateSelectionTargetPlaylist = viewModel::createSelectionTargetPlaylist,
                 onAddSelectedSongsToPlaylist = viewModel::addSelectedSongsToPlaylist,
                 onThemeSelectionChange = viewModel::setAppTheme,
-                onFontStyleSelectionChange = viewModel::setTextStyle,
                 onAutoscrollModeSelectionChange = viewModel::setAutoscrollMode,
                 navigateToPlaylistById = onNavigateToPlaylist,
                 navigateToTabByTabId = { id, source -> openTab(TabTarget.Tab(id, source)) { onNavigateToTab(id, source) } },
@@ -222,7 +220,6 @@ fun HomeScreen(
     onCreateSelectionTargetPlaylist: (title: String, description: String) -> Unit,
     onAddSelectedSongsToPlaylist: () -> Unit,
     onThemeSelectionChange: (ThemeSelection) -> Unit,
-    onFontStyleSelectionChange: (FontStyle) -> Unit,
     onAutoscrollModeSelectionChange: (AutoscrollMode) -> Unit,
     navigateToTabByTabId: (id: String, source: TabSource) -> Unit,
     navigateToPlaylistById: (id: Int) -> Unit,
@@ -293,7 +290,6 @@ fun HomeScreen(
         val context = LocalContext.current
         AboutDialog(
             selectedTheme = state.appTheme,
-            selectedFontStyle = state.fontStyle,
             selectedAutoscrollMode = state.autoscrollMode,
             onDismissRequest = { showAboutDialog = false },
             onCreateTabClicked = {
@@ -340,7 +336,6 @@ fun HomeScreen(
                 showAboutDialog = false
                 onNavigateToTuner()
             },
-            onSwitchFontStyle = onFontStyleSelectionChange,
             onSwitchAutoscrollMode = onAutoscrollModeSelectionChange,
             onNavigateToAdvancedSettings = {
                 showAboutDialog = false
@@ -757,7 +752,6 @@ private fun HomeScreenPreview() {
             onCreateSelectionTargetPlaylist = {_,_->},
             onAddSelectedSongsToPlaylist = {},
             onThemeSelectionChange = {},
-            onFontStyleSelectionChange = {},
             onAutoscrollModeSelectionChange = {},
             navigateToTabByTabId = { _, _ -> },
             navigateToPlaylistById = {},

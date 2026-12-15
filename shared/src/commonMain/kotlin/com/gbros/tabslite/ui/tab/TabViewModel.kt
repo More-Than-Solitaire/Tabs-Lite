@@ -1582,6 +1582,13 @@ class TabViewModel(
         viewModelScope.launch { settings.setChordNotation(notation) }
     }
 
+    /**
+     * Show tabs in a monospace font (or the modern font), in this tab and in other tabs
+     */
+    fun onFontStyleChange(style: FontStyle) {
+        viewModelScope.launch { settings.setFontStyle(style) }
+    }
+
     fun onChordsPinnedToggled(pinChords: Boolean) {
         viewModelScope.launch { settings.setPinChords(pinChords) }
     }
