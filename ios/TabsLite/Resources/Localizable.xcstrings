@@ -6663,6 +6663,18 @@
         }
       }
     },
+    "tab_use_monospace": {
+      "comment": "Switch menu item on the tab screen. When checked, the tab is shown in a monospace font instead of the modern font",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monospace font"
+          }
+        }
+      }
+    },
     "tab_version_abbreviation": {
       "comment": "Shortened version number for display in places where space is limited (like in search results)",
       "extractionState": "manual",
