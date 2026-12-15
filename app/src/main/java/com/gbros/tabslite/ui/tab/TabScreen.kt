@@ -97,6 +97,7 @@ import com.gbros.tabslite.data.tab.TabText
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HideSystemBars
 import com.gbros.tabslite.utilities.KeepScreenOn
+import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
 import com.gbros.tabslite.utilities.ProvideKeyboardShortcutHelp
@@ -620,6 +621,19 @@ fun TabScreen(
             onToggleAutoscroll = onAutoscrollButtonClick,
             scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } },
         )
+    }
+
+    if (LocalIsTv.current) {
+        OnKeyboardShortcut { event ->
+            handleTvRemoteKeyEvent(
+                event = event,
+                atTop = !scrollState.canScrollBackward,
+                viewportHeightPx = scrollState.layoutInfo.viewportSize.height,
+                lineHeightPx = lineHeightPx,
+                onToggleAutoscroll = onAutoscrollButtonClick,
+                scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } },
+            )
+        }
     }
 
     // keyboard shortcuts. Moving through the playlist from the keyboard goes with the page turner
