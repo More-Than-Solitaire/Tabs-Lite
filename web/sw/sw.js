@@ -51,7 +51,8 @@ async function navigation(request) {
   // `no-cache` asks Hosting whether the page changed rather than trusting the browser's HTTP cache:
   // an old copy of the page points at scripts the last deploy removed, and would load blank
   const network = fetch(request.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' }).then((response) => {
-    if (response.ok) cache.put('/', response.clone());
+    // only the page itself: opening /icon.png or /robots.txt directly must not replace the app shell
+    if (response.ok && (response.headers.get('content-type') || '').includes('text/html')) cache.put('/', response.clone());
     return response;
   });
   const timeout = new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS));

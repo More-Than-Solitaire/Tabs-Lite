@@ -15,6 +15,7 @@
   /* The bright yellow of the app icon and store listing */
   --brand: #f8bd2a;
   --on-brand: #261a00;
+  --error: #ba1a1a;
   /* Dropdown arrow, stroked in --fg (a data URI can't use currentColor) */
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231e1b16' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -39,6 +40,7 @@
     --chord: var(--primary);
     --hero-bg: var(--primary-container);
     --hero-fg: var(--on-primary-container);
+    --error: #ffb4ab;
     --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23e9e1d8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
@@ -59,6 +61,7 @@
   --chord: var(--primary);
   --hero-bg: var(--primary-container);
   --hero-fg: var(--on-primary-container);
+  --error: #ffb4ab;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23e9e1d8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
@@ -122,7 +125,7 @@ button[aria-pressed='true'] {
 }
 
 .status.error {
-  color: #ba1a1a;
+  color: var(--error);
 }
 
 /* For screen readers only */
@@ -1655,7 +1658,7 @@ select {
 }
 
 .piano .bass-dot {
-  fill: #ba1a1a;
+  fill: var(--error);
 }
 
 /* Account */
@@ -1688,7 +1691,7 @@ select {
 }
 
 button.danger {
-  color: #ba1a1a;
+  color: var(--error);
 }
 
 .link-button {
@@ -1733,7 +1736,6 @@ button.danger {
 
 .tuner {
   --in-tune: #2e9e6a;
-  --error: #ba1a1a;
   max-width: 36rem;
   margin: 0 auto;
 }
