@@ -5,7 +5,6 @@ import type { Tab } from '../data/tabs';
 import { ratingSummary } from '../model/rating';
 import { selectedType, typeCounts, versionsOfType } from '../model/versions';
 import { navigate } from '../router';
-import { SearchBox } from './components/SearchBox';
 import { useTitle } from './components/useTitle';
 import { createTabUrl, tabUrl } from './routes';
 import { capitalize } from './text';
@@ -53,7 +52,6 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
       return (
         <section>
           <p class="status">This song wasn't found.</p>
-          <SearchBox />
         </section>
       );
     case 'error':

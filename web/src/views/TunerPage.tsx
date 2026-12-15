@@ -70,6 +70,7 @@ export function TunerPage() {
 
   const tracker = useRef(new PitchTracker()).current;
   const listener = useRef<Listener | null>(null);
+  const unmounted = useRef(false);
   const ignoreUntil = useRef(0);
   const advanceTimer = useRef<number | undefined>(undefined);
   // the frame callback runs outside render, so it reads the latest state through refs
@@ -80,7 +81,9 @@ export function TunerPage() {
 
   useTitle('Tuner');
   useEffect(() => {
+    unmounted.current = false;
     return () => {
+      unmounted.current = true;
       listener.current?.stop();
       stopTone();
       window.clearTimeout(advanceTimer.current);
@@ -139,7 +142,13 @@ export function TunerPage() {
     listener.current = null;
     setMic('starting');
     try {
-      listener.current = await listen(windowSizeFor(state.current.tuning.strings), onFrame);
+      const started = await listen(windowSizeFor(state.current.tuning.strings), onFrame);
+      if (unmounted.current) {
+        // the page was left while the permission prompt was open: don't keep the microphone running
+        started.stop();
+        return;
+      }
+      listener.current = started;
       setMic('listening');
     } catch (e) {
       const name = (e as { name?: string }).name;

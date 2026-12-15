@@ -126,7 +126,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             key={row.key}
             entry={row.entry}
             tab={row.tab}
-            loading={!tabs}
+            loading={!tabs && !error}
             href={entryUrl(row)}
             onRemove={() => localOnly.guard(() => edit((p) => removeEntry(p, row.index)))}
             dragging={reorder.drag?.from === row.index}
