@@ -26,7 +26,7 @@ import { isFavorite, toggleFavorite } from '../model/playlists';
 import { parseTabContent } from '../model/tabContent';
 import { emptyDocument, usedChords, type EditorMode, type TabDocument } from '../model/tabDocument';
 import { insertChordTag, parseMarkup, serializeMarkup } from '../model/tabMarkup';
-import { navigate } from '../router';
+import { guardNavigation, navigate } from '../router';
 import { updateLibrary } from '../store/library';
 import { usePreferences } from '../store/settings';
 import { ChordDialog } from './components/ChordDialog';
@@ -167,8 +167,12 @@ export function CreateTabPage({
   }, [songId, fromTabId, mode]);
 
   // A fix starts from the user's earlier fix if it's still waiting for review, or else from the tab.
+  // It runs once per source tab: signing in or out afterwards must not replace what was typed. It
+  // runs again for the same tab only if filling it in didn't succeed (e.g. an edit needs its author).
+  const prefilled = useRef('');
   useEffect(() => {
-    if (!baseTabId || !account.ready) return;
+    const prefillKey = `${mode}:${baseTabId}`;
+    if (!baseTabId || !account.ready || prefilled.current === prefillKey) return;
     let cancelled = false;
     Promise.all([fetchTab(baseTabId), mode === 'fix' ? fetchMyTabFix(baseTabId).catch(() => null) : null]).then(
       ([tab, pending]) => {
@@ -202,6 +206,7 @@ export function CreateTabPage({
           capo: start.capo,
         });
         setSummary(pending?.summary ?? '');
+        prefilled.current = prefillKey;
       },
       (e) => {
         reportError(e, 'create_tab.prefill');
@@ -213,13 +218,19 @@ export function CreateTabPage({
     };
   }, [baseTabId, mode, account.ready, uid]);
 
-  // Warn before leaving the page (reload, close) with unsaved work.
+  // Warn before leaving the page (reload, close, a link, Back) with unsaved work.
+  /** Set as soon as a submission succeeds, before the page re-renders, so leaving after it isn't questioned */
+  const submitted = useRef(false);
   const dirty = editor.content !== '' && editor.content !== original?.content && submission.kind !== 'done';
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    const removeGuard = guardNavigation(() => submitted.current || window.confirm('Discard this tab? What you wrote hasn’t been submitted.'));
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      removeGuard();
+    };
   }, [dirty]);
 
   const song = canChangeSong ? pickedSongNames(picked) : songState.kind === 'loaded' ? songState.song : null;
@@ -227,12 +238,14 @@ export function CreateTabPage({
 
   /** Why the tab can't be submitted yet, or null if it can */
   const findProblem = (): string | null => {
+    // once loading the tab has failed (its error is shown above), it's no longer "loading"
+    const notLoaded = prefillError ? 'The tab couldn’t be loaded.' : 'Loading the tab…';
     if (!uid) return 'Sign in to submit.';
     switch (mode) {
       case 'edit':
-        return original && ownTab ? validateOwnTabEdit(fields, original) : 'Loading the tab…';
+        return original && ownTab ? validateOwnTabEdit(fields, original) : notLoaded;
       case 'fix':
-        return original ? validateTabFix({ ...fields, summary }, original) : 'Loading the tab…';
+        return original ? validateTabFix({ ...fields, summary }, original) : notLoaded;
       case 'new':
       case 'version':
         return validateNewTab(fields, song);
@@ -273,6 +286,7 @@ export function CreateTabPage({
     try {
       if (mode === 'edit' && ownTab) {
         await updateOwnTab(ownTab, fields);
+        submitted.current = true;
         setSubmission({ kind: 'done', tabId: ownTab.id });
         navigate(tabUrl(ownTab.id), true);
         return;

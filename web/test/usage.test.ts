@@ -57,6 +57,11 @@ describe('tabSource', () => {
     expect(tabSource('/tab/:id', null, FAVORITES_ID)).toBe('version');
     expect(tabSource(null, null, FAVORITES_ID)).toBe('link');
   });
+
+  it('is created after the create page, where new tabs are made', () => {
+    expect(tabSource('/create', null, FAVORITES_ID)).toBe('created');
+    expect(tabSource('/create/tab', null, FAVORITES_ID)).toBe('created');
+  });
 });
 
 describe('ratings', () => {
