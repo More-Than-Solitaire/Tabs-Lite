@@ -148,9 +148,7 @@ async function carryOut(
 ): Promise<{ written: Map<string, DocumentData>; failure?: { error: unknown } }> {
   const playlists = collection(db, PLAYLISTS);
   const writes: { action: Action; remoteId: string; data: DocumentData; failed: Promise<{ error: unknown } | null> }[] = [];
-  let library = getLibrary();
   for (const action of actions) {
-    library = applyLocally(library, action);
     const data = await remoteWrite(uid, action, remoteDocs.get(action.syncId));
     if (!data) {
       updateHashes(state, action);
@@ -164,7 +162,9 @@ async function carryOut(
     );
     writes.push({ action, remoteId, data, failed });
   }
-  applyFromSync(() => library);
+  // applied to the library as it is now, not as it was when sync started, so an edit made while
+  // the network work above was awaited isn't overwritten
+  applyFromSync((library) => actions.reduce(applyLocally, library));
 
   // A refused write (Pro may have just ended) leaves the playlist's sync state as it was, so the
   // next sync sees this browser's change as unsent, and still has the base to merge against.

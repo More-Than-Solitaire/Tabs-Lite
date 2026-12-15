@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import io.ktor.client.network.sockets.ConnectTimeoutException
@@ -24,6 +25,12 @@ class ErrorReportsTest {
     @Before
     fun useTheAppsReporter() {
         ErrorReports.reporter = SentryErrorReporter
+    }
+
+    // the reporter is global, so later tests in this JVM must not report through it
+    @After
+    fun resetTheReporter() {
+        ErrorReports.reporter = ErrorReporter.None
     }
 
     @Test
