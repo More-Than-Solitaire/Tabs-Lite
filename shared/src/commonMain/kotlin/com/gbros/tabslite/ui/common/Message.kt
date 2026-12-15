@@ -45,6 +45,7 @@ enum class Message(val key: String) {
     TabNotFound("message_tab_not_found"),
     TabPlaylistEntryNotFound("message_tab_playlist_entry_not_found"),
     TabSaveFailed("message_tab_save_failed"),
+    TabDeleteFailed("message_tab_delete_failed"),
     TabStatusChangeFailed("message_tab_status_change_failed"),
     TabUnavailableForLegalReasons("message_tab_unavailable_for_legal_reasons"),
     AccessRemoveFailed("message_access_remove_failed"),

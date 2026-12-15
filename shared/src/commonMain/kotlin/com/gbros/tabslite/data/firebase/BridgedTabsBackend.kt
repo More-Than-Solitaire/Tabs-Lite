@@ -162,6 +162,22 @@ class BridgedTabsBackend(
         AppLog.v(TAG, "Set own tab $tabId to ${status.serverName}")
     }
 
+    override suspend fun deleteOwnTab(tabId: String) {
+        signedInUidForSubmitting()
+        firestoreCall {
+            // the rules for these need the tab to exist, so they go first; ten at a time, to stay
+            // under the rules' limit on document reads
+            val children = listOf(tabAccess(tabId), "$TABS/$tabId/${SharingRules.INVITES_COLLECTION}").flatMap { collection ->
+                firestore.get(FirestoreQuery(collection, null), serverOnly = true).documents.map { "$collection/${it.id}" }
+            }
+            for (chunk in children.chunked(DELETE_BATCH_SIZE)) {
+                firestore.batch(*chunk.map { FirestoreWrite.Delete(it) }.toTypedArray())
+            }
+            firestore.batch(FirestoreWrite.Delete("$TABS/$tabId"))
+        }
+        AppLog.v(TAG, "Deleted own tab $tabId")
+    }
+
     //#endregion
 
     //#region chords
@@ -542,6 +558,9 @@ class BridgedTabsBackend(
 
         /** Firestore rejects 'in' queries with more than 30 comparison values */
         const val FIRESTORE_MAX_IN_VALUES = 30
+
+        /** How many documents under a tab one batch deletes: firestore.rules reads the tab for each */
+        const val DELETE_BATCH_SIZE = 10
 
         /** The statuses of tabs anyone can read */
         val PUBLIC_STATUSES = listOf(Tab.STATUS_APPROVED, Tab.STATUS_PENDING)

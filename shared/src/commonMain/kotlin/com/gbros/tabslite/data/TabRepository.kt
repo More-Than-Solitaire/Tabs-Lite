@@ -423,6 +423,15 @@ class TabRepository(
         dataAccess.upsert(dataAccess.getTabInstance(tab.tabId).copy(status = status.serverName, readers = readers))
     }
 
+    /**
+     * Delete the signed-in user's own private [tab] from the server and from here, playlists
+     * included. People it was shared with lose access; their copies go when they next open it.
+     */
+    suspend fun deleteOwnTab(tab: Tab) {
+        withWriteTimeout { backend.deleteOwnTab(tab.tabId) }
+        dataAccess.deleteTab(tab.tabId)
+    }
+
     //#region sharing private tabs with people
 
     /**
