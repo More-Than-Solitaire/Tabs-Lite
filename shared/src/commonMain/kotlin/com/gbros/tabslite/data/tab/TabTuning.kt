@@ -30,6 +30,13 @@ enum class TabTuning(val notes: String) {
          * @throws IllegalArgumentException if there's no such tuning
          */
         fun fromString(tuning: String): TabTuning =
-            entries.firstOrNull { it.name == tuning || it.notes == tuning } ?: throw IllegalArgumentException("Invalid tuning string: $tuning")
+            fromStringOrNull(tuning) ?: throw IllegalArgumentException("Invalid tuning string: $tuning")
+
+        /**
+         * Like [fromString], but null for a tuning that isn't one of these (a ukulele or bass tuning, Drop C, …), as
+         * tabs from other sources can have. The form then asks for a tuning instead of failing to open.
+         */
+        fun fromStringOrNull(tuning: String): TabTuning? =
+            entries.firstOrNull { it.name == tuning || it.notes == tuning }
     }
 }
