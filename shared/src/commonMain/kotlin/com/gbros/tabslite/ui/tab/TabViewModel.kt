@@ -1266,7 +1266,9 @@ class TabViewModel(
 
         val newListener = ChordFollowListener(input, sequence, source.value?.tab?.capo ?: 0, followIndex.coerceIn(0, sequence.events.size - 1))
         listener = newListener
-        screen.update { it.copy(listening = true) }
+        // drop the position from the last time it listened: it's where the player was then, and
+        // showing it first would scroll the tab there before the new one is known
+        screen.update { it.copy(listening = true, followState = null) }
         followStarted = TimeSource.Monotonic.markNow()
         listenJob = viewModelScope.launch(ioDispatcher) {
             try {
@@ -1292,7 +1294,7 @@ class TabViewModel(
         listenJob?.cancel()
         listenJob = null
         listener = null
-        screen.update { it.copy(listening = false) }
+        screen.update { it.copy(listening = false, followState = null) }
         followStarted?.let { started ->
             UsageMetrics.tabChordFollowEnded(started.elapsedNow().toDouble(DurationUnit.SECONDS), chordsFollowed, keyOffsetFound)
         }
@@ -1309,6 +1311,9 @@ class TabViewModel(
     fun onFollowPositionSet(eventIndex: Int) {
         followIndex = eventIndex
         listener?.seek(eventIndex)
+        // show it at once rather than when the next audio arrives, so the tab doesn't scroll back
+        // to the position it had before
+        screen.update { s -> s.copy(followState = s.followState?.copy(eventIndex = eventIndex)) }
     }
 
     fun onFavoriteButtonClick() {
