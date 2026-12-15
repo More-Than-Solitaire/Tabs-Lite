@@ -5146,6 +5146,42 @@
         }
       }
     },
+    "playlist_menu_more": {
+      "comment": "Screen reader label of the three dot button on a playlist's screen, which opens a menu with Delete and Send feedback",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More options"
+          }
+        }
+      }
+    },
+    "playlist_search_label": {
+      "comment": "Label of the field on the Playlists page for searching the user's playlists by name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search playlists"
+          }
+        }
+      }
+    },
+    "playlist_search_no_results": {
+      "comment": "Shown on the Playlists page when no playlist matches what the user searched for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No playlists match your search."
+          }
+        }
+      }
+    },
     "playlist_share_dialog_message": {
       "comment": "Explains who can open a shared playlist link",
       "extractionState": "manual",
@@ -6270,6 +6306,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Smart Scroll"
+          }
+        }
+      }
+    },
+    "song_not_selected": {
+      "comment": "Screen reader label of the empty circle in front of a song that isn't picked, while other songs in the playlist are picked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not selected"
           }
         }
       }

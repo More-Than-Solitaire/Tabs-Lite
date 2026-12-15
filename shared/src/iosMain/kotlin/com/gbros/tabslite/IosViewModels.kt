@@ -70,7 +70,7 @@ class IosViewModels(private val app: AppContainer) {
         openedWithInvite = openedWithInvite,
     )
 
-    fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account)
+    fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback)
 
     fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.account)
 

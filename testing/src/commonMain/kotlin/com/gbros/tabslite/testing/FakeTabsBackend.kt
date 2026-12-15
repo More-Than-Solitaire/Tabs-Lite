@@ -270,7 +270,7 @@ class FakeTabsBackend : TabsBackend {
     }
 
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> = respond {
-        // like BackendConnection: the signed-in query has three disjunctions per tab, and Firestore allows 30
+        // like BridgedTabsBackend: the signed-in query has three disjunctions per tab, and Firestore allows 30
         if (tabIds.size > TabsBackend.MAX_TABS_PER_FETCH) throw IllegalArgumentException("Fake server: too many disjunctions")
         // like firestore.rules: public tabs, and private ones that list the signed-in user as a reader
         val found = tabIds.filter { it !in takenDown }.mapNotNull { tabs[it] }.filter { it.isReadableBy(signedInUid) }

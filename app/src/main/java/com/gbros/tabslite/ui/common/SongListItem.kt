@@ -36,6 +36,10 @@ fun SongListItem(
      * Whether the song is picked (see [SongSelection]), which highlights it
      */
     selected: Boolean = false,
+    /**
+     * Whether a picked song has a check mark in front of it; false where the caller draws one itself
+     */
+    showSelectedIcon: Boolean = true,
 ) {
     Card(
         colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
@@ -45,7 +49,7 @@ fun SongListItem(
             modifier = modifier
                 .absolutePadding(5.dp, 5.dp, 5.dp, 5.dp)
         ) {
-            if (selected) {
+            if (selected && showSelectedIcon) {
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = stringResource(R.string.song_selected),

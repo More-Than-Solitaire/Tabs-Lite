@@ -119,8 +119,8 @@ class AutoscrollPacer {
  * following the chords being played ([mode]), if the tab can be followed ([canFollowChords]). The
  * slider only shows for timed scrolling.
  *
- * While playing, the controls are drawn at [runningOpacity], or at least half opaque while
- * [revealed]. At 0 they're left out entirely, so taps reach the tab underneath.
+ * While playing, the controls are drawn at [runningOpacity], or fully opaque while
+ * [revealed] (the user is scrolling by hand). At 0 they're left out entirely, so taps reach the tab underneath.
  */
 @Composable
 fun AutoscrollFloatingActionButton(
@@ -144,7 +144,7 @@ fun AutoscrollFloatingActionButton(
 
     val targetOpacity = when {
         buttonIsTouched || sliderIsTouched || paused -> 1f
-        revealed -> maxOf(runningOpacity, REVEALED_MIN_OPACITY)
+        revealed -> 1f
         else -> runningOpacity
     }
     val animatedOpacity = remember { Animatable(targetOpacity) }
@@ -240,11 +240,6 @@ fun AutoscrollFloatingActionButton(
         }
     }
 }
-
-/**
- * While scrolling by hand, the button shows at least this opaque even if it's set fainter
- */
-private const val REVEALED_MIN_OPACITY = 0.5f
 
 /**
  * How long the button stays revealed after scrolling by hand stops
