@@ -46,7 +46,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -175,8 +175,9 @@ fun TuningPickerScreen(
     onSaveCustomTuning: (Tuning) -> Unit,
     onDeleteCustomTuning: (Tuning) -> Unit,
 ) {
-    var editorInstrument by remember { mutableStateOf<TunerInstrument?>(null) }
-    var editingTuning by remember { mutableStateOf<Tuning?>(null) }
+    // saved across rotation: the instrument the editor is open for, and the id of the tuning being edited
+    var editorInstrument by rememberSaveable { mutableStateOf<TunerInstrument?>(null) }
+    var editingTuningId by rememberSaveable { mutableStateOf<String?>(null) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val twoPane = maxWidth >= TWO_PANE_MIN_WIDTH
@@ -193,8 +194,8 @@ fun TuningPickerScreen(
                 instrument = instrument,
                 state = state,
                 onSelectTuning = { if (it.isAvailable(state.isPlus)) onSelectTuning(it) else onNavigateToAccount() },
-                onCreateCustom = { if (state.isPlus) { editingTuning = null; editorInstrument = instrument } else onNavigateToAccount() },
-                onEditCustom = { editingTuning = it; editorInstrument = it.instrument },
+                onCreateCustom = { if (state.isPlus) { editingTuningId = null; editorInstrument = instrument } else onNavigateToAccount() },
+                onEditCustom = { editingTuningId = it.id; editorInstrument = it.instrument },
                 onDeleteCustom = onDeleteCustomTuning,
                 onNavigateToAccount = onNavigateToAccount,
                 modifier = modifier
@@ -247,7 +248,9 @@ fun TuningPickerScreen(
         }
     }
 
-    editorInstrument?.let { instrument ->
+    val editingTuning = editingTuningId?.let { id -> state.customTunings.firstOrNull { it.id == id } }
+    // a tuning that was deleted (or isn't loaded yet) can't be edited, and mustn't open as a new one
+    editorInstrument?.takeIf { editingTuningId == null || editingTuning != null }?.let { instrument ->
         CustomTuningEditor(
             existing = editingTuning,
             initialInstrument = instrument,
@@ -255,12 +258,12 @@ fun TuningPickerScreen(
             notation = state.notation,
             onSave = {
                 editorInstrument = null
-                editingTuning = null
+                editingTuningId = null
                 onSaveCustomTuning(it)
             },
             onDismiss = {
                 editorInstrument = null
-                editingTuning = null
+                editingTuningId = null
             }
         )
     }

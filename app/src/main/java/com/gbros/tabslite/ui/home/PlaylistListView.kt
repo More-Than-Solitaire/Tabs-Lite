@@ -19,7 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+<<<<<<< HEAD
 import androidx.compose.runtime.remember
+=======
+>>>>>>> adbfe78be32cc44a46fbccdbf2dfd6f9f05fbcd0
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,9 +56,13 @@ fun PlaylistListView(
     onCreatePlaylist: (title: String, description: String) -> Unit,
     navigateToPlaylistById: (id: Int) -> Unit
 ) {
+<<<<<<< HEAD
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
     // what the field shows is kept here, so typing never waits on the ViewModel
     var searchText by rememberSaveable { mutableStateOf(query) }
+=======
+    var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
+>>>>>>> adbfe78be32cc44a46fbccdbf2dfd6f9f05fbcd0
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
