@@ -163,7 +163,7 @@ private struct NoteReadout: View {
 
     private func status(_ reading: TunerReading) -> String {
         if reading.inTune { return L.s("tuner_status_in_tune") }
-        if abs(reading.cents) < 10 { return L.s("tuner_status_almost") }
+        if reading.almostInTune { return L.s("tuner_status_almost") }
         return reading.cents < 0 ? L.s("tuner_status_tune_up") : L.s("tuner_status_tune_down")
     }
 }

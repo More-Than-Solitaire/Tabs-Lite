@@ -97,6 +97,10 @@ public struct TunerReading: Hashable, Sendable {
         self.stringIndex = stringIndex
         self.inTune = inTune
     }
+
+    /// `TunerReading.almostInTune`; `KotlinMirrorAgreementTests` checks the threshold against Kotlin's
+    public static let almostInTuneCents = 5.0
+    public var almostInTune: Bool { !inTune && abs(cents) <= Self.almostInTuneCents }
 }
 
 /// A sample of `TuningPresets` for the fakes, each instrument's standard tuning first. The app lists Kotlin's
