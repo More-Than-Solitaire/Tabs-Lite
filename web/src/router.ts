@@ -8,6 +8,37 @@ export function navigate(url: string, replace = false) {
   if (!replace) window.scrollTo(0, 0);
 }
 
+let guard: (() => boolean) | null = null;
+/** The URL of the page the user is on, to go back to when they decline to leave it with Back */
+let settledHref = location.href;
+
+/** Whether the page may be left now: true unless a guard is set and the user declines */
+function guardAllows(): boolean {
+  return !guard || guard();
+}
+
+/**
+ * Asks `confirmLeave` before in-app navigation (links, `navigate`) and Back/Forward leave the
+ * current page; it returns false to stay. Returns a function that removes the guard. (Reloading
+ * and closing the tab are for `beforeunload`.)
+ */
+export function guardNavigation(confirmLeave: () => boolean): () => void {
+  guard = confirmLeave;
+  return () => {
+    if (guard === confirmLeave) guard = null;
+  };
+}
+
+// Registered before any useLocation listener, so a declined Back is undone before pages see it.
+window.addEventListener('popstate', () => {
+  if (location.href === settledHref) return;
+  if (guardAllows()) settledHref = location.href;
+  else history.pushState(null, '', settledHref);
+});
+window.addEventListener('locationchange', () => {
+  settledHref = location.href;
+});
+
 /** Re-renders when the URL changes. */
 export function useLocation(): URL {
   const [url, setUrl] = useState(() => new URL(location.href));
