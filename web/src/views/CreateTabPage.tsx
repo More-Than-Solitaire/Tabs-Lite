@@ -167,8 +167,12 @@ export function CreateTabPage({
   }, [songId, fromTabId, mode]);
 
   // A fix starts from the user's earlier fix if it's still waiting for review, or else from the tab.
+  // It runs once per source tab: signing in or out afterwards must not replace what was typed. It
+  // runs again for the same tab only if filling it in didn't succeed (e.g. an edit needs its author).
+  const prefilled = useRef('');
   useEffect(() => {
-    if (!baseTabId || !account.ready) return;
+    const prefillKey = `${mode}:${baseTabId}`;
+    if (!baseTabId || !account.ready || prefilled.current === prefillKey) return;
     let cancelled = false;
     Promise.all([fetchTab(baseTabId), mode === 'fix' ? fetchMyTabFix(baseTabId).catch(() => null) : null]).then(
       ([tab, pending]) => {
@@ -202,6 +206,7 @@ export function CreateTabPage({
           capo: start.capo,
         });
         setSummary(pending?.summary ?? '');
+        prefilled.current = prefillKey;
       },
       (e) => {
         reportError(e, 'create_tab.prefill');
@@ -227,12 +232,14 @@ export function CreateTabPage({
 
   /** Why the tab can't be submitted yet, or null if it can */
   const findProblem = (): string | null => {
+    // once loading the tab has failed (its error is shown above), it's no longer "loading"
+    const notLoaded = prefillError ? 'The tab couldn’t be loaded.' : 'Loading the tab…';
     if (!uid) return 'Sign in to submit.';
     switch (mode) {
       case 'edit':
-        return original && ownTab ? validateOwnTabEdit(fields, original) : 'Loading the tab…';
+        return original && ownTab ? validateOwnTabEdit(fields, original) : notLoaded;
       case 'fix':
-        return original ? validateTabFix({ ...fields, summary }, original) : 'Loading the tab…';
+        return original ? validateTabFix({ ...fields, summary }, original) : notLoaded;
       case 'new':
       case 'version':
         return validateNewTab(fields, song);

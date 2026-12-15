@@ -182,7 +182,7 @@ const PRO_PATHS = /^\/(search|songs?|artists?)(\/|$)/;
 
 /** Pages that have a search box of their own, so the header doesn't add another */
 function hasOwnSearch(path: string): boolean {
-  return path === '/' || /^\/(search|song\/[^/]+|artist\/[^/]+)\/?$/.test(path);
+  return path === '/' || /^\/search\/?$/.test(path);
 }
 
 function Header({ path }: { path: string }) {
