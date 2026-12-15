@@ -1145,7 +1145,7 @@ class CreateTabViewModel(
             versionDescription = tab.versionDescription,
             summary = "",
             difficulty = difficultyOf(tab.difficulty),
-            tuning = TabTuning.fromString(tab.tuning),
+            tuning = TabTuning.fromStringOrNull(tab.tuning),
             capo = tab.capo,
         )
         val asTheFixIs = pendingFix?.let {
@@ -1154,7 +1154,7 @@ class CreateTabViewModel(
                 versionDescription = it.version_description,
                 summary = it.summary,
                 difficulty = difficultyOf(it.difficulty),
-                tuning = TabTuning.fromString(it.tuning),
+                tuning = TabTuning.fromStringOrNull(it.tuning),
                 capo = it.capo,
             )
         }
@@ -1203,7 +1203,7 @@ class CreateTabViewModel(
                         content = startingTab.content,
                         versionDescription = startingTab.versionDescription,
                         capo = startingTab.capo,
-                        tuning = TabTuning.fromString(startingTab.tuning),
+                        tuning = TabTuning.fromStringOrNull(startingTab.tuning),
                     )
                 )
             }
