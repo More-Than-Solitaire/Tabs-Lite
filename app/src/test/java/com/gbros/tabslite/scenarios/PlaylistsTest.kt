@@ -29,7 +29,29 @@ class PlaylistsTest {
     private fun TestApp.songsIn(playlistId: Int) = newPlaylistScreen(playlistId).state.shown().songs.map { it.tab.songName }
 
     @Test
-    fun songsStayInTheOrderTheyWereAdded() = app.scenario {
+    fun searchingPlaylistsShowsOnlyTheMatchingOnes() = app.scenario {
+        val home = newHome()
+        home.createPlaylist("Friday Gig", "Setlist for the bar")
+        home.createPlaylist("Practice")
+        home.createPlaylist("Campfire songs")
+
+        home.searchPlaylists("gig")
+        assertEquals(listOf("Friday Gig"), home.state.shown().playlists.map { it.title })
+        assertEquals(3, home.state.shown().playlistCount)
+
+        // every word has to match, in the title or the description
+        home.searchPlaylists("bar FRIDAY")
+        assertEquals(listOf("Friday Gig"), home.state.shown().playlists.map { it.title })
+
+        home.searchPlaylists("gig practice")
+        assertEquals(emptyList<String>(), home.state.shown().playlists.map { it.title })
+
+        home.searchPlaylists("  ")
+        assertEquals(setOf("Friday Gig", "Practice", "Campfire songs"), home.state.shown().playlists.map { it.title }.toSet())
+    }
+
+    @Test
+    fun songsStayInTheOrderTheyWereAdded()= app.scenario {
         val gig = playlistOf("Gig", "Creep", "Hallelujah", "Wonderwall")
 
         assertEquals(listOf("Creep", "Hallelujah", "Wonderwall"), songsIn(gig))

@@ -53,7 +53,18 @@ class FeedbackTest {
     }
 
     @Test
-    fun emptyFeedbackIsntSent() = app.scenario {
+    fun feedbackFromAPlaylistsMenuIsSentAndThanked() = app.scenario {
+        newHome().createPlaylist("Gig")
+        val playlist = newPlaylistScreen(newHome().state.shown().playlists.single().playlistId)
+
+        playlist.sendFeedback("Let me reorder faster")
+
+        assertEquals(Message.FeedbackSent, playlist.state.shown().userMessage?.message)
+        assertEquals("Let me reorder faster", sentFeedback.single().message)
+    }
+
+    @Test
+    fun emptyFeedbackIsntSent()= app.scenario {
         val home = newHome()
 
         home.sendFeedback("   ")
