@@ -1,9 +1,9 @@
 package com.gbros.tabslite.platform
 
-import android.util.Log
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.RemotePlaylists
 import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
@@ -32,7 +32,9 @@ class FirestoreRemotePlaylistStore : RemotePlaylistStore {
         // documents themselves didn't change
         val registration = query.addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
             if (error != null) {
-                Log.w(TAG, "Couldn't load synced playlists", error)
+                // fail the flow, so whoever collects it (the syncer) retries
+                ErrorReports.unexpected(TAG, "Couldn't load synced playlists", error, what = "playlist.listen")
+                close(error)
             } else if (snapshot != null) {
                 val documents = snapshot.documents.map { document -> RemotePlaylistStore.Document(document.id, document.data.orEmpty().toPlain()) }
                 trySend(RemotePlaylistStore.Snapshot(documents, snapshot.metadata.isFromCache))

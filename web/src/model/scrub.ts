@@ -1,0 +1,68 @@
+/**
+ * Removes private values from what is sent to Sentry. Page URLs can carry secrets in their query
+ * string or fragment (`?invite=<secret>`, email sign-in codes), so only the origin and path are
+ * kept. Kept free of the SDK so it can be tested.
+ */
+
+/** [url] without its query string and fragment; anything that isn't a URL is returned as it is. */
+export function scrubUrl(url: string): string {
+  const cut = url.search(/[?#]/);
+  return cut < 0 ? url : url.slice(0, cut);
+}
+
+/** The parts of a Sentry event, breadcrumb or span that can hold a page URL, as far as this scrubs. */
+interface WithUrls {
+  request?: { url?: string; query_string?: unknown; headers?: Record<string, string>; cookies?: unknown };
+  breadcrumbs?: { data?: Record<string, unknown> }[];
+  data?: Record<string, unknown>;
+  spans?: { data?: Record<string, unknown>; description?: string }[];
+  contexts?: { trace?: { data?: Record<string, unknown> } };
+}
+
+/** Data fields that hold a URL, or a URL with a query string and fragment */
+const URL_FIELDS = ['url', 'from', 'to', 'http.url', 'url.full', 'http.query', 'http.fragment', 'url.query', 'url.fragment'];
+
+function scrubData(data: Record<string, unknown> | undefined): void {
+  if (!data) return;
+  for (const key of URL_FIELDS) {
+    const value = data[key];
+    if (key === 'http.query' || key === 'http.fragment' || key === 'url.query' || key === 'url.fragment') {
+      delete data[key];
+    } else if (typeof value === 'string') {
+      data[key] = scrubUrl(value);
+    }
+  }
+}
+
+/** Strips query strings and fragments from every URL in an error or transaction event, in place. */
+export function scrubEvent<T extends WithUrls>(event: T): T {
+  const request = event.request;
+  if (request) {
+    if (request.url) request.url = scrubUrl(request.url);
+    delete request.query_string;
+    delete request.cookies;
+    if (request.headers) {
+      for (const name of Object.keys(request.headers)) {
+        if (name.toLowerCase() === 'referer') request.headers[name] = scrubUrl(request.headers[name]);
+      }
+    }
+  }
+  for (const breadcrumb of event.breadcrumbs ?? []) scrubData(breadcrumb.data);
+  for (const span of event.spans ?? []) {
+    scrubData(span.data);
+    if (span.description) span.description = scrubDescription(span.description);
+  }
+  scrubData(event.contexts?.trace?.data);
+  return event;
+}
+
+/** Strips private values from a breadcrumb, in place. */
+export function scrubBreadcrumb<T extends { data?: Record<string, unknown> }>(breadcrumb: T): T {
+  scrubData(breadcrumb.data);
+  return breadcrumb;
+}
+
+/** A span description like `GET https://host/path?query`: the URL part without its query string. */
+function scrubDescription(description: string): string {
+  return description.replace(/(https?:\/\/[^\s?#]*)[?#]\S*/g, '$1');
+}

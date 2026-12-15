@@ -29,6 +29,28 @@ class FeedbackTest {
     }
 
     @Test
+    fun feedbackThatCouldntBeSentSaysSo() = app.scenario {
+        feedbackFails = true
+        val home = newHome()
+
+        home.sendFeedback("Please add a metronome")
+
+        assertEquals(Message.FeedbackFailed, home.state.shown().userMessage?.message)
+        assertEquals(emptyList<UserFeedback>(), sentFeedback)
+    }
+
+    @Test
+    fun aProblemReportThatCouldntBeSentSaysSo() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        feedbackFails = true
+        val tabScreen = newTabScreen(wonderwall.tabId)
+
+        tabScreen.reportProblem("The chords are a line too low")
+
+        assertEquals(Message.FeedbackFailed, tabScreen.state.shown().userMessage?.message)
+    }
+
+    @Test
     fun feedbackSaysWhetherTheUserIsSignedInAndHasPro() = app.scenario {
         signIn("free-user")
         newHome().sendFeedback("Free")

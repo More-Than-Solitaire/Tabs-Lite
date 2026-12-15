@@ -48,7 +48,10 @@ object EditionServices {
      * Nothing to send with: in this edition the screens open an email to support instead of the
      * feedback form
      */
-    fun feedback(): FeedbackSender = FeedbackSender { _, _ -> AppLog.w(TAG, "Feedback can't be sent in the foss edition") }
+    fun feedback(): FeedbackSender = FeedbackSender { _, _ ->
+        AppLog.w(TAG, "Feedback can't be sent in the foss edition")
+        false
+    }
 
     /**
      * Nothing to do: nothing is cached on the device's storage but the app's database

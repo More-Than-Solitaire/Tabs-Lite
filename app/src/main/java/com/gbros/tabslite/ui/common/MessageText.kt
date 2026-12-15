@@ -14,6 +14,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.ErrorCreatingSong -> R.string.message_error_creating_song
     Message.ExportFailed -> R.string.message_export_failed
     Message.ExportSuccess -> R.string.message_export_success
+    Message.FeedbackFailed -> R.string.message_feedback_failed
     Message.FeedbackSent -> R.string.message_feedback_sent
     Message.FixFailed -> R.string.message_fix_failed
     Message.ImportFailed -> R.string.message_import_failed

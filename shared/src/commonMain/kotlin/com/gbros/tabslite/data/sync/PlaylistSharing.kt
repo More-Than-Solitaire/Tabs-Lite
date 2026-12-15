@@ -15,6 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -86,7 +87,20 @@ class PlaylistSharing(
                 _shared.value = emptySet()
                 _members.value = emptyMap()
                 if (uid != null) {
-                    store.observeOwned(uid).collect { snapshot -> onOwnedPlaylists(uid, snapshot) }
+                    var retryDelay = OBSERVE_RETRY_MIN_MS
+                    while (true) {
+                        try {
+                            store.observeOwned(uid).collect { snapshot -> onOwnedPlaylists(uid, snapshot) }
+                            break
+                        } catch (ex: CancellationException) {
+                            throw ex
+                        } catch (ex: Exception) {
+                            // the listener failed (and reported it): start it again
+                            AppLog.w(TAG, "Couldn't watch the shared playlists, trying again in ${retryDelay / 1000}s", ex)
+                            delay(retryDelay)
+                            retryDelay = (retryDelay * 2).coerceAtMost(OBSERVE_RETRY_MAX_MS)
+                        }
+                    }
                 }
             }
         }
@@ -310,6 +324,11 @@ class PlaylistSharing(
         if (!RemotePlaylists.isId(shareId)) return null
         // the rules only let others read a playlist while it's shared
         return store.read(shareId)?.let { fields -> RemotePlaylists.parseShared(fields, account.signedInUid.value) }
+    }
+
+    private companion object {
+        const val OBSERVE_RETRY_MIN_MS = 5_000L
+        const val OBSERVE_RETRY_MAX_MS = 5 * 60_000L
     }
 }
 

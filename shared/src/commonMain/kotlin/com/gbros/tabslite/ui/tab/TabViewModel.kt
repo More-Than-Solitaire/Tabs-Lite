@@ -1131,8 +1131,8 @@ class TabViewModel(
             "tab_id" to (source.value?.tab?.tabId ?: tabId),
         )
         viewModelScope.launch {
-            withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
-            screen.update { it.copy(userMessage = UserMessage(Message.FeedbackSent)) }
+            val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
+            screen.update { it.copy(userMessage = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)) }
         }
     }
 

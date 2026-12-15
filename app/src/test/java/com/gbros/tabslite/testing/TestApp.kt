@@ -126,7 +126,15 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * The feedback the user sent from the app, oldest first
      */
     val sentFeedback = mutableListOf<UserFeedback>()
-    private val feedback = FeedbackSender { sent, _ -> sentFeedback.add(sent) }
+
+    /**
+     * Whether sending feedback fails, as when the reporting service can't be reached
+     */
+    var feedbackFails = false
+    private val feedback = FeedbackSender { sent, _ ->
+        if (feedbackFails) return@FeedbackSender false
+        sentFeedback.add(sent)
+    }
 
     /**
      * The files on the device the user can import from and export to

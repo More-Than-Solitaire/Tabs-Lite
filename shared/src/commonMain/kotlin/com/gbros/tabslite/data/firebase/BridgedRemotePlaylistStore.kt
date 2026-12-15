@@ -3,7 +3,7 @@ package com.gbros.tabslite.data.firebase
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.RemotePlaylists
 import com.gbros.tabslite.data.sync.SharingRules
-import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -30,7 +30,10 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
                 }
 
                 override fun onError(error: FirebaseBridgeError) {
-                    AppLog.w(TAG, "Couldn't load synced playlists (${error.code})")
+                    // fail the flow, so whoever collects it (the syncer) retries
+                    val ex = FirebaseBridgeException(error.code, error.message)
+                    ErrorReports.unexpected(TAG, "Couldn't load synced playlists (${error.code})", ex, what = "playlist.listen")
+                    close(ex)
                 }
             },
         )
