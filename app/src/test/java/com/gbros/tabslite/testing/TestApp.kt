@@ -402,7 +402,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open a playlist, as from the Playlists tab
      */
     fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
-        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account))
+        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account, feedback = feedback, ioDispatcher = dispatcher))
         return TestPlaylistScreen(viewModel).also(::open)
     }
 

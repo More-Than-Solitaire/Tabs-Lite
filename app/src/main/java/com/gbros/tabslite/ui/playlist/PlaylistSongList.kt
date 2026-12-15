@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -141,8 +145,18 @@ fun PlaylistSongList(
                                         ),
                                     colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
                                 ) {
-                                    Row {
-                                        IconButton(
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (selectedEntryIds.isNotEmpty()) {
+                                            // while songs are picked, a check mark replaces the drag handle,
+                                            // and songs can't be reordered
+                                            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                                    contentDescription = stringResource(if (selected) R.string.song_selected else R.string.song_not_selected),
+                                                    tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        } else IconButton(
                                             modifier = Modifier.draggableHandle(
                                                 onDragStopped = {
                                                     // save where the song was dropped, by its new neighbour's
@@ -164,7 +178,8 @@ fun PlaylistSongList(
                                                 contentDescription = stringResource(R.string.generic_action_drag_to_reorder)
                                             )
                                         }
-                                        SongListItem(song = it.tab, selected = selected)
+                                        // the check mark beside it shows whether it's picked
+                                        SongListItem(song = it.tab, selected = selected, showSelectedIcon = false)
                                     }
                                 }
                             }

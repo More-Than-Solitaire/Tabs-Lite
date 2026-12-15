@@ -165,6 +165,7 @@ fun NavGraphBuilder.homeScreen(
                 onFavoriteSongListSortByChange = viewModel::sortFavorites,
                 onPopularSongListSortByChange = viewModel::sortPopular,
                 onPlaylistsSortByChange = viewModel::sortPlaylists,
+                onSearchPlaylists = viewModel::searchPlaylists,
                 searchBarQuery = searchBarQuery,
                 searchBarSuggestions = viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle().value,
                 onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
@@ -205,6 +206,7 @@ fun HomeScreen(
     onFavoriteSongListSortByChange: (SortBy) -> Unit,
     onPopularSongListSortByChange: (SortBy) -> Unit,
     onPlaylistsSortByChange: (PlaylistsSortBy) -> Unit,
+    onSearchPlaylists: (query: String) -> Unit = {},
     searchBarQuery: String,
     searchBarSuggestions: SearchSuggestionsUiState,
     onTabSearchBarQueryChange: (query: String) -> Unit,
@@ -488,6 +490,9 @@ fun HomeScreen(
                 playlists = state.playlists,
                 sharedSyncIds = state.sharedPlaylistSyncIds,
                 sharedWithPeopleSyncIds = state.playlistsSharedWithPeople,
+                playlistCount = state.playlistCount,
+                query = state.playlistQuery,
+                onQueryChange = onSearchPlaylists,
                 onCreatePlaylist = onCreatePlaylist,
                 navigateToPlaylistById = navigateToPlaylistById
             )
