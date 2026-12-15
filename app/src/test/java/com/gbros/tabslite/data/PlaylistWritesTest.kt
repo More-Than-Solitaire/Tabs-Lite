@@ -35,6 +35,47 @@ class PlaylistWritesTest {
 
     private suspend fun tabIdsIn(playlistId: Int) = dataAccess.getOrderedEntriesInPlaylist(playlistId).map { it.tabId }
 
+    /**
+     * The stored links of a playlist's entries as tab -> (previous tab, next tab), read straight
+     * from the table: [DataAccess.getOrderedEntriesInPlaylist] repairs broken links, so it can't
+     * show them
+     */
+    private suspend fun storedLinks(playlistId: Int): Map<String, Pair<String?, String?>> {
+        val entries = dataAccess.getAllEntriesInPlaylist(playlistId)
+        val tabOf = entries.associate { it.entryId to it.tabId }
+        return entries.associate { it.tabId to (it.prevEntryId?.let(tabOf::getValue) to it.nextEntryId?.let(tabOf::getValue)) }
+    }
+
+    @Test
+    fun appendingLinksEntriesBothWays() = runBlocking {
+        val gig = newPlaylist("Gig")
+        for (id in listOf("a", "b", "c")) dataAccess.appendToPlaylist(gig, id, transpose = 0)
+
+        assertEquals(mapOf("a" to (null to "b"), "b" to ("a" to "c"), "c" to ("b" to null)), storedLinks(gig))
+    }
+
+    @Test
+    fun movingAnEntryRelinksItsNeighboursBothWays() = runBlocking {
+        val gig = newPlaylist("Gig")
+        for (id in listOf("a", "b", "c")) dataAccess.appendToPlaylist(gig, id, transpose = 0)
+        val ids = dataAccess.getAllEntriesInPlaylist(gig).associate { it.tabId to it.entryId }
+
+        dataAccess.moveEntry(ids.getValue("a"), ids.getValue("c"), after = true)
+
+        assertEquals(mapOf("b" to (null to "c"), "c" to ("b" to "a"), "a" to ("c" to null)), storedLinks(gig))
+    }
+
+    @Test
+    fun removingAnEntryFromTheMiddleJoinsItsNeighboursBothWays() = runBlocking {
+        val gig = newPlaylist("Gig")
+        for (id in listOf("a", "b", "c")) dataAccess.appendToPlaylist(gig, id, transpose = 0)
+        val middle = dataAccess.getAllEntriesInPlaylist(gig).first { it.tabId == "b" }
+
+        dataAccess.removeEntryFromPlaylist(middle)
+
+        assertEquals(mapOf("a" to (null to "c"), "c" to ("a" to null)), storedLinks(gig))
+    }
+
     @Test
     fun deletingAPlaylistDeletesItsEntries() = runBlocking {
         dataAccess.upsert(Tab(tabId = "1", songName = "Wonderwall", content = "[ch]Em7[/ch]"))
