@@ -24,7 +24,7 @@ enum class ChordQuality(val suffix: String, val fallback: ChordQuality?, val com
     SIX("6", MAJOR, ChordCommonness.UNCOMMON),
     MINOR_SIX("m6", MINOR, ChordCommonness.RARE),
     ADD9("add9", MAJOR, ChordCommonness.COMMON),
-    SEVEN_SUS4("7sus4", DOM7, ChordCommonness.UNCOMMON),
+    SEVEN_SUS4("7sus4", SUS4, ChordCommonness.UNCOMMON),
     MIN_MAJ7("m(maj7)", MINOR, ChordCommonness.RARE),
     DIM7("dim7", DIM, ChordCommonness.UNCOMMON),
     HALF_DIM("m7b5", MIN7, ChordCommonness.UNCOMMON),
@@ -47,7 +47,8 @@ data class ChordProfile(
         val ORIGINAL = ChordProfile(ChordQuality.entries.toSet(), keepBass = true, keepExtras = true, removeRepeats = false)
 
         private val MAJORS_AND_MINORS = setOf(ChordQuality.MAJOR, ChordQuality.MINOR)
-        private val UP_TO_SEVENTHS = MAJORS_AND_MINORS + setOf(ChordQuality.DOM7, ChordQuality.MIN7, ChordQuality.SUS4)
+        private val UP_TO_SEVENTHS = MAJORS_AND_MINORS +
+            setOf(ChordQuality.DOM7, ChordQuality.MIN7, ChordQuality.SUS4, ChordQuality.SEVEN_SUS4)
 
         /**
          * What each level of the simplify slider keeps: majors only, then minors too, then 7, m7

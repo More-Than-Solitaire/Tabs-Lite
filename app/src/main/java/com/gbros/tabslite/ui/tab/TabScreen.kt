@@ -74,6 +74,7 @@ import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
@@ -438,6 +439,7 @@ private fun TabDestination(
                 onNavigateToAccount = onNavigateToAccount,
             ),
             onChordNotationChange = viewModel::onChordNotationChange,
+            onFontStyleChange = viewModel::onFontStyleChange,
             onSharePrivateTab = { showShareDialog = true },
             onJoinClick = if (invite != null) { { showJoinSheet = true } } else null,
             navigationIcon = navigationIcon,
@@ -512,6 +514,7 @@ fun TabScreen(
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
     onChordNotationChange: (ChordNotation) -> Unit = {},
+    onFontStyleChange: (FontStyle) -> Unit = {},
     onEditOwnClick: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
     onSubmitForReview: () -> Unit = {},
     onCancelReview: () -> Unit = {},
@@ -754,6 +757,8 @@ fun TabScreen(
                 showUseFlats = hasChords,
                 useFlats = state.chords.useFlats,
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
+                monospace = state.fontStyle == FontStyle.Mono,
+                onMonospaceToggled = { onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
                 onReportProblemClick = {
                     if (!state.reportsProblemsByEmail) {
                         showFeedbackSheet = true

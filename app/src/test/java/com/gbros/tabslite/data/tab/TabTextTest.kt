@@ -35,10 +35,10 @@ class TabTextTest {
     @Test
     fun inlineChordKeepsItsShownNameHiddenUnderTheButton() {
         val text = block("Intro: {ch:G} {ch:Bb}", ChordNotation.Solfege)
-        assertEquals("Intro: Sol  Sib ", text.text)
-        assertEquals(listOf(ChordSpan(7, 11, "G", inline = true), ChordSpan(12, 16, "Bb", inline = true)), text.chords)
+        assertEquals("Intro: Sol   Sib  ", text.text)
+        assertEquals(listOf(ChordSpan(7, 12, "G", inline = true), ChordSpan(13, 18, "Bb", inline = true)), text.chords)
         // the name is hidden, the non-breaking space after it is room for the button's padding
-        assertEquals(listOf(MarkSpan(7, 10, TextMark.Hidden), MarkSpan(12, 15, TextMark.Hidden)), text.marks)
+        assertEquals(listOf(MarkSpan(7, 10, TextMark.Hidden), MarkSpan(13, 16, TextMark.Hidden)), text.marks)
     }
 
     @Test
@@ -54,8 +54,8 @@ class TabTextTest {
     @Test
     fun linksCountTheRoomInlineChordsTakeUp() {
         val text = block("{ch:Am} www.example.com")
-        assertEquals("Am  www.example.com", text.text)
-        assertEquals(listOf(LinkSpan(4, 19, "https://www.example.com")), text.links)
+        assertEquals("Am   www.example.com", text.text)
+        assertEquals(listOf(LinkSpan(5, 20, "https://www.example.com")), text.links)
     }
 
     @Test
