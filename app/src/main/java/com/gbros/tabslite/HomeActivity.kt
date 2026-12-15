@@ -9,7 +9,7 @@ import android.view.KeyboardShortcutGroup
 import android.view.Menu
 import android.view.ViewGroup
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -38,7 +38,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class HomeActivity : ComponentActivity() {
+class HomeActivity : FragmentActivity() {
     /**
      * Links that open the app while it's running, for the navigation graph to handle
      */

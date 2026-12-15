@@ -8,6 +8,13 @@ import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.EntitlementSource
+import com.gbros.tabslite.data.cast.CastReceiverTransport
+import com.gbros.tabslite.data.cast.CastTransport
+import com.gbros.tabslite.data.cast.NoCastReceiverTransport
+import com.gbros.tabslite.data.cast.NoCastTransport
+import com.gbros.tabslite.utilities.isTelevision
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.gbros.tabslite.data.GoogleSignIn
 import com.gbros.tabslite.data.firebase.BridgedRemotePlaylistStore
 import com.gbros.tabslite.data.firebase.BridgedTabsBackend
@@ -51,6 +58,24 @@ object EditionServices {
     fun purchases(context: Context, scope: CoroutineScope): ProPurchases = PlayBillingPurchases(context, scope)
 
     fun remotePlaylists(): RemotePlaylistStore = BridgedRemotePlaylistStore(firestore)
+
+    /**
+     * The phone's link to a TV running Tabs Lite (Google Cast). A TV has none: it's the other end.
+     */
+    fun castTransport(context: Context): CastTransport =
+        if (context.isTelevision()) NoCastTransport else GoogleCastTransport(context)
+
+    /**
+     * The TV app's link to a phone remote. A phone has none.
+     */
+    fun castReceiverTransport(context: Context): CastReceiverTransport =
+        if (context.isTelevision()) GoogleCastReceiverTransport(context) else NoCastReceiverTransport
+
+    /**
+     * The Cast button, which lists the TVs and starts a session
+     */
+    @Composable
+    fun CastButton(modifier: Modifier = Modifier) = CastMediaRouteButton(modifier)
 
     /**
      * Feedback goes to Sentry's User Feedback

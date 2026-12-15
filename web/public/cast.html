@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Tabs Lite on TV</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { display: flex; align-items: center; justify-content: center; background: #121212; color: #e6e1e5; font: 32px/1.4 system-ui, sans-serif; text-align: center; }
+  </style>
+</head>
+<body>
+  <!--
+    The Cast receiver registered for Tabs Lite (application ID 57B97574). Tabs Lite's Android TV app
+    is the real receiver (Cast Connect), which a phone's Cast session launches; the TV app, not
+    this page, loads and draws the tab. This page only runs on a Cast device that doesn't have the
+    TV app installed, and tells the person what to do.
+  -->
+  <p>Install Tabs Lite from the Google Play Store on this TV to show tabs here.</p>
+  <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+  <script>
+    var context = cast.framework.CastReceiverContext.getInstance();
+    context.start({ customNamespaces: { 'urn:x-cast:com.gbros.tabslite': cast.framework.system.MessageType.JSON } });
+  </script>
+</body>
+</html>

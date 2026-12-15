@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.cast
 
+import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.BufferOverflow
@@ -24,6 +25,9 @@ class CastRepository(
     private val scope: CoroutineScope,
     private val seekIntervalMs: Long = 100,
 ) {
+    /** Whether this device can cast, to show or hide the feature */
+    val available: Boolean get() = transport.available
+
     val uiState: StateFlow<CastUiState> = transport.connection
         .map {
             when (it) {
@@ -49,7 +53,14 @@ class CastRepository(
 
     init {
         scope.launch {
-            transport.connection.collect { if (it !is CastConnection.Connected) _tvState.value = null }
+            transport.connection.collect {
+                if (it !is CastConnection.Connected) _tvState.value = null
+                when (it) {
+                    is CastConnection.Connected -> UsageMetrics.castSessionStarted(UsageMetrics.Outcome.SUCCESS)
+                    is CastConnection.Failed -> UsageMetrics.castSessionStarted(UsageMetrics.Outcome.ERROR)
+                    else -> Unit
+                }
+            }
         }
         scope.launch {
             transport.incoming.collect { text ->

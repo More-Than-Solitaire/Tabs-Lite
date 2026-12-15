@@ -328,6 +328,19 @@
     <string name="tab_note_hint" translation_description="Hint text in the empty note field, explaining that the note is private to the user">Only you can see this note</string>
     <string name="message_note_failed" translation_description="Error message shown when saving the user's note on a tab failed">Couldn\'t save your note. Please try again.</string>
     <string name="tab_transpose">Transpose: %d</string>
+    <string name="tab_remote_casting_to" translation_description="Shown on the tab screen while the phone controls a TV that's showing the tab. %1$s is the TV's name">Showing on %1$s</string>
+    <string name="tab_remote_waiting" translation_description="Shown while the phone waits for the TV to open the tab it asked for">Opening the tab on the TV…</string>
+    <string name="tab_remote_stop" translation_description="Button that stops showing the tab on the TV and goes back to the tab on the phone">Stop</string>
+    <string name="tab_remote_progress" translation_description="Accessibility description of the bar that shows and sets how far through the tab the TV has scrolled">Position in the tab</string>
+    <string name="tab_remote_page_up" translation_description="Accessibility description of the button that scrolls the tab on the TV up a page">Page up</string>
+    <string name="tab_remote_page_down" translation_description="Accessibility description of the button that scrolls the tab on the TV down a page">Page down</string>
+    <string name="tab_remote_play" translation_description="Accessibility description of the button that starts autoscroll on the TV">Start autoscroll</string>
+    <string name="tab_remote_pause" translation_description="Accessibility description of the button that pauses autoscroll on the TV">Pause autoscroll</string>
+    <string name="tab_remote_transpose_down" translation_description="Accessibility description of the button that transposes the tab on the TV down a half step">Transpose down</string>
+    <string name="tab_remote_transpose_up" translation_description="Accessibility description of the button that transposes the tab on the TV up a half step">Transpose up</string>
+    <string name="tab_remote_text_smaller" translation_description="Accessibility description of the button that makes the tab's text on the TV smaller">Smaller text</string>
+    <string name="tab_remote_text_bigger" translation_description="Accessibility description of the button that makes the tab's text on the TV bigger">Bigger text</string>
+    <string name="tab_remote_current_chord" translation_description="Label above the chord the TV is at while autoscroll follows the song">Now playing</string>
     <string name="tab_simplify" translation_description="Button under a tab's version picker that opens the simplify chords options, shown while chords aren't simplified">Simplify</string>
     <string name="simplify_short_0" translation_description="Very short label on the simplify button while chords are simplified to major chords only">Majors only</string>
     <string name="simplify_short_1" translation_description="Very short label on the simplify button while chords are simplified to major and minor chords">Majors &amp; minors</string>

@@ -1,0 +1,128 @@
+package com.gbros.tabslite.platform
+
+import android.content.Context
+import androidx.mediarouter.media.MediaRouter
+import com.gbros.tabslite.data.cast.CastConnection
+import com.gbros.tabslite.data.cast.CastProtocol
+import com.gbros.tabslite.data.cast.CastTransport
+import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.TAG
+import com.google.android.gms.cast.framework.CastContext
+import com.google.android.gms.cast.framework.CastSession
+import com.google.android.gms.cast.framework.SessionManager
+import com.google.android.gms.cast.framework.SessionManagerListener
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.Executors
+
+/**
+ * The phone's end of the Cast channel, over the Google Cast sender SDK. The Cast dialog (a
+ * `MediaRouteButton`, see [CastMediaRouteButton]) does the discovery and starts the session, which launches
+ * the TV app on the TV (Cast Connect); this follows the session and carries the messages.
+ */
+class GoogleCastTransport(private val context: Context) : CastTransport {
+    override val available: Boolean =
+        GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+
+    private val _connection = MutableStateFlow<CastConnection>(CastConnection.Disconnected)
+    override val connection: StateFlow<CastConnection> = _connection.asStateFlow()
+
+    private val _incoming = MutableSharedFlow<String>(extraBufferCapacity = 64)
+    override val incoming: Flow<String> = _incoming.asSharedFlow()
+
+    @Volatile
+    private var sessionManager: SessionManager? = null
+
+    @Volatile
+    private var session: CastSession? = null
+
+    private val listener = object : SessionManagerListener<CastSession> {
+        override fun onSessionStarting(session: CastSession) {
+            _connection.value = CastConnection.Connecting
+        }
+
+        override fun onSessionStarted(session: CastSession, sessionId: String) = attach(session)
+        override fun onSessionResuming(session: CastSession, sessionId: String) {
+            _connection.value = CastConnection.Connecting
+        }
+
+        override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) = attach(session)
+        override fun onSessionStartFailed(session: CastSession, error: Int) = fail(error)
+        override fun onSessionResumeFailed(session: CastSession, error: Int) = fail(error)
+        override fun onSessionEnding(session: CastSession) = Unit
+        override fun onSessionEnded(session: CastSession, error: Int) = detach(session)
+        override fun onSessionSuspended(session: CastSession, reason: Int) {
+            // the connection may come back; messages can't be sent meanwhile
+            _connection.value = CastConnection.Connecting
+        }
+    }
+
+    init {
+        if (available) {
+            try {
+                CastContext.getSharedInstance(context, Executors.newSingleThreadExecutor())
+                    .addOnSuccessListener { castContext ->
+                        sessionManager = castContext.sessionManager.also {
+                            it.addSessionManagerListener(listener, CastSession::class.java)
+                            it.currentCastSession?.let(::attach)  // a session that outlived the process
+                        }
+                    }
+                    .addOnFailureListener { ErrorReports.unexpected(TAG, "Cast SDK failed to start", it, what = "cast.init") }
+            } catch (ex: RuntimeException) {
+                ErrorReports.unexpected(TAG, "Cast SDK failed to start", ex, what = "cast.init")
+            }
+        }
+    }
+
+    private fun attach(session: CastSession) {
+        this.session = session
+        session.setMessageReceivedCallbacks(CastProtocol.NAMESPACE) { _, _, text -> _incoming.tryEmit(text) }
+        _connection.value = CastConnection.Connected(session.castDevice?.friendlyName ?: "TV")
+    }
+
+    private fun detach(ended: CastSession) {
+        if (session === ended) {
+            try {
+                ended.removeMessageReceivedCallbacks(CastProtocol.NAMESPACE)
+            } catch (ex: java.io.IOException) {
+                AppLog.w(TAG, "Couldn't remove the Cast message callback", ex)
+            }
+            session = null
+        }
+        _connection.value = CastConnection.Disconnected
+    }
+
+    private fun fail(error: Int) {
+        AppLog.w(TAG, "Cast session failed to start (code $error)")
+        _connection.value = CastConnection.Failed("Cast error $error")
+    }
+
+    override suspend fun connect(deviceId: String) {
+        val route = MediaRouter.getInstance(context).routes.firstOrNull { it.id == deviceId }
+        if (route == null) {
+            _connection.value = CastConnection.Failed("TV not found")
+        } else {
+            _connection.value = CastConnection.Connecting
+            route.select()
+        }
+    }
+
+    override suspend fun send(message: String) {
+        val current = session ?: return
+        current.sendMessage(CastProtocol.NAMESPACE, message)
+            .setResultCallback { status ->
+                if (!status.isSuccess) AppLog.w(TAG, "Cast message not sent (code ${status.statusCode})")
+            }
+    }
+
+    override fun disconnect() {
+        sessionManager?.endCurrentSession(true)
+    }
+}

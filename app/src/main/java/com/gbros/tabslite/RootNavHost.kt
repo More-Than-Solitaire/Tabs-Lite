@@ -9,6 +9,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.toRoute
+import com.gbros.tabslite.data.cast.CastCommand
+import com.gbros.tabslite.ui.tab.TabRoute
+import com.gbros.tabslite.utilities.LocalIsTv
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import com.gbros.tabslite.ui.account.AccountRoute
@@ -79,6 +83,26 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         }
     }
 
+    // on a TV, the phone remote (Cast) opens tabs; the tab screen handles the rest of its commands
+    val isTv = LocalIsTv.current
+    val castReceiver = LocalContext.current.appContainer.castReceiver
+    LaunchedEffect(isTv, castReceiver) {
+        if (!isTv) return@LaunchedEffect
+        castReceiver.commands.collect { command ->
+            when (command) {
+                is CastCommand.OpenTab -> {
+                    // a tab already open for it only needs the settings, which its screen applies
+                    val open = navController.currentBackStackEntry?.takeIf { it.destination.hasRoute<TabRoute>() }
+                    if (open?.toRoute<TabRoute>()?.tabId != command.tabId) {
+                        if (open != null) navController.swapToTab(command.tabId, TabSource.REMOTE)
+                        else navController.navigateToTab(command.tabId, TabSource.REMOTE)
+                    }
+                }
+                CastCommand.Stop -> navController.popUpToHome()
+                else -> Unit
+            }
+        }
+    }
     // Without accounts (the foss edition) there's no account screen, and tabs are created and
     // edited on tabslite.com, so those routes aren't registered. The screens hide the buttons that
     // would open them, and the navigation to them does nothing.

@@ -608,6 +608,19 @@ class TestTabScreen internal constructor(
     fun chooseInstrument(instrument: Instrument) = viewModel.onInstrumentSelected(instrument)
 
     /**
+     * Stop showing the tab on the TV (the Stop button of the remote)
+     */
+    fun stopCasting() = viewModel.onCastStop()
+
+    fun remoteTranspose(halfSteps: Int) = viewModel.onCastTranspose(halfSteps)
+
+    fun remotePlayPause(running: Boolean) = viewModel.onCastAutoscroll(running)
+
+    fun remotePage(forward: Boolean) = viewModel.onCastScrollPage(forward)
+
+    fun remoteSeek(percent: Float) = viewModel.onCastSeek(percent)
+
+    /**
      * Pick which tuning chord diagrams are shown in (this also picks its instrument)
      */
     fun chooseTuning(tuning: ChordTuning) = viewModel.onTuningSelected(tuning)

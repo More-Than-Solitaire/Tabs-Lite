@@ -54,6 +54,8 @@ class AndroidAppContainer private constructor(
     accountFunctions = EditionServices.accountFunctions(),
     purchases = { scope -> EditionServices.purchases(context, scope) },
     remotePlaylists = EditionServices.remotePlaylists(),
+    castTransport = EditionServices.castTransport(context),
+    castReceiverTransport = EditionServices.castReceiverTransport(context),
     nowPlayingSource = MediaSessionNowPlayingSource(context),
     documents = ContentResolverDocumentFiles(context.contentResolver),
     tabPdfWriter = AndroidTabPdfWriter,
