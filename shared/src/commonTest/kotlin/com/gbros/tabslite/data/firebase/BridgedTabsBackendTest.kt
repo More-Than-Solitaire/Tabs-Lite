@@ -17,7 +17,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * The iOS backend sends the queries and writes the Android app's `BackendConnection` does
+ * The full edition's backend sends the queries and writes the Android app always has
  */
 class BridgedTabsBackendTest {
     private val firestore = FakeFirestoreBridge()

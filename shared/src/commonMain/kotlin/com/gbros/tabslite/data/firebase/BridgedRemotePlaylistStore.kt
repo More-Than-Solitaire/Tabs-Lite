@@ -10,8 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
 /**
- * [RemotePlaylistStore] over [FirestoreBridge], for the iOS app. The same queries and writes as the
- * Android app's `FirestoreRemotePlaylistStore`; keep the two in step.
+ * [RemotePlaylistStore] over [FirestoreBridge], for the full edition on Android and iOS.
  */
 class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : RemotePlaylistStore {
     private fun playlist(id: String) = "${RemotePlaylists.COLLECTION}/$id"

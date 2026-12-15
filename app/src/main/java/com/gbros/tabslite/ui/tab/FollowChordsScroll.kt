@@ -36,7 +36,7 @@ private const val SCROLL_MS = 600
 private const val MIN_MOVE_PX = 12f
 
 /** After the user scrolls by hand, how long to wait before following again from where they left it */
-private const val MANUAL_SCROLL_SETTLE_MS = 1500L
+private const val MANUAL_SCROLL_SETTLE_MS = 700L
 
 /** How long to wait for the chord being played to be laid out before giving up on this move */
 private const val POSITION_TIMEOUT_MS = 500L

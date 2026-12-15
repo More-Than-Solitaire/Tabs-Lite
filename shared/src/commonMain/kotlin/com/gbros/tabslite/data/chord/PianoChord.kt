@@ -225,7 +225,7 @@ object PianoChord {
                         5 -> fifth = if (flat) 6 else 8
                         9 -> extras.add(if (flat) 13 else 15)
                         11 -> extras.add(if (flat) 16 else 18)
-                        13 -> extras.add(if (flat) 20 else 21)
+                        13 -> extras.add(if (flat) 20 else 22)
                         null -> if (!flat) fifth = 8 else return null  // a trailing + means augmented
                         else -> return null
                     }

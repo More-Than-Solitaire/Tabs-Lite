@@ -33,8 +33,8 @@ enum class OwnTabStatus(val serverName: String) {
 
 /**
  * Everything the app fetches from or sends to the network. Each edition and platform has its
- * implementation (Android's `BackendConnection`,
- * [com.gbros.tabslite.data.firebase.BridgedTabsBackend] on iOS and
+ * implementation ([com.gbros.tabslite.data.firebase.BridgedTabsBackend] in the full edition on Android
+ * and iOS, and
  * [com.gbros.tabslite.data.proxy.ProxyTabsBackend] in the foss edition); tests use an in-memory
  * fake.
  *

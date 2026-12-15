@@ -190,7 +190,7 @@ don't need signing; device builds need a team with the Associated Domains and Si
 The Firestore and Functions code is Kotlin, in `shared/src/commonMain/kotlin/com/gbros/tabslite/data/firebase`,
 written against two small callback interfaces, `FirestoreBridge` and `FunctionsBridge` (`FirebaseBridge.kt`),
 which Swift implements over the Firebase iOS SDK (Swift Package Manager, `project.yml`). So the queries and writes
-are built in Kotlin, the same ones the Android app's `BackendConnection` sends (keep the two in step), and they're
+are built in Kotlin, the same ones the Android app sends through its own implementation of the same interfaces (`app/src/full/java/com/gbros/tabslite/platform/FirebaseBridges.kt`), and they're
 unit tested on the JVM with a fake bridge (`commonTest/.../data/firebase`). Values cross as plain Kotlin values
 (Longs, Doubles, Booleans, strings, lists and maps; Firestore timestamps as epoch milliseconds), and
 `FirestoreFieldValue` stands for server timestamps, array unions and deletes.

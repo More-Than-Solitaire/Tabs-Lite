@@ -57,9 +57,22 @@ private fun ugEncode(value: String): String = formUrlEncode(value).replace("+", 
  * device ID and the API key derived from it. The app's [TabsBackend] uses it for those calls.
  */
 object UltimateGuitarApi {
+    @Volatile
     private var apiKey: String? = null
 
     private val apiKeyFetchLock: Mutex = Mutex(locked = false)
+
+    /** Forget the API key, as at the start of a run; for tests */
+    internal fun forgetApiKeyForTesting() {
+        apiKey = null
+    }
+
+    /**
+     * How requests are made; tests replace it to fake the server
+     */
+    internal var http: suspend (url: String, headers: Map<String, String>, connectTimeoutMs: Long, readTimeoutMs: Long) -> UgHttp.Response = { url, headers, connect, read ->
+        UgHttp.get(url, headers, connect, read)
+    }
 
     /**
      * The client ID sent to ultimate-guitar.com. The app sets it to the one saved in the
@@ -173,18 +186,22 @@ object UltimateGuitarApi {
             throw Exception("Unexpected API Key initialization failure while fetching $url! Maybe an internet issue?", ex)
         }
 
-        var response = get(url, deviceId)
+        val sentKey = apiKey
+        var response = get(url, deviceId, sentKey)
         if (response.status == STATUS_API_KEY_EXPIRED) {
             AppLog.i(TAG, "ultimate-guitar.com refused the API key (498). Refreshing it")
             try {
-                apiKeyFetchLock.withLock { updateApiKey() }
+                apiKeyFetchLock.withLock {
+                    // another request may have refreshed the key while this one waited: reuse its key
+                    if (apiKey == sentKey) updateApiKey()
+                }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 // odd, since the server has just answered: the connection dropped right then, or something's wrong
                 throw Exception("Couldn't refresh the API key to fetch $url", ex)
             }
-            response = get(url, deviceId)
+            response = get(url, deviceId, apiKey)
         }
 
         val status = response.status
@@ -203,18 +220,18 @@ object UltimateGuitarApi {
      *
      * @throws NoInternetException if the server couldn't be reached
      */
-    private suspend fun get(url: String, deviceId: String): UgHttp.Response = try {
-        UgHttp.get(
+    private suspend fun get(url: String, deviceId: String, key: String?): UgHttp.Response = try {
+        http(
             url,
-            headers = mapOf(
+            mapOf(
                 "Accept-Charset" to "utf-8",
                 "Accept" to "application/json",
                 "User-Agent" to USER_AGENT,
                 "x-ug-client-id" to deviceId, // stays the same; the API key is derived from it
-                "x-ug-api-key" to apiKey.orEmpty(), // changes every hour
+                "x-ug-api-key" to key.orEmpty(), // changes every hour
             ),
-            connectTimeoutMs = 5000,
-            readTimeoutMs = 6000,
+            5000,
+            6000,
         )
     } catch (ex: CancellationException) {
         throw ex
@@ -234,7 +251,6 @@ object UltimateGuitarApi {
      * @throws Exception if api key could not be updated for an unknown reason
      */
     private suspend fun updateApiKey() {
-        apiKey = null
         apiKey = UgApiKey.apiKey(deviceIdSource.get(), fetchServerHour())
     }
 
@@ -252,7 +268,7 @@ object UltimateGuitarApi {
         )
 
         val serverTimestamp = try {
-            val response = UgHttp.get("$UG_API/common/hello", headers)
+            val response = http("$UG_API/common/hello", headers, UgHttp.DEFAULT_CONNECT_TIMEOUT_MS, UgHttp.DEFAULT_READ_TIMEOUT_MS)
             if (response.status >= 400) throw UgHttpException(response.status, "Server returned HTTP response code: ${response.status} for the hello handshake")
             UgJson.serverTimestamp(response.body)
         } catch (ex: CancellationException) {

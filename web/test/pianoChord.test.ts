@@ -58,6 +58,9 @@ describe('pianoVoicings', () => {
     expect(notes('G13')).toEqual(['G', 'B', 'D', 'F', 'A', 'E']);
     expect(notes('C7#9')).toEqual(['C', 'E', 'G', 'A#', 'D#']);
     expect(notes('C7b9')).toEqual(['C', 'E', 'G', 'A#', 'C#']);
+    // #13 is the note a half step above the natural 13th (A), not the 13th itself
+    expect(notes('Cmaj7#13')).toEqual(['C', 'E', 'G', 'B', 'A#']);
+    expect(notes('Cmaj7b13')).toEqual(['C', 'E', 'G', 'B', 'G#']);
     expect(notes('C11')).toEqual(['C', 'E', 'G', 'A#', 'D', 'F']);
   });
 

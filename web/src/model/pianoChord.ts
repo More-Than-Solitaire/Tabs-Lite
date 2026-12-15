@@ -205,7 +205,7 @@ function parseIntervals(rawSuffix: string): number[] | null {
       if (n === 5) fifth = flat ? 6 : 8;
       else if (n === 9) extras.push(flat ? 13 : 15);
       else if (n === 11) extras.push(flat ? 16 : 18);
-      else if (n === 13) extras.push(flat ? 20 : 21);
+      else if (n === 13) extras.push(flat ? 20 : 22);
       else if (n === null) {
         if (!flat) fifth = 8;
         else return null;

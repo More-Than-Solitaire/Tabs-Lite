@@ -404,7 +404,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open a playlist, as from the Playlists tab
      */
     fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
-        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account))
+        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account, feedback = feedback, ioDispatcher = dispatcher))
         return TestPlaylistScreen(viewModel).also(::open)
     }
 
@@ -660,7 +660,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             )
         }
         account.start()
-        // the tab servers see whoever is signed in, as BackendConnection does. Without accounts the
+        // the tab servers see whoever is signed in, as the full edition's backend does. Without accounts the
         // app never signs in, so they always see a signed-out reader.
         if (edition.accountsAvailable) {
             TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }

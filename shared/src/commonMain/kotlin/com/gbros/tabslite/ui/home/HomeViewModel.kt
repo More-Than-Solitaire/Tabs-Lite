@@ -82,6 +82,16 @@ data class HomeUiState(
     val playlistsSortBy: PlaylistsSortBy = Settings().playlistSort,
 
     /**
+     * What the user is searching their playlists for; [playlists] only has the ones that match it
+     */
+    val playlistQuery: String = "",
+
+    /**
+     * How many playlists the user has, whatever [playlistQuery] is
+     */
+    val playlistCount: Int = 0,
+
+    /**
      * The sync IDs of the playlists the signed in account shares with a link
      */
     val sharedPlaylistSyncIds: Set<String> = emptySet(),
@@ -227,6 +237,8 @@ class HomeViewModel(
 
     private val selection = SongSelection(playlists, viewModelScope)
 
+    private val playlistQuery = MutableStateFlow("")
+
     init {
         // Popular's entries are all replaced each time it refreshes, so songs picked from it stay
         // picked by their tab
@@ -272,9 +284,12 @@ class HomeViewModel(
         combine(playlists.sharedSyncIds, playlists.sharedWithPeopleSyncIds) { link, people -> link to people },
         combine(account.isPlus, account.currentUser) { isPlus, user -> isPlus to user?.email },
         progress,
-        runningImport,
-    ) { state, (shared, withPeople), (isPlus, email), progress, import ->
+        combine(runningImport, playlistQuery) { import, query -> import to query },
+    ) { state, (shared, withPeople), (isPlus, email), progress, (import, query) ->
         state.copy(
+            playlists = filterPlaylists(state.playlists, query),
+            playlistQuery = query,
+            playlistCount = state.playlists.size,
             sharedPlaylistSyncIds = shared,
             playlistsSharedWithPeople = withPeople,
             isPlus = isPlus,
@@ -345,6 +360,14 @@ class HomeViewModel(
 
     fun sortPlaylists(sortBy: PlaylistsSortBy) {
         viewModelScope.launch { settings.setPlaylistSort(sortBy) }
+    }
+
+    /**
+     * Search the user's playlists: [HomeUiState.playlists] then only has the ones whose title or
+     * description has every word of [query]
+     */
+    fun searchPlaylists(query: String) {
+        playlistQuery.value = query
     }
 
     //#endregion
@@ -515,6 +538,20 @@ class HomeViewModel(
             SortBy.Popularity -> songs.sortedByDescending { it.tab.votes }
             SortBy.ArtistName -> songs.sortedBy { it.tab.artistName }
             SortBy.DateAdded -> songs.sortedByDescending { it.entry.dateAdded }
+        }
+
+        /**
+         * The playlists whose title or description has every word of [query] (ignoring case); all of
+         * them if the query is blank
+         */
+        fun filterPlaylists(playlists: List<Playlist>, query: String): List<Playlist> {
+            val words = query.split(' ', '\t', '\n').filter { it.isNotEmpty() }
+            if (words.isEmpty()) return playlists
+            return playlists.filter { playlist ->
+                words.all { word ->
+                    playlist.title.contains(word, ignoreCase = true) || playlist.description.contains(word, ignoreCase = true)
+                }
+            }
         }
 
         fun sortPlaylists(playlists: List<Playlist>, sortBy: PlaylistsSortBy): List<Playlist> = when (sortBy) {
