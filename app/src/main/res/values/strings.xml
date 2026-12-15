@@ -322,6 +322,7 @@
     <string name="tab_add_note" translation_description="Menu item on the tab screen that opens a dialog to write a private note on the tab">Add note</string>
     <string name="tab_edit_note" translation_description="Menu item on the tab screen that opens a dialog to change the user's private note on the tab, and accessibility text for the note shown on the tab">Edit note</string>
     <string name="tab_use_flats" translation_description="Switch menu item on the tab screen, and in the chord settings menu of the chord sheet. When checked, chords are written with flats (Bb) instead of sharps (A#)">Use flats</string>
+    <string name="tab_use_monospace" translation_description="Switch menu item on the tab screen. When checked, the tab is shown in a monospace font instead of the modern font">Monospace font</string>
     <string name="chord_settings_action" translation_description="Accessibility text for the gear button in the chord sheet (shown when a chord is tapped) that opens a menu of chord settings: use flats, simplify chords, and chord names">Chord settings</string>
     <string name="tab_sign_in_to_add_note" translation_description="Menu item on the tab screen, shown when signed out, that opens the account screen so the user can sign in and write a note on the tab">Sign in to add a note</string>
     <string name="tab_note_title" translation_description="Title of the dialog where the user writes a private note on a tab, and the label above that note on the tab screen">Your note</string>
@@ -430,6 +431,15 @@
     <string name="message_tab_access_lost" translation_description="Shown instead of a private tab that someone had shared with the user, after they stopped sharing it (or the user signed out)">You no longer have access to this private tab. Ask the person who shared it to share it with you again.</string>
     <string name="message_tab_save_failed" translation_description="Error message shown when the changes to the user's own tab couldn't be saved. %s is the error returned by the system.">Couldn\'t save your changes. %s</string>
     <string name="message_tab_status_change_failed" translation_description="Error message shown when the user's tab couldn't be submitted for review, or its review couldn't be cancelled">Couldn\'t change your tab. Check your internet connection and try again.</string>
+    <string name="message_tab_delete_failed" translation_description="Error message shown when the user's private tab couldn't be deleted">Couldn\'t delete your tab. Check your internet connection and try again.</string>
+    <string name="title_private_tab_info" translation_description="Title of the dialog explaining what a private tab is">Private tab</string>
+    <string name="message_private_tab_info_own" translation_description="Explains a private tab to the person who wrote it">Only you, and anyone you share it with, can see this tab. It doesn\'t appear in search or in the public versions of the song. Submit it for review to make it public, or delete it for good.</string>
+    <string name="message_private_tab_info_shared" translation_description="Explains a private tab to someone another person shared it with">Someone shared this private tab with you. Only they, and the people they share it with, can see it. It doesn\'t appear in search or in the public versions of the song.</string>
+    <string name="title_tab_under_review_info" translation_description="Title of the dialog explaining a tab that is waiting for review">Tab under review</string>
+    <string name="message_tab_under_review_info" translation_description="Explains a tab the user submitted that is waiting for a moderator to approve it">This tab is waiting for review. Until it\'s approved or declined, it doesn\'t appear in search. You can take it back to private while you wait.</string>
+    <string name="action_delete_tab" translation_description="Button that deletes the user's own private tab">Delete tab</string>
+    <string name="title_delete_tab" translation_description="Title of the dialog asking the user to confirm deleting their private tab">Delete this tab?</string>
+    <string name="message_delete_tab" translation_description="Asks the user to confirm deleting their own private tab">This deletes the tab from Tabs Lite for good, including from your other devices and from anyone you shared it with. It can\'t be undone.</string>
     <string name="message_private_tab_in_shared_playlist" translation_description="Shown when the user tries to add a private tab to a playlist that's shared with a link, or to share a playlist with a link that has a private tab in it">Private tabs can\'t go in a playlist shared with a link, since anyone with the link could see them.</string>
     <string name="action_add_new_version" translation_description="Option in the Edit this tab dialog for writing a different version of the song, starting from the tab the user is viewing">Add a new version</string>
     <string name="description_add_new_version" translation_description="Explains the Add a new version option in the Edit this tab dialog: a separate tab of the same song that's listed alongside this one">Different wording, chords or verse arrangement. Appears next to this one as its own version.</string>
@@ -652,9 +662,9 @@
 
     <string name="menu_action_send_feedback" translation_description="Main menu item that opens a form for sending feedback to the developers">Send feedback</string>
     <string name="menu_description_send_feedback" translation_description="Small text under Send feedback in the main menu">Report a bug or suggest an idea</string>
-    <string name="tab_action_report_problem" translation_description="Item in the tab screen's three-dot menu that opens the feedback form about this tab">Report a problem</string>
+    <string name="tab_action_report_problem" translation_description="Item in the tab screen's three-dot menu that opens the feedback form about this tab">Send feedback</string>
     <string name="feedback_title" translation_description="Title of the feedback form">Send feedback</string>
-    <string name="feedback_title_tab" translation_description="Title of the feedback form when it's opened from a tab, to report a problem with that tab">Report a problem with this tab</string>
+    <string name="feedback_title_tab" translation_description="Title of the feedback form when it's opened from a tab, to report a problem with that tab">Send feedback about this tab</string>
     <string name="feedback_description" translation_description="Text under the feedback form's title">Tell us what went wrong or what you\'d like to see.</string>
     <string name="feedback_hint_message" translation_description="Label of the feedback form's main text field">What happened?</string>
     <string name="feedback_hint_email" translation_description="Label of the feedback form's optional email field">Email (optional)</string>
@@ -666,6 +676,11 @@
     <string name="feedback_error_empty" translation_description="Error under the feedback form's text field when the user tries to send without writing anything">Write your feedback first</string>
     <string name="feedback_action_cancel" translation_description="Button that closes the feedback form without sending">Cancel</string>
     <string name="feedback_action_send" translation_description="Button that sends the feedback">Send</string>
+    <string name="feedback_priority_support" translation_description="Small line in the feedback form shown to Tabs Lite Pro subscribers, saying their feedback is answered first">Pro: your feedback gets priority support</string>
+    <string name="feedback_discard_title" translation_description="Title of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form">Discard your feedback?</string>
+    <string name="feedback_discard_message" translation_description="Text of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form">What you wrote won\'t be sent.</string>
+    <string name="feedback_discard_confirm" translation_description="Button that closes the feedback form and throws away what the user wrote">Discard</string>
+    <string name="feedback_discard_keep" translation_description="Button that goes back to writing the feedback">Keep writing</string>
     <string name="message_feedback_sent" translation_description="Message shown after the user sent feedback">Thanks, your feedback was sent</string>
 
     <string name="shortcut_group_tab" translation_description="Heading in Android's keyboard shortcuts list (Meta+/) above the shortcuts that work while a tab is open">Tab</string>

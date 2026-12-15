@@ -481,6 +481,18 @@
         }
       }
     },
+    "action_delete_tab": {
+      "comment": "Button that deletes the user's own private tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete tab"
+          }
+        }
+      }
+    },
     "action_delete_tablature": {
       "comment": "Menu item on a block of guitar tablature in the tab editor that removes the block",
       "extractionState": "manual",
@@ -2417,6 +2429,54 @@
         }
       }
     },
+    "feedback_discard_confirm": {
+      "comment": "Button that closes the feedback form and throws away what the user wrote",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "feedback_discard_keep": {
+      "comment": "Button that goes back to writing the feedback",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep writing"
+          }
+        }
+      }
+    },
+    "feedback_discard_message": {
+      "comment": "Text of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you wrote won't be sent."
+          }
+        }
+      }
+    },
+    "feedback_discard_title": {
+      "comment": "Title of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard your feedback?"
+          }
+        }
+      }
+    },
     "feedback_disclosure": {
       "comment": "Small text above the feedback form's Send button saying what is sent with the feedback",
       "extractionState": "manual",
@@ -2489,6 +2549,18 @@
         }
       }
     },
+    "feedback_priority_support": {
+      "comment": "Small line in the feedback form shown to Tabs Lite Pro subscribers, saying their feedback is answered first",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro: your feedback gets priority support"
+          }
+        }
+      }
+    },
     "feedback_privacy_policy": {
       "comment": "Link in the feedback form to the privacy policy",
       "extractionState": "manual",
@@ -2532,7 +2604,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report a problem with this tab"
+            "value": "Send feedback about this tab"
           }
         }
       }
@@ -3802,6 +3874,18 @@
         }
       }
     },
+    "message_delete_tab": {
+      "comment": "Asks the user to confirm deleting their own private tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This deletes the tab from Tabs Lite for good, including from your other devices and from anyone you shared it with. It can't be undone."
+          }
+        }
+      }
+    },
     "message_discard_tab_changes": {
       "comment": "Text of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved",
       "extractionState": "manual",
@@ -4354,6 +4438,30 @@
         }
       }
     },
+    "message_private_tab_info_own": {
+      "comment": "Explains a private tab to the person who wrote it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you, and anyone you share it with, can see this tab. It doesn't appear in search or in the public versions of the song. Submit it for review to make it public, or delete it for good."
+          }
+        }
+      }
+    },
+    "message_private_tab_info_shared": {
+      "comment": "Explains a private tab to someone another person shared it with",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone shared this private tab with you. Only they, and the people they share it with, can see it. It doesn't appear in search or in the public versions of the song."
+          }
+        }
+      }
+    },
     "message_rating_failed": {
       "comment": "Error message shown when saving the user's rating of a tab failed",
       "extractionState": "manual",
@@ -4606,6 +4714,18 @@
         }
       }
     },
+    "message_tab_delete_failed": {
+      "comment": "Error message shown when the user's private tab couldn't be deleted",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't delete your tab. Check your internet connection and try again."
+          }
+        }
+      }
+    },
     "message_tab_join_to_open": {
       "comment": "Shown instead of a private tab opened from an invite link, until the user joins it",
       "extractionState": "manual",
@@ -4710,6 +4830,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "This tab isn't available. It may have been taken down at the copyright holder's request. Try another version of this song."
+          }
+        }
+      }
+    },
+    "message_tab_under_review_info": {
+      "comment": "Explains a tab the user submitted that is waiting for a moderator to approve it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This tab is waiting for review. Until it's approved or declined, it doesn't appear in search. You can take it back to private while you wait."
           }
         }
       }
@@ -6407,7 +6539,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report a problem"
+            "value": "Send feedback"
           }
         }
       }
@@ -6711,6 +6843,18 @@
         }
       }
     },
+    "tab_use_monospace": {
+      "comment": "Switch menu item on the tab screen. When checked, the tab is shown in a monospace font instead of the modern font",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monospace font"
+          }
+        }
+      }
+    },
     "tab_version_abbreviation": {
       "comment": "Shortened version number for display in places where space is limited (like in search results)",
       "extractionState": "manual",
@@ -6866,6 +7010,18 @@
         }
       }
     },
+    "title_delete_tab": {
+      "comment": "Title of the dialog asking the user to confirm deleting their private tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this tab?"
+          }
+        }
+      }
+    },
     "title_discard_tab_changes": {
       "comment": "Title of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved",
       "extractionState": "manual",
@@ -7004,6 +7160,18 @@
         }
       }
     },
+    "title_private_tab_info": {
+      "comment": "Title of the dialog explaining what a private tab is",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private tab"
+          }
+        }
+      }
+    },
     "title_review_tab": {
       "comment": "Title of the sheet shown before submitting a new tab or a fix, listing the tab's details and anything still missing",
       "extractionState": "manual",
@@ -7036,6 +7204,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Submit for review?"
+          }
+        }
+      }
+    },
+    "title_tab_under_review_info": {
+      "comment": "Title of the dialog explaining a tab that is waiting for review",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab under review"
           }
         }
       }

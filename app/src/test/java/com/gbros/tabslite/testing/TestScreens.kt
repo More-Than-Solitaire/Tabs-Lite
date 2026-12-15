@@ -593,7 +593,7 @@ class TestTabScreen internal constructor(
     fun saveNote(text: String) = viewModel.onSaveNote(text)
 
     /**
-     * Tap Report a problem in the three-dot menu, write [message] and tap Send
+     * Tap Send feedback in the three-dot menu, write [message] and tap Send
      */
     fun reportProblem(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
 
@@ -716,6 +716,7 @@ class TestTabScreen internal constructor(
      * Tap Submit for review on the user's own private tab, and confirm
      */
     fun submitForReview() = viewModel.onSubmitForReview()
+    fun deleteTab() = viewModel.onDeleteTab()
 
     /**
      * Tap Cancel review on the user's own tab that's waiting for review

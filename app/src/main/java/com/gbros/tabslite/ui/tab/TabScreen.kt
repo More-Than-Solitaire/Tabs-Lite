@@ -74,6 +74,7 @@ import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
@@ -448,6 +449,7 @@ private fun TabDestination(
             onEditOwnClick = onNavigateToEditOwnTab,
             onSubmitForReview = viewModel::onSubmitForReview,
             onCancelReview = viewModel::onCancelReview,
+            onDeleteTab = viewModel::onDeleteTab,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
             simplifyActions = SimplifyChordsActions(
@@ -460,6 +462,7 @@ private fun TabDestination(
                 onNavigateToAccount = onNavigateToAccount,
             ),
             onChordNotationChange = viewModel::onChordNotationChange,
+            onFontStyleChange = viewModel::onFontStyleChange,
             onSharePrivateTab = { showShareDialog = true },
             onJoinClick = if (invite != null) { { showJoinSheet = true } } else null,
             navigationIcon = navigationIcon,
@@ -535,9 +538,11 @@ fun TabScreen(
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
     onChordNotationChange: (ChordNotation) -> Unit = {},
+    onFontStyleChange: (FontStyle) -> Unit = {},
     onEditOwnClick: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
     onSubmitForReview: () -> Unit = {},
     onCancelReview: () -> Unit = {},
+    onDeleteTab: () -> Unit = {},
     /**
      * Opens the share dialog of a private tab, which shares it with people rather than with its link
      */
@@ -557,6 +562,10 @@ fun TabScreen(
      */
     tvRemote: TvRemote? = null,
 ) {
+    // the user deleted their private tab from here, so there's nothing left to show
+    LaunchedEffect(state.isTabDeleted) {
+        if (state.isTabDeleted) onNavigateBack()
+    }
     var showSimplifySheet by rememberSaveable { mutableStateOf(false) }
     val openSimplifySheet = {
         simplifyActions.onOpened()
@@ -779,6 +788,8 @@ fun TabScreen(
                 showUseFlats = hasChords,
                 useFlats = state.chords.useFlats,
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
+                monospace = state.fontStyle == FontStyle.Mono,
+                onMonospaceToggled = { onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
                 onReportProblemClick = {
                     if (!state.reportsProblemsByEmail) {
                         showFeedbackSheet = true
@@ -818,6 +829,7 @@ fun TabScreen(
                     isChangingStatus = state.isChangingStatus,
                     onSubmitForReview = onSubmitForReview,
                     onCancelReview = onCancelReview,
+                    onDelete = onDeleteTab,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
@@ -1045,6 +1057,8 @@ fun TabScreen(
     if (showFeedbackSheet) {
         FeedbackSheet(
             title = stringResource(R.string.feedback_title_tab),
+            defaultEmail = state.accountEmail,
+            isPro = state.chords.isPlus,
             onSend = { message, email, screenshot ->
                 showFeedbackSheet = false
                 onSendFeedback(message, email, screenshot)

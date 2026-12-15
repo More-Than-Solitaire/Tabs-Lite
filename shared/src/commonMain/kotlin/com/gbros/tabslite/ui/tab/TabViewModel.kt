@@ -409,6 +409,11 @@ data class TabUiState(
      */
     val isChangingStatus: Boolean = false,
 
+    /**
+     * The user deleted this (their own private) tab, so the screen closes
+     */
+    val isTabDeleted: Boolean = false,
+
     val fontSizeSp: Float = 14f,
     val fontStyle: FontStyle = Settings().fontStyle,
 
@@ -444,6 +449,11 @@ data class TabUiState(
 
     /** Casting to a TV */
     val cast: TabCastUiState = TabCastUiState(),
+
+    /**
+     * The signed in account's email address, which the feedback form starts with, or null
+     */
+    val accountEmail: String? = null,
 ) {
     /**
      * Whether the screen should be listening to the microphone: chord following is on and playing
@@ -591,6 +601,7 @@ class TabViewModel(
         val listening: Boolean = false,
         val followState: ChordFollowState? = null,
         val changingStatus: Boolean = false,
+        val deleted: Boolean = false,
     )
 
     private val screen = MutableStateFlow(ScreenState(fontSizeSp = defaultFontSize))
@@ -815,10 +826,11 @@ class TabViewModel(
         val autoscrollHideSystemBars: Boolean,
         val pageTurnerMode: PageTurnerMode,
         val signedInUid: String?,
+        val email: String?,
         val playlists: List<Playlist>,
     )
 
-    private val userPart: Flow<UserPart> = combine(settings.settings, account.isPlus, account.signedInUid, playlists.observePlaylists()) { settings, isPlus, uid, allPlaylists ->
+    private val userPart: Flow<UserPart> = combine(settings.settings, account.isPlus, account.signedInUid, playlists.observePlaylists(), account.currentUser) { settings, isPlus, uid, allPlaylists, user ->
         UserPart(
             fontStyle = settings.fontStyle,
             // the button opacity, hiding the system bars and the page turner are Tabs Lite Pro settings
@@ -826,6 +838,7 @@ class TabViewModel(
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             signedInUid = uid,
+            email = user?.email,
             playlists = allPlaylists,
         )
     }.distinctUntilChanged()
@@ -885,10 +898,12 @@ class TabViewModel(
             canRate = signedIn && tab.isRated,
             myNote = screen.myNote,
             canEditNote = signedIn,
+            accountEmail = user.email,
             accountsAvailable = account.accountsAvailable,
             isOwnTab = tab?.isWrittenBy(user.signedInUid) == true,
             canEditOwn = tab?.isEditableBy(user.signedInUid) == true,
             isChangingStatus = screen.changingStatus,
+            isTabDeleted = screen.deleted,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = user.fontStyle,
             pageTurnerMode = user.pageTurnerMode,
@@ -1537,6 +1552,32 @@ class TabViewModel(
      */
     fun onCancelReview() = changeOwnTabStatus(OwnTabStatus.Private)
 
+    /**
+     * Delete the user's own private tab, here and on the server. [TabUiState.isTabDeleted] is set
+     * once it's gone, so the screen closes.
+     */
+    fun onDeleteTab() {
+        val tab = source.value?.tab ?: return
+        if (!tab.isPrivate || !tab.isWrittenBy(account.signedInUid.value) || screen.value.changingStatus) {
+            AppLog.w(TAG, "Delete of tab ${tab.tabId} ignored: not the user's own private tab, or already changing")
+            return
+        }
+        screen.update { it.copy(changingStatus = true) }
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                tabs.deleteOwnTab(tab)
+                screen.update { it.copy(deleted = true) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't delete tab ${tab.tabId}", ex, "tab.delete", ErrorReports.tags("tab_id" to tab.tabId))
+                screen.update { it.copy(userMessage = UserMessage(Message.TabDeleteFailed, isError = true)) }
+            } finally {
+                screen.update { it.copy(changingStatus = false) }
+            }
+        }
+    }
+
     private fun changeOwnTabStatus(status: OwnTabStatus) {
         val tab = source.value?.tab ?: return
         if (!tab.isEditableBy(account.signedInUid.value) || screen.value.changingStatus) {
@@ -1628,6 +1669,13 @@ class TabViewModel(
      */
     fun onChordNotationChange(notation: ChordNotation) {
         viewModelScope.launch { settings.setChordNotation(notation) }
+    }
+
+    /**
+     * Show tabs in a monospace font (or the modern font), in this tab and in other tabs
+     */
+    fun onFontStyleChange(style: FontStyle) {
+        viewModelScope.launch { settings.setFontStyle(style) }
     }
 
     fun onChordsPinnedToggled(pinChords: Boolean) {

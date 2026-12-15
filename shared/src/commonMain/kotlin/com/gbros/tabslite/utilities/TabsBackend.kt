@@ -148,6 +148,15 @@ interface TabsBackend {
     suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus)
 
     /**
+     * Delete the signed-in user's own private tab from the server, with its invites and access
+     * records. Only a private tab can be deleted, not one waiting for review.
+     *
+     * @throws IllegalStateException if nobody is signed in
+     * @throws AccessDeniedException if the server refuses
+     */
+    suspend fun deleteOwnTab(tabId: String)
+
+    /**
      * @return The ID of the artist named [artistName]
      *
      * @throws NotFoundException if there's no artist with that name

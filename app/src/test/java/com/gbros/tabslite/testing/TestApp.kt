@@ -488,7 +488,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * or from a file the user picked to import, which [importFile] reads
      */
     fun newCreateTab(songId: String? = null, startingTabId: String? = null, importFile: (suspend () -> String)? = null, songQuery: String? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile, initialSongQuery = songQuery, savedState = savedState, ioDispatcher = dispatcher))
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, feedback, importFile = importFile, initialSongQuery = songQuery, savedState = savedState, ioDispatcher = dispatcher))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
@@ -497,7 +497,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Edit tab, Suggest a fix (or from a file the user picked to import, which [importFile] reads)
      */
     fun newSuggestFix(songId: String, tabId: String, importFile: (suspend () -> String)? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile, savedState = savedState, ioDispatcher = dispatcher))
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, importFile = importFile, savedState = savedState, ioDispatcher = dispatcher))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
@@ -506,7 +506,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * from the tab screen's Edit tab, Edit your tab
      */
     fun newEditOwnTab(songId: String, tabId: String): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, editOwn = true, ioDispatcher = dispatcher))
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, editOwn = true, ioDispatcher = dispatcher))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 

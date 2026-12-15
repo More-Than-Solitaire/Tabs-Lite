@@ -4,6 +4,7 @@ import com.gbros.tabslite.data.AutoscrollMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class CastProtocolTest {
     @Test
@@ -41,8 +42,8 @@ class CastProtocolTest {
     @Test
     fun messagesCarryTheVersionAndType() {
         val text = CastProtocol.encode(CastCommand.Stop)
-        assert("\"v\":${CastProtocol.VERSION}" in text) { text }
-        assert("\"type\"" in text) { text }
+        assertTrue("\"v\":${CastProtocol.VERSION}" in text, text)
+        assertTrue("\"type\"" in text, text)
     }
 
     @Test
