@@ -89,6 +89,7 @@ class IosViewModels(private val app: AppContainer) {
         playlists = app.playlists,
         settings = app.settings,
         account = app.account,
+        feedback = app.feedback,
         importFile = importFile?.let { document -> { app.documents.readText(document) ?: throw IllegalStateException("Couldn't read the file to import") } },
         editOwn = editOwn,
         initialSongQuery = songQuery,

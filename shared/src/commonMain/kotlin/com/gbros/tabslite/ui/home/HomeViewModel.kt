@@ -111,6 +111,11 @@ data class HomeUiState(
     val isPlus: Boolean = false,
 
     /**
+     * The signed in account's email address, which the feedback form starts with, or null
+     */
+    val accountEmail: String? = null,
+
+    /**
      * Whether this edition has accounts. Without them the menu hides the account entry (Pro),
      * importing a tab (which needs sign-in to submit), and creating a tab opens
      * [com.gbros.tabslite.ui.common.CreateOnWeb.CREATE] instead of the create screen; feedback is an
@@ -265,14 +270,15 @@ class HomeViewModel(
     val state: StateFlow<HomeUiState> = combine(
         songLists,
         combine(playlists.sharedSyncIds, playlists.sharedWithPeopleSyncIds) { link, people -> link to people },
-        account.isPlus,
+        combine(account.isPlus, account.currentUser) { isPlus, user -> isPlus to user?.email },
         progress,
         runningImport,
-    ) { state, (shared, withPeople), isPlus, progress, import ->
+    ) { state, (shared, withPeople), (isPlus, email), progress, import ->
         state.copy(
             sharedPlaylistSyncIds = shared,
             playlistsSharedWithPeople = withPeople,
             isPlus = isPlus,
+            accountEmail = email,
             importProgress = if (import.importProgress > 0f) import.importProgress else progress.importProgress,
             // onUserMessageShown clears them in the same order
             userMessage = progress.userMessage ?: import.userMessage,

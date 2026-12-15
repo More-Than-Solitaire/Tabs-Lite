@@ -63,6 +63,9 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
+import androidx.compose.material.icons.filled.Feedback
 import com.gbros.tabslite.ui.tab.TabContentBlockView
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
@@ -148,7 +151,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
         val importFile: (suspend () -> String)? = route.importUri?.let { uri -> { readImportedFile(contentResolver, uri) } }
         val viewModel = viewModel {
             CreateTabViewModel(
-                route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account,
+                route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, app.feedback,
                 importFile = importFile, editOwn = route.editOwn, initialSongQuery = route.songQuery,
                 // keeps the draft if the app's process is stopped while it's in the background
                 savedState = createSavedStateHandle(),
@@ -184,6 +187,7 @@ fun CreateTabContentScreen(
     var showPreview by rememberSaveable { mutableStateOf(false) }
     var openDetail by rememberSaveable { mutableStateOf<TabDetail?>(null) }
     var showReview by rememberSaveable { mutableStateOf(false) }
+    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     KeepScreenOn()
 
     // leaving would lose what the user changed, so ask first
@@ -299,6 +303,12 @@ fun CreateTabContentScreen(
                 }
             },
             actions = {
+                IconButton(onClick = {
+                    keyboardController?.hide()
+                    showFeedbackSheet = true
+                }) {
+                    Icon(Icons.Default.Feedback, contentDescription = stringResource(id = R.string.menu_action_send_feedback))
+                }
                 IconButton(onClick = {
                     keyboardController?.hide()
                     showPreview = !showPreview
@@ -417,6 +427,21 @@ fun CreateTabContentScreen(
             onKeepPrivateChange = actions::keepPrivateUpdated,
         )
     }
+
+    if (showFeedbackSheet) {
+        FeedbackSheet(
+            title = stringResource(R.string.feedback_title),
+            defaultEmail = state.accountEmail,
+            isPro = state.isPlus,
+            onSend = { message, email, screenshot ->
+                showFeedbackSheet = false
+                actions.sendFeedback(message, email, screenshot)
+            },
+            onDismiss = { showFeedbackSheet = false }
+        )
+    }
+
+    UserMessageSnackbarHost(message = state.userMessage, onMessageShown = actions::onUserMessageShown)
 }
 
 /**

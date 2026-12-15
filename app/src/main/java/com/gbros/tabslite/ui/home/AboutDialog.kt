@@ -74,7 +74,7 @@ import com.gbros.tabslite.utilities.tryOpenUri
 
 /**
  * The app's main menu, opened from the app icon in the home screen's search bar. Creating and
- * importing tabs come first, then the tuner, backups, and the settings people change most; the rest
+ * importing tabs come first, then the tuner and Send feedback, backups, and the settings people change most; the rest
  * are in Advanced settings.
  */
 @Composable
@@ -127,7 +127,7 @@ fun AboutDialog(
                 Column(modifier = Modifier.heightIn(max = dialogMaxHeight)) {
                     MenuHeader(isWide = isWide, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount, showLeaveReview = showLeaveReview)
 
-                    // creating and importing tabs, the tuner, and backups
+                    // creating and importing tabs, the tuner and feedback, and backups
                     val actions = @Composable { shapeOf: @Composable (Int) -> Shape ->
                         MenuSection(shape = shapeOf(0)) {
                             CreateImportButtons(onCreateTabClicked = onCreateTabClicked, onImportTabClicked = onImportTabClicked)
@@ -138,6 +138,13 @@ fun AboutDialog(
                                 title = stringResource(id = R.string.tuner_title),
                                 onClick = onNavigateToTuner,
                                 showChevron = true
+                            )
+                            // near the top, so it shows without scrolling
+                            MenuRow(
+                                icon = Icons.Default.Feedback,
+                                title = stringResource(id = R.string.menu_action_send_feedback),
+                                description = stringResource(id = R.string.menu_description_send_feedback),
+                                onClick = onSendFeedbackClicked
                             )
                         }
                         MenuSection(shape = shapeOf(2), title = stringResource(id = R.string.menu_section_backup)) {
@@ -167,17 +174,6 @@ fun AboutDialog(
                             )
                         }
                     }
-                    val feedback = @Composable { shape: Shape ->
-                        MenuSection(shape = shape) {
-                            MenuRow(
-                                icon = Icons.Default.Feedback,
-                                title = stringResource(id = R.string.menu_action_send_feedback),
-                                description = stringResource(id = R.string.menu_description_send_feedback),
-                                onClick = onSendFeedbackClicked
-                            )
-                        }
-                    }
-
                     if (isWide) {
                         // two columns, so the actions and the settings both fit with little scrolling
                         Row(
@@ -192,8 +188,7 @@ fun AboutDialog(
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                actions { index -> groupedShape(index, count = 4) }
-                                feedback(groupedShape(3, count = 4))
+                                actions { index -> groupedShape(index, count = 3) }
                             }
                             Column(
                                 modifier = Modifier
@@ -212,9 +207,8 @@ fun AboutDialog(
                                 .padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            actions { index -> groupedShape(index, count = 5) }
-                            settings(groupedShape(3, count = 5))
-                            feedback(groupedShape(4, count = 5))
+                            actions { index -> groupedShape(index, count = 4) }
+                            settings(groupedShape(3, count = 4))
                         }
                         ReviewDonateButtons(onNavigateToAccount, showLeaveReview)
                     }
