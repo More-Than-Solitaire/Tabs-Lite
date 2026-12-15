@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { fetchArtistSongs, type Song } from '../data/songs';
-import { SearchBox } from './components/SearchBox';
 import { SongList } from './components/SongList';
 import { useTitle } from './components/useTitle';
 
@@ -36,7 +35,6 @@ export function ArtistPage({ artistId }: { artistId: string }) {
     return (
       <section>
         <p class="status">No songs were found for this artist.</p>
-        <SearchBox />
       </section>
     );
   }

@@ -26,12 +26,33 @@ class UpsertTabsTest {
 
     @Test
     fun everyFieldOfATabIsWritten() = runBlocking {
+        // every column set to a non-default value
         val tab = Tab(
             tabId = "tab-1",
+            songId = "song-1",
             songName = "Secret Song",
+            songGenre = "Folk",
+            artistName = "Alice",
+            artistId = "artist-1",
+            type = "Chords",
+            part = "Intro",
+            version = 3,
+            votes = 17,
+            rating = 4.5,
+            date = 1_700_000_000L,
             status = Tab.STATUS_PRIVATE,
+            tabAccessType = "private",
+            tonalityName = "Am",
+            versionDescription = "Acoustic",
+            isVerified = true,
+            isTabMl = true,
+            versionsCount = 5,
             recommended = arrayListOf("tab-2"),
+            difficulty = "advanced",
+            tuning = "D A D G B E",
+            capo = 2,
             contributorUserId = "alice",
+            contributorUserName = "Alice A.",
             content = "[ch]G[/ch]",
             readers = listOf("alice", "bob"),
             sharedVia = listOf("playlist-1"),
