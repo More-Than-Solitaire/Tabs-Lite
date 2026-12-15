@@ -13,6 +13,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.gbros.tabslite.utilities.LocalIsTv
+import com.gbros.tabslite.utilities.isTelevision
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +45,9 @@ class HomeActivity : ComponentActivity() {
     private val newIntents = MutableSharedFlow<Intent>(extraBufferCapacity = 1)
 
     private companion object {
+        /** How much bigger text is on a TV than the user's setting */
+        const val TV_FONT_SCALE = 1.25f
+
         /**
          * The app theme setting last shown, so a recreated activity (after rotating, or a theme change) draws
          * its first frame without waiting for the setting to load again; null until it's first loaded
@@ -64,6 +73,7 @@ class HomeActivity : ComponentActivity() {
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
             handleEmailSignInLink(intent)
         }
+        val isTv = isTelevision()
         val appTheme = appContainer.settings.observe { settings -> settings.appTheme }
 
         val composeView = ComposeView(this).apply {
@@ -84,13 +94,20 @@ class HomeActivity : ComponentActivity() {
                     )
                     onDispose { }
                 }
-                AppTheme(theme = theme) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(color = MaterialTheme.colorScheme.background)
-                    ) {
-                        TabsLiteNavGraph(newIntents)
+                // on a TV, read from across the room: text is a quarter bigger than the user's setting
+                val density = LocalDensity.current
+                val screenDensity = remember(density, isTv) {
+                    if (isTv) Density(density.density, density.fontScale * TV_FONT_SCALE) else density
+                }
+                CompositionLocalProvider(LocalIsTv provides isTv, LocalDensity provides screenDensity) {
+                    AppTheme(theme = theme) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(color = MaterialTheme.colorScheme.background)
+                        ) {
+                            TabsLiteNavGraph(newIntents)
+                        }
                     }
                 }
             }

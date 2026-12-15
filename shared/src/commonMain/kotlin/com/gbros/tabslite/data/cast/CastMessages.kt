@@ -1,0 +1,88 @@
+package com.gbros.tabslite.data.cast
+
+import com.gbros.tabslite.data.AutoscrollMode
+import kotlinx.serialization.Serializable
+
+/**
+ * What the phone tells the TV app to do. Intent, not content: the TV loads the tab itself.
+ * [Unknown] is what a command from a newer app decodes to, which the receiver ignores.
+ */
+@Serializable
+sealed interface CastCommand {
+    /** Show the tab [tabId], with the phone's view settings */
+    @Serializable
+    data class OpenTab(
+        val tabId: String,
+        val transpose: Int = 0,
+        val instrument: String? = null,
+        val tuning: String? = null,
+        val simplify: Boolean = false,
+    ) : CastCommand
+
+    @Serializable
+    data class Transpose(val steps: Int) : CastCommand
+
+    @Serializable
+    data class Simplify(val enabled: Boolean) : CastCommand
+
+    /** Any of the fields that is set changes; the others stay as they are */
+    @Serializable
+    data class Autoscroll(
+        val running: Boolean? = null,
+        val speed: Float? = null,
+        val mode: AutoscrollMode? = null,
+    ) : CastCommand
+
+    /** Scroll by [pages] screens and/or [lines] lines (negative scrolls up) */
+    @Serializable
+    data class ScrollBy(val pages: Float = 0f, val lines: Int = 0) : CastCommand
+
+    /** Jump to [percent] (0..1) through the tab */
+    @Serializable
+    data class SeekTo(val percent: Float) : CastCommand
+
+    @Serializable
+    data class Zoom(val fontSizeSp: Float) : CastCommand
+
+    /** Keep the chord fingerings of [chords] pinned on the TV */
+    @Serializable
+    data class PinChords(val chords: List<String>) : CastCommand
+
+    /** Stop casting; the TV app goes back to what it was showing */
+    @Serializable
+    data object Stop : CastCommand
+
+    /** The tab's markup, for a tab the TV couldn't load itself (answers [CastTvMessage.NeedsContent]) */
+    @Serializable
+    data class ContentFallback(val tabId: String, val markup: String) : CastCommand
+
+    @Serializable
+    data object Unknown : CastCommand
+}
+
+/**
+ * What the TV app tells the phone. [Unknown] is a message from a newer app.
+ */
+@Serializable
+sealed interface CastTvMessage {
+    /** The TV can't load [tabId] (private or not synced); the phone answers with [CastCommand.ContentFallback] */
+    @Serializable
+    data class NeedsContent(val tabId: String) : CastTvMessage
+
+    /** What the TV shows now. The TV is authoritative. */
+    @Serializable
+    data class State(
+        val tabId: String? = null,
+        val title: String? = null,
+        val transpose: Int = 0,
+        val simplify: Boolean = false,
+        val autoscroll: Boolean = false,
+        /** How far through the tab the TV is scrolled, 0..1 */
+        val progress: Float = 0f,
+        val fontSizeSp: Float = 0f,
+        val currentChord: String? = null,
+    ) : CastTvMessage
+
+    @Serializable
+    data object Unknown : CastTvMessage
+}

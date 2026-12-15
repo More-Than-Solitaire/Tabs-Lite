@@ -1,0 +1,72 @@
+package com.gbros.tabslite.data.cast
+
+import com.gbros.tabslite.data.AutoscrollMode
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class CastProtocolTest {
+    @Test
+    fun everyCommandSurvivesARoundTrip() {
+        val commands = listOf(
+            CastCommand.OpenTab("123", transpose = -2, instrument = "ukulele", tuning = "GCEA", simplify = true),
+            CastCommand.Transpose(3),
+            CastCommand.Simplify(true),
+            CastCommand.Autoscroll(running = true, speed = 1.5f, mode = AutoscrollMode.FollowChords),
+            CastCommand.ScrollBy(pages = 1f),
+            CastCommand.ScrollBy(lines = -3),
+            CastCommand.SeekTo(0.4f),
+            CastCommand.Zoom(18f),
+            CastCommand.PinChords(listOf("Am", "F#m7")),
+            CastCommand.Stop,
+            CastCommand.ContentFallback("9", "[ch]C[/ch] line\n\"quoted\""),
+        )
+        for (command in commands) {
+            assertEquals(command, CastProtocol.decodeCommand(CastProtocol.encode(command)), command.toString())
+        }
+    }
+
+    @Test
+    fun everyTvMessageSurvivesARoundTrip() {
+        val messages = listOf(
+            CastTvMessage.NeedsContent("42"),
+            CastTvMessage.State("42", "Song", 2, true, true, 0.25f, 16f, "G"),
+            CastTvMessage.State(),
+        )
+        for (message in messages) {
+            assertEquals(message, CastProtocol.decodeTvMessage(CastProtocol.encode(message)), message.toString())
+        }
+    }
+
+    @Test
+    fun messagesCarryTheVersionAndType() {
+        val text = CastProtocol.encode(CastCommand.Stop)
+        assert("\"v\":${CastProtocol.VERSION}" in text) { text }
+        assert("\"type\"" in text) { text }
+    }
+
+    @Test
+    fun unknownFieldsAreIgnored() {
+        val text = """{"v":2,"extra":1,"message":{"type":"com.gbros.tabslite.data.cast.CastCommand.Transpose","steps":4,"future":"x"}}"""
+        assertEquals(CastCommand.Transpose(4), CastProtocol.decodeCommand(text))
+    }
+
+    @Test
+    fun missingOptionalFieldsTakeTheirDefaults() {
+        val text = """{"v":1,"message":{"type":"com.gbros.tabslite.data.cast.CastCommand.OpenTab","tabId":"7"}}"""
+        assertEquals(CastCommand.OpenTab("7"), CastProtocol.decodeCommand(text))
+    }
+
+    @Test
+    fun unknownTypesBecomeUnknown() {
+        val text = """{"v":3,"message":{"type":"Hologram","depth":1}}"""
+        assertEquals(CastCommand.Unknown, CastProtocol.decodeCommand(text))
+        assertEquals(CastTvMessage.Unknown, CastProtocol.decodeTvMessage(text))
+    }
+
+    @Test
+    fun garbageDecodesToNull() {
+        assertNull(CastProtocol.decodeCommand("not json"))
+        assertNull(CastProtocol.decodeTvMessage("{\"v\":1}"))
+    }
+}

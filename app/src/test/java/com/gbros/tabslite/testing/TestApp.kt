@@ -381,9 +381,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /**
      * Every song by the artist with [artistId], as from an artist's name on a tab
      */
-    fun newArtistSongs(artistId: String): TestSearchScreen = newSearchScreen(query = "", artistId = artistId)
+    fun newArtistSongs(artistId: String, artistName: String = ""): TestSearchScreen =
+        newSearchScreen(query = "", artistId = artistId, artistName = artistName)
 
-    private fun newSearchScreen(query: String, artistId: String?): TestSearchScreen {
+    private fun newSearchScreen(query: String, artistId: String?, artistName: String = ""): TestSearchScreen {
         val viewModel = keep(
             SearchViewModel(
                 query = query,
@@ -393,6 +394,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 settings = SettingsRepository(dataAccess),
                 nowPlaying = nowPlaying,
                 account = account,
+                artistName = artistName,
             )
         )
         return TestSearchScreen(viewModel).also(::open)
