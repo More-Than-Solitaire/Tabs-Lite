@@ -2417,6 +2417,54 @@
         }
       }
     },
+    "feedback_discard_confirm": {
+      "comment": "Button that closes the feedback form and throws away what the user wrote",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "feedback_discard_keep": {
+      "comment": "Button that goes back to writing the feedback",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep writing"
+          }
+        }
+      }
+    },
+    "feedback_discard_message": {
+      "comment": "Text of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you wrote won't be sent."
+          }
+        }
+      }
+    },
+    "feedback_discard_title": {
+      "comment": "Title of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard your feedback?"
+          }
+        }
+      }
+    },
     "feedback_disclosure": {
       "comment": "Small text above the feedback form's Send button saying what is sent with the feedback",
       "extractionState": "manual",
@@ -2489,6 +2537,18 @@
         }
       }
     },
+    "feedback_priority_support": {
+      "comment": "Small line in the feedback form shown to Tabs Lite Pro subscribers, saying their feedback is answered first",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro: your feedback gets priority support"
+          }
+        }
+      }
+    },
     "feedback_privacy_policy": {
       "comment": "Link in the feedback form to the privacy policy",
       "extractionState": "manual",
@@ -2532,7 +2592,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report a problem with this tab"
+            "value": "Send feedback about this tab"
           }
         }
       }
@@ -6359,7 +6419,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report a problem"
+            "value": "Send feedback"
           }
         }
       }
