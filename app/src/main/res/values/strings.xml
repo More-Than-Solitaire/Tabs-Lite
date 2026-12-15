@@ -635,6 +635,8 @@
 
     <string name="menu_action_send_feedback" translation_description="Main menu item that opens a form for sending feedback to the developers">Send feedback</string>
     <string name="menu_description_send_feedback" translation_description="Small text under Send feedback in the main menu">Report a bug or suggest an idea</string>
+    <string name="tab_action_show_on_tv" translation_description="Item in the tab screen's three-dot menu that shows the tab on a TV or monitor connected to the phone">Show on TV</string>
+    <string name="tab_action_stop_showing_on_tv" translation_description="Item in the tab screen's three-dot menu that stops showing the tab on the connected TV or monitor">Stop showing on TV</string>
     <string name="tab_action_report_problem" translation_description="Item in the tab screen's three-dot menu that opens the feedback form about this tab">Report a problem</string>
     <string name="feedback_title" translation_description="Title of the feedback form">Send feedback</string>
     <string name="feedback_title_tab" translation_description="Title of the feedback form when it's opened from a tab, to report a problem with that tab">Report a problem with this tab</string>

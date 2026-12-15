@@ -586,6 +586,32 @@ fun TabScreen(
     // the header is the first item, then the pinned chords if they're shown
     val stickyHeaderItemIndex = if (chordsInHeader) 1 else null
     val firstBlockItemIndex = if (chordsInHeader) 2 else 1
+
+    // showing the tab on a TV connected to the phone, following this screen's scroll position
+    val tvDisplay by rememberTvDisplay()
+    var showOnTv by rememberSaveable { mutableStateOf(false) }
+    val scrollBlock by remember(firstBlockItemIndex) {
+        derivedStateOf {
+            val first = scrollState.layoutInfo.visibleItemsInfo.firstOrNull()
+            if (first == null || first.index < firstBlockItemIndex) {
+                0f
+            } else {
+                (first.index - firstBlockItemIndex) + (scrollState.firstVisibleItemScrollOffset.toFloat() / first.size.coerceAtLeast(1))
+            }
+        }
+    }
+    tvDisplay?.takeIf { showOnTv }?.let { display ->
+        TabOnTvPresentation(display) {
+            TabOnTvContent(
+                title = titleBuilder.toString(),
+                blocks = state.content,
+                fontSizeSp = state.fontSizeSp,
+                fontStyle = state.fontStyle,
+                notation = state.chords.chordNotation,
+                scrollBlock = scrollBlock,
+            )
+        }
+    }
     // how close the pinned chords are to sticking under the status bar: 0 while they're further
     // down the list than the status bar's height, 1 once they're stuck
     val statusBarHeightPx = WindowInsets.safeDrawing.getTop(LocalDensity.current)
@@ -743,6 +769,9 @@ fun TabScreen(
                 },
                 showImport = state.showImport,
                 showNote = state.showNote,
+                tvAvailable = tvDisplay != null,
+                showingOnTv = showOnTv,
+                onShowOnTvToggled = { showOnTv = it },
             )
 
             Text(  // Tab title

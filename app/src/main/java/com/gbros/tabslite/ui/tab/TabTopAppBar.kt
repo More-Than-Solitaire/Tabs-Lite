@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -108,6 +109,13 @@ fun TabTopAppBar(isFavorite: Boolean,
                   * Replaces the Back button, e.g. with the button that hides the list beside the tab
                   */
                  navigationIcon: (@Composable () -> Unit)? = null,
+                 /**
+                  * Whether a TV or monitor is connected that the tab can be shown on, whether it is,
+                  * and turning that on or off
+                  */
+                 tvAvailable: Boolean = false,
+                 showingOnTv: Boolean = false,
+                 onShowOnTvToggled: (showOnTv: Boolean) -> Unit = {},
 ) {
     val currentContext = LocalContext.current
 
@@ -251,6 +259,23 @@ fun TabTopAppBar(isFavorite: Boolean,
                         onReloadClick()
                     }
                 )
+                if (tvAvailable || showingOnTv) {
+                    DropdownMenuItem(
+                        text = {
+                            Row {
+                                Icon(imageVector = Icons.Default.Tv, contentDescription = null)
+                                Text(
+                                    text = stringResource(if (showingOnTv) R.string.tab_action_stop_showing_on_tv else R.string.tab_action_show_on_tv),
+                                    modifier = Modifier.padding(top = 2.dp, start = 4.dp)
+                                )
+                            }
+                        },
+                        onClick = {
+                            showMenu = false
+                            onShowOnTvToggled(!showingOnTv)
+                        }
+                    )
+                }
                 DropdownMenuItem(
                     text = {
                         Row {
