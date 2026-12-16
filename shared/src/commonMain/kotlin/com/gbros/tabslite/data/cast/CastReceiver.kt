@@ -75,6 +75,10 @@ class CastReceiver(
                         if (command is CastCommand.OpenTab) _pendingOpen.value = command
                         else if (command == CastCommand.Stop) _pendingOpen.value = null
                         _commands.emit(command)
+                        // a tab that's already shown changes nothing, so say so: the phone may have missed it
+                        if (command is CastCommand.OpenTab) {
+                            latest.value?.takeIf { it.tabId == command.tabId }?.let { transport.send(CastProtocol.encode(it)) }
+                        }
                     }
                 }
             }

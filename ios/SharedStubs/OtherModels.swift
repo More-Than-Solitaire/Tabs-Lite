@@ -194,6 +194,7 @@ public enum TabFileFormat: String, CaseIterable, Hashable, Sendable {
 public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageAccessRemoveFailed = "message_access_remove_failed"
     case messageCastFailed = "message_cast_failed"
+    case messageCastTabClosed = "message_cast_tab_closed"
     case messageCastTabNotShown = "message_cast_tab_not_shown"
     case messageCastTabTooLong = "message_cast_tab_too_long"
     case messageChordFollowMicrophoneError = "message_chord_follow_microphone_error"
