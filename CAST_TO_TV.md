@@ -50,3 +50,8 @@ Close PR #493 unmerged, delete its remote branch, reset `task/cast-to-tv` to `or
 - On the tab screen focus is either on the tab (the remote scrolls it, Select toggles autoscroll) or on the buttons around it: Up at the top goes to the ones above, Down at the end to the playlist's. Moving down from the buttons onto the tab goes back to reading.
 - The search bar is a button that opens on Select, so passing over it doesn't open the keyboard. Text fields and dropdowns use `Modifier.tvFieldKeys`, as a text field keeps the D-pad to itself.
 - Left out on a TV: creating, editing, importing and exporting tabs, backups, sharing, and web links. The tuner and Smart Scroll are left out on any device without a microphone.
+
+## Signing in on the TV, as built
+- The account screen on a TV shows an 8-letter code and a QR code (`TvSignInCard`), from the backend's `startTvSignIn`, and asks `pollTvSignIn` every few seconds while it's on screen (`tvSignIn()` in `data/TvSignIn.kt`). Once approved, the backend gives out a custom token once, which signs the TV in. After three codes run out unused it stops until asked for another.
+- The code is approved with `approveTvSignIn` where the user is signed in: the app's `TvApprovalScreen` (it opens tabslite.com links) or the website's `/tv` page, which iOS and the foss edition use too.
+- A link only fills the code in. Approving takes a tap on a screen that shows the code and the account and warns about codes from other people, because approving somebody else's code lets them into the account.

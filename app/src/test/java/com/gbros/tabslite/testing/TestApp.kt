@@ -177,7 +177,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     private lateinit var database: AppDatabase
     private val dataAccess: DataAccess get() = database.dataAccess()
     private lateinit var tabs: TabRepository
-    private lateinit var account: AccountRepository
+    lateinit var account: AccountRepository
+        private set
     private lateinit var playlists: PlaylistRepository
     private lateinit var nowPlaying: NowPlayingRepository
     private lateinit var tabCache: TabCacheCleaner
