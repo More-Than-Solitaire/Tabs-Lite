@@ -2,7 +2,8 @@ name: iOS
 
 # One macOS job: the :shared module's common tests on the iOS simulator (Kotlin/Native iOS targets only build on
 # macOS), then the app's build, tests and screenshots. One job rather than two, since macOS runners are few and
-# PRs queue for them, and the app's build reuses the Kotlin the tests compiled.
+# PRs queue for them, and the app's build reuses the Kotlin the tests compiled. On master, a second, short job
+# compiles the Kotlin and saves the Gradle cache PRs restore.
 on:
   pull_request:
     paths: &paths
@@ -21,19 +22,60 @@ on:
     paths: *paths
   workflow_dispatch:
 
-# A new push cancels a PR's run, but master's runs finish (a newer one waits): they save the Gradle, Kotlin/Native
-# and Swift package caches that PRs restore, which cancelled runs never do.
-concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 permissions:
   contents: read
 
 jobs:
-  build:
+  # Compile the shared Kotlin code on master and save the Gradle and Kotlin/Native caches that PRs restore. The job
+  # below would only save them when it ends, over an hour after a merge (more when it waits for the previous run),
+  # and until then PRs compiled Kotlin they hadn't changed.
+  kotlin-cache:
+    name: save the Kotlin cache
+    if: github.ref == 'refs/heads/master'
+    runs-on: macos-15
+    timeout-minutes: 30
+    # its own group, so it doesn't wait for the job below. A running one finishes, and a newer one waits.
+    concurrency:
+      group: ios-kotlin-cache-${{ github.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Restore Kotlin/Native
+        id: konan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+
+      # what the job below builds with Gradle, without running the tests
+      - name: Compile the shared module
+        run: >-
+          ./gradlew :shared:linkDebugTestIosSimulatorArm64 :shared:compileKotlinIosArm64
+          :shared:linkDebugFrameworkIosSimulatorArm64 --console=plain
+
+      - name: Save Kotlin/Native
+        if: steps.konan.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan.outputs.cache-primary-key }}
+
+  app:
     name: build, test and screenshots
     runs-on: macos-15
+    # A new push cancels a PR's run, but master's runs finish (a newer one waits): they save the Swift package
+    # cache that PRs restore, and take the screenshots of merges whose PR didn't wait for them.
+    concurrency:
+      group: ios-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     # a cold build (no saved Kotlin/Native or Xcode caches), the tests and UI tests (with retries) and the
     # screenshots of a change to ios/ or shared/ take up to about 100 minutes
     timeout-minutes: 120
@@ -66,13 +108,16 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # Only the job above saves this cache. setup-gradle prefers an entry saved by a job with the same ID, however
+      # old, so this job must never save one.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
 
-      # The Kotlin/Native compiler and its iOS dependencies, downloaded on first use. This cache and the Swift
-      # packages' are only saved from master (below): a PR's entries can only be used by that PR, and at 0.4 and
-      # 1.4 GB they push master's out of the repository's 10 GB of cache.
+      # The Kotlin/Native compiler and its iOS dependencies, downloaded on first use. This cache (saved by the job
+      # above) and the Swift packages' (saved below) are only saved from master: a PR's entries can only be used by
+      # that PR, and at 0.4 and 1.4 GB they push master's out of the repository's 10 GB of cache.
       - name: Restore Kotlin/Native
-        id: konan
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.konan
@@ -100,14 +145,6 @@ jobs:
         run: >-
           ./gradlew :shared:iosSimulatorArm64Test :shared:compileKotlinIosArm64
           :shared:linkDebugFrameworkIosSimulatorArm64 --console=plain
-
-      # saved as soon as it's filled, so a failing app build doesn't lose it
-      - name: Save Kotlin/Native
-        if: github.ref == 'refs/heads/master' && steps.konan.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.konan
-          key: ${{ steps.konan.outputs.cache-primary-key }}
 
       - name: Upload the shared module's test reports
         if: failure()
@@ -144,8 +181,9 @@ jobs:
           key: ${{ steps.spm.outputs.cache-primary-key }}
 
       # The iPhone, and an iPad for the tablet layouts. They're only booted after the build, each right before its
-      # tests: while a simulator boots, xcodebuild and actool stall (one build waited 9 minutes before xcodebuild
-      # printed anything, and another 5 in it), which cost far more than the boot.
+      # tests, and never both at once on the runner's 3 cores: while a simulator boots, xcodebuild and actool stall
+      # (one build waited 9 minutes before xcodebuild printed anything, and another 5 in it), which cost far more
+      # than the boot.
       - name: Pick a simulator
         id: sim
         run: |
@@ -158,6 +196,9 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py ipad)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
+      # Both editions in one call (the TabsLite CI scheme), since each xcodebuild spends about a minute on the
+      # package graph and the build plan before it compiles anything. The free software edition (the TabsLiteFoss
+      # target) is the same sources without Firebase, Google sign-in, Sentry or StoreKit.
       - name: Build
         run: |
           # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
@@ -167,7 +208,7 @@ jobs:
           # it doesn't need; the tests below run this build on the iPhone and the iPad.
           set -o pipefail
           xcodebuild build-for-testing \
-            -project TabsLite.xcodeproj -scheme TabsLite \
+            -project TabsLite.xcodeproj -scheme "TabsLite CI" \
             -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
             -derivedDataPath build -disableAutomaticPackageResolution \
             -showBuildTimingSummary \
@@ -179,6 +220,10 @@ jobs:
           sed -n '/Build Timing Summary/,$p' build.log | head -n 40
           echo "Started $(head -c 8 build.log), finished $(tail -n 1 build.log | head -c 8). Pauses over 20 s:"
           awk '{ split($1, t, ":"); s = t[1] * 3600 + t[2] * 60 + t[3]; if (NR > 1 && s - last > 20) printf "%d s after: %s\n", s - last, substr(prev, 1, 200); last = s; prev = $0 }' build.log
+          # what the tests run from
+          XCTESTRUN=$(ls build/Build/Products/*.xctestrun)
+          test -f "$XCTESTRUN" || { echo "::error::Expected one .xctestrun file, found: $XCTESTRUN"; exit 1; }
+          echo "XCTESTRUN=$XCTESTRUN" >> "$GITHUB_ENV"
 
       - name: Upload the build log
         if: always()
@@ -188,19 +233,6 @@ jobs:
           path: ios/build.log
           retention-days: 7
           if-no-files-found: ignore
-
-      # The free software edition (the TabsLiteFoss target): the same sources without Firebase, Google
-      # sign-in, Sentry or StoreKit. Built before any simulator boots, like the full edition: with one running it
-      # took 4 to 8 minutes.
-      - name: Build the FOSS edition
-        run: |
-          xcodebuild build \
-            -project TabsLite.xcodeproj -scheme "TabsLite FOSS" \
-            -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
-            -derivedDataPath build -disableAutomaticPackageResolution \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
-            > build-foss.log 2>&1 || { grep -E "error:|^e: " build-foss.log | sort -u; tail -n 40 build-foss.log; exit 1; }
-          grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build-foss.log | sort -u || true
 
       - name: Check the FOSS edition has no Firebase, Google sign-in, Google Cast, Sentry or StoreKit
         run: |
@@ -231,13 +263,10 @@ jobs:
             echo "::error::The FOSS app links StoreKit"; exit 1
           fi
 
-      # The app built above uses the demo-tabslite project on the local emulators, never production. They start
-      # in the background while the tests run (which use the fakes), and the screenshots wait for them below.
-      - name: Start the Firebase emulators
-        if: steps.shots.outputs.take == 'true'
+      # Nothing below uses Gradle, and its daemon keeps up to 4 GB of the runner's memory
+      - name: Stop Gradle
         working-directory: .
-        run: |
-          nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
+        run: ./gradlew --stop
 
       - name: Boot the iPhone simulator
         run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b > /dev/null
@@ -246,14 +275,17 @@ jobs:
         run: |
           # unit tests, then the UI tests of the main flows (on the fakes). A test that fails is run up to twice
           # more: the CI simulators are slow enough that a UI query sometimes times out
-          # ("Timed out while evaluating UI query"), and a test that keeps failing still fails the job
+          # ("Timed out while evaluating UI query"), and a test that keeps failing still fails the job.
+          # Run from the build's .xctestrun file: given the project, xcodebuild resolved the package graph again
+          # first, which took 1.5 minutes here and over 3 on the iPad
           xcodebuild test-without-building \
-            -project TabsLite.xcodeproj -scheme TabsLite \
+            -xctestrun "$XCTESTRUN" \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build -disableAutomaticPackageResolution \
             -resultBundlePath build/TestResults.xcresult \
-            -retry-tests-on-failure -test-iterations 3 \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+            -retry-tests-on-failure -test-iterations 3
+
+      - name: Shut down the iPhone simulator
+        run: xcrun simctl shutdown "${{ steps.sim.outputs.udid }}"
 
       # in its own step (bootstatus -b boots it and waits until it's ready), so the boot's time shows on its own
       - name: Boot the iPad simulator
@@ -263,13 +295,29 @@ jobs:
       - name: UI tests on an iPad
         run: |
           xcodebuild test-without-building \
-            -project TabsLite.xcodeproj -scheme TabsLite \
+            -xctestrun "$XCTESTRUN" \
             -destination "id=${{ steps.ipad.outputs.udid }}" \
             -only-testing:TabsLiteUITests \
-            -derivedDataPath build -disableAutomaticPackageResolution \
             -resultBundlePath build/TestResults-iPad.xcresult \
-            -retry-tests-on-failure -test-iterations 3 \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+            -retry-tests-on-failure -test-iterations 3
+
+      # The app built above uses the demo-tabslite project on the local emulators, never production. Only the iPhone
+      # screenshots need them, so they start in the background during the iPad's (which use the fakes).
+      - name: Start the Firebase emulators
+        if: steps.shots.outputs.take == 'true'
+        working-directory: .
+        run: |
+          nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
+
+      - name: iPad screenshots
+        if: steps.shots.outputs.take == 'true'
+        run: bash scripts/screenshots.sh "${{ steps.ipad.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots/ipad tablet
+
+      - name: Switch back to the iPhone simulator
+        if: steps.shots.outputs.take == 'true'
+        run: |
+          xcrun simctl shutdown "${{ steps.ipad.outputs.udid }}"
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b > /dev/null
 
       - name: Add the sample data to the Firebase emulators
         if: steps.shots.outputs.take == 'true'
@@ -287,10 +335,6 @@ jobs:
       - name: Screenshots from the UI tests
         if: steps.shots.outputs.take == 'true'
         run: xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path screenshots/ui-tests
-
-      - name: iPad screenshots
-        if: steps.shots.outputs.take == 'true'
-        run: bash scripts/screenshots.sh "${{ steps.ipad.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots/ipad tablet
 
       - name: FOSS edition screenshots
         if: steps.shots.outputs.take == 'true'
