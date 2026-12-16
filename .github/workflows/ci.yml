@@ -100,20 +100,7 @@ jobs:
 
       - name: Run ${{ matrix.tasks }}
         if: ${{ steps.changes.outputs.code == 'true' }}
-        run: |
-          ./gradlew ${{ matrix.tasks }} --console=plain --info > full.log 2>&1 || { tail -n 100 full.log; exit 1; }
-          echo "TEMP downloads:"; grep -oE "Downloading https?://[^ ]+" full.log | sort -u || true
-          du -sm ~/.m2/repository || true
-
-      - name: TEMP check
-        if: ${{ matrix.name == 'build' && steps.changes.outputs.code == 'true' }}
-        run: |
-          size() { echo "TEMP $1: $(tar -C ~/.gradle/caches/modules-2 -c . | zstd -T0 | wc -c) bytes compressed"; }
-          size before
-          ./gradlew downloadTestDependencies --console=plain
-          size after
-          ./gradlew --offline :shared:testAndroidHostTest testFullDebugUnitTest testFossDebugUnitTest lintFullDebug lintFossDebug spotlessCheck --continue --console=plain
-          tar -C ~/.m2/repository/org/robolectric -c . | zstd -T0 | wc -c
+        run: ./gradlew ${{ matrix.tasks }} --console=plain
 
       # so the cache this job saves has what the test and lint jobs use, and they don't download it every time
       - name: Download the test libraries
