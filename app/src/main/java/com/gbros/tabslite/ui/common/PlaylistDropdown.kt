@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.tvFieldKeys
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,7 +33,7 @@ fun PlaylistDropdown(playlists: List<Playlist>, title: String, onSelectionChange
             onValueChange = {},
             readOnly = true,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, playlists.isNotEmpty()),
+            modifier = Modifier.tvFieldKeys { expanded = playlists.isNotEmpty() }.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, playlists.isNotEmpty()),
             enabled = playlists.isNotEmpty()
         )
 

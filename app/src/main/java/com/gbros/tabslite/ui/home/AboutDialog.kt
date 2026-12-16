@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,9 +67,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.currentWindowSize
+import com.gbros.tabslite.utilities.LocalIsTv
+import com.gbros.tabslite.utilities.hasMicrophone
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.tvFieldKeys
 import com.gbros.tabslite.utilities.tryOpenUri
 
 /**
@@ -99,12 +103,15 @@ fun AboutDialog(
     onImportTabClicked: (() -> Unit)?,
     onExportPlaylistsClicked: () -> Unit,
     onImportPlaylistsClicked: () -> Unit,
-    onNavigateToTuner: () -> Unit,
+    /** Opens the tuner, or null to hide it on a device without a microphone */
+    onNavigateToTuner: (() -> Unit)?,
     onSwitchThemeMode: (ThemeSelection) -> Unit,
     onSwitchAutoscrollMode: (AutoscrollMode) -> Unit,
     onNavigateToAdvancedSettings: () -> Unit,
     onSendFeedbackClicked: () -> Unit,
 ) {
+    // a TV has no files to pick, no browser for the links, and creating a tab needs a touchscreen
+    val isTv = LocalIsTv.current
     val windowSize = currentWindowSize()
     // two columns where the window is wider than it's tall, at most 840dp wide on a tablet
     val isWide = windowSize.isWide
@@ -126,16 +133,20 @@ fun AboutDialog(
 
                     // creating and importing tabs, the tuner and feedback, and backups
                     val actions = @Composable { shapeOf: @Composable (Int) -> Shape ->
-                        MenuSection(shape = shapeOf(0)) {
-                            CreateImportButtons(onCreateTabClicked = onCreateTabClicked, onImportTabClicked = onImportTabClicked)
+                        if (!isTv) {
+                            MenuSection(shape = shapeOf(0)) {
+                                CreateImportButtons(onCreateTabClicked = onCreateTabClicked, onImportTabClicked = onImportTabClicked)
+                            }
                         }
-                        MenuSection(shape = shapeOf(1)) {
-                            MenuRow(
-                                icon = Icons.Default.GraphicEq,
-                                title = stringResource(id = R.string.tuner_title),
-                                onClick = onNavigateToTuner,
-                                showChevron = true
-                            )
+                        MenuSection(shape = if (isTv) MaterialTheme.shapes.extraLarge else shapeOf(1)) {
+                            if (onNavigateToTuner != null) {
+                                MenuRow(
+                                    icon = Icons.Default.GraphicEq,
+                                    title = stringResource(id = R.string.tuner_title),
+                                    onClick = onNavigateToTuner,
+                                    showChevron = true
+                                )
+                            }
                             // near the top, so it shows without scrolling
                             MenuRow(
                                 icon = Icons.Default.Feedback,
@@ -144,18 +155,20 @@ fun AboutDialog(
                                 onClick = onSendFeedbackClicked
                             )
                         }
-                        MenuSection(shape = shapeOf(2), title = stringResource(id = R.string.menu_section_backup)) {
-                            MenuRow(
-                                icon = ImageVector.vectorResource(id = R.drawable.ic_download),
-                                title = stringResource(id = R.string.app_action_import_playlists),
-                                description = stringResource(id = R.string.menu_description_import_playlists),
-                                onClick = onImportPlaylistsClicked
-                            )
-                            MenuRow(
-                                icon = ImageVector.vectorResource(id = R.drawable.ic_upload),
-                                title = stringResource(id = R.string.app_action_export_playlists),
-                                onClick = onExportPlaylistsClicked
-                            )
+                        if (!isTv) {
+                            MenuSection(shape = shapeOf(2), title = stringResource(id = R.string.menu_section_backup)) {
+                                MenuRow(
+                                    icon = ImageVector.vectorResource(id = R.drawable.ic_download),
+                                    title = stringResource(id = R.string.app_action_import_playlists),
+                                    description = stringResource(id = R.string.menu_description_import_playlists),
+                                    onClick = onImportPlaylistsClicked
+                                )
+                                MenuRow(
+                                    icon = ImageVector.vectorResource(id = R.drawable.ic_upload),
+                                    title = stringResource(id = R.string.app_action_export_playlists),
+                                    onClick = onExportPlaylistsClicked
+                                )
+                            }
                         }
                     }
                     val settings = @Composable { shape: Shape ->
@@ -256,13 +269,15 @@ private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigate
                     Text(text = stringResource(id = R.string.plus_title))
                 }
             }
-            if (showLeaveReview) {
-                TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
-                    Text(text = stringResource(id = R.string.app_action_leave_review))
+            if (!LocalIsTv.current) {
+                if (showLeaveReview) {
+                    TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
+                        Text(text = stringResource(id = R.string.app_action_leave_review))
+                    }
                 }
-            }
-            TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
-                Text(text = stringResource(id = R.string.app_action_donate))
+                TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
+                    Text(text = stringResource(id = R.string.app_action_donate))
+                }
             }
         }
     } else {
@@ -384,24 +399,27 @@ private fun SettingsRows(
         },
         onSelect = onSwitchThemeMode
     )
-    // Smart Scroll: autoscroll follows the chords being played instead of a set speed
-    val smartScroll = selectedAutoscrollMode == AutoscrollMode.FollowChords
-    ListItem(
-        headlineContent = { Text(text = stringResource(R.string.smart_scroll_title)) },
-        supportingContent = { Text(text = stringResource(R.string.smart_scroll_description)) },
-        trailingContent = {
-            Switch(
-                checked = smartScroll,
-                onCheckedChange = null
+    val context = LocalContext.current
+    if (remember(context) { context.hasMicrophone() }) {
+        // Smart Scroll: autoscroll follows the chords being played instead of a set speed
+        val smartScroll = selectedAutoscrollMode == AutoscrollMode.FollowChords
+        ListItem(
+            headlineContent = { Text(text = stringResource(R.string.smart_scroll_title)) },
+            supportingContent = { Text(text = stringResource(R.string.smart_scroll_description)) },
+            trailingContent = {
+                Switch(
+                    checked = smartScroll,
+                    onCheckedChange = null
+                )
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.toggleable(
+                value = smartScroll,
+                role = Role.Switch,
+                onValueChange = { on -> onSwitchAutoscrollMode(if (on) AutoscrollMode.FollowChords else AutoscrollMode.Timed) }
             )
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.toggleable(
-            value = smartScroll,
-            role = Role.Switch,
-            onValueChange = { on -> onSwitchAutoscrollMode(if (on) AutoscrollMode.FollowChords else AutoscrollMode.Timed) }
         )
-    )
+    }
     // settings most people won't need to change, including the page turner
     MenuRow(
         icon = null,
@@ -446,7 +464,7 @@ private fun <T> DropdownSetting(
                 singleLine = true,
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                 colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                modifier = Modifier.tvFieldKeys { expanded = true }.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
             )
             ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 options.forEach { option ->

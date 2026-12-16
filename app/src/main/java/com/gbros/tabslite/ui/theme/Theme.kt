@@ -1,10 +1,15 @@
 package com.gbros.tabslite.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material.ripple.RippleAlpha
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import com.gbros.tabslite.data.ThemeSelection
 
 
@@ -97,9 +102,17 @@ fun useDarkTheme(theme: ThemeSelection): Boolean = when (theme) {
     ThemeSelection.System -> isSystemInDarkTheme()
 }
 
+/** How strongly a focused control is tinted on a TV, where focus is what the remote moves (Material's own is 0.1) */
+private const val TV_FOCUSED_ALPHA = 0.4f
+
+/**
+ * @param strongFocus Make the focused control stand out, for a screen that's used with a remote from across a room
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppTheme(
     theme: ThemeSelection = ThemeSelection.System,
+    strongFocus: Boolean = false,
     content: @Composable() () -> Unit
 ) {
     val colors = if (!useDarkTheme(theme)) {
@@ -108,8 +121,15 @@ fun AppTheme(
         DarkColors
     }
 
-    MaterialTheme(
-        colorScheme = colors,
-        content = content
-    )
+    MaterialTheme(colorScheme = colors) {
+        if (strongFocus) {
+            val ripple = RippleConfiguration(
+                color = colors.onSurface,
+                rippleAlpha = RippleAlpha(draggedAlpha = 0.16f, focusedAlpha = TV_FOCUSED_ALPHA, hoveredAlpha = 0.08f, pressedAlpha = 0.5f),
+            )
+            CompositionLocalProvider(LocalRippleConfiguration provides ripple, content = content)
+        } else {
+            content()
+        }
+    }
 }

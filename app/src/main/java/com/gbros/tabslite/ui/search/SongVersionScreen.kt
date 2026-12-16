@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -231,10 +231,11 @@ private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
             Row(
                 horizontalArrangement = Arrangement.End,
                 modifier = Modifier
-                    .width(48.dp)
+                    .widthIn(min = 48.dp)
             ) {
                 Text(
                     text = version.votes.toString(),
+                    maxLines = 1,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .padding(top = 1.dp)

@@ -881,7 +881,7 @@ class TabViewModel(
         .flowOn(ioDispatcher) // parses every chord in the tab
         .stateIn(viewModelScope, SharingStarted.Eagerly, ChordSequence.EMPTY)
 
-    private val canFollowChords: Flow<Boolean> = chordSequence.map { it.events.size >= MIN_CHORDS_TO_FOLLOW }.distinctUntilChanged()
+    private val canFollowChords: Flow<Boolean> = chordSequence.map { audioInput != null && it.events.size >= MIN_CHORDS_TO_FOLLOW }.distinctUntilChanged()
 
     /**
      * The autoscroll mode in effect: chord following only when it's chosen, the tab can be

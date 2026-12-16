@@ -40,3 +40,10 @@ Close PR #493 unmerged, delete its remote branch, reset `task/cast-to-tv` to `or
 - Android 17 needs `ACCESS_LOCAL_NETWORK`, which the Cast button asks for when tapped. Not yet tried on an Android 17 phone.
 - Testing a debug build needs the TV's **Cast** serial number (Settings > System > Cast on the TV, not the one on the device) registered in the Cast console, about 15 minutes' wait, and a restart of the TV. Until then the phone finds the TV but its dialog lists nothing, and the TV logs that `57B97574` is "not found in supported apps".
 - The Cast console needs the Android TV package `com.gbros.tabslite` registered for application ID `57B97574`, and the receiver URL `https://tabslite.com/cast` (`web/public/cast.html`) deployed.
+
+## The TV app with a remote, as built
+- On a TV the content has focus rather than `HardwareKeyInterceptingLayout` (which holds it on phones for page turners): otherwise the D-pad does nothing. A ring (`Modifier.focusRing`) shows which control has it; dialogs, which are their own windows, use a stronger focus tint.
+- No list beside the tab on a TV: the tab takes the whole screen, since the remote scrolls it.
+- On the tab screen focus is either on the tab (the remote scrolls it, Select toggles autoscroll) or on the buttons around it: Up at the top goes to the ones above, Down at the end to the playlist's. Moving down from the buttons onto the tab goes back to reading.
+- The search bar is a button that opens on Select, so passing over it doesn't open the keyboard. Text fields and dropdowns use `Modifier.tvFieldKeys`, as a text field keeps the D-pad to itself.
+- Left out on a TV: creating, editing, importing and exporting tabs, backups, sharing, and web links. The tuner and Smart Scroll are left out on any device without a microphone.
