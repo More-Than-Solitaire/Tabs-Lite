@@ -26,6 +26,9 @@ struct LaunchArguments {
     /// `-pinChords`: the fakes start with the chords pinned
     var pinChords: Bool { has("-pinChords") }
 
+    /// `-tvTab <tab ID>`: with `-casting`, the TV shows this tab instead of the one open on the phone
+    var tvTab: String? { value(after: "-tvTab") }
+
     /// `-tab <name>`: start on this tab of the tab bar (an `AppTab`)
     var tab: AppTab? { value(after: "-tab").flatMap(AppTab.init(rawValue:)) }
 

@@ -72,8 +72,9 @@ public final class FakeTabViewModel: TabViewModeling {
         state.castAvailable = store.isPlus && store.accountsAvailable
         if state.castAvailable, let tvName = store.castingTo {
             var remote = TabRemoteUiState(tvName: tvName)
-            remote.shownTabId = tab.tabId
-            remote.title = tab.songName
+            let shownTab = store.tvTabId.flatMap { store.tabs[$0] } ?? tab
+            remote.shownTabId = shownTab.tabId
+            remote.title = shownTab.songName
             remote.transpose = transpose
             remote.isSimplified = castSimplified
             remote.isAutoscrolling = castAutoscrolling

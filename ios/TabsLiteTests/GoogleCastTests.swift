@@ -48,4 +48,50 @@ final class GoogleCastTests: XCTestCase {
         XCTAssertTrue(remote.isReady)
         XCTAssertEqual(remote.problem, .messageCastTabNotShown)
     }
+
+    func testTheRemoteNamesTheSongOnTheTv() {
+        let store = castingStore()
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        XCTAssertEqual(tab.state.castTitle, "Amazing Grace")
+        XCTAssertNil(tab.state.castRemoteOnOtherTab)
+
+        // somebody picks another tab on the TV
+        store.tvTabId = "sample-greensleeves"
+        XCTAssertEqual(tab.state.castTitle, "Greensleeves")
+        XCTAssertEqual(tab.state.castRemoteOnOtherTab?.shownTabId, "sample-greensleeves")
+
+        store.castingTo = nil
+        XCTAssertNil(tab.state.castRemoteOnOtherTab)
+    }
+
+    func testTheRemoteNamesThePhonesSongUntilTheTvSaysWhatItShows() {
+        var state = FakeTabViewModel(store: castingStore(), tabId: "sample-amazing-grace").state
+        state.castRemote = SharedStubs.TabRemoteUiState(tvName: "Den")
+        XCTAssertEqual(state.castTitle, "Amazing Grace")
+        XCTAssertNil(state.castRemoteOnOtherTab)
+    }
+
+    func testTheSliderStaysUnderTheFingerWhileTheTvReports() {
+        var position = RemoteSliderPosition()
+        XCTAssertEqual(position.shown(tvValue: 0.2), 0.2)
+
+        position.draggingChanged(true)
+        position.move(to: 0.5)
+        position.tvValueChanged()
+        XCTAssertEqual(position.shown(tvValue: 0.4), 0.5)
+
+        // let go: it stays there until the TV says something new
+        position.draggingChanged(false)
+        XCTAssertEqual(position.held, 0.5)
+        XCTAssertEqual(position.shown(tvValue: 0.4), 0.5)
+        position.tvValueChanged()
+        XCTAssertEqual(position.shown(tvValue: 0.6), 0.6)
+    }
+
+    private func castingStore() -> FakeStore {
+        let store = FakeStore()
+        store.isPlus = true
+        store.castingTo = "Den"
+        return store
+    }
 }
