@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chordRailColumns, chordRailWidth, defaultFontSize } from '../src/model/tabLayout';
+import { chordRailColumns, chordRailWidth, defaultFontSize, draggedChordRailColumns, widestChordRail } from '../src/model/tabLayout';
 
 describe('defaultFontSize', () => {
   it('is 1.3 times bigger when the shorter side is at least 600 px', () => {
@@ -44,5 +44,32 @@ describe('chordRailColumns', () => {
 
   it('stays one diagram wide on a phone, which scrolls instead', () => {
     expect(chordRailColumns(1, 900, 700)).toBe(1);
+  });
+});
+
+describe('widestChordRail', () => {
+  it('is as wide as fits', () => {
+    // three chords and the two gaps between them take 286
+    expect(widestChordRail(286, 90, 8, 10)).toBe(3);
+    expect(widestChordRail(285, 90, 8, 10)).toBe(2);
+    expect(widestChordRail(50, 90, 8, 10)).toBe(1);
+  });
+
+  it('is never wider than its chords', () => {
+    expect(widestChordRail(600, 90, 8, 2)).toBe(2);
+    expect(widestChordRail(600, 90, 8, 0)).toBe(1);
+  });
+});
+
+describe('draggedChordRailColumns', () => {
+  it('snaps to whole chords', () => {
+    expect(draggedChordRailColumns(2, 40, 100, 4)).toBe(2);
+    expect(draggedChordRailColumns(2, 60, 100, 4)).toBe(3);
+    expect(draggedChordRailColumns(2, -60, 100, 4)).toBe(1);
+  });
+
+  it('stops at one chord, or the widest that fits', () => {
+    expect(draggedChordRailColumns(2, -500, 100, 4)).toBe(1);
+    expect(draggedChordRailColumns(2, 500, 100, 4)).toBe(4);
   });
 });

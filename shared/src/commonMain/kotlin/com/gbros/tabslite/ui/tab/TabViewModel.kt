@@ -232,6 +232,12 @@ data class TabChordsUiState(
     val pinned: Boolean = Settings().pinChords,
 
     /**
+     * How many chords wide the user made the pinned chords in landscape, or null for as many as it
+     * takes to fit them ([TabPageLayout.chordRailColumns])
+     */
+    val pinnedColumns: Int? = Settings().pinnedChordColumns,
+
+    /**
      * One shape for each chord in the tab, for a stringed instrument
      */
     val pinnedVariations: List<ChordVariation> = emptyList(),
@@ -812,6 +818,7 @@ class TabViewModel(
                 useFlats = settings.useFlats,
                 chordNotation = settings.chordNotation,
                 pinned = settings.pinChords,
+                pinnedColumns = settings.pinnedChordColumns,
                 pinnedVariations = pinned.variations,
                 pinnedPianoChords = pinned.pianoVoicings,
                 simplify = simplifyUiState(settings, isPlus),
@@ -1783,6 +1790,13 @@ class TabViewModel(
 
     fun onChordsPinnedToggled(pinChords: Boolean) {
         viewModelScope.launch { settings.setPinChords(pinChords) }
+    }
+
+    /**
+     * Make the pinned chords [columns] chords wide in landscape, in this tab and in other tabs
+     */
+    fun onPinnedChordColumnsChange(columns: Int) {
+        viewModelScope.launch { settings.setPinnedChordColumns(columns) }
     }
 
     /**

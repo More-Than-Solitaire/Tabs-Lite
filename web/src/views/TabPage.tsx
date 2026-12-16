@@ -286,7 +286,13 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
         <div class="tab-body">
           <div class="tab-main">{content}</div>
           <aside class="chord-rail-wrapper" style={{ '--tab-sticky-top': `${stickyHeight}px` }}>
-            <ChordStrip {...chordStrip} rail railMaxColumns={railWidth} />
+            <ChordStrip
+              {...chordStrip}
+              rail
+              railMaxColumns={railWidth}
+              railColumns={prefs.pinnedChordColumns}
+              onRailColumnsChange={(pinnedChordColumns) => updatePrefs({ pinnedChordColumns })}
+            />
           </aside>
         </div>
       ) : (

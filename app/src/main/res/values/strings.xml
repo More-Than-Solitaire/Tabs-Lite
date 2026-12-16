@@ -139,6 +139,11 @@
     <string name="chord_instrument_menu_description" translation_description="Accessibility description of the arrow that opens the menu of instruments chord diagrams can be shown for">Choose instrument</string>
     <string name="chord_tuning_menu_description" translation_description="Accessibility description of the arrow that opens the menu of tunings chord diagrams can be shown in">Choose tuning</string>
     <string name="chord_tuning_name_with_notes" translation_description="A tuning in the chord diagrams tuning menu. %1$s is the tuning name (like Drop D), %2$s its string notes (like D A D G B E)">%1$s (%2$s)</string>
+    <string name="pinned_chords_width_description" translation_description="Accessibility label of the handle on the edge of the chord diagrams pinned beside a tab in landscape. Dragging it makes them more or fewer chords wide.">Width of the pinned chords</string>
+    <plurals name="pinned_chords_width_value" translation_description="Accessibility value of the handle that sets how many chord diagrams wide the chords pinned beside a tab are">
+        <item quantity="one">%d chord wide</item>
+        <item quantity="other">%d chords wide</item>
+    </plurals>
     <string name="chord_option_selected" translation_description="Accessibility description of the check mark next to the selected instrument or tuning">Selected</string>
     <string name="piano_root_position" translation_description="Label under a piano chord diagram showing the chord with its root note lowest">Root position</string>
     <string name="piano_inversion" translation_description="Label under a piano chord diagram showing an inversion of the chord. %d is the inversion number (1, 2, 3)">Inversion %d</string>

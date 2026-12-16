@@ -43,4 +43,29 @@ class TabPageLayoutTest {
         // a phone's rail stays one wide and scrolls
         assertEquals(1, TabPageLayout.chordRailColumns(maxColumns = 1, oneColumnHeight = 900, availableHeight = 700))
     }
+
+    @Test
+    fun theRailCanBeAsWideAsFits() {
+        // three chords and the two gaps between them take 286
+        assertEquals(3, TabPageLayout.widestChordRail(availableWidth = 286f, chordWidth = 90f, gap = 8f, chordCount = 10))
+        assertEquals(2, TabPageLayout.widestChordRail(availableWidth = 285f, chordWidth = 90f, gap = 8f, chordCount = 10))
+        assertEquals(1, TabPageLayout.widestChordRail(availableWidth = 50f, chordWidth = 90f, gap = 8f, chordCount = 10))
+    }
+
+    @Test
+    fun theRailIsNeverWiderThanItsChords() {
+        assertEquals(2, TabPageLayout.widestChordRail(availableWidth = 600f, chordWidth = 90f, gap = 8f, chordCount = 2))
+        assertEquals(1, TabPageLayout.widestChordRail(availableWidth = 600f, chordWidth = 90f, gap = 8f, chordCount = 0))
+    }
+
+    @Test
+    fun draggingTheRailSnapsToWholeChords() {
+        fun drag(distance: Float) = TabPageLayout.draggedChordRailColumns(startColumns = 2, distance = distance, columnWidth = 100f, widest = 4)
+        assertEquals(2, drag(40f))
+        assertEquals(3, drag(60f))
+        assertEquals(1, drag(-60f))
+        // and stops at one chord, or the widest that fits
+        assertEquals(1, drag(-500f))
+        assertEquals(4, drag(500f))
+    }
 }

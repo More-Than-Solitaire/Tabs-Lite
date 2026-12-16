@@ -21,6 +21,7 @@ describe('parsePreferences', () => {
       fontStyle: 'modern',
       pageTurnerMode: 'pageDown',
       pinChords: true,
+      pinnedChordColumns: 3,
       favoritesSort: 'songName',
       simplifyLevel: 1,
       simplifyCustom: true,
@@ -39,6 +40,7 @@ describe('parsePreferences', () => {
       simplifyLevel: 99,
       chordCustomization: { added: ['MIN7', 'NOT_A_CHORD'], removed: 'all', keepBass: 'maybe' },
       pinChords: true,
+      pinnedChordColumns: 0,
     });
     expect(parsed).toEqual({ ...defaults, pinChords: true, chordCustomization: { added: ['MIN7'], removed: [], keepBass: null, keepRepeats: false } });
   });

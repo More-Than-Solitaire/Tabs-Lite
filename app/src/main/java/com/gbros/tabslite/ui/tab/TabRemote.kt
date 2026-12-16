@@ -86,6 +86,7 @@ class TabRemoteActions(
     val onSpeed: (Float) -> Unit,
     val onRetry: () -> Unit,
     val onPinChords: (pinned: Boolean) -> Unit,
+    val onPinnedChordColumns: (columns: Int) -> Unit = {},
 )
 
 /**
@@ -115,6 +116,7 @@ fun TabRemote(
             val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
             // a phone on its side has no room for everything in one column
             val sideBySide = maxWidth > maxHeight && maxHeight < 480.dp
+            val maxRailWidth = maxWidth / 2
             val railColumns = TabPageLayout.maxChordRailColumns(minOf(maxWidth, maxHeight).value)
             Row {
                 // the rail leaves room for the system bars on its side itself
@@ -160,6 +162,9 @@ fun TabRemote(
                         instrument = state.chords.instrument,
                         notation = state.chords.chordNotation,
                         maxColumns = railColumns,
+                        chosenColumns = state.chords.pinnedColumns,
+                        maxWidth = maxRailWidth,
+                        onColumnsChange = actions.onPinnedChordColumns,
                         bottomClearance = 8.dp,
                         onChordClick = onChordClick,
                     )

@@ -50,6 +50,12 @@ data class Preference(
         /** Whether chord fingerings are pinned to the top of the tab screen */
         const val PIN_CHORDS: String = "PIN_CHORDS"
 
+        /**
+         * How many chords wide the user made the pinned chords down the side of the tab in
+         * landscape. Missing until they choose.
+         */
+        const val PINNED_CHORD_COLUMNS: String = "PINNED_CHORD_COLUMNS"
+
         /** The [FontStyle] tabs are shown in */
         const val FONT_STYLE: String = "FONT_STYLE"
 

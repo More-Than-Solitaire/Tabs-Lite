@@ -2474,7 +2474,7 @@ fieldset.card legend {
 
 /* Landscape (TabPage: `chordRailWidth`): pinned chord diagrams in a rail at the right of the tab,
    on screen under the toolbar, one diagram wide, or on tablets two when one column doesn't fit
-   (ChordStrip: `useRailColumns`). */
+   (ChordStrip: `useRailColumns`), until the user drags the handle on its edge. */
 .tab-body {
   display: flex;
   align-items: flex-start;
@@ -2501,6 +2501,35 @@ fieldset.card legend {
 
 .chord-rail .pin-button {
   order: -1;
+}
+
+/* Between the tab and the rail, beside the first row of diagrams, so it stays put as the rail gets
+   wider and shorter */
+.chord-rail-handle {
+  position: absolute;
+  top: 3rem;
+  left: -1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 4.5rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.chord-rail-handle::before {
+  content: '';
+  width: 0.25rem;
+  height: 3rem;
+  border-radius: 0.125rem;
+  background: var(--muted);
+}
+
+.chord-rail-handle:hover::before,
+.chord-rail-handle:active::before {
+  width: 0.375rem;
+  background: var(--fg);
 }
 
 .chord-rail .chord-strip-list {
@@ -2530,6 +2559,10 @@ article:not([data-tablet]) .chord-rail .piano {
 
   .chord-rail-wrapper {
     position: static;
+  }
+
+  .chord-rail-handle {
+    display: none;
   }
 }
 
