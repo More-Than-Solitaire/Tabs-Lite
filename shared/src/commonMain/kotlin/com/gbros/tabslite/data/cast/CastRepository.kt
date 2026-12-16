@@ -14,11 +14,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 
 /**
  * The phone as a remote for the TV app: sends [CastCommand]s and follows the TV's [tvState].
  * Seeks are sent at most every [seekIntervalMs], the latest one winning, so dragging a progress
- * bar doesn't flood the TV; every other command is sent as it comes.
+ * bar doesn't flood the TV; every other command is sent as it comes. Closing the tab on the TV ends the
+ * session.
  */
 class CastRepository(
     private val transport: CastTransport,
@@ -53,6 +55,12 @@ class CastRepository(
     var requestedTabId: String? = null
         private set
 
+    /** Whether the TV has shown a tab in this session, also if the link dropped since */
+    @Volatile private var tvShowedTab = false
+
+    /** The TV closed its tab, so the session is being ended */
+    @Volatile private var ending = false
+
     private val _tvMessages = MutableSharedFlow<CastTvMessage>(extraBufferCapacity = 16)
 
     /** Every message the TV sent, e.g. to answer [CastTvMessage.NeedsContent] */
@@ -65,7 +73,11 @@ class CastRepository(
             var previous: CastConnection = CastConnection.Disconnected
             transport.connection.collect {
                 if (it !is CastConnection.Connected) _tvState.value = null
-                if (it == CastConnection.Disconnected || it is CastConnection.Failed) requestedTabId = null
+                if (it == CastConnection.Disconnected || it is CastConnection.Failed) {
+                    requestedTabId = null
+                    tvShowedTab = false
+                    ending = false
+                }
                 val reconnected = previous is CastConnection.Reconnecting
                 previous = it
                 when (it) {
@@ -80,7 +92,14 @@ class CastRepository(
             transport.incoming.collect { text ->
                 when (val message = CastProtocol.decodeTvMessage(text)) {
                     null, CastTvMessage.Unknown -> Unit
-                    is CastTvMessage.State -> {
+                    is CastTvMessage.State -> if (message.tabId == null && tvShowedTab) {
+                        // closed on the TV. The last state stays until the session has ended, so the
+                        // remote doesn't look as if it were opening something meanwhile.
+                        val first = !ending
+                        ending = true  // before disconnecting, which clears it
+                        if (first) transport.disconnect(stopTvApp = false)
+                    } else {
+                        if (message.tabId != null) tvShowedTab = true
                         _tvState.value = message
                         _tvMessages.emit(message)
                     }
@@ -107,7 +126,7 @@ class CastRepository(
     }
 
     suspend fun send(command: CastCommand) {
-        if (uiState.value is CastUiState.Connected) transport.send(CastProtocol.encode(command))
+        if (uiState.value is CastUiState.Connected && !ending) transport.send(CastProtocol.encode(command))
     }
 
     /** Ask the TV to show a tab */

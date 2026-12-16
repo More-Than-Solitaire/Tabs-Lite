@@ -36,7 +36,12 @@ interface CastTransport {
 
     suspend fun send(message: String)
 
-    fun disconnect()
+    /**
+     * End the session
+     *
+     * @param stopTvApp Whether to close the TV app too; false to leave it to whoever is using the TV
+     */
+    fun disconnect(stopTvApp: Boolean = true)
 }
 
 /** For builds without casting: never connects */
@@ -46,5 +51,5 @@ object NoCastTransport : CastTransport {
     override val incoming: Flow<String> = emptyFlow()
     override suspend fun connect(deviceId: String) = Unit
     override suspend fun send(message: String) = Unit
-    override fun disconnect() = Unit
+    override fun disconnect(stopTvApp: Boolean) = Unit
 }

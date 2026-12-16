@@ -135,7 +135,7 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
         }
     }
 
-    override fun disconnect() {
-        ContextCompat.getMainExecutor(context).execute { sessionManager?.endCurrentSession(true) }
+    override fun disconnect(stopTvApp: Boolean) {
+        ContextCompat.getMainExecutor(context).execute { sessionManager?.endCurrentSession(stopTvApp) }
     }
 }

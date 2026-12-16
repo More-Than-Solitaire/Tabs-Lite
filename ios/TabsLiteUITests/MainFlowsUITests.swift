@@ -89,6 +89,22 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(campfireRow(containing: "Easy songs everyone knows").waitForExistence(timeout: Self.wait), "opening the playlist changed its title or description")
     }
 
+    /// While casting, the toolbar leaves room for the title, so favoriting and adding to a playlist are in the menu
+    func testCastRemoteHasFavoriteAndAddToPlaylistInItsMenu() {
+        launch("-pro", "-casting", "-route", "tabslite://tab/sample-amazing-grace")
+        let menu = app.buttons["More"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: Self.wait))
+        XCTAssertFalse(app.navigationBars.buttons["Add to playlist"].exists)
+        menu.tap()
+        let remove = app.buttons["Remove from favorites"]
+        XCTAssertTrue(remove.waitForExistence(timeout: Self.wait))
+        XCTAssertTrue(app.buttons["Add to playlist"].exists)
+        remove.tap()
+        waitUntilGone(remove)
+        menu.tap()
+        XCTAssertTrue(app.buttons["Add to favorites"].waitForExistence(timeout: Self.wait))
+    }
+
     // MARK: sharing with people
 
     /// `SampleData.inviteSecret`: the fakes' invite secret
