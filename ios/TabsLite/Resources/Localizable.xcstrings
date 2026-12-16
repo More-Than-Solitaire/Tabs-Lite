@@ -3832,6 +3832,42 @@
         }
       }
     },
+    "message_cast_failed": {
+      "comment": "Error message shown on the phone when it couldn't connect to the TV the user picked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't connect to the TV. Check that it's on and on the same Wi-Fi network."
+          }
+        }
+      }
+    },
+    "message_cast_tab_not_shown": {
+      "comment": "Shown on the phone's remote when the TV didn't open the tab it was asked to show",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The TV didn't open this tab."
+          }
+        }
+      }
+    },
+    "message_cast_tab_too_long": {
+      "comment": "Shown on the phone's remote when a private tab is too long to send to the TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This private tab is too long to send to the TV."
+          }
+        }
+      }
+    },
     "message_chord_follow_microphone_error": {
       "comment": "Error message shown when the microphone could not be opened to follow the chords being played",
       "extractionState": "manual",
@@ -4794,6 +4830,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tab not found. Please report this issue to the developer."
+          }
+        }
+      }
+    },
+    "message_tab_not_on_tv": {
+      "comment": "Shown on a TV when a phone asked it to show a tab it can't load, usually a private one. The phone then sends the tab, if it's still open there.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This TV can't open this tab by itself. If it's private, keep it open on your phone."
           }
         }
       }
@@ -6776,6 +6824,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Position in the tab"
+          }
+        }
+      }
+    },
+    "tab_remote_reconnecting": {
+      "comment": "Shown on the phone's remote while the connection to the TV is lost and may come back. %1$@ is the TV's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnecting to %1$@…"
+          }
+        }
+      }
+    },
+    "tab_remote_retry": {
+      "comment": "Button on the phone's remote that asks the TV again to open the tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
+    "tab_remote_speed": {
+      "comment": "Accessibility description of the slider that sets how fast the tab on the TV autoscrolls",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoscroll speed on the TV"
           }
         }
       }

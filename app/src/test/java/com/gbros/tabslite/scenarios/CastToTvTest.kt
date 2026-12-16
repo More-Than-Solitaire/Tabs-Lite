@@ -4,6 +4,9 @@ import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.tab.phoneMayHaveTab
+import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +30,12 @@ class CastToTvTest {
     private fun TestApp.tvSays(message: CastTvMessage) {
         runBlocking { castTransport.tvSends(message) }
         settle()
+    }
+
+    /** The TV answers before the phone stops waiting to hear what it shows */
+    private fun TestApp.tvSaysBeforeSettling(message: CastTvMessage) {
+        dispatcher.scheduler.advanceTimeBy(100)
+        tvSays(message)
     }
 
     @Test
@@ -100,6 +109,158 @@ class CastToTvTest {
 
         assertEquals(CastCommand.Stop, castTransport.commands.last())
         assertNull(tab.state.shown().cast.remote)
+    }
+
+    private fun TestApp.openedOnTv() = castTransport.commands.filterIsInstance<CastCommand.OpenTab>().map { it.tabId }
+
+    @Test
+    fun onlyTheTabInFrontIsOpenedOnTheTv() = app.scenario {
+        val first = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        val second = backend.addTab(songName = "Wonderwall", content = "{ch:Em}Today").tabId
+        signInWithPro("pro-user")
+        val behind = newTabScreen(first)
+        behind.leaveApp()
+        newTabScreen(second)
+
+        connectToTv()
+
+        assertEquals(setOf(second), openedOnTv().toSet())
+    }
+
+    @Test
+    fun goingBackToATabOpensItOnTheTvAgain() = app.scenario {
+        val first = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        val second = backend.addTab(songName = "Wonderwall", content = "{ch:Em}Today").tabId
+        signInWithPro("pro-user")
+        connectToTv()
+        val behind = newTabScreen(first)
+        tvSays(CastTvMessage.State(tabId = first))
+        behind.leaveApp()
+        val front = newTabScreen(second)
+        tvSays(CastTvMessage.State(tabId = second))
+        castTransport.sent.clear()
+
+        close(front)
+        behind.comeToFront()
+        settle()
+
+        assertEquals(first, openedOnTv().first())
+    }
+
+    @Test
+    fun aLinkThatComesBackFollowsTheTvInsteadOfResettingIt() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId, transpose = 3))
+        castTransport.sent.clear()
+
+        castTransport.linkDrops()
+        settle()
+        assertEquals(true, tab.state.shown().cast.remote?.reconnecting)
+
+        castTransport.linkReturns()
+        tvSaysBeforeSettling(CastTvMessage.State(tabId = tabId, transpose = 3))
+
+        assertEquals(emptyList<String>(), openedOnTv())
+        assertEquals(3, tab.state.shown().cast.remote?.tv?.transpose)
+    }
+
+    @Test
+    fun aTabPickedOnTheTvStaysWhenYouComeBackToThePhone() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId))
+        tvSays(CastTvMessage.State(tabId = "picked-on-tv"))
+        castTransport.sent.clear()
+
+        tab.leaveApp()
+        settle()
+        tab.comeToFront()
+        settle()
+
+        assertEquals(emptyList<String>(), openedOnTv())
+    }
+
+    @Test
+    fun aTvThatDoesntOpenTheTabSaysSoAndCanBeAskedAgain() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        dispatcher.scheduler.advanceTimeBy(60_000)
+        settle()
+        assertEquals(Message.CastTabNotShown, tab.state.shown().cast.remote?.problem)
+        castTransport.sent.clear()
+
+        tab.retryCast()
+        dispatcher.scheduler.advanceTimeBy(2_000)
+        assertEquals(tabId, openedOnTv().first())
+        tvSays(CastTvMessage.State(tabId = tabId))
+        assertNull(tab.state.shown().cast.remote?.problem)
+    }
+
+    @Test
+    fun aFailedConnectionShowsAMessage() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        castTransport.failNextConnectWith = "timeout"
+        connectToTv()
+        assertEquals(Message.CastFailed, tab.state.shown().userMessage?.message)
+    }
+
+    @Test
+    fun theTvGetsATabItCantLoadFromThePhone() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        newTabScreen(tabId)
+        connectToTv()
+
+        tvSays(CastTvMessage.NeedsContent("some-other-tab"))
+        assertEquals(emptyList<CastCommand>(), castTransport.commands.filterIsInstance<CastCommand.ContentFallback>())
+
+        tvSays(CastTvMessage.NeedsContent(tabId))
+        val sent = castTransport.commands.filterIsInstance<CastCommand.ContentFallback>().single()
+        assertEquals(tabId, sent.tabId)
+        assertEquals("{ch:G}When you were here before", sent.markup)
+        assertEquals("Creep", sent.songName)
+    }
+
+    @Test
+    fun onTheTvATabFromThePhoneIsShownButNotStored() = app.scenario {
+        val onTv = newTabScreen("private-tab", from = TabSource.REMOTE)
+        assertTrue(onTv.state.shown().loadingState.phoneMayHaveTab())
+
+        onTv.phoneSends(CastCommand.ContentFallback("another-tab", "{ch:C}Not this one"))
+        settle()
+        assertNull(onTv.state.shown().tab)
+
+        onTv.phoneSends(CastCommand.ContentFallback("private-tab", "{ch:G}My own song", songName = "Mine", artistName = "Me"))
+        settle()
+        val shown = onTv.state.shown()
+        assertEquals("Mine", shown.tab?.songName)
+        assertTrue(shown.isCopyFromPhone)
+        assertTrue(shown.content.isNotEmpty())
+        close(onTv)
+
+        // opening it again needs the phone again
+        assertNull(newTabScreen("private-tab", from = TabSource.REMOTE).state.shown().tab)
+    }
+
+    @Test
+    fun theSpeedSliderSetsTheSpeedOnTheTv() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId))
+        tab.remoteSpeed(0.8f)
+        settle()
+        assertEquals(CastCommand.Autoscroll(speed = 0.8f), castTransport.commands.last())
     }
 
     @Test

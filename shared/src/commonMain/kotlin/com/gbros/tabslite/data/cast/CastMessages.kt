@@ -55,9 +55,21 @@ sealed interface CastCommand {
     @Serializable
     data object Stop : CastCommand
 
-    /** The tab's markup, for a tab the TV couldn't load itself (answers [CastTvMessage.NeedsContent]) */
+    /**
+     * The tab's markup and what the TV shows above it, for a tab the TV couldn't load itself (answers
+     * [CastTvMessage.NeedsContent])
+     */
     @Serializable
-    data class ContentFallback(val tabId: String, val markup: String) : CastCommand
+    data class ContentFallback(
+        val tabId: String,
+        val markup: String,
+        val songName: String = "",
+        val artistName: String = "",
+        /** The tab's type, as [com.gbros.tabslite.data.tab.Tab.type] */
+        val tabType: String = "",
+        val tuning: String? = null,
+        val capo: Int = 0,
+    ) : CastCommand
 
     @Serializable
     data object Unknown : CastCommand
@@ -84,6 +96,8 @@ sealed interface CastTvMessage {
         val progress: Float = 0f,
         val fontSizeSp: Float = 0f,
         val currentChord: String? = null,
+        /** The autoscroll speed slider, 0..1; null from a TV app that doesn't say */
+        val autoscrollSpeed: Float? = null,
     ) : CastTvMessage
 
     @Serializable

@@ -1,6 +1,8 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.cast.CastTvMessage
+import com.gbros.tabslite.ui.common.Message
 
 /**
  * What the TV tells the phone remote about this screen. [progress] is how far through the tab the
@@ -12,10 +14,17 @@ fun TabUiState.toCastState(progress: Float): CastTvMessage.State = CastTvMessage
     transpose = transpose,
     simplify = chords.simplify.active,
     autoscroll = !autoscroll.paused,
+    autoscrollSpeed = autoscroll.sliderPosition,
     progress = progress,
     fontSizeSp = fontSizeSp,
     currentChord = currentChord?.name,
 )
+
+/**
+ * Whether a tab that ended up in this state on the TV may be one the phone can send instead: a private
+ * tab, say, or one the TV can't download. Not one that was taken down.
+ */
+fun LoadingState.phoneMayHaveTab(): Boolean = this is LoadingState.Error && message != Message.TabUnavailableForLegalReasons
 
 /**
  * How far through a list of [totalItems] the first visible item is, from 0 at the top to 1 when

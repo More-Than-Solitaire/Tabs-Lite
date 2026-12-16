@@ -77,6 +77,10 @@ fun TabTopAppBar(isFavorite: Boolean,
                   * The Cast button, when the tab can be shown on a TV
                   */
                  castButton: (@Composable () -> Unit)? = null,
+                 /**
+                  * Whether the tab can go in Favorites: not one a phone sent to this TV, which isn't stored
+                  */
+                 canFavorite: Boolean = true,
                  onReloadClick: () -> Unit,
                  onAddToPlaylist: () -> Unit,
                  onCreatePlaylist: (title: String, description: String) -> Unit,
@@ -176,12 +180,14 @@ fun TabTopAppBar(isFavorite: Boolean,
                 )
             }
             
-            IconButton(onClick = onFavoriteButtonClick) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = stringResource(R.string.tab_favorite_button_accessibility_text),
-                    tint = Color(4294925653)
-                )
+            if (canFavorite) {
+                IconButton(onClick = onFavoriteButtonClick) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = stringResource(R.string.tab_favorite_button_accessibility_text),
+                        tint = Color(4294925653)
+                    )
+                }
             }
 
             IconButton(onClick = onShareClick ?: {

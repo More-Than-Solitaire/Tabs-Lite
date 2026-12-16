@@ -56,4 +56,13 @@ class FakeCastTransport(private val tvName: String = "Living room TV") : CastTra
     suspend fun tvSendsRaw(text: String) = _incoming.emit(text)
 
     fun tvDisconnects() = disconnect()
+
+    /** The Wi-Fi goes away; get the session back with [linkReturns] */
+    fun linkDrops() {
+        _connection.value = CastConnection.Reconnecting(tvName)
+    }
+
+    fun linkReturns() {
+        _connection.value = CastConnection.Connected(tvName)
+    }
 }

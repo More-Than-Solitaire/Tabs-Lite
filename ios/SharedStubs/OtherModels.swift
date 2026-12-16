@@ -189,6 +189,9 @@ public enum TabFileFormat: String, CaseIterable, Hashable, Sendable {
 /// value is the Android string's name, which is also its key in `Localizable.xcstrings`.
 public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageAccessRemoveFailed = "message_access_remove_failed"
+    case messageCastFailed = "message_cast_failed"
+    case messageCastTabNotShown = "message_cast_tab_not_shown"
+    case messageCastTabTooLong = "message_cast_tab_too_long"
     case messageChordFollowMicrophoneError = "message_chord_follow_microphone_error"
     case messageChordFollowNeedsMicrophone = "message_chord_follow_needs_microphone"
     /// Not one of Kotlin's: the fakes show it for a chord the sample data has no shape for
@@ -196,6 +199,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageErrorCreatingSong = "message_error_creating_song"
     case messageExportFailed = "message_export_failed"
     case messageExportSuccess = "message_export_success"
+    case messageFeedbackFailed = "message_feedback_failed"
     case messageFeedbackSent = "message_feedback_sent"
     case messageFixFailed = "message_fix_failed"
     case messageImportFailed = "message_import_failed"
@@ -243,6 +247,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageTabLoadNoInternet = "message_tab_load_no_internet"
     case messageTabLoadUnexpectedError = "message_tab_load_unexpected_error"
     case messageTabNotFound = "message_tab_not_found"
+    case messageTabNotOnTv = "message_tab_not_on_tv"
     case messageTabPlaylistEntryNotFound = "message_tab_playlist_entry_not_found"
     case messageTabSaveFailed = "message_tab_save_failed"
     case messageTabStatusChangeFailed = "message_tab_status_change_failed"

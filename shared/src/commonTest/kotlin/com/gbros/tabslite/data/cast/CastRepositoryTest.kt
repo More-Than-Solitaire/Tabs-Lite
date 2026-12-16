@@ -113,6 +113,37 @@ class CastRepositoryTest {
     }
 
     @Test
+    fun aDroppedLinkIsReconnectingAndKeepsTheRequestedTab() = runTest {
+        val cast = repository()
+        cast.connect("tv-1")
+        advanceUntilIdle()
+        cast.open(CastCommand.OpenTab("5"))
+        transport.tvSends(CastTvMessage.State(tabId = "5"))
+        advanceUntilIdle()
+        transport.linkDrops()
+        advanceUntilIdle()
+        assertEquals(CastUiState.Reconnecting("Den TV"), cast.uiState.value)
+        assertNull(cast.tvState.value)
+        transport.linkReturns()
+        advanceUntilIdle()
+        assertEquals("5", cast.requestedTabId)
+        transport.tvDisconnects()
+        advanceUntilIdle()
+        assertNull(cast.requestedTabId)
+    }
+
+    @Test
+    fun aTabTooLongForCastIsntSent() = runTest {
+        val cast = repository()
+        cast.connect("tv-1")
+        advanceUntilIdle()
+        assertEquals(true, cast.sendContent(CastCommand.ContentFallback("5", "short")))
+        assertEquals(1, transport.sent.size)
+        assertEquals(false, cast.sendContent(CastCommand.ContentFallback("5", "x".repeat(70_000))))
+        assertEquals(1, transport.sent.size)
+    }
+
+    @Test
     fun stopTellsTheTvThenDisconnects() = runTest {
         val cast = repository()
         cast.connect("tv-1")

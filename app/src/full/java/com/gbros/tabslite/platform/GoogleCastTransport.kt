@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.util.concurrent.Executors
 
 /**
@@ -50,7 +51,8 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
 
         override fun onSessionStarted(session: CastSession, sessionId: String) = attach(session)
         override fun onSessionResuming(session: CastSession, sessionId: String) {
-            _connection.value = CastConnection.Connecting
+            // also how a suspended session comes back, which is still reconnecting
+            _connection.update { it as? CastConnection.Reconnecting ?: CastConnection.Connecting }
         }
 
         override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) = attach(session)
@@ -60,7 +62,7 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
         override fun onSessionEnded(session: CastSession, error: Int) = detach(session)
         override fun onSessionSuspended(session: CastSession, reason: Int) {
             // the connection may come back; messages can't be sent meanwhile
-            _connection.value = CastConnection.Connecting
+            _connection.value = CastConnection.Reconnecting(session.tvName)
         }
     }
 
@@ -84,8 +86,10 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
     private fun attach(session: CastSession) {
         this.session = session
         session.setMessageReceivedCallbacks(CastProtocol.NAMESPACE) { _, _, text -> _incoming.tryEmit(text) }
-        _connection.value = CastConnection.Connected(session.castDevice?.friendlyName ?: "TV")
+        _connection.value = CastConnection.Connected(session.tvName)
     }
+
+    private val CastSession.tvName: String get() = castDevice?.friendlyName ?: "TV"
 
     private fun detach(ended: CastSession) {
         if (session === ended) {

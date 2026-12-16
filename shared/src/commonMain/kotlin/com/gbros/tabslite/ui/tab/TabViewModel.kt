@@ -40,6 +40,7 @@ import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabFile
@@ -71,6 +72,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -330,10 +332,15 @@ data class TabCastUiState(
 
 /**
  * The TV this phone controls, and what it shows ([tv] is null until it has said anything)
+ *
+ * @param reconnecting The link to the TV dropped and may come back by itself
+ * @param problem Why the TV doesn't show the tab, once waiting for it has been given up
  */
 data class TabRemoteUiState(
     val tvName: String,
     val tv: CastTvMessage.State? = null,
+    val reconnecting: Boolean = false,
+    val problem: Message? = null,
 )
 
 /**
@@ -446,6 +453,12 @@ data class TabUiState(
      * A message to show the user once (e.g. the result of a PDF export), cleared once shown
      */
     val userMessage: UserMessage? = null,
+
+    /**
+     * Whether this TV shows a copy of the tab that the phone sent, because it can't load the tab
+     * itself. It isn't stored, so it can't go in Favorites.
+     */
+    val isCopyFromPhone: Boolean = false,
 
     /** Casting to a TV */
     val cast: TabCastUiState = TabCastUiState(),
@@ -606,15 +619,28 @@ class TabViewModel(
 
     private val screen = MutableStateFlow(ScreenState(fontSizeSp = defaultFontSize))
 
+    /** Whether the user is looking at this screen, rather than at another one on top of it or another app */
+    private val screenShown = MutableStateFlow(false)
+
     /**
      * The stored tab, with the transposition saved for it and the playlist entry it was opened from
      */
     private data class Source(val tab: Tab?, val savedTranspose: Int?, val entry: PlaylistEntry?)
 
-    private val source: StateFlow<Source?> = when {
+    /**
+     * On a TV, the tab as the phone sent it, when the TV can't load it (a private tab, say). Only
+     * kept here, never stored.
+     */
+    private val copyFromPhone = MutableStateFlow<Tab?>(null)
+
+    private val storedSource: Flow<Source> = when {
         entryId != null -> playlists.observeEntry(entryId).map { pt -> Source(pt?.tab, pt?.entry?.transpose, pt?.entry) }
         tabId != null -> playlists.observeTabWithFavoriteTranspose(tabId).map { ft -> Source(ft?.tab, ft?.transpose, null) }
         else -> flowOf(Source(null, null, null))
+    }
+
+    private val source: StateFlow<Source?> = combine(storedSource, copyFromPhone) { stored, copy ->
+        if (copy != null && stored.tab?.content.isNullOrEmpty()) Source(copy, null, null) else stored
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val isFavorite: StateFlow<Boolean> = when {
@@ -923,14 +949,26 @@ class TabViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
 
+    /** Why the TV doesn't show this tab, once waiting for it has been given up */
+    private val castProblem = MutableStateFlow<Message?>(null)
+
     private val castPart: Flow<TabRemoteUiState?> = if (cast == null) {
         flowOf(null)
     } else {
-        combine(cast.uiState, cast.tvState) { ui, tv -> (ui as? CastUiState.Connected)?.let { TabRemoteUiState(it.tvName, tv) } }
+        combine(cast.uiState, cast.tvState, castProblem) { ui, tv, problem ->
+            when (ui) {
+                is CastUiState.Connected -> TabRemoteUiState(ui.tvName, tv, problem = problem)
+                is CastUiState.Reconnecting -> TabRemoteUiState(ui.tvName, tv, reconnecting = true)
+                else -> null
+            }
+        }
     }
 
-    val state: StateFlow<TabUiState> = combine(baseState, castPart) { base, remote ->
-        base.copy(cast = TabCastUiState(available = cast?.available == true && base.chords.isPlus, remote = remote))
+    val state: StateFlow<TabUiState> = combine(baseState, castPart, copyFromPhone) { base, remote, copy ->
+        base.copy(
+            isCopyFromPhone = copy != null && base.tab == copy,
+            cast = TabCastUiState(available = cast?.available == true && base.chords.isPlus, remote = remote),
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
 
     //#endregion
@@ -1019,6 +1057,11 @@ class TabViewModel(
             // holder's request), but their content was never stored in Firestore, so this is expected
             AppLog.i(TAG, "$logName not found; probably taken down")
             LoadResult(LoadingState.Error(Message.TabUnavailableForLegalReasons), UsageMetrics.Outcome.UNAVAILABLE)
+        }
+        openedFrom == UsageMetrics.TabSource.REMOTE -> {
+            // a private tab this TV isn't signed in to read; the phone that opened it sends it
+            AppLog.i(TAG, "$logName, opened by a phone, isn't readable on this TV")
+            LoadResult(LoadingState.Error(Message.TabNotOnTv), UsageMetrics.Outcome.UNAVAILABLE)
         }
         openedWithInvite -> {
             // a private tab the user hasn't joined yet
@@ -1287,6 +1330,7 @@ class TabViewModel(
      * user starts it again with the button when they come back.
      */
     fun onScreenHidden() {
+        screenShown.value = false
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
     }
 
@@ -1806,25 +1850,88 @@ class TabViewModel(
 
     //#region casting
 
+    /** How many times the user asked to try again to show the tab on the TV */
+    private val castRetries = MutableStateFlow(0)
+
     init {
         if (cast != null) {
             viewModelScope.launch {
-                // while connected, show this tab on the TV
-                cast.uiState.collectLatest { ui ->
-                    if (ui is CastUiState.Connected) {
-                        source.map { it?.tab?.tabId }.filterNotNull().distinctUntilChanged().collectLatest(::openOnTv)
+                // while connected, show this tab on the TV. Only the screen the user is looking at does:
+                // the ones behind it stay open too, and would each ask for their own tab.
+                var retriesDone = 0
+                val connected = cast.uiState.map { it is CastUiState.Connected }.distinctUntilChanged()
+                combine(connected, screenShown, castRetries) { isConnected, isShown, retries -> retries.takeIf { isConnected && isShown } }
+                    .collectLatest { retries ->
+                        if (retries == null) return@collectLatest
+                        val retry = retries > retriesDone
+                        retriesDone = retries
+                        source.map { it?.tab?.tabId }.filterNotNull().distinctUntilChanged().collectLatest { showOnTv(it, retry) }
                     }
+            }
+            viewModelScope.launch {
+                cast.tvMessages.collect { if (it is CastTvMessage.NeedsContent) sendContentToTv(it.tabId) }
+            }
+            viewModelScope.launch {
+                // only a connection that fails now: the last error stays the state until the next try
+                cast.uiState.drop(1).collect { ui ->
+                    if (ui is CastUiState.Error && screenShown.value) screen.update { it.copy(userMessage = UserMessage(Message.CastFailed, isError = true)) }
                 }
             }
         }
     }
 
     /**
+     * Called when the screen becomes visible, until [onScreenHidden]
+     */
+    fun onScreenShown() {
+        screenShown.value = true
+    }
+
+    /** The user asked to try again to show the tab on the TV */
+    fun onCastRetry() = castRetries.update { it + 1 }
+
+    /**
+     * Have the TV show [tabId], unless it does already (this phone reconnected, or the app came back to
+     * the front), or, if this isn't a [retry], somebody has since picked another tab on the TV. The TV
+     * then keeps its own transposition and settings, and the phone follows them.
+     */
+    private suspend fun showOnTv(tabId: String, retry: Boolean) {
+        val cast = cast ?: return
+        castProblem.value = null
+        val shownOnTv = withTimeoutOrNull(TV_STATE_WAIT_MS) { cast.tvState.filterNotNull().first() }?.tabId
+        when {
+            shownOnTv == tabId -> cast.follow(tabId)
+            shownOnTv != null && cast.requestedTabId == tabId && !retry -> Unit
+            else -> openOnTv(cast, tabId)
+        }
+    }
+
+    /**
+     * Send the TV this tab, which it asked for because it can't load it. Only the tab on screen: the
+     * TV can't ask for any other.
+     */
+    private suspend fun sendContentToTv(tabId: String) {
+        val tab = source.value?.tab?.takeIf { it.tabId == tabId && it.content.isNotEmpty() }
+        if (tab == null || !screenShown.value) return
+        val sent = cast?.sendContent(
+            CastCommand.ContentFallback(
+                tabId = tab.tabId,
+                markup = tab.content,
+                songName = tab.songName,
+                artistName = tab.artistName,
+                tabType = tab.type,
+                tuning = tab.tuning,
+                capo = tab.capo,
+            )
+        )
+        if (sent == false) castProblem.value = Message.CastTabTooLong
+    }
+
+    /**
      * Ask the TV to open [tabId] as shown here. The TV app may still be starting (Cast launches it),
      * so the request is repeated until the TV says it shows the tab.
      */
-    private suspend fun openOnTv(tabId: String) {
-        val cast = cast ?: return
+    private suspend fun openOnTv(cast: CastRepository, tabId: String) {
         val shown = state.value.chords
         val open = CastCommand.OpenTab(
             tabId = tabId,
@@ -1834,10 +1941,11 @@ class TabViewModel(
             simplify = shown.simplify.active,
         )
         repeat(OPEN_ON_TV_ATTEMPTS) {
-            cast.send(open)
+            cast.open(open)
             if (withTimeoutOrNull(OPEN_ON_TV_WAIT_MS) { cast.tvState.first { it?.tabId == tabId } } != null) return
         }
         AppLog.w(TAG, "The TV didn't show tab $tabId")
+        castProblem.update { it ?: Message.CastTabNotShown }
     }
 
     private fun sendToTv(command: CastCommand) {
@@ -1858,6 +1966,9 @@ class TabViewModel(
     fun onCastSimplify(enabled: Boolean) = sendToTv(CastCommand.Simplify(enabled))
 
     fun onCastAutoscroll(running: Boolean) = sendToTv(CastCommand.Autoscroll(running = running))
+
+    /** Set the autoscroll speed on the TV, from 0 (slowest) to 1 (fastest) */
+    fun onCastAutoscrollSpeed(speed: Float) = sendToTv(CastCommand.Autoscroll(speed = speed))
 
     /** Scroll the tab on the TV a page down, or up */
     fun onCastScrollPage(forward: Boolean) = sendToTv(CastCommand.ScrollBy(pages = if (forward) CAST_PAGE_FRACTION else -CAST_PAGE_FRACTION))
@@ -1916,6 +2027,17 @@ class TabViewModel(
                     onZoomFinished()
                 }
             }
+            is CastCommand.ContentFallback -> if (command.tabId == resolvedTabId) {
+                copyFromPhone.value = Tab(
+                    tabId = command.tabId,
+                    songName = command.songName,
+                    artistName = command.artistName,
+                    type = command.tabType,
+                    tuning = command.tuning ?: TabTuning.Standard.notes,
+                    capo = command.capo,
+                    content = command.markup,
+                )
+            }
             is CastCommand.PinChords -> onChordsPinnedToggled(command.chords.isNotEmpty())
             else -> Unit
         }
@@ -1944,8 +2066,11 @@ class TabViewModel(
 }
 
 /** How often the TV is asked to open a tab, and how long to wait for it to say it did, while it starts */
-private const val OPEN_ON_TV_ATTEMPTS = 4
+private const val OPEN_ON_TV_ATTEMPTS = 10
 private const val OPEN_ON_TV_WAIT_MS = 3_000L
+
+/** How long a TV that's already running gets to say what it shows, before it's asked to open a tab */
+private const val TV_STATE_WAIT_MS = 1_000L
 
 /** How much of the screen the page buttons of the remote scroll, leaving some of the last page in view */
 private const val CAST_PAGE_FRACTION = 0.9f

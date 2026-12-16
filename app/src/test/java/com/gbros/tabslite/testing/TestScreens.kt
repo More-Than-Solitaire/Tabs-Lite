@@ -1,5 +1,6 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
@@ -670,6 +671,19 @@ class TestTabScreen internal constructor(
      * Leave the screen, e.g. by switching to another app
      */
     fun leaveApp() = viewModel.onScreenHidden()
+
+    /**
+     * Come back to this screen, from another one on top of it or another app
+     */
+    fun comeToFront() = viewModel.onScreenShown()
+
+    /** Tap Try again on the remote */
+    fun retryCast() = viewModel.onCastRetry()
+
+    fun remoteSpeed(speed: Float) = viewModel.onCastAutoscrollSpeed(speed)
+
+    /** On a TV: what a phone asked for */
+    fun phoneSends(command: CastCommand) = viewModel.onRemoteCommand(command)
 
     /**
      * Pick timed autoscroll or chord following with the toggle by the autoscroll button

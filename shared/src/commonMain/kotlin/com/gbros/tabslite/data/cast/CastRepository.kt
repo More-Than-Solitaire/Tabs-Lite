@@ -34,6 +34,7 @@ class CastRepository(
                 CastConnection.Disconnected -> CastUiState.Idle
                 CastConnection.Connecting -> CastUiState.Connecting
                 is CastConnection.Connected -> CastUiState.Connected(it.tvName)
+                is CastConnection.Reconnecting -> CastUiState.Reconnecting(it.tvName)
                 is CastConnection.Failed -> CastUiState.Error(it.message)
             }
         }
@@ -44,6 +45,14 @@ class CastRepository(
     /** The TV's latest state, or null when not connected or before it has said anything */
     val tvState: StateFlow<CastTvMessage.State?> = _tvState.asStateFlow()
 
+    /**
+     * The tab a phone screen last asked the TV to show in this session, or that it found the TV
+     * showing; null once the session ends. If the TV shows another tab than this one, somebody
+     * picked it on the TV.
+     */
+    var requestedTabId: String? = null
+        private set
+
     private val _tvMessages = MutableSharedFlow<CastTvMessage>(extraBufferCapacity = 16)
 
     /** Every message the TV sent, e.g. to answer [CastTvMessage.NeedsContent] */
@@ -53,10 +62,15 @@ class CastRepository(
 
     init {
         scope.launch {
+            var previous: CastConnection = CastConnection.Disconnected
             transport.connection.collect {
                 if (it !is CastConnection.Connected) _tvState.value = null
+                if (it == CastConnection.Disconnected || it is CastConnection.Failed) requestedTabId = null
+                val reconnected = previous is CastConnection.Reconnecting
+                previous = it
                 when (it) {
-                    is CastConnection.Connected -> UsageMetrics.castSessionStarted(UsageMetrics.Outcome.SUCCESS)
+                    // a session that got its link back isn't a new one
+                    is CastConnection.Connected -> if (!reconnected) UsageMetrics.castSessionStarted(UsageMetrics.Outcome.SUCCESS)
                     is CastConnection.Failed -> UsageMetrics.castSessionStarted(UsageMetrics.Outcome.ERROR)
                     else -> Unit
                 }
@@ -94,6 +108,29 @@ class CastRepository(
 
     suspend fun send(command: CastCommand) {
         if (uiState.value is CastUiState.Connected) transport.send(CastProtocol.encode(command))
+    }
+
+    /** Ask the TV to show a tab */
+    suspend fun open(tab: CastCommand.OpenTab) {
+        requestedTabId = tab.tabId
+        send(tab)
+    }
+
+    /** The TV already shows [tabId], which a phone screen shows too: follow it, as if it had been asked for */
+    fun follow(tabId: String) {
+        requestedTabId = tabId
+    }
+
+    /**
+     * Send the TV a tab it couldn't load
+     *
+     * @return false if the tab is too long to send
+     */
+    suspend fun sendContent(content: CastCommand.ContentFallback): Boolean {
+        val text = CastProtocol.encode(content)
+        if (text.encodeToByteArray().size > CastProtocol.MAX_MESSAGE_BYTES) return false
+        if (uiState.value is CastUiState.Connected) transport.send(text)
+        return true
     }
 
     /** Seek to [percent] (0..1) through the tab, throttled */
