@@ -301,18 +301,33 @@ struct TabScreen: View {
     }
 
     @ViewBuilder private func ownTabButtons(_ tab: Tab) -> some View {
-        Button { viewModel.onFavoriteButtonClick() } label: {
-            Image(systemName: state.isFavorite ? "heart.fill" : "heart")
-        }
-        .accessibilityLabel(L.s("tab_favorite_button_accessibility_text"))
-        .accessibilityAddTraits(state.isFavorite ? .isSelected : [])
+        // while casting they're in the menu, to leave room for the title, which names the song on the TV
+        let inMenu = state.castRemote != nil
+        if !inMenu {
+            Button { viewModel.onFavoriteButtonClick() } label: {
+                Image(systemName: state.isFavorite ? "heart.fill" : "heart")
+            }
+            .accessibilityLabel(L.s("tab_favorite_button_accessibility_text"))
+            .accessibilityAddTraits(state.isFavorite ? .isSelected : [])
 
-        Button { showingAddToPlaylist = true } label: {
-            Image(systemName: "text.badge.plus")
+            Button { showingAddToPlaylist = true } label: {
+                Image(systemName: "text.badge.plus")
+            }
+            .accessibilityLabel(L.s("title_add_to_playlist_dialog"))
         }
-        .accessibilityLabel(L.s("title_add_to_playlist_dialog"))
 
         Menu {
+            if inMenu {
+                Button { viewModel.onFavoriteButtonClick() } label: {
+                    Label(
+                        L.s(state.isFavorite ? "action_remove_from_favorites" : "action_add_to_favorites"),
+                        systemImage: state.isFavorite ? "heart.fill" : "heart"
+                    )
+                }
+                Button { showingAddToPlaylist = true } label: {
+                    Label(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus")
+                }
+            }
             if state.sharesPrivateTab && makeSharing != nil {
                 // a private tab is shared with people rather than with its link
                 Button { showingShare = true } label: {
