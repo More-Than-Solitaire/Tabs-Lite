@@ -6,7 +6,6 @@ import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.FontStyle
@@ -215,7 +214,6 @@ class HomeViewModel(
     private val playlists: PlaylistRepository,
     private val account: AccountRepository,
     private val settings: SettingsRepository,
-    nowPlaying: NowPlayingRepository,
     /**
      * Where backup files are read and written, which blocks
      */
@@ -307,7 +305,7 @@ class HomeViewModel(
         ),
     )
 
-    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, scope = viewModelScope)
 
     /**
      * Try again on the storage full banner: restart on the saved database if storage has been

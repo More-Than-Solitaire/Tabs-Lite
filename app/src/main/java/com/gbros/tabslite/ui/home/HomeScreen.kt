@@ -146,7 +146,7 @@ fun NavGraphBuilder.homeScreen(
                 override fun isFull() = isStorageFull(appContext)
                 override fun restartApp() = restartApp(appContext)
             }
-            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.nowPlaying, storage = storage, feedback = app.feedback, documents = app.documents)
+            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, storage = storage, feedback = app.feedback, documents = app.documents)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         LaunchedEffect(viewModel) {
@@ -167,8 +167,6 @@ fun NavGraphBuilder.homeScreen(
                 searchBarQuery = searchBarQuery,
                 searchBarSuggestions = viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle().value,
                 onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
-                onTurnOnNowPlaying = viewModel.tabSearchBarViewModel::onTurnOnNowPlaying,
-                onDismissNowPlayingBanner = viewModel.tabSearchBarViewModel::onDismissNowPlayingBanner,
                 onNavigateToSearch = onNavigateToSearch,
                 onExportPlaylists = viewModel::exportPlaylists,
                 onImportPlaylists = viewModel::importPlaylists,
@@ -205,8 +203,6 @@ fun HomeScreen(
     searchBarQuery: String,
     searchBarSuggestions: SearchSuggestionsUiState,
     onTabSearchBarQueryChange: (query: String) -> Unit,
-    onTurnOnNowPlaying: () -> Unit,
-    onDismissNowPlayingBanner: () -> Unit,
     onNavigateToSearch: (query: String) -> Unit,
     onExportPlaylists: (destinationFile: String) -> Unit,
     onImportPlaylists: (sourceFile: String) -> Unit,
@@ -387,8 +383,6 @@ fun HomeScreen(
                 suggestions = searchBarSuggestions,
                 onSearch = onNavigateToSearch,
                 onQueryChange = onTabSearchBarQueryChange,
-                onTurnOnNowPlaying = onTurnOnNowPlaying,
-                onDismissNowPlayingBanner = onDismissNowPlayingBanner,
                 onNavigateToTabById = { navigateToTabByTabId(it, TabSource.SEARCH) },
                 onNavigateToPlaylistEntryById = { navigateToPlaylistEntryById(it, TabSource.SEARCH) }
             )
@@ -720,8 +714,6 @@ private fun HomeScreenPreview() {
             searchBarQuery = "",
             searchBarSuggestions = SearchSuggestionsUiState(),
             onTabSearchBarQueryChange = {},
-            onTurnOnNowPlaying = {},
-            onDismissNowPlayingBanner = {},
             onNavigateToSearch = {},
             onExportPlaylists = {},
             onImportPlaylists = {},

@@ -155,16 +155,6 @@ data class Preference(
         const val CHORD_TUNINGS: String = "CHORD_TUNINGS"
 
         /**
-         * Whether the search bar suggests the song another app is playing
-         */
-        const val SEARCH_SUGGEST_NOW_PLAYING: String = "SEARCH_SUGGEST_NOW_PLAYING"
-
-        /**
-         * Whether the user has closed the search bar's banner offering to suggest the song that's playing
-         */
-        const val NOW_PLAYING_BANNER_DISMISSED: String = "NOW_PLAYING_BANNER_DISMISSED"
-
-        /**
          * Whether the user asked not to be told again which files Import tab reads before it opens the file picker
          */
         const val IMPORT_TAB_FORMATS_DISMISSED: String = "IMPORT_TAB_FORMATS_DISMISSED"

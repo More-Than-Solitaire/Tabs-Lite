@@ -111,8 +111,6 @@ class SearchTest {
                     onMoreSearchResultsNeeded = { pagesRequested++ },
                     onRetry = { retries++ },
                     onTabSearchBarQueryChange = {},
-                    onTurnOnNowPlaying = {},
-                    onDismissNowPlayingBanner = {},
                     onNavigateToSongVersionsBySongId = { _, _ -> },
                     onNavigateBack = {},
                     onNavigateToSearch = {},

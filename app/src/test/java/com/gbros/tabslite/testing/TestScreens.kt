@@ -316,18 +316,6 @@ class TestSearchBar internal constructor(private val searchBar: TabSearchBarView
      * Type [text] into the search bar, replacing what's there
      */
     fun type(text: String) = searchBar.onQueryChange(text)
-
-    /**
-     * Tap Turn on in the banner offering to suggest the song that's playing (and Continue in the
-     * dialog asking for notification access, if it shows). Doesn't give notification access: the
-     * real app sends the user to the system settings for that ([TestApp.grantNotificationAccess]).
-     */
-    fun tapTurnOnNowPlaying() = searchBar.onTurnOnNowPlaying()
-
-    /**
-     * Close the banner offering to suggest the song that's playing
-     */
-    fun dismissNowPlayingBanner() = searchBar.onDismissNowPlayingBanner()
 }
 
 /**
@@ -458,12 +446,6 @@ class TestAdvancedSettingsScreen internal constructor(
      * Choose what a page turner or foot pedal press does (the real screen only offers it with Pro)
      */
     fun setPageTurnerMode(mode: PageTurnerMode) = viewModel.setPageTurnerMode(mode)
-
-    /**
-     * Turn on or off suggesting the song that's playing. Doesn't give notification access: the
-     * real screen sends the user to the system settings for that ([TestApp.grantNotificationAccess]).
-     */
-    fun setSuggestNowPlaying(enabled: Boolean) = viewModel.setSuggestNowPlaying(enabled)
 
     fun setChordNotation(notation: ChordNotation) = viewModel.setChordNotation(notation)
 }

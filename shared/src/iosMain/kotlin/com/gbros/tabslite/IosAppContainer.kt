@@ -17,8 +17,6 @@ import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.data.create
-import com.gbros.tabslite.data.media.NowPlaying
-import com.gbros.tabslite.data.media.NowPlayingSource
 import com.gbros.tabslite.data.proxy.ProxyRemotePlaylistStore
 import com.gbros.tabslite.data.proxy.ProxyTabsBackend
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
@@ -31,8 +29,6 @@ import com.gbros.tabslite.utilities.MetricsSink
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 
 /**
  * The iOS app's [AppContainer], with the database in the app's Documents directory. Call once, at
@@ -73,8 +69,6 @@ fun createIosAppContainer(
         accountFunctions = accountFunctions,
         purchases = purchases,
         remotePlaylists = remotePlaylists,
-        // Now Playing suggestions are Android only (iOS doesn't let apps read other apps' playback)
-        nowPlayingSource = NoNowPlaying,
         documents = documents,
         tabPdfWriter = tabPdfWriter,
         feedback = feedback,
@@ -115,7 +109,6 @@ fun createIosFossAppContainer(
     accountFunctions = NoAccountFunctions,
     purchases = { NoProPurchases },
     remotePlaylists = ProxyRemotePlaylistStore(),
-    nowPlayingSource = NoNowPlaying,
     documents = documents,
     tabPdfWriter = tabPdfWriter,
     feedback = feedback,
@@ -123,12 +116,6 @@ fun createIosFossAppContainer(
     newAudioOutput = newAudioOutput,
     compactDatabase = {},
 )
-
-private object NoNowPlaying : NowPlayingSource {
-    override fun hasAccess(): Boolean = false
-
-    override val track: Flow<NowPlaying?> = flowOf(null)
-}
 
 /**
  * Holds a Kotlin ViewModel for as long as the Swift screen that uses it. [clear] ends its

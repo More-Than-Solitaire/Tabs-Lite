@@ -52,7 +52,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -68,7 +67,6 @@ import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.labelResId
-import com.gbros.tabslite.ui.common.NotificationAccessDialog
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.tvFieldKeys
 import com.gbros.tabslite.utilities.COPYRIGHT_POLICY_URL
@@ -90,14 +88,8 @@ fun NavController.navigateToAdvancedSettings() {
 fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit) {
     composable<AdvancedSettingsRoute> {
         val appContainer = LocalContext.current.appContainer
-        val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account, appContainer.nowPlaying) }
+        val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account) }
         val state by viewModel.state.collectAsStateWithLifecycle()
-
-        // notification access is given in the system settings, so check again on coming back
-        LifecycleResumeEffect(Unit) {
-            viewModel.refreshNowPlayingAccess()
-            onPauseOrDispose { }
-        }
 
         val context = LocalContext.current
         AdvancedSettingsScreen(
@@ -110,7 +102,6 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onAutoscrollHideSystemBarsChange = viewModel::setAutoscrollHideSystemBars,
             onPageTurnerModeChange = viewModel::setPageTurnerMode,
             onNavigateToAccount = onNavigateToAccount,
-            onSuggestNowPlayingChange = viewModel::setSuggestNowPlaying,
             onChordNotationChange = viewModel::setChordNotation,
         )
     }
@@ -132,7 +123,6 @@ fun AdvancedSettingsScreen(
     onAutoscrollHideSystemBarsChange: (Boolean) -> Unit,
     onPageTurnerModeChange: (PageTurnerMode) -> Unit,
     onNavigateToAccount: () -> Unit,
-    onSuggestNowPlayingChange: (Boolean) -> Unit,
     onChordNotationChange: (ChordNotation) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -181,14 +171,6 @@ fun AdvancedSettingsScreen(
                     mode = state.pageTurnerMode,
                     isPlus = state.isPlus,
                     onModeChange = onPageTurnerModeChange,
-                    onNavigateToAccount = onNavigateToAccount,
-                    modifier = Modifier.padding(top = 24.dp)
-                )
-                SuggestNowPlayingSetting(
-                    enabled = state.suggestNowPlaying,
-                    hasAccess = state.nowPlayingAccess,
-                    isPlus = state.isPlus,
-                    onEnabledChange = onSuggestNowPlayingChange,
                     onNavigateToAccount = onNavigateToAccount,
                     modifier = Modifier.padding(top = 24.dp)
                 )
@@ -342,74 +324,6 @@ private fun ChordNotationSetting(
                 // the whole row selects it, so the button itself takes no clicks
                 RadioButton(selected = option == notation, onClick = null, modifier = Modifier.padding(end = 16.dp))
                 Text(text = stringResource(id = option.labelResId()), style = MaterialTheme.typography.bodyLarge)
-            }
-        }
-    }
-}
-
-/**
- * Whether the search bar suggests the song another app is playing, which needs notification access:
- * without it, it's off, and turning it on first explains why, then sends the user to the system
- * settings to give it. A Tabs Lite Pro setting: without Pro it shows as off and locked, and tapping
- * it opens the Pro account screen.
- */
-@Composable
-private fun SuggestNowPlayingSetting(
-    enabled: Boolean,
-    hasAccess: Boolean,
-    isPlus: Boolean,
-    onEnabledChange: (Boolean) -> Unit,
-    onNavigateToAccount: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var askForAccess by remember { mutableStateOf(false) }
-    if (askForAccess) {
-        NotificationAccessDialog(
-            onContinue = {
-                askForAccess = false
-                onEnabledChange(true)
-            },
-            onDismiss = { askForAccess = false },
-        )
-    }
-    val onToggle = { turnOn: Boolean -> if (turnOn && !hasAccess) askForAccess = true else onEnabledChange(turnOn) }
-
-    Column(modifier = modifier.widthIn(max = 600.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (isPlus) {
-                        Modifier.toggleable(value = enabled, role = Role.Switch, onValueChange = onToggle)
-                    } else {
-                        Modifier.clickable(onClick = onNavigateToAccount)
-                    }
-                )
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(id = R.string.now_playing_setting_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    ProBadge(isPlus = isPlus)
-                }
-                Text(
-                    text = stringResource(id = R.string.now_playing_setting_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-            // the whole row toggles it, so the switch itself takes no clicks
-            Switch(checked = enabled && isPlus, onCheckedChange = null, enabled = isPlus)
-        }
-        if (!isPlus) {
-            TextButton(onClick = onNavigateToAccount) {
-                Text(text = stringResource(id = R.string.plus_action_get))
             }
         }
     }
@@ -635,7 +549,6 @@ private fun AdvancedSettingsScreenPreview() {
             onAutoscrollHideSystemBarsChange = {},
             onPageTurnerModeChange = {},
             onNavigateToAccount = {},
-            onSuggestNowPlayingChange = {},
             onChordNotationChange = {},
         )
     }
@@ -645,7 +558,7 @@ private fun AdvancedSettingsScreenPreview() {
 private fun AdvancedSettingsScreenWithProPreview() {
     AppTheme {
         AdvancedSettingsScreen(
-            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true, suggestNowPlaying = true, nowPlayingAccess = true, chordNotation = ChordNotation.German),
+            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true, chordNotation = ChordNotation.German),
             hasMicrophone = true,
             onNavigateBack = {},
             onAppThemeChange = {},
@@ -654,7 +567,6 @@ private fun AdvancedSettingsScreenWithProPreview() {
             onAutoscrollHideSystemBarsChange = {},
             onPageTurnerModeChange = {},
             onNavigateToAccount = {},
-            onSuggestNowPlayingChange = {},
             onChordNotationChange = {},
         )
     }
