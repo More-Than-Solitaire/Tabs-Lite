@@ -3892,18 +3892,6 @@
         }
       }
     },
-    "message_cast_tab_closed": {
-      "comment": "Shown on the phone's remote after somebody closed the tab on the TV, next to a button that shows it there again",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The tab was closed on the TV."
-          }
-        }
-      }
-    },
     "message_cast_tab_not_shown": {
       "comment": "Shown on the phone's remote when the TV didn't open the tab it was asked to show",
       "extractionState": "manual",
@@ -6920,18 +6908,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try again"
-          }
-        }
-      }
-    },
-    "tab_remote_show_again": {
-      "comment": "Button on the phone's remote that opens the tab on the TV again, after it was closed there",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show again"
           }
         }
       }

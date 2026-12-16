@@ -15,7 +15,6 @@ enum class Message(val key: String) {
     ExportFailed("message_export_failed"),
     ExportSuccess("message_export_success"),
     CastFailed("message_cast_failed"),
-    CastTabClosed("message_cast_tab_closed"),
     CastTabNotShown("message_cast_tab_not_shown"),
     CastTabTooLong("message_cast_tab_too_long"),
     FeedbackFailed("message_feedback_failed"),

@@ -285,29 +285,37 @@ class CastToTvTest {
     }
 
     @Test
-    fun aTabClosedOnTheTvSaysSoAndCanBeShownAgain() = app.scenario {
+    fun closingTheTabOnTheTvGivesItBackToThePhone() = app.scenario {
         val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
         signInWithPro("pro-user")
         val tab = newTabScreen(tabId)
         castShowing(tabId)
-        assertNull(tab.state.shown().cast.remote?.problem)
 
         tvSays(CastTvMessage.State())
-        assertEquals(Message.CastTabClosed, tab.state.shown().cast.remote?.problem)
 
-        // coming back to the phone doesn't put it on the TV again
-        tab.leaveApp()
-        settle()
-        tab.comeToFront()
-        settle()
-        assertEquals(emptyList<String>(), openedOnTv())
-        assertEquals(Message.CastTabClosed, tab.state.shown().cast.remote?.problem)
+        assertNull(tab.state.shown().cast.remote)
+        assertEquals("Creep", tab.state.shown().tab?.songName)
+        assertEquals(emptyList<CastCommand>(), castTransport.commands)
 
-        tab.retryCast()
-        dispatcher.scheduler.advanceTimeBy(2_000)
+        // casting again shows it there again
+        connectToTv()
         assertEquals(tabId, openedOnTv().first())
-        tvSays(CastTvMessage.State(tabId = tabId))
-        assertNull(tab.state.shown().cast.remote?.problem)
+    }
+
+    @Test
+    fun aTabClosedOnTheTvWhileTheLinkWasDownIsntOpenedAgain() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        castShowing(tabId)
+        castTransport.linkDrops()
+        settle()
+
+        castTransport.linkReturns()
+        tvSaysBeforeSettling(CastTvMessage.State())
+
+        assertNull(tab.state.shown().cast.remote)
+        assertEquals(emptyList<String>(), openedOnTv())
     }
 
     @Test

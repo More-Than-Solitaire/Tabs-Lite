@@ -68,7 +68,6 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.platform.EditionServices
-import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -248,9 +247,7 @@ private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: T
                 style = MaterialTheme.typography.titleMedium,
             )
             if (problem != null && !remote.reconnecting) {
-                TextButton(onClick = actions.onRetry) {
-                    Text(stringResource(if (problem == Message.CastTabClosed) R.string.tab_remote_show_again else R.string.tab_remote_retry))
-                }
+                TextButton(onClick = actions.onRetry) { Text(stringResource(R.string.tab_remote_retry)) }
             }
             TextButton(onClick = actions.onStop) { Text(stringResource(R.string.tab_remote_stop)) }
         }

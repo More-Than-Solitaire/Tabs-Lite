@@ -1040,21 +1040,12 @@ class TabViewModel(
     /** Why the TV doesn't show this tab, once waiting for it has been given up */
     private val castProblem = MutableStateFlow<Message?>(null)
 
-    /**
-     * Whether the TV has shown what this screen asked it for. If it shows no tab after that, somebody
-     * closed it there.
-     */
-    private val castShown = MutableStateFlow(false)
-
     private val castPart: Flow<TabRemoteUiState?> = if (cast == null) {
         flowOf(null)
     } else {
-        combine(cast.uiState, cast.tvState, castProblem, castShown) { ui, tv, problem, shown ->
+        combine(cast.uiState, cast.tvState, castProblem) { ui, tv, problem ->
             when (ui) {
-                is CastUiState.Connected -> {
-                    val closed = shown && tv != null && tv.tabId == null
-                    TabRemoteUiState(ui.tvName, tv, problem = problem ?: Message.CastTabClosed.takeIf { closed })
-                }
+                is CastUiState.Connected -> TabRemoteUiState(ui.tvName, tv, problem = problem)
                 is CastUiState.Reconnecting -> TabRemoteUiState(ui.tvName, tv, reconnecting = true)
                 else -> null
             }
@@ -2017,23 +2008,16 @@ class TabViewModel(
 
     /**
      * Have the TV show [tabId], unless it does already (this phone reconnected, or the app came back to
-     * the front), or, if this isn't a [retry], somebody has since picked another tab on the TV or closed
-     * this one there. The TV then keeps its own transposition and settings, and the phone follows them.
+     * the front), or, if this isn't a [retry], somebody has since picked another tab on the TV. The TV
+     * then keeps its own transposition and settings, and the phone follows them.
      */
     private suspend fun showOnTv(tabId: String, retry: Boolean) {
         val cast = cast ?: return
-        val wasShown = castShown.value && cast.requestedTabId == tabId
         castProblem.value = null
-        castShown.value = false
-        val tv = withTimeoutOrNull(TV_STATE_WAIT_MS) { cast.tvState.filterNotNull().first() }
-        val shownOnTv = tv?.tabId
-        castShown.value = when {
-            shownOnTv == tabId -> {
-                cast.follow(tabId)
-                true
-            }
-            shownOnTv != null && cast.requestedTabId == tabId && !retry -> true
-            tv != null && shownOnTv == null && wasShown && !retry -> true  // closed on the TV
+        val shownOnTv = withTimeoutOrNull(TV_STATE_WAIT_MS) { cast.tvState.filterNotNull().first() }?.tabId
+        when {
+            shownOnTv == tabId -> cast.follow(tabId)
+            shownOnTv != null && cast.requestedTabId == tabId && !retry -> Unit
             else -> openOnTv(cast, tabId)
         }
     }
@@ -2062,10 +2046,8 @@ class TabViewModel(
     /**
      * Ask the TV to open [tabId] as shown here. The TV app may still be starting (Cast launches it),
      * so the request is repeated until the TV says it shows the tab.
-     *
-     * @return whether the TV shows it
      */
-    private suspend fun openOnTv(cast: CastRepository, tabId: String): Boolean {
+    private suspend fun openOnTv(cast: CastRepository, tabId: String) {
         val shown = state.value.chords
         // what was changed on the remote carries over to the next tab
         val onTv = cast.tvState.value?.takeIf { cast.requestedTabId != null && it.tabId != null }
@@ -2083,13 +2065,12 @@ class TabViewModel(
             cast.open(open)
             if (withTimeoutOrNull(OPEN_ON_TV_WAIT_MS) { cast.tvState.first { it?.tabId == tabId } } != null) {
                 UsageMetrics.castTabOpened(UsageMetrics.Outcome.SUCCESS)
-                return true
+                return
             }
         }
         AppLog.w(TAG, "The TV didn't show tab $tabId")
         val problem = castProblem.updateAndGet { it ?: Message.CastTabNotShown }
         UsageMetrics.castTabOpened(if (problem == Message.CastTabTooLong) UsageMetrics.Outcome.UNAVAILABLE else UsageMetrics.Outcome.ERROR)
-        return false
     }
 
     /** How far this phone simplifies chords, or would once it's turned on */
