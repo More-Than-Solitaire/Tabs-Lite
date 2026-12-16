@@ -30,6 +30,10 @@ class FirebaseAccountAuth(context: Context) : AccountAuth {
         auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
     }
 
+    override suspend fun signInWithCustomToken(token: String) {
+        auth.signInWithCustomToken(token).await()
+    }
+
     override suspend fun sendSignInLinkToEmail(email: String, continueUrl: String) {
         val settings = ActionCodeSettings.newBuilder()
             .setUrl(continueUrl)

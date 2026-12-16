@@ -5,6 +5,7 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -446,6 +447,34 @@ class AccountRepository(
             UsageMetrics.signInFinished("email_link", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
             ex.message ?: ex.toString()
         }
+    }
+
+    /**
+     * Sign in on this TV with a code the user approves on another device. Collect it while the code is on
+     * screen; see [TvSignInState] for what it goes through.
+     */
+    fun tvSignIn(): Flow<TvSignInState> = tvSignIn(functions, auth)
+
+    /**
+     * Sign the TV that shows [code] in to this account
+     */
+    suspend fun approveTvSignIn(code: String): TvApproval = try {
+        functions.approveTvSignIn(TvSignIn.normalizeCode(code))
+        TvApproval.Approved
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: AccountFunctions.FunctionException) {
+        when (ex.code) {
+            AccountFunctions.FunctionException.NOT_FOUND, AccountFunctions.FunctionException.INVALID_ARGUMENT -> TvApproval.WrongCode
+            AccountFunctions.FunctionException.FAILED_PRECONDITION -> TvApproval.AlreadyApproved
+            else -> {
+                AppLog.w(TAG, "Couldn't approve a TV's code (${ex.code})", ex)
+                TvApproval.Failed
+            }
+        }
+    } catch (ex: Exception) {
+        ErrorReports.unexpected(TAG, "Couldn't approve a TV's code", ex, "account.approve_tv")
+        TvApproval.Failed
     }
 
     /**

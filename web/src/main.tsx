@@ -33,6 +33,7 @@ import { SignInPage } from './views/SignInPage';
 import { SongPage } from './views/SongPage';
 import { TabPage } from './views/TabPage';
 import { TunerPage } from './views/TunerPage';
+import { TvPage } from './views/TvPage';
 import { AppBanner } from './views/components/AppBanner';
 import { ErrorBoundary } from './views/components/ErrorBoundary';
 import { OfflineBanner } from './views/components/OfflineBanner';
@@ -97,6 +98,7 @@ function App({ url }: { url: URL }) {
   if (/^\/tuner\/?$/.test(path)) return <TunerPage />;
   if (/^\/account\/?$/.test(path)) return <AccountPage />;
   if (/^\/sign-in\/?$/.test(path)) return <SignInPage />;
+  if (/^\/tv\/?$/.test(path)) return <TvPage linkCode={url.searchParams.get('code') ?? ''} />;
 
   // The create pages start from their query, so they're keyed on it: any change to it starts them over.
   if (/^\/create\/?$/.test(path)) {

@@ -5,11 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.TvSignInState
 import com.gbros.tabslite.data.UiHost
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -170,6 +173,18 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         isBusy = progress.isBusy,
         errorMessage = progress.errorMessage,
     )
+
+    /** How many times the user asked for another code on a TV, after the last ones ran out */
+    private val tvCodesRequested = MutableStateFlow(0)
+
+    /**
+     * Signing in on a TV, for as long as a TV's screen shows it (nothing is asked of the backend otherwise)
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val tvSignIn: StateFlow<TvSignInState> = tvCodesRequested.flatMapLatest { account.tvSignIn() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), TvSignInState.Starting)
+
+    fun onNewTvCode() = tvCodesRequested.update { it + 1 }
 
     /**
      * Start the store's purchase flow for Pro (Google Play's, or the App Store's on iOS). Only

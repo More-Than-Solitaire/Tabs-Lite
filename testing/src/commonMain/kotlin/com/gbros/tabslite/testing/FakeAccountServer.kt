@@ -6,6 +6,8 @@ import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.EntitlementSource
+import com.gbros.tabslite.data.TvSignInCode
+import com.gbros.tabslite.data.TvSignInPoll
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -146,9 +148,52 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
         entitlements.value -= uid
     }
 
+    /** A TV waiting to be signed in: the account that approved it, if one has */
+    private class PendingTv(val code: TvSignInCode, var approvedBy: String? = null, var expired: Boolean = false)
+
+    private val pendingTvs = mutableListOf<PendingTv>()
+
+    /** Whether the functions can't be reached */
+    var unreachable = false
+
+    /** The codes TVs were given, oldest first */
+    val tvCodes: List<String> get() = pendingTvs.map { it.code.userCode }
+
+    /** Somebody approves [userCode] on another device, signed in as [uid] */
+    fun approveTvElsewhere(userCode: String, uid: String) {
+        pendingTvs.first { it.code.userCode == userCode }.approvedBy = uid
+    }
+
+    override suspend fun startTvSignIn(): TvSignInCode {
+        if (unreachable) throw AccountFunctions.FunctionException("UNAVAILABLE", "Try again")
+        // letters only, each code different
+        val code = "BCDFGHJ" + "KLMNPQRSTVWXZ"[pendingTvs.size % 13]
+        return TvSignInCode(secret = "secret-${pendingTvs.size}", userCode = code, expiresInSeconds = 600, pollIntervalSeconds = 5)
+            .also { pendingTvs += PendingTv(it) }
+    }
+
+    override suspend fun pollTvSignIn(secret: String): TvSignInPoll {
+        if (unreachable) throw AccountFunctions.FunctionException("UNAVAILABLE", "Try again")
+        val tv = pendingTvs.firstOrNull { it.code.secret == secret && !it.expired } ?: return TvSignInPoll.Expired
+        val uid = tv.approvedBy ?: return TvSignInPoll.Pending
+        tv.expired = true  // the token is given out once
+        return TvSignInPoll.Approved(CUSTOM_TOKEN_PREFIX + uid)
+    }
+
+    override suspend fun approveTvSignIn(userCode: String) {
+        val uid = signedIn.value?.uid ?: throw AccountFunctions.FunctionException("UNAUTHENTICATED", "Sign in first")
+        val tv = pendingTvs.firstOrNull { it.code.userCode == userCode && !it.expired }
+            ?: throw AccountFunctions.FunctionException(AccountFunctions.FunctionException.NOT_FOUND, "No TV has this code")
+        if (tv.approvedBy != null) throw AccountFunctions.FunctionException(AccountFunctions.FunctionException.FAILED_PRECONDITION, "Approved already")
+        tv.approvedBy = uid
+    }
+
+    override suspend fun signInWithCustomToken(token: String) = signInAs(token.removePrefix(CUSTOM_TOKEN_PREFIX))
+
     //#endregion
 
     companion object {
+        private const val CUSTOM_TOKEN_PREFIX = "custom-token-"
         private const val YEAR_MS = 365L * 24 * 60 * 60 * 1000
 
         /**

@@ -487,6 +487,24 @@
     <string name="plus_purchase_failed_web" translation_description="Shown on the Tabs Lite Pro screen after buying the subscription through Google Play failed">Couldn\'t buy Pro through Google Play? You can buy it on tabslite.com instead. Sign in there with this account and Pro works here too.</string>
     <string name="plus_action_buy_on_web" translation_description="Button that opens the Tabs Lite website to buy Tabs Lite Pro there">Buy Pro on tabslite.com</string>
     <string name="plus_finish_setup" translation_description="Shown right after buying Tabs Lite Pro, before the user has signed in">This device has a Pro subscription. Sign in to finish setting it up. Your account keeps Pro on all your devices.</string>
+    <string name="tv_sign_in_title" translation_description="Heading on a TV, above the code that signs it in">Sign in on this TV</string>
+    <string name="tv_sign_in_instructions" translation_description="Shown on a TV. %1$s is the website address tabslite.com/tv, where the user enters the code shown below">Scan the code with your phone, or go to %1$s on a phone or computer and enter:</string>
+    <string name="tv_sign_in_waiting" translation_description="Shown on a TV under the code, until the user approves it on their phone">Waiting for you to approve this TV…</string>
+    <string name="tv_sign_in_getting_code" translation_description="Shown on a TV while it gets a code to sign in with">Getting a code…</string>
+    <string name="tv_sign_in_offline" translation_description="Shown on a TV when it can\'t get a code to sign in with, usually because there\'s no internet. It tries again by itself.">Can\'t get a code right now. Check the TV\'s internet connection; trying again…</string>
+    <string name="tv_sign_in_paused" translation_description="Shown on a TV after the codes it showed ran out without being used">The code expired.</string>
+    <string name="tv_sign_in_new_code" translation_description="Button on a TV that shows a new code to sign in with">Get a new code</string>
+    <string name="tv_sign_in_qr_description" translation_description="Accessibility description of the QR code on a TV">QR code that opens tabslite.com to sign in on this TV</string>
+    <string name="tv_approve_title" translation_description="Title of the screen, on a phone, that signs a TV in to the user\'s account">Sign in on a TV</string>
+    <string name="tv_approve_code_label" translation_description="Label of the field for the 8 letter code a TV shows">Code on the TV</string>
+    <string name="tv_approve_warning" translation_description="Warns the user before they sign a TV in to their account. The code is in the field above it.">Only continue if this code is on your own TV right now. If someone sent you this code or a link with it, don\'t continue: they\'d get into your account.</string>
+    <string name="tv_approve_account" translation_description="Shown on a phone before signing a TV in. %1$s is the email address of the user\'s account">The TV will be signed in as %1$s.</string>
+    <string name="tv_approve_action" translation_description="Button on a phone that signs the TV in to the user\'s account">Sign in on the TV</string>
+    <string name="tv_approve_sign_in_first" translation_description="Shown on a phone that isn\'t signed in, when the user wants to sign a TV in">Sign in on this phone first, then come back to approve the TV.</string>
+    <string name="tv_approve_done" translation_description="Shown on a phone once a TV was signed in">Done. Your TV signs in within a few seconds.</string>
+    <string name="tv_approve_wrong_code" translation_description="Error shown on a phone when no TV is waiting with the code the user entered">No TV is waiting with this code. Check it against the TV; codes expire after 10 minutes.</string>
+    <string name="tv_approve_already" translation_description="Shown on a phone when the TV\'s code was approved a moment ago">This code was already approved. Your TV should sign in within a few seconds.</string>
+    <string name="tv_approve_failed" translation_description="Error shown on a phone when a TV couldn\'t be signed in, for example without internet">Couldn\'t sign in on the TV. Check your connection and try again.</string>
     <string name="account_action_sign_in_google" translation_description="Button to sign in with a Google account">Sign in with Google</string>
     <string name="account_email_label" translation_description="Label of the email address field on the sign-in screen">Email</string>
     <string name="account_action_send_email_link" translation_description="Button that emails a passwordless sign-in link to the address the user entered">Email me a sign-in link</string>
