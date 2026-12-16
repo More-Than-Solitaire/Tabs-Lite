@@ -200,6 +200,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageErrorCreatingSong = "message_error_creating_song"
     case messageExportFailed = "message_export_failed"
     case messageExportSuccess = "message_export_success"
+    case messageFeedbackFailed = "message_feedback_failed"
     case messageFeedbackSent = "message_feedback_sent"
     case messageFixFailed = "message_fix_failed"
     case messageImportFailed = "message_import_failed"
