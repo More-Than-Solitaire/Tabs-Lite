@@ -1,12 +1,24 @@
 import { collection, getDocs, limit, query, where, type DocumentData } from 'firebase/firestore/lite';
 import { db } from '../firebase';
 import { enharmonic } from '../model/chord';
+import { lookupName, simplerNames } from '../model/chordLookup';
 import type { ChordShape } from '../model/chordDiagram';
 import { FIRESTORE_IDS, standardTuning, type StringInstrument } from '../model/chordInstruments';
 import { getSavedChordShapes, saveChordShapes } from '../store/offline';
 import { reportChordFetch } from '../sentry';
 
+/** How many simpler chords to look for in place of one with no shapes */
+const MAX_SIMPLER_CHORDS = 3;
+
+export interface FetchedShapes {
+  /** The chord's shapes, or `simplerChord`'s. Empty if there are none for either. */
+  shapes: ChordShape[];
+  /** The simpler chord the shapes are for, because the server has none for the chord itself, or null */
+  simplerChord: string | null;
+}
+
 const cache = new Map<string, Promise<ChordShape[]>>();
+const reported = new Set<string>();
 
 /**
  * The key a chord's shapes are saved under: `instrument:chord` in the standard tuning (the key from
@@ -18,21 +30,42 @@ export function chordKey(chord: string, instrument: StringInstrument, tuning: st
 }
 
 /**
- * Shapes for a chord in `tuning` (the instrument's standard tuning by default), trying the other
- * spelling (A#m ↔ Bbm) if the first has none. Shapes are saved on this device so chord diagrams
- * work offline.
+ * Shapes for a chord in `tuning` (the instrument's standard tuning by default), however it's
+ * spelled, or those of a simpler chord if the server has none, which is reported.
  */
-export function fetchChordShapes(
+export async function fetchChordShapes(
   chord: string,
   instrument: StringInstrument,
   tuning: string = standardTuning(instrument).notes,
-): Promise<ChordShape[]> {
+): Promise<FetchedShapes> {
+  const name = lookupName(chord);
+  const shapes = await shapesNamed(name, instrument, tuning);
+  if (shapes.length) return { shapes, simplerChord: null };
+
+  const key = chordKey(name, instrument, tuning);
+  if (!reported.has(key)) {
+    reported.add(key);
+    reportChordFetch(name, FIRESTORE_IDS[instrument], tuning);
+  }
+  for (const simplerChord of simplerNames(chord).slice(0, MAX_SIMPLER_CHORDS)) {
+    const simpler = await shapesNamed(simplerChord, instrument, tuning);
+    if (simpler.length) return { shapes: simpler, simplerChord };
+  }
+  return { shapes: [], simplerChord: null };
+}
+
+/**
+ * The shapes the server has under a chord's name, or under its other spelling (A#m ↔ Bbm) if it has
+ * none there. They're saved on this device so chord diagrams work offline. That there are none is
+ * only remembered until the page is closed, since they may be added.
+ */
+function shapesNamed(chord: string, instrument: StringInstrument, tuning: string): Promise<ChordShape[]> {
   const key = chordKey(chord, instrument, tuning);
   let result = cache.get(key);
   if (!result) {
     result = (async () => {
       const saved = await getSavedChordShapes(key);
-      if (saved) return saved;
+      if (saved?.length) return saved;
       let shapes: ChordShape[];
       try {
         shapes = await queryShapes(chord, instrument, tuning);
@@ -42,8 +75,7 @@ export function fetchChordShapes(
         reportChordFetch(chord, FIRESTORE_IDS[instrument], tuning, error);
         throw error;
       }
-      if (!shapes.length) reportChordFetch(chord, FIRESTORE_IDS[instrument], tuning);
-      await saveChordShapes(key, shapes);
+      if (shapes.length) await saveChordShapes(key, shapes);
       return shapes;
     })();
     result.catch(() => cache.delete(key)); // don't cache failures

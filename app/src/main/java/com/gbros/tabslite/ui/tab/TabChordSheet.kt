@@ -36,6 +36,8 @@ internal fun TabChordSheet(
         tuningOptions = state.chords.tuningOptions,
         useFlats = useFlats,
         loadingState = details.loadingState,
+        simplerChord = details.simplerChord,
+        missingReported = details.missingReported,
         onDismiss = onDismiss,
         onInstrumentSelected = onInstrumentSelected,
         onTuningSelected = onTuningSelected,

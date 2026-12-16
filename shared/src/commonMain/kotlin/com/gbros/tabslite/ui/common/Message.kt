@@ -10,6 +10,7 @@ package com.gbros.tabslite.ui.common
 enum class Message(val key: String) {
     ChordFollowMicrophoneError("message_chord_follow_microphone_error"),
     ChordFollowNeedsMicrophone("message_chord_follow_needs_microphone"),
+    ChordLoadFailed("message_chord_load_failed"),
     ErrorCreatingSong("message_error_creating_song"),
     ExportFailed("message_export_failed"),
     ExportSuccess("message_export_success"),

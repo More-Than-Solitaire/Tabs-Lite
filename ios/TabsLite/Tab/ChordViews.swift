@@ -171,6 +171,7 @@ struct ChordSheet: View {
     /// Close the sheet and open the Tabs Lite Pro screen, for a Pro instrument or tuning picked without Pro
     let onGetPro: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var showsMissingNote = false
 
     var body: some View {
         NavigationStack {
@@ -179,11 +180,28 @@ struct ChordSheet: View {
             }
             .padding()
             .frame(maxHeight: .infinity, alignment: .top)
-            .navigationTitle(chords.chordNotation.display(details.chord))
+            .navigationTitle(shownChord)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     ChordSettingsMenu(chords: chords, viewModel: viewModel, from: .chordSheet, onGetPro: onGetPro)
+                }
+                if !details.variations.isEmpty, let missingNote {
+                    ToolbarItem(placement: .principal) {
+                        HStack(spacing: 4) {
+                            Text(shownChord).font(.headline)
+                            Button { showsMissingNote = true } label: { Image(systemName: "info.circle") }
+                                .accessibilityLabel(L.s("chord_missing_info_description"))
+                                .popover(isPresented: $showsMissingNote) {
+                                    Text(missingNote)
+                                        .font(.subheadline)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .padding()
+                                        .frame(width: 280)
+                                        .presentationCompactAdaptation(.popover)
+                                }
+                        }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L.s("generic_action_done")) { dismiss() }
@@ -191,6 +209,23 @@ struct ChordSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// The chord the diagrams are of: a simpler one when there are no shapes for the one tapped
+    private var shownChord: String { chords.chordNotation.display(details.simplerChord ?? details.chord) }
+
+    /// What to say when there are no shapes for the chord (`missingChordNote`), or nil when its own are shown
+    private var missingNote: String? {
+        let chord = chords.chordNotation.display(details.chord)
+        let missing: String
+        if let simpler = details.simplerChord {
+            missing = L.s("chord_missing_simpler_shown", chord, chords.chordNotation.display(simpler))
+        } else if details.variations.isEmpty {
+            missing = L.s("chord_missing", chord)
+        } else {
+            return nil
+        }
+        return details.missingReported ? missing + " " + L.s("chord_missing_reported") : missing
     }
 
     @ViewBuilder private var content: some View {
@@ -214,6 +249,14 @@ struct ChordSheet: View {
                 .tabViewStyle(.page(indexDisplayMode: .always))
                 .indexViewStyle(.page(backgroundDisplayMode: .always))
             } else {
+                // with nothing to draw there's room to say why; otherwise it's behind the info button
+                if details.variations.isEmpty, let missingNote {
+                    Text(missingNote)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 TabView {
                     ForEach(details.variations) { variation in
                         ChordDiagramView(variation: variation, stringLabels: chords.tuning?.stringLabels)

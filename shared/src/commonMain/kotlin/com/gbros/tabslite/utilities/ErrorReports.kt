@@ -23,6 +23,11 @@ object ErrorReports {
     var reporter: ErrorReporter = ErrorReporter.None
 
     /**
+     * Whether reports are sent anywhere. They aren't in the foss edition.
+     */
+    val isReporting: Boolean get() = reporter !== ErrorReporter.None
+
+    /**
      * Whether [error], or anything that caused it, is an expected failure that isn't worth an issue
      */
     fun isExpected(error: Throwable): Boolean = generateSequence(error) { it.cause }.take(MAX_CAUSES).any(::isExpectedCause)

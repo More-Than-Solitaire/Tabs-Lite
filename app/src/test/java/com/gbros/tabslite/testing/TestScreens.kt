@@ -642,6 +642,9 @@ class TestTabScreen internal constructor(
      */
     fun tapChord(chord: String) = viewModel.onChordClick(chord)
 
+    /** Close the chord's shapes */
+    fun closeChord() = viewModel.onChordDetailsDismiss()
+
     /**
      * Tap Simplify, which opens the simplify chords sheet
      */

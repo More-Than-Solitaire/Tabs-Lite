@@ -7,6 +7,7 @@ import { ChordInstrumentPicker } from './ChordInstrumentPicker';
 import { Modal } from './Modal';
 import { PianoKeyboard } from './PianoKeyboard';
 import { toDiagram } from '../../model/chordDiagram';
+import { isReporting } from '../../sentry';
 import { ChordDiagram } from './ChordDiagram';
 import { useChordShapes } from './useChordShapes';
 
@@ -39,15 +40,48 @@ export function ChordDialog({
   const { instrument, tuning } = choice;
   const state = useChordShapes(chord, choice);
   const [index, setIndex] = useState(0);
-  useEffect(() => setIndex(0), [chord, instrument, tuning]);
+  const [infoShown, setInfoShown] = useState(false);
+  useEffect(() => {
+    setIndex(0);
+    setInfoShown(false);
+  }, [chord, instrument, tuning]);
 
   const piano = useMemo(() => (instrument === 'piano' ? (pianoVoicings(chord) ?? []) : null), [chord, instrument]);
   const shapes = state.kind === 'loaded' ? state.shapes : [];
   const diagram = useMemo(() => (!piano && shapes[index] ? toDiagram(shapes[index]) : null), [piano, shapes, index]);
+  const missing = !piano && state.kind === 'loaded' && (!shapes.length || state.simplerChord) ? state : null;
+  // the chord the diagrams are of; the info icon says which one was asked for
+  const drawn = missing?.simplerChord ? displayChord(missing.simplerChord, notation) : shown;
   const count = piano ? piano.length : shapes.length;
 
   return (
-    <Modal title={shown} class="chord-dialog" onClose={onClose}>
+    <Modal
+      title={drawn}
+      titleAction={
+        missing?.simplerChord && (
+          <button
+            type="button"
+            class="icon-button chord-info"
+            aria-label="Why this chord is simplified"
+            title="Why this chord is simplified"
+            aria-expanded={infoShown}
+            onClick={() => setInfoShown(!infoShown)}
+          >
+            <InfoIcon />
+          </button>
+        )
+      }
+      class="chord-dialog"
+      onClose={onClose}
+    >
+      {missing && (infoShown || !missing.simplerChord) && (
+        <p class="status chord-missing">
+          {missing.simplerChord
+            ? `We don't have ${shown} yet, so here's ${drawn}, a simpler version.`
+            : `We don't have shapes for ${shown} yet.`}
+          {isReporting && ' The missing chord has been reported to the developer.'}
+        </p>
+      )}
       <ChordInstrumentPicker choice={choice} isPlus={isPlus} chordTunings={chordTunings} onChange={onChoiceChange} />
       <div class="diagram-area">
         {piano ? (
@@ -60,8 +94,7 @@ export function ChordDialog({
           <>
             {state.kind === 'loading' && <p class="status">Loading…</p>}
             {state.kind === 'error' && <p class="status error">Couldn't load this chord.</p>}
-            {state.kind === 'loaded' && !diagram && <p class="status">No diagrams for this chord.</p>}
-            {diagram && <ChordDiagram diagram={diagram} label={`${shown} chord diagram`} />}
+            {diagram && <ChordDiagram diagram={diagram} label={`${drawn} chord diagram`} />}
           </>
         )}
       </div>
@@ -84,6 +117,15 @@ export function ChordDialog({
         </div>
       )}
     </Modal>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5M12 7.5v.01" />
+    </svg>
   );
 }
 

@@ -192,7 +192,9 @@ class BridgedTabsBackend(
         val fetched = mutableSetOf<String>() // chords whose query succeeded, found or not
         val documents = chordIds.distinct().chunked(FIRESTORE_MAX_IN_VALUES).flatMap { chunk ->
             try {
-                firestore.get(FirestoreQuery(collection, FirestoreFilter.InArray("chord", chunk))).documents.also { fetched += chunk }
+                // only the server: offline, Firestore's (usually empty) cache would look like it has no such chords
+                val query = FirestoreQuery(collection, FirestoreFilter.InArray("chord", chunk), limit = chunk.size)
+                firestore.get(query, serverOnly = true).documents.also { fetched += chunk }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {

@@ -1644,6 +1644,54 @@
         }
       }
     },
+    "chord_missing": {
+      "comment": "Note on the chord sheet when the app has no diagrams for the chord the user tapped, nor a simpler one. %s is the chord's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We don't have shapes for %@ yet."
+          }
+        }
+      }
+    },
+    "chord_missing_info_description": {
+      "comment": "Read by screen readers for the info icon beside a chord's name, which says that the diagrams shown are of a simpler chord",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why this chord is simplified"
+          }
+        }
+      }
+    },
+    "chord_missing_reported": {
+      "comment": "Follows the note that the app has no diagrams for a chord, as a second sentence",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The missing chord has been reported to the developer."
+          }
+        }
+      }
+    },
+    "chord_missing_simpler_shown": {
+      "comment": "Note on the chord sheet when the app has no diagrams for the chord the user tapped, so it shows those of a simpler chord. %1$@ is the chord tapped (Amaj7sus2), %2$@ is the simpler one (Asus2)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We don't have %1$@ yet, so here's %2$@, a simpler version."
+          }
+        }
+      }
+    },
     "chord_notation_description": {
       "comment": "Explanation under the chord names setting. The chord names in a tab's text are not changed, only how they are shown",
       "extractionState": "manual",

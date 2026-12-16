@@ -14,6 +14,7 @@ import { getLibrary, subscribeLibrary } from '../store/library';
 import { deleteSavedTabs, savedChordKeys, savedTabInfo } from '../store/offline';
 import { loadPreferences, loadTabSettings, subscribePreferences } from '../store/settings';
 import { chordKey, fetchChordShapes } from './chords';
+import { lookupName } from '../model/chordLookup';
 import { fetchTabs, normalizeTabId } from './tabs';
 
 const DELAY_MS = 2000;
@@ -106,7 +107,7 @@ async function saveChords(chords: Set<string>): Promise<boolean> {
   const saved = await savedChordKeys();
   for (const chord of chords) {
     if (!navigator.onLine) return false;
-    if (saved.has(chordKey(chord, instrument, tuning.notes))) continue;
+    if (saved.has(chordKey(lookupName(chord), instrument, tuning.notes))) continue;
     await fetchChordShapes(chord, instrument, tuning.notes).catch(() => {});
   }
   return true;

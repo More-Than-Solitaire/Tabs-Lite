@@ -80,6 +80,11 @@ class FakeTabsBackend : TabsBackend {
      */
     var topTabIds: List<String>? = null
 
+    /**
+     * The chords each request for shapes asked for, oldest first
+     */
+    val chordRequests = mutableListOf<List<String>>()
+
     private var nextId = 1000
 
     //#region putting content online
@@ -296,9 +301,8 @@ class FakeTabsBackend : TabsBackend {
     }
 
     override suspend fun fetchChordVariations(chordIds: List<String>, tuning: ChordTuning, tabId: String?): Map<String, List<ChordVariation>> = respond {
-        chordIds.map { it.toString() }.distinct()
-            .mapNotNull { chord -> chords[chord to tuning]?.let { chord to it.toList() } }
-            .toMap()
+        chordRequests += chordIds
+        chordIds.distinct().associateWith { chord -> chords[chord to tuning]?.toList().orEmpty() }
     }
 
     override suspend fun createSong(song: SongRequestType): String = respond {

@@ -198,7 +198,6 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageCastTabTooLong = "message_cast_tab_too_long"
     case messageChordFollowMicrophoneError = "message_chord_follow_microphone_error"
     case messageChordFollowNeedsMicrophone = "message_chord_follow_needs_microphone"
-    /// Not one of Kotlin's: the fakes show it for a chord the sample data has no shape for
     case messageChordLoadFailed = "message_chord_load_failed"
     case messageErrorCreatingSong = "message_error_creating_song"
     case messageExportFailed = "message_export_failed"
