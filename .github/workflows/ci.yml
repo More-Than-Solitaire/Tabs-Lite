@@ -114,7 +114,6 @@ jobs:
           size after
           ./gradlew --offline :shared:testAndroidHostTest testFullDebugUnitTest testFossDebugUnitTest lintFullDebug lintFossDebug spotlessCheck --continue --console=plain
           tar -C ~/.m2/repository/org/robolectric -c . | zstd -T0 | wc -c
-          echo 'TEMP done'; exit 1 # fails on purpose, so the results get looked at
 
       # so the cache this job saves has what the test and lint jobs use, and they don't download it every time
       - name: Download the test libraries
