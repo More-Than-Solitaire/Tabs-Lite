@@ -42,7 +42,6 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.playlistsSharedWithPeople = Set(store.playlistMembers.filter { !$0.value.isEmpty }.keys)
         state.appTheme = settings.appTheme
         state.fontStyle = settings.fontStyle
-        state.autoscrollMode = settings.autoscrollMode
         state.isPlus = store.isPlus
         state.importProgress = importProgress
         state.userMessage = userMessage
@@ -56,9 +55,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
     public func onStorageFullTryAgain() {
         if storage.isFull() { userMessage = UserMessage(.messageStorageStillFull, isError: true) } else { storage.restartApp() }
     }
-    public func setAppTheme(theme: ThemeSelection) { store.settings.appTheme = theme }
     public func setTextStyle(style: FontStyle) { store.settings.fontStyle = style }
-    public func setAutoscrollMode(mode: AutoscrollMode) { store.settings.autoscrollMode = mode }
     public func sortFavorites(sortBy: SortBy) { store.settings.favoritesSort = sortBy }
     public func sortPopular(sortBy: SortBy) { store.settings.popularSort = sortBy }
     public func sortPlaylists(sortBy: PlaylistsSortBy) { store.settings.playlistSort = sortBy }

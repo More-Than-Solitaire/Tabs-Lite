@@ -3,11 +3,14 @@ package com.gbros.tabslite.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
+import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -18,6 +21,13 @@ import kotlinx.coroutines.launch
  * What the advanced settings screen shows
  */
 data class AdvancedSettingsUiState(
+    val appTheme: ThemeSelection = Settings().appTheme,
+
+    /**
+     * Whether autoscroll scrolls at a set speed or follows the chords being played (Smart Scroll)
+     */
+    val autoscrollMode: AutoscrollMode = Settings().autoscrollMode,
+
     /**
      * How opaque the autoscroll button is while autoscroll runs, from 0 to 1. A Tabs Lite Pro
      * setting, so it's the default without Pro.
@@ -80,6 +90,8 @@ class AdvancedSettingsViewModel(
 ) : ViewModel() {
     val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus, nowPlaying.hasAccess) { settings, isPlus, nowPlayingAccess ->
         AdvancedSettingsUiState(
+            appTheme = settings.appTheme,
+            autoscrollMode = settings.autoscrollMode,
             // Tabs Lite Pro settings, shown as the defaults without Pro
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
@@ -92,6 +104,18 @@ class AdvancedSettingsViewModel(
             chordNotation = settings.chordNotation,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable))
+
+    fun setAppTheme(theme: ThemeSelection) {
+        viewModelScope.launch { settings.setAppTheme(theme) }
+    }
+
+    /**
+     * Set whether autoscroll scrolls at a set speed or follows the chords being played
+     */
+    fun setAutoscrollMode(mode: AutoscrollMode) {
+        viewModelScope.launch { settings.setAutoscrollMode(mode) }
+        UsageMetrics.tabAutoscrollModeChanged(mode)
+    }
 
     /**
      * Set how opaque the autoscroll button is while autoscrolling, a Tabs Lite Pro setting

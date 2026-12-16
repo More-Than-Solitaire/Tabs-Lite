@@ -18,9 +18,7 @@ public protocol HomeViewModeling: AnyObject, Observable {
     var tabSearchBarViewModel: any TabSearchBarViewModeling { get }
 
     func onStorageFullTryAgain()
-    func setAppTheme(theme: ThemeSelection)
     func setTextStyle(style: FontStyle)
-    func setAutoscrollMode(mode: AutoscrollMode)
     func sortFavorites(sortBy: SortBy)
     func sortPopular(sortBy: SortBy)
     func sortPlaylists(sortBy: PlaylistsSortBy)
@@ -250,6 +248,8 @@ public protocol TuningPickerViewModeling: AnyObject, Observable {
 /// `ui.settings.AdvancedSettingsViewModel`
 public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
     var state: AdvancedSettingsUiState { get }
+    func setAppTheme(theme: ThemeSelection)
+    func setAutoscrollMode(mode: AutoscrollMode)
     func setAutoscrollButtonOpacity(opacity: Double)
     func setAutoscrollHideSystemBars(hide: Bool)
     func setPageTurnerMode(mode: PageTurnerMode)

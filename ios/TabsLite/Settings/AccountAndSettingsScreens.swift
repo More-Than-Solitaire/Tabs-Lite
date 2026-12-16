@@ -13,6 +13,20 @@ struct AdvancedSettingsScreen: View {
 
     var body: some View {
         Form {
+            Section {
+                Picker(L.s("theme_selection_title"), selection: Binding(get: { state.appTheme }, set: { viewModel.setAppTheme(theme: $0) })) {
+                    ForEach(ThemeSelection.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Picker(selection: Binding(get: { state.autoscrollMode }, set: { viewModel.setAutoscrollMode(mode: $0) })) {
+                    ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(L.s("autoscroll_mode_selection_title"))
+                        Text(state.autoscrollMode.detail).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+
             // Pro settings: without Pro they're disabled at their defaults, and a button gets Pro. An
             // edition without Pro leaves them out.
             if state.showProSettings {

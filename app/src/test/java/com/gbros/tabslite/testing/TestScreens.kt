@@ -114,11 +114,6 @@ class TestHomeScreen internal constructor(
     override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
 
     /**
-     * Pick the app theme in the settings menu
-     */
-    fun chooseTheme(theme: ThemeSelection) = viewModel.setAppTheme(theme)
-
-    /**
      * Tap Don't show again on the popup saying which files Import tab reads
      */
     fun dontShowImportTabFormatsAgain() = viewModel.dismissImportTabFormats()
@@ -132,11 +127,6 @@ class TestHomeScreen internal constructor(
      * Tap Try again on the storage full banner
      */
     fun tapStorageFullTryAgain() = viewModel.onStorageFullTryAgain()
-
-    /**
-     * Pick how autoscroll moves in the settings menu
-     */
-    fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.setAutoscrollMode(mode)
 
     /**
      * Change how the Favorites list is sorted
@@ -452,6 +442,13 @@ class TestAdvancedSettingsScreen internal constructor(
     val state: StateFlow<AdvancedSettingsUiState> = viewModel.state
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    fun chooseTheme(theme: ThemeSelection) = viewModel.setAppTheme(theme)
+
+    /**
+     * Turn Smart Scroll on ([AutoscrollMode.FollowChords]) or off
+     */
+    fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.setAutoscrollMode(mode)
 
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 

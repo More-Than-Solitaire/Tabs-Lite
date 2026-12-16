@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
@@ -24,8 +25,11 @@ class SettingsScenarioTest {
         assertEquals(SortBy.DateAdded, home.state.shown().favorites.sortBy)
         assertEquals(SortBy.Popularity, home.state.shown().popular.sortBy)
         assertEquals(PlaylistsSortBy.Name, home.state.shown().playlistsSortBy)
-        assertEquals(ThemeSelection.System, home.state.shown().appTheme)
         assertEquals(FontStyle.Modern, home.state.shown().fontStyle)
+
+        val advanced = newAdvancedSettings()
+        assertEquals(ThemeSelection.System, advanced.state.shown().appTheme)
+        assertEquals(AutoscrollMode.Timed, advanced.state.shown().autoscrollMode)
 
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         assertEquals(Instrument.Guitar, tab.state.shown().chords.instrument)
@@ -35,15 +39,15 @@ class SettingsScenarioTest {
 
     @Test
     fun changedSettingsAreRemembered() = app.scenario {
-        newHome().apply {
-            chooseTheme(ThemeSelection.ForceDark)
-            sortFavorites(SortBy.ArtistName)
-        }
+        newHome().sortFavorites(SortBy.ArtistName)
+        newAdvancedSettings().chooseTheme(ThemeSelection.ForceDark)
         newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
             .chooseInstrument(Instrument.Ukulele)
         settle()
 
+        assertEquals(ThemeSelection.ForceDark, newAdvancedSettings().state.shown().appTheme)
         val home = newHome()
+        // the iOS app applies the theme from the home state
         assertEquals(ThemeSelection.ForceDark, home.state.shown().appTheme)
         assertEquals(SortBy.ArtistName, home.state.shown().favorites.sortBy)
         assertEquals(SortBy.Popularity, home.state.shown().popular.sortBy)
@@ -51,6 +55,18 @@ class SettingsScenarioTest {
         // the chord instrument applies to every tab, not just the one it was chosen on
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
         assertEquals(Instrument.Ukulele, otherTab.state.shown().chords.instrument)
+    }
+
+    @Test
+    fun smartScrollTurnedOnInAdvancedSettingsAppliesToTabs() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[tab]{ch:C}Hey there {ch:G}Delilah[/tab]\n[tab]{ch:Am}What's it {ch:F}like[/tab]").tabId)
+        val advanced = newAdvancedSettings()
+        assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
+
+        advanced.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        settle()
+        assertEquals(AutoscrollMode.FollowChords, advanced.state.shown().autoscrollMode)
+        assertEquals(AutoscrollMode.FollowChords, tab.state.shown().autoscroll.mode)
     }
 
     @Test

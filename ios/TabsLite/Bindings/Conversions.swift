@@ -265,7 +265,6 @@ extension SharedStubs.HomeUiState {
         playlistsSharedWithPeople = state.playlistsSharedWithPeople
         appTheme = state.appTheme.sameCase(in: SharedStubs.ThemeSelection.self)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
-        autoscrollMode = state.autoscrollMode.sameCase(in: SharedStubs.AutoscrollMode.self)
         isPlus = state.isPlus
         importProgress = Double(state.importProgress)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)

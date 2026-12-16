@@ -79,8 +79,6 @@ import com.gbros.tabslite.isStorageFull
 import com.gbros.tabslite.restartApp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.AutoscrollMode
-import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.playlist.TabSuggestion
@@ -183,8 +181,6 @@ fun NavGraphBuilder.homeScreen(
                 onChooseSelectionTargetPlaylist = viewModel::chooseSelectionTargetPlaylist,
                 onCreateSelectionTargetPlaylist = viewModel::createSelectionTargetPlaylist,
                 onAddSelectedSongsToPlaylist = viewModel::addSelectedSongsToPlaylist,
-                onThemeSelectionChange = viewModel::setAppTheme,
-                onAutoscrollModeSelectionChange = viewModel::setAutoscrollMode,
                 navigateToPlaylistById = onNavigateToPlaylist,
                 navigateToTabByTabId = { id, source -> openTab(TabTarget.Tab(id, source)) { onNavigateToTab(id, source) } },
                 navigateToPlaylistEntryById = { id, source -> openTab(TabTarget.PlaylistEntry(id, source)) { onNavigateToPlaylistEntry(id, source) } },
@@ -222,8 +218,6 @@ fun HomeScreen(
     onChooseSelectionTargetPlaylist: (Playlist) -> Unit,
     onCreateSelectionTargetPlaylist: (title: String, description: String) -> Unit,
     onAddSelectedSongsToPlaylist: () -> Unit,
-    onThemeSelectionChange: (ThemeSelection) -> Unit,
-    onAutoscrollModeSelectionChange: (AutoscrollMode) -> Unit,
     navigateToTabByTabId: (id: String, source: TabSource) -> Unit,
     navigateToPlaylistById: (id: Int) -> Unit,
     navigateToPlaylistEntryById: (id: Int, source: TabSource?) -> Unit,
@@ -295,8 +289,6 @@ fun HomeScreen(
         val uriHandler = LocalUriHandler.current
         val context = LocalContext.current
         AboutDialog(
-            selectedTheme = state.appTheme,
-            selectedAutoscrollMode = state.autoscrollMode,
             onDismissRequest = { showAboutDialog = false },
             onCreateTabClicked = {
                 showAboutDialog = false
@@ -337,14 +329,12 @@ fun HomeScreen(
                 // launch a file picker to choose the file to import
                 importPlaylistsPickerLauncher.launch("application/json")
             },
-            onSwitchThemeMode = onThemeSelectionChange,
             onNavigateToTuner = if (hasMicrophone) {
                 {
                     showAboutDialog = false
                     onNavigateToTuner()
                 }
             } else null,
-            onSwitchAutoscrollMode = onAutoscrollModeSelectionChange,
             onNavigateToAdvancedSettings = {
                 showAboutDialog = false
                 onNavigateToAdvancedSettings()
@@ -743,8 +733,6 @@ private fun HomeScreenPreview() {
             onChooseSelectionTargetPlaylist = {},
             onCreateSelectionTargetPlaylist = {_,_->},
             onAddSelectedSongsToPlaylist = {},
-            onThemeSelectionChange = {},
-            onAutoscrollModeSelectionChange = {},
             navigateToTabByTabId = { _, _ -> },
             navigateToPlaylistById = {},
             navigateToPlaylistEntryById = { _, _ -> },
