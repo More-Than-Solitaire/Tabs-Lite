@@ -41,7 +41,7 @@ struct TabRemoteView: View {
                 }
             }
         }
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { space = $0 }
+        .background { SpaceReader(space: $space) }
     }
 
     // MARK: - Parts

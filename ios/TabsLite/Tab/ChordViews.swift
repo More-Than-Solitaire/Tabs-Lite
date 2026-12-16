@@ -370,6 +370,21 @@ private struct PinnedChordButtons: View {
     }
 }
 
+/// Measures the space a screen has, when put in its background. It reaches under the bars, so the size doesn't
+/// depend on them: they can move while a sheet opens, and a size that follows them lays the screen out again,
+/// which moves them again, without end.
+struct SpaceReader: View {
+    @Binding var space: CGSize
+
+    var body: some View {
+        Color.clear
+            .onGeometryChange(for: CGSize.self) { proxy in
+                CGSize(width: proxy.size.width.rounded(), height: proxy.size.height.rounded())
+            } action: { space = $0 }
+            .ignoresSafeArea(edges: .vertical)
+    }
+}
+
 /// The pinned chords down the side of the screen in landscape, where a strip would take height from the tab
 /// (`ChordRail` in `PinnedChords.kt`). The user drags the handle on its edge to make it more or fewer chords wide;
 /// until they do, it's one chord wide, or up to two on an iPad if one column doesn't fit.
@@ -437,7 +452,7 @@ struct ChordRail: View {
             .padding(.bottom, bottomClearance)
         }
         .frame(width: CGFloat(columns) * (chordWidth + Self.gap) - Self.gap + 2 * Self.padding)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { gridHeight = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { gridHeight = $0 }
         .background(.bar)
         .overlay(alignment: .leading) { Rectangle().fill(Color(.separator)).frame(width: 1).ignoresSafeArea() }
         .overlay(alignment: .leading) {

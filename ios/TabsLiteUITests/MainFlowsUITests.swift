@@ -82,6 +82,14 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("pinned-chords-landscape-wide")
     }
 
+    /// Opening a sheet lays the tab out again, which must not go on forever
+    func testASheetOpensOverThePinnedChordsInLandscape() throws {
+        try XCTSkipIf(isPad)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch("-pinChords", "-route", "tabslite://tab/sample-amazing-grace", "-openSheet", "simplify")
+        XCTAssertTrue(app.sliders.firstMatch.waitForExistence(timeout: Self.wait), "the simplify sheet didn't open")
+    }
+
     /// Screenshots CI uploads with the others (`ios.yml`), for what `screenshots.sh` can't do, like turning the phone
     private func keepScreenshot(_ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())

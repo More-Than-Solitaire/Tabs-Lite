@@ -24,7 +24,7 @@ struct TabScreen: View {
     @State private var showingNote = false
     @State private var showingFeedback = false
     @State private var exportFormat: TabFileFormat?
-    /// The space for the tab, with the bars over it, which says whether the pinned chords go down the side
+    /// The space for the tab, under the bars too, which says whether the pinned chords go down the side
     @State private var space = CGSize.zero
     @FocusState private var focused: Bool
     /// Whether this screen is the one showing, so only it takes the Tab menu's keyboard shortcuts
@@ -207,10 +207,7 @@ struct TabScreen: View {
                     ) { viewModel.onFollowPositionSet(eventIndex: $0) }
                 }
         }
-        .onGeometryChange(for: CGSize.self) { proxy in
-            let bars = proxy.safeAreaInsets
-            return CGSize(width: proxy.size.width, height: proxy.size.height + bars.top + bars.bottom)
-        } action: { space = $0 }
+        .background { SpaceReader(space: $space) }
     }
 
     private func scrollingContent(_ tab: Tab) -> some View {
