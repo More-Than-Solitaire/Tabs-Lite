@@ -182,6 +182,7 @@ class CastToTvTest {
         settle()
 
         assertEquals(CastCommand.Stop, castTransport.commands.last())
+        assertTrue(castTransport.tvAppStopped)
         assertNull(tab.state.shown().cast.remote)
     }
 
@@ -295,7 +296,9 @@ class CastToTvTest {
 
         assertNull(tab.state.shown().cast.remote)
         assertEquals("Creep", tab.state.shown().tab?.songName)
+        // whoever closed it may still be using Tabs Lite on the TV
         assertEquals(emptyList<CastCommand>(), castTransport.commands)
+        assertFalse(castTransport.tvAppStopped)
 
         // casting again shows it there again
         connectToTv()

@@ -97,7 +97,7 @@ class CastRepository(
                         // remote doesn't look as if it were opening something meanwhile.
                         val first = !ending
                         ending = true  // before disconnecting, which clears it
-                        if (first) transport.disconnect()
+                        if (first) transport.disconnect(stopTvApp = false)
                     } else {
                         if (message.tabId != null) tvShowedTab = true
                         _tvState.value = message

@@ -23,7 +23,7 @@ class BridgedCastTransportTest {
             sent += message
         }
 
-        override fun disconnect() {
+        override fun disconnect(stopTvApp: Boolean) {
             ended = true
             listener.onDisconnected()
         }
