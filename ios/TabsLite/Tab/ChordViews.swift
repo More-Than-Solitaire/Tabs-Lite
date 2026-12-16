@@ -180,7 +180,7 @@ struct ChordSheet: View {
             }
             .padding()
             .frame(maxHeight: .infinity, alignment: .top)
-            .navigationTitle(chords.chordNotation.display(details.chord))
+            .navigationTitle(shownChord)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -189,7 +189,7 @@ struct ChordSheet: View {
                 if !details.variations.isEmpty, let missingNote {
                     ToolbarItem(placement: .principal) {
                         HStack(spacing: 4) {
-                            Text(chords.chordNotation.display(details.chord)).font(.headline)
+                            Text(shownChord).font(.headline)
                             Button { showsMissingNote = true } label: { Image(systemName: "info.circle") }
                                 .accessibilityLabel(L.s("chord_missing_info_description"))
                                 .popover(isPresented: $showsMissingNote) {
@@ -210,6 +210,9 @@ struct ChordSheet: View {
         }
         .presentationDetents([.medium, .large])
     }
+
+    /// The chord the diagrams are of: a simpler one when there are no shapes for the one tapped
+    private var shownChord: String { chords.chordNotation.display(details.simplerChord ?? details.chord) }
 
     /// What to say when there are no shapes for the chord (`missingChordNote`), or nil when its own are shown
     private var missingNote: String? {

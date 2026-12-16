@@ -50,11 +50,13 @@ export function ChordDialog({
   const shapes = state.kind === 'loaded' ? state.shapes : [];
   const diagram = useMemo(() => (!piano && shapes[index] ? toDiagram(shapes[index]) : null), [piano, shapes, index]);
   const missing = !piano && state.kind === 'loaded' && (!shapes.length || state.simplerChord) ? state : null;
+  // the chord the diagrams are of; the info icon says which one was asked for
+  const drawn = missing?.simplerChord ? displayChord(missing.simplerChord, notation) : shown;
   const count = piano ? piano.length : shapes.length;
 
   return (
     <Modal
-      title={shown}
+      title={drawn}
       titleAction={
         missing?.simplerChord && (
           <button
@@ -75,7 +77,7 @@ export function ChordDialog({
       {missing && (infoShown || !missing.simplerChord) && (
         <p class="status chord-missing">
           {missing.simplerChord
-            ? `We don't have ${shown} yet, so here's ${displayChord(missing.simplerChord, notation)}, a simpler version.`
+            ? `We don't have ${shown} yet, so here's ${drawn}, a simpler version.`
             : `We don't have shapes for ${shown} yet.`}
           {isReporting && ' The missing chord has been reported to the developer.'}
         </p>
@@ -92,7 +94,7 @@ export function ChordDialog({
           <>
             {state.kind === 'loading' && <p class="status">Loading…</p>}
             {state.kind === 'error' && <p class="status error">Couldn't load this chord.</p>}
-            {diagram && <ChordDiagram diagram={diagram} label={`${missing?.simplerChord ? displayChord(missing.simplerChord, notation) : shown} chord diagram`} />}
+            {diagram && <ChordDiagram diagram={diagram} label={`${drawn} chord diagram`} />}
           </>
         )}
       </div>

@@ -5,10 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -20,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.coerceAtLeast
@@ -77,11 +82,13 @@ fun ChordModalBottomSheet(
 
     val windowSize = currentWindowSize()
     val sheetWidth = minOf(windowSize.width, windowSize.height, 640.dp)
-    // where the window is wide, the sheet sits at the end, so the tab stays in view beside it
-    val startPadding = if (windowSize.isWide) (windowSize.width - sheetWidth - 16.dp).coerceAtLeast(0.dp) else 0.dp
+    // where the window is wide, the sheet sits at the end, so the tab stays in view beside it, but clear of the
+    // navigation buttons or a cutout there
+    val endPadding = WindowInsets.safeDrawing.asPaddingValues().calculateEndPadding(LocalLayoutDirection.current)
+    val startPadding = if (windowSize.isWide) (windowSize.width - sheetWidth - 16.dp - endPadding).coerceAtLeast(0.dp) else 0.dp
 
     ModalBottomSheet(
-        modifier = Modifier.padding(start = startPadding),
+        modifier = Modifier.padding(start = startPadding, end = endPadding),
         sheetState = sheetState,
         onDismissRequest = onDismiss,
         sheetMaxWidth = sheetWidth
@@ -124,9 +131,11 @@ fun ChordModalBottomSheet(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             } else if (instrument != Instrument.Piano && loadingState is LoadingState.Success) {
-                val missingNote = missingChordNote(shownTitle, chordVariations.isEmpty(), simplerChord?.let(notation::display), missingReported)
+                val shownSimplerChord = simplerChord?.let(notation::display)
+                val missingNote = missingChordNote(shownTitle, chordVariations.isEmpty(), shownSimplerChord, missingReported)
                 ChordPager(
-                    title = shownTitle,
+                    // the chord the diagrams are of; the info icon says which one was tapped
+                    title = shownSimplerChord ?: shownTitle,
                     chordVariations = chordVariations,
                     modifier = Modifier.padding(bottom = 8.dp),
                     // with nothing to draw there's room to say why; otherwise the diagram needs it
