@@ -395,6 +395,8 @@ extension SharedStubs.TabUiState {
             SharedStubs.ChordDetailsUiState(
                 chord: details.chord,
                 variations: details.variations.map(SharedStubs.ChordVariation.init),
+                simplerChord: details.simplerChord,
+                missingReported: details.missingReported,
                 pianoVoicings: details.pianoVoicings.map(SharedStubs.PianoChordVoicing.init),
                 loadingState: SharedStubs.LoadingState(details.loadingState)
             )

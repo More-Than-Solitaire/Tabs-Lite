@@ -32,6 +32,7 @@ private fun TitledChordPager(
     title: String,
     pageCount: Int,
     modifier: Modifier = Modifier,
+    note: String? = null,
     page: @Composable (page: Int) -> Unit,
 ) {
     Column(
@@ -46,6 +47,18 @@ private fun TitledChordPager(
             modifier = Modifier
                 .fillMaxWidth(),
         )
+
+        if (note != null) {
+            Text(
+                text = note,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+            )
+        }
 
         HorizontalIndicatorPager(
             modifier = modifier,
@@ -100,13 +113,19 @@ fun PianoChordPager(
     }
 }
 
+/**
+ * Pager of fret diagrams for one chord
+ *
+ * @param note Shown under the title, e.g. that these are a simpler chord's shapes
+ */
 @Composable
 fun ChordPager(
     title: String,
     modifier: Modifier = Modifier,
-    chordVariations: List<ChordVariation>
+    chordVariations: List<ChordVariation>,
+    note: String? = null,
 ) {
-    TitledChordPager(title = title, pageCount = chordVariations.size, modifier = modifier) { page ->
+    TitledChordPager(title = title, pageCount = chordVariations.size, modifier = modifier, note = note) { page ->
         ChordDiagram(
             variation = chordVariations[page],
             modifier = Modifier

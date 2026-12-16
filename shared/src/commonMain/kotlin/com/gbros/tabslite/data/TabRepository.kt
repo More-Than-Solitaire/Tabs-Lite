@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data
 
 import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.data.chord.ChordLookup
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.playlist.TabSuggestion
@@ -13,6 +14,7 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.RatingResult
+import com.gbros.tabslite.utilities.ChordFetchReports
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
@@ -24,6 +26,7 @@ import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.sync.withWriteTimeout
 import kotlin.time.Clock
 import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.fetchAndUpdate
 import kotlin.concurrent.atomics.update
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -333,31 +336,104 @@ class TabRepository(
     //#region chords
 
     /**
-     * The stored shapes of [chord] in [tuning]
+     * The stored shapes in [tuning] of the chord with exactly this name (see [ChordShapes.name])
      */
     fun observeChordVariations(chord: String, tuning: ChordTuning): Flow<List<ChordVariation>> =
         dataAccess.observeChordVariations(chord, tuning.instrument, tuning.notes)
 
     /**
      * One stored shape for each of [chords] that has any, in [tuning], in the order of [chords]
-     * (the order a tab's chords are first played in). The database returns them by name.
+     * (the order a tab's chords are first played in), under the name it has there even if its
+     * shapes are stored under another spelling.
      */
     fun observeFirstChordVariations(chords: List<String>, tuning: ChordTuning): Flow<List<ChordVariation>> {
-        val order = chords.withIndex().associate { (index, chord) -> chord to index }
-        return dataAccess.observeFirstChordVariations(chords, tuning.instrument, tuning.notes)
-            .map { variations -> variations.sortedBy { order[it.chordId] ?: Int.MAX_VALUE } }
+        val names = chords.associateWith { ChordLookup.lookupName(it) }
+        return dataAccess.observeFirstChordVariations(names.values.distinct(), tuning.instrument, tuning.notes).map { stored ->
+            val byName = stored.associateBy { it.chordId }
+            names.mapNotNull { (chord, name) ->
+                val variation = byName[name] ?: return@mapNotNull null
+                // two spellings of a chord in one tab share a shape, and lists need each item's ID to be its own
+                if (chord == name) variation else variation.copy(varId = "$chord:${variation.varId}", chordId = chord)
+            }
+        }
     }
 
     /**
-     * Make sure the shapes for each of [chords] are stored for [tuning], downloading the ones that
-     * aren't. [tabId] is the tab they're on, if any, which reports of missing shapes name.
+     * What [downloadChords] found for a chord
      */
-    suspend fun downloadChords(chords: List<String>, tuning: ChordTuning, tabId: String? = null) {
-        val alreadyDownloaded = dataAccess.findAll(chords, tuning.instrument, tuning.notes)
-        val missing = chords.filter { it !in alreadyDownloaded }
-        if (missing.isNotEmpty()) {
-            dataAccess.insertAll(backend.fetchChordVariations(missing, tuning, tabId).values.flatten())
+    sealed class ChordShapes {
+        /** Its shapes are stored, under [name] */
+        data class Found(val name: String) : ChordShapes()
+
+        /**
+         * The server has no shapes for it. [simplerName] is a simpler chord whose shapes are stored,
+         * to show instead, or null if there's none.
+         */
+        data class Missing(val simplerName: String?) : ChordShapes()
+
+        /** Whether the server has shapes for it couldn't be found out, e.g. offline */
+        data object Failed : ChordShapes()
+    }
+
+    /**
+     * The chords the server had no shapes for, so each is only asked for once until the app restarts
+     */
+    private val missingChords = AtomicReference<Set<Pair<String, ChordTuning>>>(emptySet())
+    private val reportedChords = AtomicReference<Set<Pair<String, ChordTuning>>>(emptySet())
+
+    /**
+     * Make sure the shapes for each of [chords] are stored for [tuning], downloading the ones that
+     * aren't. For a chord the server has none of, which is reported, those of a simpler chord are
+     * stored instead. [tabId] is the tab they're on, if any, which the reports name.
+     */
+    suspend fun downloadChords(chords: List<String>, tuning: ChordTuning, tabId: String? = null): Map<String, ChordShapes> {
+        val names = chords.associateWith { ChordLookup.lookupName(it) }
+        val stored = storeChords(names.values, tuning, tabId).toMutableSet()
+        val missing = names.filterValues { it !in stored && isMissing(it, tuning) }
+        missing.values.distinct().forEach { reportMissing(it, tuning, tabId) }
+
+        val simpler = missing.keys.associateWith { ChordLookup.simplerNames(it).take(MAX_SIMPLER_CHORDS) }
+        val simplerNames = simpler.values.flatten()
+        if (simplerNames.isNotEmpty()) stored += storeChords(simplerNames, tuning, tabId)
+
+        return names.mapValues { (chord, name) ->
+            val candidates = simpler[chord]
+            when {
+                name in stored -> ChordShapes.Found(name)
+                candidates == null -> ChordShapes.Failed
+                else -> {
+                    // the best one that might have shapes: if it couldn't be fetched, the answer isn't known yet
+                    val best = candidates.firstOrNull { !isMissing(it, tuning) }
+                    if (best == null || best in stored) ChordShapes.Missing(best) else ChordShapes.Failed
+                }
+            }
         }
+    }
+
+    /**
+     * Store the shapes of the chords with exactly these [names] that aren't stored yet or known to
+     * be missing
+     *
+     * @return the ones that are stored now
+     */
+    private suspend fun storeChords(names: Collection<String>, tuning: ChordTuning, tabId: String?): Set<String> {
+        val wanted = names.distinct()
+        val stored = dataAccess.findAll(wanted, tuning.instrument, tuning.notes).toSet()
+        val needed = wanted.filter { it !in stored && !isMissing(it, tuning) }
+        if (needed.isEmpty()) return stored
+        val (found, empty) = backend.fetchChordVariations(needed, tuning, tabId).entries.partition { it.value.isNotEmpty() }
+        dataAccess.insertAll(found.flatMap { it.value })
+        missingChords.update { missing -> missing + empty.map { it.key to tuning } }
+        return stored + found.map { it.key }
+    }
+
+    private fun isMissing(name: String, tuning: ChordTuning): Boolean = (name to tuning) in missingChords.load()
+
+    private fun reportMissing(name: String, tuning: ChordTuning, tabId: String?) {
+        val reported = reportedChords.fetchAndUpdate { it + (name to tuning) }
+        if ((name to tuning) in reported) return
+        AppLog.w(TAG, "No chord shapes for $name on ${tuning.instrument} in ${tuning.notes} (tab $tabId)")
+        ChordFetchReports.notFound(name, tuning, tabId)
     }
 
     //#endregion
@@ -535,6 +611,11 @@ class TabRepository(
     //#endregion
 
     companion object {
+        /**
+         * How many simpler chords to look for in place of one with no shapes
+         */
+        private const val MAX_SIMPLER_CHORDS = 3
+
         /**
          * Suggestions are stored by the first 5 characters of the query; longer queries filter them
          */

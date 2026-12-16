@@ -14,6 +14,8 @@ type SentrySdk = typeof import('@sentry/browser');
 
 const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 const enabled = !!dsn && !import.meta.env.DEV;
+/** Whether reports are sent anywhere, so the page only says something was reported if it was */
+export const isReporting = enabled;
 
 let sdk: Promise<SentrySdk> | null = null;
 

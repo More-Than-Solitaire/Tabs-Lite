@@ -7,6 +7,7 @@ import { ChordInstrumentPicker } from './ChordInstrumentPicker';
 import { Modal } from './Modal';
 import { PianoKeyboard } from './PianoKeyboard';
 import { toDiagram } from '../../model/chordDiagram';
+import { isReporting } from '../../sentry';
 import { ChordDiagram } from './ChordDiagram';
 import { useChordShapes } from './useChordShapes';
 
@@ -44,11 +45,20 @@ export function ChordDialog({
   const piano = useMemo(() => (instrument === 'piano' ? (pianoVoicings(chord) ?? []) : null), [chord, instrument]);
   const shapes = state.kind === 'loaded' ? state.shapes : [];
   const diagram = useMemo(() => (!piano && shapes[index] ? toDiagram(shapes[index]) : null), [piano, shapes, index]);
+  const missing = !piano && state.kind === 'loaded' && (!shapes.length || state.simplerChord) ? state : null;
   const count = piano ? piano.length : shapes.length;
 
   return (
     <Modal title={shown} class="chord-dialog" onClose={onClose}>
       <ChordInstrumentPicker choice={choice} isPlus={isPlus} chordTunings={chordTunings} onChange={onChoiceChange} />
+      {missing && (
+        <p class="status chord-missing">
+          {missing.simplerChord
+            ? `We don't have ${shown} yet, so here's ${displayChord(missing.simplerChord, notation)}, a simpler version.`
+            : `We don't have shapes for ${shown} yet.`}
+          {isReporting && ' The missing chord has been reported to the developer.'}
+        </p>
+      )}
       <div class="diagram-area">
         {piano ? (
           piano[index] ? (
@@ -60,8 +70,7 @@ export function ChordDialog({
           <>
             {state.kind === 'loading' && <p class="status">Loading…</p>}
             {state.kind === 'error' && <p class="status error">Couldn't load this chord.</p>}
-            {state.kind === 'loaded' && !diagram && <p class="status">No diagrams for this chord.</p>}
-            {diagram && <ChordDiagram diagram={diagram} label={`${shown} chord diagram`} />}
+            {diagram && <ChordDiagram diagram={diagram} label={`${missing?.simplerChord ? displayChord(missing.simplerChord, notation) : shown} chord diagram`} />}
           </>
         )}
       </div>

@@ -1072,6 +1072,8 @@ fun TabScreen(
             tuningOptions = state.chords.tuningOptions,
             useFlats = state.chords.useFlats,
             loadingState = chordDetails.loadingState,
+            simplerChord = chordDetails.simplerChord,
+            missingReported = chordDetails.missingReported,
             onDismiss = onChordDetailsDismiss,
             onInstrumentSelected = onInstrumentSelected,
             onTuningSelected = onTuningSelected,

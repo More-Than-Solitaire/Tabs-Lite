@@ -254,8 +254,8 @@ class ProxyBackendTest {
         val url = requests.single()
         assertEquals("/api/v1/chords/guitar/D%20A%20D%20F%23%20A%20D", url.encodedPath)
         assertEquals("Am,C#m7/G,Xyz", url.parameters["names"])
-        // Xyz has no shapes, so it's left out
-        assertEquals(setOf("Am", "C#m7/G"), chords.keys)
+        // none has shapes, whether or not it has a document
+        assertEquals(listOf("Am", "C#m7/G", "Xyz").associateWith { emptyList() }, chords)
     }
 
     @Test
@@ -302,22 +302,13 @@ class ProxyBackendTest {
 
     @Test
     fun chordNamesTheServerCantBeAskedForAreNotFoundWithoutARequest() = runTest {
-        val notFound = mutableListOf<String>()
-        ErrorReports.reporter = object : ErrorReporter {
-            override fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>) = Unit
-
-            override fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>) {
-                tags["chord"]?.let { notFound += it }
-            }
-        }
         answer = { ok("""{"chords":[{"chord":"Am","variations":[]}]}""") }
         val standard = ChordTuning.standard(Instrument.Guitar)!!
 
         val chords = backend.fetchChordVariations(listOf("Am", "", " ", " G", "C ", "A,B"), standard)
 
         assertEquals("Am", requests.single().parameters["names"])
-        assertEquals(setOf("Am"), chords.keys)
-        assertEquals(setOf("", " ", " G", "C ", "A,B"), notFound.toSet())
+        assertEquals(listOf("Am", "", " ", " G", "C ", "A,B").associateWith { emptyList() }, chords)
 
         backend.fetchChordVariations(listOf(" "), standard)
         assertEquals(1, requests.size)

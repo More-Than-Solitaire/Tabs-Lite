@@ -1274,6 +1274,11 @@ button[aria-pressed='true'] {
   align-items: center;
 }
 
+.chord-missing {
+  margin: 0;
+  text-align: center;
+}
+
 .chord-dialog header {
   width: 100%;
 }

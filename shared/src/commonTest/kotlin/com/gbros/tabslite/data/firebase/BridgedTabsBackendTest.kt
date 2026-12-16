@@ -51,25 +51,35 @@ class BridgedTabsBackendTest {
     }
 
     @Test
-    fun chordsWithNoShapesAreReportedWithTheTabTheyreOn() = runTest {
-        val warnings = mutableListOf<Map<String, String>>()
-        ErrorReports.reporter = object : ErrorReporter {
-            override fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>) = Unit
-
-            override fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>) {
-                warnings += tags
-            }
-        }
+    fun chordsWithNoShapesAreEmpty() = runTest {
         val standard = ChordTuning.standard(Instrument.Guitar)!!
         val shapes = mapOf("chord" to "G", "variations" to listOf<Any>())
         firestore.queryResult = { FirestoreQuerySnapshot(listOf(FirestoreDocument("G", shapes)), isFromCache = false) }
 
-        backend.fetchChordVariations(listOf("G", "Gadd9/F#"), standard, tabId = "t1")
+        val chords = backend.fetchChordVariations(listOf("G", "Gadd9/F#"), standard, tabId = "t1")
+
+        // one has a document with no shapes, the other no document
+        assertEquals(mapOf("G" to emptyList(), "Gadd9/F#" to emptyList()), chords)
+    }
+
+    @Test
+    fun chordsAreAskedForByNameFromTheServerOnly() = runTest {
+        // offline, Firestore's cache would answer that there are no such chords
+        firestore.queryResult = { FirestoreQuerySnapshot(emptyList(), isFromCache = false) }
+
+        backend.fetchChordVariations(listOf("G", "C#7"), ChordTuning.standard(Instrument.Guitar)!!)
 
         assertEquals(
-            listOf(mapOf("instrument" to "guitar", "tuning" to "E A D G B E", "tab_id" to "t1", "chord" to "Gadd9/F#")),
-            warnings,
+            listOf(FirestoreQuery("chordVariations/guitar/E A D G B E", FirestoreFilter.InArray("chord", listOf("G", "C#7")), limit = 2) to true),
+            firestore.queries,
         )
+    }
+
+    @Test
+    fun chordsThatCouldntBeFetchedAreLeftOut() = runTest {
+        firestore.queryError = FirebaseBridgeError(FirebaseBridgeException.UNAVAILABLE, "offline")
+
+        assertTrue(backend.fetchChordVariations(listOf("G"), ChordTuning.standard(Instrument.Guitar)!!).isEmpty())
     }
 
     @Test

@@ -193,6 +193,20 @@ struct ChordSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    /// What to say when there are no shapes for the chord (`missingChordNote`), or nil when its own are shown
+    private var missingNote: String? {
+        let chord = chords.chordNotation.display(details.chord)
+        let missing: String
+        if let simpler = details.simplerChord {
+            missing = L.s("chord_missing_simpler_shown", chord, chords.chordNotation.display(simpler))
+        } else if details.variations.isEmpty {
+            missing = L.s("chord_missing", chord)
+        } else {
+            return nil
+        }
+        return details.missingReported ? missing + " " + L.s("chord_missing_reported") : missing
+    }
+
     @ViewBuilder private var content: some View {
         switch details.loadingState {
         case .loading, .notStarted:
@@ -214,6 +228,13 @@ struct ChordSheet: View {
                 .tabViewStyle(.page(indexDisplayMode: .always))
                 .indexViewStyle(.page(backgroundDisplayMode: .always))
             } else {
+                if let missingNote {
+                    Text(missingNote)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 TabView {
                     ForEach(details.variations) { variation in
                         ChordDiagramView(variation: variation, stringLabels: chords.tuning?.stringLabels)

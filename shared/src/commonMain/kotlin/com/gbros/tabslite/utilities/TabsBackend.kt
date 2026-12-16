@@ -101,8 +101,9 @@ interface TabsBackend {
     /**
      * Fingerings for each of [chordIds] in [tuning].
      *
-     * @param tabId the tab the chords are on, if any, so reports of missing shapes name it
-     * @return Map from chord name to its fingerings. Chords that couldn't be fetched are left out.
+     * @param tabId the tab the chords are on, if any, so reports of failed fetches name it
+     * @return Map from chord name to its fingerings, empty for a chord the server has none of.
+     * Chords that couldn't be fetched are left out.
      */
     suspend fun fetchChordVariations(chordIds: List<String>, tuning: ChordTuning, tabId: String? = null): Map<String, List<ChordVariation>>
 

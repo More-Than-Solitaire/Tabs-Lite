@@ -64,6 +64,11 @@ fun ChordModalBottomSheet(
      */
     instrumentOptions: List<Instrument> = Instrument.entries,
     tuningOptions: List<ChordTuning> = ChordTuning.forInstrument(instrument),
+    /**
+     * The chord [chordVariations] are shapes of when there are none for this one ([ChordDetailsUiState.simplerChord])
+     */
+    simplerChord: String? = null,
+    missingReported: Boolean = false,
 ){
     // the English chord name, written in the chosen notation
     val shownTitle = notation.display(title)
@@ -121,7 +126,8 @@ fun ChordModalBottomSheet(
                 ChordPager(
                     title = shownTitle,
                     chordVariations = chordVariations,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = 8.dp),
+                    note = missingChordNote(shownTitle, chordVariations.isEmpty(), simplerChord?.let(notation::display), missingReported),
                 )
             } else {
                 // show loading progress indicator
@@ -147,6 +153,20 @@ fun ChordModalBottomSheet(
             }
         }
     }
+}
+
+/**
+ * What to say when there are no shapes for [chord]: that they're [simplerChord]'s, if it has one,
+ * and that the developer knows, if they were told. Null when the chord's own shapes are shown.
+ */
+@Composable
+private fun missingChordNote(chord: String, noShapes: Boolean, simplerChord: String?, reported: Boolean): String? {
+    val missing = when {
+        simplerChord != null -> stringResource(R.string.chord_missing_simpler_shown, chord, simplerChord)
+        noShapes -> stringResource(R.string.chord_missing, chord)
+        else -> return null
+    }
+    return if (reported) missing + " " + stringResource(R.string.chord_missing_reported) else missing
 }
 
 @Composable
