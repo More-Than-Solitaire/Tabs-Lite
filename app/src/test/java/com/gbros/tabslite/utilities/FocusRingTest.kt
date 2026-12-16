@@ -1,5 +1,8 @@
 package com.gbros.tabslite.utilities
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -13,10 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
@@ -42,12 +45,14 @@ class FocusRingTest {
     private val first = FocusRequester()
     private val second = FocusRequester()
     private lateinit var scrollTo: (Int) -> Unit
+    private lateinit var view: View
 
     private fun showControls() = compose.setContent {
+        view = LocalView.current
         val scroll = rememberScrollState()
         val scope = rememberCoroutineScope()
         scrollTo = { scope.launch { scroll.scrollTo(it) } }
-        Box(Modifier.testTag("screen").size(100.dp, 200.dp).background(Color.White).focusRing(Color.Red)) {
+        Box(Modifier.size(100.dp, 200.dp).background(Color.White).focusRing(Color.Red)) {
             Column(Modifier.verticalScroll(scroll)) {
                 Box(Modifier.testTag("first").size(100.dp).focusRequester(first).focusable())
                 Box(Modifier.size(100.dp).focusRequester(second).focusable())
@@ -56,11 +61,14 @@ class FocusRingTest {
         }
     }
 
-    /** The rows the ring covers down the middle of the screen: its top and bottom edges */
-    private fun ringRows(): List<Int> {
-        compose.waitForIdle()
-        val pixels = compose.onNodeWithTag("screen").captureToImage().toPixelMap()
-        return (0 until pixels.height).filter { pixels[pixels.width / 2, it] == Color.Red }
+    /**
+     * The rows the ring covers down the middle of the screen: its top and bottom edges. This draws the
+     * screen itself, because captureToImage sometimes returns the frame before when it's called twice.
+     */
+    private fun ringRows(): List<Int> = compose.runOnIdle {
+        val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(image))
+        (0 until 200).filter { image.getPixel(50, it) == Color.Red.toArgb() }
     }
 
     @Test
