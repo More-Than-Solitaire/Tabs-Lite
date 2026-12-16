@@ -129,5 +129,5 @@ class CastReceiver(
         transport.send(CastProtocol.encode(CastTvMessage.NeedsContent(tabId)))
     }
 
-    private fun CastTvMessage.State.withoutScroll() = copy(progress = 0f, currentChord = null)
+    private fun CastTvMessage.State.withoutScroll() = copy(progress = 0f)
 }

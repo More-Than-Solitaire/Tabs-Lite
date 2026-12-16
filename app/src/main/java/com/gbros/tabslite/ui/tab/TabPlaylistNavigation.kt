@@ -9,8 +9,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -25,7 +27,7 @@ fun TabPlaylistNavigation(modifier: Modifier = Modifier, title: String, nextSong
                 .fillMaxWidth()
                 .padding(vertical = 6.dp)
         ) {
-            Row {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineSmall,
@@ -36,13 +38,13 @@ fun TabPlaylistNavigation(modifier: Modifier = Modifier, title: String, nextSong
                 IconButton(enabled = previousSongButtonEnabled, onClick = onPreviousSongClick) {
                     Icon(
                         imageVector = ImageVector.vectorResource(R.drawable.ic_skip_back) ,
-                        contentDescription = "Previous"
+                        contentDescription = stringResource(R.string.shortcut_previous_song)
                     )
                 }
                 IconButton(enabled = nextSongButtonEnabled, onClick = onNextSongClick) {
                     Icon(
                         imageVector = ImageVector.vectorResource(R.drawable.ic_skip_forward),
-                        contentDescription = "Next"
+                        contentDescription = stringResource(R.string.shortcut_next_song)
                     )
                 }
             }

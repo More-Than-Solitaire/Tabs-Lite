@@ -413,6 +413,8 @@ private fun TabDestination(
                 onZoom = viewModel::onCastZoom,
                 onSpeed = viewModel::onCastAutoscrollSpeed,
                 onRetry = viewModel::onCastRetry,
+                onUseFlats = { viewModel.onUseFlatsToggled(it, UseFlatsToggleLocation.Remote) },
+                onPinChords = viewModel::onChordsPinnedToggled,
             )
         }
         TabRemote(
@@ -422,6 +424,17 @@ private fun TabDestination(
             onNavigateBack = onNavigateBack,
             onChordClick = viewModel::onChordClick,
             onPlaylistEntry = ::navigateToEntry,
+            onSharePrivateTab = { showShareDialog = true },
+        )
+        TabChordSheet(
+            state = state,
+            useFlats = remote.tv?.useFlats ?: state.chords.useFlats,
+            onDismiss = viewModel::onChordDetailsDismiss,
+            onInstrumentSelected = viewModel::onInstrumentSelected,
+            onTuningSelected = viewModel::onTuningSelected,
+            onNavigateToAccount = onNavigateToAccount,
+            onUseFlatsToggled = { viewModel.onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
+            onNotationChange = viewModel::onChordNotationChange,
         )
     } else CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
         TabScreen(
@@ -1059,33 +1072,17 @@ fun TabScreen(
     }
 
     // chord bottom sheet display if a chord was clicked
-    val chordDetails = state.chordDetails
-    if (chordDetails != null) {
-        ChordModalBottomSheet(
-            title = chordDetails.chord,
-            chordVariations = chordDetails.variations,
-            pianoVoicings = chordDetails.pianoVoicings,
-            instrument = state.chords.instrument,
-            tuning = state.chords.tuning,
-            isPlus = state.chords.isPlus,
-            instrumentOptions = state.chords.instrumentOptions,
-            tuningOptions = state.chords.tuningOptions,
-            useFlats = state.chords.useFlats,
-            loadingState = chordDetails.loadingState,
-            simplerChord = chordDetails.simplerChord,
-            missingReported = chordDetails.missingReported,
-            onDismiss = onChordDetailsDismiss,
-            onInstrumentSelected = onInstrumentSelected,
-            onTuningSelected = onTuningSelected,
-            onNavigateToAccount = onSignInToRate,
-            onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
-            notation = state.chords.chordNotation,
-            onNotationChange = onChordNotationChange,
-            simplify = state.chords.simplify,
-            // opens on top of the chord sheet, so closing it comes back to the chord
-            onSimplifyClick = { openSimplifySheet() },
-        )
-    }
+    TabChordSheet(
+        state = state,
+        onDismiss = onChordDetailsDismiss,
+        onInstrumentSelected = onInstrumentSelected,
+        onTuningSelected = onTuningSelected,
+        onNavigateToAccount = onSignInToRate,
+        onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
+        onNotationChange = onChordNotationChange,
+        // opens on top of the chord sheet, so closing it comes back to the chord
+        onSimplifyClick = { openSimplifySheet() },
+    )
 
     AutoscrollFloatingActionButton(
         sliderValue = state.autoscroll.sliderPosition,

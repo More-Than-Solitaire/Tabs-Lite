@@ -29,6 +29,7 @@ extension SharedStubs.UseFlatsToggleLocation {
         switch self {
         case .chordSheet: .chordSheet
         case .menu: .menu
+        case .remote: .remote
         }
     }
 }
@@ -322,7 +323,8 @@ extension SharedStubs.TabRemoteUiState {
         isAutoscrolling = tv.autoscroll
         autoscrollSpeed = tv.autoscrollSpeed.map { Double($0.floatValue) }
         progress = Double(tv.progress)
-        currentChord = tv.currentChord
+        useFlats = tv.useFlats?.boolValue
+        hasChords = tv.chords.map { !$0.isEmpty }
     }
 }
 

@@ -118,7 +118,7 @@ fun PinnedChords(
  * The chords used in the tab, down the side of the screen in landscape, where a pinned row would
  * take height away from the tab, in the order the song plays them. Up to [maxColumns] chords across
  * (two on a tablet), but only as many as it takes to fit them all on the screen; if they still
- * don't fit, it scrolls. It leaves room at the bottom for the autoscroll button.
+ * don't fit, it scrolls. It leaves [bottomClearance] at the bottom, for the autoscroll button.
  */
 @Composable
 fun ChordRail(
@@ -128,12 +128,12 @@ fun ChordRail(
     pianoChords: List<PianoChordVoicing> = emptyList(),
     notation: ChordNotation = ChordNotation.English,
     maxColumns: Int = 1,
+    bottomClearance: Dp = RAIL_BOTTOM_CLEARANCE,
     onChordClick: (String) -> Unit = {}
 ) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val topPadding = insets.calculateTopPadding() + 8.dp
-    // clear of the autoscroll button, which is drawn over the bottom of the rail
-    val bottomPadding = insets.calculateBottomPadding() + RAIL_BOTTOM_CLEARANCE
+    val bottomPadding = insets.calculateBottomPadding() + bottomClearance
     Row(modifier = modifier.fillMaxHeight()) {
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         BoxWithConstraints(

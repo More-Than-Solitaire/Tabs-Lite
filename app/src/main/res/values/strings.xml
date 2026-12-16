@@ -352,7 +352,10 @@
     <string name="tab_remote_transpose_up" translation_description="Accessibility description of the button that transposes the tab on the TV up a half step">Transpose up</string>
     <string name="tab_remote_text_smaller" translation_description="Accessibility description of the button that makes the tab's text on the TV smaller">Smaller text</string>
     <string name="tab_remote_text_bigger" translation_description="Accessibility description of the button that makes the tab's text on the TV bigger">Bigger text</string>
-    <string name="tab_remote_current_chord" translation_description="Label above the chord the TV is at while autoscroll follows the song">Now playing</string>
+    <string name="tab_remote_speed_label" translation_description="Label in front of the slider on the phone's remote that sets how fast the tab on the TV autoscrolls. Keep it short.">Speed</string>
+    <string name="tab_remote_transpose_label" translation_description="Label on the phone's remote above how many half steps the tab on the TV is transposed, between the buttons that transpose it. Keep it short.">Transpose</string>
+    <string name="tab_remote_text_size" translation_description="Label on the phone's remote between the buttons that make the tab's text on the TV smaller and bigger. Keep it short.">Text size</string>
+    <string name="tab_remote_chords" translation_description="Button on the phone's remote that shows or hides the fingerings of the chords in the tab. Keep it short.">Chords</string>
     <string name="tab_simplify" translation_description="Button under a tab's version picker that opens the simplify chords options, shown while chords aren't simplified">Simplify</string>
     <string name="simplify_short_0" translation_description="Very short label on the simplify button while chords are simplified to major chords only">Majors only</string>
     <string name="simplify_short_1" translation_description="Very short label on the simplify button while chords are simplified to major and minor chords">Majors &amp; minors</string>

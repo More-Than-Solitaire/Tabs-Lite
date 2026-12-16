@@ -19,6 +19,8 @@ sealed interface CastCommand {
         /** A [com.gbros.tabslite.data.chord.ChordTuning.notes] of that instrument */
         val tuning: String? = null,
         val simplify: Boolean = false,
+        /** Whether to write chords with flats; null from a phone app that doesn't say */
+        val useFlats: Boolean? = null,
     ) : CastCommand
 
     @Serializable
@@ -27,6 +29,10 @@ sealed interface CastCommand {
 
     @Serializable
     data class Simplify(val enabled: Boolean) : CastCommand
+
+    /** Write chords with flats, or with sharps */
+    @Serializable
+    data class UseFlats(val enabled: Boolean) : CastCommand
 
     /** Any of the fields that is set changes; the others stay as they are */
     @Serializable
@@ -95,9 +101,15 @@ sealed interface CastTvMessage {
         /** How far through the tab the TV is scrolled, 0..1 */
         val progress: Float = 0f,
         val fontSizeSp: Float = 0f,
-        val currentChord: String? = null,
         /** The autoscroll speed slider, 0..1; null from a TV app that doesn't say */
         val autoscrollSpeed: Float? = null,
+        /** Whether chords are written with flats; null from a TV app that doesn't say */
+        val useFlats: Boolean? = null,
+        /**
+         * The chords in the tab as the TV shows them (transposed, simplified and spelled its way), for the
+         * phone to show their fingerings; null until the tab has loaded, or from a TV app that doesn't say
+         */
+        val chords: List<String>? = null,
     ) : CastTvMessage
 
     @Serializable

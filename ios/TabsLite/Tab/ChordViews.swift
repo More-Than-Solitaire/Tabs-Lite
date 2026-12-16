@@ -324,11 +324,14 @@ struct ChordSettingsMenu: View {
 /// The tab's chords pinned in a strip, for playing without tapping each one (`PinnedChords.kt`)
 struct PinnedChordsStrip: View {
     let chords: TabChordsUiState
+    /// Across the screen, or down its side (`ChordRail`)
+    var axis: Axis.Set = .horizontal
     let onChordClick: (String) -> Void
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
+        let layout = axis == .vertical ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        ScrollView(axis, showsIndicators: false) {
+            layout {
                 if chords.instrument == .piano {
                     ForEach(chords.pinnedPianoChords, id: \.self) { voicing in
                         Button { onChordClick(voicing.chordId) } label: {

@@ -18,6 +18,7 @@ class CastProtocolTest {
             CastCommand.ScrollBy(lines = -3),
             CastCommand.SeekTo(0.4f),
             CastCommand.Zoom(18f),
+            CastCommand.UseFlats(true),
             CastCommand.PinChords(listOf("Am", "F#m7")),
             CastCommand.Stop,
             CastCommand.ContentFallback("9", "[ch]C[/ch] line\n\"quoted\""),
@@ -31,7 +32,7 @@ class CastProtocolTest {
     fun everyTvMessageSurvivesARoundTrip() {
         val messages = listOf(
             CastTvMessage.NeedsContent("42"),
-            CastTvMessage.State("42", "Song", 2, true, true, 0.25f, 16f, "G"),
+            CastTvMessage.State("42", "Song", 2, true, true, 0.25f, 16f, 0.4f, useFlats = true, chords = listOf("Em7", "Bb")),
             CastTvMessage.State(),
         )
         for (message in messages) {

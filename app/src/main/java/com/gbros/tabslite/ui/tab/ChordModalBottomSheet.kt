@@ -58,7 +58,8 @@ fun ChordModalBottomSheet(
     notation: ChordNotation = ChordNotation.English,
     onNotationChange: (ChordNotation) -> Unit = {},
     simplify: SimplifyChordsUiState = SimplifyChordsUiState(),
-    onSimplifyClick: () -> Unit = {},
+    /** Null to leave simplifying chords out of the sheet's settings */
+    onSimplifyClick: (() -> Unit)? = null,
     /**
      * The instruments and tunings offered ([TabChordsUiState.instrumentOptions], [TabChordsUiState.tuningOptions])
      */

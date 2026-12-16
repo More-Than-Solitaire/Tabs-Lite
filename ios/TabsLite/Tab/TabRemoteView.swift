@@ -26,13 +26,23 @@ struct TabRemoteView: View {
             .padding()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if state.chords.pinned && state.hasChords {
+            if chordsPinned && verticalSizeClass != .compact {
                 PinnedChordsStrip(chords: state.chords) { viewModel.onChordClick(chord: $0) }
+            }
+        }
+        // on a phone on its side they'd cover the controls, so they go down the side
+        .safeAreaInset(edge: .trailing, spacing: 0) {
+            if chordsPinned && verticalSizeClass == .compact {
+                PinnedChordsStrip(chords: state.chords, axis: .vertical) { viewModel.onChordClick(chord: $0) }
             }
         }
     }
 
     // MARK: - Parts
+
+    private var hasChords: Bool { remote.hasChords ?? state.hasChords }
+    private var chordsPinned: Bool { state.chords.pinned && hasChords }
+    private var useFlats: Bool { remote.useFlats ?? state.chords.useFlats }
 
     /// Why the TV doesn't show the tab; one that took longer than expected may still have opened it
     private var problem: MessageKey? { remote.shownTabId != nil && remote.shownTabId == state.tab?.tabId ? nil : remote.problem }
@@ -45,7 +55,16 @@ struct TabRemoteView: View {
         return isWaiting ? L.s("tab_remote_waiting") : L.s("tab_remote_casting_to", remote.tvName)
     }
 
-    private var status: some View {
+    /// Which TV shows the tab, or a card with what it's waiting for or went wrong
+    @ViewBuilder private var status: some View {
+        if isWaiting || problem != nil {
+            statusCard
+        } else {
+            Text(statusText).font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+
+    private var statusCard: some View {
         HStack {
             if isWaiting { ProgressView() }
             Text(statusText).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
@@ -62,48 +81,66 @@ struct TabRemoteView: View {
         RemoteSlider(tvValue: remote.progress, label: L.s("tab_remote_progress"), onChange: { viewModel.onCastSeek(percent: $0) }) {
             viewModel.onCastSeek(percent: $0)
         }
-        HStack(spacing: 40) {
-            Button { viewModel.onCastScrollPage(forward: false) } label: { Image(systemName: "chevron.up").font(.title) }
-                .accessibilityLabel(L.s("tab_remote_page_up"))
+        .disabled(!remote.isReady)
+        HStack(spacing: 28) {
+            pageButton(forward: false)
             Button { viewModel.onCastAutoscroll(running: !remote.isAutoscrolling) } label: {
                 Image(systemName: remote.isAutoscrolling ? "pause.fill" : "play.fill").font(.largeTitle).frame(width: 64, height: 64)
             }
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.circle)
             .accessibilityLabel(L.s(remote.isAutoscrolling ? "tab_remote_pause" : "tab_remote_play"))
-            Button { viewModel.onCastScrollPage(forward: true) } label: { Image(systemName: "chevron.down").font(.title) }
-                .accessibilityLabel(L.s("tab_remote_page_down"))
+            pageButton(forward: true)
         }
+        .disabled(!remote.isReady)
         if let speed = remote.autoscrollSpeed {
-            HStack {
-                Image(systemName: "gauge.with.needle").accessibilityHidden(true)
+            HStack(spacing: 12) {
+                Text(L.s("tab_remote_speed_label")).font(.subheadline).accessibilityHidden(true)
                 RemoteSlider(tvValue: speed, label: L.s("tab_remote_speed")) { viewModel.onCastAutoscrollSpeed(speed: $0) }
             }
+            .disabled(!remote.isReady)
         }
     }
 
+    private func pageButton(forward: Bool) -> some View {
+        Button { viewModel.onCastScrollPage(forward: forward) } label: {
+            Image(systemName: forward ? "chevron.down" : "chevron.up").font(.title).frame(width: 44, height: 44)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.circle)
+        .accessibilityLabel(L.s(forward ? "tab_remote_page_down" : "tab_remote_page_up"))
+    }
+
     @ViewBuilder private var viewControls: some View {
-        HStack(spacing: 20) {
-            Button { viewModel.onCastTranspose(halfSteps: -1) } label: { Image(systemName: "minus") }
-                .accessibilityLabel(L.s("tab_remote_transpose_down"))
-            Text(L.s("tab_transpose", remote.shownTabId == nil ? state.transpose : remote.transpose))
-            Button { viewModel.onCastTranspose(halfSteps: 1) } label: { Image(systemName: "plus") }
-                .accessibilityLabel(L.s("tab_remote_transpose_up"))
-            Button { viewModel.onCastZoom(bigger: false) } label: { Image(systemName: "textformat.size.smaller") }
-                .accessibilityLabel(L.s("tab_remote_text_smaller"))
-            Button { viewModel.onCastZoom(bigger: true) } label: { Image(systemName: "textformat.size.larger") }
-                .accessibilityLabel(L.s("tab_remote_text_bigger"))
-        }
-        .font(.title3)
-        if state.hasChords {
-            Toggle(L.s("tab_simplify"), isOn: Binding(get: { remote.isSimplified }, set: { viewModel.onCastSimplify(enabled: $0) }))
-                .toggleStyle(.button)
-        }
-        if let chord = remote.currentChord {
-            VStack {
-                Text(L.s("tab_remote_current_chord")).font(.caption)
-                Text(chord).font(.largeTitle.bold())
+        HStack(spacing: 8) {
+            stepper(
+                less: ("minus", "tab_remote_transpose_down"), more: ("plus", "tab_remote_transpose_up"),
+                onStep: { viewModel.onCastTranspose(halfSteps: $0 ? 1 : -1) }
+            ) {
+                Text(L.s("tab_remote_transpose_label")).font(.caption)
+                Text("\(remote.shownTabId == nil ? state.transpose : remote.transpose)").font(.headline)
             }
+            stepper(
+                less: ("textformat.size.smaller", "tab_remote_text_smaller"), more: ("textformat.size.larger", "tab_remote_text_bigger"),
+                onStep: { viewModel.onCastZoom(bigger: $0) }
+            ) {
+                Text(L.s("tab_remote_text_size")).font(.caption)
+            }
+        }
+        .disabled(!remote.isReady)
+        if hasChords {
+            HStack(spacing: 8) {
+                Toggle(L.s("tab_simplify"), isOn: Binding(get: { remote.isSimplified }, set: { viewModel.onCastSimplify(enabled: $0) }))
+                    .disabled(!remote.isReady)
+                Toggle(L.s("tab_use_flats"), isOn: Binding(get: { useFlats }, set: { viewModel.onUseFlatsToggled(useFlats: $0, from: .remote) }))
+                    .disabled(!remote.isReady)
+                // the fingerings are on the phone, so they don't need the TV
+                Toggle(isOn: Binding(get: { state.chords.pinned }, set: { viewModel.onChordsPinnedToggled(pinChords: $0) })) {
+                    Label(L.s("tab_remote_chords"), systemImage: "pin")
+                }
+            }
+            .toggleStyle(.button)
+            .buttonStyle(.bordered)
         }
         if let playlist = state.playlist {
             HStack(spacing: 24) {
@@ -118,6 +155,22 @@ struct TabRemoteView: View {
             .padding()
             .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
         }
+    }
+
+    /// What's changed, between buttons for less and more of it, each an icon with the key of its description
+    private func stepper(
+        less: (icon: String, label: String), more: (icon: String, label: String),
+        onStep: @escaping (Bool) -> Void, @ViewBuilder value: () -> some View
+    ) -> some View {
+        HStack(spacing: 0) {
+            Button { onStep(false) } label: { Image(systemName: less.icon).frame(width: 44, height: 44) }
+                .accessibilityLabel(L.s(less.label))
+            VStack(spacing: 2) { value() }.frame(maxWidth: .infinity)
+            Button { onStep(true) } label: { Image(systemName: more.icon).frame(width: 44, height: 44) }
+                .accessibilityLabel(L.s(more.label))
+        }
+        .frame(minHeight: 60)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
