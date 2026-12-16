@@ -8,6 +8,7 @@
  * search queries are fine).
  */
 import { isExpected, routeName } from './model/errors';
+import { scrubBreadcrumb, scrubEvent } from './model/scrub';
 
 type SentrySdk = typeof import('@sentry/browser');
 
@@ -49,7 +50,10 @@ export function initSentry(): void {
         Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] }),
       ],
       tracesSampleRate: 0.1,
-      beforeSend: (event, hint) => (isExpected(hint.originalException, navigator.onLine) ? null : event),
+      // page URLs can hold secrets in their query string (invite links, sign-in codes): keep only the path
+      beforeSend: (event, hint) => (isExpected(hint.originalException, navigator.onLine) ? null : scrubEvent(event)),
+      beforeSendTransaction: (event) => scrubEvent(event),
+      beforeBreadcrumb: (breadcrumb) => scrubBreadcrumb(breadcrumb),
     });
     removeEventListener('error', onError);
     removeEventListener('unhandledrejection', onRejection);

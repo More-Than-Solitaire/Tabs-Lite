@@ -11,7 +11,7 @@ import io.sentry.protocol.Feedback
 object SentryFeedback : FeedbackSender {
     private const val TAG = "SentryFeedback"
 
-    override fun send(feedback: UserFeedback, screenshot: Screenshot?) {
+    override fun send(feedback: UserFeedback, screenshot: Screenshot?): Boolean {
         val outcome = try {
             val sentryFeedback = Feedback(feedback.message).apply {
                 contactEmail = feedback.email?.trim()?.takeIf { it.isNotEmpty() }
@@ -27,5 +27,6 @@ object SentryFeedback : FeedbackSender {
             UsageMetrics.Outcome.ERROR
         }
         UsageMetrics.feedbackSent(hasScreenshot = screenshot != null, hasEmail = !feedback.email.isNullOrBlank(), outcome = outcome)
+        return outcome == UsageMetrics.Outcome.SUCCESS
     }
 }

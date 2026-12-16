@@ -380,8 +380,8 @@ class PlaylistViewModel(
         if (message.isBlank()) return
         val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value)
         viewModelScope.launch {
-            withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
-            userMessage.value = UserMessage(Message.FeedbackSent)
+            val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
+            userMessage.value = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)
         }
     }
 

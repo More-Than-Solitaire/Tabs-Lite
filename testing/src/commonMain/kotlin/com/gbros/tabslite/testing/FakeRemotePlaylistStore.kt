@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
 /**
  * An in-memory stand-in for the server's synced and shared playlists (`playlists/{id}` and
@@ -134,7 +135,20 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
 
     //#region RemotePlaylistStore
 
+    /**
+     * How many of the next [observeOwned] listeners fail as soon as they start, as when Firestore's
+     * listener reports an error
+     */
+    @Volatile
+    var failingListeners: Int = 0
+
     override fun observeOwned(uid: String): Flow<RemotePlaylistStore.Snapshot> = documents
+        .onStart {
+            if (failingListeners > 0) {
+                failingListeners--
+                throw IllegalStateException("The listener failed")
+            }
+        }
         .map { all -> all.filterValues { fields -> fields[RemotePlaylists.OWNER_FIELD] == uid } }
         .distinctUntilChanged()
         .map { owned -> RemotePlaylistStore.Snapshot(owned.map { (id, fields) -> RemotePlaylistStore.Document(id, fields) }, isFromCache = false) }

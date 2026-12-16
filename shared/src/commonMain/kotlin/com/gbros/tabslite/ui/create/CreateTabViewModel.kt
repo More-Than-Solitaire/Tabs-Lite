@@ -603,8 +603,8 @@ class CreateTabViewModel(
         if (message.isBlank()) return
         val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value, "screen" to "create_tab")
         viewModelScope.launch {
-            withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
-            feedbackMessage.value = UserMessage(Message.FeedbackSent)
+            val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
+            feedbackMessage.value = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)
         }
     }
 

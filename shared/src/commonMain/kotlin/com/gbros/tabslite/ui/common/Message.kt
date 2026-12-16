@@ -13,6 +13,7 @@ enum class Message(val key: String) {
     ErrorCreatingSong("message_error_creating_song"),
     ExportFailed("message_export_failed"),
     ExportSuccess("message_export_success"),
+    FeedbackFailed("message_feedback_failed"),
     FeedbackSent("message_feedback_sent"),
     FixFailed("message_fix_failed"),
     ImportFailed("message_import_failed"),

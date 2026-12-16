@@ -14,12 +14,15 @@ sealed interface CastCommand {
     data class OpenTab(
         val tabId: String,
         val transpose: Int = 0,
+        /** An [com.gbros.tabslite.data.chord.Instrument.firestoreId] */
         val instrument: String? = null,
+        /** A [com.gbros.tabslite.data.chord.ChordTuning.notes] of that instrument */
         val tuning: String? = null,
         val simplify: Boolean = false,
     ) : CastCommand
 
     @Serializable
+    /** Show the tab [steps] half steps from how it is written (the TV's own [CastTvMessage.State.transpose]) */
     data class Transpose(val steps: Int) : CastCommand
 
     @Serializable

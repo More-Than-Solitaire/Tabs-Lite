@@ -3952,6 +3952,18 @@
         }
       }
     },
+    "message_feedback_failed": {
+      "comment": "Message shown when sending feedback failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorry, your feedback couldn't be sent"
+          }
+        }
+      }
+    },
     "message_feedback_sent": {
       "comment": "Message shown after the user sent feedback",
       "extractionState": "manual",
@@ -6680,6 +6692,162 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rate %lld stars"
+          }
+        }
+      }
+    },
+    "tab_remote_casting_to": {
+      "comment": "Shown on the tab screen while the phone controls a TV that's showing the tab. %1$@ is the TV's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing on %1$@"
+          }
+        }
+      }
+    },
+    "tab_remote_current_chord": {
+      "comment": "Label above the chord the TV is at while autoscroll follows the song",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now playing"
+          }
+        }
+      }
+    },
+    "tab_remote_page_down": {
+      "comment": "Accessibility description of the button that scrolls the tab on the TV down a page",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page down"
+          }
+        }
+      }
+    },
+    "tab_remote_page_up": {
+      "comment": "Accessibility description of the button that scrolls the tab on the TV up a page",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page up"
+          }
+        }
+      }
+    },
+    "tab_remote_pause": {
+      "comment": "Accessibility description of the button that pauses autoscroll on the TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause autoscroll"
+          }
+        }
+      }
+    },
+    "tab_remote_play": {
+      "comment": "Accessibility description of the button that starts autoscroll on the TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start autoscroll"
+          }
+        }
+      }
+    },
+    "tab_remote_progress": {
+      "comment": "Accessibility description of the bar that shows and sets how far through the tab the TV has scrolled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position in the tab"
+          }
+        }
+      }
+    },
+    "tab_remote_stop": {
+      "comment": "Button that stops showing the tab on the TV and goes back to the tab on the phone",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
+    "tab_remote_text_bigger": {
+      "comment": "Accessibility description of the button that makes the tab's text on the TV bigger",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bigger text"
+          }
+        }
+      }
+    },
+    "tab_remote_text_smaller": {
+      "comment": "Accessibility description of the button that makes the tab's text on the TV smaller",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller text"
+          }
+        }
+      }
+    },
+    "tab_remote_transpose_down": {
+      "comment": "Accessibility description of the button that transposes the tab on the TV down a half step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose down"
+          }
+        }
+      }
+    },
+    "tab_remote_transpose_up": {
+      "comment": "Accessibility description of the button that transposes the tab on the TV up a half step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose up"
+          }
+        }
+      }
+    },
+    "tab_remote_waiting": {
+      "comment": "Shown while the phone waits for the TV to open the tab it asked for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening the tab on the TV…"
           }
         }
       }

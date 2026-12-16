@@ -20,6 +20,9 @@ sealed interface CastConnection {
  * [connect] and [disconnect]; [connection] says where it stands.
  */
 interface CastTransport {
+    /** Whether this device can cast at all (the Cast SDK works here); false hides the feature */
+    val available: Boolean get() = true
+
     val connection: StateFlow<CastConnection>
 
     /** Text the TV sent; only while connected */
@@ -35,6 +38,7 @@ interface CastTransport {
 
 /** For builds without casting: never connects */
 object NoCastTransport : CastTransport {
+    override val available: Boolean = false
     override val connection: StateFlow<CastConnection> = MutableStateFlow(CastConnection.Disconnected)
     override val incoming: Flow<String> = emptyFlow()
     override suspend fun connect(deviceId: String) = Unit

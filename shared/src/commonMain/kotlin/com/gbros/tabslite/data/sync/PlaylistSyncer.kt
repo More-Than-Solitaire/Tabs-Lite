@@ -64,8 +64,29 @@ class PlaylistSyncer(
                 .distinctUntilChanged()
                 .collectLatest { uid ->
                     // collectLatest cancels the previous account's sync when this changes
-                    if (uid != null) syncAccount(uid)
+                    if (uid != null) syncAccountWithRetries(uid)
                 }
+        }
+    }
+
+    /**
+     * [syncAccount], started again after a delay whenever it fails, e.g. when Firestore's listener
+     * reports an error (which ends its flow), so syncing doesn't stop until the next sign-in
+     */
+    private suspend fun syncAccountWithRetries(uid: String) {
+        var retryDelay = FAVORITES_RETRY_MIN_MS
+        while (true) {
+            try {
+                syncAccount(uid)
+                return
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                // the source of the failure already reported it
+                AppLog.w(TAG, "Playlist sync stopped, trying again in ${retryDelay / 1000}s", ex)
+                delay(retryDelay)
+                retryDelay = (retryDelay * 2).coerceAtMost(FAVORITES_RETRY_MAX_MS)
+            }
         }
     }
 

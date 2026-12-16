@@ -173,8 +173,8 @@ fun NavController.navigateToTab(tabId: String, source: UsageMetrics.TabSource = 
 /**
  * Navigate to a tab by tab ID, but replace the current item in the back stack.
  */
-fun NavController.swapToTab(tabId: String) {
-    navigate(TabRoute(tabId, source = UsageMetrics.TabSource.VERSION.value)) {
+fun NavController.swapToTab(tabId: String, source: UsageMetrics.TabSource = UsageMetrics.TabSource.VERSION) {
+    navigate(TabRoute(tabId, source = source.value)) {
         popUpTo<TabRoute> { inclusive = true }
     }
 }
@@ -350,9 +350,12 @@ private fun TabDestination(
             pdfWriter = app.tabPdfWriter,
             openedWithInvite = invite != null,
             openedFrom = source,
+            cast = app.cast,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // on a TV, a phone can control it (Cast)
+    val tvRemote = if (LocalIsTv.current) rememberTvRemote(app.castReceiver, viewModel, state) else null
 
     // a tab link that opened the app is fully shown once its content loads
     val tabShown = state.loadingState is LoadingState.Success
@@ -388,7 +391,27 @@ private fun TabDestination(
 
     val uriHandler = LocalUriHandler.current
     val safeUriHandler = remember(uriHandler) { SafeUriHandler(uriHandler) }
-    CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
+    val remote = state.cast.remote
+    if (remote != null) {
+        val remoteActions = remember(viewModel) {
+            TabRemoteActions(
+                onStop = viewModel::onCastStop,
+                onPlayPause = viewModel::onCastAutoscroll,
+                onPage = viewModel::onCastScrollPage,
+                onSeek = viewModel::onCastSeek,
+                onTranspose = viewModel::onCastTranspose,
+                onSimplify = viewModel::onCastSimplify,
+                onZoom = viewModel::onCastZoom,
+            )
+        }
+        TabRemote(
+            state = state,
+            remote = remote,
+            actions = remoteActions,
+            onNavigateBack = onNavigateBack,
+            onChordClick = viewModel::onChordClick,
+        )
+    } else CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
         TabScreen(
             state = state,
             onNavigateBack = onNavigateBack,
@@ -443,6 +466,7 @@ private fun TabDestination(
             onSharePrivateTab = { showShareDialog = true },
             onJoinClick = if (invite != null) { { showJoinSheet = true } } else null,
             navigationIcon = navigationIcon,
+            tvRemote = tvRemote,
         )
     }
     if (invite != null && tabId != null) {
@@ -532,6 +556,11 @@ fun TabScreen(
      * Replaces the Back button, e.g. with the button that hides the list beside the tab
      */
     navigationIcon: (@Composable () -> Unit)? = null,
+    /**
+     * Set on a TV that a phone can control (Cast): the commands to scroll the tab, and where to report how
+     * far it is scrolled
+     */
+    tvRemote: TvRemote? = null,
 ) {
     // the user deleted their private tab from here, so there's nothing left to show
     LaunchedEffect(state.isTabDeleted) {
@@ -619,6 +648,7 @@ fun TabScreen(
     // handle Bluetooth page turners / foot pedals (they act as keyboards)
     val lineHeightPx = with(LocalDensity.current) { state.fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR
     val coroutineScope = rememberCoroutineScope()
+    if (tvRemote != null) TvRemoteEffects(tvRemote, scrollState, lineHeightPx)
     OnHardwareKeyEvent { event ->
         // handled at the root layout level rather than through Compose focus, so presses work
         // without the user tapping first and never activate whichever button has focus
@@ -726,6 +756,7 @@ fun TabScreen(
                 isFavorite = state.isFavorite,
                 chordsPinned = chordsPinned,
                 onNavigateBack = onNavigateBack,
+                castButton = if (state.cast.available) { { EditionServices.CastButton() } } else null,
                 navigationIcon = navigationIcon,
                 onReloadClick = onReload,
                 onFavoriteButtonClick = onFavoriteButtonClick,

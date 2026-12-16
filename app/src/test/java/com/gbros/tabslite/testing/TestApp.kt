@@ -41,6 +41,8 @@ import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.playlist.SharedPlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
+import com.gbros.tabslite.data.cast.CastRepository
+import com.gbros.tabslite.data.cast.NoCastTransport
 import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.UserFeedback
@@ -123,10 +125,27 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     val musicApp = FakeMusicApp()
 
     /**
+     * The TV app on the other end of the Cast link, and the phone's repository for it. Only
+     * connected by a test that casts, and only in the editions that can cast.
+     */
+    val castTransport = FakeCastTransport("Living room TV")
+    val cast: CastRepository by lazy {
+        CastRepository(if (edition == Edition.FULL) castTransport else NoCastTransport, TestScope(dispatcher), seekIntervalMs = 0)
+    }
+
+    /**
      * The feedback the user sent from the app, oldest first
      */
     val sentFeedback = mutableListOf<UserFeedback>()
-    private val feedback = FeedbackSender { sent, _ -> sentFeedback.add(sent) }
+
+    /**
+     * Whether sending feedback fails, as when the reporting service can't be reached
+     */
+    var feedbackFails = false
+    private val feedback = FeedbackSender { sent, _ ->
+        if (feedbackFails) return@FeedbackSender false
+        sentFeedback.add(sent)
+    }
 
     /**
      * The files on the device the user can import from and export to
@@ -542,6 +561,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 documents = documents,
                 pdfWriter = pdfWriter,
                 openedFrom = from,
+                cast = cast,
             )
         )
         return TestTabScreen(viewModel, documents).also(::open)

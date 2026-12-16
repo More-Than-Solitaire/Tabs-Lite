@@ -9,7 +9,10 @@ import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.cast.CastRepository
+import com.gbros.tabslite.data.cast.CastReceiver
+import com.gbros.tabslite.data.cast.CastReceiverTransport
 import com.gbros.tabslite.data.cast.CastTransport
+import com.gbros.tabslite.data.cast.NoCastReceiverTransport
 import com.gbros.tabslite.data.cast.NoCastTransport
 import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.DeviceId
@@ -82,6 +85,7 @@ open class AppContainer(
     private val compactDatabase: () -> Unit,
     val storageFull: Boolean = false,
     castTransport: CastTransport = NoCastTransport,
+    castReceiverTransport: CastReceiverTransport = NoCastReceiverTransport,
 ) {
     private val dataAccess: DataAccess get() = database.dataAccess()
 
@@ -132,6 +136,9 @@ open class AppContainer(
 
     /** The phone as a remote for the TV app; casting only happens with a real [CastTransport] */
     val cast: CastRepository by lazy { CastRepository(castTransport, appScope) }
+
+    /** The TV app as that remote controls it; commands only arrive with a real [CastReceiverTransport] */
+    val castReceiver: CastReceiver by lazy { CastReceiver(castReceiverTransport, appScope) }
 
     val nowPlaying: NowPlayingRepository by lazy { NowPlayingRepository(settings, account, nowPlayingSource) }
 

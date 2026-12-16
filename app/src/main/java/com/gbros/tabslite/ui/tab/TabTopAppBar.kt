@@ -73,6 +73,10 @@ fun TabTopAppBar(isFavorite: Boolean,
                  selectPlaylistConfirmButtonEnabled: Boolean,
                  chordsPinned: Boolean,
                  onNavigateBack: () -> Unit,
+                 /**
+                  * The Cast button, when the tab can be shown on a TV
+                  */
+                 castButton: (@Composable () -> Unit)? = null,
                  onReloadClick: () -> Unit,
                  onAddToPlaylist: () -> Unit,
                  onCreatePlaylist: (title: String, description: String) -> Unit,
@@ -163,6 +167,8 @@ fun TabTopAppBar(isFavorite: Boolean,
             }
         },
         actions = {
+            castButton?.invoke()
+
             IconButton(onClick = {onChordsPinnedToggled(!chordsPinned)}) {
                 Icon(
                     imageVector = if (chordsPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,

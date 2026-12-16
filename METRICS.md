@@ -19,7 +19,7 @@ Android also adds `screen.class`, `orientation` and window size to every sample,
 | Question | Query |
 | --- | --- |
 | Monthly active users per platform | `metric.name:app.active period:month`, `count(value)` grouped by `project`, over one calendar month (UTC). Each install sends one `period:month` sample the first time it's used in a month. Daily: `period:day`. Android only: `count_unique(user.id)` over any metric. |
-| Tabs opened | `metric.name:tab.opened outcome:success`, `count(value)`. Group by `source` for where they were opened from (`search`, `favorites`, `popular`, `playlist`, `playlist_navigation`, `shared_playlist`, `version`, `created`, `link`; the website also has `browse` and `other`). |
+| Tabs opened | `metric.name:tab.opened outcome:success`, `count(value)`. Group by `source` for where they were opened from (`search`, `favorites`, `popular`, `playlist`, `playlist_navigation`, `shared_playlist`, `version`, `created`, `remote` (opened on a TV from the phone, Cast), `link`; the website also has `browse` and `other`). |
 | Share of users on each setting | `metric.name:app.active period:month`, `count(value)` grouped by a `setting.*` attribute (e.g. `setting.theme`, `setting.instrument`, `setting.chord_notation`, `setting.autoscroll_mode`, `setting.page_turner_mode`, `setting.font_style`), divided by the month's total. Also `signed_in` and `pro`. |
 | Playlists per user | `metric.name:library.playlists`, `avg(value)` (one sample per install per month; Favorites isn't counted). |
 | Tabs per playlist | `metric.name:library.playlist.tabs kind:playlist`, `avg(value)` (one sample per playlist per month). `kind:favorites` for Favorites. |
@@ -50,4 +50,4 @@ Display settings: `tab.zoom.font_size_sp`, `tab.autoscroll.delay_ms` (left out w
 
 Tuner: `tuner.session.started`, `tuner.session.duration_ms`, `tuner.session.strings_tuned`, `tuner.permission`, `tuner.custom_tuning.saved`, `tuner.reference_tone.played`.
 
-Reliability (with `outcome`: `success`, `offline`, `unavailable`, `cancelled`, `error`, and for `pro.purchase` also `pending`, a purchase that's paid later and counts as `success` once it completes): `tab.load.duration_ms` (also with the `tab.opened` attributes), `playlist.sync`, `account.sign_in`, `pro.purchase`, `export`, `playlist.import`, `feedback.send`, `tab.join`, `playlist.join`, `search.page.requested`, `search.suggestions.requested`.
+Reliability (with `outcome`: `success`, `offline`, `unavailable`, `cancelled`, `error`, and for `pro.purchase` also `pending`, a purchase that's paid later and counts as `success` once it completes): `tab.load.duration_ms` (also with the `tab.opened` attributes), `playlist.sync`, `account.sign_in`, `pro.purchase`, `export`, `playlist.import`, `feedback.send`, `cast.session` (a phone connecting to a TV), `tab.join`, `playlist.join`, `search.page.requested`, `search.suggestions.requested`.

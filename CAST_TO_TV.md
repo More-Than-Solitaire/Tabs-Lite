@@ -19,7 +19,7 @@ Close PR #493 unmerged, delete its remote branch, reset `task/cast-to-tv` to `or
 
 **Phone UI:** Cast button in the tab screen menu (hidden without Pro and in foss). While connected the tab screen shows **remote mode**: content replaced by a progress bar (tap or drag to seek to a percentage), page-turner-style previous/next page buttons, autoscroll controls, pinned chord fingerings, transpose/simplify and a "Casting to <TV> · Stop" bar. New `ui/tab/CastToTv.kt`, `ui/tab/TabRemote.kt`, small hooks in `TabScreen.kt`/`TabViewModel`. Strings, `UsageMetrics` + `METRICS.md`.
 
-## Slices (separate PRs)
+## Slices (separate PRs; 1 and 2 are merged as #504 and #505)
 1. TV mode: leanback manifest + focus/remote pass (standalone, no phone link; verify on an Android TV device; foss included).
 2. Shared protocol, `CastRepository`, `CastTransport`, loopback/fake tests.
 3. Cast Connect, full only: phone sender + TV receiver launch/messages + phone remote-mode UI. Cast Application ID `57B97574` (receiver URL `https://tabslite.com/cast`, registered by you); first check that the page at that URL exists and loads the Cast receiver SDK (add a stub under `web/` if it doesn't).
@@ -27,3 +27,11 @@ Close PR #493 unmerged, delete its remote branch, reset `task/cast-to-tv` to `or
 
 ## Verification
 `./gradlew spotlessCheck lintFullDebug lintFossDebug testFullDebugUnitTest testFossDebugUnitTest assembleDebug`, `scripts/check-foss-deps.sh` (Cast artifacts as `fullImplementation` only). Compose tests for focus order under a TV `@Config`; protocol/repository tests with the fake transport; scenario tests; foss hidden-item test. Hands-on needs the physical phone and an Android TV device with Cast built in on one Wi-Fi: D-pad navigation of every screen, search typing, remote scrolling/autoscroll, Cast dialog discovery, wake from standby, phone controls following both ways, stop from either side. Screenshots of phone and TV in each PR.
+
+## Slice 3 as built
+- Receiver side in `:shared`: `CastReceiver` (+ `CastReceiverTransport`) turns the phone's JSON into `commands`, remembers the last `OpenTab` until the tab's screen has applied its settings (`pendingOpen`), and sends the TV's state, throttled while only the scroll position changes.
+- Cast SDK glue is `app/src/full` only: `GoogleCastTransport` (phone, follows the session the Cast dialog starts), `GoogleCastReceiverTransport` (TV, Cast Connect receiver library), the options providers and the `CastButton`; `EditionServices` gives both editions the same API (foss: no-ops, no button).
+- `Transpose` carries the half steps from the written key (what the TV's `State.transpose` reports), so a repeated command does no harm.
+- Cast Connect launches the TV app without a payload, so the phone sends `OpenTab` once connected and repeats it until the TV's state shows the tab.
+- Not done: `NeedsContent`/`ContentFallback` (a private or unsynced tab the TV can't load shows nothing yet), the autoscroll speed slider on the remote.
+- The Cast console needs the Android TV package `com.gbros.tabslite` registered for application ID `57B97574`, and the receiver URL `https://tabslite.com/cast` (`web/public/cast.html`) deployed.
