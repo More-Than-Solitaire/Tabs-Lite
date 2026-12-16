@@ -475,6 +475,7 @@
     <string name="plus_intro" translation_description="Short pitch shown at the top of the Tabs Lite Pro screen">Support Tabs Lite and unlock:</string>
     <string name="plus_benefit_sync" translation_description="Tabs Lite Pro benefit: favorites and playlists sync between the user's devices">Favorites and playlists synced across your devices</string>
     <string name="plus_benefit_share" translation_description="Tabs Lite Pro benefit: playlists can be shared with other people using a link">Share playlists with a link</string>
+    <string name="plus_benefit_cast" translation_description="Tabs Lite Pro benefit: with Google Cast, a tab is shown on a TV and controlled from the phone">Show tabs on your TV, with your phone as the remote</string>
     <string name="plus_benefit_pedal" translation_description="Tabs Lite Pro benefit: Bluetooth page turner and foot pedal support">Bluetooth page turner and foot pedal support</string>
     <string name="plus_benefit_support" translation_description="Tabs Lite Pro benefit: support requests are answered first">Priority support</string>
     <string name="plus_benefit_tuner" translation_description="Tabs Lite Pro benefit: extra features in the instrument tuner">Alternate and custom tunings, more instruments, and pitch calibration in the tuner</string>

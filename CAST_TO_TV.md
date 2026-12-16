@@ -26,6 +26,8 @@ Close PR #493 unmerged, delete its remote branch, reset `task/cast-to-tv` to `or
 4. iOS phone remote (Google Cast iOS SDK, shared protocol). Non-Android TVs out of scope.
 
 ## Verification
+Checked on a real TV, with debug and release builds: discovery, launching from the screensaver, opening and switching tabs, every control both ways, stopping from either end, the phone's Wi-Fi going off, and the phone app being killed. Still to check (the release steps are in `RELEASING.md`): waking a TV that's off; the playlist's next song; a private tab on a TV that isn't signed in, which the phone sends; a physical remote; an Android 17 phone; an iPhone.
+
 `./gradlew spotlessCheck lintFullDebug lintFossDebug testFullDebugUnitTest testFossDebugUnitTest assembleDebug`, `scripts/check-foss-deps.sh` (Cast artifacts as `fullImplementation` only). Compose tests for focus order under a TV `@Config`; protocol/repository tests with the fake transport; scenario tests; foss hidden-item test. Hands-on needs the physical phone and an Android TV device with Cast built in on one Wi-Fi: D-pad navigation of every screen, search typing, remote scrolling/autoscroll, Cast dialog discovery, wake from standby, phone controls following both ways, stop from either side. Screenshots of phone and TV in each PR.
 
 ## The iPhone and iPad remote, as built
