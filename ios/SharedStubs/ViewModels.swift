@@ -71,7 +71,19 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onAutoscrollSliderValueChange(newValue: Double)
     func onAutoscrollSliderValueChangeFinished()
     func onAutoscrollButtonClick()
+    /// The screen is the one the user looks at, until `onScreenHidden`: only that one shows its tab on a TV
+    func onScreenShown()
     func onScreenHidden()
+    // the remote, while connected to a TV
+    func onCastStop()
+    func onCastRetry()
+    func onCastAutoscroll(running: Bool)
+    func onCastAutoscrollSpeed(speed: Double)
+    func onCastScrollPage(forward: Bool)
+    func onCastSeek(percent: Double)
+    func onCastTranspose(halfSteps: Int)
+    func onCastSimplify(enabled: Bool)
+    func onCastZoom(bigger: Bool)
     func onAutoscrollModeChange(mode: AutoscrollMode)
     func onMicrophonePermissionResult(granted: Bool)
     /// Follow the chords through the microphone (only once its permission is granted); restarts if it's listening

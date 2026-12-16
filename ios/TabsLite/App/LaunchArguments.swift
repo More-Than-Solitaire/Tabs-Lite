@@ -20,6 +20,9 @@ struct LaunchArguments {
     /// `-pro`: start with a Tabs Lite Pro account instead of a free one
     var pro: Bool { has("-pro") }
 
+    /// `-casting`: the fakes are connected to a TV, so a tab opens as its remote (with `-pro`)
+    var casting: Bool { has("-casting") }
+
     /// `-tab <name>`: start on this tab of the tab bar (an `AppTab`)
     var tab: AppTab? { value(after: "-tab").flatMap(AppTab.init(rawValue:)) }
 

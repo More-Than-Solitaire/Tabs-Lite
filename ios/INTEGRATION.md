@@ -25,7 +25,7 @@ interface.
 | Search, suggestions, Popular | ultimate-guitar.com | ultimate-guitar.com |
 | Accounts, Pro | Firebase Auth, Google and Apple sign-in, StoreKit | none: the `No*` stand-ins (`data/NoAccounts.kt`) |
 | Error reports, metrics, feedback | Sentry | none; feedback and problem reports are an email to support@tabslite.com (`SupportEmail`) |
-| Swift packages | Firebase, GoogleSignIn, Sentry | none linked (see below) |
+| Swift packages | Firebase, GoogleSignIn, Sentry, GoogleCast | none linked (see below) |
 | Links | `applinks:tabslite.com` and `tabslite://` | `tabslite://` only |
 
 The `packages:` in `project.yml` are declared for the whole project, so Xcode still resolves (downloads) Firebase,
@@ -34,7 +34,7 @@ them; the iOS workflow checks the built app has none of their classes. Both targ
 URL scheme, so with both installed on one device, iOS picks which one opens a `tabslite://` link.
 
 `TabsLiteFoss` leaves out `Platform/FirebaseBridges.swift`, `Platform/AuthBridges.swift`,
-`Platform/SentryServices.swift`, `Platform/StoreKitService.swift` and `GoogleService-Info.plist`, and compiles with
+`Platform/SentryServices.swift`, `Platform/StoreKitService.swift`, `Platform/GoogleCast.swift` and `GoogleService-Info.plist`, and compiles with
 `SWIFT_ACTIVE_COMPILATION_CONDITIONS` `FOSS`. Swift uses `#if FOSS` only where code needs those files or has no
 state to ask: `SharedApp` (which container), `SignInLinks` (no sign-in links), `Router.isInEdition` (no account or
 create routes: links, `push` and NavigationLinks never open them, even if a button for one slipped through) and `TabsLiteApp` (the fakes' `FakeStore.accountsAvailable`, so `-fakes` screenshots look like this
@@ -129,6 +129,7 @@ and UI tests use; on the Kotlin code the editor state is converted and Kotlin do
 | `DocumentFiles` | Swift `PickedDocumentFiles`: files from `fileImporter`/`fileExporter`, by URL, inside security-scoped access |
 | `TabPdfWriter` | Swift `IosTabPdfWriter`: Kotlin's `TabContent` blocks drawn by `UIKitTabPdfRenderer` |
 | `FeedbackSender`, `ErrorReporter`, `MetricsSink` | Sentry Cocoa (`Platform/SentryServices.swift`), off without `SENTRY_DSN`; no PII, no screenshots |
+| `CastTransport` (`BridgedCastTransport` over `CastBridge`) | Google Cast iOS SDK (`Platform/GoogleCast.swift`), started at launch but only looking for TVs after the Cast button is first tapped, when iOS asks for access to the local network; none in the foss edition |
 
 Storage isn't watched on iOS: `IosViewModels.home()` passes `StorageStatus.Available`, so the storage-full
 banner never shows. `SharedStubs/Services.swift` has Swift protocols of a few of these for the fakes only.

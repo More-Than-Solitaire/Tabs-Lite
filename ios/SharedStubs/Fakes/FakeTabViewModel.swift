@@ -17,6 +17,9 @@ public final class FakeTabViewModel: TabViewModeling {
     private var userMessage: UserMessage?
     private var fontSize: Double
     private var currentChordIndex: Int?
+    private var castProgress = 0.35
+    private var castAutoscrolling = false
+    private var castSimplified = false
 
     /// Whether the tab was opened from an invite link, so a private tab the account can't read says to join it
     private var openedWithInvite = false
@@ -66,6 +69,18 @@ public final class FakeTabViewModel: TabViewModeling {
         state.content = content
         state.hasChords = content.contains { block in block.spans.contains { $0.kind.isChord } }
         state.transpose = transpose
+        state.castAvailable = store.isPlus && store.accountsAvailable
+        if state.castAvailable, let tvName = store.castingTo {
+            var remote = TabRemoteUiState(tvName: tvName)
+            remote.shownTabId = tab.tabId
+            remote.title = tab.songName
+            remote.transpose = transpose
+            remote.isSimplified = castSimplified
+            remote.isAutoscrolling = castAutoscrolling
+            remote.autoscrollSpeed = autoscroll.sliderPosition
+            remote.progress = castProgress
+            state.castRemote = remote
+        }
         state.isFavorite = store.isFavorite(tab.tabId)
         state.songVersions = store.tabs.values.filter { $0.songId == tab.songId && $0.tabType != nil }.sorted { $0.votes > $1.votes }
         if let entryId, let entry = store.entry(entryId) {
@@ -208,7 +223,18 @@ public final class FakeTabViewModel: TabViewModeling {
         autoscroll.paused.toggle()
         if store.settings.autoscrollMode == .followChords { currentChordIndex = autoscroll.paused ? nil : (currentChordIndex ?? 0) }
     }
+    public func onScreenShown() {}
     public func onScreenHidden() { autoscroll.paused = true }
+
+    public func onCastStop() { store.castingTo = nil }
+    public func onCastRetry() {}
+    public func onCastAutoscroll(running: Bool) { castAutoscrolling = running }
+    public func onCastAutoscrollSpeed(speed: Double) { autoscroll.sliderPosition = speed }
+    public func onCastScrollPage(forward: Bool) { castProgress = min(max(castProgress + (forward ? 0.1 : -0.1), 0), 1) }
+    public func onCastSeek(percent: Double) { castProgress = percent }
+    public func onCastTranspose(halfSteps: Int) { if halfSteps > 0 { onTransposeUpClick() } else { onTransposeDownClick() } }
+    public func onCastSimplify(enabled: Bool) { castSimplified = enabled }
+    public func onCastZoom(bigger: Bool) {}
     public func onAutoscrollModeChange(mode: AutoscrollMode) { store.settings.autoscrollMode = mode; autoscroll.paused = true }
     public func startListening() {}
     public func stopListening() {}

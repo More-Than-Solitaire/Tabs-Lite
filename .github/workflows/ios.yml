@@ -202,7 +202,7 @@ jobs:
             > build-foss.log 2>&1 || { grep -E "error:|^e: " build-foss.log | sort -u; tail -n 40 build-foss.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|SharedStubs)/" build-foss.log | sort -u || true
 
-      - name: Check the FOSS edition has no Firebase, Google sign-in, Sentry or StoreKit
+      - name: Check the FOSS edition has no Firebase, Google sign-in, Google Cast, Sentry or StoreKit
         run: |
           PRODUCTS=build/Build/Products/Debug-iphonesimulator
           APP=$PRODUCTS/TabsLiteFoss.app
@@ -211,7 +211,7 @@ jobs:
           test -d "$FULL" || { echo "::error::$FULL wasn't built"; exit 1; }
           # the SDKs' classes, linked in statically, and the StoreKit framework, linked dynamically. The full
           # app must match both checks, which shows they find what they look for.
-          SDKS="FIRFirestore|FIRAuth|GIDSignIn|SentrySDK"
+          SDKS="FIRFirestore|FIRAuth|GIDSignIn|SentrySDK|GCKCastContext"
           links_storekit() {
             # grep reads all of otool's output (no -q), so pipefail doesn't see otool cut off
             find "$1" -type f \( -name "$2" -o -name '*.dylib' \) -exec otool -L {} \; | grep StoreKit > /dev/null

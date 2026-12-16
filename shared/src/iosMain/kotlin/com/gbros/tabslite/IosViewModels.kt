@@ -68,6 +68,7 @@ class IosViewModels(private val app: AppContainer) {
         documents = app.documents,
         pdfWriter = app.tabPdfWriter,
         openedWithInvite = openedWithInvite,
+        cast = app.cast,
     )
 
     fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback)

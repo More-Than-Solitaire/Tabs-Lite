@@ -30,6 +30,10 @@ packages:
   Sentry:
     url: https://github.com/getsentry/sentry-cocoa
     from: "9.0.0"
+  # Google Cast, to show tabs on a TV (ios/TabsLite/Platform/GoogleCast.swift)
+  GoogleCast:
+    url: https://github.com/googlecast/google-cast-ios-sdk
+    from: "4.8.6"
 
 targets:
   # What the screens are written against: Swift mirrors of the Kotlin UI state types, the ViewModel protocols,
@@ -70,6 +74,9 @@ targets:
         product: GoogleSignIn
       - package: Sentry
         product: Sentry
+      # the dynamic framework, which needs no linker flags
+      - package: GoogleCast
+        product: GoogleCastDynamic
     # The shared Kotlin code (:shared) as the static Shared.framework, built by Gradle for this build's
     # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 21.
     preBuildScripts:
@@ -107,6 +114,12 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSMicrophoneUsageDescription: Tabs Lite listens to your instrument to tune it and to follow the chords you play.
         ITSAppUsesNonExemptEncryption: false
+        # Google Cast looks for TVs on the Wi-Fi, by its app ID (GoogleCastSetup.applicationID); iOS asks the user
+        # the first time they tap the Cast button
+        NSLocalNetworkUsageDescription: Tabs Lite looks for TVs on your Wi-Fi to show tabs on them.
+        NSBonjourServices:
+          - _googlecast._tcp
+          - _57B97574._googlecast._tcp
         # Firebase: GoogleService-Info.plist, unless TABSLITE_FIREBASE_USE_PLIST is NO (CI), which uses the
         # TABSLITE_FIREBASE_* settings instead (see FirebaseSetup)
         TabsLiteFirebaseUsePlist: $(TABSLITE_FIREBASE_USE_PLIST)
@@ -175,6 +188,7 @@ targets:
           - Platform/AuthBridges.swift
           - Platform/SentryServices.swift
           - Platform/StoreKitService.swift
+          - Platform/GoogleCast.swift
           - GoogleService-Info.plist
           - Info.plist
           - TabsLite.entitlements

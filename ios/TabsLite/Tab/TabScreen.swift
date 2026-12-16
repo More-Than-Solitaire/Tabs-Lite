@@ -40,7 +40,9 @@ struct TabScreen: View {
 
     private var screen: some View {
         Group {
-            if let tab = state.tab {
+            if let remote = state.castRemote, state.tab != nil {
+                TabRemoteView(state: state, remote: remote, viewModel: viewModel) { router.openPlaylistEntry(entryId: $0) }
+            } else if let tab = state.tab {
                 content(tab)
             } else if let error = L.error(state.loadingState) {
                 ContentUnavailableView {
@@ -70,6 +72,7 @@ struct TabScreen: View {
         view
         .onAppear {
             showing = true
+            viewModel.onScreenShown()
             if let chord = LaunchArguments.current.openChord { viewModel.onChordClick(chord: chord) }
             if LaunchArguments.current.sheet == .simplify { showingSimplify = true }
             if LaunchArguments.current.sheet == .shareTab && state.sharesPrivateTab { showingShare = true }
@@ -84,7 +87,11 @@ struct TabScreen: View {
             guard showing else { return }
             if phase == .background {
                 pause()
-            } else if phase == .active, old == .background {
+            } else if phase == .active {
+                // from the background, or from behind the app switcher on the way there
+                viewModel.onScreenShown()
+            }
+            if phase == .active, old == .background {
                 // the microphone may have been allowed in Settings meanwhile
                 listenIfAllowed()
             }
@@ -270,6 +277,9 @@ struct TabScreen: View {
     @ToolbarContentBuilder private var toolbarItems: some ToolbarContent {
         if let tab = state.tab {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                #if !FOSS
+                if state.castAvailable { CastButton() }
+                #endif
                 Button { viewModel.onFavoriteButtonClick() } label: {
                     Image(systemName: state.isFavorite ? "heart.fill" : "heart")
                 }
