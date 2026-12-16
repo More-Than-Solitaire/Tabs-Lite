@@ -172,7 +172,7 @@ the app's associated domains.
 ## 6. Building
 
 The Windows machine can't run Xcode or build Kotlin/Native iOS targets. `.github/workflows/ios.yml` does both on a
-`macos-15` runner: it runs `:shared:iosSimulatorArm64Test` and compiles `:shared` for devices, then checks
+`macos-26` runner, with its default Xcode 26: it runs `:shared:iosSimulatorArm64Test` and compiles `:shared` for devices, then checks
 the string catalog is up to date, runs `xcodegen generate`, `xcodebuild build-for-testing`, builds the
 `TabsLite FOSS` scheme and checks that app has no Firebase, Google sign-in, Sentry or StoreKit in it. Only then
 does it boot the simulators (xcodebuild stalls for minutes while one boots): `xcodebuild test-without-building`
@@ -183,7 +183,7 @@ then every screen on the fakes), then the FOSS app's (`screenshots.sh ... foss`)
 (`./gradlew :shared:embedAndSignAppleFrameworkForXcode`), so a Mac needs JDK 21 and the job sets one up. The
 screenshots are only taken when `ios/` or `shared/` changed, or when the workflow is run by hand.
 
-On a Mac: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds
+On a Mac, with Xcode 26: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds
 don't need signing; device builds need a team with the Associated Domains and Sign in with Apple capabilities.
 
 ## 7. Firebase from Kotlin: the bridges

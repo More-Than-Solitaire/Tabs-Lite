@@ -1,4 +1,4 @@
-"""Print the UDID of the newest available iPhone simulator (an iPhone 16 if there is one), or with `ipad`,
+"""Print the UDID of the newest available iPhone simulator (an iPhone 17 if there is one), or with `ipad`,
 of the newest iPad (an 11-inch iPad Air if there is one, else a full-size iPad rather than a mini).
 Reads `xcrun simctl list devices available -j` on stdin.
   xcrun simctl list devices available -j | python3 pick-simulator.py [iphone|ipad]"""
@@ -15,7 +15,7 @@ prefix = "iPhone" if family == "iphone" else "iPad"
 def preference(name):
     """Higher is better, among simulators of the same iOS version"""
     if family == "iphone":
-        return (name == "iPhone 16", "Pro" not in name)
+        return (name == "iPhone 17", "Pro" not in name)
     # a common, mid-sized iPad: an iPad Air 11-inch, then any non-Pro full-size iPad
     return (name.startswith("iPad Air 11-inch"), "mini" not in name, "Pro" not in name)
 
