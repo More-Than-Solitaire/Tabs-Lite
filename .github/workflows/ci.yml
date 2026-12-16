@@ -26,10 +26,12 @@ jobs:
           - name: format
             tasks: spotlessCheck
             artifact: ""
+            gradle-cache: read
           # Both editions (product flavors): full (Google Play) and foss (F-Droid, GitHub Releases)
           - name: lint
             tasks: lintFullDebug lintFossDebug
             artifact: app/build/reports/lint-results-*Debug.*
+            gradle-cache: read
           - name: test
             # the scenario tests run in both, each with its flavor's application and resources. :shared's
             # tests are named too, so they don't depend on its aliases of the app's task names.
@@ -37,11 +39,13 @@ jobs:
             artifact: |
               app/build/reports/tests
               shared/build/reports/tests
+            gradle-cache: read
           - name: build
             # assembleRelease runs R8 so minification/ProGuard breakage shows up on the PR,
             # not at release time. It is debug-signed and skips Sentry uploads (no secrets here).
             tasks: assembleDebug assembleRelease
             artifact: app/build/outputs/apk/*/debug/*.apk
+            gradle-cache: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,16 +72,48 @@ jobs:
           java-version: '21'
 
       # Caches Gradle state and validates the wrapper jar. Only the build job writes the cache, from master; the
-      # others (and PRs) restore its entry and download what else they need. With each job writing its own
-      # 0.5-1 GB on every master push, the repository's 10 GB of cache overflowed and evicted the iOS job's.
+      # others (and PRs) restore its entry, which has the libraries they need too ("Download the test libraries"
+      # below). With each job writing its own 0.5-1 GB on every master push, the repository's 10 GB of cache
+      # overflowed and evicted the iOS job's. An entry's key has a hash of the job's matrix values, and a job
+      # with no entry of its own gets the latest one of any job here: the build job's.
       - if: ${{ steps.changes.outputs.code == 'true' }}
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          cache-read-only: ${{ matrix.name != 'build' || github.ref != 'refs/heads/master' }}
+          cache-read-only: ${{ matrix.gradle-cache != 'write' || github.ref != 'refs/heads/master' }}
+
+      # The Android framework Robolectric runs the tests on (250 MB). Robolectric downloads it itself, to
+      # ~/.m2, which the Gradle cache doesn't include. Which one it needs depends on these two versions.
+      - name: Find the Robolectric version
+        if: ${{ matrix.name == 'test' && steps.changes.outputs.code == 'true' }}
+        id: robolectric
+        run: |
+          versions=$(sed -nE 's/^(compileSdk|robolectric) = "(.+)"/\1-\2/p' gradle/libs.versions.toml | paste -sd-)
+          echo "key=robolectric-$versions" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Robolectric's Android framework
+        if: ${{ matrix.name == 'test' && steps.changes.outputs.code == 'true' }}
+        id: robolectric-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.key }}
 
       - name: Run ${{ matrix.tasks }}
         if: ${{ steps.changes.outputs.code == 'true' }}
         run: ./gradlew ${{ matrix.tasks }} --console=plain
+
+      # so the cache this job saves has what the test and lint jobs use, and they don't download it every time
+      - name: Download the test libraries
+        if: ${{ matrix.gradle-cache == 'write' && github.ref == 'refs/heads/master' }}
+        run: ./gradlew downloadTestDependencies --console=plain
+
+      # only from master, like the Gradle cache: a PR's entry can only be used by that PR
+      - name: Save Robolectric's Android framework
+        if: ${{ matrix.name == 'test' && github.ref == 'refs/heads/master' && steps.robolectric-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.key }}
 
       # F-Droid builds the foss flavor, and rejects non-free libraries
       - name: Check the foss build has no non-free libraries
