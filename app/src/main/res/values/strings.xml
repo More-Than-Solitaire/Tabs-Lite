@@ -423,6 +423,8 @@
     <string name="tab_version_number">Version %d</string>
     <string name="tab_version_abbreviation" translation_description="Shortened version number for display in places where space is limited (like in search results)">ver. %s</string>
     <string name="tab_favorite_button_accessibility_text" translation_description="Accessibility text used for the favorite button">Favorite</string>
+    <string name="action_add_to_favorites" translation_description="Menu item that adds the tab to the Favorites playlist">Add to favorites</string>
+    <string name="action_remove_from_favorites" translation_description="Menu item that removes the tab from the Favorites playlist">Remove from favorites</string>
     <string name="action_edit_tab">Edit tab</string>
     <string name="title_edit_tab_choice" translation_description="Title of the dialog, opened from Edit tab on the tab screen, where the user picks between suggesting a fix to the tab and adding a new version of the song">Edit this tab</string>
     <string name="action_suggest_fix" translation_description="Option in the Edit this tab dialog, and the title of the editor it opens, for suggesting a correction to the tab the user is viewing">Suggest a fix</string>

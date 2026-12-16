@@ -174,6 +174,36 @@ struct TabRemoteView: View {
     }
 }
 
+extension TabUiState {
+    /// The song to name while casting: the one the TV shows, or the phone's own until the TV has said
+    var castTitle: String { castRemote?.title ?? tab?.songName ?? "" }
+
+    /// The TV, when it shows another tab than this screen's, since somebody picked another one there
+    var castRemoteOnOtherTab: TabRemoteUiState? {
+        guard let castRemote, let shownTabId = castRemote.shownTabId, shownTabId != tab?.tabId else { return nil }
+        return castRemote
+    }
+}
+
+/// Where a `RemoteSlider`'s thumb is
+struct RemoteSliderPosition {
+    private var isDragging = false
+    /// Where the user put the thumb, until the TV says something new
+    private(set) var held: Double?
+
+    func shown(tvValue: Double) -> Double { held ?? tvValue }
+
+    mutating func move(to value: Double) { held = value }
+
+    mutating func draggingChanged(_ dragging: Bool) { isDragging = dragging }
+
+    /// The TV also reports while the thumb is dragged (dragging the position scrolls it), when the thumb stays
+    /// under the finger
+    mutating func tvValueChanged() {
+        if !isDragging { held = nil }
+    }
+}
+
 /// A slider for something the TV says. It stays under the finger while dragged, and where it was left until the TV
 /// says something new, rather than jumping to what the TV last said.
 private struct RemoteSlider: View {
@@ -181,14 +211,14 @@ private struct RemoteSlider: View {
     let label: String
     var onChange: (Double) -> Void = { _ in }
     let onRelease: (Double) -> Void
-    @State private var held: Double?
+    @State private var position = RemoteSliderPosition()
 
     var body: some View {
         Slider(
             value: Binding(
-                get: { held ?? tvValue },
+                get: { position.shown(tvValue: tvValue) },
                 set: {
-                    held = $0
+                    position.move(to: $0)
                     onChange($0)
                 }
             ),
@@ -196,8 +226,9 @@ private struct RemoteSlider: View {
         ) {
             Text(label)
         } onEditingChanged: { editing in
-            if !editing, let held { onRelease(held) }
+            position.draggingChanged(editing)
+            if !editing, let held = position.held { onRelease(held) }
         }
-        .onChange(of: tvValue) { _, _ in held = nil }
+        .onChange(of: tvValue) { _, _ in position.tvValueChanged() }
     }
 }
