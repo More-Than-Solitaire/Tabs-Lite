@@ -41,6 +41,8 @@ object UsageMetrics {
         VERSION("version"),
         /** a tab the user just created or edited */
         CREATED("created"),
+        /** opened on a TV by a phone remote (Cast) */
+        REMOTE("remote"),
         /** a tabslite.com link, or anywhere else */
         LINK("link");
 
@@ -624,6 +626,13 @@ object UsageMetrics {
      */
     fun playlistImportFinished(outcome: Outcome) {
         count("playlist.import", null, outcomeAttributes(outcome))
+    }
+
+    /**
+     * A phone started casting to a TV running Tabs Lite, or failed to
+     */
+    fun castSessionStarted(outcome: Outcome) {
+        count("cast.session", null, outcomeAttributes(outcome))
     }
 
     /**
