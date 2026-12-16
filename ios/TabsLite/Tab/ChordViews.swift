@@ -171,6 +171,7 @@ struct ChordSheet: View {
     /// Close the sheet and open the Tabs Lite Pro screen, for a Pro instrument or tuning picked without Pro
     let onGetPro: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var showsMissingNote = false
 
     var body: some View {
         NavigationStack {
@@ -184,6 +185,23 @@ struct ChordSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     ChordSettingsMenu(chords: chords, viewModel: viewModel, from: .chordSheet, onGetPro: onGetPro)
+                }
+                if !details.variations.isEmpty, let missingNote {
+                    ToolbarItem(placement: .principal) {
+                        HStack(spacing: 4) {
+                            Text(chords.chordNotation.display(details.chord)).font(.headline)
+                            Button { showsMissingNote = true } label: { Image(systemName: "info.circle") }
+                                .accessibilityLabel(L.s("chord_missing_info_description"))
+                                .popover(isPresented: $showsMissingNote) {
+                                    Text(missingNote)
+                                        .font(.subheadline)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .padding()
+                                        .frame(width: 280)
+                                        .presentationCompactAdaptation(.popover)
+                                }
+                        }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L.s("generic_action_done")) { dismiss() }
@@ -228,7 +246,8 @@ struct ChordSheet: View {
                 .tabViewStyle(.page(indexDisplayMode: .always))
                 .indexViewStyle(.page(backgroundDisplayMode: .always))
             } else {
-                if let missingNote {
+                // with nothing to draw there's room to say why; otherwise it's behind the info button
+                if details.variations.isEmpty, let missingNote {
                     Text(missingNote)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

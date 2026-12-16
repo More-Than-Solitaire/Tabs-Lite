@@ -40,7 +40,11 @@ export function ChordDialog({
   const { instrument, tuning } = choice;
   const state = useChordShapes(chord, choice);
   const [index, setIndex] = useState(0);
-  useEffect(() => setIndex(0), [chord, instrument, tuning]);
+  const [infoShown, setInfoShown] = useState(false);
+  useEffect(() => {
+    setIndex(0);
+    setInfoShown(false);
+  }, [chord, instrument, tuning]);
 
   const piano = useMemo(() => (instrument === 'piano' ? (pianoVoicings(chord) ?? []) : null), [chord, instrument]);
   const shapes = state.kind === 'loaded' ? state.shapes : [];
@@ -49,9 +53,27 @@ export function ChordDialog({
   const count = piano ? piano.length : shapes.length;
 
   return (
-    <Modal title={shown} class="chord-dialog" onClose={onClose}>
+    <Modal
+      title={shown}
+      titleAction={
+        missing?.simplerChord && (
+          <button
+            type="button"
+            class="icon-button chord-info"
+            aria-label="Why this chord is simplified"
+            title="Why this chord is simplified"
+            aria-expanded={infoShown}
+            onClick={() => setInfoShown(!infoShown)}
+          >
+            <InfoIcon />
+          </button>
+        )
+      }
+      class="chord-dialog"
+      onClose={onClose}
+    >
       <ChordInstrumentPicker choice={choice} isPlus={isPlus} chordTunings={chordTunings} onChange={onChoiceChange} />
-      {missing && (
+      {missing && (infoShown || !missing.simplerChord) && (
         <p class="status chord-missing">
           {missing.simplerChord
             ? `We don't have ${shown} yet, so here's ${displayChord(missing.simplerChord, notation)}, a simpler version.`
@@ -93,6 +115,15 @@ export function ChordDialog({
         </div>
       )}
     </Modal>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5M12 7.5v.01" />
+    </svg>
   );
 }
 

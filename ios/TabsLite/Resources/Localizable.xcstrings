@@ -1656,6 +1656,18 @@
         }
       }
     },
+    "chord_missing_info_description": {
+      "comment": "Read by screen readers for the info icon beside a chord's name, which says that the diagrams shown are of a simpler chord",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why this chord is simplified"
+          }
+        }
+      }
+    },
     "chord_missing_reported": {
       "comment": "Follows the note that the app has no diagrams for a chord, as a second sentence",
       "extractionState": "manual",

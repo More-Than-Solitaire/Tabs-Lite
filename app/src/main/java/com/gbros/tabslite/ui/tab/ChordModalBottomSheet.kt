@@ -123,11 +123,14 @@ fun ChordModalBottomSheet(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             } else if (instrument != Instrument.Piano && loadingState is LoadingState.Success) {
+                val missingNote = missingChordNote(shownTitle, chordVariations.isEmpty(), simplerChord?.let(notation::display), missingReported)
                 ChordPager(
                     title = shownTitle,
                     chordVariations = chordVariations,
                     modifier = Modifier.padding(bottom = 8.dp),
-                    note = missingChordNote(shownTitle, chordVariations.isEmpty(), simplerChord?.let(notation::display), missingReported),
+                    // with nothing to draw there's room to say why; otherwise the diagram needs it
+                    info = missingNote.takeIf { chordVariations.isNotEmpty() },
+                    note = missingNote.takeIf { chordVariations.isEmpty() },
                 )
             } else {
                 // show loading progress indicator

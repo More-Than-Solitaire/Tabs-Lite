@@ -4,11 +4,14 @@ import { useEffect, useRef } from 'preact/hooks';
 /** A modal `<dialog>` that closes on Escape, the ✕ button or a backdrop click. `class` is for a dialog styled differently. */
 export function Modal({
   title,
+  titleAction,
   onClose,
   class: className,
   children,
 }: {
   title: string;
+  /** A button shown right after the title */
+  titleAction?: ComponentChildren;
   onClose: () => void;
   class?: string;
   children: ComponentChildren;
@@ -28,7 +31,10 @@ export function Modal({
     >
       <div class="modal-content">
         <header>
-          <h2>{title}</h2>
+          <div class="modal-title">
+            <h2>{title}</h2>
+            {titleAction}
+          </div>
           <button type="button" class="icon-button" aria-label="Close" onClick={() => dialog.current?.close()}>
             ✕
           </button>
