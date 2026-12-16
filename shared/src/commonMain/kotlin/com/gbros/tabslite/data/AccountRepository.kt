@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.kotlincrypto.hash.sha2.SHA256
 import kotlin.coroutines.cancellation.CancellationException
@@ -50,7 +51,25 @@ class AccountRepository(
     val proAvailable: Boolean get() = accountsAvailable
 
     private var initialized = false
-    private val attemptedPurchaseTokens = mutableSetOf<String>()
+
+    /**
+     * The purchases already being linked or linked, so each is tried once. Purchase updates and
+     * the linking work reach it from different threads, so it only changes with atomic updates.
+     */
+    private val attemptedPurchaseTokens = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Record that [token] is being linked
+     *
+     * @return false if it already was
+     */
+    private fun markAttempted(token: String): Boolean {
+        while (true) {
+            val current = attemptedPurchaseTokens.value
+            if (token in current) return false
+            if (attemptedPurchaseTokens.compareAndSet(current, current + token)) return true
+        }
+    }
 
     /**
      * The Pro entitlement stored by the backend for the signed in account
@@ -243,8 +262,7 @@ class AccountRepository(
                 if (user != null && purchase != null && !plus && loaded) purchase else null
             }.collect { purchase ->
                 // wait for the entitlement to load so already-linked accounts aren't re-linked on every start
-                if (purchase != null && purchase.purchaseToken !in attemptedPurchaseTokens) {
-                    attemptedPurchaseTokens.add(purchase.purchaseToken)
+                if (purchase != null && markAttempted(purchase.purchaseToken)) {
                     linkPurchase(purchase)
                 }
             }
@@ -453,14 +471,14 @@ class AccountRepository(
                 LinkState.BelongsToAnotherAccount
             } else {
                 ErrorReports.unexpected(TAG, "Couldn't link the ${purchase.store} purchase: ${ex.code}", reported, "pro.link_purchase", ErrorReports.tags("code" to ex.code))
-                attemptedPurchaseTokens.remove(purchaseToken)
+                attemptedPurchaseTokens.update { it - purchaseToken }
                 LinkState.Failed(ex.message)
             }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Couldn't link the ${purchase.store} purchase", ex, "pro.link_purchase")
-            attemptedPurchaseTokens.remove(purchaseToken)
+            attemptedPurchaseTokens.update { it - purchaseToken }
             _linkState.value = LinkState.Failed(ex.message)
         }
     }
@@ -492,7 +510,7 @@ class AccountRepository(
         val purchase = purchases.purchase.value ?: return
         if (currentUser.value == null) return
         scope.launch {
-            attemptedPurchaseTokens.add(purchase.purchaseToken)
+            markAttempted(purchase.purchaseToken)
             linkPurchase(purchase)
         }
     }
@@ -502,7 +520,7 @@ class AccountRepository(
      */
     suspend fun signOut() {
         auth.signOut()
-        attemptedPurchaseTokens.clear()
+        attemptedPurchaseTokens.value = emptySet()
         _linkState.value = LinkState.Idle
         try {
             googleSignIn.clearCredentials()

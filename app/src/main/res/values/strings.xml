@@ -676,6 +676,7 @@
     <string name="feedback_error_empty" translation_description="Error under the feedback form's text field when the user tries to send without writing anything">Write your feedback first</string>
     <string name="feedback_action_cancel" translation_description="Button that closes the feedback form without sending">Cancel</string>
     <string name="feedback_action_send" translation_description="Button that sends the feedback">Send</string>
+    <string name="message_feedback_failed" translation_description="Message shown when sending feedback failed">Sorry, your feedback couldn\'t be sent</string>
     <string name="feedback_priority_support" translation_description="Small line in the feedback form shown to Tabs Lite Pro subscribers, saying their feedback is answered first">Pro: your feedback gets priority support</string>
     <string name="feedback_discard_title" translation_description="Title of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form">Discard your feedback?</string>
     <string name="feedback_discard_message" translation_description="Text of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form">What you wrote won\'t be sent.</string>

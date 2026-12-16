@@ -3952,6 +3952,18 @@
         }
       }
     },
+    "message_feedback_failed": {
+      "comment": "Message shown when sending feedback failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorry, your feedback couldn't be sent"
+          }
+        }
+      }
+    },
     "message_feedback_sent": {
       "comment": "Message shown after the user sent feedback",
       "extractionState": "manual",
