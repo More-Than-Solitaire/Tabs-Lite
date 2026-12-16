@@ -50,7 +50,7 @@ struct TabHeader: View {
                     Menu {
                         ForEach(state.songVersions) { version in
                             Button { onVersion(version) } label: {
-                                Text((version.tabType?.label ?? version.type) + " · " + L.s("tab_version_number", version.version) + " · ★ " + version.rating.formatted(.number.precision(.fractionLength(1))))
+                                Text(Self.versionLabel(version))
                             }
                             .disabled(version.tabId == tab.tabId)
                         }
@@ -68,6 +68,14 @@ struct TabHeader: View {
             if state.showNote { noteRow }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A version in the versions menu: its type, number and rating
+    private static func versionLabel(_ version: Tab) -> String {
+        let type = version.tabType?.label ?? version.type
+        let number = L.s("tab_version_number", version.version)
+        let rating = version.rating.formatted(.number.precision(.fractionLength(1)))
+        return "\(type) · \(number) · ★ \(rating)"
     }
 
     @ViewBuilder private var details: some View {
