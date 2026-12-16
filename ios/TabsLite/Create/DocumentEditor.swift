@@ -186,9 +186,7 @@ struct ChordMark: Hashable {
     /// `EditorContent.moveChord` keeps a line's chords sorted by offset (stably, and never before column 0), so
     /// moving one past another changes its index
     static func indexAfterMove(offsets: [Int], chordIndex: Int, delta: Int) -> Int {
-        guard offsets.indices.contains(chordIndex) else { return chordIndex }
-        var moved = offsets
-        moved[chordIndex] = max(moved[chordIndex] + delta, 0)
+        guard let moved = offsetsAfterMovingChord(offsets, chordIndex: chordIndex, delta: delta) else { return chordIndex }
         let order = moved.indices.sorted { (moved[$0], $0) < (moved[$1], $1) }
         return order.firstIndex(of: chordIndex) ?? chordIndex
     }
