@@ -61,6 +61,8 @@ struct TabScreen: View {
                 ProgressView()
             }
         }
+        // the tab's own header names the song, but the remote has none
+        .navigationTitle(state.castRemote == nil ? "" : state.castTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarItems }
         .toolbar(state.autoscroll.systemBarsHidden ? .hidden : .automatic, for: .navigationBar, .tabBar)
@@ -280,93 +282,110 @@ struct TabScreen: View {
                 #if !FOSS
                 if state.castAvailable { CastButton() }
                 #endif
-                Button { viewModel.onFavoriteButtonClick() } label: {
-                    Image(systemName: state.isFavorite ? "heart.fill" : "heart")
-                }
-                .accessibilityLabel(L.s("tab_favorite_button_accessibility_text"))
-                .accessibilityAddTraits(state.isFavorite ? .isSelected : [])
-
-                Button { showingAddToPlaylist = true } label: {
-                    Image(systemName: "text.badge.plus")
-                }
-                .accessibilityLabel(L.s("title_add_to_playlist_dialog"))
-
-                Menu {
-                    if state.sharesPrivateTab && makeSharing != nil {
-                        // a private tab is shared with people rather than with its link
-                        Button { showingShare = true } label: {
-                            Label(L.s("generic_action_share"), systemImage: "person.badge.plus")
-                        }
-                    } else {
-                        ShareLink(item: URL(string: TabLink.link(tabId: tab.tabId))!, subject: Text(tab.title)) {
-                            Label(L.s("generic_action_share"), systemImage: "square.and.arrow.up")
-                        }
-                    }
-                    Menu {
-                        Button { exportFormat = .pdf } label: { Label(L.s("generic_action_export_to_pdf"), systemImage: "doc.richtext") }
-                        Button { exportFormat = .chordPro } label: { Label(L.s("action_export_chordpro"), systemImage: "doc.plaintext") }
-                        Button { exportFormat = .ultimateGuitar } label: { Label(L.s("action_export_ultimate_guitar"), systemImage: "doc.plaintext") }
-                        Button { exportFormat = .plainText } label: { Label(L.s("action_export_plain_text"), systemImage: "doc.text") }
-                    } label: {
-                        Label(L.s("label_export"), systemImage: "square.and.arrow.up.on.square")
-                    }
-                    Menu {
-                        // without accounts, both open the tab on tabslite.com's create page
-                        if state.canEditOwn {
-                            // the user's own private or pending tab is changed in place (`navigateToEditOwnTab`)
-                            Button {
-                                router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil, editOwn: true))
-                            } label: {
-                                Label(L.s("action_edit_own_tab"), systemImage: "square.and.pencil")
-                            }
-                        } else {
-                            Button {
-                                router.push(
-                                    .createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil),
-                                    orOpen: state.suggestFixOnWebUrl,
-                                    with: openURL
-                                )
-                            } label: {
-                                Label(L.s("action_suggest_fix"), systemImage: "pencil")
-                            }
-                        }
-                        Button {
-                            router.push(
-                                .createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil),
-                                orOpen: state.newVersionOnWebUrl,
-                                with: openURL
-                            )
-                        } label: {
-                            Label(L.s("action_add_new_version"), systemImage: "plus.square.on.square")
-                        }
-                    } label: {
-                        Label(L.s("action_edit_tab"), systemImage: "square.and.pencil")
-                    }
-                    Divider()
-                    ChordSettingsMenu(chords: state.chords, viewModel: viewModel, from: .menu) { router.push(.account) }
-                    // only a tab with chords to follow can be followed; Android hides the switch otherwise
-                    if state.autoscroll.canFollowChords {
-                        Picker(selection: Binding(get: { state.autoscroll.mode }, set: { viewModel.onAutoscrollModeChange(mode: $0) })) {
-                            ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
-                        } label: {
-                            Label(L.s("autoscroll_mode_selection_title"), systemImage: "arrow.down.to.line")
-                        }
-                        .pickerStyle(.menu)
-                    }
-                    Divider()
-                    Button { viewModel.onReload() } label: { Label(L.s("generic_action_reload"), systemImage: "arrow.clockwise") }
-                    Button {
-                        // without accounts (or Sentry), a problem is reported by email
-                        if state.reportsProblemsByEmail {
-                            if let url = SupportEmail.url(subject: "Problem with a tab", about: "Tab: " + TabLink.link(tabId: tab.tabId)) { openURL(url) }
-                        } else {
-                            showingFeedback = true
-                        }
-                    } label: { Label(L.s("tab_action_report_problem"), systemImage: "exclamationmark.bubble") }
-                } label: {
-                    Label(L.s("generic_action_more"), systemImage: "ellipsis.circle")
+                if let remote = state.castRemoteOnOtherTab {
+                    tvTabShareButton(remote)
+                } else {
+                    ownTabButtons(tab)
                 }
             }
+        }
+    }
+
+    /// Shares the tab the TV shows when it isn't this screen's, which the other buttons act on
+    @ViewBuilder private func tvTabShareButton(_ remote: TabRemoteUiState) -> some View {
+        if let tabId = remote.shownTabId, let url = URL(string: TabLink.link(tabId: tabId)) {
+            ShareLink(item: url, subject: Text(remote.title ?? "")) {
+                Label(L.s("generic_action_share"), systemImage: "square.and.arrow.up")
+            }
+        }
+    }
+
+    @ViewBuilder private func ownTabButtons(_ tab: Tab) -> some View {
+        Button { viewModel.onFavoriteButtonClick() } label: {
+            Image(systemName: state.isFavorite ? "heart.fill" : "heart")
+        }
+        .accessibilityLabel(L.s("tab_favorite_button_accessibility_text"))
+        .accessibilityAddTraits(state.isFavorite ? .isSelected : [])
+
+        Button { showingAddToPlaylist = true } label: {
+            Image(systemName: "text.badge.plus")
+        }
+        .accessibilityLabel(L.s("title_add_to_playlist_dialog"))
+
+        Menu {
+            if state.sharesPrivateTab && makeSharing != nil {
+                // a private tab is shared with people rather than with its link
+                Button { showingShare = true } label: {
+                    Label(L.s("generic_action_share"), systemImage: "person.badge.plus")
+                }
+            } else {
+                ShareLink(item: URL(string: TabLink.link(tabId: tab.tabId))!, subject: Text(tab.title)) {
+                    Label(L.s("generic_action_share"), systemImage: "square.and.arrow.up")
+                }
+            }
+            Menu {
+                Button { exportFormat = .pdf } label: { Label(L.s("generic_action_export_to_pdf"), systemImage: "doc.richtext") }
+                Button { exportFormat = .chordPro } label: { Label(L.s("action_export_chordpro"), systemImage: "doc.plaintext") }
+                Button { exportFormat = .ultimateGuitar } label: { Label(L.s("action_export_ultimate_guitar"), systemImage: "doc.plaintext") }
+                Button { exportFormat = .plainText } label: { Label(L.s("action_export_plain_text"), systemImage: "doc.text") }
+            } label: {
+                Label(L.s("label_export"), systemImage: "square.and.arrow.up.on.square")
+            }
+            Menu {
+                // without accounts, both open the tab on tabslite.com's create page
+                if state.canEditOwn {
+                    // the user's own private or pending tab is changed in place (`navigateToEditOwnTab`)
+                    Button {
+                        router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil, editOwn: true))
+                    } label: {
+                        Label(L.s("action_edit_own_tab"), systemImage: "square.and.pencil")
+                    }
+                } else {
+                    Button {
+                        router.push(
+                            .createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil),
+                            orOpen: state.suggestFixOnWebUrl,
+                            with: openURL
+                        )
+                    } label: {
+                        Label(L.s("action_suggest_fix"), systemImage: "pencil")
+                    }
+                }
+                Button {
+                    router.push(
+                        .createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil),
+                        orOpen: state.newVersionOnWebUrl,
+                        with: openURL
+                    )
+                } label: {
+                    Label(L.s("action_add_new_version"), systemImage: "plus.square.on.square")
+                }
+            } label: {
+                Label(L.s("action_edit_tab"), systemImage: "square.and.pencil")
+            }
+            Divider()
+            ChordSettingsMenu(chords: state.chords, viewModel: viewModel, from: .menu) { router.push(.account) }
+            // only a tab with chords to follow can be followed; Android hides the switch otherwise
+            if state.autoscroll.canFollowChords {
+                Picker(selection: Binding(get: { state.autoscroll.mode }, set: { viewModel.onAutoscrollModeChange(mode: $0) })) {
+                    ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                } label: {
+                    Label(L.s("autoscroll_mode_selection_title"), systemImage: "arrow.down.to.line")
+                }
+                .pickerStyle(.menu)
+            }
+            Divider()
+            Button { viewModel.onReload() } label: { Label(L.s("generic_action_reload"), systemImage: "arrow.clockwise") }
+            Button {
+                // without accounts (or Sentry), a problem is reported by email
+                if state.reportsProblemsByEmail {
+                    if let url = SupportEmail.url(subject: "Problem with a tab", about: "Tab: " + TabLink.link(tabId: tab.tabId)) { openURL(url) }
+                } else {
+                    showingFeedback = true
+                }
+            } label: { Label(L.s("tab_action_report_problem"), systemImage: "exclamationmark.bubble") }
+        } label: {
+            Label(L.s("generic_action_more"), systemImage: "ellipsis.circle")
         }
     }
 
