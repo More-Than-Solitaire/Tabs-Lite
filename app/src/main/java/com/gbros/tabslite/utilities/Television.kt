@@ -4,30 +4,34 @@ import android.app.UiModeManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.onFocusedBoundsChanged
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.neverEqualPolicy
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusTargetModifierNode
+import androidx.compose.ui.focus.Focusability
+import androidx.compose.ui.focus.getFocusedRect
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.KeyInputModifierNode
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.requireView
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 
@@ -53,28 +57,65 @@ val LocalIsTv = compositionLocalOf { false }
  * which one the TV remote is on. Put it on the whole screen; dialogs are windows of their own, which
  * it doesn't reach (they have the theme's stronger focus tint).
  */
-@OptIn(ExperimentalFoundationApi::class)
-fun Modifier.focusRing(color: Color): Modifier = composed {
-    var container by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
-    // the same coordinates move as the control does, so every report has to redraw the ring
-    var focused by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
-    onGloballyPositioned { container = it }
-        .onFocusedBoundsChanged { focused = it }
-        .drawWithContent {
-            drawContent()
-            val around = focused?.takeIf { it.isAttached } ?: return@drawWithContent
-            val bounds = container?.takeIf { it.isAttached }?.localBoundingBoxOf(around) ?: return@drawWithContent
-            if (bounds.isEmpty) return@drawWithContent
-            val width = 3.dp.toPx()
-            // inside the control's edge, so it isn't cut off at the edge of the screen
-            drawRoundRect(
-                color = color,
-                topLeft = bounds.topLeft.copy(x = bounds.left + width / 2, y = bounds.top + width / 2),
-                size = Size(bounds.width - width, bounds.height - width),
-                cornerRadius = CornerRadius(minOf(bounds.height / 2, 20.dp.toPx())),
-                style = Stroke(width),
-            )
+fun Modifier.focusRing(color: Color): Modifier = this then FocusRingElement(color)
+
+private data class FocusRingElement(private val color: Color) : ModifierNodeElement<FocusRingNode>() {
+    override fun create() = FocusRingNode(color)
+
+    override fun update(node: FocusRingNode) {
+        node.color = color
+        node.invalidateDraw()
+    }
+}
+
+private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNode, KeyInputModifierNode {
+    // never takes focus itself; it's here to ask where the focus inside it is
+    private val focusTarget = delegate(FocusTargetModifierNode(Focusability.Never))
+    private var bounds: Rect? = null
+
+    // Compose doesn't report when the focused control changes or moves (as it scrolls), so look where it
+    // is before each frame that's drawn
+    private val beforeDraw = ViewTreeObserver.OnPreDrawListener {
+        val focused = focusTarget.getFocusedRect()
+        if (focused != bounds) {
+            bounds = focused
+            invalidateDraw()
         }
+        true
+    }
+    private var observedView: View? = null
+
+    override fun onAttach() {
+        observedView = requireView().also { it.viewTreeObserver.addOnPreDrawListener(beforeDraw) }
+    }
+
+    override fun onDetach() {
+        observedView?.viewTreeObserver?.removeOnPreDrawListener(beforeDraw)
+        observedView = null
+        bounds = null
+    }
+
+    // a key on the remote may move the focus without anything else drawing a frame
+    override fun onPreKeyEvent(event: KeyEvent): Boolean {
+        observedView?.postInvalidateOnAnimation()
+        return false
+    }
+
+    override fun onKeyEvent(event: KeyEvent): Boolean = false
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        val bounds = bounds?.takeUnless { it.isEmpty } ?: return
+        val width = 3.dp.toPx()
+        // inside the control's edge, so it isn't cut off at the edge of the screen
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(bounds.left + width / 2, bounds.top + width / 2),
+            size = Size(bounds.width - width, bounds.height - width),
+            cornerRadius = CornerRadius(minOf(bounds.height / 2, 20.dp.toPx())),
+            style = Stroke(width),
+        )
+    }
 }
 
 /**
