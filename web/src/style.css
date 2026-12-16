@@ -2526,3 +2526,10 @@ article:not([data-tablet]) .chord-rail .piano {
     min-height: 44px;
   }
 }
+
+/* the code a TV shows, on /tv */
+.tv-code {
+  font-family: monospace;
+  font-size: 1.5rem;
+  letter-spacing: 0.1em;
+}

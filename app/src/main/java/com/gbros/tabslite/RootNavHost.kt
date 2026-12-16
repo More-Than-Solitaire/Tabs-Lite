@@ -18,6 +18,7 @@ import androidx.navigation.compose.rememberNavController
 import com.gbros.tabslite.ui.account.AccountRoute
 import com.gbros.tabslite.ui.account.accountScreen
 import com.gbros.tabslite.ui.account.navigateToAccount
+import com.gbros.tabslite.ui.account.tvApprovalScreen
 import com.gbros.tabslite.ui.create.createTabContentScreen
 import com.gbros.tabslite.ui.create.navigateToCreateTab
 import com.gbros.tabslite.ui.create.navigateToCreatedTab
@@ -169,6 +170,10 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         if (accounts) {
             accountScreen(
                 onNavigateBack = navController::popBackStack
+            )
+            tvApprovalScreen(
+                onNavigateBack = navController::popBackStack,
+                onNavigateToAccount = navigateToAccount,
             )
         }
 

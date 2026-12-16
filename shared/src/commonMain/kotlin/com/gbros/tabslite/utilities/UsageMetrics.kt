@@ -594,7 +594,7 @@ object UsageMetrics {
     /**
      * A sign-in attempt finished
      *
-     * @param method "google" or "email_link"
+     * @param method "google", "apple", "email_link" or "tv_code" (a code shown on a TV, approved on another device)
      */
     fun signInFinished(method: String, outcome: Outcome) {
         count("account.sign_in", null, outcomeAttributes(outcome) + ("method" to method))

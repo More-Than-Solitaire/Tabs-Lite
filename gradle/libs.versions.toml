@@ -10,6 +10,7 @@ billing = "9.2.1"
 castFramework = "23.0.0"
 castTv = "21.1.1"
 mediarouter = "1.9.0"
+zxing = "3.5.3"
 composeMaterial = "1.7.8"
 composeMaterial3 = "1.5.0"
 composeReorderable = "3.1.0"
@@ -76,6 +77,7 @@ google-identity-googleid = { group = "com.google.android.libraries.identity.goog
 android-billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "billing" }
 google-play-services-cast-framework = { group = "com.google.android.gms", name = "play-services-cast-framework", version.ref = "castFramework" }
 google-play-services-cast-tv = { group = "com.google.android.gms", name = "play-services-cast-tv", version.ref = "castTv" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 androidx-mediarouter = { group = "androidx.mediarouter", name = "mediarouter", version.ref = "mediarouter" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 # the Sentry SDK and the integrations the Sentry Gradle plugin used to add by itself (its

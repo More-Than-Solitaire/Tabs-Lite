@@ -2,6 +2,7 @@ package com.gbros.tabslite.utilities
 
 import androidx.navigation.NavController
 import com.gbros.tabslite.ui.account.AccountRoute
+import com.gbros.tabslite.ui.account.TvApprovalRoute
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 
@@ -25,7 +26,10 @@ object SentryScreens {
      * Screens whose screenshot or layout could show personal data, so neither is attached. Named from
      * the routes' serial names, as the destinations' routes are, so renaming a route can't unlist it.
      */
-    private val PRIVATE_SCREENS = setOfNotNull(routeName(AccountRoute.serializer().descriptor.serialName))
+    private val PRIVATE_SCREENS = setOfNotNull(
+        routeName(AccountRoute.serializer().descriptor.serialName),
+        routeName(TvApprovalRoute.serializer().descriptor.serialName),
+    )
 
     /**
      * Whether a report's screenshot and layout must be left out: on a [private screen][PRIVATE_SCREENS],

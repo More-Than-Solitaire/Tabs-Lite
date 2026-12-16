@@ -45,6 +45,14 @@ interface AccountAuth {
     suspend fun sendSignInLinkToEmail(email: String, continueUrl: String)
 
     /**
+     * Sign in with a custom token from the backend, which is how a TV signs in once the code it shows
+     * is approved on another device (see [AccountFunctions.pollTvSignIn])
+     */
+    suspend fun signInWithCustomToken(token: String) {
+        throw UnsupportedOperationException("Custom tokens aren't used on this platform")
+    }
+
+    /**
      * Whether [link] is a sign-in link from [sendSignInLinkToEmail]
      */
     fun isSignInWithEmailLink(link: String): Boolean

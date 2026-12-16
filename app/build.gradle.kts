@@ -136,6 +136,8 @@ dependencies {
     implementation(libs.org.jetbrains.kotlinx.coroutines.core)
     implementation(libs.org.jetbrains.kotlinx.serialization.json)
     implementation(libs.compose.reorderable)
+    // draws the QR code that signs a TV in (Apache 2.0)
+    implementation(libs.zxing.core)
 
     // Only the full (Google Play) edition has Firebase, Google sign-in, Play Billing and Sentry.
     // scripts/check-foss-deps.sh checks none of them reach the foss build.

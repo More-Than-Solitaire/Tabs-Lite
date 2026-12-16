@@ -3,7 +3,7 @@ package com.gbros.tabslite.ui.common
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absolutePadding
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -85,7 +85,7 @@ fun SongListItem(
                 if (song.isPrivate || song.status == Tab.STATUS_PENDING) {
                     // a short badge, so these items are hardly taller than ones with a version; tapping
                     // it opens the song like tapping anywhere else on the item
-                    TabStatusChip(isPrivate = song.isPrivate, modifier = Modifier.padding(top = 2.dp).height(24.dp))
+                    TabStatusChip(isPrivate = song.isPrivate, modifier = Modifier.padding(top = 2.dp).heightIn(min = 24.dp))
                 } else {
                     Text(
                         text = String.format(

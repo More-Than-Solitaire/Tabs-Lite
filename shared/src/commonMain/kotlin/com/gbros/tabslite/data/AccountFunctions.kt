@@ -17,6 +17,13 @@ interface AccountFunctions {
 
             /** `linkPlayPurchase`/`linkAppStorePurchase`: the purchase was made from another account */
             const val PERMISSION_DENIED = "PERMISSION_DENIED"
+
+            /** `approveTvSignIn`: no TV is waiting with this code (it's wrong, expired or already used) */
+            const val NOT_FOUND = "NOT_FOUND"
+            const val INVALID_ARGUMENT = "INVALID_ARGUMENT"
+
+            /** `approveTvSignIn`: the code was approved already */
+            const val FAILED_PRECONDITION = "FAILED_PRECONDITION"
         }
     }
 
@@ -45,4 +52,47 @@ interface AccountFunctions {
      * @throws FunctionException if the backend refused it
      */
     suspend fun deleteAccount()
+
+    /**
+     * Start signing in on this TV (`startTvSignIn`): nobody is signed in yet
+     *
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun startTvSignIn(): TvSignInCode = throw UnsupportedOperationException("Only a TV signs in with a code")
+
+    /**
+     * Ask whether the code shown on this TV has been approved (`pollTvSignIn`)
+     *
+     * @param secret The [TvSignInCode.secret]
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun pollTvSignIn(secret: String): TvSignInPoll = throw UnsupportedOperationException("Only a TV signs in with a code")
+
+    /**
+     * Sign the TV that shows [userCode] in to the signed in account (`approveTvSignIn`)
+     *
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun approveTvSignIn(userCode: String): Unit = throw UnsupportedOperationException("TVs are approved on the website on this platform")
+}
+
+/**
+ * A TV's pending sign-in
+ *
+ * @property secret Proves to the backend that it's this TV asking. Never shown, put in a link or logged.
+ * @property userCode The 8 letters the user enters or scans on another device
+ */
+data class TvSignInCode(val secret: String, val userCode: String, val expiresInSeconds: Long, val pollIntervalSeconds: Long) {
+    override fun toString() = "TvSignInCode(expiresInSeconds=$expiresInSeconds)"  // without the code and the secret
+}
+
+/** Whether a TV's code has been approved */
+sealed interface TvSignInPoll {
+    data object Pending : TvSignInPoll
+
+    /** The code ran out or was used; the TV needs another */
+    data object Expired : TvSignInPoll
+
+    /** [token] signs the TV in; the backend gives it out only once */
+    class Approved(val token: String) : TvSignInPoll
 }

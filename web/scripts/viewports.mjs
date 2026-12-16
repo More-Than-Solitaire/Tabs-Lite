@@ -22,6 +22,7 @@ const PAGES = [
   ['tuner', '/tuner'],
   ['settings', '/settings'],
   ['account', '/account'],
+  ['tv', '/tv?code=BCDFGHJK'],
   ['about', '/about'],
   ['privacy', '/privacy'],
 ];
