@@ -33,7 +33,7 @@ permissions:
 jobs:
   build:
     name: build, test and screenshots
-    # its default Xcode is the newest 26.x, with the simulators of the same iOS version
+    # its default Xcode is the newest 26.x
     runs-on: macos-26
     # a cold build (no saved Kotlin/Native or Xcode caches), the tests and UI tests (with retries) and the
     # screenshots of a change to ios/ or shared/ take up to about 100 minutes
@@ -147,10 +147,14 @@ jobs:
       # The iPhone, and an iPad for the tablet layouts. They're only booted after the build, each right before its
       # tests: while a simulator boots, xcodebuild and actool stall (one build waited 9 minutes before xcodebuild
       # printed anything, and another 5 in it), which cost far more than the boot.
+      # The iPhone has iOS 26.2 because the StoreKit tests (which only run on it) can't load their products on iOS
+      # 26.3 to 26.5: SKTestSession fails with SKInternalErrorDomain Code=3 when xcodebuild runs the tests
+      # (Apple's FB22237318, https://github.com/flutter/flutter/issues/184678). Use the newest iOS again once
+      # that's fixed. The iPad has the newest.
       - name: Pick a simulator
         id: sim
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py)
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py iphone 26.2)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: Pick an iPad simulator

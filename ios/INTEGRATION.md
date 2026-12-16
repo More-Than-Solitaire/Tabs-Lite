@@ -176,7 +176,8 @@ The Windows machine can't run Xcode or build Kotlin/Native iOS targets. `.github
 the string catalog is up to date, runs `xcodegen generate`, `xcodebuild build-for-testing`, builds the
 `TabsLite FOSS` scheme and checks that app has no Firebase, Google sign-in, Sentry or StoreKit in it. Only then
 does it boot the simulators (xcodebuild stalls for minutes while one boots): `xcodebuild test-without-building`
-runs the unit and UI tests (`TabsLiteUITests`, on the fakes) on an iPhone simulator and the UI tests on an iPad,
+runs the unit and UI tests (`TabsLiteUITests`, on the fakes) on an iPhone simulator (with iOS 26.2, since StoreKit's
+test sessions don't work on 26.3 to 26.5) and the UI tests on an iPad with the newest iOS,
 and `ios/scripts/screenshots.sh` opens each main screen with `-tab`/`-route tabslite://...` launch arguments and
 saves light and dark screenshots as the `ios-screenshots` artifact (first the bound screens on the real backends,
 then every screen on the fakes), then the FOSS app's (`screenshots.sh ... foss`) in `foss/`. Both app targets build the `Shared` framework themselves in a pre-build script
