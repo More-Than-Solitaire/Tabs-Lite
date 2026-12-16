@@ -70,6 +70,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.utilities.noFocusRing
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
@@ -651,6 +652,7 @@ fun TabScreen(
         Modifier
             .onFocusChanged { controlHasFocus = it.hasFocus && !it.isFocused }
             .focusRequester(readingFocus)
+            .noFocusRing()
             .focusTarget()
     } else Modifier
     // moving from a button onto the tab goes back to reading it, rather than to the first chord in it
