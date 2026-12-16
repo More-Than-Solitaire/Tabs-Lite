@@ -3,8 +3,7 @@ import CryptoKit
 import SharedStubs
 import SwiftUI
 
-/// Advanced settings (`AdvancedSettingsScreen.kt`). Android's Now Playing suggestion is left out: iOS doesn't
-/// let apps see what other apps are playing.
+/// Advanced settings (`AdvancedSettingsScreen.kt`).
 struct AdvancedSettingsScreen: View {
     let viewModel: any AdvancedSettingsViewModeling
     @Environment(Router.self) private var router
