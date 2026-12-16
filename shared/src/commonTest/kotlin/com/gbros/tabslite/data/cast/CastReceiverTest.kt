@@ -96,6 +96,19 @@ class CastReceiverTest {
     }
 
     @Test
+    fun aPhoneAskingForTheTabThatsShownIsToldSo() = runTest {
+        val receiver = receiver()
+        val state = CastTvMessage.State(tabId = "5")
+        receiver.screenOpened().publish(state)
+        advanceUntilIdle()
+        transport.sent.clear()
+        transport.phoneSends(CastCommand.OpenTab("5"))
+        transport.phoneSends(CastCommand.OpenTab("6"))
+        advanceUntilIdle()
+        assertEquals(listOf<CastTvMessage>(state), transport.messages)
+    }
+
+    @Test
     fun asksThePhoneForContent() = runTest {
         val receiver = receiver()
         receiver.requestContent("9")

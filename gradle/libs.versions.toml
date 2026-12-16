@@ -12,7 +12,10 @@ castTv = "21.1.1"
 mediarouter = "1.9.0"
 zxing = "3.5.3"
 composeMaterial = "1.7.8"
-composeMaterial3 = "1.5.0"
+# An alpha because 1.5.0 has a bug in ModalBottomSheet: after a sideways swipe inside a sheet, it reports
+# speed it never used, so the chord pager jumps and stretches at the end of every slide. It's fixed in
+# 1.6.0-alpha02 and not in any 1.5 release so far: go back to a beta or stable version once one has the fix.
+composeMaterial3 = "1.6.0-alpha02"
 composeReorderable = "3.1.0"
 composeUi = "1.13.1"
 coreKtx = "1.19.1"

@@ -227,7 +227,7 @@ data class Settings(
             }
         }
 
-        private fun parseChordCustomization(json: String?): ChordCustomization {
+        internal fun parseChordCustomization(json: String?): ChordCustomization {
             if (json.isNullOrBlank()) return ChordCustomization()
             return try {
                 Json.decodeFromString<ChordCustomization>(json)

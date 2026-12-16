@@ -36,8 +36,8 @@ interface CastBridge {
     /** Send [message] to the TV on [CastProtocol.NAMESPACE] */
     fun send(message: String)
 
-    /** End the session */
-    fun disconnect()
+    /** End the session, and close the TV app if [stopTvApp] */
+    fun disconnect(stopTvApp: Boolean)
 }
 
 /**
@@ -85,5 +85,5 @@ class BridgedCastTransport(private val bridge: CastBridge) : CastTransport {
 
     override suspend fun send(message: String) = bridge.send(message)
 
-    override fun disconnect() = bridge.disconnect()
+    override fun disconnect(stopTvApp: Boolean) = bridge.disconnect(stopTvApp)
 }
