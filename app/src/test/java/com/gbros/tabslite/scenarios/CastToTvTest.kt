@@ -3,9 +3,11 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.cast.CastTvMessage
+import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.tab.phoneMayHaveTab
+import com.gbros.tabslite.ui.tab.toCastState
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -94,6 +96,78 @@ class CastToTvTest {
             listOf(CastCommand.Transpose(0), CastCommand.Autoscroll(running = true), CastCommand.ScrollBy(pages = 0.9f)),
             castTransport.commands,
         )
+    }
+
+    @Test
+    fun theChordsOnTheRemoteAreTheOnesTheTvShows() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you {ch:B}were here").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        tab.chooseInstrument(Instrument.Piano)
+        fun chordsShown() = tab.state.shown().chords.pinnedPianoChords.map { it.chordId }
+        assertEquals(listOf("G", "B"), chordsShown())
+        connectToTv()
+
+        // transposed on the TV, and spelled with flats there
+        tvSays(CastTvMessage.State(tabId = tabId, transpose = 1, useFlats = true, chords = listOf("Ab", "C")))
+        assertEquals(listOf("Ab", "C"), chordsShown())
+
+        // back on the phone, its own again
+        castTransport.tvDisconnects()
+        settle()
+        assertEquals(listOf("G", "B"), chordsShown())
+    }
+
+    @Test
+    fun theTvTellsThePhoneItsChords() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When {ch:B}you {ch:G}were").tabId
+        val onTv = newTabScreen(tabId, from = TabSource.REMOTE)
+        onTv.phoneSends(CastCommand.Transpose(1))
+        onTv.phoneSends(CastCommand.UseFlats(true))
+        settle()
+
+        val said = onTv.state.shown().toCastState(progress = 0f)
+        assertEquals(listOf("Ab", "C"), said.chords)
+        assertEquals(true, said.useFlats)
+
+        onTv.phoneSends(CastCommand.UseFlats(false))
+        settle()
+        assertEquals(listOf("G#", "C"), onTv.state.shown().toCastState(progress = 0f).chords)
+    }
+
+    @Test
+    fun flatsChangedOnThePhoneChangeOnTheTv() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId, useFlats = false))
+        castTransport.sent.clear()
+
+        tab.setUseFlats(true)
+        settle()
+
+        assertEquals(listOf<CastCommand>(CastCommand.UseFlats(true)), castTransport.commands)
+    }
+
+    @Test
+    fun theNextTabKeepsWhatWasChangedOnTheRemote() = app.scenario {
+        val first = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        val second = backend.addTab(songName = "Wonderwall", content = "{ch:Em7}Today").tabId
+        signInWithPro("pro-user")
+        val behind = newTabScreen(first)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = first, simplify = true, useFlats = true))
+        castTransport.sent.clear()
+
+        behind.leaveApp()
+        newTabScreen(second)
+        settle()
+
+        val open = castTransport.commands.filterIsInstance<CastCommand.OpenTab>().first()
+        assertEquals(second, open.tabId)
+        assertTrue(open.simplify)
+        assertEquals(true, open.useFlats)
     }
 
     @Test

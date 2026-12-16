@@ -34,7 +34,7 @@ final class GoogleCastTests: XCTestCase {
     func testTheRemoteShowsWhatTheTvSays() {
         let tv = Shared.CastTvMessageState(
             tabId: "1", title: "Wonderwall", transpose: 3, simplify: true, autoscroll: true, progress: 0.5,
-            fontSizeSp: 20, currentChord: "Em7", autoscrollSpeed: KotlinFloat(float: 0.25)
+            fontSizeSp: 20, autoscrollSpeed: KotlinFloat(float: 0.25), useFlats: KotlinBoolean(bool: true), chords: ["Em7", "G"]
         )
         let remote = SharedStubs.TabRemoteUiState(Shared.TabRemoteUiState(tvName: "Den", tv: tv, reconnecting: false, problem: .castTabNotShown))
         XCTAssertEqual(remote.tvName, "Den")
@@ -43,7 +43,9 @@ final class GoogleCastTests: XCTestCase {
         XCTAssertTrue(remote.isSimplified && remote.isAutoscrolling)
         XCTAssertEqual(remote.progress, 0.5)
         XCTAssertEqual(remote.autoscrollSpeed, 0.25)
-        XCTAssertEqual(remote.currentChord, "Em7")
+        XCTAssertEqual(remote.useFlats, true)
+        XCTAssertEqual(remote.hasChords, true)
+        XCTAssertTrue(remote.isReady)
         XCTAssertEqual(remote.problem, .messageCastTabNotShown)
     }
 }

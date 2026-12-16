@@ -1,17 +1,24 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -21,19 +28,23 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.TextDecrease
 import androidx.compose.material.icons.filled.TextIncrease
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,19 +56,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.cast.CastTvMessage
+import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.KeepScreenOn
 
-/** What the remote can ask the TV for */
+/** What the remote can ask the TV for, and the fingerings it shows itself */
 class TabRemoteActions(
     val onStop: () -> Unit,
     val onPlayPause: (running: Boolean) -> Unit,
@@ -65,16 +81,18 @@ class TabRemoteActions(
     val onSeek: (Float) -> Unit,
     val onTranspose: (halfSteps: Int) -> Unit,
     val onSimplify: (enabled: Boolean) -> Unit,
+    val onUseFlats: (enabled: Boolean) -> Unit,
     val onZoom: (bigger: Boolean) -> Unit,
     val onSpeed: (Float) -> Unit,
     val onRetry: () -> Unit,
+    val onPinChords: (pinned: Boolean) -> Unit,
 )
 
 /**
  * The tab screen while the phone controls a TV that shows the tab: the tab itself is on the TV, so
  * this has what you reach for while playing: autoscroll, paging, the position in the tab, the key,
  * the next song of the playlist and the chord fingerings. It shows what the TV says it shows
- * ([TabRemoteUiState.tv]).
+ * ([TabRemoteUiState.tv]). Casting is stopped with the Cast button, like in other apps.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,80 +104,135 @@ fun TabRemote(
     onChordClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     onPlaylistEntry: (entryId: Int?) -> Unit = {},
+    onSharePrivateTab: () -> Unit = {},
 ) {
     val tv = remote.tv
+    val hasChords = tv?.chords?.isNotEmpty() ?: state.hasChords
+    KeepScreenOn()
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(modifier = Modifier.safeDrawingPadding()) {
-            TopAppBar(
-                title = {
-                    Text(
-                        // the TV's, in case somebody picked another tab there
-                        text = tv?.title ?: state.tab?.songName.orEmpty(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.generic_action_back))
-                    }
-                },
-                actions = { EditionServices.CastButton() },
-            )
-            BoxWithConstraints(modifier = Modifier.weight(1f)) {
-                // a phone on its side has no room for everything in one column
-                val sideBySide = maxWidth > maxHeight && maxHeight < 480.dp
-                val padding = Modifier.padding(horizontal = 16.dp)
-                if (sideBySide) {
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        ScrollingColumn(Modifier.weight(1f).then(padding)) {
-                            RemoteStatus(state, remote, actions)
-                            PlaybackControls(tv, actions)
+        BoxWithConstraints {
+            val chordsPinned = state.chords.pinned && hasChords
+            val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
+            // a phone on its side has no room for everything in one column
+            val sideBySide = maxWidth > maxHeight && maxHeight < 480.dp
+            val railColumns = TabPageLayout.maxChordRailColumns(minOf(maxWidth, maxHeight).value)
+            Row {
+                // the rail leaves room for the system bars on its side itself
+                val sides = if (chordsInRail) WindowInsetsSides.Vertical + WindowInsetsSides.Start else WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    RemoteTopBar(state, remote, onNavigateBack, onSharePrivateTab)
+                    if (sideBySide) {
+                        RemoteStatus(state, remote, actions, Modifier.padding(horizontal = 16.dp))
+                        Row(modifier = Modifier.weight(1f)) {
+                            ScrollingColumn(Modifier.weight(1f)) { PlaybackControls(remote, actions) }
+                            ScrollingColumn(Modifier.weight(1f)) {
+                                ViewControls(state, remote, hasChords, actions)
+                                PlaylistControls(state, onPlaylistEntry)
+                            }
                         }
-                        ScrollingColumn(Modifier.weight(1f).then(padding)) { ViewControls(state, tv, actions, onPlaylistEntry) }
-                    }
-                } else {
-                    ScrollingColumn(Modifier.fillMaxSize().then(padding)) {
-                        RemoteStatus(state, remote, actions)
-                        PlaybackControls(tv, actions)
-                        ViewControls(state, tv, actions, onPlaylistEntry)
+                    } else {
+                        ScrollingColumn(Modifier.weight(1f).widthIn(max = CONTROLS_MAX_WIDTH)) {
+                            RemoteStatus(state, remote, actions)
+                            PlaybackControls(remote, actions)
+                            ViewControls(state, remote, hasChords, actions)
+                        }
+                        PlaylistControls(state, onPlaylistEntry, Modifier.widthIn(max = CONTROLS_MAX_WIDTH).padding(horizontal = 16.dp))
+                        if (chordsPinned && !chordsInRail) {
+                            PinnedChords(
+                                chords = state.chords.pinnedVariations,
+                                pianoChords = state.chords.pinnedPianoChords,
+                                instrument = state.chords.instrument,
+                                notation = state.chords.chordNotation,
+                                // it isn't at the top of the screen, so it needs no room for the status bar
+                                stuckFraction = 0f,
+                                onChordClick = onChordClick,
+                            )
+                        }
                     }
                 }
-            }
-
-            if (state.chords.pinned && state.hasChords) {
-                PinnedChords(
-                    chords = state.chords.pinnedVariations,
-                    pianoChords = state.chords.pinnedPianoChords,
-                    instrument = state.chords.instrument,
-                    notation = state.chords.chordNotation,
-                    onChordClick = onChordClick,
-                )
-            } else {
-                Spacer(Modifier.height(8.dp))
+                if (chordsInRail) {
+                    ChordRail(
+                        chords = state.chords.pinnedVariations,
+                        pianoChords = state.chords.pinnedPianoChords,
+                        instrument = state.chords.instrument,
+                        notation = state.chords.chordNotation,
+                        maxColumns = railColumns,
+                        bottomClearance = 8.dp,
+                        onChordClick = onChordClick,
+                    )
+                }
             }
         }
     }
 }
 
+/** How wide the controls get, so they stay within reach on a tablet */
+private val CONTROLS_MAX_WIDTH = 560.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RemoteTopBar(state: TabUiState, remote: TabRemoteUiState, onNavigateBack: () -> Unit, onSharePrivateTab: () -> Unit) {
+    // the TV's, in case somebody picked another tab there
+    val tabId = remote.tv?.tabId ?: state.tab?.tabId
+    val title = remote.tv?.title ?: state.tab?.songName.orEmpty()
+    TopAppBar(
+        title = {
+            Column {
+                Text(text = title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (remote.ready) {
+                    Text(
+                        text = stringResource(R.string.tab_remote_casting_to, remote.tvName),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+        navigationIcon = {
+            IconButton(onClick = onNavigateBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.generic_action_back))
+            }
+        },
+        actions = {
+            EditionServices.CastButton()
+            if (tabId != null) {
+                ShareTabButton(
+                    title = title,
+                    shareUrl = TabLink.link(tabId),
+                    onShareClick = onSharePrivateTab.takeIf { state.sharesPrivateTab && tabId == state.tab?.tabId },
+                )
+            }
+        },
+    )
+}
+
 @Composable
 private fun ScrollingColumn(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content,
     )
 }
 
-/** Which TV shows the tab, or what it's waiting for or went wrong, with a button to try again */
+/**
+ * While the TV doesn't show the tab: what it's waiting for or went wrong, with buttons to try again
+ * and to stop
+ */
 @Composable
-private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: TabRemoteActions) {
+private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: TabRemoteActions, modifier: Modifier = Modifier) {
     val tv = remote.tv
     // a TV that took longer than expected may still have opened it
     val problem = remote.problem.takeIf { tv?.tabId == null || tv.tabId != state.tab?.tabId }
     val waiting = remote.reconnecting || (tv?.tabId == null && problem == null)
-    Card(modifier = Modifier.fillMaxWidth()) {
+    if (!waiting && problem == null) return
+    Card(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -168,8 +241,7 @@ private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: T
                 text = when {
                     remote.reconnecting -> stringResource(R.string.tab_remote_reconnecting, remote.tvName)
                     problem != null -> stringResource(problem.stringRes())
-                    waiting -> stringResource(R.string.tab_remote_waiting)
-                    else -> stringResource(R.string.tab_remote_casting_to, remote.tvName)
+                    else -> stringResource(R.string.tab_remote_waiting)
                 },
                 modifier = Modifier.weight(1f).padding(vertical = 12.dp),
                 style = MaterialTheme.typography.titleMedium,
@@ -185,10 +257,13 @@ private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: T
 
 /** Where the tab is scrolled to, paging, and autoscroll with its speed */
 @Composable
-private fun PlaybackControls(tv: CastTvMessage.State?, actions: TabRemoteActions) {
+private fun PlaybackControls(remote: TabRemoteUiState, actions: TabRemoteActions) {
+    val tv = remote.tv
     RemoteSlider(
         tvValue = tv?.progress ?: 0f,
         description = stringResource(R.string.tab_remote_progress),
+        enabled = remote.ready,
+        thin = true,
         onChange = actions.onSeek,
         onRelease = actions.onSeek,
     )
@@ -198,27 +273,28 @@ private fun PlaybackControls(tv: CastTvMessage.State?, actions: TabRemoteActions
         horizontalArrangement = Arrangement.spacedBy(24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { actions.onPage(false) }, modifier = Modifier.size(56.dp)) {
+        FilledTonalIconButton(onClick = { actions.onPage(false) }, modifier = Modifier.size(64.dp), enabled = remote.ready) {
             Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.tab_remote_page_up), Modifier.size(36.dp))
         }
-        FilledIconButton(onClick = { actions.onPlayPause(!running) }, modifier = Modifier.size(80.dp)) {
+        FilledIconButton(onClick = { actions.onPlayPause(!running) }, modifier = Modifier.size(80.dp), enabled = remote.ready) {
             Icon(
                 imageVector = if (running) Icons.Default.Pause else Icons.Default.PlayArrow,
                 contentDescription = stringResource(if (running) R.string.tab_remote_pause else R.string.tab_remote_play),
                 modifier = Modifier.size(44.dp),
             )
         }
-        IconButton(onClick = { actions.onPage(true) }, modifier = Modifier.size(56.dp)) {
+        FilledTonalIconButton(onClick = { actions.onPage(true) }, modifier = Modifier.size(64.dp), enabled = remote.ready) {
             Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.tab_remote_page_down), Modifier.size(36.dp))
         }
     }
 
     tv?.autoscrollSpeed?.let { speed ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Default.Speed, contentDescription = null)
+            Text(stringResource(R.string.tab_remote_speed_label), style = MaterialTheme.typography.labelLarge)
             RemoteSlider(
                 tvValue = speed,
                 description = stringResource(R.string.tab_remote_speed),
+                enabled = remote.ready,
                 onRelease = actions.onSpeed,
                 modifier = Modifier.weight(1f),
             )
@@ -226,79 +302,155 @@ private fun PlaybackControls(tv: CastTvMessage.State?, actions: TabRemoteActions
     }
 }
 
-/** The key, the text size, simpler chords, the chord being played, and the next song */
+/** The key, the text size, and how chords are shown */
 @Composable
-private fun ViewControls(state: TabUiState, tv: CastTvMessage.State?, actions: TabRemoteActions, onPlaylistEntry: (entryId: Int?) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { actions.onTranspose(-1) }) {
-            Icon(Icons.Default.Remove, stringResource(R.string.tab_remote_transpose_down))
-        }
-        Text(
-            text = stringResource(R.string.tab_transpose, tv?.transpose ?: state.transpose),
-            style = MaterialTheme.typography.titleMedium,
+private fun ViewControls(state: TabUiState, remote: TabRemoteUiState, hasChords: Boolean, actions: TabRemoteActions) {
+    val tv = remote.tv
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Stepper(
+            label = stringResource(R.string.tab_remote_transpose_label),
+            value = (tv?.transpose ?: state.transpose).toString(),
+            lessIcon = Icons.Default.Remove,
+            lessDescription = stringResource(R.string.tab_remote_transpose_down),
+            moreIcon = Icons.Default.Add,
+            moreDescription = stringResource(R.string.tab_remote_transpose_up),
+            enabled = remote.ready,
+            onStep = { more -> actions.onTranspose(if (more) 1 else -1) },
+            modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = { actions.onTranspose(1) }) {
-            Icon(Icons.Default.Add, stringResource(R.string.tab_remote_transpose_up))
-        }
-        Spacer(Modifier.size(16.dp))
-        IconButton(onClick = { actions.onZoom(false) }) {
-            Icon(Icons.Default.TextDecrease, stringResource(R.string.tab_remote_text_smaller))
-        }
-        IconButton(onClick = { actions.onZoom(true) }) {
-            Icon(Icons.Default.TextIncrease, stringResource(R.string.tab_remote_text_bigger))
-        }
-    }
-    if (state.hasChords) {
-        FilterChip(
-            selected = tv?.simplify == true,
-            onClick = { actions.onSimplify(tv?.simplify != true) },
-            label = { Text(stringResource(R.string.tab_simplify)) },
+        Stepper(
+            label = stringResource(R.string.tab_remote_text_size),
+            lessIcon = Icons.Default.TextDecrease,
+            lessDescription = stringResource(R.string.tab_remote_text_smaller),
+            moreIcon = Icons.Default.TextIncrease,
+            moreDescription = stringResource(R.string.tab_remote_text_bigger),
+            enabled = remote.ready,
+            onStep = actions.onZoom,
+            modifier = Modifier.weight(1f),
         )
     }
-    tv?.currentChord?.let { chord ->
-        Text(stringResource(R.string.tab_remote_current_chord), style = MaterialTheme.typography.labelMedium)
-        Text(chord, style = MaterialTheme.typography.displaySmall)
+    if (hasChords) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            FilterChip(
+                selected = tv?.simplify == true,
+                onClick = { actions.onSimplify(tv?.simplify != true) },
+                enabled = remote.ready,
+                label = { Text(stringResource(R.string.tab_simplify)) },
+            )
+            val useFlats = tv?.useFlats ?: state.chords.useFlats
+            FilterChip(
+                selected = useFlats,
+                onClick = { actions.onUseFlats(!useFlats) },
+                enabled = remote.ready,
+                label = { Text(stringResource(R.string.tab_use_flats)) },
+            )
+            // the fingerings are on the phone, so they don't need the TV
+            FilterChip(
+                selected = state.chords.pinned,
+                onClick = { actions.onPinChords(!state.chords.pinned) },
+                label = { Text(stringResource(R.string.tab_remote_chords)) },
+                leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
+            )
+        }
     }
-    state.playlist?.let { playlist ->
-        TabPlaylistNavigation(
-            title = playlist.title,
-            nextSongButtonEnabled = playlist.nextEntryId != null,
-            previousSongButtonEnabled = playlist.previousEntryId != null,
-            onNextSongClick = { onPlaylistEntry(playlist.nextEntryId) },
-            onPreviousSongClick = { onPlaylistEntry(playlist.previousEntryId) },
-        )
+}
+
+/** A label, with the value under it if there's one to show, between buttons for less and more of it */
+@Composable
+private fun Stepper(
+    label: String,
+    lessIcon: ImageVector,
+    lessDescription: String,
+    moreIcon: ImageVector,
+    moreDescription: String,
+    enabled: Boolean,
+    onStep: (more: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    value: String? = null,
+) {
+    Card(modifier = modifier) {
+        Row(modifier = Modifier.height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onStep(false) }, enabled = enabled) { Icon(lessIcon, lessDescription) }
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = if (value == null) 2 else 1, overflow = TextOverflow.Ellipsis)
+                if (value != null) Text(value, style = MaterialTheme.typography.titleMedium)
+            }
+            IconButton(onClick = { onStep(true) }, enabled = enabled) { Icon(moreIcon, moreDescription) }
+        }
     }
+}
+
+/** The playlist the tab was opened from, with its previous and next songs */
+@Composable
+private fun PlaylistControls(state: TabUiState, onPlaylistEntry: (entryId: Int?) -> Unit, modifier: Modifier = Modifier) {
+    val playlist = state.playlist ?: return
+    TabPlaylistNavigation(
+        modifier = modifier,
+        title = playlist.title,
+        nextSongButtonEnabled = playlist.nextEntryId != null,
+        previousSongButtonEnabled = playlist.previousEntryId != null,
+        onNextSongClick = { onPlaylistEntry(playlist.nextEntryId) },
+        onPreviousSongClick = { onPlaylistEntry(playlist.previousEntryId) },
+    )
 }
 
 /**
  * A slider for something the TV says ([tvValue]). It stays under the finger while dragged, and where
  * it was left until the TV says something new, rather than jumping to what the TV last said.
+ *
+ * @param thin Draws it as a line with a round handle, as players do for the position
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RemoteSlider(
     tvValue: Float,
     description: String,
+    enabled: Boolean,
     onRelease: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    thin: Boolean = false,
     onChange: (Float) -> Unit = {},
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragged by remember { mutableStateOf(tvValue) }
     var left by remember(tvValue) { mutableStateOf<Float?>(null) }
-    Slider(
-        value = if (dragging) dragged else left ?: tvValue,
-        onValueChange = {
-            dragging = true
-            dragged = it
-            onChange(it)
-        },
-        onValueChangeFinished = {
-            dragging = false
-            left = dragged
-            onRelease(dragged)
-        },
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = description },
-    )
+    val value = if (dragging) dragged else left ?: tvValue
+    val onValueChange: (Float) -> Unit = {
+        dragging = true
+        dragged = it
+        onChange(it)
+    }
+    val onValueChangeFinished = {
+        dragging = false
+        left = dragged
+        onRelease(dragged)
+    }
+    val sliderModifier = modifier.fillMaxWidth().semantics { contentDescription = description }
+    if (thin) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val sliderState = remember { SliderState(value = value) }
+        sliderState.value = value
+        Slider(
+            state = sliderState,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
+            modifier = sliderModifier,
+            enabled = enabled,
+            interactionSource = interactionSource,
+            thumb = { SliderDefaults.Thumb(interactionSource = interactionSource, enabled = enabled, thumbSize = DpSize(20.dp, 20.dp)) },
+            track = {
+                SliderDefaults.Track(
+                    sliderState = it,
+                    modifier = Modifier.height(4.dp),
+                    enabled = enabled,
+                    drawStopIndicator = null,
+                    thumbTrackGapSize = 0.dp,
+                )
+            },
+        )
+    } else {
+        Slider(value = value, onValueChange = onValueChange, onValueChangeFinished = onValueChangeFinished, modifier = sliderModifier, enabled = enabled)
+    }
 }
 
 @Composable
@@ -309,9 +461,9 @@ private fun TabRemotePreview() {
             state = TabUiState(playlist = TabPlaylistUiState(title = "Campfire", nextEntryId = 2)),
             remote = TabRemoteUiState(
                 tvName = "Living room TV",
-                tv = CastTvMessage.State(tabId = "1", title = "Wonderwall", transpose = 2, autoscroll = true, autoscrollSpeed = 0.4f, progress = 0.4f, currentChord = "Em7"),
+                tv = CastTvMessage.State(tabId = "1", title = "Wonderwall", transpose = 2, autoscroll = true, autoscrollSpeed = 0.4f, progress = 0.4f),
             ),
-            actions = TabRemoteActions({}, {}, {}, {}, {}, {}, {}, {}, {}),
+            actions = TabRemoteActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
             onNavigateBack = {},
             onChordClick = {},
         )
