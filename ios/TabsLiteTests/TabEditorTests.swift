@@ -275,6 +275,28 @@ final class EditorContentTests: XCTestCase {
         XCTAssertEqual(chords(c, 0), [])
     }
 
+    func testMovingAChordOntoAnotherPushesItAlong() {
+        var c = content("abcdefg")
+        for (column, name) in [(1, "A"), (2, "B"), (3, "C"), (6, "D")] { c = c.addChord(line: 0, column: column, name: name) }
+        c = c.moveChord(line: 0, chordIndex: 0, delta: 1)
+        XCTAssertEqual(chords(c, 0), [p(2, "A"), p(3, "B"), p(4, "C"), p(6, "D")])
+    }
+
+    func testMovingAChordLeftOntoAnotherPushesItLeft() {
+        var c = content("abcdefg")
+        for (column, name) in [(1, "A"), (2, "B"), (3, "C")] { c = c.addChord(line: 0, column: column, name: name) }
+        c = c.moveChord(line: 0, chordIndex: 2, delta: -1)
+        XCTAssertEqual(chords(c, 0), [p(0, "A"), p(1, "B"), p(2, "C")])
+    }
+
+    func testAChordCannotPushAnotherPastTheStartOfTheLine() {
+        var c = content("abcdefg")
+        for (column, name) in [(0, "A"), (1, "B")] { c = c.addChord(line: 0, column: column, name: name) }
+        let before = chords(c, 0)
+        c = c.moveChord(line: 0, chordIndex: 1, delta: -1)
+        XCTAssertEqual(chords(c, 0), before)
+    }
+
     func testAHeadingOnAnEmptyLineReplacesIt() {
         let (edited, cursor) = content("one", "", "two").insertSectionHeader(line: 1, name: "Chorus")
         XCTAssertEqual(edited.lines.map(\.line.text), ["one", "[Chorus]", "", "two"])

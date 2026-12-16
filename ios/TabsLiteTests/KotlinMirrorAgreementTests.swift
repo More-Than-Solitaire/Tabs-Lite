@@ -81,6 +81,22 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         }
     }
 
+    func testChordPickerListsAreKotlins() {
+        XCTAssertEqual(SharedStubs.CommonChords.roots, Shared.CommonChords.shared.ROOTS)
+        XCTAssertEqual(SharedStubs.CommonChords.kinds, Shared.CommonChords.shared.KINDS)
+    }
+
+    func testAlmostInTuneIsKotlins() {
+        XCTAssertEqual(SharedStubs.TunerReading.almostInTuneCents, Shared.TunerReading.companion.ALMOST_IN_TUNE_CENTS)
+        for cents in [0.0, 4.9, 5.0, 5.1, 9.0, -5.0, -5.1, -20.0] {
+            for inTune in [false, true] {
+                let kotlin = Shared.TunerReading(hz: 110, targetMidi: 45, cents: cents, stringIndex: nil, inTune: inTune)
+                let mirror = SharedStubs.TunerReading(hz: 110, targetMidi: 45, cents: cents, stringIndex: nil, inTune: inTune)
+                XCTAssertEqual(mirror.almostInTune, kotlin.almostInTune, "\(cents) \(inTune)")
+            }
+        }
+    }
+
     /// Compares case names, ignoring how each side writes them (`VERY_COMMON`, `veryCommon`), and that Kotlin/Native
     /// exports `NEW` as `theNew`, since `new` is an Objective-C method name
     private func assertSameCases<Kotlin: CaseIterable, Mirror: CaseIterable>(

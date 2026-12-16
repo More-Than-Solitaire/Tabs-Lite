@@ -75,11 +75,13 @@ final class ChordMarkTests: XCTestCase {
 
     func testMovingAChordPastAnotherChangesItsIndex() {
         XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 4, 8], chordIndex: 0, delta: 1), 0)
-        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 4, 8], chordIndex: 0, delta: 5), 1)
-        // stopped at column 0, the first chord's column, so it goes after it (as Kotlin's stable sortedBy does)
-        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 4, 8], chordIndex: 2, delta: -9), 1)
-        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [1, 4, 8], chordIndex: 2, delta: -8), 0)
-        // onto another chord's column: the sort is stable, so it stays on its side
+        // pushes the chords it lands on along, so it keeps its place among them
+        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 4, 8], chordIndex: 0, delta: 5), 0)
+        // a chord that would be pushed before column 0 stops the move
+        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 4, 8], chordIndex: 2, delta: -9), 2)
+        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [1, 4, 8], chordIndex: 2, delta: -8), 2)
+        XCTAssertEqual(ChordMark.indexAfterMove(offsets: [1, 4, 8], chordIndex: 2, delta: -2), 2)
+        // onto another chord's column: it pushes that chord on
         XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 1], chordIndex: 0, delta: 1), 0)
         XCTAssertEqual(ChordMark.indexAfterMove(offsets: [0, 1], chordIndex: 1, delta: -1), 1)
         // never before the start of the line
