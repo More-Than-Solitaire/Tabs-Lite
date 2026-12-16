@@ -68,6 +68,7 @@ import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.labelResId
 import com.gbros.tabslite.ui.common.NotificationAccessDialog
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.tvFieldKeys
 import com.gbros.tabslite.utilities.COPYRIGHT_POLICY_URL
 import com.gbros.tabslite.utilities.openWebPage
 import kotlin.math.roundToInt
@@ -350,7 +351,7 @@ private fun PageTurnerSetting(
                 singleLine = true,
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                 colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                modifier = Modifier.tvFieldKeys { expanded = true }.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
             )
             ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 PageTurnerMode.entries.forEach { option ->

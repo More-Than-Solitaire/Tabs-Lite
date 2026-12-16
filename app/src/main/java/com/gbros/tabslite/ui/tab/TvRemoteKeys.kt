@@ -19,33 +19,43 @@ private const val LINES_PER_PRESS = 3f
 private val PLAY_KEYS = setOf(Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause)
 
 /**
- * Handle a TV remote's keys on the tab screen: Up and Down scroll a few lines, Left and Right (and
- * the channel / page keys) a page, and Select or Play/Pause toggles autoscroll. At the top of the
- * tab, Up, Left and Select aren't handled, so the D-pad can move to and press the buttons.
+ * Handle a TV remote's keys on the tab screen. While reading, the remote scrolls the tab: Up and Down a
+ * few lines, Left and Right (and the channel / page keys) a page, and Select toggles autoscroll. Up at
+ * the top of the tab goes to the buttons above it, and Down at the end to the ones below it. While one of
+ * those has focus ([onControl]) the D-pad and Select are its own, until moving back over the tab. Play and
+ * Pause toggle autoscroll either way.
  *
+ * @param goToTopControls Give focus to the buttons above the tab
+ * @param goToEndControls Give focus to the buttons below the tab, if it has any
  * @return true if the event was consumed
  */
 internal fun handleTvRemoteKeyEvent(
     event: KeyEvent,
+    onControl: Boolean,
     atTop: Boolean,
+    atEnd: Boolean,
     viewportHeightPx: Int,
     lineHeightPx: Float,
     onToggleAutoscroll: () -> Unit,
     scrollBy: (Float) -> Unit,
+    goToTopControls: () -> Unit,
+    goToEndControls: () -> Unit,
 ): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
-    return when (event.key) {
-        Key.DirectionDown -> { scrollBy(LINES_PER_PRESS * lineHeightPx); true }
-        Key.DirectionUp -> if (atTop) false else { scrollBy(-LINES_PER_PRESS * lineHeightPx); true }
-        Key.DirectionRight, Key.PageDown, Key.ChannelDown -> { scrollBy(viewportHeightPx * PAGE_FRACTION); true }
-        Key.DirectionLeft, Key.PageUp, Key.ChannelUp -> if (atTop) false else { scrollBy(-viewportHeightPx * PAGE_FRACTION); true }
-        Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> {
-            // at the top Select is left to the focused button; Play and Pause always work
-            if (atTop && event.key !in PLAY_KEYS) return false
-            // a held key repeats; toggling on every repeat would flicker autoscroll on and off
-            if (event.nativeKeyEvent.repeatCount == 0) onToggleAutoscroll()
-            true
-        }
-        else -> false
+    // a held key repeats: it scrolls on, but doesn't run into the buttons or flicker autoscroll on and off
+    val firstPress = event.nativeKeyEvent.repeatCount == 0
+    if (event.key in PLAY_KEYS) {
+        if (firstPress) onToggleAutoscroll()
+        return true
     }
+    if (onControl) return false
+    when (event.key) {
+        Key.DirectionDown -> if (atEnd) { if (firstPress) goToEndControls() } else scrollBy(LINES_PER_PRESS * lineHeightPx)
+        Key.DirectionUp -> if (atTop) { if (firstPress) goToTopControls() } else scrollBy(-LINES_PER_PRESS * lineHeightPx)
+        Key.DirectionRight, Key.PageDown, Key.ChannelDown -> scrollBy(viewportHeightPx * PAGE_FRACTION)
+        Key.DirectionLeft, Key.PageUp, Key.ChannelUp -> scrollBy(-viewportHeightPx * PAGE_FRACTION)
+        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (firstPress) onToggleAutoscroll()
+        else -> return false
+    }
+    return true
 }

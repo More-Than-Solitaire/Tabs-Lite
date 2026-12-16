@@ -58,6 +58,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.AddToPlaylistDialog
+import com.gbros.tabslite.utilities.LocalIsTv
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,6 +130,8 @@ fun TabTopAppBar(isFavorite: Boolean,
                  navigationIcon: (@Composable () -> Unit)? = null,
 ) {
     val currentContext = LocalContext.current
+    // a TV has no apps to share with or files to pick, and the editor needs a touchscreen
+    val isTv = LocalIsTv.current
 
     // remember whether three-dot menu is shown currently
     var showMenu by remember { mutableStateOf(false) }
@@ -190,20 +193,22 @@ fun TabTopAppBar(isFavorite: Boolean,
                 }
             }
 
-            IconButton(onClick = onShareClick ?: {
-                val sendIntent: Intent = Intent().apply {
-                    action = Intent.ACTION_SEND
-                    putExtra(Intent.EXTRA_TEXT, shareUrl)
-                    putExtra(Intent.EXTRA_TITLE, title)
-                    type = "text/plain"
+            if (!isTv) {
+                IconButton(onClick = onShareClick ?: {
+                    val sendIntent: Intent = Intent().apply {
+                        action = Intent.ACTION_SEND
+                        putExtra(Intent.EXTRA_TEXT, shareUrl)
+                        putExtra(Intent.EXTRA_TITLE, title)
+                        type = "text/plain"
+                    }
+                    val shareIntent = Intent.createChooser(sendIntent, null)
+                    currentContext.startActivity(shareIntent)
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = stringResource(R.string.generic_action_share),
+                    )
                 }
-                val shareIntent = Intent.createChooser(sendIntent, null)
-                currentContext.startActivity(shareIntent)
-            }) {
-                Icon(
-                    imageVector = Icons.Default.Share,
-                    contentDescription = stringResource(R.string.generic_action_share),
-                )
             }
 
             IconButton(onClick = { showMenu = !showMenu }) {
@@ -284,34 +289,36 @@ fun TabTopAppBar(isFavorite: Boolean,
                         onReloadClick()
                     }
                 )
-                DropdownMenuItem(
-                    text = {
-                        Row {
-                            Icon(imageVector = Icons.Default.ImportExport, contentDescription = null)
-                            Text(text = stringResource(R.string.action_import_export), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                if (!isTv) {
+                    DropdownMenuItem(
+                        text = {
+                            Row {
+                                Icon(imageVector = Icons.Default.ImportExport, contentDescription = null)
+                                Text(text = stringResource(R.string.action_import_export), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                            }
+                        },
+                        onClick = {
+                            showMenu = false
+                            showImportExportDialog = true
                         }
-                    },
-                    onClick = {
-                        showMenu = false
-                        showImportExportDialog = true
-                    }
-                )
-                DropdownMenuItem(
-                    text = {
-                        Row {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = stringResource(R.string.action_edit_tab),
-                            )
-                            Text(text = stringResource(R.string.action_edit_tab), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Row {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = stringResource(R.string.action_edit_tab),
+                                )
+                                Text(text = stringResource(R.string.action_edit_tab), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                            }
+                        },
+                        onClick = {
+                            showMenu = false
+                            // navigate to tab edit screen
+                            onEditTabClick()
                         }
-                    },
-                    onClick = {
-                        showMenu = false
-                        // navigate to tab edit screen
-                        onEditTabClick()
-                    }
-                )
+                    )
+                }
                 DropdownMenuItem(
                     text = {
                         Row {

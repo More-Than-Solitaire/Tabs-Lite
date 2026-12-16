@@ -99,6 +99,13 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HideSystemBars
 import com.gbros.tabslite.utilities.KeepScreenOn
 import com.gbros.tabslite.utilities.LocalIsTv
+import com.gbros.tabslite.utilities.hasMicrophone
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
 import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
 import com.gbros.tabslite.utilities.ProvideKeyboardShortcutHelp
@@ -319,6 +326,7 @@ private fun TabDestination(
     navigationIcon: (@Composable () -> Unit)? = null,
 ) {
     val app = LocalContext.current.appContainer
+    val hasMicrophone = LocalContext.current.hasMicrophone()
 
     // default the font size to whatever the user default font size is.  This respects system font settings.
     val defaultFontSize = MaterialTheme.typography.bodyLarge.fontSize
@@ -344,7 +352,7 @@ private fun TabDestination(
             playlists = app.playlists,
             account = app.account,
             settings = app.settings,
-            audioInput = app.newAudioInput(),
+            audioInput = if (hasMicrophone) app.newAudioInput() else null,
             feedback = app.feedback,
             documents = app.documents,
             pdfWriter = app.tabPdfWriter,
@@ -620,7 +628,32 @@ fun TabScreen(
     val currentChord = state.currentChord
     val followedChordPosition = remember { FollowedChordPosition() }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    // on a TV focus is either on the tab, which the remote then scrolls, or on one of the buttons around it
+    val isTv = LocalIsTv.current
+    val readingFocus = remember { FocusRequester() }
+    val topControlsFocus = remember { FocusRequester() }
+    val endControlsFocus = remember { FocusRequester() }
+    var controlHasFocus by remember { mutableStateOf(false) }
+    val tvFocus = if (isTv) {
+        Modifier
+            .onFocusChanged { controlHasFocus = it.hasFocus && !it.isFocused }
+            .focusRequester(readingFocus)
+            .focusTarget()
+    } else Modifier
+    // moving from a button onto the tab goes back to reading it, rather than to the first chord in it
+    val backToReading = if (isTv) {
+        Modifier
+            .focusProperties {
+                onEnter = {
+                    cancelFocusChange()
+                    readingFocus.requestFocus()
+                }
+            }
+            .focusGroup()
+    } else Modifier
+    if (isTv) LaunchedEffect(Unit) { readingFocus.requestFocus() }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().then(tvFocus)) {
     val smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp.toFloat()
     val largeScreen = smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP
     // in landscape the pinned chords go down the side, rather than taking height from the tab
@@ -666,15 +699,20 @@ fun TabScreen(
         )
     }
 
-    if (LocalIsTv.current) {
+    if (isTv) {
         OnKeyboardShortcut { event ->
             handleTvRemoteKeyEvent(
                 event = event,
+                onControl = controlHasFocus,
                 atTop = !scrollState.canScrollBackward,
+                atEnd = !scrollState.canScrollForward,
                 viewportHeightPx = scrollState.layoutInfo.viewportSize.height,
                 lineHeightPx = lineHeightPx,
                 onToggleAutoscroll = onAutoscrollButtonClick,
                 scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } },
+                goToTopControls = { topControlsFocus.requestFocus() },
+                // only a playlist's tab has buttons at its end
+                goToEndControls = { if (state.playlist != null && state.loadingState is LoadingState.Success) endControlsFocus.requestFocus() },
             )
         }
     }
@@ -751,7 +789,7 @@ fun TabScreen(
     )
     {
         item {
-            TabTopAppBar(
+            Box(modifier = Modifier.focusRequester(topControlsFocus).focusGroup()) { TabTopAppBar(
                 title = titleBuilder.toString(),
                 allPlaylists = state.addToPlaylist.playlists,
                 selectedPlaylistTitle = state.addToPlaylist.selected?.title,
@@ -804,7 +842,7 @@ fun TabScreen(
                 },
                 showImport = state.showImport,
                 showNote = state.showNote,
-            )
+            ) }
 
             Text(  // Tab title
                 text = titleBuilder,
@@ -895,15 +933,17 @@ fun TabScreen(
             // content
             itemsIndexed(items = state.content) { blockIndex, block ->
                 val playingChord = currentChord?.takeIf { it.blockIndex == blockIndex }
-                TabContentBlockView(
-                    block = block,
-                    fontSizeSp = state.fontSizeSp,
-                    fontStyle = state.fontStyle,
-                    notation = state.chords.chordNotation,
-                    highlightedChordOffset = playingChord?.charOffset,
-                    onHighlightedChordPositioned = { y -> playingChord?.let { followedChordPosition.chord = it to y } },
-                    onChordClick = onTextClick
-                )
+                Box(modifier = backToReading) {
+                    TabContentBlockView(
+                        block = block,
+                        fontSizeSp = state.fontSizeSp,
+                        fontStyle = state.fontStyle,
+                        notation = state.chords.chordNotation,
+                        highlightedChordOffset = playingChord?.charOffset,
+                        onHighlightedChordPositioned = { y -> playingChord?.let { followedChordPosition.chord = it to y } },
+                        onChordClick = onTextClick
+                    )
+                }
             }
             item {
                 // rate the tab once you've seen all of it. Private tabs aren't rated, and nothing is
@@ -922,7 +962,7 @@ fun TabScreen(
                 Spacer(modifier = Modifier.padding(vertical = 24.dp))
                 if (playlist != null) {
                     TabPlaylistNavigation(
-                        modifier = Modifier.padding(end = AUTOSCROLL_BUTTON_CLEARANCE),
+                        modifier = Modifier.padding(end = AUTOSCROLL_BUTTON_CLEARANCE).focusRequester(endControlsFocus).focusGroup(),
                         title = playlist.title,
                         nextSongButtonEnabled = playlist.nextEntryId != null,
                         previousSongButtonEnabled = playlist.previousEntryId != null,
