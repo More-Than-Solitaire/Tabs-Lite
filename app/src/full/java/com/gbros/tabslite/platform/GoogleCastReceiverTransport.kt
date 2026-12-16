@@ -7,9 +7,11 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.gbros.tabslite.data.cast.CastProtocol
 import com.gbros.tabslite.data.cast.CastReceiverTransport
 import com.google.android.gms.cast.tv.CastReceiverContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.withContext
 
 /**
  * The TV app's end of the Cast channel, over Cast Connect's receiver library. The receiver runs
@@ -39,7 +41,7 @@ class GoogleCastReceiverTransport(context: Context) : CastReceiverTransport {
         })
     }
 
-    override suspend fun send(message: String) {
+    override suspend fun send(message: String) = withContext(Dispatchers.Main.immediate) {
         receiver.senders.forEach { receiver.sendMessage(CastProtocol.NAMESPACE, it.senderId, message) }
     }
 }
