@@ -1878,7 +1878,8 @@ class TabViewModel(
      */
     fun onSimplifyOpened() {
         viewModelScope.launch {
-            if (state.value.chords.simplify.active) return@launch
+            // on a TV, how a phone simplifies chords stays until it's changed here
+            if (screen.value.phoneSimplify != null && state.value.chords.simplify.active) return@launch
             takeOverPhoneSimplify()
             val current = settings.current()
             var level = current.chordSimplifyLevel
