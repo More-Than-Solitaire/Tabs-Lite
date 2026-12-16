@@ -72,7 +72,8 @@ class TabRemoteTest {
     @Test
     fun theTabCanBeShared() {
         show()
-        compose.onNodeWithContentDescription("Share").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Share").assertIsDisplayed().assertIsEnabled()
     }
 
     @Test
@@ -88,6 +89,8 @@ class TabRemoteTest {
     fun theMenuIsGoneWhileTheTvShowsAnotherTab() {
         show(tv = CastTvMessage.State(tabId = "2", title = "Yesterday"), tab = Tab("1", songName = "Wonderwall", capo = 2))
         compose.onNodeWithContentDescription("More").assertDoesNotExist()
+        // the one on the TV can still be shared
+        compose.onNodeWithContentDescription("Share").assertIsDisplayed()
         compose.onNodeWithText("Capo: 2nd Fret").assertDoesNotExist()
     }
 

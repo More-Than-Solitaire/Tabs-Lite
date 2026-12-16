@@ -88,6 +88,19 @@ class FocusRingTest {
     }
 
     @Test
+    fun thereIsNoRingAroundTheWholeScreen() {
+        // as a tab has focus while it's being read
+        compose.setContent {
+            view = LocalView.current
+            Box(Modifier.size(100.dp, 200.dp).background(Color.White).focusRing(Color.Red)) {
+                Box(Modifier.size(100.dp, 200.dp).focusRequester(first).focusable())
+            }
+        }
+        compose.runOnIdle { first.requestFocus() }
+        assertEquals(emptyList<Int>(), ringRows())
+    }
+
+    @Test
     fun theRingMovesWithTheControlAsItScrolls() {
         showControls()
         compose.runOnIdle { second.requestFocus() }

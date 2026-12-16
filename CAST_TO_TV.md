@@ -49,7 +49,7 @@ Checked on a real TV, with debug and release builds: discovery, launching from t
 - While casting, every screen but the remote has a bar at the bottom that says what the TV shows (`CastBarViewModel`), with the Cast button. A tap goes back to the remote, from the playlist entry the tab was opened from.
 - A TV or Cast device without the app opens the receiver page (`web/public/cast.html`) instead. It answers the phone with `NotInstalled`, so the phone says what's missing at once. After installing the app it takes a new session, so there's no Try again.
 - A tab a phone opened starts at its first line on the TV; the header is up from there. The remote has the capo and a tuning that isn't standard, as the TV doesn't show them then.
-- Favorites and Add to playlist are in the remote's menu, to leave room for the title, and only while the TV shows the phone's own tab.
+- Favorites, Add to playlist and Share are in the remote's menu, to leave room for the title. While the TV shows another tab than the phone's own, there's only a button to share that one.
 - On Android the Cast SDK only starts once the account has Pro (`CastTransport.start`). On iOS it starts with the app, as the SDK expects, and looks for TVs after the first tap on the Cast button.
 - How far to simplify chords goes with `OpenTab` and `Simplify` (the slider's level and the changes to it). On the TV it's for the open tab only, and the TV's own setting stays as it is until it's changed there.
 - The TV answers `OpenTab` for the tab it already shows with its state, in case the phone missed it. A message of a newer protocol version is treated as unknown.

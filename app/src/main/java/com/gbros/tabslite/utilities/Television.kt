@@ -55,7 +55,8 @@ val LocalIsTv = compositionLocalOf { false }
 /**
  * Draw a ring around whichever control inside this has focus, so it can be seen from across a room
  * which one the TV remote is on. Put it on the whole screen; dialogs are windows of their own, which
- * it doesn't reach (they have the theme's stronger focus tint).
+ * it doesn't reach (they have the theme's stronger focus tint). There's no ring when what has focus fills
+ * the screen, as a tab does while it's being read.
  */
 fun Modifier.focusRing(color: Color): Modifier = this then FocusRingElement(color)
 
@@ -105,7 +106,7 @@ private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNo
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        val bounds = bounds?.takeUnless { it.isEmpty } ?: return
+        val bounds = bounds?.takeUnless { it.isEmpty || (it.width >= size.width && it.height >= size.height) } ?: return
         val width = 3.dp.toPx()
         // inside the control's edge, so it isn't cut off at the edge of the screen
         drawRoundRect(

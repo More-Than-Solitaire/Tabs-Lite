@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TextDecrease
 import androidx.compose.material.icons.filled.TextIncrease
 import androidx.compose.material3.Card
@@ -63,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -244,22 +246,20 @@ private fun RemoteTopBar(
         },
         actions = {
             EditionServices.CastButton()
-            if (tabId != null) {
-                ShareTabButton(
-                    title = title,
-                    shareUrl = TabLink.link(tabId),
-                    onShareClick = onSharePrivateTab.takeIf { state.sharesPrivateTab && tabId == state.tab?.tabId },
-                )
+            if (tabId != null && tabId == state.tab?.tabId) {
+                RemoteMenu(state, menu, title, shareUrl = TabLink.link(tabId), onSharePrivateTab)
+            } else if (tabId != null) {
+                // the rest of the menu is for the phone's own tab, which isn't the one on the TV
+                ShareTabButton(title = title, shareUrl = TabLink.link(tabId))
             }
-            // it's for the phone's own tab, so not while the TV shows another
-            if (state.tab != null && !remote.showsAnotherTab(state.tab?.tabId)) RemoteMenu(state, menu)
         },
     )
 }
 
-/** Favorites and Add to playlist, in a menu to leave room for the title */
+/** Favorites, Add to playlist and Share, in a menu to leave room for the title */
 @Composable
-private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions) {
+private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions, title: String, shareUrl: String, onSharePrivateTab: () -> Unit) {
+    val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     var showAddToPlaylist by rememberSaveable { mutableStateOf(false) }
     IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.generic_action_more)) }
@@ -278,6 +278,14 @@ private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions) {
             onClick = {
                 expanded = false
                 showAddToPlaylist = true
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.generic_action_share)) },
+            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+            onClick = {
+                expanded = false
+                if (state.sharesPrivateTab) onSharePrivateTab() else context.shareTabLink(title, shareUrl)
             },
         )
     }
