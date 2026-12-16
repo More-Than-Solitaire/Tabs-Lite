@@ -385,6 +385,18 @@
         }
       }
     },
+    "action_add_to_favorites": {
+      "comment": "Menu item that adds the tab to the Favorites playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to favorites"
+          }
+        }
+      }
+    },
     "action_cancel_review": {
       "comment": "Button on the user's own tab that's waiting for review, which makes it private again",
       "extractionState": "manual",
@@ -824,6 +836,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Raise capo"
+          }
+        }
+      }
+    },
+    "action_remove_from_favorites": {
+      "comment": "Menu item that removes the tab from the Favorites playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from favorites"
           }
         }
       }

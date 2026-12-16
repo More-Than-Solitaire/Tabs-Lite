@@ -84,11 +84,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import kotlin.time.DurationUnit
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -281,7 +283,15 @@ data class SimplifyChordsUiState(
      * How the example chord names are written
      */
     val notation: ChordNotation = Settings().chordNotation,
+
+    /**
+     * Whether a phone chose how far to simplify, on a TV it casts to. Its changes to the level apply
+     * whether or not the TV has Tabs Lite Pro.
+     */
+    val fromPhone: Boolean = false,
 ) {
+    private val customizationApplies: Boolean get() = customize && (isPlus || fromPhone)
+
     /**
      * The chords the checkboxes show: the level's chords with the user's changes on top
      */
@@ -291,12 +301,12 @@ data class SimplifyChordsUiState(
      * Whether the user's changes apply and change what the slider's level keeps, so the level is
      * shown as custom
      */
-    val isCustom: Boolean get() = customize && isPlus && customization.changes(level)
+    val isCustom: Boolean get() = customizationApplies && customization.changes(level)
 
     /**
      * Whether chords are shown other than as written
      */
-    val active: Boolean get() = ChordProfile.effective(level, customization.takeIf { customize && isPlus }) != null
+    val active: Boolean get() = ChordProfile.effective(level, customization.takeIf { customizationApplies }) != null
 
     /**
      * Whether customizing the level's chords (a Pro feature) is shown, locked or not
@@ -651,7 +661,17 @@ class TabViewModel(
         /** Whether the shown tab is being downloaded again because the user asked */
         val reloading: Boolean = false,
         val deleted: Boolean = false,
+
+        /**
+         * On a TV, how the phone that opened this tab simplifies chords. Shown instead of the TV's own
+         * setting, which stays as it is, until it's changed on the TV.
+         */
+        val phoneSimplify: PhoneSimplify? = null,
     )
+
+    private data class PhoneSimplify(val level: Int, val customization: ChordCustomization) {
+        val profile: ChordProfile? get() = ChordProfile.effective(level, customization)
+    }
 
     private val screen = MutableStateFlow(ScreenState(fontSizeSp = defaultFontSize))
 
@@ -706,11 +726,15 @@ class TabViewModel(
         val notation: ChordNotation,
     )
 
+    private val phoneSimplify: Flow<PhoneSimplify?> = screen.map { it.phoneSimplify }.distinctUntilChanged()
+
     private val transposed: StateFlow<TransposedContent?> = combine(
         source,
         screen.map { it.localTranspose }.distinctUntilChanged(),
         settings.observe { it.useFlats },
-        combine(settings.settings, account.isPlus) { settings, isPlus -> settings.chordProfile(isPlus) }.distinctUntilChanged(),
+        combine(settings.settings, account.isPlus, phoneSimplify) { settings, isPlus, phone ->
+            if (phone != null) phone.profile else settings.chordProfile(isPlus)
+        }.distinctUntilChanged(),
         settings.observe { it.chordNotation },
     ) { source, localTranspose, useFlats, simplify, notation ->
         ContentOptions(source?.tab?.content.orEmpty(), shownTranspose(localTranspose, source?.savedTranspose), useFlats, simplify, notation)
@@ -810,7 +834,13 @@ class TabViewModel(
      */
     private data class ChordsPart(val chords: TabChordsUiState, val details: ChordDetailsUiState?)
 
-    private val chordsPart: Flow<ChordsPart> = combine(settings.settings, instrument, pinnedChords, chordDetails, account.isPlus) { settings, choice, pinned, details, isPlus ->
+    private val chordsPart: Flow<ChordsPart> = combine(
+        settings.settings,
+        instrument,
+        pinnedChords,
+        chordDetails,
+        combine(account.isPlus, phoneSimplify, ::Pair),
+    ) { settings, choice, pinned, details, (isPlus, phoneSimplify) ->
         ChordsPart(
             TabChordsUiState(
                 instrument = choice.instrument,
@@ -822,7 +852,7 @@ class TabViewModel(
                 pinned = settings.pinChords,
                 pinnedVariations = pinned.variations,
                 pinnedPianoChords = pinned.pianoVoicings,
-                simplify = simplifyUiState(settings, isPlus),
+                simplify = simplifyUiState(settings, isPlus, phoneSimplify),
             ),
             details,
         )
@@ -832,19 +862,22 @@ class TabViewModel(
      * The simplify sheet's state. Custom changes saved before the slider followed them (or by an
      * older version) are shown at the level they amount to.
      */
-    private fun simplifyUiState(settings: Settings, isPlus: Boolean): SimplifyChordsUiState {
-        val (level, customization) = if (settings.chordSimplifyCustom && isPlus) {
+    private fun simplifyUiState(settings: Settings, isPlus: Boolean, phone: PhoneSimplify?): SimplifyChordsUiState {
+        val (level, customization) = if (phone != null) {
+            phone.level to phone.customization
+        } else if (settings.chordSimplifyCustom && isPlus) {
             settings.chordCustomization.normalize(settings.chordSimplifyLevel)
         } else {
             settings.chordSimplifyLevel to settings.chordCustomization
         }
         return SimplifyChordsUiState(
             level = level,
-            customize = settings.chordSimplifyCustom,
+            customize = if (phone != null) phone.customization != ChordCustomization() else settings.chordSimplifyCustom,
             customization = customization,
             isPlus = isPlus,
             proAvailable = account.proAvailable,
             notation = settings.chordNotation,
+            fromPhone = phone != null,
         )
     }
 
@@ -1324,8 +1357,11 @@ class TabViewModel(
     /**
      * Transpose the tab by [halfSteps], saving the new transposition with the playlist entry it was
      * opened from, or with the tab in Favorites
+     *
+     * @param save Whether to save it. A TV doesn't for a tab a phone opened: it doesn't know the
+     * playlist entry, so it would change the tab's key in Favorites instead. The phone saves it.
      */
-    private fun transpose(halfSteps: Int) {
+    private fun transpose(halfSteps: Int, save: Boolean = openedFrom != UsageMetrics.TabSource.REMOTE) {
         val tab = source.value?.tab
         if (tab == null) {
             AppLog.e(TAG, "Transpose button clicked while tab was null.")
@@ -1333,6 +1369,7 @@ class TabViewModel(
         }
         if (halfSteps != 0) userTransposed = true
         screen.update { it.copy(localTranspose = (shownTranspose(it.localTranspose, source.value?.savedTranspose) + halfSteps) % 12) }
+        if (!save) return
         val entryId = source.value?.entry?.entryId
         playlists.edit {
             // the latest value, in case another tap came while this one waited
@@ -1818,7 +1855,18 @@ class TabViewModel(
      * changes are cleared, so the Customize section shows the level's chords.
      */
     fun onSimplifyLevelChange(level: Int) {
-        viewModelScope.launch { settings.setChordSimplify(level, ChordCustomization()) }
+        viewModelScope.launch {
+            settings.setChordSimplify(level, ChordCustomization())
+            screen.update { it.copy(phoneSimplify = null) }
+        }
+    }
+
+    /** On a TV, make how the phone simplifies chords the TV's own setting, which is about to be changed here */
+    private suspend fun takeOverPhoneSimplify() {
+        val phone = screen.value.phoneSimplify ?: return
+        settings.setChordSimplify(phone.level, phone.customization)
+        settings.setChordSimplifyCustom(phone.customization != ChordCustomization())
+        screen.update { it.copy(phoneSimplify = null) }
     }
 
     /**
@@ -1830,6 +1878,8 @@ class TabViewModel(
      */
     fun onSimplifyOpened() {
         viewModelScope.launch {
+            if (state.value.chords.simplify.active) return@launch
+            takeOverPhoneSimplify()
             val current = settings.current()
             var level = current.chordSimplifyLevel
             if (current.chordSimplifyCustom) {
@@ -1848,7 +1898,10 @@ class TabViewModel(
      * what they'd do; they only apply with Tabs Lite Pro.
      */
     fun onSimplifyCustomizeToggled(customize: Boolean) {
-        viewModelScope.launch { settings.setChordSimplifyCustom(customize) }
+        viewModelScope.launch {
+            takeOverPhoneSimplify()
+            settings.setChordSimplifyCustom(customize)
+        }
     }
 
     /**
@@ -1873,6 +1926,7 @@ class TabViewModel(
     private fun customize(change: (ChordCustomization) -> ChordCustomization) {
         if (!account.isPlus.value) return
         viewModelScope.launch {
+            takeOverPhoneSimplify()
             val current = settings.current()
             val (level, customization) = change(current.chordCustomization).normalize(current.chordSimplifyLevel)
             settings.setChordSimplify(level, customization)
@@ -1965,6 +2019,9 @@ class TabViewModel(
                 cast.tvMessages.collect { if (it is CastTvMessage.NeedsContent) sendContentToTv(it.tabId) }
             }
             viewModelScope.launch {
+                cast.tvState.collect { tv -> if (tv == null || tv.transpose == askedTranspose?.second) askedTranspose = null }
+            }
+            viewModelScope.launch {
                 // only a connection that fails now: the last error stays the state until the next try
                 cast.uiState.drop(1).collect { ui ->
                     if (ui is CastUiState.Error && screenShown.value) screen.update { it.copy(userMessage = UserMessage(Message.CastFailed, isError = true)) }
@@ -2035,14 +2092,27 @@ class TabViewModel(
             tuning = shown.tuning?.notes,
             simplify = onTv?.simplify ?: shown.simplify.active,
             useFlats = onTv?.useFlats ?: shown.useFlats,
+            simplifyLevel = castSimplifyLevel(),
+            simplifyCustomization = castSimplifyCustomization(),
         )
         repeat(OPEN_ON_TV_ATTEMPTS) {
             cast.open(open)
-            if (withTimeoutOrNull(OPEN_ON_TV_WAIT_MS) { cast.tvState.first { it?.tabId == tabId } } != null) return
+            if (withTimeoutOrNull(OPEN_ON_TV_WAIT_MS) { cast.tvState.first { it?.tabId == tabId } } != null) {
+                UsageMetrics.castTabOpened(UsageMetrics.Outcome.SUCCESS)
+                return
+            }
         }
         AppLog.w(TAG, "The TV didn't show tab $tabId")
-        castProblem.update { it ?: Message.CastTabNotShown }
+        val problem = castProblem.updateAndGet { it ?: Message.CastTabNotShown }
+        UsageMetrics.castTabOpened(if (problem == Message.CastTabTooLong) UsageMetrics.Outcome.UNAVAILABLE else UsageMetrics.Outcome.ERROR)
     }
+
+    /** How far this phone simplifies chords, or would once it's turned on */
+    private fun castSimplifyLevel(): Int = state.value.chords.simplify.let { if (it.active) it.level else SIMPLIFY_START_LEVEL }
+
+    /** This phone's changes to that level, or null without any that apply */
+    private fun castSimplifyCustomization(): String? =
+        state.value.chords.simplify.takeIf { it.isCustom }?.let { Json.encodeToString(it.customization) }
 
     private fun sendToTv(command: CastCommand) {
         viewModelScope.launch { cast?.send(command) }
@@ -2053,13 +2123,25 @@ class TabViewModel(
         viewModelScope.launch { cast?.stop() }
     }
 
-    /** Transpose the tab on the TV by [halfSteps] from what it shows */
+    /** The tab on the TV and the key last asked for it, until the TV says it has it, so quick taps add up */
+    private var askedTranspose: Pair<String?, Int>? = null
+
+    /**
+     * Transpose the tab on the TV by [halfSteps] from what it shows. If that's this tab, it's transposed
+     * and saved here too, as the TV doesn't save it.
+     */
     fun onCastTranspose(halfSteps: Int) {
-        val shown = cast?.tvState?.value?.transpose ?: currentTranspose()
-        sendToTv(CastCommand.Transpose(((shown + halfSteps) % 12 + 12) % 12))
+        val tv = cast?.tvState?.value ?: return
+        val shown = askedTranspose?.takeIf { it.first == tv.tabId }?.second ?: tv.transpose
+        val steps = ((shown + halfSteps) % 12 + 12) % 12
+        askedTranspose = tv.tabId to steps
+        if (tv.tabId != null && tv.tabId == source.value?.tab?.tabId) transpose(steps - currentTranspose())
+        sendToTv(CastCommand.Transpose(steps))
     }
 
-    fun onCastSimplify(enabled: Boolean) = sendToTv(CastCommand.Simplify(enabled))
+    fun onCastSimplify(enabled: Boolean) = sendToTv(
+        if (enabled) CastCommand.Simplify(true, castSimplifyLevel(), castSimplifyCustomization()) else CastCommand.Simplify(false)
+    )
 
     fun onCastAutoscroll(running: Boolean) = sendToTv(CastCommand.Autoscroll(running = running))
 
@@ -2089,7 +2171,7 @@ class TabViewModel(
      */
     fun onRemoteOpen(open: CastCommand.OpenTab) {
         onRemoteCommand(CastCommand.Transpose(open.transpose))
-        onRemoteCommand(CastCommand.Simplify(open.simplify))
+        onRemoteCommand(CastCommand.Simplify(open.simplify, open.simplifyLevel, open.simplifyCustomization))
         open.useFlats?.let { onRemoteCommand(CastCommand.UseFlats(it)) }
         val instrument = Instrument.entries.firstOrNull { it.firestoreId == open.instrument }
         if (instrument != null) {
@@ -2104,10 +2186,17 @@ class TabViewModel(
      */
     fun onRemoteCommand(command: CastCommand) {
         when (command) {
-            is CastCommand.Transpose -> if (source.value?.tab != null) transpose(command.steps - currentTranspose())
+            is CastCommand.Transpose -> if (source.value?.tab != null) transpose(command.steps - currentTranspose(), save = false)
             is CastCommand.Simplify -> {
-                if (command.enabled && !state.value.chords.simplify.active) onSimplifyLevelChange(SIMPLIFY_START_LEVEL)
-                if (!command.enabled && state.value.chords.simplify.active) onSimplifyLevelChange(ChordProfile.ORIGINAL_LEVEL)
+                val simplify = if (command.enabled) {
+                    PhoneSimplify(
+                        level = (command.level ?: SIMPLIFY_START_LEVEL).coerceIn(0, ChordProfile.ORIGINAL_LEVEL),
+                        customization = Settings.parseChordCustomization(command.customization),
+                    )
+                } else {
+                    PhoneSimplify(ChordProfile.ORIGINAL_LEVEL, ChordCustomization())
+                }
+                screen.update { it.copy(phoneSimplify = simplify) }
             }
             is CastCommand.UseFlats -> if (command.enabled != state.value.chords.useFlats) onUseFlatsToggled(command.enabled, UseFlatsToggleLocation.Remote)
             is CastCommand.Autoscroll -> {

@@ -55,8 +55,8 @@ final class GoogleCastBridge: NSObject, Shared.CastBridge, GCKSessionManagerList
         }
     }
 
-    func disconnect() {
-        onMain { GCKCastContext.sharedInstance().sessionManager.endSessionAndStopCasting(true) }
+    func disconnect(stopTvApp: Bool) {
+        onMain { GCKCastContext.sharedInstance().sessionManager.endSessionAndStopCasting(stopTvApp) }
     }
 
     private func attach(_ session: GCKSession) {

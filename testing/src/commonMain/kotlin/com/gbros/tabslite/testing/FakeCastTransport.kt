@@ -47,7 +47,12 @@ class FakeCastTransport(private val tvName: String = "Living room TV") : CastTra
         sent += message
     }
 
-    override fun disconnect() {
+    /** Whether the phone closed the TV app when it last ended a session */
+    var tvAppStopped = false
+        private set
+
+    override fun disconnect(stopTvApp: Boolean) {
+        tvAppStopped = stopTvApp
         _connection.value = CastConnection.Disconnected
     }
 
@@ -55,7 +60,9 @@ class FakeCastTransport(private val tvName: String = "Living room TV") : CastTra
 
     suspend fun tvSendsRaw(text: String) = _incoming.emit(text)
 
-    fun tvDisconnects() = disconnect()
+    fun tvDisconnects() {
+        _connection.value = CastConnection.Disconnected
+    }
 
     /** The Wi-Fi goes away; get the session back with [linkReturns] */
     fun linkDrops() {

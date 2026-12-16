@@ -182,6 +182,7 @@ class CastToTvTest {
         settle()
 
         assertEquals(CastCommand.Stop, castTransport.commands.last())
+        assertTrue(castTransport.tvAppStopped)
         assertNull(tab.state.shown().cast.remote)
     }
 
@@ -275,6 +276,176 @@ class CastToTvTest {
         assertEquals(tabId, openedOnTv().first())
         tvSays(CastTvMessage.State(tabId = tabId))
         assertNull(tab.state.shown().cast.remote?.problem)
+    }
+
+    /** Cast [tab], which the TV opens at once */
+    private fun TestApp.castShowing(tabId: String) {
+        runBlocking { cast.connect("tv-1") }
+        tvSaysBeforeSettling(CastTvMessage.State(tabId = tabId))
+        castTransport.sent.clear()
+    }
+
+    @Test
+    fun closingTheTabOnTheTvGivesItBackToThePhone() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        castShowing(tabId)
+
+        tvSays(CastTvMessage.State())
+
+        assertNull(tab.state.shown().cast.remote)
+        assertEquals("Creep", tab.state.shown().tab?.songName)
+        // whoever closed it may still be using Tabs Lite on the TV
+        assertEquals(emptyList<CastCommand>(), castTransport.commands)
+        assertFalse(castTransport.tvAppStopped)
+
+        // casting again shows it there again
+        connectToTv()
+        assertEquals(tabId, openedOnTv().first())
+    }
+
+    @Test
+    fun aTabClosedOnTheTvWhileTheLinkWasDownIsntOpenedAgain() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        castShowing(tabId)
+        castTransport.linkDrops()
+        settle()
+
+        castTransport.linkReturns()
+        tvSaysBeforeSettling(CastTvMessage.State())
+
+        assertNull(tab.state.shown().cast.remote)
+        assertEquals(emptyList<String>(), openedOnTv())
+    }
+
+    @Test
+    fun theKeySetOnTheRemoteIsSavedWithThePlaylistEntry() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        newHome().createPlaylist("Gig")
+        newTabScreen(tabId).apply {
+            tapFavorite()
+            settle()
+            addToPlaylist(newHome().state.shown().playlists.single())
+            settle()
+            close(this)
+        }
+        val gig = newHome().state.shown().playlists.single().playlistId
+        val entryId = newPlaylistScreen(gig).state.shown().songs.single().entry.entryId
+        val tab = newPlaylistEntryScreen(entryId)
+        castShowing(tabId)
+
+        tab.remoteTranspose(1)
+        settle()
+        close(tab)
+
+        assertEquals(listOf<CastCommand>(CastCommand.Transpose(1)), castTransport.commands)
+        castTransport.tvDisconnects()
+        assertEquals(1, newPlaylistEntryScreen(entryId).state.shown().transpose)
+        assertEquals(0, newTabScreen(tabId).state.shown().transpose)
+    }
+
+    @Test
+    fun quickTapsOnTheKeyAddUp() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        castShowing(tabId)
+        tab.remoteTranspose(1)
+        tab.remoteTranspose(1)
+        settle()
+        assertEquals(listOf<CastCommand>(CastCommand.Transpose(1), CastCommand.Transpose(2)), castTransport.commands)
+
+        // the TV has it, and somebody then changes it there
+        tvSays(CastTvMessage.State(tabId = tabId, transpose = 2))
+        tvSays(CastTvMessage.State(tabId = tabId, transpose = 7))
+        tab.remoteTranspose(1)
+        settle()
+        assertEquals(CastCommand.Transpose(8), castTransport.commands.last())
+    }
+
+    @Test
+    fun theKeyOfAnotherTabPickedOnTheTvIsntSavedHere() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        castShowing(tabId)
+        tvSays(CastTvMessage.State(tabId = "picked-on-tv", transpose = 4))
+
+        tab.remoteTranspose(1)
+        settle()
+
+        assertEquals(listOf<CastCommand>(CastCommand.Transpose(5)), castTransport.commands)
+        assertEquals(0, tab.state.shown().transpose)
+    }
+
+    @Test
+    fun aPhoneDoesntChangeTheKeyInTheTvsFavorites() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        newTabScreen(tabId).apply {
+            tapFavorite()
+            settle()
+            transposeUp()
+            settle()
+            close(this)
+        }
+        val onTv = newTabScreen(tabId, from = TabSource.REMOTE)
+        onTv.phoneSends(CastCommand.Transpose(5))
+        settle()
+        assertEquals(5, onTv.state.shown().transpose)
+        onTv.transposeUp()
+        settle()
+        assertEquals(6, onTv.state.shown().transpose)
+        close(onTv)
+
+        // also if the tab was already open on the TV
+        val opened = newTabScreen(tabId)
+        assertEquals(1, opened.state.shown().transpose)
+        opened.phoneSends(CastCommand.Transpose(5))
+        settle()
+        close(opened)
+        assertEquals(1, newTabScreen(tabId).state.shown().transpose)
+    }
+
+    @Test
+    fun thePhonesSimplifyLevelIsSent() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        tab.setSimplifyLevel(0)
+        connectToTv()
+        val open = castTransport.commands.filterIsInstance<CastCommand.OpenTab>().first()
+        assertTrue(open.simplify)
+        assertEquals(0, open.simplifyLevel)
+    }
+
+    @Test
+    fun aPhoneSimplifiesTheTabOnTheTvButNotTheTvsSetting() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:Gm7}When {ch:B}you").tabId
+        val own = newTabScreen(tabId)
+        own.setSimplifyLevel(1)
+        settle()
+        close(own)
+        val onTv = newTabScreen(tabId, from = TabSource.REMOTE)
+        fun chordsShown() = onTv.state.shown().chordNames
+
+        onTv.phoneSends(CastCommand.Simplify(false))
+        settle()
+        assertEquals(listOf("Gm7", "B"), chordsShown())
+        assertFalse(onTv.state.shown().chords.simplify.active)
+
+        onTv.phoneSends(CastCommand.Simplify(true, level = 0))
+        settle()
+        assertEquals(listOf("G", "B"), chordsShown())
+        assertEquals(1, newTabScreen(tabId).state.shown().chords.simplify.level)
+
+        // until it's changed on the TV itself
+        onTv.setSimplifyLevel(1)
+        settle()
+        assertEquals(listOf("Gm", "B"), chordsShown())
     }
 
     @Test
