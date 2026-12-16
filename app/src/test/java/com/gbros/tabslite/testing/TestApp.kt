@@ -19,7 +19,6 @@ import com.gbros.tabslite.data.NoAccountFunctions
 import com.gbros.tabslite.data.NoEntitlements
 import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
-import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
@@ -120,11 +119,6 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     val remotePlaylists = FakeRemotePlaylistStore()
 
     /**
-     * Another app playing music on the device
-     */
-    val musicApp = FakeMusicApp()
-
-    /**
      * The TV app on the other end of the Cast link, and the phone's repository for it. Only
      * connected by a test that casts, and only in the editions that can cast.
      */
@@ -180,7 +174,6 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     lateinit var account: AccountRepository
         private set
     private lateinit var playlists: PlaylistRepository
-    private lateinit var nowPlaying: NowPlayingRepository
     private lateinit var tabCache: TabCacheCleaner
     private lateinit var usage: UsageReporter
 
@@ -307,28 +300,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
-     * The user gives Tabs Lite notification access in the system settings (which lets it see what
-     * [musicApp] plays), then comes back to the app
-     */
-    fun grantNotificationAccess() {
-        musicApp.setAccess(true)
-        bringToForeground()
-    }
-
-    /**
-     * The user takes notification access away from Tabs Lite in the system settings, then comes back
-     */
-    fun revokeNotificationAccess() {
-        musicApp.setAccess(false)
-        bringToForeground()
-    }
-
-    /**
      * The user comes back to the app, e.g. turns the screen back on
      */
     fun bringToForeground() {
         playlists.retryMissingTabDownloads()
-        nowPlaying.refreshAccess()
         settle()
     }
 
@@ -389,7 +364,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), nowPlaying = nowPlaying, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents))
         return TestHomeScreen(viewModel, documents).also(::open)
     }
 
@@ -412,7 +387,6 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 letUserChooseTypes = true,
                 tabs = tabs,
                 settings = SettingsRepository(dataAccess),
-                nowPlaying = nowPlaying,
                 account = account,
                 artistName = artistName,
             )
@@ -470,7 +444,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * [type] first if it has any
      */
     fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
-        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, nowPlaying = nowPlaying, initialType = type))
+        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, initialType = type))
         return TestSongVersionScreen(viewModel).also(::open)
     }
 
@@ -486,7 +460,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the advanced settings screen, as from the settings dialog
      */
     fun newAdvancedSettings(): TestAdvancedSettingsScreen {
-        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess), account, nowPlaying))
+        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess), account))
         return TestAdvancedSettingsScreen(viewModel).also(::open)
     }
 
@@ -699,7 +673,6 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         remotePlaylists.isEntitled = accountServer::hasPro
         playlists = PlaylistRepository(database, backend, account, remotePlaylists, TestScope(dispatcher), clock)
         playlists.startAccountWork()
-        nowPlaying = NowPlayingRepository(SettingsRepository(dataAccess), account, musicApp)
         tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })
 
         usage = UsageReporter(

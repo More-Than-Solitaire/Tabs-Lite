@@ -5,7 +5,6 @@ import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
-import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.SettingsRepository
@@ -86,7 +85,6 @@ class SearchViewModel(
     private val letUserChooseTypes: Boolean,
     private val tabs: TabRepository,
     private val settings: SettingsRepository,
-    nowPlaying: NowPlayingRepository,
     private val account: AccountRepository,
     /** The artist's name when listing their songs, shown in the search bar since there is no query */
     artistName: String = "",
@@ -133,7 +131,7 @@ class SearchViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query, accountsAvailable = account.accountsAvailable))
 
-    val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query.ifBlank { artistName }, tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query.ifBlank { artistName }, tabs = tabs, scope = viewModelScope)
 
     /**
      * Fetch the next page of results, unless one is already being fetched or there are no more. A
