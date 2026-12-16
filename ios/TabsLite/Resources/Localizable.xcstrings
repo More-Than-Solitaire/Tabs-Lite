@@ -5206,6 +5206,42 @@
         }
       }
     },
+    "pinned_chords_width_description": {
+      "comment": "Accessibility label of the handle on the edge of the chord diagrams pinned beside a tab in landscape. Dragging it makes them more or fewer chords wide.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Width of the pinned chords"
+          }
+        }
+      }
+    },
+    "pinned_chords_width_value": {
+      "comment": "Accessibility value of the handle that sets how many chord diagrams wide the chords pinned beside a tab are",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld chord wide"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld chords wide"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "placeholder_playlist_description": {
       "comment": "Placeholder text for Playlist Description entry field",
       "extractionState": "manual",
