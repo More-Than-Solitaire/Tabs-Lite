@@ -107,7 +107,7 @@ fun TabContentBlockView(
             chordFontSizeSp = fontSizeSp,
             notation = notation,
             softWrap = true,
-            // lyrics with chords above them: keep words whole and put the room their chords need between words
+            // lyrics with chords above them: keep words whole and put any room their chords need between words
             makeRoomForChords = block.tab,
             highlightedChordOffset = highlightedChordOffset,
             onHighlightedChordPositioned = onHighlightedChordPositioned,
@@ -250,10 +250,9 @@ private fun ChordAnnotatedText(
 }
 
 /**
- * The text to draw, with the spaces after words whose chords are wider than them widened by the difference (see
- * [roomForChords]), so words are never split and one word's chords never run into the next word's. The chords
- * themselves are still moved apart by [placeChords]; this only makes room for them. Only for single lines that
- * wrap: tablature and chord charts keep their columns.
+ * The text to draw, with spaces widened where a chord would otherwise run into the next one (see [roomForChords]),
+ * so words are never split. Chords in the same word are still moved apart by [placeChords]. Only for single lines
+ * that wrap: tablature and chord charts keep their columns.
  */
 private fun TabText.toAnnotatedStringWithRoomForChords(
     measurer: TextMeasurer,
@@ -272,7 +271,7 @@ private fun TabText.toAnnotatedStringWithRoomForChords(
         text = text,
         chordColumns = placed.map { it.start },
         chordWidths = placed.map { measurer.measure(notation.display(it.chord), chordStyle).size.width + padding },
-        textWidth = { start, end -> (layout.getHorizontalPosition(end, true) - layout.getHorizontalPosition(start, true)).roundToInt() },
+        letterLeft = { layout.getHorizontalPosition(it, true).roundToInt() },
     )
     if (room.isEmpty()) return base
     return buildAnnotatedString {
