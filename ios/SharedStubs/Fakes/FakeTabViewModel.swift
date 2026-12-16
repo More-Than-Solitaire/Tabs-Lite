@@ -79,6 +79,8 @@ public final class FakeTabViewModel: TabViewModeling {
             remote.isAutoscrolling = castAutoscrolling
             remote.autoscrollSpeed = autoscroll.sliderPosition
             remote.progress = castProgress
+            remote.useFlats = store.settings.useFlats
+            remote.hasChords = state.hasChords
             state.castRemote = remote
         }
         state.isFavorite = store.isFavorite(tab.tabId)

@@ -17,7 +17,8 @@ fun TabUiState.toCastState(progress: Float): CastTvMessage.State = CastTvMessage
     autoscrollSpeed = autoscroll.sliderPosition,
     progress = progress,
     fontSizeSp = fontSizeSp,
-    currentChord = currentChord?.name,
+    useFlats = chords.useFlats,
+    chords = chordNames.takeIf { content.isNotEmpty() },
 )
 
 /**

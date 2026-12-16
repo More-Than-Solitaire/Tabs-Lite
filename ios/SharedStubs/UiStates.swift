@@ -153,7 +153,7 @@ public enum Autoscroll {
 }
 
 /// `ui.tab.UseFlatsToggleLocation`
-public enum UseFlatsToggleLocation: Hashable, Sendable { case chordSheet, menu }
+public enum UseFlatsToggleLocation: Hashable, Sendable { case chordSheet, menu, remote }
 
 /// `ui.tab.SimplifyChordsUiState`
 public struct SimplifyChordsUiState: Hashable, Sendable {
@@ -236,10 +236,15 @@ public struct TabRemoteUiState: Hashable, Sendable {
     public var autoscrollSpeed: Double? = nil
     /// How far through the tab the TV is scrolled, 0...1
     public var progress: Double = 0
-    public var currentChord: String? = nil
+    /// Whether the TV writes chords with flats; nil from a TV app that doesn't say
+    public var useFlats: Bool? = nil
+    /// Whether the tab the TV shows has chords; nil until it has loaded
+    public var hasChords: Bool? = nil
     public var isReconnecting = false
     /// Why the TV doesn't show the tab, once waiting for it has been given up
     public var problem: MessageKey? = nil
+    /// Whether the TV shows a tab and can be told what to do with it
+    public var isReady: Bool { shownTabId != nil && !isReconnecting }
     public init(tvName: String) { self.tvName = tvName }
 }
 

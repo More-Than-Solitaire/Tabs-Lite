@@ -190,6 +190,9 @@ enum class UseFlatsToggleLocation(
 
     /** The tab's three-dot menu */
     Menu("Menu"),
+
+    /** The phone's remote, while it controls a TV */
+    Remote("Remote"),
 }
 
 /**
@@ -341,7 +344,10 @@ data class TabRemoteUiState(
     val tv: CastTvMessage.State? = null,
     val reconnecting: Boolean = false,
     val problem: Message? = null,
-)
+) {
+    /** Whether the TV shows a tab and can be told what to do with it */
+    val ready: Boolean get() = tv?.tabId != null && !reconnecting
+}
 
 /**
  * What the tab screen shows
@@ -363,6 +369,11 @@ data class TabUiState(
      * Whether the tab has chords to transpose or pin (bass and drum tabs usually don't)
      */
     val hasChords: Boolean = true,
+
+    /**
+     * The names of the chords in the tab as it's shown, each once, in the order the song plays them
+     */
+    val chordNames: List<String> = emptyList(),
     val transpose: Int = 0,
     val isFavorite: Boolean = false,
 
@@ -715,8 +726,15 @@ class TabViewModel(
      */
     private data class PinnedChords(val variations: List<ChordVariation> = emptyList(), val pianoVoicings: List<PianoChordVoicing> = emptyList())
 
+    // while the phone controls a TV, the chords the TV shows: they may be in another key, or simplified or
+    // spelled differently, or be another tab's
+    private val shownChords: Flow<List<String>> = combine(
+        transposed.map { it?.content?.chords?.toList().orEmpty() },
+        cast?.tvState ?: flowOf(null),
+    ) { own, tv -> tv?.chords ?: own }.distinctUntilChanged()
+
     private val pinnedChords: Flow<PinnedChords> = combine(
-        transposed.map { it?.content?.chords?.toList().orEmpty() }.distinctUntilChanged(),
+        shownChords,
         tuning,
     ) { chords, tuning -> chords to tuning }.flatMapLatest { (chords, tuning) ->
         if (tuning == null) {
@@ -835,6 +853,7 @@ class TabViewModel(
                 content = content?.contentBlocks.orEmpty(),
                 // until the content is stored, assume there are chords so the transpose controls don't flicker
                 hasChords = content == null || content.contentBlocks.isEmpty() || content.chords.isNotEmpty(),
+                chordNames = content?.chords?.toList().orEmpty(),
                 isFavorite = isFavorite,
                 songVersions = versions,
                 playlist = playlist,
@@ -1697,7 +1716,7 @@ class TabViewModel(
     }
 
     /**
-     * Write chords with flats if [useFlats], otherwise with sharps
+     * Write chords with flats if [useFlats], otherwise with sharps, here and on the TV this phone controls
      *
      * @param from Where the user flipped it, recorded to see which place people use
      */
@@ -1706,6 +1725,7 @@ class TabViewModel(
         // transposing by 0 writes the chord with the right accidental
         screen.update { it.copy(chordDetailsChord = it.chordDetailsChord?.let { chord -> Chord.transposeChord(chord, 0, useFlats) }) }
         viewModelScope.launch { settings.setUseFlats(useFlats) }
+        sendToTv(CastCommand.UseFlats(useFlats))
     }
 
     /**
@@ -1933,12 +1953,15 @@ class TabViewModel(
      */
     private suspend fun openOnTv(cast: CastRepository, tabId: String) {
         val shown = state.value.chords
+        // what was changed on the remote carries over to the next tab
+        val onTv = cast.tvState.value?.takeIf { cast.requestedTabId != null && it.tabId != null }
         val open = CastCommand.OpenTab(
             tabId = tabId,
             transpose = currentTranspose(),
             instrument = shown.instrument.firestoreId,
             tuning = shown.tuning?.notes,
-            simplify = shown.simplify.active,
+            simplify = onTv?.simplify ?: shown.simplify.active,
+            useFlats = onTv?.useFlats ?: shown.useFlats,
         )
         repeat(OPEN_ON_TV_ATTEMPTS) {
             cast.open(open)
@@ -1988,12 +2011,13 @@ class TabViewModel(
 
     /**
      * Show the tab as the phone remote asked when it opened it (see [CastCommand.OpenTab]):
-     * transposed, with simplified chords, and for the instrument and tuning. The tab itself is
+     * transposed, with simplified chords, spelled with flats or sharps, and for the instrument and tuning. The tab itself is
      * loaded by the screen's route.
      */
     fun onRemoteOpen(open: CastCommand.OpenTab) {
         onRemoteCommand(CastCommand.Transpose(open.transpose))
         onRemoteCommand(CastCommand.Simplify(open.simplify))
+        open.useFlats?.let { onRemoteCommand(CastCommand.UseFlats(it)) }
         val instrument = Instrument.entries.firstOrNull { it.firestoreId == open.instrument }
         if (instrument != null) {
             val tuning = ChordTuning.forInstrument(instrument).firstOrNull { it.notes == open.tuning }
@@ -2012,6 +2036,7 @@ class TabViewModel(
                 if (command.enabled && !state.value.chords.simplify.active) onSimplifyLevelChange(SIMPLIFY_START_LEVEL)
                 if (!command.enabled && state.value.chords.simplify.active) onSimplifyLevelChange(ChordProfile.ORIGINAL_LEVEL)
             }
+            is CastCommand.UseFlats -> if (command.enabled != state.value.chords.useFlats) onUseFlatsToggled(command.enabled, UseFlatsToggleLocation.Remote)
             is CastCommand.Autoscroll -> {
                 command.mode?.let(::onAutoscrollModeChange)
                 command.speed?.let {

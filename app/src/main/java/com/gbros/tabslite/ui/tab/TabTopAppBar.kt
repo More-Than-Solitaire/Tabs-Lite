@@ -60,6 +60,30 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.AddToPlaylistDialog
 import com.gbros.tabslite.utilities.LocalIsTv
 
+/**
+ * Shares a link to the tab with another app
+ *
+ * @param onShareClick Replaces sharing [shareUrl], e.g. for a private tab, which is shared with people instead
+ */
+@Composable
+internal fun ShareTabButton(title: String, shareUrl: String, onShareClick: (() -> Unit)? = null) {
+    val context = LocalContext.current
+    IconButton(onClick = onShareClick ?: {
+        val sendIntent = Intent().apply {
+            action = Intent.ACTION_SEND
+            putExtra(Intent.EXTRA_TEXT, shareUrl)
+            putExtra(Intent.EXTRA_TITLE, title)
+            type = "text/plain"
+        }
+        context.startActivity(Intent.createChooser(sendIntent, null))
+    }) {
+        Icon(
+            imageVector = Icons.Default.Share,
+            contentDescription = stringResource(R.string.generic_action_share),
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabTopAppBar(isFavorite: Boolean,
@@ -194,21 +218,7 @@ fun TabTopAppBar(isFavorite: Boolean,
             }
 
             if (!isTv) {
-                IconButton(onClick = onShareClick ?: {
-                    val sendIntent: Intent = Intent().apply {
-                        action = Intent.ACTION_SEND
-                        putExtra(Intent.EXTRA_TEXT, shareUrl)
-                        putExtra(Intent.EXTRA_TITLE, title)
-                        type = "text/plain"
-                    }
-                    val shareIntent = Intent.createChooser(sendIntent, null)
-                    currentContext.startActivity(shareIntent)
-                }) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = stringResource(R.string.generic_action_share),
-                    )
-                }
+                ShareTabButton(title = title, shareUrl = shareUrl, onShareClick = onShareClick)
             }
 
             IconButton(onClick = { showMenu = !showMenu }) {

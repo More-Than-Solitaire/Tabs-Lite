@@ -6768,14 +6768,14 @@
         }
       }
     },
-    "tab_remote_current_chord": {
-      "comment": "Label above the chord the TV is at while autoscroll follows the song",
+    "tab_remote_chords": {
+      "comment": "Button on the phone's remote that shows or hides the fingerings of the chords in the tab. Keep it short.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Now playing"
+            "value": "Chords"
           }
         }
       }
@@ -6876,6 +6876,18 @@
         }
       }
     },
+    "tab_remote_speed_label": {
+      "comment": "Label in front of the slider on the phone's remote that sets how fast the tab on the TV autoscrolls. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speed"
+          }
+        }
+      }
+    },
     "tab_remote_stop": {
       "comment": "Button that stops showing the tab on the TV and goes back to the tab on the phone",
       "extractionState": "manual",
@@ -6900,6 +6912,18 @@
         }
       }
     },
+    "tab_remote_text_size": {
+      "comment": "Label on the phone's remote between the buttons that make the tab's text on the TV smaller and bigger. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text size"
+          }
+        }
+      }
+    },
     "tab_remote_text_smaller": {
       "comment": "Accessibility description of the button that makes the tab's text on the TV smaller",
       "extractionState": "manual",
@@ -6920,6 +6944,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transpose down"
+          }
+        }
+      }
+    },
+    "tab_remote_transpose_label": {
+      "comment": "Label on the phone's remote above how many half steps the tab on the TV is transposed, between the buttons that transpose it. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose"
           }
         }
       }

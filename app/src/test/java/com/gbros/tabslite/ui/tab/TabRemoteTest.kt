@@ -1,0 +1,101 @@
+package com.gbros.tabslite.ui.tab
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import com.gbros.tabslite.data.cast.CastTvMessage
+import com.gbros.tabslite.data.chord.PianoChord
+import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The remote as it's laid out with the chords pinned, which take the most room */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp-port")
+class TabRemoteTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val asked = mutableListOf<String>()
+
+    private fun show(tv: CastTvMessage.State? = CastTvMessage.State(tabId = "1", title = "Wonderwall", transpose = 2, useFlats = true, chords = listOf("G", "C"))) {
+        compose.setContent {
+            AppTheme {
+                TabRemote(
+                    state = TabUiState(
+                        tab = Tab("1", songName = "Wonderwall"),
+                        chords = TabChordsUiState(
+                            instrument = Instrument.Piano,
+                            pinned = true,
+                            pinnedPianoChords = listOf("G", "C").mapNotNull { PianoChord.voicings(it)?.firstOrNull() },
+                        ),
+                        playlist = TabPlaylistUiState(title = "Campfire", nextEntryId = 2),
+                    ),
+                    remote = TabRemoteUiState(tvName = "Den", tv = tv),
+                    actions = TabRemoteActions(
+                        onStop = {}, onPlayPause = {}, onPage = {}, onSeek = {}, onTranspose = {}, onSimplify = {},
+                        onUseFlats = { asked += "flats $it" },
+                        onZoom = {}, onSpeed = {}, onRetry = {},
+                        onPinChords = { asked += "pin $it" },
+                    ),
+                    onNavigateBack = {},
+                    onChordClick = { asked += "chord $it" },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun theChordButtonsDoWhatTheySay() {
+        show()
+        compose.onNodeWithText("Use flats").performClick()
+        compose.onNodeWithText("Chords").performClick()
+        compose.onNodeWithText("G").performClick()
+        assertEquals(listOf("flats false", "pin false", "chord G"), asked)
+    }
+
+    @Test
+    fun theTabCanBeShared() {
+        show()
+        compose.onNodeWithContentDescription("Share").assertIsDisplayed().assertIsEnabled()
+    }
+
+    @Test
+    fun controlsWaitForTheTv() {
+        show(tv = null)
+        compose.onNodeWithContentDescription("Start autoscroll").assertIsNotEnabled()
+        compose.onNodeWithText("Use flats").assertIsNotEnabled()
+        // the fingerings are on the phone
+        compose.onNodeWithText("Chords").assertIsEnabled()
+        compose.onNodeWithText("Stop").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun pinnedChordsDontCoverTheControlsInLandscape() {
+        show()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        for (button in listOf("Start autoscroll", "Page down", "Next song in playlist")) {
+            val bounds = compose.onNodeWithContentDescription(button).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("$button ends at ${bounds.bottom}", bounds.bottom <= screen.bottom)
+        }
+        val chord = compose.onNodeWithText("G").getUnclippedBoundsInRoot()
+        val next = compose.onNodeWithContentDescription("Next song in playlist").getUnclippedBoundsInRoot()
+        assertTrue("the chords are beside the controls", chord.left >= next.right)
+        assertTrue(chord.left > 0.dp)
+    }
+}
