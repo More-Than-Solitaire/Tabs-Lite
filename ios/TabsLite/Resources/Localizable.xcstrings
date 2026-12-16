@@ -5446,6 +5446,18 @@
         }
       }
     },
+    "plus_benefit_cast": {
+      "comment": "Tabs Lite Pro benefit: with Google Cast, a tab is shown on a TV and controlled from the phone",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show tabs on your TV, with your phone as the remote"
+          }
+        }
+      }
+    },
     "plus_benefit_chord_tunings": {
       "comment": "Tabs Lite Pro benefit: chord diagrams can be shown for 7-string guitar and tenor banjo, and in alternate tunings",
       "extractionState": "manual",
