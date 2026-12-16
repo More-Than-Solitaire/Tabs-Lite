@@ -210,6 +210,7 @@ struct TabScreen: View {
                 }
         }
         .background { SpaceReader(space: $space) }
+        .barsStayOpaque(chordsInRail)
     }
 
     private func scrollingContent(_ tab: Tab) -> some View {

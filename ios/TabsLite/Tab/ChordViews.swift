@@ -385,6 +385,15 @@ struct SpaceReader: View {
     }
 }
 
+extension View {
+    /// Keeps the bars' backgrounds while `ChordRail` is shown. The system hides a bar's background when nothing is
+    /// scrolled under it, and it can go by the rail's scrolling rather than the tab's, whose text then shows
+    /// through the bar.
+    func barsStayOpaque(_ withRail: Bool) -> some View {
+        toolbarBackground(withRail ? .visible : .automatic, for: .navigationBar, .tabBar)
+    }
+}
+
 /// The pinned chords down the side of the screen in landscape, where a strip would take height from the tab
 /// (`ChordRail` in `PinnedChords.kt`). The user drags the handle on its edge to make it more or fewer chords wide;
 /// until they do, it's one chord wide, or up to two on an iPad if one column doesn't fit.

@@ -42,6 +42,7 @@ struct TabRemoteView: View {
             }
         }
         .background { SpaceReader(space: $space) }
+        .barsStayOpaque(chordsPinned && verticalSizeClass == .compact)
     }
 
     // MARK: - Parts

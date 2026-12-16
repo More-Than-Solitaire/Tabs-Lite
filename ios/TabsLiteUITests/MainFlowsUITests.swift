@@ -80,6 +80,8 @@ final class MainFlowsUITests: XCTestCase {
         expectation(for: NSPredicate(format: "value == %@", "3 chords wide"), evaluatedWith: handle)
         waitForExpectations(timeout: Self.wait)
         keepScreenshot("pinned-chords-landscape-wide")
+        app.swipeUp()
+        keepScreenshot("pinned-chords-landscape-scrolled")
     }
 
     /// Opening a sheet lays the tab out again, which must not go on forever
@@ -92,7 +94,8 @@ final class MainFlowsUITests: XCTestCase {
 
     /// Screenshots CI uploads with the others (`ios.yml`), for what `screenshots.sh` can't do, like turning the phone
     private func keepScreenshot(_ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        // the screen's, since the app's is cut off when the phone is turned
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
