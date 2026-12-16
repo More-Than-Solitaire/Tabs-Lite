@@ -173,12 +173,21 @@ public struct EditorContent: Hashable, Sendable {
         }
     }
 
-    /// Move a chord by `delta` characters (negative moves left), never below column zero
+    /// Moves a chord by `delta` characters, pushing any chord it lands on (and those in the way of that one) further
+    /// the same way; if one pushed left would go below column zero, nothing moves (`EditorContent.moveChord`)
     public func moveChord(line: Int, chordIndex: Int, delta: Int) -> EditorContent {
         updateChordLine(line) { l in
             var l = l
-            guard l.chords.indices.contains(chordIndex) else { return l }
-            l.chords[chordIndex].offset = max(l.chords[chordIndex].offset + delta, 0)
+            guard l.chords.indices.contains(chordIndex), delta != 0 else { return l }
+            var offsets = l.chords.map(\.offset)
+            offsets[chordIndex] = max(offsets[chordIndex] + delta, 0)
+            if delta > 0 {
+                for i in (chordIndex + 1)..<max(offsets.count, chordIndex + 1) { offsets[i] = max(offsets[i], offsets[i - 1] + 1) }
+            } else {
+                for i in stride(from: chordIndex - 1, through: 0, by: -1) { offsets[i] = min(offsets[i], offsets[i + 1] - 1) }
+            }
+            if offsets.contains(where: { $0 < 0 }) { return l }
+            for i in l.chords.indices { l.chords[i].offset = offsets[i] }
             l.chords = l.chords.stableSorted(by: \.offset)
             return l
         }

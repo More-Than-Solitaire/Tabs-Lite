@@ -222,7 +222,7 @@ public struct ChordCustomization: Hashable, Sendable {
     /// The qualities a simplify level keeps before customizing (`ChordProfile.forLevel(level).kept`)
     public static func keptQualities(level: Int) -> Set<ChordQuality> {
         let majorsAndMinors: Set<ChordQuality> = [.major, .minor]
-        let sevenths = majorsAndMinors.union([.dom7, .min7, .sus4])
+        let sevenths = majorsAndMinors.union([.dom7, .min7, .sus4, .sevenSus4])
         switch level {
         case 0: return [.major]
         case 1: return majorsAndMinors
