@@ -376,6 +376,7 @@ extension SharedStubs.TabUiState {
         chords.isPlus = state.chords.isPlus
         chords.proAvailable = state.chords.proAvailable
         chords.pinned = state.chords.pinned
+        chords.pinnedColumns = state.chords.pinnedColumns.map { Int($0.intValue) }
         chords.pinnedVariations = state.chords.pinnedVariations.map(SharedStubs.ChordVariation.init)
         chords.pinnedPianoChords = state.chords.pinnedPianoChords.map(SharedStubs.PianoChordVoicing.init)
         chords.instrumentOptions = state.chords.instrumentOptions.map { $0.sameCase(in: SharedStubs.Instrument.self) }

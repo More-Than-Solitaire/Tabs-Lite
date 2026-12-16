@@ -17,6 +17,10 @@ final class MainFlowsUITests: XCTestCase {
         app = XCUIApplication()
     }
 
+    override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     private func launch(_ arguments: String...) {
         app.launchArguments = ["-fakes"] + arguments
         app.launch()
@@ -57,6 +61,33 @@ final class MainFlowsUITests: XCTestCase {
     func testTabLinkShowsTheTab() {
         launch("-route", "tabslite://tab/sample-amazing-grace")
         XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
+    }
+
+    /// In landscape the pinned chords go down the side, and dragging their edge makes them more chords wide
+    func testPinnedChordsAreResizedInLandscape() throws {
+        // an iPad shows the tab beside the list, which leaves it too narrow for them to go down the side
+        try XCTSkipIf(isPad)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch("-pinChords", "-route", "tabslite://tab/sample-amazing-grace")
+        let handle = app.descendants(matching: .any).matching(identifier: "pinned-chords-width").firstMatch
+        XCTAssertTrue(handle.waitForExistence(timeout: Self.wait), "the pinned chords aren't at the side")
+        XCTAssertEqual(handle.value as? String, "1 chord wide")
+        keepScreenshot("pinned-chords-landscape")
+
+        // a chord and the space beside it are 68 points
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: -136, dy: 0)))
+        expectation(for: NSPredicate(format: "value == %@", "3 chords wide"), evaluatedWith: handle)
+        waitForExpectations(timeout: Self.wait)
+        keepScreenshot("pinned-chords-landscape-wide")
+    }
+
+    /// Screenshots CI uploads with the others (`ios.yml`), for what `screenshots.sh` can't do, like turning the phone
+    private func keepScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     /// A playlist's row on the Playlists page (`SampleData`'s "Campfire"), whose label has its title and

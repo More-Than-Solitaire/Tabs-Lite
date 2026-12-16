@@ -9,6 +9,7 @@ struct TabRemoteView: View {
     let viewModel: any TabViewModeling
     let onPlaylistEntry: (Int) -> Void
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var space = CGSize.zero
 
     var body: some View {
         ScrollView {
@@ -33,9 +34,14 @@ struct TabRemoteView: View {
         // on a phone on its side they'd cover the controls, so they go down the side
         .safeAreaInset(edge: .trailing, spacing: 0) {
             if chordsPinned && verticalSizeClass == .compact {
-                PinnedChordsStrip(chords: state.chords, axis: .vertical) { viewModel.onChordClick(chord: $0) }
+                ChordRail(chords: state.chords, space: space) {
+                    viewModel.onChordClick(chord: $0)
+                } onColumnsChange: {
+                    viewModel.onPinnedChordColumnsChange(columns: $0)
+                }
             }
         }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { space = $0 }
     }
 
     // MARK: - Parts
