@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
@@ -44,6 +45,7 @@ class FocusRingTest {
 
     private val first = FocusRequester()
     private val second = FocusRequester()
+    private val page = FocusRequester()
     private lateinit var scrollTo: (Int) -> Unit
     private lateinit var view: View
 
@@ -53,7 +55,7 @@ class FocusRingTest {
         val scope = rememberCoroutineScope()
         scrollTo = { scope.launch { scroll.scrollTo(it) } }
         Box(Modifier.size(100.dp, 200.dp).background(Color.White).focusRing(Color.Red)) {
-            Column(Modifier.verticalScroll(scroll)) {
+            Column(Modifier.focusRequester(page).noFocusRing().focusTarget().verticalScroll(scroll)) {
                 Box(Modifier.testTag("first").size(100.dp).focusRequester(first).focusable())
                 Box(Modifier.size(100.dp).focusRequester(second).focusable())
                 Box(Modifier.height(200.dp))
@@ -88,23 +90,23 @@ class FocusRingTest {
     }
 
     @Test
-    fun thereIsNoRingAroundTheWholeScreen() {
-        // as a tab has focus while it's being read
-        compose.setContent {
-            view = LocalView.current
-            Box(Modifier.size(100.dp, 200.dp).background(Color.White).focusRing(Color.Red)) {
-                Box(Modifier.size(100.dp, 200.dp).focusRequester(first).focusable())
-            }
-        }
-        compose.runOnIdle { first.requestFocus() }
-        assertEquals(emptyList<Int>(), ringRows())
-    }
-
-    @Test
     fun theRingMovesWithTheControlAsItScrolls() {
         showControls()
         compose.runOnIdle { second.requestFocus() }
         compose.runOnIdle { scrollTo(50) }
         assertEquals(listOf(50, 51, 52, 147, 148, 149), ringRows())
+    }
+
+    @Test
+    fun thereIsNoRingAroundAPageThatOnlyScrolls() {
+        showControls()
+        compose.runOnIdle { page.requestFocus() }
+        assertEquals(emptyList<Int>(), ringRows())
+
+        compose.runOnIdle { first.requestFocus() }
+        assertEquals(listOf(0, 1, 2, 97, 98, 99), ringRows())
+
+        compose.runOnIdle { page.requestFocus() }
+        assertEquals(emptyList<Int>(), ringRows())
     }
 }

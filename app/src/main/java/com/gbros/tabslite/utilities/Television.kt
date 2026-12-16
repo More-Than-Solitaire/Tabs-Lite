@@ -10,6 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusEventModifierNode
+import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.FocusTargetModifierNode
 import androidx.compose.ui.focus.Focusability
 import androidx.compose.ui.focus.getFocusedRect
@@ -30,6 +32,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireView
 import androidx.compose.ui.platform.LocalFocusManager
@@ -55,8 +59,7 @@ val LocalIsTv = compositionLocalOf { false }
 /**
  * Draw a ring around whichever control inside this has focus, so it can be seen from across a room
  * which one the TV remote is on. Put it on the whole screen; dialogs are windows of their own, which
- * it doesn't reach (they have the theme's stronger focus tint). There's no ring when what has focus fills
- * the screen, as a tab does while it's being read.
+ * it doesn't reach (they have the theme's stronger focus tint).
  */
 fun Modifier.focusRing(color: Color): Modifier = this then FocusRingElement(color)
 
@@ -69,7 +72,16 @@ private data class FocusRingElement(private val color: Color) : ModifierNodeElem
     }
 }
 
-private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNode, KeyInputModifierNode {
+private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNode, KeyInputModifierNode, TraversableNode {
+    override val traverseKey: Any = FocusRingNode
+
+    /** Whether what has focus is marked with [noFocusRing] */
+    var hidden = false
+        set(value) {
+            field = value
+            invalidateDraw()
+        }
+
     // never takes focus itself; it's here to ask where the focus inside it is
     private val focusTarget = delegate(FocusTargetModifierNode(Focusability.Never))
     private var bounds: Rect? = null
@@ -106,7 +118,8 @@ private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNo
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        val bounds = bounds?.takeUnless { it.isEmpty || (it.width >= size.width && it.height >= size.height) } ?: return
+        if (hidden) return
+        val bounds = bounds?.takeUnless { it.isEmpty } ?: return
         val width = 3.dp.toPx()
         // inside the control's edge, so it isn't cut off at the edge of the screen
         drawRoundRect(
@@ -116,6 +129,39 @@ private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNo
             cornerRadius = CornerRadius(minOf(bounds.height / 2, 20.dp.toPx())),
             style = Stroke(width),
         )
+    }
+
+    companion object
+}
+
+/**
+ * Don't draw the [focusRing] while the focus target after this has focus itself. For an area that takes focus so
+ * the remote can scroll it, where a ring around the whole area says nothing. The controls inside it still get one.
+ */
+fun Modifier.noFocusRing(): Modifier = this then NoFocusRingElement
+
+private data object NoFocusRingElement : ModifierNodeElement<NoFocusRingNode>() {
+    override fun create() = NoFocusRingNode()
+
+    override fun update(node: NoFocusRingNode) {}
+}
+
+private class NoFocusRingNode : Modifier.Node(), FocusEventModifierNode {
+    private var hiddenRing: FocusRingNode? = null
+
+    override fun onFocusEvent(focusState: FocusState) {
+        if (focusState.isFocused) {
+            hiddenRing = (findNearestAncestor(FocusRingNode) as? FocusRingNode)?.also { it.hidden = true }
+        } else {
+            showRing()
+        }
+    }
+
+    override fun onDetach() = showRing()
+
+    private fun showRing() {
+        hiddenRing?.hidden = false
+        hiddenRing = null
     }
 }
 

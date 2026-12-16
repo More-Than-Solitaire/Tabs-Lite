@@ -19,6 +19,7 @@ public struct FakeSettings: Hashable {
     public var chordTuning: ChordTuning? = ChordTuning.standard(.guitar)
     public var useFlats = false
     public var pinChords = false
+    public var pinnedChordColumns: Int?
     public var chordSimplifyLevel = 4
     public var chordSimplifyCustom = false
     public var chordCustomization = ChordCustomization()

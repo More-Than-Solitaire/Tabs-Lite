@@ -70,6 +70,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.utilities.noFocusRing
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
@@ -415,6 +416,7 @@ private fun TabDestination(
                 onRetry = viewModel::onCastRetry,
                 onUseFlats = { viewModel.onUseFlatsToggled(it, UseFlatsToggleLocation.Remote) },
                 onPinChords = viewModel::onChordsPinnedToggled,
+                onPinnedChordColumns = viewModel::onPinnedChordColumnsChange,
             )
         }
         TabRemote(
@@ -472,6 +474,7 @@ private fun TabDestination(
             onTuningSelected = viewModel::onTuningSelected,
             onUseFlatsToggled = viewModel::onUseFlatsToggled,
             onChordsPinnedToggled = viewModel::onChordsPinnedToggled,
+            onPinnedChordColumnsChange = viewModel::onPinnedChordColumnsChange,
             onExport = viewModel::onExport,
             onUserMessageShown = viewModel::onUserMessageShown,
             onRate = viewModel::onRate,
@@ -557,6 +560,7 @@ fun TabScreen(
     onTuningSelected: (tuning: ChordTuning) -> Unit,
     onUseFlatsToggled: (useFlats: Boolean, from: UseFlatsToggleLocation) -> Unit,
     onChordsPinnedToggled: (pinChords: Boolean) -> Unit,
+    onPinnedChordColumnsChange: (columns: Int) -> Unit = {},
     onExport: (format: TabFileFormat, exportFile: String) -> Unit,
     onUserMessageShown: () -> Unit,
     onRate: (stars: Int) -> Unit,
@@ -666,6 +670,7 @@ fun TabScreen(
         Modifier
             .onFocusChanged { controlHasFocus = it.hasFocus && !it.isFocused }
             .focusRequester(readingFocus)
+            .noFocusRing()
             .focusTarget()
     } else Modifier
     // moving from a button onto the tab goes back to reading it, rather than to the first chord in it
@@ -687,6 +692,8 @@ fun TabScreen(
     // in landscape the pinned chords go down the side, rather than taking height from the tab
     val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
     val chordsInHeader = chordsPinned && !chordsInRail
+    // however wide the user makes it, the tab keeps half the screen
+    val maxChordRailWidth = maxWidth / 2
     // the header is the first item, then the pinned chords if they're shown
     val stickyHeaderItemIndex = if (chordsInHeader) 1 else null
     val firstBlockItemIndex = if (chordsInHeader) 2 else 1
@@ -1051,6 +1058,9 @@ fun TabScreen(
             instrument = state.chords.instrument,
             notation = state.chords.chordNotation,
             maxColumns = TabPageLayout.maxChordRailColumns(smallestScreenWidthDp),
+            chosenColumns = state.chords.pinnedColumns,
+            maxWidth = maxChordRailWidth,
+            onColumnsChange = onPinnedChordColumnsChange,
             onChordClick = onTextClick
         )
     }
