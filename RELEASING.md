@@ -46,7 +46,7 @@ scripts/check-foss-deps.sh
 The same AAB runs on Android TV, so a release to Google Play reaches TVs once the TV form factor is turned on. Once, before the first release with TV support:
 
 1. **Try it on a TV.** Go through the checklist under Verification in [`CAST_TO_TV.md`](CAST_TO_TV.md) with a physical remote and a phone, including a release build, since R8 only runs there.
-2. **Publish the Cast application** `57B97574` in the [Google Cast console](https://cast.google.com/publish). Until then only TVs registered there as test devices can be cast to, and everyone else's Cast button finds nothing.
+2. **Publish the Cast application** in the [Google Cast console](https://cast.google.com/publish): `57B97574`, and `624D42D1`, its Android TV half, which the console lists separately. Until then only TVs registered there as test devices can be cast to, and everyone else's Cast button finds nothing.
 3. **Turn on Android TV in the Play Console** (Test and release → Advanced settings → Form factors), and add the TV banner (1280 × 720) and the screenshots in `fastlane/metadata/android/en-US/images/tvScreenshots` to the store listing. Google reviews the app against its TV quality guidelines.
 4. **Delete expired TV sign-in codes** automatically, as the privacy policy says happens, with a TTL policy on `tvSignIns` (the command is in the backend repository's README).
 
