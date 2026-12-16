@@ -1,0 +1,40 @@
+package com.gbros.tabslite.utilities
+
+import android.view.View
+import android.widget.Button
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class HardwareKeyInterceptingLayoutTest {
+    private fun layout(holdsFocus: Boolean) = HardwareKeyInterceptingLayout(ApplicationProvider.getApplicationContext(), holdsFocus)
+
+    /** A view without a size can't have focus */
+    private fun HardwareKeyInterceptingLayout.addContent(): Button = Button(context).also {
+        it.isFocusableInTouchMode = true  // Robolectric is in touch mode, which a TV never is
+        addView(it)
+        measure(View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY))
+        layout(0, 0, 100, 100)
+    }
+
+    @Test
+    fun onAPhoneItHoldsFocusForPageTurners() {
+        val layout = layout(holdsFocus = true)
+        layout.addContent()
+        layout.requestFocus()
+        assertTrue(layout.isFocused)
+    }
+
+    @Test
+    fun onATvTheContentGetsFocusSoTheRemoteCanMoveIt() {
+        val layout = layout(holdsFocus = false)
+        val content = layout.addContent()
+        layout.requestFocus()
+        assertFalse(layout.isFocused)
+        assertTrue(content.isFocused)
+    }
+}

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.tvFieldKeys
 import com.gbros.tabslite.ui.common.ProportionallyFilledStar
 import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
@@ -120,7 +121,7 @@ fun TabSummary(
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionDropdownExpanded) },
                         colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                        modifier = Modifier.tvFieldKeys { versionDropdownExpanded = true }.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                     )
                     ExposedDropdownMenu(
                         expanded = versionDropdownExpanded,

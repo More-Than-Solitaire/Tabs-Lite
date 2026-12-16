@@ -36,7 +36,20 @@ import com.gbros.tabslite.utilities.SearchShortcut
 import com.gbros.tabslite.utilities.handleShortcut
 import com.gbros.tabslite.utilities.isSearchShortcut
 import com.gbros.tabslite.utilities.modifiers
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ripple
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.gbros.tabslite.utilities.LocalIsTv
+import com.gbros.tabslite.utilities.tvFieldKeys
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -95,45 +108,74 @@ fun TabsSearchBar(
         }
     }
 
+    // on a TV the text can't have focus until the user opens the search bar (see TvSearchButton)
+    val isTv = LocalIsTv.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var opening by remember { mutableStateOf(false) }
+    val tvButton = remember { FocusRequester() }
+    val canFocusText = !isTv || active || opening
+    if (isTv) {
+        LaunchedEffect(opening) { if (opening) inputFocusRequester.requestFocus() }
+        var wasActive by remember { mutableStateOf(false) }
+        LaunchedEffect(active) {
+            if (!active && wasActive) {
+                // closed with Back: to the button that opened it, rather than the first one on the screen
+                opening = false
+                repeat(2) { withFrameNanos { } }  // once the button is back
+                tvButton.requestFocus()
+            }
+            wasActive = active
+        }
+    }
+
     SearchBar(
         modifier = modifier.focusRequester(focusRequester),
         expanded = active,
         onExpandedChange = onActiveChange,
         windowInsets = WindowInsets.safeDrawing,
         inputField = {
-            SearchBarDefaults.InputField(
-                modifier = Modifier.focusRequester(inputFocusRequester),
-                query = query,
-                onQueryChange = onQueryChange,
-                onSearch = { q ->
-                    if (q.isNotBlank()) {
-                        UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.TYPED)
-                        onSearch(q)
-                    }
-                },
-                expanded = active,
-                onExpandedChange = onActiveChange,
-                enabled = true,
-                placeholder = {
-                    Text(text = stringResource(id = R.string.app_action_search))
-                },
-                leadingIcon = leadingIcon,
-                trailingIcon = {
-                    IconButton(onClick = {
-                        onQueryChange("")
-                        focusRequester.requestFocus()
-                    }) {
-                        if (query.isNotEmpty()) {
-                            Icon(Icons.Filled.Clear, stringResource(R.string.generic_action_clear))
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = stringResource(id = R.string.app_action_description_search)
-                            )
+            Box(propagateMinConstraints = true) {
+                SearchBarDefaults.InputField(
+                    modifier = Modifier
+                        .tvFieldKeys { keyboard?.show() }
+                        .focusProperties { canFocus = canFocusText }
+                        .focusRequester(inputFocusRequester),
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    onSearch = { q ->
+                        if (q.isNotBlank()) {
+                            UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.TYPED)
+                            onSearch(q)
+                        }
+                    },
+                    expanded = active,
+                    onExpandedChange = onActiveChange,
+                    enabled = true,
+                    placeholder = {
+                        Text(text = stringResource(id = R.string.app_action_search))
+                    },
+                    leadingIcon = { Box(modifier = Modifier.focusProperties { canFocus = !isTv }) { leadingIcon() } },
+                    trailingIcon = {
+                        IconButton(
+                            onClick = {
+                                onQueryChange("")
+                                focusRequester.requestFocus()
+                            },
+                            modifier = Modifier.focusProperties { canFocus = canFocusText },
+                        ) {
+                            if (query.isNotEmpty()) {
+                                Icon(Icons.Filled.Clear, stringResource(R.string.generic_action_clear))
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = stringResource(id = R.string.app_action_description_search)
+                                )
+                            }
                         }
                     }
-                }
-            )
+                )
+                if (!canFocusText) TvSearchButton(tvButton) { opening = true }
+            }
         },
         content = {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), state = lazyColumnState, modifier = Modifier.weight(1f)) {
@@ -195,6 +237,26 @@ fun TabsSearchBar(
                 )
             }
         }
+    )
+}
+
+/**
+ * On a TV, a button over the closed search bar that opens it. The text field would open the bar
+ * and the on-screen keyboard as soon as it has focus, which on the way to another button isn't wanted,
+ * so it can't have focus until this is pressed. Nor can the bar's icons, which the text field keeps the
+ * D-pad from leaving: the remote has its own Back button, and the home screen's Settings opens the same
+ * dialog as its icon.
+ */
+@Composable
+private fun BoxScope.TvSearchButton(focusRequester: FocusRequester, onClick: () -> Unit) {
+    val description = stringResource(R.string.app_action_search)
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .clip(CircleShape)
+            .focusRequester(focusRequester)
+            .clickable(interactionSource = null, indication = ripple(), role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
     )
 }
 

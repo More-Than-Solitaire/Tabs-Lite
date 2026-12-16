@@ -17,11 +17,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.utilities.LocalIsTv
+import com.gbros.tabslite.utilities.focusRing
 import com.gbros.tabslite.utilities.isTelevision
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -100,11 +103,13 @@ class HomeActivity : FragmentActivity() {
                     if (isTv) Density(density.density, density.fontScale * TV_FONT_SCALE) else density
                 }
                 CompositionLocalProvider(LocalIsTv provides isTv, LocalDensity provides screenDensity) {
-                    AppTheme(theme = theme) {
+                    AppTheme(theme = theme, strongFocus = isTv) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(color = MaterialTheme.colorScheme.background)
+                                // a TV may cut off the edges of the picture
+                                .then(if (isTv) Modifier.padding(horizontal = 24.dp, vertical = 14.dp).focusRing(MaterialTheme.colorScheme.primary) else Modifier)
                         ) {
                             TabsLiteNavGraph(newIntents)
                         }
@@ -116,11 +121,11 @@ class HomeActivity : FragmentActivity() {
         // wrap the content so Bluetooth page turner presses can be intercepted before Android's
         // touch mode handling swallows the first one. Its focus also stops Android 8.1 and older
         // from focusing (and so opening) the search bar by itself; see HardwareKeyInterceptingLayout
-        val rootLayout = HardwareKeyInterceptingLayout(this).apply {
+        val rootLayout = HardwareKeyInterceptingLayout(this, holdsFocus = !isTv).apply {
             addView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         setContentView(rootLayout)
-        rootLayout.requestFocus()
+        if (isTv) composeView.requestFocus() else rootLayout.requestFocus()
     }
 
     /**

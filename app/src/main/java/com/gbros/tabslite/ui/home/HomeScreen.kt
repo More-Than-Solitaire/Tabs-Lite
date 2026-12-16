@@ -102,6 +102,7 @@ import com.gbros.tabslite.ui.search.SearchSuggestionsUiState
 import com.gbros.tabslite.ui.search.TabsSearchBar
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.currentWindowSize
+import com.gbros.tabslite.utilities.hasMicrophone
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
@@ -245,6 +246,9 @@ fun HomeScreen(
     val windowSize = currentWindowSize()
 
     var showAboutDialog by remember { mutableStateOf(false) }
+    // the tuner listens to the instrument
+    val context = LocalContext.current
+    val hasMicrophone = remember(context) { context.hasMicrophone() }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
 
     // handle playlist data export
@@ -334,10 +338,12 @@ fun HomeScreen(
                 importPlaylistsPickerLauncher.launch("application/json")
             },
             onSwitchThemeMode = onThemeSelectionChange,
-            onNavigateToTuner = {
-                showAboutDialog = false
-                onNavigateToTuner()
-            },
+            onNavigateToTuner = if (hasMicrophone) {
+                {
+                    showAboutDialog = false
+                    onNavigateToTuner()
+                }
+            } else null,
             onSwitchAutoscrollMode = onAutoscrollModeSelectionChange,
             onNavigateToAdvancedSettings = {
                 showAboutDialog = false
@@ -489,7 +495,7 @@ fun HomeScreen(
             HomeNavigationRail(
                 currentPage = currentPage,
                 onPageSelected = { currentPage = it },
-                onNavigateToTuner = onNavigateToTuner,
+                onNavigateToTuner = onNavigateToTuner.takeIf { hasMicrophone },
                 onOpenSettings = { showAboutDialog = true },
             )
             Column(
@@ -661,7 +667,7 @@ private fun homePages() = listOf(
 private fun HomeNavigationRail(
     currentPage: Int,
     onPageSelected: (Int) -> Unit,
-    onNavigateToTuner: () -> Unit,
+    onNavigateToTuner: (() -> Unit)?,
     onOpenSettings: () -> Unit,
 ) {
     NavigationRail(
@@ -679,12 +685,14 @@ private fun HomeNavigationRail(
             )
         }
         Spacer(Modifier.weight(1f))
-        NavigationRailItem(
-            selected = false,
-            onClick = onNavigateToTuner,
-            icon = { Icon(Icons.Default.GraphicEq, contentDescription = null) },
-            label = { Text(stringResource(id = R.string.tuner_title)) },
-        )
+        if (onNavigateToTuner != null) {
+            NavigationRailItem(
+                selected = false,
+                onClick = onNavigateToTuner,
+                icon = { Icon(Icons.Default.GraphicEq, contentDescription = null) },
+                label = { Text(stringResource(id = R.string.tuner_title)) },
+            )
+        }
         NavigationRailItem(
             selected = false,
             onClick = onOpenSettings,

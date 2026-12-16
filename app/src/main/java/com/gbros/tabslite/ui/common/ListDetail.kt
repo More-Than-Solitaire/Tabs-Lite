@@ -41,6 +41,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gbros.tabslite.R
+import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 
 /**
@@ -110,7 +111,8 @@ fun TabListDetail(
     val adaptiveInfo = currentWindowAdaptiveInfo()
     val directive = calculatePaneScaffoldDirective(adaptiveInfo)
     // a phone in landscape is wide enough too, but too short for a list beside the tab: it stays as it was
-    val wide = tabPane != null && directive.maxHorizontalPartitions > 1 &&
+    // and on a TV the tab takes the whole screen: the remote scrolls it, so it couldn't also pick songs from a list
+    val wide = tabPane != null && !LocalIsTv.current && directive.maxHorizontalPartitions > 1 &&
         adaptiveInfo.windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
     val openTab: (TabTarget, () -> Unit) -> Unit = { target, navigate ->
         if (wide) selected = target else navigate()
