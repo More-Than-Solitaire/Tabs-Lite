@@ -60,8 +60,6 @@ class TabletLayoutTest {
                     onMoreSearchResultsNeeded = {},
                     onRetry = {},
                     onTabSearchBarQueryChange = {},
-                    onTurnOnNowPlaying = {},
-                    onDismissNowPlayingBanner = {},
                     onNavigateToSongVersionsBySongId = { _, _ -> },
                     onNavigateBack = {},
                     onNavigateToSearch = {},

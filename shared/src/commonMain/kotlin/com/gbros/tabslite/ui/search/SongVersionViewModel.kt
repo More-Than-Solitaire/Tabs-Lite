@@ -4,7 +4,6 @@ import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
-import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
@@ -65,7 +64,6 @@ class SongVersionViewModel(
     private val songId: String,
     private val tabs: TabRepository,
     account: AccountRepository,
-    nowPlaying: NowPlayingRepository,
     initialType: TabType? = null,
 ) : ViewModel() {
 
@@ -92,7 +90,7 @@ class SongVersionViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongVersionUiState())
 
-    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, scope = viewModelScope)
 
     /**
      * Show the versions of [type]
