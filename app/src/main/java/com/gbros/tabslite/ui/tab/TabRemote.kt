@@ -309,7 +309,7 @@ private fun ViewControls(state: TabUiState, remote: TabRemoteUiState, hasChords:
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Stepper(
             label = stringResource(R.string.tab_remote_transpose_label),
-            value = (tv?.transpose ?: state.transpose).toString(),
+            value = (tv?.takeIf { it.tabId != null }?.transpose ?: state.transpose).toString(),
             lessIcon = Icons.Default.Remove,
             lessDescription = stringResource(R.string.tab_remote_transpose_down),
             moreIcon = Icons.Default.Add,

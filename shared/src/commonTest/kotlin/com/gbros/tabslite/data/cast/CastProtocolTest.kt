@@ -13,6 +13,7 @@ class CastProtocolTest {
             CastCommand.OpenTab("123", transpose = -2, instrument = "ukulele", tuning = "GCEA", simplify = true),
             CastCommand.Transpose(3),
             CastCommand.Simplify(true),
+            CastCommand.Simplify(true, level = 0, customization = """{"added":["DOM7"]}"""),
             CastCommand.Autoscroll(running = true, speed = 1.5f, mode = AutoscrollMode.FollowChords),
             CastCommand.ScrollBy(pages = 1f),
             CastCommand.ScrollBy(lines = -3),
@@ -49,7 +50,7 @@ class CastProtocolTest {
 
     @Test
     fun unknownFieldsAreIgnored() {
-        val text = """{"v":2,"extra":1,"message":{"type":"com.gbros.tabslite.data.cast.CastCommand.Transpose","steps":4,"future":"x"}}"""
+        val text = """{"v":1,"extra":1,"message":{"type":"com.gbros.tabslite.data.cast.CastCommand.Transpose","steps":4,"future":"x"}}"""
         assertEquals(CastCommand.Transpose(4), CastProtocol.decodeCommand(text))
     }
 
@@ -64,6 +65,15 @@ class CastProtocolTest {
         val text = """{"v":3,"message":{"type":"Hologram","depth":1}}"""
         assertEquals(CastCommand.Unknown, CastProtocol.decodeCommand(text))
         assertEquals(CastTvMessage.Unknown, CastProtocol.decodeTvMessage(text))
+    }
+
+    @Test
+    fun aNewerVersionIsUnknownEvenIfItCouldBeRead() {
+        val newer = CastProtocol.VERSION + 1
+        val command = """{"v":$newer,"message":{"type":"com.gbros.tabslite.data.cast.CastCommand.Transpose","steps":4}}"""
+        assertEquals(CastCommand.Unknown, CastProtocol.decodeCommand(command))
+        val state = """{"v":$newer,"message":{"type":"com.gbros.tabslite.data.cast.CastTvMessage.State"}}"""
+        assertEquals(CastTvMessage.Unknown, CastProtocol.decodeTvMessage(state))
     }
 
     @Test

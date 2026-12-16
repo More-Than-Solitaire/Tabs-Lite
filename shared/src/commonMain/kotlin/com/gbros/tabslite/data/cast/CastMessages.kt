@@ -21,14 +21,24 @@ sealed interface CastCommand {
         val simplify: Boolean = false,
         /** Whether to write chords with flats; null from a phone app that doesn't say */
         val useFlats: Boolean? = null,
+        /** How far to simplify, as in [Simplify] */
+        val simplifyLevel: Int? = null,
+        val simplifyCustomization: String? = null,
     ) : CastCommand
 
     @Serializable
     /** Show the tab [steps] half steps from how it is written (the TV's own [CastTvMessage.State.transpose]) */
     data class Transpose(val steps: Int) : CastCommand
 
+    /**
+     * Simplify chords or not, for the tab that's open: the TV's own setting stays as it is
+     *
+     * @param level The phone's simplify slider; null for the level simplifying starts at
+     * @param customization The phone's changes to that level, as [com.gbros.tabslite.data.Settings]
+     * stores them. Text, so a kind of chord this app doesn't know doesn't make the message unreadable.
+     */
     @Serializable
-    data class Simplify(val enabled: Boolean) : CastCommand
+    data class Simplify(val enabled: Boolean, val level: Int? = null, val customization: String? = null) : CastCommand
 
     /** Write chords with flats, or with sharps */
     @Serializable

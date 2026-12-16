@@ -636,6 +636,14 @@ object UsageMetrics {
     }
 
     /**
+     * A phone asked the TV it's casting to for a tab: it opened it, it didn't (error), or the tab
+     * couldn't be shown there (unavailable)
+     */
+    fun castTabOpened(outcome: Outcome) {
+        count("cast.tab", null, outcomeAttributes(outcome))
+    }
+
+    /**
      * The user sent feedback from the app (only whether it had a screenshot and an email, never what it says)
      */
     fun feedbackSent(hasScreenshot: Boolean, hasEmail: Boolean, outcome: Outcome) {
