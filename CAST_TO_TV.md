@@ -28,6 +28,11 @@ Close PR #493 unmerged, delete its remote branch, reset `task/cast-to-tv` to `or
 ## Verification
 `./gradlew spotlessCheck lintFullDebug lintFossDebug testFullDebugUnitTest testFossDebugUnitTest assembleDebug`, `scripts/check-foss-deps.sh` (Cast artifacts as `fullImplementation` only). Compose tests for focus order under a TV `@Config`; protocol/repository tests with the fake transport; scenario tests; foss hidden-item test. Hands-on needs the physical phone and an Android TV device with Cast built in on one Wi-Fi: D-pad navigation of every screen, search typing, remote scrolling/autoscroll, Cast dialog discovery, wake from standby, phone controls following both ways, stop from either side. Screenshots of phone and TV in each PR.
 
+## The iPhone and iPad remote, as built
+- Same protocol and `TabViewModel` as Android. `BridgedCastTransport` (`:shared`) runs over a `CastBridge`, which `GoogleCastBridge` implements with the Google Cast iOS SDK (`ios/TabsLite/Platform/GoogleCast.swift`, Swift Package `GoogleCastDynamic`), in the full edition only. `androidReceiverCompatible` makes it launch the TV app.
+- `TabRemoteView` is the SwiftUI remote. iOS asks for access to the local network the first time the Cast button is tapped.
+- The SDK suspends the session while the app is in the background, so the remote shows that it's reconnecting for a moment on coming back.
+
 ## Slice 3 as built
 - Receiver side in `:shared`: `CastReceiver` (+ `CastReceiverTransport`) turns the phone's JSON into `commands`, remembers the last `OpenTab` until the tab's screen has applied its settings (`pendingOpen`), and sends the TV's state, throttled while only the scroll position changes.
 - Cast SDK glue is `app/src/full` only: `GoogleCastTransport` (phone, follows the session the Cast dialog starts), `GoogleCastReceiverTransport` (TV, Cast Connect receiver library), the options providers and the `CastButton`; `EditionServices` gives both editions the same API (foss: no-ops, no button).
@@ -40,8 +45,3 @@ Close PR #493 unmerged, delete its remote branch, reset `task/cast-to-tv` to `or
 - Android 17 needs `ACCESS_LOCAL_NETWORK`, which the Cast button asks for when tapped. Not yet tried on an Android 17 phone.
 - Testing a debug build needs the TV's **Cast** serial number (Settings > System > Cast on the TV, not the one on the device) registered in the Cast console, about 15 minutes' wait, and a restart of the TV. Until then the phone finds the TV but its dialog lists nothing, and the TV logs that `57B97574` is "not found in supported apps".
 - The Cast console needs the Android TV package `com.gbros.tabslite` registered for application ID `57B97574`, and the receiver URL `https://tabslite.com/cast` (`web/public/cast.html`) deployed.
-
-## The iPhone and iPad remote, as built
-- Same protocol and `TabViewModel` as Android. `BridgedCastTransport` (`:shared`) runs over a `CastBridge`, which `GoogleCastBridge` implements with the Google Cast iOS SDK (`ios/TabsLite/Platform/GoogleCast.swift`, Swift Package `GoogleCastDynamic`), in the full edition only. `androidReceiverCompatible` makes it launch the TV app.
-- `TabRemoteView` is the SwiftUI remote. iOS asks for access to the local network the first time the Cast button is tapped.
-- The SDK suspends the session while the app is in the background, so the remote shows that it's reconnecting for a moment on coming back.
