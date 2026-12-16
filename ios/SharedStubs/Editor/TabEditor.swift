@@ -173,12 +173,13 @@ public struct EditorContent: Hashable, Sendable {
         }
     }
 
-    /// Move a chord by `delta` characters (negative moves left), never below column zero
+    /// Moves a chord by `delta` characters, pushing any chord it lands on (and those in the way of that one) further
+    /// the same way; if one pushed left would go below column zero, nothing moves (`EditorContent.moveChord`)
     public func moveChord(line: Int, chordIndex: Int, delta: Int) -> EditorContent {
         updateChordLine(line) { l in
             var l = l
-            guard l.chords.indices.contains(chordIndex) else { return l }
-            l.chords[chordIndex].offset = max(l.chords[chordIndex].offset + delta, 0)
+            guard let offsets = offsetsAfterMovingChord(l.chords.map(\.offset), chordIndex: chordIndex, delta: delta) else { return l }
+            for i in l.chords.indices { l.chords[i].offset = offsets[i] }
             l.chords = l.chords.stableSorted(by: \.offset)
             return l
         }
@@ -383,6 +384,21 @@ public struct EditorContent: Hashable, Sendable {
         }
         return Array(old[0..<first]) + middle + Array(old[(oldStop.line + 1)...])
     }
+}
+
+/// The offsets of a line's chords (in order) after moving the `chordIndex`th by `delta`, as `EditorContent.moveChord`
+/// works them out: a chord landing on another pushes it, and any in the way of that one, the same way. Nil when
+/// nothing moves (no such chord, no delta, or one pushed left would go below column zero).
+public func offsetsAfterMovingChord(_ offsets: [Int], chordIndex: Int, delta: Int) -> [Int]? {
+    guard offsets.indices.contains(chordIndex), delta != 0 else { return nil }
+    var moved = offsets
+    moved[chordIndex] = max(moved[chordIndex] + delta, 0)
+    if delta > 0 {
+        for i in (chordIndex + 1)..<max(moved.count, chordIndex + 1) { moved[i] = max(moved[i], moved[i - 1] + 1) }
+    } else {
+        for i in stride(from: chordIndex - 1, through: 0, by: -1) { moved[i] = min(moved[i], moved[i + 1] - 1) }
+    }
+    return moved.contains(where: { $0 < 0 }) ? nil : moved
 }
 
 /// `sanitizeChordName`: remove characters that would break the chord markup

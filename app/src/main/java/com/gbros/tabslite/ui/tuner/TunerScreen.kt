@@ -92,7 +92,6 @@ import com.gbros.tabslite.utilities.onMicrophonePermissionRefused
 import com.gbros.tabslite.utilities.openAppSettings
 import com.gbros.tabslite.utilities.recordMicrophonePermissionAsked
 import kotlinx.coroutines.delay
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -386,7 +385,7 @@ private fun StatusLine(reading: TunerReading?, allTuned: Boolean, useFlats: Bool
         reading == null && allTuned -> stringResource(R.string.tuner_all_strings_tuned)
         reading == null -> stringResource(R.string.tuner_status_listening)
         reading.inTune -> stringResource(R.string.tuner_status_in_tune)
-        abs(reading.cents) <= 5 -> stringResource(R.string.tuner_status_almost)
+        reading.almostInTune -> stringResource(R.string.tuner_status_almost)
         reading.cents < 0 -> stringResource(R.string.tuner_status_tune_up)
         else -> stringResource(R.string.tuner_status_tune_down)
     }
