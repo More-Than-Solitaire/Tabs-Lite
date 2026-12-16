@@ -309,9 +309,28 @@ extension SharedStubs.SongVersionUiState {
     }
 }
 
+extension SharedStubs.TabRemoteUiState {
+    init(_ remote: Shared.TabRemoteUiState) {
+        self.init(tvName: remote.tvName)
+        isReconnecting = remote.reconnecting
+        problem = remote.problem.map { SharedStubs.MessageKey($0) }
+        guard let tv = remote.tv else { return }
+        shownTabId = tv.tabId
+        title = tv.title
+        transpose = Int(tv.transpose)
+        isSimplified = tv.simplify
+        isAutoscrolling = tv.autoscroll
+        autoscrollSpeed = tv.autoscrollSpeed.map { Double($0.floatValue) }
+        progress = Double(tv.progress)
+        currentChord = tv.currentChord
+    }
+}
+
 extension SharedStubs.TabUiState {
     init(_ state: Shared.TabUiState) {
         self.init()
+        castAvailable = state.cast.available
+        castRemote = state.cast.remote.map { SharedStubs.TabRemoteUiState($0) }
         loadingState = SharedStubs.LoadingState(state.loadingState)
         tab = state.tab.map(SharedStubs.Tab.init)
         content = state.content.map(SharedStubs.TabContentBlock.init)

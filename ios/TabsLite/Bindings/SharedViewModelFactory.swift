@@ -28,6 +28,7 @@ final class SharedApp {
         #else
         _ = FirebaseSetup.isConfigured
         let sentry = SentrySetup.isEnabled
+        GoogleCastSetup.start()
         let firestore = FirebaseFirestoreBridge()
         let functions = FirebaseFunctionsBridge()
         let auth = BridgedAccountAuth(bridge: FirebaseAuthBridge())
@@ -46,7 +47,8 @@ final class SharedApp {
             newAudioInput: { BridgedAudioInput(bridge: MicrophoneService()) },
             newAudioOutput: { SpeakerOutput() },
             errorReporter: sentry ? SentryErrorReporter() : nil,
-            metrics: sentry ? SentryMetricsSink() : nil
+            metrics: sentry ? SentryMetricsSink() : nil,
+            castTransport: BridgedCastTransport(bridge: GoogleCastBridge())
         )
         #endif
         viewModels = IosViewModels(app: container)

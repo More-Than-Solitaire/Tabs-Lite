@@ -40,6 +40,8 @@ public final class FakeStore {
     public var settings = FakeSettings()
     /// Whether the signed in account has Tabs Lite Pro. Off by default; the app's `-pro` launch argument turns it on.
     public var isPlus = false
+    /// The TV the fakes pretend to be connected to, for screenshots of the remote (`-casting`)
+    public var castingTo: String? = nil
     /// Whether the edition has accounts (`Edition.accountsAvailable`); the `TabsLiteFoss` target turns it off,
     /// so its screens on the fakes look as they do on the shared code
     public var accountsAvailable = true

@@ -196,7 +196,17 @@ final class TabAdapter: TabViewModeling {
     func onAutoscrollSliderValueChange(newValue: Double) { kotlin.onAutoscrollSliderValueChange(newValue: Float(newValue)) }
     func onAutoscrollSliderValueChangeFinished() { kotlin.onAutoscrollSliderValueChangeFinished() }
     func onAutoscrollButtonClick() { kotlin.onAutoscrollButtonClick() }
+    func onScreenShown() { kotlin.onScreenShown() }
     func onScreenHidden() { kotlin.onScreenHidden() }
+    func onCastStop() { kotlin.onCastStop() }
+    func onCastRetry() { kotlin.onCastRetry() }
+    func onCastAutoscroll(running: Bool) { kotlin.onCastAutoscroll(running: running) }
+    func onCastAutoscrollSpeed(speed: Double) { kotlin.onCastAutoscrollSpeed(speed: Float(speed)) }
+    func onCastScrollPage(forward: Bool) { kotlin.onCastScrollPage(forward: forward) }
+    func onCastSeek(percent: Double) { kotlin.onCastSeek(percent: Float(percent)) }
+    func onCastTranspose(halfSteps: Int) { kotlin.onCastTranspose(halfSteps: Int32(halfSteps)) }
+    func onCastSimplify(enabled: Bool) { kotlin.onCastSimplify(enabled: enabled) }
+    func onCastZoom(bigger: Bool) { kotlin.onCastZoom(bigger: bigger) }
     func onAutoscrollModeChange(mode: SharedStubs.AutoscrollMode) { kotlin.onAutoscrollModeChange(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
     func onMicrophonePermissionResult(granted: Bool) { kotlin.onMicrophonePermissionResult(granted: granted) }
     func startListening() { kotlin.startListening() }

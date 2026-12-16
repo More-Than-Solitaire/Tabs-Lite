@@ -222,6 +222,27 @@ public struct AddToPlaylistUiState: Hashable, Sendable {
     }
 }
 
+/// `ui.tab.TabRemoteUiState`, with what the TV shows (`CastTvMessage.State`) flattened into it
+public struct TabRemoteUiState: Hashable, Sendable {
+    public var tvName: String
+    /// The tab the TV shows, or nil until it has said anything
+    public var shownTabId: String? = nil
+    /// The title of the tab the TV shows, which may not be this one if somebody picked another there
+    public var title: String? = nil
+    public var transpose = 0
+    public var isSimplified = false
+    public var isAutoscrolling = false
+    /// The speed slider, 0...1; nil from a TV app that doesn't say
+    public var autoscrollSpeed: Double? = nil
+    /// How far through the tab the TV is scrolled, 0...1
+    public var progress: Double = 0
+    public var currentChord: String? = nil
+    public var isReconnecting = false
+    /// Why the TV doesn't show the tab, once waiting for it has been given up
+    public var problem: MessageKey? = nil
+    public init(tvName: String) { self.tvName = tvName }
+}
+
 /// `ui.tab.TabUiState`
 public struct TabUiState: Hashable, Sendable {
     public var loadingState: LoadingState = .loading
@@ -269,6 +290,10 @@ public struct TabUiState: Hashable, Sendable {
     public var suggestFixOnWebUrl: String? = nil
     /// Kotlin's: whether Report a problem is an email to support (without accounts) rather than the feedback form
     public var reportsProblemsByEmail = false
+    /// Whether to offer the Cast button (`TabUiState.cast.available`)
+    public var castAvailable = false
+    /// Set while connected to a TV: the screen then is a remote for it (`TabUiState.cast.remote`)
+    public var castRemote: TabRemoteUiState? = nil
     public init() {}
 }
 
