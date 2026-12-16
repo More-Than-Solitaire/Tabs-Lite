@@ -3,10 +3,6 @@ package com.gbros.tabslite.ui.search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
@@ -60,7 +56,6 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.ui.common.NotificationAccessDialog
 import com.gbros.tabslite.ui.theme.AppTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -76,12 +71,9 @@ fun TabsSearchBar(
     suggestions: SearchSuggestionsUiState,
     onQueryChange: (newQuery: String) -> Unit,
     onSearch: (query: String) -> Unit,
-    onTurnOnNowPlaying: () -> Unit,
-    onDismissNowPlayingBanner: () -> Unit,
     onNavigateToTabById: ((tabId: String) -> Unit)? = null,
     onNavigateToPlaylistEntryById: ((playlistEntryId: Int) -> Unit)? = null
 ) {
-    var askForAccess by remember { mutableStateOf(false) }
     var active by remember { mutableStateOf(false) }
     val lazyColumnState = rememberLazyListState()
     val focusRequester = remember { FocusRequester() }
@@ -178,16 +170,7 @@ fun TabsSearchBar(
             }
         },
         content = {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), state = lazyColumnState, modifier = Modifier.weight(1f)) {
-                items(items = suggestions.nowPlaying) { nowPlayingSuggestion ->
-                    NowPlayingSuggestion(
-                        suggestionText = nowPlayingSuggestion,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.NOW_PLAYING)
-                        onSearch(nowPlayingSuggestion)
-                    }
-                }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), state = lazyColumnState) {
                 if (query.isNotBlank()) {
                     items(items = suggestions.tabs) { suggestedTab ->
                         SuggestedTab(
@@ -217,24 +200,6 @@ fun TabsSearchBar(
                         }
                     }
                 }
-            }
-            if (suggestions.offerNowPlaying) {
-                NowPlayingBanner(
-                    onTurnOn = { if (suggestions.nowPlayingNeedsAccess) askForAccess = true else onTurnOnNowPlaying() },
-                    onDismiss = onDismissNowPlayingBanner,
-                    // just above the keyboard, or the navigation bar while the keyboard is closed. The search bar
-                    // marks those insets as used without padding its content for them, so read their raw size
-                    modifier = Modifier.padding(bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()),
-                )
-            }
-            if (askForAccess) {
-                NotificationAccessDialog(
-                    onContinue = {
-                        askForAccess = false
-                        onTurnOnNowPlaying()
-                    },
-                    onDismiss = { askForAccess = false },
-                )
             }
         }
     )
@@ -268,8 +233,6 @@ fun TabsSearchBarPreview() {
             suggestions = SearchSuggestionsUiState(
                 tabs = listOf(TabSuggestion(Tab("0"), entryId = null, playlistId = null)),
                 searches = listOf("suggestion1", "suggestion 2"),
-                nowPlaying = listOf("Test query song"),
-                offerNowPlaying = true,
             ),
             leadingIcon = { Icon(
                 imageVector = ImageVector.vectorResource(id = R.drawable.ic_launcher_foreground),
@@ -278,8 +241,6 @@ fun TabsSearchBarPreview() {
             )},
             onQueryChange = {},
             onSearch = {},
-            onTurnOnNowPlaying = {},
-            onDismissNowPlayingBanner = {},
             onNavigateToTabById = {},
             onNavigateToPlaylistEntryById = {}
         )

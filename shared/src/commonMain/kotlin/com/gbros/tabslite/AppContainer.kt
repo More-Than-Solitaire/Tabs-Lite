@@ -18,7 +18,6 @@ import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.GoogleSignIn
-import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.ProPurchases
@@ -26,7 +25,6 @@ import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.UsageReporter
-import com.gbros.tabslite.data.media.NowPlayingSource
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.ui.tab.TabPdfWriter
 import com.gbros.tabslite.utilities.DocumentFiles
@@ -77,7 +75,6 @@ open class AppContainer(
     accountFunctions: AccountFunctions,
     purchases: (CoroutineScope) -> ProPurchases,
     remotePlaylists: RemotePlaylistStore,
-    nowPlayingSource: NowPlayingSource,
     val documents: DocumentFiles,
     val tabPdfWriter: TabPdfWriter,
     val feedback: FeedbackSender,
@@ -140,8 +137,6 @@ open class AppContainer(
 
     /** The TV app as that remote controls it; commands only arrive with a real [CastReceiverTransport] */
     val castReceiver: CastReceiver by lazy { CastReceiver(castReceiverTransport, appScope) }
-
-    val nowPlaying: NowPlayingRepository by lazy { NowPlayingRepository(settings, account, nowPlayingSource) }
 
     /**
      * Reports once a day that the app was used, with the user's settings, and once a month how
@@ -225,14 +220,12 @@ open class AppContainer(
 
     /**
      * Called when the app comes to the foreground. Downloads that failed while it was in the
-     * background (where the system may block its network access) are tried again, and notification
-     * access is checked again, since the user may have changed it in the system settings. The day's
-     * use is reported, if the app stayed open since another day.
+     * background (where the system may block its network access) are tried again. The day's use is
+     * reported, if the app stayed open since another day.
      */
     open fun onAppForeground() {
         if (!isBackgroundWorkStarted) return
         playlists.retryMissingTabDownloads()
-        nowPlaying.refreshAccess()
         reportUsage()
     }
 

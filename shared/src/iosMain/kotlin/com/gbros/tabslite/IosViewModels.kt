@@ -32,7 +32,6 @@ class IosViewModels(private val app: AppContainer) {
         playlists = app.playlists,
         account = app.account,
         settings = app.settings,
-        nowPlaying = app.nowPlaying,
         ioDispatcher = Dispatchers.IO,
         // iOS doesn't watch for full storage, so the storage-full banner never shows there
         storage = StorageStatus.Available,
@@ -40,12 +39,12 @@ class IosViewModels(private val app: AppContainer) {
         documents = app.documents,
     )
 
-    fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying, app.account)
+    fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, letUserChooseTypes = true, app.tabs, app.settings, app.account)
 
-    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying, app.account)
+    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, letUserChooseTypes = true, app.tabs, app.settings, app.account)
 
 
-    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, app.nowPlaying, type)
+    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, type)
 
     /**
      * @param openedWithInvite whether the tab was opened from an invite link to a private tab, which
@@ -101,7 +100,7 @@ class IosViewModels(private val app: AppContainer) {
 
     fun tuningPicker(instrument: TunerInstrument?): TuningPickerViewModel = TuningPickerViewModel(app.settings, app.account, instrument)
 
-    fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account, app.nowPlaying)
+    fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account)
 
     fun account(): AccountViewModel = AccountViewModel(app.account)
 

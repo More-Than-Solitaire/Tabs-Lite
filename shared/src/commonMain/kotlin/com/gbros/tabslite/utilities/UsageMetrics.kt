@@ -447,8 +447,6 @@ object UsageMetrics {
         TYPED("typed"),
         /** picked a suggested search */
         SUGGESTION("suggestion"),
-        /** picked the song another app is playing */
-        NOW_PLAYING("now_playing"),
     }
 
     /**

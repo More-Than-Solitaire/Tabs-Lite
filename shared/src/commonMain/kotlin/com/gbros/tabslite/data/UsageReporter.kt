@@ -97,7 +97,6 @@ class UsageReporter(
             "setting.chord_simplify_custom" to settings.chordSimplifyCustom,
             "setting.chord_tuning_changed" to settings.chordTunings.any { (instrument, notes) -> notes != ChordTuning.standard(instrument)?.notes },
             "setting.search_tab_types" to settings.searchTabTypes.map { it.name }.sorted().joinToString(","),
-            "setting.suggest_now_playing" to settings.suggestNowPlaying,
             "setting.favorites_sort" to settings.favoritesSort.name,
             "setting.popular_sort" to settings.popularSort.name,
             "setting.playlist_sort" to settings.playlistSort.name,

@@ -63,7 +63,7 @@ public struct HomeUiState: Hashable, Sendable {
 
 // MARK: - Search
 
-/// `ui.search.SearchSuggestionsUiState`. The Now Playing fields are left out: iOS can't see what other apps play.
+/// `ui.search.SearchSuggestionsUiState`.
 public struct SearchSuggestionsUiState: Hashable, Sendable {
     public var tabs: [TabSuggestion] = []
     public var searches: [String] = []
@@ -559,7 +559,7 @@ public struct TuningPickerUiState: Hashable, Sendable {
 
 // MARK: - Settings and account
 
-/// `ui.settings.AdvancedSettingsUiState`. Now Playing fields are left out (Android only).
+/// `ui.settings.AdvancedSettingsUiState`.
 public struct AdvancedSettingsUiState: Hashable, Sendable {
     public var autoscrollButtonOpacity: Double = 1
     public var autoscrollHideSystemBars = false
