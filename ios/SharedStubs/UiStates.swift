@@ -429,6 +429,7 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var problems: [SubmitProblem] = [.songNotLoaded, .noContent, .noDifficulty, .noTuning]
     public var isSignedIn = false
     public var hasPendingFix = false
+    public var hasUnsavedChanges = false
     /// For a new tab or version: keep it to the user (private) rather than submitting it for review. On by default.
     public var keepPrivate = true
     /// The tab content markup and the selection in it: the source of truth, which the visual editor writes back to

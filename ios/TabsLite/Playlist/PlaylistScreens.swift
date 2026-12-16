@@ -63,7 +63,9 @@ struct PlaylistScreen: View {
                     viewModel.moveEntry(entryId: songs[fromIndex].entry.entryId, targetEntryId: songs[targetIndex].entry.entryId, after: after)
                 }
                 .onDelete { offsets in
-                    for index in offsets { viewModel.entryRemoved(entry: state.songs[index].entry) }
+                    // by the rows shown, not by index into `state.songs`, which a sync may have changed since they were drawn
+                    let rows = state.songs
+                    for entry in offsets.filter(rows.indices.contains).map({ rows[$0].entry }) { viewModel.entryRemoved(entry: entry) }
                 }
             }
         }

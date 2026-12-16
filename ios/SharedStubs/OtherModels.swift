@@ -97,6 +97,10 @@ public struct TunerReading: Hashable, Sendable {
         self.stringIndex = stringIndex
         self.inTune = inTune
     }
+
+    /// `TunerReading.almostInTune`; `KotlinMirrorAgreementTests` checks the threshold against Kotlin's
+    public static let almostInTuneCents = 5.0
+    public var almostInTune: Bool { !inTune && abs(cents) <= Self.almostInTuneCents }
 }
 
 /// A sample of `TuningPresets` for the fakes, each instrument's standard tuning first. The app lists Kotlin's
@@ -196,6 +200,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageErrorCreatingSong = "message_error_creating_song"
     case messageExportFailed = "message_export_failed"
     case messageExportSuccess = "message_export_success"
+    case messageFeedbackFailed = "message_feedback_failed"
     case messageFeedbackSent = "message_feedback_sent"
     case messageFixFailed = "message_fix_failed"
     case messageImportFailed = "message_import_failed"

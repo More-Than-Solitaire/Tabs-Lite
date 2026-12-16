@@ -20,7 +20,14 @@ data class TunerReading(
     val cents: Double,
     val stringIndex: Int?,
     val inTune: Boolean,
-)
+) {
+    /** Not in tune yet, but within [ALMOST_IN_TUNE_CENTS] of it; the screens show "almost" (iOS mirrors this) */
+    val almostInTune: Boolean get() = !inTune && abs(cents) <= ALMOST_IN_TUNE_CENTS
+
+    companion object {
+        const val ALMOST_IN_TUNE_CENTS = 5.0
+    }
+}
 
 /**
  * Turns raw per-frame pitch detections into a steady reading: drops unclear frames, rejects
