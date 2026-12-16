@@ -15,6 +15,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.ErrorCreatingSong -> R.string.message_error_creating_song
     Message.ExportFailed -> R.string.message_export_failed
     Message.ExportSuccess -> R.string.message_export_success
+    Message.CastAppMissing -> R.string.message_cast_app_missing
     Message.CastFailed -> R.string.message_cast_failed
     Message.CastTabNotShown -> R.string.message_cast_tab_not_shown
     Message.CastTabTooLong -> R.string.message_cast_tab_too_long

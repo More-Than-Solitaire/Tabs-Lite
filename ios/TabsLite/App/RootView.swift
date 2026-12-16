@@ -9,6 +9,7 @@ struct RootView: View {
     let factory: any ViewModelFactory
     @Environment(Router.self) private var router
     @State private var homeBox = LazyBox<any HomeViewModeling>()
+    @State private var castBarBox = LazyBox<any CastBarViewModeling>()
 
     var body: some View {
         let home = homeBox.get { factory.home() }
@@ -40,9 +41,26 @@ struct RootView: View {
         }
     }
 
+    /// Each tab's root screen, with what the TV shows under it while casting
+    private func screen(_ tab: AppTab, home: any HomeViewModeling) -> some View {
+        let castBar = castBarBox.get { factory.castBar() }
+        return rootScreen(tab, home: home)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if castBar.state.isVisible {
+                    CastBar(state: castBar.state) {
+                        if let entryId = castBar.state.entryId {
+                            router.openPlaylistEntry(entryId: entryId)
+                        } else if let tabId = castBar.state.tabId {
+                            router.push(.tab(tabId: tabId))
+                        }
+                    }
+                }
+            }
+    }
+
     /// Each tab's root screen, in its own navigation stack
     @ViewBuilder
-    private func screen(_ tab: AppTab, home: any HomeViewModeling) -> some View {
+    private func rootScreen(_ tab: AppTab, home: any HomeViewModeling) -> some View {
         switch tab {
         case .favorites: stack(.favorites) { SongListScreen(list: .favorites, viewModel: home) }
         case .popular: stack(.popular) { SongListScreen(list: .popular, viewModel: home) }

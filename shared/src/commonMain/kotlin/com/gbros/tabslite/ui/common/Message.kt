@@ -14,6 +14,7 @@ enum class Message(val key: String) {
     ErrorCreatingSong("message_error_creating_song"),
     ExportFailed("message_export_failed"),
     ExportSuccess("message_export_success"),
+    CastAppMissing("message_cast_app_missing"),
     CastFailed("message_cast_failed"),
     CastTabNotShown("message_cast_tab_not_shown"),
     CastTabTooLong("message_cast_tab_too_long"),

@@ -315,6 +315,7 @@ extension SharedStubs.TabRemoteUiState {
         self.init(tvName: remote.tvName)
         isReconnecting = remote.reconnecting
         problem = remote.problem.map { SharedStubs.MessageKey($0) }
+        canRetry = remote.canRetry
         guard let tv = remote.tv else { return }
         shownTabId = tv.tabId
         title = tv.title
@@ -325,6 +326,18 @@ extension SharedStubs.TabRemoteUiState {
         progress = Double(tv.progress)
         useFlats = tv.useFlats?.boolValue
         hasChords = tv.chords.map { !$0.isEmpty }
+    }
+}
+
+extension SharedStubs.CastBarUiState {
+    init(_ state: Shared.CastBarUiState) {
+        self.init()
+        isVisible = state.visible
+        tvName = state.tvName
+        title = state.title
+        isReconnecting = state.reconnecting
+        tabId = state.tabId
+        entryId = state.entryId.map { Int($0.int32Value) }
     }
 }
 

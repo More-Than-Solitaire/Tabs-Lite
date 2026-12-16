@@ -32,8 +32,9 @@ import java.util.concurrent.Executors
  * the TV app on the TV (Cast Connect); this follows the session and carries the messages.
  */
 class GoogleCastTransport(private val context: Context) : CastTransport {
-    override val available: Boolean =
+    override val available: Boolean by lazy {
         GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+    }
 
     private val _connection = MutableStateFlow<CastConnection>(CastConnection.Disconnected)
     override val connection: StateFlow<CastConnection> = _connection.asStateFlow()
@@ -69,7 +70,8 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
         }
     }
 
-    init {
+    /** On the main thread, the only one the SDK starts on */
+    override fun start() = ContextCompat.getMainExecutor(context).execute {
         if (available) {
             try {
                 CastContext.getSharedInstance(context, Executors.newSingleThreadExecutor())

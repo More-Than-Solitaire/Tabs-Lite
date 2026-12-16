@@ -1536,6 +1536,18 @@
         }
       }
     },
+    "cast_bar_open": {
+      "comment": "Accessibility description of what tapping the bar at the bottom of the screen does while casting to a TV: it opens the phone's remote for the tab on the TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the remote"
+          }
+        }
+      }
+    },
     "chord_commonness_common": {
       "comment": "How often a kind of chord shows up in songs, shown under its explanation in the simplify chords sheet",
       "extractionState": "manual",
@@ -3900,6 +3912,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "New artist: added along with your tab"
+          }
+        }
+      }
+    },
+    "message_cast_app_missing": {
+      "comment": "Shown on the phone when the TV or Cast device it connected to doesn't have the Tabs Lite app, which can only be installed on an Android TV or Google TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This TV doesn't have Tabs Lite. Install it from Google Play on the TV, then cast again. It needs an Android TV or Google TV."
           }
         }
       }

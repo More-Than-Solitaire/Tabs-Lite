@@ -43,6 +43,8 @@ object UsageMetrics {
         CREATED("created"),
         /** opened on a TV by a phone remote (Cast) */
         REMOTE("remote"),
+        /** back to the remote from the bar that says what the TV shows */
+        CAST_BAR("cast_bar"),
         /** a tabslite.com link, or anywhere else */
         LINK("link");
 

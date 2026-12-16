@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
@@ -55,6 +56,18 @@ class CastRepository(
     var requestedTabId: String? = null
         private set
 
+    /** The playlist entry [requestedTabId] was opened from, if it was */
+    var requestedEntryId: Int? = null
+        private set
+
+    private val _tabScreens = MutableStateFlow<Set<Any>>(emptySet())
+
+    /** The tab screens in front on this phone, each of which is a remote while casting */
+    val tabScreens: StateFlow<Set<Any>> = _tabScreens.asStateFlow()
+
+    /** Whether the tab screen [screen] is in front */
+    fun tabScreenShown(screen: Any, shown: Boolean) = _tabScreens.update { if (shown) it + screen else it - screen }
+
     /** Whether the TV has shown a tab in this session, also if the link dropped since */
     @Volatile private var tvShowedTab = false
 
@@ -75,6 +88,7 @@ class CastRepository(
                 if (it !is CastConnection.Connected) _tvState.value = null
                 if (it == CastConnection.Disconnected || it is CastConnection.Failed) {
                     requestedTabId = null
+                    requestedEntryId = null
                     tvShowedTab = false
                     ending = false
                 }
@@ -129,15 +143,17 @@ class CastRepository(
         if (uiState.value is CastUiState.Connected && !ending) transport.send(CastProtocol.encode(command))
     }
 
-    /** Ask the TV to show a tab */
-    suspend fun open(tab: CastCommand.OpenTab) {
+    /** Ask the TV to show a tab, opened here from the playlist entry [entryId] if it was */
+    suspend fun open(tab: CastCommand.OpenTab, entryId: Int? = null) {
         requestedTabId = tab.tabId
+        requestedEntryId = entryId
         send(tab)
     }
 
     /** The TV already shows [tabId], which a phone screen shows too: follow it, as if it had been asked for */
-    fun follow(tabId: String) {
+    fun follow(tabId: String, entryId: Int? = null) {
         requestedTabId = tabId
+        requestedEntryId = entryId
     }
 
     /**

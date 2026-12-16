@@ -32,12 +32,12 @@ class TabRemoteTest {
 
     private val asked = mutableListOf<String>()
 
-    private fun show(tv: CastTvMessage.State? = CastTvMessage.State(tabId = "1", title = "Wonderwall", transpose = 2, useFlats = true, chords = listOf("G", "C"))) {
+    private fun show(tv: CastTvMessage.State? = CastTvMessage.State(tabId = "1", title = "Wonderwall", transpose = 2, useFlats = true, chords = listOf("G", "C")), tab: Tab = Tab("1", songName = "Wonderwall")) {
         compose.setContent {
             AppTheme {
                 TabRemote(
                     state = TabUiState(
-                        tab = Tab("1", songName = "Wonderwall"),
+                        tab = tab,
                         chords = TabChordsUiState(
                             instrument = Instrument.Piano,
                             pinned = true,
@@ -54,6 +54,7 @@ class TabRemoteTest {
                     ),
                     onNavigateBack = {},
                     onChordClick = { asked += "chord $it" },
+                    menu = TabRemoteMenuActions(onFavorite = { asked += "favorite" }),
                 )
             }
         }
@@ -72,6 +73,28 @@ class TabRemoteTest {
     fun theTabCanBeShared() {
         show()
         compose.onNodeWithContentDescription("Share").assertIsDisplayed().assertIsEnabled()
+    }
+
+    @Test
+    fun favoritesAndPlaylistsAreInTheMenu() {
+        show()
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Add to playlist").assertIsDisplayed()
+        compose.onNodeWithText("Add to favorites").performClick()
+        assertEquals(listOf("favorite"), asked)
+    }
+
+    @Test
+    fun theMenuIsGoneWhileTheTvShowsAnotherTab() {
+        show(tv = CastTvMessage.State(tabId = "2", title = "Yesterday"), tab = Tab("1", songName = "Wonderwall", capo = 2))
+        compose.onNodeWithContentDescription("More").assertDoesNotExist()
+        compose.onNodeWithText("Capo: 2nd Fret").assertDoesNotExist()
+    }
+
+    @Test
+    fun theCapoAndTuningAreShown() {
+        show(tab = Tab("1", songName = "Wonderwall", capo = 2, tuning = "D A D G B E"))
+        compose.onNodeWithText("Capo: 2nd Fret · Tuning: D A D G B E").assertIsDisplayed()
     }
 
     @Test

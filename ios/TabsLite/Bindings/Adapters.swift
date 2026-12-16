@@ -71,6 +71,24 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
     }
 }
 
+// MARK: - Cast bar
+
+final class CastBarAdapter: CastBarViewModeling {
+    private let lifetime: ViewModelLifetime
+    private(set) var state: SharedStubs.CastBarUiState
+    @ObservationIgnored private var collector: StateCollector?
+
+    init(_ kotlin: Shared.CastBarViewModel) {
+        lifetime = ViewModelLifetime(viewModel: kotlin)
+        state = SharedStubs.CastBarUiState(kotlin.state.value)
+        collector = StateCollector(kotlin.state) { [weak self] value in
+            self?.state = SharedStubs.CastBarUiState(value)
+        }
+    }
+
+    deinit { lifetime.clear() }
+}
+
 // MARK: - Home
 
 @Observable

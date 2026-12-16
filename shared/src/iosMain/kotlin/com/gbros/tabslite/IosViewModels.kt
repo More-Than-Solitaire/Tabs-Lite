@@ -4,6 +4,7 @@ import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.account.AccountViewModel
+import com.gbros.tabslite.ui.cast.CastBarViewModel
 import com.gbros.tabslite.ui.common.JoinViewModel
 import com.gbros.tabslite.ui.common.TabSharingViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
@@ -118,6 +119,8 @@ class IosViewModels(private val app: AppContainer) {
      * The share sheet of the private tab [tabId]
      */
     fun tabSharing(tabId: String): TabSharingViewModel = TabSharingViewModel(tabId, app.tabs, app.playlists, app.account)
+
+    fun castBar(): CastBarViewModel = CastBarViewModel(app.cast)
 
 
     private companion object {

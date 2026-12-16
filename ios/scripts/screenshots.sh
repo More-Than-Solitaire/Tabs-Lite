@@ -104,6 +104,7 @@ shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet s
 # a longer title than the others', which has to fit beside the toolbar's buttons
 shoot 18b-cast-remote -fakes -pro -casting -route tabslite://tab/sample-home-range
 shoot 18c-cast-remote-other-tab -fakes -pro -casting -tvTab sample-greensleeves -route tabslite://tab/sample-amazing-grace
+shoot 18d-cast-bar -fakes -pro -casting -tvTab sample-greensleeves -tab favorites
 shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
 # a new tab: the editor opens at once, and its song is picked in a sheet
 shoot 24-new-tab -fakes -route "tabslite://create?q=amazing"

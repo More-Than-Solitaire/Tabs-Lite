@@ -226,8 +226,11 @@ public final class FakeTabViewModel: TabViewModeling {
         autoscroll.paused.toggle()
         if store.settings.autoscrollMode == .followChords { currentChordIndex = autoscroll.paused ? nil : (currentChordIndex ?? 0) }
     }
-    public func onScreenShown() {}
-    public func onScreenHidden() { autoscroll.paused = true }
+    public func onScreenShown() { store.tabScreens.insert(ObjectIdentifier(self)) }
+    public func onScreenHidden() {
+        store.tabScreens.remove(ObjectIdentifier(self))
+        autoscroll.paused = true
+    }
 
     public func onCastStop() { store.castingTo = nil }
     public func onCastRetry() {}

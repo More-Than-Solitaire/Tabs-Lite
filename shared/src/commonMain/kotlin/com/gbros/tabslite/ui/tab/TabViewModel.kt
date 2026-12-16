@@ -374,6 +374,12 @@ data class TabRemoteUiState(
 ) {
     /** Whether the TV shows a tab and can be told what to do with it */
     val ready: Boolean get() = tv?.tabId != null && !reconnecting
+
+    /** Whether asking the TV again may help. Without the app it takes a new session, after installing it. */
+    val canRetry: Boolean get() = problem != null && problem != Message.CastAppMissing && !reconnecting
+
+    /** Whether the TV shows another tab than [tabId], this screen's, since somebody picked it there */
+    fun showsAnotherTab(tabId: String?): Boolean = tv?.tabId != null && tv.tabId != tabId
 }
 
 /**
@@ -1982,8 +1988,15 @@ class TabViewModel(
                     }
             }
             viewModelScope.launch {
-                cast.tvMessages.collect { if (it is CastTvMessage.NeedsContent) sendContentToTv(it.tabId) }
+                cast.tvMessages.collect {
+                    when (it) {
+                        is CastTvMessage.NeedsContent -> sendContentToTv(it.tabId)
+                        CastTvMessage.NotInstalled -> castProblem.value = Message.CastAppMissing
+                        else -> Unit
+                    }
+                }
             }
+            viewModelScope.launch { screenShown.collect { cast.tabScreenShown(this@TabViewModel, it) } }
             viewModelScope.launch {
                 cast.tvState.collect { tv -> if (tv == null || tv.transpose == askedTranspose?.second) askedTranspose = null }
             }
@@ -2016,7 +2029,7 @@ class TabViewModel(
         castProblem.value = null
         val shownOnTv = withTimeoutOrNull(TV_STATE_WAIT_MS) { cast.tvState.filterNotNull().first() }?.tabId
         when {
-            shownOnTv == tabId -> cast.follow(tabId)
+            shownOnTv == tabId -> cast.follow(tabId, entryId)
             shownOnTv != null && cast.requestedTabId == tabId && !retry -> Unit
             else -> openOnTv(cast, tabId)
         }
@@ -2045,7 +2058,7 @@ class TabViewModel(
 
     /**
      * Ask the TV to open [tabId] as shown here. The TV app may still be starting (Cast launches it),
-     * so the request is repeated until the TV says it shows the tab.
+     * so the request is repeated until the TV says it shows the tab, or that it can't.
      */
     private suspend fun openOnTv(cast: CastRepository, tabId: String) {
         val shown = state.value.chords
@@ -2062,15 +2075,18 @@ class TabViewModel(
             simplifyCustomization = castSimplifyCustomization(),
         )
         repeat(OPEN_ON_TV_ATTEMPTS) {
-            cast.open(open)
-            if (withTimeoutOrNull(OPEN_ON_TV_WAIT_MS) { cast.tvState.first { it?.tabId == tabId } } != null) {
+            if (castProblem.value != null) return@repeat
+            cast.open(open, entryId)
+            val shownOrProblem = combine(cast.tvState, castProblem) { tv, problem -> tv?.tabId == tabId || problem != null }
+            withTimeoutOrNull(OPEN_ON_TV_WAIT_MS) { shownOrProblem.first { it } }
+            if (cast.tvState.value?.tabId == tabId) {
                 UsageMetrics.castTabOpened(UsageMetrics.Outcome.SUCCESS)
                 return
             }
         }
         AppLog.w(TAG, "The TV didn't show tab $tabId")
         val problem = castProblem.updateAndGet { it ?: Message.CastTabNotShown }
-        UsageMetrics.castTabOpened(if (problem == Message.CastTabTooLong) UsageMetrics.Outcome.UNAVAILABLE else UsageMetrics.Outcome.ERROR)
+        UsageMetrics.castTabOpened(if (problem == Message.CastTabNotShown) UsageMetrics.Outcome.ERROR else UsageMetrics.Outcome.UNAVAILABLE)
     }
 
     /** How far this phone simplifies chords, or would once it's turned on */
@@ -2198,6 +2214,7 @@ class TabViewModel(
 
     override fun onCleared() {
         stopListening()
+        cast?.tabScreenShown(this, false)
         UsageMetrics.tabSessionEnded(
             state = currentDisplayState(),
             flags = UsageMetrics.TabSessionFlags(

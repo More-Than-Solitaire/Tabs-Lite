@@ -44,6 +44,8 @@ public final class FakeStore {
     public var castingTo: String? = nil
     /// The tab that TV shows, if it isn't the one open on the phone (`-tvTab`)
     public var tvTabId: String? = nil
+    /// The tab screens in front, each a remote while casting
+    var tabScreens: Set<ObjectIdentifier> = []
     /// Whether the edition has accounts (`Edition.accountsAvailable`); the `TabsLiteFoss` target turns it off,
     /// so its screens on the fakes look as they do on the shared code
     public var accountsAvailable = true
