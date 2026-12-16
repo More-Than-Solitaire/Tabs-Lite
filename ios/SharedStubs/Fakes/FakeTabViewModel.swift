@@ -114,6 +114,7 @@ public final class FakeTabViewModel: TabViewModeling {
         chords.isPlus = store.isPlus
         chords.proAvailable = store.accountsAvailable
         chords.pinned = settings.pinChords
+        chords.pinnedColumns = settings.pinnedChordColumns
         let names = chordNames
         if instrument == .piano {
             chords.pinnedPianoChords = names.compactMap { SampleChords.pianoVoicings(chord: $0).first }
@@ -315,6 +316,7 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation) { store.settings.useFlats = useFlats; refreshContent() }
     public func onChordNotationChange(notation: ChordNotation) { store.settings.chordNotation = notation }
     public func onChordsPinnedToggled(pinChords: Bool) { store.settings.pinChords = pinChords }
+    public func onPinnedChordColumnsChange(columns: Int) { store.settings.pinnedChordColumns = columns }
     public func onSimplifyOpened() {
         guard store.settings.chordSimplifyLevel == 4, !store.settings.chordSimplifyCustom else { return }
         onSimplifyLevelChange(level: 1)

@@ -187,6 +187,8 @@ public struct TabChordsUiState: Hashable, Sendable {
     /// Whether Pro features are shown at all; without Pro in this edition, Pro instruments and tunings are hidden
     public var proAvailable = true
     public var pinned = false
+    /// How many chords wide the user made the pinned chords in landscape, or nil until they choose
+    public var pinnedColumns: Int?
     public var pinnedVariations: [ChordVariation] = []
     public var pinnedPianoChords: [PianoChordVoicing] = []
     public var simplify = SimplifyChordsUiState()

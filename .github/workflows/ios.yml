@@ -283,6 +283,11 @@ jobs:
         if: steps.shots.outputs.take == 'true'
         run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots
 
+      # the ones the UI tests keep, named after them in manifest.json
+      - name: Screenshots from the UI tests
+        if: steps.shots.outputs.take == 'true'
+        run: xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path screenshots/ui-tests
+
       - name: iPad screenshots
         if: steps.shots.outputs.take == 'true'
         run: bash scripts/screenshots.sh "${{ steps.ipad.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots/ipad tablet

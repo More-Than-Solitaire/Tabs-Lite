@@ -41,6 +41,12 @@ data class Settings(
     val chordNotation: ChordNotation = ChordNotation.English,
     val appTheme: ThemeSelection = ThemeSelection.System,
     val pinChords: Boolean = false,
+
+    /**
+     * How many chords wide the pinned chords are in landscape, in every tab, or null to fit the
+     * chords to the screen until the user chooses. A narrow screen can show fewer.
+     */
+    val pinnedChordColumns: Int? = null,
     val fontStyle: FontStyle = FontStyle.Modern,
     val pageTurnerMode: PageTurnerMode = PageTurnerMode.Autoscroll,
     val autoscrollMode: AutoscrollMode = AutoscrollMode.Timed,
@@ -143,6 +149,7 @@ data class Settings(
                 chordNotation = values[Preference.CHORD_NOTATION].toEnumOr(defaults.chordNotation),
                 appTheme = values[Preference.APP_THEME].toEnumOr(defaults.appTheme),
                 pinChords = values[Preference.PIN_CHORDS]?.toBooleanStrictOrNull() ?: defaults.pinChords,
+                pinnedChordColumns = values[Preference.PINNED_CHORD_COLUMNS]?.toIntOrNull()?.takeIf { it >= 1 },
                 fontStyle = values[Preference.FONT_STYLE].toEnumOr(defaults.fontStyle),
                 pageTurnerMode = values[Preference.PAGE_TURNER_MODE].toEnumOr(defaults.pageTurnerMode),
                 autoscrollMode = values[Preference.AUTOSCROLL_MODE].toEnumOr(defaults.autoscrollMode),
@@ -244,6 +251,7 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setChordNotation(notation: ChordNotation) = save(Preference.CHORD_NOTATION, notation.name)
     suspend fun setAppTheme(theme: ThemeSelection) = save(Preference.APP_THEME, theme.name)
     suspend fun setPinChords(pinChords: Boolean) = save(Preference.PIN_CHORDS, pinChords.toString())
+    suspend fun setPinnedChordColumns(columns: Int) = save(Preference.PINNED_CHORD_COLUMNS, columns.coerceAtLeast(1).toString())
     suspend fun setFontStyle(style: FontStyle) = save(Preference.FONT_STYLE, style.name)
     suspend fun setPageTurnerMode(mode: PageTurnerMode) = save(Preference.PAGE_TURNER_MODE, mode.name)
     suspend fun setAutoscrollMode(mode: AutoscrollMode) = save(Preference.AUTOSCROLL_MODE, mode.name)
