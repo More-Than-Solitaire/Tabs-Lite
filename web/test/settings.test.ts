@@ -40,7 +40,7 @@ describe('parsePreferences', () => {
       chordCustomization: { added: ['MIN7', 'NOT_A_CHORD'], removed: 'all', keepBass: 'maybe' },
       pinChords: true,
     });
-    expect(parsed).toEqual({ ...defaults, pinChords: true, chordCustomization: { added: ['MIN7'], removed: [], keepBass: null, keepRepeats: false } });
+    expect(parsed).toEqual({ ...defaults, pinChords: true, chordCustomization: { added: ['MIN7'], removed: [], keepBass: null, keepRepeats: null } });
   });
 });
 

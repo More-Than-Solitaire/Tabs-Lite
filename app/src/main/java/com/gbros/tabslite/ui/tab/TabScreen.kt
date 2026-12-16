@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
@@ -21,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -499,7 +502,7 @@ private fun TabDestination(
             target = SharingRules.Target.Tab,
             id = tabId,
             secret = invite,
-            onJoined = viewModel::onReload,
+            onJoined = viewModel::onAccessChanged,
             onNavigateToAccount = onNavigateToAccount,
             visible = showJoinSheet,
             onDismiss = { showJoinSheet = false },
@@ -512,7 +515,7 @@ private fun TabDestination(
             tabId = sharedTab.tabId,
             title = sharedTab.songName,
             onDismiss = { showShareDialog = false },
-            onLeft = viewModel::onReload,
+            onLeft = viewModel::onAccessChanged,
             onNavigateToAccount = onNavigateToAccount,
         )
     }
@@ -1108,6 +1111,15 @@ fun TabScreen(
                 onSendFeedback(message, email, screenshot)
             },
             onDismiss = { showFeedbackSheet = false }
+        )
+    }
+
+    // the tab stays readable while it's downloaded again
+    if (state.isReloading) {
+        LinearProgressIndicator(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         )
     }
 

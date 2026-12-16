@@ -110,7 +110,8 @@ function parseCustomization(value: unknown): ChordCustomization {
     added: qualities(value.added),
     removed: qualities(value.removed),
     keepBass: typeof value.keepBass === 'boolean' ? value.keepBass : null,
-    keepRepeats: bool(value.keepRepeats, false),
+    // false was once the default, stored without the user choosing it
+    keepRepeats: value.keepRepeats === true ? true : null,
   };
 }
 

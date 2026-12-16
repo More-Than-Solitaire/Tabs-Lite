@@ -67,6 +67,7 @@ import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.CenteredListWidth
+import com.gbros.tabslite.ui.common.navigationBarPadding
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.ListMaxWidth
 import com.gbros.tabslite.ui.common.readableWidth
@@ -279,7 +280,7 @@ fun SearchScreen(
                 }
             }
         } else {
-            CenteredListWidth { sides ->
+            CenteredListWidth(contentPadding = navigationBarPadding()) { sides ->
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), state = lazyColumnState, contentPadding = sides) {
                     items(items = state.results, key = { it.song.songId }) { result ->
                         SearchResultCard(result) {

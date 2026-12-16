@@ -25,7 +25,7 @@ import {
 import { JoinInvite } from './components/JoinInvite';
 import { MembersIcon, TabShareDialog } from './components/Sharing';
 import { normalizeTranspose, transposeContent } from '../model/chord';
-import { effectiveProfile, simplifyContent } from '../model/chordSimplify';
+import { customizes, effectiveProfile, simplifyContent } from '../model/chordSimplify';
 import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
 import { pageTurnerAction } from '../model/pageTurner';
 import { isApplePlatform, tabShortcut, TYPING_SELECTOR } from '../model/shortcuts';
@@ -270,7 +270,11 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
           onTranspose={setTranspose}
           simplifyLabel={hasChords || simplify ? simplifyLabel(prefs, isPlus, simplify !== null) : null}
           simplified={simplify !== null}
-          onSimplify={() => setSimplifying(true)}
+          onSimplify={() => {
+            // Customize starts off when the choice is exactly one of the slider's levels
+            if (prefs.simplifyCustom && !customizes(prefs.chordCustomization, prefs.simplifyLevel)) updatePrefs({ simplifyCustom: false });
+            setSimplifying(true);
+          }}
           useFlats={prefs.useFlats}
           onUseFlatsChange={(useFlats) => updatePrefs({ useFlats })}
           fontSize={fontSize}

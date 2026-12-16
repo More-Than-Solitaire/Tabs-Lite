@@ -47,4 +47,16 @@ class PlaylistEntryTest {
         val entries = listOf(entry(1, prev = null, next = 2), entry(2, prev = 1, next = 1))
         assertEquals(listOf(1, 2), brokenOrder(entries).sorted())
     }
+
+    @Test
+    fun aCircularListKeepsTheOrderUpToWhereItGoesBack() {
+        val entries = listOf(entry(1, prev = 3, next = 2), entry(2, prev = 1, next = 3), entry(3, prev = null, next = 1), entry(4, prev = 2, next = null))
+        assertEquals(listOf(3, 1, 2, 4), brokenOrder(entries))
+    }
+
+    @Test
+    fun aWrongPreviousLinkIsReportedInTheRightOrder() {
+        val entries = listOf(entry(1, prev = null, next = 3), entry(2, prev = 1, next = null), entry(3, prev = 1, next = 2))
+        assertEquals(listOf(1, 3, 2), brokenOrder(entries))
+    }
 }

@@ -2598,13 +2598,13 @@
       }
     },
     "feedback_priority_support": {
-      "comment": "Small line in the feedback form shown to Tabs Lite Pro subscribers, saying their feedback is answered first",
+      "comment": "Small line in the feedback form shown to Tabs Lite Pro subscribers, after a small Pro badge, saying their feedback is answered first",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro: your feedback gets priority support"
+            "value": "Your feedback gets priority support"
           }
         }
       }
@@ -2992,6 +2992,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try again"
+          }
+        }
+      }
+    },
+    "generic_action_view": {
+      "comment": "Button on the short confirmation shown after exporting a file, which opens the file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
           }
         }
       }
@@ -4228,6 +4240,18 @@
         }
       }
     },
+    "message_no_app_for_file": {
+      "comment": "Shown when the user taps View after exporting a file, but no installed app can open that kind of file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No app on this device can open this file"
+          }
+        }
+      }
+    },
     "message_no_search_results": {
       "comment": "Info message shown when there are no results to a search query. This could be due to an internet connection issue.",
       "extractionState": "manual",
@@ -4902,6 +4926,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Playlist entry not found. Please report this issue to the developer."
+          }
+        }
+      }
+    },
+    "message_tab_reloaded": {
+      "comment": "Short confirmation shown after the user tapped Reload and the tab was downloaded again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab reloaded"
           }
         }
       }

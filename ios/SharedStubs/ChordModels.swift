@@ -211,8 +211,9 @@ public struct ChordCustomization: Hashable, Sendable {
     public var added: Set<ChordQuality>
     public var removed: Set<ChordQuality>
     public var keepBass: Bool?
-    public var keepRepeats: Bool
-    public init(added: Set<ChordQuality> = [], removed: Set<ChordQuality> = [], keepBass: Bool? = nil, keepRepeats: Bool = false) {
+    /// Whether to keep repeated chords, or nil to do what the level does (only every chord as written keeps them)
+    public var keepRepeats: Bool?
+    public init(added: Set<ChordQuality> = [], removed: Set<ChordQuality> = [], keepBass: Bool? = nil, keepRepeats: Bool? = nil) {
         self.added = added
         self.removed = removed
         self.keepBass = keepBass
@@ -230,6 +231,9 @@ public struct ChordCustomization: Hashable, Sendable {
         default: return Set(ChordQuality.allCases)
         }
     }
+
+    /// Whether this customization keeps repeated chords at `level`
+    public func keepsRepeats(level: Int) -> Bool { keepRepeats ?? (level >= SimplifyChordsUiState.originalLevel) }
 
     /// Whether this customization keeps `quality` at `level`
     public func keeps(_ quality: ChordQuality, level: Int) -> Bool {

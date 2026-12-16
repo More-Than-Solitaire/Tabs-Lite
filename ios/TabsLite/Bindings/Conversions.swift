@@ -219,7 +219,7 @@ extension SharedStubs.ChordCustomization {
             added: Set(customization.added.map { $0.sameCase(in: SharedStubs.ChordQuality.self) }),
             removed: Set(customization.removed.map { $0.sameCase(in: SharedStubs.ChordQuality.self) }),
             keepBass: customization.keepBass?.boolValue,
-            keepRepeats: customization.keepRepeats
+            keepRepeats: customization.keepRepeats?.boolValue
         )
     }
 }

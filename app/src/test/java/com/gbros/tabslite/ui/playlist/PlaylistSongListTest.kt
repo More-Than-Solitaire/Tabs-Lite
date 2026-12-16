@@ -1,13 +1,18 @@
 package com.gbros.tabslite.ui.playlist
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performTouchInput
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,5 +42,67 @@ class PlaylistSongListTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("New name").assertIsDisplayed()
+    }
+
+    private fun playlistOf(vararg names: String) = names.mapIndexed { index, name ->
+        // the same song always has the same entry, whatever its place
+        val entryId = name.first().code
+        PlaylistTab(
+            tab = Tab(tabId = name, songId = name, songName = name, artistName = "Artist", type = "Chords"),
+            entry = PlaylistEntry(entryId, 1, name, names.getOrNull(index + 1)?.first()?.code, names.getOrNull(index - 1)?.first()?.code, dateAdded = 0, transpose = 0),
+        )
+    }
+
+    private fun assertShownInOrder(vararg names: String) {
+        val tops = names.map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        assertEquals(tops.sorted(), tops)
+    }
+
+    @Test
+    fun aNewOrderFromAnotherDeviceIsShown() {
+        val songs = mutableStateOf(playlistOf("Alpha", "Bravo", "Charlie"))
+        compose.setContent {
+            AppTheme {
+                PlaylistSongList(songs = songs.value, navigateToTabByPlaylistEntryId = {}, onReorder = { _, _, _ -> }, onRemove = {})
+            }
+        }
+        assertShownInOrder("Alpha", "Bravo", "Charlie")
+
+        songs.value = playlistOf("Charlie", "Alpha", "Bravo")
+        compose.waitForIdle()
+
+        assertShownInOrder("Charlie", "Alpha", "Bravo")
+    }
+
+    @Test
+    fun draggingASongSavesWhereItWasDroppedAndKeepsItThere() {
+        val songs = mutableStateOf(playlistOf("Alpha", "Bravo", "Charlie"))
+        val moves = mutableListOf<Triple<Int, Int, Boolean>>()
+        compose.setContent {
+            AppTheme {
+                PlaylistSongList(
+                    songs = songs.value,
+                    navigateToTabByPlaylistEntryId = {},
+                    onReorder = { entryId, target, after -> moves += Triple(entryId, target, after) },
+                    onRemove = {},
+                )
+            }
+        }
+
+        val rowHeight = compose.onNodeWithText("Bravo").getUnclippedBoundsInRoot().top - compose.onNodeWithText("Alpha").getUnclippedBoundsInRoot().top
+        val handle = compose.onAllNodesWithContentDescription("Drag to reorder", useUnmergedTree = true)[0]
+        handle.performTouchInput {
+            down(center)
+            repeat(12) { moveBy(Offset(0f, rowHeight.toPx() * 1.1f / 12), delayMillis = 50) }
+        }
+        compose.waitForIdle()
+        // while it's dragged, a change from elsewhere waits
+        songs.value = playlistOf("Alpha", "Bravo", "Charlie", "Delta")
+        compose.waitForIdle()
+        handle.performTouchInput { up() }
+        compose.waitForIdle()
+
+        assertEquals(listOf(Triple('A'.code, 'B'.code, true)), moves)
+        assertShownInOrder("Bravo", "Alpha", "Charlie", "Delta")
     }
 }

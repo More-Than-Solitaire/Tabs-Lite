@@ -4,7 +4,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +40,7 @@ import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.CenteredListWidth
+import com.gbros.tabslite.ui.common.navigationBarPadding
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.SongListItem
 import sh.calvin.reorderable.ReorderableItem
@@ -74,25 +75,47 @@ fun PlaylistSongList(
 ) {
     // Only the order is kept here, for drag-to-reorder: each row reads its tab from [songs], so a
     // change to a tab (its content arriving, a new status or name) shows right away.
-    var entryOrder by remember { mutableStateOf(songs.map { it.entry.entryId }) }
-
-    // Follow the incoming list when its entries change. Normally that's right after a reorder, when
-    // [entryOrder] already matches, which avoids a redraw so reorder animations can complete.
     val incomingOrder = songs.map { it.entry.entryId }
-    if (incomingOrder.size != entryOrder.size || incomingOrder.toSet() != entryOrder.toSet()) {
+    var entryOrder by remember { mutableStateOf(incomingOrder) }
+    // the incoming order [entryOrder] was last taken from
+    var followedOrder by remember { mutableStateOf(incomingOrder) }
+    // the entry that was dragged to another place, until where it was dropped is saved
+    var movedEntryId: Int? by remember { mutableStateOf(null) }
+
+    val lazyListState = rememberLazyListState()
+    val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        // by key: the list can have changed since the rows these indexes are of were laid out
+        val entryId = from.key as? Int
+        val targetEntryId = to.key as? Int
+        if (entryId != null && targetEntryId != null) {
+            entryOrder = entryOrder.moved(entryId, targetEntryId, after = to.index > from.index)
+            movedEntryId = entryId
+        }
+    }
+    val anyDragging = reorderableLazyListState.isAnyItemDragging
+
+    // Follow every change to the incoming order (a saved move, a song added or removed, a sync from
+    // another device), but not while a song is dragged, which would move the rows under the finger.
+    if (!anyDragging && movedEntryId == null && incomingOrder != followedOrder) {
+        followedOrder = incomingOrder
         entryOrder = incomingOrder
     }
     val songsById = songs.associateBy { it.entry.entryId }
     val reorderedSongsForDisplay = entryOrder.mapNotNull { songsById[it] }
 
-    // the entry being dragged, so where it's dropped can be saved once the drag ends
-    var draggedEntryId: Int? by remember { mutableStateOf(null) }
-    val lazyListState = rememberLazyListState()
-    val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        entryOrder = entryOrder.toMutableList().apply {
-            add(to.index, removeAt(from.index))
+    // Once the drag ends, save where the song was dropped, by its new neighbour's entry ID: the shown
+    // list can be ahead of the state while an earlier move is still being saved.
+    LaunchedEffect(anyDragging, movedEntryId) {
+        val entryId = movedEntryId
+        if (!anyDragging && entryId != null) {
+            // without songs removed during the drag
+            val drop = dropTarget(entryOrder.filter { it in songsById }, entryId)
+            // the move on top of any change that came during the drag, which is what will be saved
+            followedOrder = incomingOrder
+            entryOrder = if (drop == null) incomingOrder else incomingOrder.moved(entryId, drop.first, after = drop.second)
+            movedEntryId = null
+            if (drop != null) onReorder(entryId, drop.first, drop.second)
         }
-        draggedEntryId = from.key as? Int
     }
 
     if (isLoading) {
@@ -109,7 +132,7 @@ fun PlaylistSongList(
         }
     }
     else {
-        CenteredListWidth(contentPadding = PaddingValues(8.dp)) { padding ->
+        CenteredListWidth(contentPadding = navigationBarPadding(extra = 8.dp)) { padding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = lazyListState,
@@ -153,17 +176,6 @@ fun PlaylistSongList(
                                             }
                                         } else IconButton(
                                             modifier = Modifier.draggableHandle(
-                                                onDragStopped = {
-                                                    // save where the song was dropped, by its new neighbour's
-                                                    // entry ID: the shown list can be ahead of the state while
-                                                    // an earlier move is still being saved
-                                                    draggedEntryId?.let { entryId ->
-                                                        dropTarget(entryOrder, entryId)?.let { (targetEntryId, after) ->
-                                                            onReorder(entryId, targetEntryId, after)
-                                                        }
-                                                    }
-                                                    draggedEntryId = null
-                                                },
                                                 interactionSource = interactionSource
                                             ),
                                             onClick = {},
@@ -184,6 +196,17 @@ fun PlaylistSongList(
             }
         }
     }
+}
+
+/**
+ * These entry IDs with [entryId] moved to just after [targetEntryId] if [after], otherwise to just
+ * before it. Unchanged if either isn't there.
+ */
+private fun List<Int>.moved(entryId: Int, targetEntryId: Int, after: Boolean): List<Int> {
+    if (entryId == targetEntryId || entryId !in this || targetEntryId !in this) return this
+    val others = this - entryId
+    val index = others.indexOf(targetEntryId) + if (after) 1 else 0
+    return others.take(index) + entryId + others.drop(index)
 }
 
 /**

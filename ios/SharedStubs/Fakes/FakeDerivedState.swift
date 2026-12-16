@@ -32,8 +32,8 @@ extension TabUiState {
         let customizing = simplify.customize && simplify.isPlus
         let simplifies = simplify.level < SimplifyChordsUiState.originalLevel
         chords.simplify.isCustom = customizing
-            && (!customization.added.isEmpty || !customization.removed.isEmpty || customization.keepBass != nil || (customization.keepRepeats && simplifies))
-        chords.simplify.active = simplifies || (customizing && !customization.removed.isEmpty)
+            && (!customization.added.isEmpty || !customization.removed.isEmpty || customization.keepBass != nil || customization.keepsRepeats(level: simplify.level) == simplifies)
+        chords.simplify.active = simplifies || (customizing && (!customization.removed.isEmpty || !customization.keepsRepeats(level: simplify.level)))
         chords.simplify.showCustomize = simplify.proAvailable
 
         wantsMicrophone = autoscroll.mode == .followChords && !autoscroll.paused
