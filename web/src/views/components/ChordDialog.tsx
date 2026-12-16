@@ -72,7 +72,6 @@ export function ChordDialog({
       class="chord-dialog"
       onClose={onClose}
     >
-      <ChordInstrumentPicker choice={choice} isPlus={isPlus} chordTunings={chordTunings} onChange={onChoiceChange} />
       {missing && (infoShown || !missing.simplerChord) && (
         <p class="status chord-missing">
           {missing.simplerChord
@@ -81,6 +80,7 @@ export function ChordDialog({
           {isReporting && ' The missing chord has been reported to the developer.'}
         </p>
       )}
+      <ChordInstrumentPicker choice={choice} isPlus={isPlus} chordTunings={chordTunings} onChange={onChoiceChange} />
       <div class="diagram-area">
         {piano ? (
           piano[index] ? (

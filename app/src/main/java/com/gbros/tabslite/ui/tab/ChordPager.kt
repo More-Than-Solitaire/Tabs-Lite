@@ -3,6 +3,11 @@ package com.gbros.tabslite.ui.tab
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -100,9 +105,11 @@ private fun TitledChordPager(
 private fun InfoTooltipButton(text: String) {
     val tooltip = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
+    // the tooltip may go up to the edge of the window, under the navigation buttons in landscape
+    val navigationBars = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal).asPaddingValues()
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-        tooltip = { RichTooltip { Text(text) } },
+        tooltip = { RichTooltip(modifier = Modifier.padding(navigationBars).padding(horizontal = 8.dp)) { Text(text) } },
         state = tooltip,
     ) {
         IconButton(onClick = { scope.launch { tooltip.show() } }) {
