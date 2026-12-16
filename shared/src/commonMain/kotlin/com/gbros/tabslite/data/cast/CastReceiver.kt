@@ -81,7 +81,8 @@ class CastReceiver(
         }
         scope.launch {
             transport.senderConnected.collect {
-                latest.value?.let { transport.send(CastProtocol.encode(it)) }
+                // with no tab open this says so, so the phone needn't wait to find out
+                transport.send(CastProtocol.encode(latest.value ?: CastTvMessage.State()))
             }
         }
         scope.launch {
@@ -102,9 +103,25 @@ class CastReceiver(
         }
     }
 
-    /** Tell the phone what the TV shows now */
-    fun publish(state: CastTvMessage.State) {
-        latest.value = state
+    /** The tab screen that's open, the only one that may say what the TV shows */
+    private val shownBy = MutableStateFlow<Screen?>(null)
+
+    /**
+     * A tab screen opened on the TV. While one tab replaces another both screens are there for a
+     * moment, so only the one opened last is listened to.
+     */
+    fun screenOpened(): Screen = Screen().also { shownBy.value = it }
+
+    inner class Screen internal constructor() {
+        /** Tell the phone what the TV shows now */
+        fun publish(state: CastTvMessage.State) {
+            if (shownBy.value === this) latest.value = state
+        }
+
+        /** The screen closed: the TV shows no tab, unless another screen has opened since */
+        fun close() {
+            if (shownBy.compareAndSet(this, null)) latest.value = CastTvMessage.State()
+        }
     }
 
     /** Ask the phone for the markup of [tabId], which the TV couldn't load itself */

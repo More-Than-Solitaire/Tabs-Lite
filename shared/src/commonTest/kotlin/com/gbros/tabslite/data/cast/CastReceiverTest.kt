@@ -35,16 +35,15 @@ class CastReceiverTest {
 
     @Test
     fun publishedStateReachesThePhone() = runTest {
-        val receiver = receiver()
         val state = CastTvMessage.State(tabId = "5", title = "Song", progress = 0.1f)
-        receiver.publish(state)
+        receiver().screenOpened().publish(state)
         advanceUntilIdle()
         assertEquals(listOf<CastTvMessage>(state), transport.messages)
     }
 
     @Test
     fun scrollingIsThrottledButOtherChangesAreNot() = runTest {
-        val receiver = receiver()
+        val receiver = receiver().screenOpened()
         val first = CastTvMessage.State(tabId = "5", progress = 0f)
         receiver.publish(first)
         receiver.publish(first.copy(progress = 0.1f))
@@ -66,13 +65,34 @@ class CastReceiverTest {
         val receiver = receiver()
         transport.phoneConnects()
         advanceUntilIdle()
-        assertEquals(emptyList(), transport.messages)
+        // nothing is open, which the phone is told so it doesn't wait to find out
+        assertEquals(listOf<CastTvMessage>(CastTvMessage.State()), transport.messages)
+        transport.sent.clear()
         val state = CastTvMessage.State(tabId = "5")
-        receiver.publish(state)
+        receiver.screenOpened().publish(state)
         advanceUntilIdle()
         transport.phoneConnects()
         advanceUntilIdle()
         assertEquals(listOf<CastTvMessage>(state, state), transport.messages)
+    }
+
+    @Test
+    fun aTabThatReplacesAnotherIsntClearedWhenTheOldOneCloses() = runTest {
+        val receiver = receiver()
+        val old = receiver.screenOpened()
+        old.publish(CastTvMessage.State(tabId = "5"))
+        advanceUntilIdle()
+        val new = receiver.screenOpened()
+        new.publish(CastTvMessage.State(tabId = "6"))
+        advanceUntilIdle()
+        // the old screen goes away after the new one is there, and may still change meanwhile
+        old.publish(CastTvMessage.State(tabId = "5", progress = 0.5f))
+        old.close()
+        advanceUntilIdle()
+        assertEquals(listOf<CastTvMessage>(CastTvMessage.State(tabId = "5"), CastTvMessage.State(tabId = "6")), transport.messages)
+        new.close()
+        advanceUntilIdle()
+        assertEquals(CastTvMessage.State(), transport.messages.last())
     }
 
     @Test

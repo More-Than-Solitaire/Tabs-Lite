@@ -1,6 +1,7 @@
 package com.gbros.tabslite.platform
 
 import android.content.Context
+import androidx.core.content.ContextCompat
 import androidx.mediarouter.media.MediaRouter
 import com.gbros.tabslite.data.cast.CastConnection
 import com.gbros.tabslite.data.cast.CastProtocol
@@ -14,12 +15,15 @@ import com.google.android.gms.cast.framework.SessionManager
 import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
 /**
@@ -50,7 +54,8 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
 
         override fun onSessionStarted(session: CastSession, sessionId: String) = attach(session)
         override fun onSessionResuming(session: CastSession, sessionId: String) {
-            _connection.value = CastConnection.Connecting
+            // also how a suspended session comes back, which is still reconnecting
+            _connection.update { it as? CastConnection.Reconnecting ?: CastConnection.Connecting }
         }
 
         override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) = attach(session)
@@ -60,7 +65,7 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
         override fun onSessionEnded(session: CastSession, error: Int) = detach(session)
         override fun onSessionSuspended(session: CastSession, reason: Int) {
             // the connection may come back; messages can't be sent meanwhile
-            _connection.value = CastConnection.Connecting
+            _connection.value = CastConnection.Reconnecting(session.tvName)
         }
     }
 
@@ -84,8 +89,10 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
     private fun attach(session: CastSession) {
         this.session = session
         session.setMessageReceivedCallbacks(CastProtocol.NAMESPACE) { _, _, text -> _incoming.tryEmit(text) }
-        _connection.value = CastConnection.Connected(session.castDevice?.friendlyName ?: "TV")
+        _connection.value = CastConnection.Connected(session.tvName)
     }
+
+    private val CastSession.tvName: String get() = castDevice?.friendlyName ?: "TV"
 
     private fun detach(ended: CastSession) {
         if (session === ended) {
@@ -114,15 +121,21 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
         }
     }
 
-    override suspend fun send(message: String) {
-        val current = session ?: return
-        current.sendMessage(CastProtocol.NAMESPACE, message)
-            .setResultCallback { status ->
-                if (!status.isSuccess) AppLog.w(TAG, "Cast message not sent (code ${status.statusCode})")
-            }
+    /** On the main thread, as the SDK throws anywhere else, and not every command comes from there */
+    override suspend fun send(message: String) = withContext(Dispatchers.Main.immediate) {
+        val current = session ?: return@withContext
+        try {
+            current.sendMessage(CastProtocol.NAMESPACE, message)
+                .setResultCallback { status ->
+                    if (!status.isSuccess) AppLog.w(TAG, "Cast message not sent (code ${status.statusCode})")
+                }
+        } catch (ex: IllegalStateException) {
+            // the session ended a moment ago, and its listener hasn't been told yet
+            AppLog.w(TAG, "Cast message not sent", ex)
+        }
     }
 
     override fun disconnect() {
-        sessionManager?.endCurrentSession(true)
+        ContextCompat.getMainExecutor(context).execute { sessionManager?.endCurrentSession(true) }
     }
 }

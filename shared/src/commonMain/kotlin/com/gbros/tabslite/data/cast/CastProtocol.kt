@@ -16,6 +16,9 @@ object CastProtocol {
     const val NAMESPACE = "urn:x-cast:com.gbros.tabslite"
     const val VERSION = 1
 
+    /** The longest message Google Cast carries (`Cast.MAX_MESSAGE_LENGTH`), counted in bytes to be safe */
+    const val MAX_MESSAGE_BYTES = 65_536
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true

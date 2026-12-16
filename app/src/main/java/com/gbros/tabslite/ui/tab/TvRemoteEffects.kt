@@ -14,7 +14,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.cast.CastReceiver
-import com.gbros.tabslite.data.cast.CastTvMessage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -71,9 +70,11 @@ internal fun TvRemoteEffects(remote: TvRemote, scrollState: LazyListState, lineH
  * Let the phone control [viewModel]'s tab on this TV: pass it the commands, apply the settings of the
  * tab it opened, and tell it what the screen shows. Pass the result to the [TabScreen] for the
  * scrolling.
+ *
+ * @param tabId The tab the screen was opened for, whether or not it loads
  */
 @Composable
-internal fun rememberTvRemote(receiver: CastReceiver, viewModel: TabViewModel, state: TabUiState): TvRemote {
+internal fun rememberTvRemote(receiver: CastReceiver, tabId: String?, viewModel: TabViewModel, state: TabUiState): TvRemote {
     var progress by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(receiver, viewModel) { receiver.commands.collect(viewModel::onRemoteCommand) }
 
@@ -88,9 +89,19 @@ internal fun rememberTvRemote(receiver: CastReceiver, viewModel: TabViewModel, s
         }
     }
 
+    // a tab this TV can't load (a private one, say) may come from the phone, each time it asks for it
+    val phoneMayHaveTab = loadedTabId == null && state.loadingState.phoneMayHaveTab()
+    LaunchedEffect(receiver, tabId, phoneMayHaveTab) {
+        if (phoneMayHaveTab && tabId != null) {
+            if (receiver.pendingOpen.value?.tabId == tabId) receiver.requestContent(tabId)
+            receiver.commands.collect { if (it is CastCommand.OpenTab && it.tabId == tabId) receiver.requestContent(tabId) }
+        }
+    }
+
     val castState = state.toCastState(progress)
-    LaunchedEffect(castState) { if (loadedTabId != null) receiver.publish(castState) }
-    DisposableEffect(receiver) { onDispose { receiver.publish(CastTvMessage.State()) } }
+    val screen = remember(receiver) { receiver.screenOpened() }
+    LaunchedEffect(screen, castState) { if (loadedTabId != null) screen.publish(castState) }
+    DisposableEffect(screen) { onDispose { screen.close() } }
 
     return remember(receiver) { TvRemote(receiver.commands, onScrollProgress = { progress = it }) }
 }

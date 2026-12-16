@@ -3,6 +3,10 @@
      and Sentry's settings. The foss flavor has neither. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Android 17 asks for this before an app may find and talk to a TV on the Wi-Fi (Google Cast).
+         Asked for when the user taps the Cast button -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <application>
         <activity android:name=".HomeActivity" android:exported="true">
             <!-- Intent filter for passwordless email sign-in links, which Firebase Auth hosts on the

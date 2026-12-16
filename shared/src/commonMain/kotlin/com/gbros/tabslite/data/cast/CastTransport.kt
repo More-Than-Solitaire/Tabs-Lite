@@ -10,6 +10,9 @@ sealed interface CastConnection {
     data object Disconnected : CastConnection
     data object Connecting : CastConnection
     data class Connected(val tvName: String) : CastConnection
+
+    /** The link to the TV dropped (Wi-Fi went away), and the platform is trying to get it back */
+    data class Reconnecting(val tvName: String) : CastConnection
     data class Failed(val message: String) : CastConnection
 }
 

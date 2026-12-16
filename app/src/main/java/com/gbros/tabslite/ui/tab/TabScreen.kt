@@ -355,7 +355,7 @@ private fun TabDestination(
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     // on a TV, a phone can control it (Cast)
-    val tvRemote = if (LocalIsTv.current) rememberTvRemote(app.castReceiver, viewModel, state) else null
+    val tvRemote = if (LocalIsTv.current) rememberTvRemote(app.castReceiver, tabId, viewModel, state) else null
 
     // a tab link that opened the app is fully shown once its content loads
     val tabShown = state.loadingState is LoadingState.Success
@@ -365,6 +365,7 @@ private fun TabDestination(
 
     // stop autoscrolling when the user leaves the app or this screen
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onScreenHidden() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onScreenShown() }
 
     ChordFollowMicrophone(
         wantsMicrophone = state.wantsMicrophone,
@@ -402,6 +403,8 @@ private fun TabDestination(
                 onTranspose = viewModel::onCastTranspose,
                 onSimplify = viewModel::onCastSimplify,
                 onZoom = viewModel::onCastZoom,
+                onSpeed = viewModel::onCastAutoscrollSpeed,
+                onRetry = viewModel::onCastRetry,
             )
         }
         TabRemote(
@@ -410,6 +413,7 @@ private fun TabDestination(
             actions = remoteActions,
             onNavigateBack = onNavigateBack,
             onChordClick = viewModel::onChordClick,
+            onPlaylistEntry = ::navigateToEntry,
         )
     } else CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
         TabScreen(
@@ -757,6 +761,7 @@ fun TabScreen(
                 chordsPinned = chordsPinned,
                 onNavigateBack = onNavigateBack,
                 castButton = if (state.cast.available) { { EditionServices.CastButton() } } else null,
+                canFavorite = !state.isCopyFromPhone,
                 navigationIcon = navigationIcon,
                 onReloadClick = onReload,
                 onFavoriteButtonClick = onFavoriteButtonClick,

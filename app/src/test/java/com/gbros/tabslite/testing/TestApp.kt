@@ -564,7 +564,11 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 cast = cast,
             )
         )
-        return TestTabScreen(viewModel, documents).also(::open)
+        return TestTabScreen(viewModel, documents).also {
+            open(it)
+            it.comeToFront()
+            settle()
+        }
     }
 
     private fun open(screen: OpenScreen) {

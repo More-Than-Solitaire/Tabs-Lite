@@ -14,6 +14,9 @@ fun Message.stringRes(): Int = when (this) {
     Message.ErrorCreatingSong -> R.string.message_error_creating_song
     Message.ExportFailed -> R.string.message_export_failed
     Message.ExportSuccess -> R.string.message_export_success
+    Message.CastFailed -> R.string.message_cast_failed
+    Message.CastTabNotShown -> R.string.message_cast_tab_not_shown
+    Message.CastTabTooLong -> R.string.message_cast_tab_too_long
     Message.FeedbackFailed -> R.string.message_feedback_failed
     Message.FeedbackSent -> R.string.message_feedback_sent
     Message.FixFailed -> R.string.message_fix_failed
@@ -46,6 +49,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.TabLoadNoInternet -> R.string.message_tab_load_no_internet
     Message.TabLoadUnexpectedError -> R.string.message_tab_load_unexpected_error
     Message.TabNotFound -> R.string.message_tab_not_found
+    Message.TabNotOnTv -> R.string.message_tab_not_on_tv
     Message.TabPlaylistEntryNotFound -> R.string.message_tab_playlist_entry_not_found
     Message.TabSaveFailed -> R.string.message_tab_save_failed
     Message.TabStatusChangeFailed -> R.string.message_tab_status_change_failed
