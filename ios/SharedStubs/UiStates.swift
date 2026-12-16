@@ -202,11 +202,17 @@ public struct TabChordsUiState: Hashable, Sendable {
 public struct ChordDetailsUiState: Hashable, Sendable {
     public var chord: String
     public var variations: [ChordVariation] = []
+    /// The simpler chord `variations` are shapes of, because there are none for `chord`
+    public var simplerChord: String? = nil
+    /// Whether the developer was told there are no shapes for `chord`
+    public var missingReported: Bool = false
     public var pianoVoicings: [PianoChordVoicing] = []
     public var loadingState: LoadingState = .loading
-    public init(chord: String, variations: [ChordVariation] = [], pianoVoicings: [PianoChordVoicing] = [], loadingState: LoadingState = .loading) {
+    public init(chord: String, variations: [ChordVariation] = [], simplerChord: String? = nil, missingReported: Bool = false, pianoVoicings: [PianoChordVoicing] = [], loadingState: LoadingState = .loading) {
         self.chord = chord
         self.variations = variations
+        self.simplerChord = simplerChord
+        self.missingReported = missingReported
         self.pianoVoicings = pianoVoicings
         self.loadingState = loadingState
     }

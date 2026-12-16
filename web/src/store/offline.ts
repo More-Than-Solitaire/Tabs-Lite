@@ -131,8 +131,13 @@ export async function saveChordShapes(key: string, shapes: ChordShape[]): Promis
   });
 }
 
-/** Keys of every saved chord (see `chordKey` in data/chords.ts). */
+/**
+ * Keys of every saved chord (see `chordKey` in data/chords.ts). Chords the server had no shapes for
+ * used to be saved too, with none; they're left out, since it may have them now.
+ */
 export async function savedChordKeys(): Promise<Set<string>> {
-  const keys = await transaction(CHORDS, 'readonly', (store) => store.getAllKeys());
-  return new Set((keys ?? []).map(String));
+  const keys = (await transaction(CHORDS, 'readonly', (store) => store.getAllKeys())) ?? [];
+  const shapes = (await transaction(CHORDS, 'readonly', (store) => store.getAll() as IDBRequest<ChordShape[][]>)) ?? [];
+  // both are in key order
+  return new Set(keys.filter((_, i) => shapes[i]?.length !== 0).map(String));
 }

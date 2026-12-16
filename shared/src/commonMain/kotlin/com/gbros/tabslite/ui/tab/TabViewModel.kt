@@ -28,6 +28,7 @@ import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordEvent
+import com.gbros.tabslite.data.chord.ChordLookup
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordQuality
@@ -65,6 +66,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,12 +76,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -317,7 +319,22 @@ data class SimplifyChordsUiState(
  */
 data class ChordDetailsUiState(
     val chord: String,
+
+    /**
+     * The chord's shapes, or [simplerChord]'s if it has none. Empty once loaded if there are no
+     * shapes for either.
+     */
     val variations: List<ChordVariation> = emptyList(),
+
+    /**
+     * The simpler chord whose shapes are shown because there are none for [chord], or null
+     */
+    val simplerChord: String? = null,
+
+    /**
+     * Whether the developer was told there are no shapes for [chord]
+     */
+    val missingReported: Boolean = false,
     val pianoVoicings: List<PianoChordVoicing> = emptyList(),
     val loadingState: LoadingState = LoadingState.Loading,
 )
@@ -776,14 +793,33 @@ class TabViewModel(
         when {
             chord == null -> flowOf(null)
             tuning == null -> flowOf(ChordDetailsUiState(chord, pianoVoicings = PianoChord.voicings(chord).orEmpty(), loadingState = LoadingState.Success))
-            else -> {
-                downloadChords(listOf(chord), tuning)
-                tabs.observeChordVariations(chord, tuning)
-                    .map { ChordDetailsUiState(chord, variations = it, loadingState = LoadingState.Success) }
-                    .onStart { emit(ChordDetailsUiState(chord)) }
-            }
+            else -> fretted(chord, tuning)
         }
     }.flowOn(ioDispatcher)
+
+    /**
+     * The chord sheet for [chord] in [tuning]: loading, then its shapes, or a simpler chord's if the
+     * server has none for it
+     */
+    private fun fretted(chord: String, tuning: ChordTuning): Flow<ChordDetailsUiState> = flow {
+        val loading = ChordDetailsUiState(chord)
+        emit(loading)
+        val loaded = loading.copy(loadingState = LoadingState.Success)
+        when (val shapes = fetchChords(listOf(chord), tuning)[chord]) {
+            is TabRepository.ChordShapes.Found ->
+                emitAll(tabs.observeChordVariations(shapes.name, tuning).map { loaded.copy(variations = it) })
+            is TabRepository.ChordShapes.Missing -> {
+                val missing = loaded.copy(simplerChord = shapes.simplerName, missingReported = ErrorReports.isReporting)
+                if (shapes.simplerName == null) emit(missing)
+                else emitAll(tabs.observeChordVariations(shapes.simplerName, tuning).map { missing.copy(variations = it) })
+            }
+            TabRepository.ChordShapes.Failed, null -> {
+                // the tab's other chord lookups may still get them, e.g. once it's online again
+                val failed = loading.copy(loadingState = LoadingState.Error(Message.ChordLoadFailed, chord))
+                emitAll(tabs.observeChordVariations(ChordLookup.lookupName(chord), tuning).map { if (it.isEmpty()) failed else loaded.copy(variations = it) })
+            }
+        }
+    }
 
     /**
      * What the screen shows about chords, with the chord sheet if it's open
@@ -1164,16 +1200,19 @@ class TabViewModel(
      */
     private fun downloadChords(chords: List<String>, tuning: ChordTuning) {
         if (chords.isEmpty()) return
-        val onTab = source.value?.tab?.tabId ?: resolvedTabId
-        viewModelScope.launch(ioDispatcher) {
-            try {
-                tabs.downloadChords(chords, tuning, onTab)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Couldn't download chords $chords for ${tuning.instrument} in ${tuning.notes}", ex)
-            }
-        }
+        viewModelScope.launch(ioDispatcher) { fetchChords(chords, tuning) }
+    }
+
+    /**
+     * [TabRepository.downloadChords] for this tab, with nothing in the result if it failed
+     */
+    private suspend fun fetchChords(chords: List<String>, tuning: ChordTuning): Map<String, TabRepository.ChordShapes> = try {
+        tabs.downloadChords(chords, tuning, source.value?.tab?.tabId ?: resolvedTabId)
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        AppLog.w(TAG, "Couldn't download chords $chords for ${tuning.instrument} in ${tuning.notes}", ex)
+        emptyMap()
     }
 
     //#endregion

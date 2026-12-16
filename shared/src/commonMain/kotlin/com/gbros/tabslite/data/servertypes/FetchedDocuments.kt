@@ -51,7 +51,7 @@ internal object FetchedDocuments {
 
     /**
      * The fingerings in chord shape [documents], by chord name. Documents that can't be read are
-     * reported and left out, and so is each chord in [fetched] that has no document.
+     * reported and left out. Each chord in [fetched] that has no document has an empty list.
      *
      * @param fetched the chords whose request succeeded, found or not
      * @param tabId the tab the chords are on, if any, so the reports name it
@@ -63,7 +63,7 @@ internal object FetchedDocuments {
         tabId: String?,
         logTag: String,
     ): Map<String, List<ChordVariation>> {
-        val result = mutableMapOf<String, List<ChordVariation>>()
+        val result = fetched.associateWith { emptyList<ChordVariation>() }.toMutableMap()
         for (document in documents) {
             try {
                 val chord = TabRequestTypeFields.chord(document.fields)
@@ -71,14 +71,8 @@ internal object FetchedDocuments {
             } catch (ex: Exception) {
                 AppLog.e(logTag, "Failed to fetch chord variation for '${document.id}'.", ex)
                 ChordFetchReports.unreadable(document.id, tuning, tabId, ex)
+                (document.fields["chord"] as? String)?.let { result.remove(it) }
             }
-        }
-
-        // the server has no shapes for these chords in this tuning; they're fetched again next time
-        val notFound = fetched.filter { it !in result }
-        if (notFound.isNotEmpty()) {
-            AppLog.w(logTag, "No chord variations for $notFound on ${tuning.instrument} in ${tuning.notes} (tab $tabId)")
-            notFound.forEach { ChordFetchReports.notFound(it, tuning, tabId) }
         }
         return result
     }

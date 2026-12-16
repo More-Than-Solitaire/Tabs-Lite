@@ -1274,6 +1274,32 @@ button[aria-pressed='true'] {
   align-items: center;
 }
 
+.modal-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.chord-info {
+  display: flex;
+  padding: 0.5rem;
+  color: var(--muted);
+}
+
+.chord-info svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.chord-missing {
+  margin: 0;
+  text-align: center;
+}
+
 .chord-dialog header {
   width: 100%;
 }

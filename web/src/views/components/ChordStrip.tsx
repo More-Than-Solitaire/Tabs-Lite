@@ -104,7 +104,8 @@ function ChordPreview({
   const shown = displayChord(chord, notation);
   const { instrument } = choice;
   const shapes = useChordShapes(chord, choice);
-  const first = shapes.kind === 'loaded' ? shapes.shapes[0] : undefined;
+  // there's no room here to say that a simpler chord's shape isn't this chord's; the dialog does
+  const first = shapes.kind === 'loaded' && !shapes.simplerChord ? shapes.shapes[0] : undefined;
   const diagram = useMemo(() => (first ? toDiagram(first) : null), [first]);
 
   const voicing = useMemo(() => (instrument === 'piano' ? pianoVoicings(chord)?.[0] : undefined), [chord, instrument]);

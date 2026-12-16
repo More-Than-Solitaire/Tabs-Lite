@@ -168,6 +168,12 @@ export interface ParsedChord {
   exact: boolean;
 }
 
+/** `quality` and the simpler kinds it falls back to, in order. */
+export function simplerQualities(quality: ChordQuality): ChordQuality[] {
+  const next = FALLBACK[quality];
+  return next ? [quality, ...simplerQualities(next)] : [quality];
+}
+
 /** `chord` simplified to what `profile` keeps. Names that aren't chords (N.C., text) are returned as they are. */
 export function simplifyChord(chord: string, profile: ChordProfile): string {
   const parsed = parseChord(chord);

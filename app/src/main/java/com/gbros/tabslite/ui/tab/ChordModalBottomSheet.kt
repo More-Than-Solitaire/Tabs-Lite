@@ -5,10 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -20,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.coerceAtLeast
@@ -65,6 +70,11 @@ fun ChordModalBottomSheet(
      */
     instrumentOptions: List<Instrument> = Instrument.entries,
     tuningOptions: List<ChordTuning> = ChordTuning.forInstrument(instrument),
+    /**
+     * The chord [chordVariations] are shapes of when there are none for this one ([ChordDetailsUiState.simplerChord])
+     */
+    simplerChord: String? = null,
+    missingReported: Boolean = false,
 ){
     // the English chord name, written in the chosen notation
     val shownTitle = notation.display(title)
@@ -72,11 +82,13 @@ fun ChordModalBottomSheet(
 
     val windowSize = currentWindowSize()
     val sheetWidth = minOf(windowSize.width, windowSize.height, 640.dp)
-    // where the window is wide, the sheet sits at the end, so the tab stays in view beside it
-    val startPadding = if (windowSize.isWide) (windowSize.width - sheetWidth - 16.dp).coerceAtLeast(0.dp) else 0.dp
+    // where the window is wide, the sheet sits at the end, so the tab stays in view beside it, but clear of the
+    // navigation buttons or a cutout there
+    val endPadding = WindowInsets.safeDrawing.asPaddingValues().calculateEndPadding(LocalLayoutDirection.current)
+    val startPadding = if (windowSize.isWide) (windowSize.width - sheetWidth - 16.dp - endPadding).coerceAtLeast(0.dp) else 0.dp
 
     ModalBottomSheet(
-        modifier = Modifier.padding(start = startPadding),
+        modifier = Modifier.padding(start = startPadding, end = endPadding),
         sheetState = sheetState,
         onDismissRequest = onDismiss,
         sheetMaxWidth = sheetWidth
@@ -119,10 +131,16 @@ fun ChordModalBottomSheet(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             } else if (instrument != Instrument.Piano && loadingState is LoadingState.Success) {
+                val shownSimplerChord = simplerChord?.let(notation::display)
+                val missingNote = missingChordNote(shownTitle, chordVariations.isEmpty(), shownSimplerChord, missingReported)
                 ChordPager(
-                    title = shownTitle,
+                    // the chord the diagrams are of; the info icon says which one was tapped
+                    title = shownSimplerChord ?: shownTitle,
                     chordVariations = chordVariations,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = 8.dp),
+                    // with nothing to draw there's room to say why; otherwise the diagram needs it
+                    info = missingNote.takeIf { chordVariations.isNotEmpty() },
+                    note = missingNote.takeIf { chordVariations.isEmpty() },
                 )
             } else {
                 // show loading progress indicator
@@ -148,6 +166,20 @@ fun ChordModalBottomSheet(
             }
         }
     }
+}
+
+/**
+ * What to say when there are no shapes for [chord]: that they're [simplerChord]'s, if it has one,
+ * and that the developer knows, if they were told. Null when the chord's own shapes are shown.
+ */
+@Composable
+private fun missingChordNote(chord: String, noShapes: Boolean, simplerChord: String?, reported: Boolean): String? {
+    val missing = when {
+        simplerChord != null -> stringResource(R.string.chord_missing_simpler_shown, chord, simplerChord)
+        noShapes -> stringResource(R.string.chord_missing, chord)
+        else -> return null
+    }
+    return if (reported) missing + " " + stringResource(R.string.chord_missing_reported) else missing
 }
 
 @Composable
