@@ -467,6 +467,12 @@ struct TabScreen: View {
     private var keyboardCommands: TabCommands {
         let playlist = state.chords.isPlus ? state.playlist : nil
         return TabCommands(
+            id: TabCommands.ID(
+                viewModel: ObjectIdentifier(viewModel),
+                canTranspose: state.hasChords,
+                nextEntryId: playlist?.nextEntryId,
+                previousEntryId: playlist?.previousEntryId
+            ),
             biggerText: { viewModel.onZoom(zoomFactor: 1.1); viewModel.onZoomFinished() },
             smallerText: { viewModel.onZoom(zoomFactor: 1 / 1.1); viewModel.onZoomFinished() },
             transposeUp: state.hasChords ? { viewModel.onTransposeUpClick() } : nil,

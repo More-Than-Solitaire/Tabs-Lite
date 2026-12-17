@@ -60,7 +60,9 @@ import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
@@ -68,6 +70,7 @@ import com.gbros.tabslite.ui.common.labelResId
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.tvFieldKeys
 import com.gbros.tabslite.utilities.COPYRIGHT_POLICY_URL
+import com.gbros.tabslite.utilities.hasMicrophone
 import com.gbros.tabslite.utilities.openWebPage
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
@@ -88,9 +91,13 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
         val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
+        val context = LocalContext.current
         AdvancedSettingsScreen(
             state = state,
+            hasMicrophone = remember(context) { context.hasMicrophone() },
             onNavigateBack = onNavigateBack,
+            onAppThemeChange = viewModel::setAppTheme,
+            onAutoscrollModeChange = viewModel::setAutoscrollMode,
             onAutoscrollButtonOpacityChange = viewModel::setAutoscrollButtonOpacity,
             onAutoscrollHideSystemBarsChange = viewModel::setAutoscrollHideSystemBars,
             onPageTurnerModeChange = viewModel::setPageTurnerMode,
@@ -107,7 +114,11 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
 @Composable
 fun AdvancedSettingsScreen(
     state: AdvancedSettingsUiState,
+    /** Whether the device has a microphone, which Smart Scroll needs (it's hidden without one) */
+    hasMicrophone: Boolean,
     onNavigateBack: () -> Unit,
+    onAppThemeChange: (ThemeSelection) -> Unit,
+    onAutoscrollModeChange: (AutoscrollMode) -> Unit,
     onAutoscrollButtonOpacityChange: (Float) -> Unit,
     onAutoscrollHideSystemBarsChange: (Boolean) -> Unit,
     onPageTurnerModeChange: (PageTurnerMode) -> Unit,
@@ -132,6 +143,14 @@ fun AdvancedSettingsScreen(
                 .readableWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
+            ThemeSetting(theme = state.appTheme, onThemeChange = onAppThemeChange)
+            if (hasMicrophone) {
+                SmartScrollSetting(
+                    mode = state.autoscrollMode,
+                    onModeChange = onAutoscrollModeChange,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
+            }
             // Pro settings, left out without Pro in this edition
             if (state.showProSettings) {
                 AutoscrollButtonOpacitySetting(
@@ -139,6 +158,7 @@ fun AdvancedSettingsScreen(
                     isPlus = state.isPlus,
                     onOpacityChange = onAutoscrollButtonOpacityChange,
                     onNavigateToAccount = onNavigateToAccount,
+                    modifier = Modifier.padding(top = 24.dp)
                 )
                 AutoscrollHideSystemBarsSetting(
                     hide = state.autoscrollHideSystemBars,
@@ -158,11 +178,98 @@ fun AdvancedSettingsScreen(
             ChordNotationSetting(
                 notation = state.chordNotation,
                 onNotationChange = onChordNotationChange,
-                // the first setting without the Pro ones
-                modifier = Modifier.padding(top = if (state.showProSettings) 24.dp else 0.dp)
+                modifier = Modifier.padding(top = 24.dp)
             )
             CopyrightPolicyLink(modifier = Modifier.padding(top = 24.dp))
         }
+    }
+}
+
+/**
+ * Whether the app is light or dark, or follows the device
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeSetting(
+    theme: ThemeSelection,
+    onThemeChange: (ThemeSelection) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.widthIn(max = 600.dp)) {
+        Text(text = stringResource(id = R.string.theme_selection_title), style = MaterialTheme.typography.titleMedium)
+        var expanded by remember { mutableStateOf(false) }
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            modifier = Modifier.padding(top = 8.dp)
+        ) {
+            TextField(
+                value = stringResource(id = theme.labelResId()),
+                onValueChange = {},
+                readOnly = true,
+                singleLine = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                colors = ExposedDropdownMenuDefaults.textFieldColors(),
+                modifier = Modifier.tvFieldKeys { expanded = true }.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+            )
+            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                listOf(ThemeSelection.System, ThemeSelection.ForceLight, ThemeSelection.ForceDark).forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(id = option.labelResId())) },
+                        onClick = {
+                            onThemeChange(option)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The string resource that names this theme in the settings dropdown
+ */
+private fun ThemeSelection.labelResId(): Int = when (this) {
+    ThemeSelection.System -> R.string.theme_selection_system
+    ThemeSelection.ForceLight -> R.string.theme_selection_light
+    ThemeSelection.ForceDark -> R.string.theme_selection_dark
+}
+
+/**
+ * Smart Scroll: autoscroll follows the chords being played instead of a set speed. The autoscroll
+ * button on the tab screen switches it too.
+ */
+@Composable
+private fun SmartScrollSetting(
+    mode: AutoscrollMode,
+    onModeChange: (AutoscrollMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val smartScroll = mode == AutoscrollMode.FollowChords
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier
+            .widthIn(max = 600.dp)
+            .fillMaxWidth()
+            .toggleable(
+                value = smartScroll,
+                role = Role.Switch,
+                onValueChange = { on -> onModeChange(if (on) AutoscrollMode.FollowChords else AutoscrollMode.Timed) }
+            )
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(id = R.string.smart_scroll_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = stringResource(id = R.string.smart_scroll_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        // the whole row toggles it, so the switch itself takes no clicks
+        Switch(checked = smartScroll, onCheckedChange = null)
     }
 }
 
@@ -366,13 +473,14 @@ private fun AutoscrollButtonOpacitySetting(
     isPlus: Boolean,
     onOpacityChange: (Float) -> Unit,
     onNavigateToAccount: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     // follow the finger while dragging, and only save once it's let go
     var draggedOpacity by remember { mutableStateOf<Float?>(null) }
     val shownOpacity = draggedOpacity ?: opacity
     val percent = (shownOpacity * 100).roundToInt()
 
-    Column(modifier = Modifier.widthIn(max = 600.dp)) {
+    Column(modifier = modifier.widthIn(max = 600.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = stringResource(id = R.string.autoscroll_button_opacity_title),
@@ -433,7 +541,10 @@ private fun AdvancedSettingsScreenPreview() {
     AppTheme {
         AdvancedSettingsScreen(
             state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f),
+            hasMicrophone = true,
             onNavigateBack = {},
+            onAppThemeChange = {},
+            onAutoscrollModeChange = {},
             onAutoscrollButtonOpacityChange = {},
             onAutoscrollHideSystemBarsChange = {},
             onPageTurnerModeChange = {},
@@ -448,7 +559,10 @@ private fun AdvancedSettingsScreenWithProPreview() {
     AppTheme {
         AdvancedSettingsScreen(
             state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true, chordNotation = ChordNotation.German),
+            hasMicrophone = true,
             onNavigateBack = {},
+            onAppThemeChange = {},
+            onAutoscrollModeChange = {},
             onAutoscrollButtonOpacityChange = {},
             onAutoscrollHideSystemBarsChange = {},
             onPageTurnerModeChange = {},

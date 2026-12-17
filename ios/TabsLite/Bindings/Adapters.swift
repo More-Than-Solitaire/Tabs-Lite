@@ -112,9 +112,7 @@ final class HomeAdapter: HomeViewModeling {
     deinit { lifetime.clear() }
 
     func onStorageFullTryAgain() { kotlin.onStorageFullTryAgain() }
-    func setAppTheme(theme: SharedStubs.ThemeSelection) { kotlin.setAppTheme(theme: theme.sameCase(in: Shared.ThemeSelection.self)) }
     func setTextStyle(style: SharedStubs.FontStyle) { kotlin.setTextStyle(style: style.sameCase(in: Shared.FontStyle.self)) }
-    func setAutoscrollMode(mode: SharedStubs.AutoscrollMode) { kotlin.setAutoscrollMode(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
     func sortFavorites(sortBy: SharedStubs.SortBy) { kotlin.sortFavorites(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
     func sortPopular(sortBy: SharedStubs.SortBy) { kotlin.sortPopular(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
     func sortPlaylists(sortBy: SharedStubs.PlaylistsSortBy) { kotlin.sortPlaylists(sortBy: sortBy.sameCase(in: Shared.PlaylistsSortBy.self)) }

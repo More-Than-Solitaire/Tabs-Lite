@@ -33,7 +33,7 @@ class ChordFollowingTest {
 
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead", content = chordTab).tabId)
         assertEquals(AutoscrollMode.FollowChords, otherTab.state.shown().autoscroll.mode)
-        assertEquals(AutoscrollMode.FollowChords, newHome().state.shown().autoscrollMode)
+        assertEquals(AutoscrollMode.FollowChords, newAdvancedSettings().state.shown().autoscrollMode)
     }
 
     @Test
@@ -72,7 +72,7 @@ class ChordFollowingTest {
 
     @Test
     fun tabsWithoutEnoughChordsCannotBeFollowed() = app.scenario {
-        newHome().chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        newAdvancedSettings().chooseAutoscrollMode(AutoscrollMode.FollowChords)
         settle()
         val bassTab = newTabScreen(backend.addTab(songName = "Seven Nation Army", artistName = "The White Stripes", content = "[tab]G|-----------|\nD|-7-7-10-7-5-3-2-|[/tab]").tabId)
         assertEquals(false, bassTab.state.shown().autoscroll.canFollowChords)

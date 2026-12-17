@@ -32,7 +32,8 @@ jobs:
   kotlin-cache:
     name: save the Kotlin cache
     if: github.ref == 'refs/heads/master'
-    runs-on: macos-15
+    # the same Xcode as the job below, which uses these caches
+    runs-on: macos-26
     timeout-minutes: 30
     # its own group, so it doesn't wait for the job below. A running one finishes, and a newer one waits.
     concurrency:
@@ -70,7 +71,8 @@ jobs:
 
   app:
     name: build, test and screenshots
-    runs-on: macos-15
+    # its default Xcode is the newest 26.x
+    runs-on: macos-26
     # A new push cancels a PR's run, but master's runs finish (a newer one waits): they save the Swift package
     # cache that PRs restore, and take the screenshots of merges whose PR didn't wait for them.
     concurrency:
@@ -184,10 +186,14 @@ jobs:
       # tests, and never both at once on the runner's 3 cores: while a simulator boots, xcodebuild and actool stall
       # (one build waited 9 minutes before xcodebuild printed anything, and another 5 in it), which cost far more
       # than the boot.
+      # The iPhone has iOS 26.2 because the StoreKit tests (which only run on it) can't load their products on iOS
+      # 26.3 to 26.5: SKTestSession fails with SKInternalErrorDomain Code=3 when xcodebuild runs the tests
+      # (Apple's FB22237318, https://github.com/flutter/flutter/issues/184678). Use the newest iOS again once
+      # that's fixed. The iPad has the newest.
       - name: Pick a simulator
         id: sim
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py)
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py iphone 26.2)
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: Pick an iPad simulator

@@ -8,7 +8,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
-import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.PlaylistRepository.ImportStatus
@@ -100,13 +99,11 @@ data class HomeUiState(
      */
     val playlistsSharedWithPeople: Set<String> = emptySet(),
 
+    /**
+     * The theme chosen in Advanced settings, which the iOS app applies from its home state
+     */
     val appTheme: ThemeSelection = Settings().appTheme,
     val fontStyle: FontStyle = Settings().fontStyle,
-
-    /**
-     * Whether autoscroll scrolls at a set speed or follows the chords being played
-     */
-    val autoscrollMode: AutoscrollMode = Settings().autoscrollMode,
 
     /**
      * Whether Import tab first says which files it reads, before opening the file picker; false once
@@ -257,7 +254,6 @@ class HomeViewModel(
             playlistsSortBy = settings.playlistSort,
             appTheme = settings.appTheme,
             fontStyle = settings.fontStyle,
-            autoscrollMode = settings.autoscrollMode,
             showImportTabFormats = !settings.importTabFormatsDismissed,
             selection = selection,
         )
@@ -325,20 +321,8 @@ class HomeViewModel(
 
     //#region settings
 
-    fun setAppTheme(theme: ThemeSelection) {
-        viewModelScope.launch { settings.setAppTheme(theme) }
-    }
-
     fun setTextStyle(style: FontStyle) {
         viewModelScope.launch { settings.setFontStyle(style) }
-    }
-
-    /**
-     * Set whether autoscroll scrolls at a set speed or follows the chords being played
-     */
-    fun setAutoscrollMode(mode: AutoscrollMode) {
-        viewModelScope.launch { settings.setAutoscrollMode(mode) }
-        UsageMetrics.tabAutoscrollModeChanged(mode)
     }
 
     /**

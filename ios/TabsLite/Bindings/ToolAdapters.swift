@@ -75,6 +75,8 @@ final class AdvancedSettingsAdapter: AdvancedSettingsViewModeling {
 
     deinit { lifetime.clear() }
 
+    func setAppTheme(theme: SharedStubs.ThemeSelection) { kotlin.setAppTheme(theme: theme.sameCase(in: Shared.ThemeSelection.self)) }
+    func setAutoscrollMode(mode: SharedStubs.AutoscrollMode) { kotlin.setAutoscrollMode(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
     func setAutoscrollButtonOpacity(opacity: Double) { kotlin.setAutoscrollButtonOpacity(opacity: Float(opacity)) }
     func setAutoscrollHideSystemBars(hide: Bool) { kotlin.setAutoscrollHideSystemBars(hide: hide) }
     func setPageTurnerMode(mode: SharedStubs.PageTurnerMode) { kotlin.setPageTurnerMode(mode: mode.sameCase(in: Shared.PageTurnerMode.self)) }
@@ -160,6 +162,8 @@ extension SharedStubs.TuningPickerUiState {
 extension SharedStubs.AdvancedSettingsUiState {
     init(_ state: Shared.AdvancedSettingsUiState) {
         self.init()
+        appTheme = state.appTheme.sameCase(in: SharedStubs.ThemeSelection.self)
+        autoscrollMode = state.autoscrollMode.sameCase(in: SharedStubs.AutoscrollMode.self)
         autoscrollButtonOpacity = Double(state.autoscrollButtonOpacity)
         autoscrollHideSystemBars = state.autoscrollHideSystemBars
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)

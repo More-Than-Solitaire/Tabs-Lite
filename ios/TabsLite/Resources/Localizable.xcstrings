@@ -3881,7 +3881,7 @@
       }
     },
     "menu_section_settings": {
-      "comment": "Heading in the main menu above the app settings (theme, font, autoscroll)",
+      "comment": "Name of the app settings: the button that opens the main menu in the navigation rail at the side of wide screens, and on iPhone the Settings tab and its heading",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6515,7 +6515,7 @@
       }
     },
     "smart_scroll_description": {
-      "comment": "Explanation under the Smart Scroll switch in the main menu",
+      "comment": "Explanation under the Smart Scroll switch in Advanced settings",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6527,7 +6527,7 @@
       }
     },
     "smart_scroll_title": {
-      "comment": "Main menu switch. When on, autoscroll listens through the microphone to the chords being played and scrolls to keep up with them, instead of scrolling at a set speed. Smart Scroll is the feature's name.",
+      "comment": "Switch in Advanced settings. When on, autoscroll listens through the microphone to the chords being played and scrolls to keep up with them, instead of scrolling at a set speed. Smart Scroll is the feature's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {

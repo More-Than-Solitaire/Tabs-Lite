@@ -172,12 +172,13 @@ the app's associated domains.
 ## 6. Building
 
 The Windows machine can't run Xcode or build Kotlin/Native iOS targets. `.github/workflows/ios.yml` does both on a
-`macos-15` runner: it runs `:shared:iosSimulatorArm64Test` and compiles `:shared` for devices, then checks
+`macos-26` runner, with its default Xcode 26: it runs `:shared:iosSimulatorArm64Test` and compiles `:shared` for devices, then checks
 the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build-for-testing` with the
 `TabsLite CI` scheme, which builds both editions and the tests, and checks that the FOSS app has no Firebase, Google
 sign-in, Sentry or StoreKit in it. Only then does it boot the simulators, one at a time (xcodebuild stalls for
 minutes while one boots): `xcodebuild test-without-building` runs the unit and UI tests (`TabsLiteUITests`, on the
-fakes) on an iPhone simulator, then the UI tests on an iPad, and `ios/scripts/screenshots.sh` opens each main screen
+fakes) on an iPhone simulator (with iOS 26.2, since StoreKit's test sessions don't work on 26.3 to 26.5), then the UI
+tests on an iPad with the newest iOS, and `ios/scripts/screenshots.sh` opens each main screen
 with `-tab`/`-route tabslite://...` launch arguments and saves light and dark screenshots as the `ios-screenshots`
 artifact: a few on the iPad, then on the iPhone the screens that load data on the real backends, every screen on the
 fakes, and the FOSS app's (`screenshots.sh ... foss`) in `foss/`. On `master`, a second job compiles the Kotlin and
@@ -185,7 +186,7 @@ saves the Gradle cache PRs restore. Both app targets build the `Shared` framewor
 (`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 21 and the job sets one up. The
 screenshots are only taken when `ios/` or `shared/` changed, or when the workflow is run by hand.
 
-On a Mac: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds
+On a Mac, with Xcode 26: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds
 don't need signing; device builds need a team with the Associated Domains and Sign in with Apple capabilities.
 
 ## 7. Firebase from Kotlin: the bridges

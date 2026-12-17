@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -25,31 +24,19 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,7 +45,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -68,23 +54,16 @@ import androidx.compose.ui.window.DialogProperties
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.utilities.LocalIsTv
-import com.gbros.tabslite.utilities.hasMicrophone
-import com.gbros.tabslite.data.AutoscrollMode
-import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.utilities.tvFieldKeys
 import com.gbros.tabslite.utilities.tryOpenUri
 
 /**
  * The app's main menu, opened from the app icon in the home screen's search bar. Creating and
- * importing tabs come first, then the tuner and Send feedback, backups, and the settings people change most; the rest
- * are in Advanced settings.
+ * importing tabs come first, then the tuner, Send feedback and Advanced settings, and backups.
  */
 @Composable
 fun AboutDialog(
     modifier: Modifier = Modifier,
-    selectedTheme: ThemeSelection,
-    selectedAutoscrollMode: AutoscrollMode,
     onDismissRequest: () -> Unit,
     /**
      * Opens the account screen (Tabs Lite Pro), or null to hide it, in an edition without accounts
@@ -105,8 +84,6 @@ fun AboutDialog(
     onImportPlaylistsClicked: () -> Unit,
     /** Opens the tuner, or null to hide it on a device without a microphone */
     onNavigateToTuner: (() -> Unit)?,
-    onSwitchThemeMode: (ThemeSelection) -> Unit,
-    onSwitchAutoscrollMode: (AutoscrollMode) -> Unit,
     onNavigateToAdvancedSettings: () -> Unit,
     onSendFeedbackClicked: () -> Unit,
 ) {
@@ -131,7 +108,7 @@ fun AboutDialog(
                 Column(modifier = Modifier.heightIn(max = dialogMaxHeight)) {
                     MenuHeader(isWide = isWide, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount, showLeaveReview = showLeaveReview)
 
-                    // creating and importing tabs, the tuner and feedback, and backups
+                    // creating and importing tabs, the tuner, feedback and settings
                     val actions = @Composable { shapeOf: @Composable (Int) -> Shape ->
                         if (!isTv) {
                             MenuSection(shape = shapeOf(0)) {
@@ -154,36 +131,31 @@ fun AboutDialog(
                                 description = stringResource(id = R.string.menu_description_send_feedback),
                                 onClick = onSendFeedbackClicked
                             )
-                        }
-                        if (!isTv) {
-                            MenuSection(shape = shapeOf(2), title = stringResource(id = R.string.menu_section_backup)) {
-                                MenuRow(
-                                    icon = ImageVector.vectorResource(id = R.drawable.ic_download),
-                                    title = stringResource(id = R.string.app_action_import_playlists),
-                                    description = stringResource(id = R.string.menu_description_import_playlists),
-                                    onClick = onImportPlaylistsClicked
-                                )
-                                MenuRow(
-                                    icon = ImageVector.vectorResource(id = R.drawable.ic_upload),
-                                    title = stringResource(id = R.string.app_action_export_playlists),
-                                    onClick = onExportPlaylistsClicked
-                                )
-                            }
+                            MenuRow(
+                                icon = Icons.Default.Settings,
+                                title = stringResource(id = R.string.advanced_settings_title),
+                                onClick = onNavigateToAdvancedSettings,
+                                showChevron = true
+                            )
                         }
                     }
-                    val settings = @Composable { shape: Shape ->
-                        MenuSection(shape = shape, title = stringResource(id = R.string.menu_section_settings)) {
-                            SettingsRows(
-                                selectedTheme = selectedTheme,
-                                selectedAutoscrollMode = selectedAutoscrollMode,
-                                onSwitchThemeMode = onSwitchThemeMode,
-                                onSwitchAutoscrollMode = onSwitchAutoscrollMode,
-                                onNavigateToAdvancedSettings = onNavigateToAdvancedSettings
+                    val backups = @Composable { shape: Shape ->
+                        MenuSection(shape = shape, title = stringResource(id = R.string.menu_section_backup)) {
+                            MenuRow(
+                                icon = ImageVector.vectorResource(id = R.drawable.ic_download),
+                                title = stringResource(id = R.string.app_action_import_playlists),
+                                description = stringResource(id = R.string.menu_description_import_playlists),
+                                onClick = onImportPlaylistsClicked
+                            )
+                            MenuRow(
+                                icon = ImageVector.vectorResource(id = R.drawable.ic_upload),
+                                title = stringResource(id = R.string.app_action_export_playlists),
+                                onClick = onExportPlaylistsClicked
                             )
                         }
                     }
                     if (isWide) {
-                        // two columns, so the actions and the settings both fit with little scrolling
+                        // two columns, so the actions and the backups both fit with little scrolling
                         Row(
                             modifier = Modifier
                                 .weight(1f, fill = false)
@@ -196,14 +168,15 @@ fun AboutDialog(
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                actions { index -> groupedShape(index, count = 3) }
+                                actions { index -> groupedShape(index, count = 2) }
                             }
-                            Column(
+                            // a TV has no backups, so the actions fill the width
+                            if (!isTv) Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .verticalScroll(rememberScrollState())
                             ) {
-                                settings(MaterialTheme.shapes.extraLarge)
+                                backups(MaterialTheme.shapes.extraLarge)
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -215,8 +188,8 @@ fun AboutDialog(
                                 .padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            actions { index -> groupedShape(index, count = 4) }
-                            settings(groupedShape(3, count = 4))
+                            actions { index -> groupedShape(index, count = 3) }
+                            if (!isTv) backups(groupedShape(2, count = 3))
                         }
                         ReviewDonateButtons(onNavigateToAccount, showLeaveReview)
                     }
@@ -377,111 +350,6 @@ private fun MenuRow(icon: ImageVector?, title: String, onClick: () -> Unit, desc
 }
 
 @Composable
-private fun SettingsRows(
-    selectedTheme: ThemeSelection,
-    selectedAutoscrollMode: AutoscrollMode,
-    onSwitchThemeMode: (ThemeSelection) -> Unit,
-    onSwitchAutoscrollMode: (AutoscrollMode) -> Unit,
-    onNavigateToAdvancedSettings: () -> Unit,
-) {
-    DropdownSetting(
-        label = stringResource(R.string.theme_selection_title),
-        selected = selectedTheme,
-        options = listOf(ThemeSelection.System, ThemeSelection.ForceLight, ThemeSelection.ForceDark),
-        optionLabel = { theme ->
-            stringResource(
-                id = when (theme) {
-                    ThemeSelection.ForceDark -> R.string.theme_selection_dark
-                    ThemeSelection.ForceLight -> R.string.theme_selection_light
-                    else -> R.string.theme_selection_system
-                }
-            )
-        },
-        onSelect = onSwitchThemeMode
-    )
-    val context = LocalContext.current
-    if (remember(context) { context.hasMicrophone() }) {
-        // Smart Scroll: autoscroll follows the chords being played instead of a set speed
-        val smartScroll = selectedAutoscrollMode == AutoscrollMode.FollowChords
-        ListItem(
-            headlineContent = { Text(text = stringResource(R.string.smart_scroll_title)) },
-            supportingContent = { Text(text = stringResource(R.string.smart_scroll_description)) },
-            trailingContent = {
-                Switch(
-                    checked = smartScroll,
-                    onCheckedChange = null
-                )
-            },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.toggleable(
-                value = smartScroll,
-                role = Role.Switch,
-                onValueChange = { on -> onSwitchAutoscrollMode(if (on) AutoscrollMode.FollowChords else AutoscrollMode.Timed) }
-            )
-        )
-    }
-    // settings most people won't need to change, including the page turner
-    MenuRow(
-        icon = null,
-        title = stringResource(R.string.advanced_settings_title),
-        onClick = onNavigateToAdvancedSettings,
-        showChevron = true
-    )
-}
-
-/**
- * A setting chosen from a dropdown, with its label beside it
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> DropdownSetting(
-    label: String,
-    selected: T,
-    options: List<T>,
-    optionLabel: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
-            .fillMaxWidth()
-    ) {
-        // the label wraps rather than squeezing the dropdown
-        Text(modifier = Modifier.weight(1f), text = label)
-        var expanded by remember { mutableStateOf(false) }
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = !expanded },
-            modifier = Modifier
-                .width(200.dp)
-                .padding(start = 8.dp)
-        ) {
-            TextField(
-                value = optionLabel(selected),
-                onValueChange = {},
-                readOnly = true,
-                singleLine = true,
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                modifier = Modifier.tvFieldKeys { expanded = true }.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-            )
-            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                options.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(optionLabel(option)) },
-                        onClick = {
-                            onSelect(option)
-                            expanded = false
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun AboutCredit() {
     Text(
         text = stringResource(id = R.string.app_about),
@@ -522,8 +390,6 @@ private fun ReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeaveRev
 private fun AboutDialogPreview() {
     AppTheme {
         AboutDialog(
-            selectedTheme = ThemeSelection.System,
-            selectedAutoscrollMode = AutoscrollMode.Timed,
             onDismissRequest = {},
             onNavigateToAccount = {},
             onCreateTabClicked = {},
@@ -531,8 +397,6 @@ private fun AboutDialogPreview() {
             onExportPlaylistsClicked = {},
             onImportPlaylistsClicked = {},
             onNavigateToTuner = {},
-            onSwitchThemeMode = {},
-            onSwitchAutoscrollMode = {},
             onNavigateToAdvancedSettings = {},
             onSendFeedbackClicked = {},
         )
@@ -543,8 +407,6 @@ private fun AboutDialogPreview() {
 private fun AboutDialogWithoutAccountsPreview() {
     AppTheme {
         AboutDialog(
-            selectedTheme = ThemeSelection.System,
-            selectedAutoscrollMode = AutoscrollMode.Timed,
             onDismissRequest = {},
             onNavigateToAccount = null,
             showLeaveReview = false,
@@ -553,8 +415,6 @@ private fun AboutDialogWithoutAccountsPreview() {
             onExportPlaylistsClicked = {},
             onImportPlaylistsClicked = {},
             onNavigateToTuner = {},
-            onSwitchThemeMode = {},
-            onSwitchAutoscrollMode = {},
             onNavigateToAdvancedSettings = {},
             onSendFeedbackClicked = {},
         )
