@@ -42,7 +42,8 @@ data class ImportedTab(val content: String, val capo: Int?)
  *   title, capo, sections and tablature.
  * - **Ultimate Guitar markup**: a line of `[ch]NAME[/ch]` tags above each line of lyrics, placed by column (the tags
  *   don't count towards it), inside `[tab]...[/tab]` blocks. This is how the Ultimate Guitar API returns tabs.
- * - **Plain text**: Ultimate Guitar markup without its tags, chords above lyrics.
+ * - **Plain text**: Ultimate Guitar markup without its tags, chords above lyrics. Tablature is told apart by its
+ *   bar lines and dashes ([TabMarkup.isTablatureLine]).
  */
 object TabFile {
     private const val UG_CHORD_START = "[ch]"
@@ -293,8 +294,14 @@ object TabFile {
     }
 
     /**
-     * Plain chords-above-lyrics text as Ultimate Guitar markup: each line of only chords gets its chords tagged, and
-     * goes in a `[tab]` block with the line of lyrics below it
+     * Plain text as Ultimate Guitar markup:
+     * - each run of tablature lines goes in one `[tab]` block, so the staff stays lined up, with the blank lines
+     *   between its staves. A line of only chords right above it goes in too, and [fromUgMarkup] puts those chords
+     *   in the staff's first line.
+     * - each other line of only chords gets its chords tagged, and goes in a `[tab]` block with the line of lyrics
+     *   below it
+     *
+     * Tablature is looked for first: the string name in a line like `D |---0---|` would otherwise read as a chord.
      */
     private fun fromPlainText(text: String): String {
         val lines = text.split('\n')
@@ -302,7 +309,16 @@ object TabFile {
         var i = 0
         while (i < lines.size) {
             val line = lines[i]
-            if (!isPlainChordLine(line)) {
+            val chordsAbove = isPlainChordLine(line)
+            val staffStart = if (chordsAbove) i + 1 else i
+            if (lines.getOrNull(staffStart)?.let { TabMarkup.isTablatureLine(it) } == true) {
+                val end = staffEnd(lines, staffStart)
+                val chords = if (chordsAbove) listOf(tagPlainChords(line)) else emptyList()
+                out.add(TAB_START + (chords + lines.subList(staffStart, end)).joinToString("\n") + TAB_END)
+                i = end
+                continue
+            }
+            if (!chordsAbove) {
                 out.add(line)
                 i++
                 continue
@@ -320,7 +336,25 @@ object TabFile {
         return out.joinToString("\n")
     }
 
+    /**
+     * Where the tablature starting at [start] ends (exclusive): its last tablature line, with blank lines only
+     * counted when more tablature follows them (the gap between two staves)
+     */
+    private fun staffEnd(lines: List<String>, start: Int): Int {
+        var end = start + 1
+        var i = end
+        while (i < lines.size) {
+            when {
+                TabMarkup.isTablatureLine(lines[i]) -> end = i + 1
+                lines[i].isNotBlank() -> break
+            }
+            i++
+        }
+        return end
+    }
+
     private fun isPlainChordLine(line: String): Boolean {
+        if (TabMarkup.isTablatureLine(line)) return false
         val tokens = line.trim().split(WHITESPACE).filter { it.isNotEmpty() }
         return tokens.any { isChord(it) } && tokens.all { isChord(it) || CHORD_LINE_FILLER.matches(it) }
     }
