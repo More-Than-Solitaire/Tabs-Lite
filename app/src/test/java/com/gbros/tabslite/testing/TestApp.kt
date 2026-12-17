@@ -523,7 +523,12 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     fun newPlaylistEntryScreen(entryId: Int, from: UsageMetrics.TabSource? = null): TestTabScreen = openTabScreen(tabId = null, entryId = entryId, from = from)
 
-    private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null): TestTabScreen {
+    /**
+     * Open a tab as the app does, with its screen in front from the start rather than once it has loaded
+     */
+    fun newTabScreenInFrontAtOnce(tabId: String): TestTabScreen = openTabScreen(tabId = tabId, entryId = null, inFrontAtOnce = true)
+
+    private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null, inFrontAtOnce: Boolean = false): TestTabScreen {
         val viewModel = keep(
             TabViewModel(
                 tabId = tabId,
@@ -543,6 +548,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             )
         )
         return TestTabScreen(viewModel, documents).also {
+            if (inFrontAtOnce) it.comeToFront()
             open(it)
             it.comeToFront()
             settle()

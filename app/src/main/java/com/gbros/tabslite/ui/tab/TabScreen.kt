@@ -110,7 +110,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
-import com.gbros.tabslite.utilities.OnHardwareKeyEvent
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
 import com.gbros.tabslite.utilities.ProvideKeyboardShortcutHelp
 import com.gbros.tabslite.utilities.handleShortcut
@@ -732,12 +731,13 @@ fun TabScreen(
     val lineHeightPx = with(LocalDensity.current) { state.fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR
     val coroutineScope = rememberCoroutineScope()
     if (tvRemote != null) TvRemoteEffects(tvRemote, scrollState, lineHeightPx)
-    OnHardwareKeyEvent { event ->
+    OnKeyboardShortcut { event ->
         // handled at the root layout level rather than through Compose focus, so presses work
         // without the user tapping first and never activate whichever button has focus
         handlePageTurnerKeyEvent(
             event = event,
             mode = state.pageTurnerMode,
+            onControl = isTv && controlHasFocus,
             viewportHeightPx = scrollState.layoutInfo.viewportSize.height,
             lineHeightPx = lineHeightPx,
             onToggleAutoscroll = onAutoscrollButtonClick,
