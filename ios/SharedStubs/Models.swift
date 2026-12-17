@@ -375,6 +375,9 @@ public enum FontStyle: String, CaseIterable, Hashable, Sendable { case mono, mod
 /// `com.gbros.tabslite.data.AutoscrollMode`
 public enum AutoscrollMode: String, CaseIterable, Hashable, Sendable { case timed, followChords }
 
+/// `com.gbros.tabslite.ui.tab.NoteState`: whether the user's note on a tab has loaded
+public enum NoteState: String, CaseIterable, Hashable, Sendable { case loading, loaded, failed }
+
 /// `com.gbros.tabslite.data.PageTurnerMode`
 public enum PageTurnerMode: String, CaseIterable, Hashable, Sendable { case off, autoscroll, pageDown, lineDown }
 

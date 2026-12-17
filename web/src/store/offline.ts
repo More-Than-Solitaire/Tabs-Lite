@@ -85,6 +85,22 @@ export async function saveTabs(tabs: Tab[], now = Date.now()): Promise<void> {
   });
 }
 
+/** The saved tabs that pass `test`, read without marking them as used. */
+export async function findSavedTabs(test: (tab: Tab) => boolean): Promise<Tab[]> {
+  const found: Tab[] = [];
+  await transaction(TABS, 'readonly', (store) => {
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const tab = withDefaults((cursor.value as SavedTab).tab);
+      if (test(tab)) found.push(tab);
+      cursor.continue();
+    };
+  });
+  return found;
+}
+
 /** ID and last use of every saved tab, without loading their content. */
 export async function savedTabInfo(): Promise<SavedTabInfo[]> {
   const info: SavedTabInfo[] = [];

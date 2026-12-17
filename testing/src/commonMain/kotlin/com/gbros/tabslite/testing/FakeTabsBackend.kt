@@ -430,6 +430,20 @@ class FakeTabsBackend : TabsBackend {
         signedInUid?.let { uid -> ratings[uid to tabId] }
     }
 
+    /**
+     * The note the user with [uid] has saved on the tab with [tabId], if any
+     */
+    @Synchronized
+    fun noteOf(uid: String, tabId: String): String? = notes[uid to tabId]
+
+    /**
+     * The user with [uid] saves [text] as their note on the tab with [tabId] from another device
+     */
+    @Synchronized
+    fun saveNoteElsewhere(uid: String, tabId: String, text: String) {
+        notes[uid to tabId] = text
+    }
+
     override suspend fun fetchMyNote(tabId: String): String? = respond {
         signedInUid?.let { uid -> notes[uid to tabId] }
     }
@@ -500,6 +514,25 @@ class FakeTabsBackend : TabsBackend {
         if (!leaving && !tab.isEditableBy(me)) deny()
         tabAccess.remove(tabId to uid)
         tabs[tabId] = tab.copy(readers = tab.readers - uid)
+        Unit
+    }
+
+    override suspend fun hasLiveTabInvites(tabId: String, nowMs: Long): Boolean = respond {
+        // like firestore.rules: the author lists them all
+        if (tabs[tabId]?.isWrittenBy(signedInUid) != true) deny()
+        invites.any { (key, invite) -> key.first == tabId && invite.expiresAtMs > nowMs }
+    }
+
+    override suspend fun cancelTabInvites(tabId: String, nowMs: Long): Unit = respond {
+        // like firestore.rules: the author deletes any of them
+        if (tabs[tabId]?.isWrittenBy(signedInUid) != true) deny()
+        invites.keys.removeAll { key -> key.first == tabId && invites.getValue(key).expiresAtMs > nowMs }
+        Unit
+    }
+
+    override suspend fun cancelTabInvitesBy(tabId: String, uid: String): Unit = respond {
+        if (tabs[tabId]?.isWrittenBy(signedInUid) != true && signedInUid != uid) deny()
+        invites.keys.removeAll { key -> key.first == tabId && invites.getValue(key).by == uid }
         Unit
     }
 

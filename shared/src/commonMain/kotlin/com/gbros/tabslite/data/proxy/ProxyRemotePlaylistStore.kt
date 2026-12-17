@@ -41,6 +41,10 @@ class ProxyRemotePlaylistStore internal constructor(private val api: TabsLiteApi
 
     override suspend fun removeMember(id: String, uid: String): Unit = throw AccountsUnavailableException()
 
+    override suspend fun hasLiveInvites(id: String, nowMs: Long): Boolean = throw AccountsUnavailableException()
+
+    override suspend fun cancelLiveInvites(id: String, nowMs: Long): Unit = throw AccountsUnavailableException()
+
     override suspend fun readAccess(id: String): List<SharingRules.Access> = throw AccountsUnavailableException()
 
     override suspend fun readAccess(id: String, uid: String): SharingRules.Access? = throw AccountsUnavailableException()

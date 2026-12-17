@@ -391,6 +391,19 @@ data class TabRemoteUiState(
 /**
  * What the tab screen shows
  */
+/**
+ * Whether something of the signed in user's about a tab (their note) has loaded
+ */
+enum class NoteState {
+    Loading,
+
+    /** Loaded, or nothing to load (nobody signed in) */
+    Loaded,
+
+    /** Loading failed; it can be tried again ([TabViewModel.onRetryNote]) */
+    Failed,
+}
+
 data class TabUiState(
     val loadingState: LoadingState = LoadingState.Loading,
 
@@ -438,9 +451,16 @@ data class TabUiState(
     val canRate: Boolean = false,
 
     /**
-     * The signed in user's private note on this tab, if they've written one
+     * The signed in user's private note on this tab, if they've written one. Only known once
+     * [noteState] is [NoteState.Loaded]: until then null doesn't mean there's no note.
      */
     val myNote: String? = null,
+
+    /**
+     * Whether the signed in user's note has loaded. The editor is only offered once it has, so a
+     * note that didn't load isn't replaced by a new one.
+     */
+    val noteState: NoteState = NoteState.Loaded,
 
     /**
      * Whether someone is signed in, which notes need
@@ -654,6 +674,8 @@ class TabViewModel(
         val selectedPlaylist: Playlist? = null,
         val myRating: Int? = null,
         val myNote: String? = null,
+        // unknown until the note's loader starts, which says Loaded if there's nobody to load it for
+        val noteState: NoteState = NoteState.Loading,
         val userMessage: UserMessage? = null,
 
         /**
@@ -1034,6 +1056,7 @@ class TabViewModel(
             myRating = screen.myRating,
             canRate = signedIn && tab.isRated,
             myNote = screen.myNote,
+            noteState = screen.noteState,
             canEditNote = signedIn,
             accountEmail = user.email,
             accountsAvailable = account.accountsAvailable,
@@ -1585,10 +1608,18 @@ class TabViewModel(
 
     /**
      * Something of the signed in user's about this tab (their rating, their note), which [fetch]
-     * loads and [show] puts on the screen: nothing while it loads or nobody is signed in
+     * loads and [show] puts on the screen: nothing while it loads or nobody is signed in, with
+     * whether it's loaded
      */
-    private inner class OwnValue<T>(private val name: String, private val fetch: suspend (tabId: String) -> T?, private val show: (T?) -> Unit) {
+    private inner class OwnValue<T>(
+        private val name: String,
+        private val fetch: suspend (tabId: String) -> T?,
+        private val show: (value: T?, state: NoteState) -> Unit,
+    ) {
         private var load: Job? = null
+
+        /** The tab and user it's loaded for */
+        private var loadedFor: Pair<String, String>? = null
 
         /**
          * Stop a load in progress, which would overwrite what the user just set
@@ -1605,25 +1636,38 @@ class TabViewModel(
                 combine(source.map { it?.tab?.tabId }, account.signedInUid) { id, uid -> id to uid }
                     .distinctUntilChanged()
                     .collect { (id, uid) ->
-                        load?.cancel()
-                        show(null)
-                        if (id != null && uid != null) load = viewModelScope.launch(ioDispatcher) { fetchAndShow(id) }
+                        loadedFor = if (id != null && uid != null) id to uid else null
+                        start()
                     }
             }
         }
 
+        /**
+         * Load it again after it failed
+         */
+        fun retry() = start()
+
+        private fun start() {
+            load?.cancel()
+            val (id, _) = loadedFor ?: return show(null, NoteState.Loaded)
+            show(null, NoteState.Loading)
+            load = viewModelScope.launch(ioDispatcher) { fetchAndShow(id) }
+        }
+
         private suspend fun fetchAndShow(tabId: String) {
             try {
-                show(fetch(tabId))
+                show(fetch(tabId), NoteState.Loaded)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 AppLog.w(this@TabViewModel.TAG, "Couldn't load the user's $name for tab $tabId", ex)
+                show(null, NoteState.Failed)
             }
         }
     }
 
-    private val myRating = OwnValue("rating", tabs::myRating) { rating -> screen.update { it.copy(myRating = rating) } }
+    // a rating that didn't load shows as none: rating again replaces it, which is what the user meant
+    private val myRating = OwnValue("rating", tabs::myRating) { rating, _ -> screen.update { it.copy(myRating = rating) } }
 
     /**
      * Rate this tab [stars] (1-5). Shows the new rating right away, and puts the old one back if
@@ -1658,20 +1702,27 @@ class TabViewModel(
         }
     }
 
-    private val myNote = OwnValue("note", tabs::myNote) { note -> screen.update { it.copy(myNote = note) } }
+    private val myNote = OwnValue("note", tabs::myNote) { note, state -> screen.update { it.copy(myNote = note, noteState = state) } }
+
+    /**
+     * Load the user's note again, after it failed to load
+     */
+    fun onRetryNote() {
+        if (screen.value.noteState == NoteState.Failed) myNote.retry()
+    }
 
     /**
      * Save [text] as the user's private note on this tab; a blank note deletes it. Shows the new
-     * note right away, and puts the old one back if saving it fails.
+     * note right away, and puts the old one back if saving it fails. Ignored until the note has
+     * loaded, since saving would replace a note the user can't see yet.
      */
     fun onSaveNote(text: String) {
         val tabId = source.value?.tab?.tabId
-        if (tabId == null || account.signedInUid.value == null) {
-            AppLog.w(TAG, "Note ignored: tab loaded ${tabId != null}, signed in ${account.signedInUid.value != null}")
+        val noteState = screen.value.noteState
+        if (tabId == null || account.signedInUid.value == null || noteState != NoteState.Loaded) {
+            AppLog.w(TAG, "Note ignored: tab loaded ${tabId != null}, signed in ${account.signedInUid.value != null}, note $noteState")
             return
         }
-        // a note that's still loading would overwrite this one
-        myNote.cancelLoad()
         val previous = screen.value.myNote
         val note = TabRepository.normalizeNote(text)
         if (note == previous) return

@@ -245,6 +245,8 @@ final class FirebaseFirestoreBridge: NSObject, Shared.FirestoreBridge {
             return Filter.whereField(among.field, in: among.values.map { FirebaseValues.toFirestore($0) })
         case .arrayContains(let contains):
             return Filter.whereField(contains.field, arrayContains: FirebaseValues.toFirestore(contains.value))
+        case .greaterThan(let greater):
+            return Filter.whereField(greater.field, isGreaterThan: FirebaseValues.toFirestore(greater.value))
         case .and(let all):
             return Filter.andFilter(all.filters.map { firestoreFilter($0) })
         case .or(let either):

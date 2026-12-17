@@ -52,7 +52,9 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -183,11 +185,22 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /**
      * The app's clock, moved on by [passHours]
      */
-    private var nowMs = 1_800_000_000_000L
+    private var clockMs = 1_800_000_000_000L
 
     private val clock = object : Clock {
-        override fun now(): Instant = Instant.fromEpochMilliseconds(nowMs)
+        override fun now(): Instant = Instant.fromEpochMilliseconds(clockMs)
     }
+
+    /**
+     * The app's clock as its timers see it, which moves on only while the app is open and the
+     * device awake ([passMinutesWhileOpen]), not when time passes asleep ([passHours])
+     */
+    private val timerClockMs = MutableStateFlow(clockMs)
+
+    /**
+     * The time now on the app's clock, in epoch milliseconds
+     */
+    val nowMs: Long get() = clockMs
 
     /**
      * Each opened screen's ViewModel, in a store of its own so closing the screen can clear it
@@ -334,7 +347,24 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Let [hours] pass on the app's clock
      */
     fun passHours(hours: Int) {
-        nowMs += hours * 60L * 60L * 1000L
+        clockMs += hours * 60L * 60L * 1000L
+    }
+
+    /**
+     * Let [minutes] pass with the app open, so its timers run as well as its clock moving on
+     */
+    fun passMinutesWhileOpen(minutes: Int) {
+        clockMs += minutes * 60L * 1000L
+        timerClockMs.value = clockMs
+        settle()
+    }
+
+    /**
+     * The app comes back to the foreground, as `HomeActivity` tells the AppContainer
+     */
+    fun comeToForeground() {
+        account.onAppForeground()
+        settle()
     }
 
     /**
@@ -662,6 +692,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 entitlements = accountServer,
                 functions = accountServer,
                 purchases = playStore,
+                clock = clock,
+                waitUntil = { time -> timerClockMs.first { it >= time.toEpochMilliseconds() } },
             )
         } else {
             // what an edition without accounts wires, as the AppContainer does

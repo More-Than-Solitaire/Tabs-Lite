@@ -248,6 +248,19 @@ export function isMember(data: Record<string, unknown> | undefined, uid: string 
 }
 
 /**
+ * The tabs someone removed from `playlistId` may have joined through it: `owner`'s private and
+ * pending tabs (a pending tab keeps its readers for when its review is cancelled) that are in it
+ * (`inPlaylist`) or still share through it after being taken out.
+ */
+export function tabsSharedThrough(tabs: PrivateTabInfo[], inPlaylist: ReadonlySet<string>, playlistId: string, owner: string): string[] {
+  return [
+    ...new Set(
+      tabs.filter((t) => canEditDirectly(t, owner) && (inPlaylist.has(t.id) || t.sharedVia.includes(playlistId))).map((t) => t.id),
+    ),
+  ];
+}
+
+/**
  * Whether an access document says `uid` got into a tab through `playlistId`, so removing them from
  * the playlist also removes them from the tab.
  */

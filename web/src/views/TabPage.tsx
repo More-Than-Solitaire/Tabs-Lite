@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
 import { fetchMyRating, rateTab } from '../data/ratings';
 import { fetchMyNote, saveMyNote } from '../data/notes';
-import { MAX_NOTE_LENGTH, normalizeNote } from '../model/note';
+import { MAX_NOTE_LENGTH, normalizeNote, noteOffer, type NoteLoad } from '../model/note';
 import { cacheTab, fetchTab, fetchTabs, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
 import { InviteError, joinTab } from '../account/sharing';
 import { setOwnTabStatus } from '../data/create';
@@ -701,41 +701,46 @@ function TabRating({ tab }: { tab: Tab }) {
 function TabNote({ tabId }: { tabId: string }) {
   const { ready, user } = useAccount();
   const uid = user?.uid ?? null;
-  const [note, setNote] = useState<string | null>(null);
+  const [load, setLoad] = useState<NoteLoad>({ state: 'loading' });
   const [draft, setDraft] = useState<string | null>(null); // the editor's text while it's open
   const [error, setError] = useState('');
-  // Set once the user saves, so a slower load of their earlier note doesn't overwrite it.
-  const savedRef = useRef(false);
+  // Loading again after it failed
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    setNote(null);
+    setLoad({ state: 'loading' });
     setDraft(null);
     setError('');
-    savedRef.current = false;
     if (!uid) return;
     let cancelled = false;
-    fetchMyNote(uid, tabId)
-      .then((text) => {
-        if (!cancelled && !savedRef.current) setNote(text);
-      })
-      .catch((e: unknown) => console.warn("Couldn't load your note", e));
+    fetchMyNote(uid, tabId).then(
+      (note) => !cancelled && setLoad({ state: 'loaded', note }),
+      (e: unknown) => {
+        console.warn("Couldn't load your note", e);
+        // not "no note": one may be there, which a new note would replace
+        if (!cancelled) setLoad({ state: 'failed' });
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [uid, tabId]);
+  }, [uid, tabId, attempt]);
+
+  const note = load.state === 'loaded' ? load.note : null;
 
   const save = async (text: string) => {
-    if (!uid) return;
-    const previous = note;
-    savedRef.current = true;
-    setNote(normalizeNote(text));
+    // only once the note has loaded, so it isn't replaced unseen
+    if (!uid || load.state !== 'loaded') return;
+    const previous = load.note;
+    setLoad({ state: 'loaded', note: normalizeNote(text) });
     setDraft(null);
     setError('');
     try {
-      setNote(await saveMyNote(uid, tabId, text));
+      const saved = await saveMyNote(uid, tabId, text);
+      setLoad({ state: 'loaded', note: saved });
     } catch (e) {
       console.warn("Couldn't save the note", e);
-      setNote(previous);
+      setLoad({ state: 'loaded', note: previous });
       // back to the editor with what was written, unless it was being deleted or they're already writing again
       if (normalizeNote(text) !== null) setDraft((current) => current ?? text);
       setError("Couldn't save your note. Please try again.");
@@ -750,7 +755,7 @@ function TabNote({ tabId }: { tabId: string }) {
       </div>
     );
   }
-  if (draft !== null) {
+  if (draft !== null && load.state === 'loaded') {
     return (
       <form
         class="tab-note editing"
@@ -792,9 +797,19 @@ function TabNote({ tabId }: { tabId: string }) {
       </form>
     );
   }
+  const offer = noteOffer(load);
   return (
     <div class="tab-note">
-      {note !== null ? (
+      {offer === 'wait' && <span class="status">Loading your note…</span>}
+      {offer === 'retry' && (
+        <>
+          <span class="status error">Couldn't load your note.</span>
+          <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </button>
+        </>
+      )}
+      {offer === 'edit' && (
         <>
           <span class="label">Your note</span>
           <p class="text">{note}</p>
@@ -802,7 +817,8 @@ function TabNote({ tabId }: { tabId: string }) {
             Edit note
           </button>
         </>
-      ) : (
+      )}
+      {offer === 'add' && (
         <button type="button" onClick={() => setDraft('')}>
           Add note
         </button>

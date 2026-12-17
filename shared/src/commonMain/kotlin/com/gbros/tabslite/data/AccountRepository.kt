@@ -14,10 +14,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.kotlincrypto.hash.sha2.SHA256
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
@@ -45,6 +47,15 @@ class AccountRepository(
     private val functions: AccountFunctions,
     private val purchases: ProPurchases,
     val accountsAvailable: Boolean = true,
+    private val clock: Clock = Clock.System,
+    /**
+     * Waits until [clock] reaches the time given. A coroutine delay, which (like any timer) doesn't
+     * count time the device spends asleep.
+     */
+    private val waitUntil: suspend (Instant) -> Unit = { time ->
+        val wait = time - clock.now()
+        if (wait.isPositive()) delay(wait)
+    },
 ) {
     /**
      * Whether Tabs Lite Pro features are shown at all, locked or not
@@ -91,11 +102,28 @@ class AccountRepository(
          * Whether the account has an App Store subscription, current or lapsed, that the App Store can manage
          */
         val hasAppStoreSubscription: Boolean = false,
+        /**
+         * Whether a store subscription (Play, the App Store or the website's) may renew it, which
+         * the backend records when the store tells it, a little after [expiresAt]
+         */
+        val renews: Boolean = hasPlaySubscription || hasAppStoreSubscription,
     ) {
+        /**
+         * When this entitlement stops granting Pro, or null if it doesn't grant it. A renewing
+         * subscription is given [RENEWAL_GRACE] past [expiresAt] for its renewal to arrive, so Pro
+         * doesn't go off and back on while it does.
+         */
+        val proEndsAt: Instant? get() = expiresAt?.takeIf { active }?.let { if (renews) it + RENEWAL_GRACE else it }
+
+        /**
+         * Whether this entitlement grants Pro at [now]
+         */
+        fun grantsProAt(now: Instant): Boolean = proEndsAt?.let { now < it } ?: false
+
         /**
          * Whether this entitlement grants Pro right now
          */
-        val isCurrent: Boolean get() = active && (expiresAt?.let { it > Clock.System.now() } ?: false)
+        val isCurrent: Boolean get() = grantsProAt(Clock.System.now())
 
         companion object {
             /**
@@ -110,8 +138,15 @@ class AccountRepository(
                     hasNoEndDate = manual?.get("active") == true && manual["unlimited"] == true,
                     hasPlaySubscription = sources?.containsKey("google_play") == true,
                     hasAppStoreSubscription = sources?.containsKey("app_store") == true,
+                    renews = listOf("google_play", "app_store", "stripe").any { sources?.containsKey(it) == true },
                 )
             }
+
+            /**
+             * How long past its end a renewing subscription still counts, for the store's renewal
+             * to reach the backend
+             */
+            val RENEWAL_GRACE = 10.minutes
         }
     }
 
@@ -244,10 +279,21 @@ class AccountRepository(
                     if (update is EntitlementSource.Update.Loaded) {
                         val entitlement = update.fields?.let(Entitlement::fromDocument)
                         _entitlement.value = entitlement
-                        _isPlus.value = entitlement?.isCurrent ?: false
+                        recheckPro()
                     }
                     entitlementLoaded.value = true
                 }
+            }
+        }
+
+        // Pro that ends with no write to the entitlement (a manual grant with an end date, or a
+        // subscription whose renewal never comes) ends when it's due. A timer doesn't count time
+        // the device spends asleep, so it's also checked when the app comes back (onAppForeground).
+        scope.launch {
+            _entitlement.collectLatest { entitlement ->
+                val end = entitlement?.proEndsAt ?: return@collectLatest
+                waitUntil(end)
+                recheckPro()
             }
         }
 
@@ -273,6 +319,20 @@ class AccountRepository(
                 }
             }
         }
+    }
+
+    /**
+     * Whether the entitlement grants Pro now, as [isPlus]
+     */
+    private fun recheckPro() {
+        _isPlus.value = _entitlement.value?.grantsProAt(clock.now()) ?: false
+    }
+
+    /**
+     * The app came to the foreground: Pro that ended while it was away (or the device slept) ends
+     */
+    fun onAppForeground() {
+        if (initialized) recheckPro()
     }
 
     /**

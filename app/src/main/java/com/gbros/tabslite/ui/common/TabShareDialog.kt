@@ -74,11 +74,19 @@ fun TabShareDialogHost(
         state = state,
         onCreateInvite = viewModel::createInvite,
         onSendLink = { link -> sendLink(context, link, title) },
-        onRemovePerson = viewModel::removePerson,
+        onRemovePerson = viewModel::askToRemovePerson,
         onLeave = viewModel::leave,
         onGetPro = { onDismiss(); onNavigateToAccount() },
         onDismiss = { viewModel.onMessageShown(); onDismiss() },
     )
+    state.confirmingRemoval?.let { asking ->
+        RemovePersonDialog(
+            state = asking,
+            isTab = true,
+            onConfirm = viewModel::onRemovePersonConfirmed,
+            onDismiss = viewModel::onRemovePersonDismissed,
+        )
+    }
 }
 
 /**

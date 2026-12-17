@@ -57,6 +57,12 @@ interface DataAccess {
     suspend fun getTabsInPlaylist(playlistId: Int): List<Tab>
 
     /**
+     * The stored private and pending tabs that [uid] wrote, which they can share with people
+     */
+    @Query("SELECT * FROM tabs WHERE contributor_user_id = :uid AND status IN ('${Tab.STATUS_PRIVATE}', '${Tab.STATUS_PENDING}')")
+    suspend fun getOwnEditableTabs(uid: String): List<Tab>
+
+    /**
      * The stored tabs among [tabIds] (at most SQLite's variable limit, 999)
      */
     @Query("SELECT * FROM tabs WHERE id IN (:tabIds)")

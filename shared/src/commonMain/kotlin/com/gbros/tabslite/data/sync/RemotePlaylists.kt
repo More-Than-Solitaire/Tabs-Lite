@@ -19,6 +19,12 @@ object RemotePlaylists {
     const val USERS_COLLECTION = "users"
     const val FAVORITES_ID_FIELD = "favoritesPlaylistId"
     const val OWNER_FIELD = "ownerUid"
+
+    /**
+     * The most playlists an account's sync reads, as the website's `MAX_PLAYLISTS`. An account
+     * with this many stops syncing rather than treat the ones past it as missing.
+     */
+    const val MAX_PLAYLISTS = 1000
     const val VISIBILITY_FIELD = "visibility"
     const val UPDATED_AT_FIELD = "updatedAt"
     private const val DELETED_FIELD = "deleted"

@@ -316,6 +316,19 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
         write(id, mapOf(SharingRules.MEMBERS_FIELD to RemotePlaylists.membersOf(fields) - uid), updateTime = false)
     }
 
+    override suspend fun hasLiveInvites(id: String, nowMs: Long): Boolean {
+        // like firestore.rules: only the owner lists them
+        if (documents.value[id]?.get(RemotePlaylists.OWNER_FIELD) != signedIn()) deny()
+        return invites.any { (key, invite) -> key.first == id && invite.expiresAtMs > nowMs }
+    }
+
+    @Synchronized
+    override suspend fun cancelLiveInvites(id: String, nowMs: Long) {
+        // like firestore.rules: only the owner deletes them
+        if (documents.value[id]?.get(RemotePlaylists.OWNER_FIELD) != signedIn()) deny()
+        invites.keys.removeAll { key -> key.first == id && invites.getValue(key).expiresAtMs > nowMs }
+    }
+
     override suspend fun readAccess(id: String): List<SharingRules.Access> {
         if (documents.value[id]?.get(RemotePlaylists.OWNER_FIELD) != signedIn()) deny()
         return accessDocuments.filterKeys { (playlistId, _) -> playlistId == id }.map { (key, fields) -> SharingRules.parseAccess(key.second, fields) }

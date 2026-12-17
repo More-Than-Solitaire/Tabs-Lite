@@ -29,6 +29,9 @@ sealed class FirestoreFilter {
 
     data class ArrayContains(val field: String, val value: Any) : FirestoreFilter()
 
+    /** The field is more than [value], which may be a [FirestoreFieldValue.Timestamp] */
+    data class GreaterThan(val field: String, val value: Any) : FirestoreFilter()
+
     data class And(val filters: List<FirestoreFilter>) : FirestoreFilter()
 
     data class Or(val filters: List<FirestoreFilter>) : FirestoreFilter()

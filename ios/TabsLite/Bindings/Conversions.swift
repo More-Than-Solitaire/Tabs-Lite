@@ -362,6 +362,7 @@ extension SharedStubs.TabUiState {
         myRating = state.myRating.map { Int($0.intValue) }
         canRate = state.canRate
         myNote = state.myNote
+        noteState = state.noteState.sameCase(in: SharedStubs.NoteState.self)
         canEditNote = state.canEditNote
         canEditOwn = state.canEditOwn
         fontSizeSp = Double(state.fontSizeSp)

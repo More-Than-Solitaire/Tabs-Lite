@@ -634,9 +634,23 @@ class TabRepository(
     }
 
     /**
-     * Stop sharing the author's private [tab] with the person with [readerUid]
+     * Whether the author's private [tab] has invite links that still work, which someone removed
+     * could use to come back
+     */
+    suspend fun hasLiveInvites(tab: Tab): Boolean = backend.hasLiveTabInvites(tab.tabId, clock.now().toEpochMilliseconds())
+
+    /**
+     * Cancel the author's private [tab]'s invite links that still work, whoever made them, for
+     * everyone who hasn't joined yet
+     */
+    suspend fun cancelInviteLinks(tab: Tab) = withWriteTimeout { backend.cancelTabInvites(tab.tabId, clock.now().toEpochMilliseconds()) }
+
+    /**
+     * Stop sharing the author's private [tab] with the person with [readerUid]. Invite links they
+     * made to it are cancelled first, so they can't use one to come back.
      */
     suspend fun removeReader(tab: Tab, readerUid: String) {
+        withWriteTimeout { backend.cancelTabInvitesBy(tab.tabId, readerUid) }
         withWriteTimeout { backend.removeTabReader(tab.tabId, readerUid) }
         val stored = dataAccess.getTabInstance(tab.tabId)
         dataAccess.upsert(stored.copy(readers = stored.readers - readerUid))

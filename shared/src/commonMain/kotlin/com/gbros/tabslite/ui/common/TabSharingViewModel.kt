@@ -7,6 +7,7 @@ import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ import kotlinx.coroutines.launch
  * @property inviteLink The invite link made in this dialog, once it's made
  * @property people Who the tab is shared with (besides its author), for its author; null until loaded
  * @property removing The uids of the people being removed
+ * @property confirmingRemoval Asking before removing someone, or null
  * @property hasLeft Whether the user stopped having access to the tab (someone else's) from here
  * @property message An error to show, cleared once shown
  */
@@ -48,6 +50,7 @@ data class TabSharingUiState(
     val people: List<SharingRules.Access>? = null,
     val isLoadingPeople: Boolean = false,
     val removing: Set<String> = emptySet(),
+    val confirmingRemoval: RemovePersonUiState? = null,
     val isLeaving: Boolean = false,
     val hasLeft: Boolean = false,
     val message: UserMessage? = null,
@@ -77,6 +80,7 @@ class TabSharingViewModel(
         val people: List<SharingRules.Access>? = null,
         val isLoadingPeople: Boolean = false,
         val removing: Set<String> = emptySet(),
+        val confirmingRemoval: RemovePersonUiState? = null,
         val isLeaving: Boolean = false,
         val hasLeft: Boolean = false,
         val message: UserMessage? = null,
@@ -99,6 +103,7 @@ class TabSharingViewModel(
             people = progress.people,
             isLoadingPeople = progress.isLoadingPeople,
             removing = progress.removing,
+            confirmingRemoval = progress.confirmingRemoval?.copy(canMakeNewLink = isPro),
             isLeaving = progress.isLeaving,
             hasLeft = progress.hasLeft,
             message = progress.message,
@@ -147,16 +152,68 @@ class TabSharingViewModel(
     }
 
     /**
-     * Stop sharing the tab with the person with [uid] (its author only)
+     * Stop sharing the tab with the person with [uid] right away (its author only), leaving the
+     * invite links as they are ([askToRemovePerson] asks first)
      */
-    fun removePerson(uid: String) {
+    fun removePerson(uid: String) = removePerson(uid, InviteLinksChoice.Keep)
+
+    /**
+     * Ask before removing the person with [uid] (its author only), checking for invite links that
+     * still work: [TabSharingUiState.confirmingRemoval]
+     */
+    fun askToRemovePerson(uid: String) {
+        val tab = tab.value ?: return
+        val person = progress.value.people?.firstOrNull { it.uid == uid } ?: return
+        if (uid in progress.value.removing) return
+        progress.update { it.copy(confirmingRemoval = RemovePersonUiState(person)) }
+        viewModelScope.launch {
+            val hasLinks = try {
+                tabs.hasLiveInvites(tab)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                AppLog.w(TAG, "Couldn't check for invites to tab $tabId", ex)
+                null
+            }
+            progress.update { p ->
+                val asking = p.confirmingRemoval?.takeIf { it.person.uid == uid } ?: return@update p
+                p.copy(confirmingRemoval = asking.copy(hasLiveInvites = hasLinks, checkFailed = hasLinks == null))
+            }
+        }
+    }
+
+    /**
+     * Don't remove the person [askToRemovePerson] asked about
+     */
+    fun onRemovePersonDismissed() {
+        progress.update { it.copy(confirmingRemoval = null) }
+    }
+
+    /**
+     * Remove the person [askToRemovePerson] asked about, doing [links] with the invite links that
+     * still work
+     */
+    fun onRemovePersonConfirmed(links: InviteLinksChoice) {
+        val asking = progress.value.confirmingRemoval ?: return
+        progress.update { it.copy(confirmingRemoval = null) }
+        removePerson(asking.person.uid, if (asking.hasLiveInvites == true) links else InviteLinksChoice.Keep)
+    }
+
+    /**
+     * Stop sharing the tab with the person with [uid] (its author only). With [links]
+     * [InviteLinksChoice.Cancel] or [InviteLinksChoice.Replace], the invite links that still work
+     * are cancelled first: if removing them then fails, they can't come back while it's tried again.
+     */
+    private fun removePerson(uid: String, links: InviteLinksChoice) {
         val tab = tab.value ?: return
         if (uid in progress.value.removing) return
         progress.update { it.copy(removing = it.removing + uid) }
         viewModelScope.launch {
             try {
+                if (links != InviteLinksChoice.Keep) tabs.cancelInviteLinks(tab)
                 tabs.removeReader(tab, uid)
                 progress.update { it.copy(removing = it.removing - uid, people = it.people?.filter { person -> person.uid != uid }) }
+                if (links == InviteLinksChoice.Replace) createInvite()
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {

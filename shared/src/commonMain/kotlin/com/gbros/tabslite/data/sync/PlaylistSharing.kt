@@ -257,6 +257,20 @@ class PlaylistSharing(
     }
 
     /**
+     * Whether one of the account's playlists has invite links that still work
+     */
+    suspend fun hasLiveInvites(syncId: String): Boolean = store.hasLiveInvites(syncId, clock.now().toEpochMilliseconds())
+
+    /**
+     * Cancel the invite links to one of the account's playlists that still work, so nobody else
+     * can join with them. People who joined stay.
+     */
+    suspend fun cancelInviteLinks(syncId: String) {
+        withWriteTimeout { store.cancelLiveInvites(syncId, clock.now().toEpochMilliseconds()) }
+        invitedUntil.update { it - syncId }
+    }
+
+    /**
      * Take the person with [memberUid] off one of the account's playlists, and delete how they joined
      */
     suspend fun removeMember(syncId: String, memberUid: String) {

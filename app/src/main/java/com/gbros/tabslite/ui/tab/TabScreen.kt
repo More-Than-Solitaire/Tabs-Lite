@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.LifecycleOwner
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.navDeepLink
@@ -181,21 +182,30 @@ fun NavController.navigateToTab(tabId: String, source: UsageMetrics.TabSource = 
 }
 
 /**
- * Navigate to a tab by tab ID, but replace the current item in the back stack.
+ * Navigate to a tab by tab ID, replacing the current screen if it's a tab opened by ID (another
+ * version of the same song, say), so Back skips it. Screens below it stay.
  */
 fun NavController.swapToTab(tabId: String, source: UsageMetrics.TabSource = UsageMetrics.TabSource.VERSION) {
-    navigate(TabRoute(tabId, source = source.value)) {
-        popUpTo<TabRoute> { inclusive = true }
-    }
+    navigateReplacingCurrent<TabRoute>(TabRoute(tabId, source = source.value))
 }
 
 /**
- * Navigate to a playlist entry, replacing the playlist entry being viewed (if any), so moving
- * through a playlist doesn't fill up the back stack
+ * Navigate to a playlist entry, replacing the current screen if it's a playlist entry, so moving
+ * through a playlist doesn't fill up the back stack. Screens below it stay.
  */
 fun NavController.navigateToPlaylistEntry(entryId: Int, source: UsageMetrics.TabSource? = null) {
-    navigate(PlaylistEntryRoute(entryId, source?.value)) {
-        popUpTo<PlaylistEntryRoute> { inclusive = true }
+    navigateReplacingCurrent<PlaylistEntryRoute>(PlaylistEntryRoute(entryId, source?.value))
+}
+
+/**
+ * Navigate to [route], first taking the current screen off the back stack if it's a [T]. Only
+ * the current screen: an earlier [T] further down, with whatever was opened after it, stays.
+ */
+private inline fun <reified T : Any> NavController.navigateReplacingCurrent(route: Any) {
+    val current = currentBackStackEntry?.takeIf { it.destination.hasRoute<T>() }
+    navigate(route) {
+        // the newest entry for this destination, which is the current one
+        if (current != null) popUpTo(current.destination.id) { inclusive = true }
     }
 }
 
@@ -482,6 +492,7 @@ private fun TabDestination(
             onRate = viewModel::onRate,
             onSignInToRate = onNavigateToAccount,
             onSaveNote = viewModel::onSaveNote,
+            onRetryNote = viewModel::onRetryNote,
             onSendFeedback = viewModel::sendFeedback,
             onNewVersionClick = onNavigateToNewVersion,
             onSuggestFixClick = onNavigateToSuggestFix,
@@ -574,6 +585,10 @@ fun TabScreen(
     onNewVersionClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSuggestFixClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSaveNote: (text: String) -> Unit = {},
+    /**
+     * Loads the user's note again, after it failed to load
+     */
+    onRetryNote: () -> Unit = {},
     onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
@@ -873,7 +888,14 @@ fun TabScreen(
                 },
                 hasNote = state.myNote != null,
                 canEditNote = state.canEditNote,
-                onNoteClick = { if (state.canEditNote) showNoteDialog = true else onSignInToRate() },
+                noteState = state.noteState,
+                onNoteClick = {
+                    when {
+                        !state.canEditNote -> onSignInToRate()
+                        state.noteState == NoteState.Failed -> onRetryNote()
+                        state.noteState == NoteState.Loaded -> showNoteDialog = true
+                    }
+                },
                 showUseFlats = hasChords,
                 useFlats = state.chords.useFlats,
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
@@ -943,7 +965,10 @@ fun TabScreen(
             )
 
             val note = state.myNote
-            if (note != null && state.canEditNote) {
+            if (state.canEditNote && state.noteState == NoteState.Failed) {
+                // not "no note": one may be there, which a new note would replace
+                NoteLoadFailed(onRetry = onRetryNote, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+            } else if (note != null && state.canEditNote) {
                 TabNote(
                     note = note,
                     onClick = { showNoteDialog = true },
@@ -1100,7 +1125,7 @@ fun TabScreen(
         )
     }
 
-    if (showNoteDialog && state.canEditNote) {
+    if (showNoteDialog && state.canEditNote && state.noteState == NoteState.Loaded) {
         NoteDialog(
             note = state.myNote,
             onSave = { text ->

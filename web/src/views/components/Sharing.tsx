@@ -143,7 +143,8 @@ export function InviteLink({ title, create, what }: { title: string; create: () 
 
 /**
  * Asks before removing someone. If invite links still work, they could use one to come back, so
- * removing them also cancels those links or (with Pro) replaces them with a new one, shown here.
+ * removing them can also cancel those links, (with Pro) replace them with a new one, shown here, or
+ * keep them. The app's `RemovePersonDialog` offers the same.
  */
 function RemovePersonDialog({
   person,
@@ -174,6 +175,8 @@ function RemovePersonDialog({
   const [hasLinks, setHasLinks] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [removed, setRemoved] = useState(false);
+  /** Whether removing them cancelled the invite links */
+  const [linksCancelled, setLinksCancelled] = useState(false);
   const [newLink, setNewLink] = useState<string | null>(null);
   const [error, setError] = useState('');
 
@@ -184,15 +187,17 @@ function RemovePersonDialog({
     });
   }, []);
 
-  const run = async (makeNewLink: boolean) => {
+  /** Removes them, cancelling the invite links unless `keepLinks`, then makes a new link if `makeNewLink` */
+  const run = async (makeNewLink: boolean, keepLinks = false) => {
     setBusy(true);
     setError('');
     let isRemoved = removed;
     try {
       if (!isRemoved) {
         // the links first: if removing fails after this, they can't come back once it's tried again
-        if (hasLinks) {
+        if (hasLinks && !keepLinks) {
           await cancelInviteLinks(what, id);
+          setLinksCancelled(true);
           onLinksCancelled();
         }
         await remove(person.uid);
@@ -214,7 +219,10 @@ function RemovePersonDialog({
     return (
       <Modal title={`Removed ${name}`} onClose={onClose}>
         <div class="stack">
-          <p>The old invite links don't work any more.{newLink && ' Send this one only to the people you still want to invite.'}</p>
+          <p>
+            {linksCancelled ? "The old invite links don't work any more." : ''}
+            {newLink && ' Send this one only to the people you still want to invite.'}
+          </p>
           {newLink ? (
             <CopyableLink link={newLink} title={title} label="New invite link" error={error} onError={setError}>
               <button type="button" onClick={onClose}>
@@ -246,8 +254,8 @@ function RemovePersonDialog({
         {person.playlist && <p>They got this tab through a playlist. Remove them from the playlist too, or they can open it from there again.</p>}
         {hasLinks && (
           <p>
-            Invite links you shared still work, so they could use one to come back. Removing them cancels those links for everyone who hasn't
-            joined yet{isPlus ? ', and you can make a new one to send instead' : ''}.
+            Invite links you shared still work, so they could use one to come back. You can cancel those links for everyone who hasn't joined
+            yet{isPlus ? ', and make a new one to send instead' : ''}, or keep them.
           </p>
         )}
         {hasLinks === null && !error && <p class="status">Checking for invite links…</p>}
@@ -259,6 +267,11 @@ function RemovePersonDialog({
           {hasLinks && isPlus && (
             <button type="button" disabled={busy} onClick={() => void run(true)}>
               Remove and make a new link
+            </button>
+          )}
+          {hasLinks && (
+            <button type="button" disabled={busy} onClick={() => void run(false, true)}>
+              Remove and keep links
             </button>
           )}
           {hasLinks !== null && (

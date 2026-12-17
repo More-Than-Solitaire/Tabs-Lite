@@ -203,6 +203,7 @@ class FirebaseFirestoreBridge : FirestoreBridge {
             is FirestoreFilter.EqualTo -> Filter.equalTo(field, value)
             is FirestoreFilter.InArray -> Filter.inArray(field, values)
             is FirestoreFilter.ArrayContains -> Filter.arrayContains(field, value)
+            is FirestoreFilter.GreaterThan -> Filter.greaterThan(field, value.toFirestoreValue())
             is FirestoreFilter.And -> Filter.and(*filters.map { it.toFirestore() }.toTypedArray())
             is FirestoreFilter.Or -> Filter.or(*filters.map { it.toFirestore() }.toTypedArray())
         }

@@ -19,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.InviteLinksChoice
+import com.gbros.tabslite.ui.common.RemovePersonDialog
 import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.tryOpenUri
@@ -94,7 +96,9 @@ fun NavGraphBuilder.playlistScreen(
                 onStopSharing = viewModel::stopSharing,
                 onInvite = viewModel::invite,
                 onLoadPeople = viewModel::loadPeople,
-                onRemoveMember = viewModel::removeMember,
+                onRemoveMember = viewModel::askToRemoveMember,
+                onConfirmRemoveMember = viewModel::onRemoveMemberConfirmed,
+                onDismissRemoveMember = viewModel::onRemoveMemberDismissed,
                 onDismissError = viewModel::dismissShareError,
             )
         }
@@ -145,7 +149,10 @@ class PlaylistSharingActions(
     val onInvite: () -> Unit = {},
     /** Read who the playlist is shared with, for the share dialog */
     val onLoadPeople: () -> Unit = {},
+    /** Asks before removing someone ([PlaylistUiState.confirmingRemoval]) */
     val onRemoveMember: (uid: String) -> Unit = {},
+    val onConfirmRemoveMember: (links: InviteLinksChoice) -> Unit = {},
+    val onDismissRemoveMember: () -> Unit = {},
     val onDismissError: () -> Unit = {},
 )
 
@@ -252,6 +259,14 @@ fun PlaylistScreen(
             onGetPro = { showShareDialog = false; onNavigateToAccount() },
             onDismiss = { showShareDialog = false },
         )
+        state.confirmingRemoval?.let { asking ->
+            RemovePersonDialog(
+                state = asking,
+                isTab = false,
+                onConfirm = sharingActions.onConfirmRemoveMember,
+                onDismiss = sharingActions.onDismissRemoveMember,
+            )
+        }
     }
 
     if (showFeedbackSheet) {

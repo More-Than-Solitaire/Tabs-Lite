@@ -100,7 +100,16 @@ struct TabHeader: View {
     }
 
     @ViewBuilder private var noteRow: some View {
-        if let note = state.myNote {
+        if state.canEditNote && state.noteState == .loading {
+            Label(L.s("tab_note_loading"), systemImage: "note.text").font(.subheadline).foregroundStyle(.secondary)
+        } else if state.canEditNote && state.noteState == .failed {
+            // not "no note": one may be there, which a new note would replace
+            HStack {
+                Label(L.s("tab_note_load_failed"), systemImage: "exclamationmark.triangle").font(.subheadline)
+                Spacer()
+                Button(L.s("generic_action_try_again")) { viewModel.onRetryNote() }.font(.subheadline)
+            }
+        } else if let note = state.myNote {
             Button(action: onEditNote) {
                 VStack(alignment: .leading, spacing: 4) {
                     Label(L.s("tab_note_title"), systemImage: "note.text").font(.caption.bold())

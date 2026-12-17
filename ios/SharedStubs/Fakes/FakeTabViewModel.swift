@@ -270,6 +270,8 @@ public final class FakeTabViewModel: TabViewModeling {
         store.notes[tab.tabId] = trimmed.isEmpty ? nil : trimmed
     }
 
+    public func onRetryNote() {}
+
     public func onAddPlaylistDialogPlaylistSelected(selection: Playlist) { selectedPlaylistId = selection.playlistId }
 
     public func onAddToPlaylist() {
