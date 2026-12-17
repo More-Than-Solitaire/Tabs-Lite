@@ -23,9 +23,62 @@ final class FirebaseBridgeTests: XCTestCase {
         XCTAssertEqual(FirebaseAuthBridge.bridgeError(URLError(.notConnectedToInternet)).code, "UNAVAILABLE")
     }
 
+    /// Functions passes on URLSession's error when it can't reach the server
+    func testFunctionsNetworkErrorsAreUnavailable() {
+        XCTAssertEqual(FirebaseValues.bridgeError(URLError(.notConnectedToInternet)).code, "UNAVAILABLE")
+        XCTAssertEqual(FirebaseValues.bridgeError(NSError(domain: "somewhere else", code: 14)).code, "UNKNOWN")
+    }
+
     func testOtherAuthErrorsKeepTheirCode() {
         let wrongLink = NSError(domain: "FIRAuthErrorDomain", code: 17052)
         XCTAssertEqual(FirebaseAuthBridge.bridgeError(wrongLink).code, "AUTH_17052")
+    }
+}
+
+final class RecordingSessionTests: XCTestCase {
+    private struct Refused: Error {}
+    private var active = false
+    private var refuses = false
+
+    private func makeSession() -> RecordingSession {
+        RecordingSession(activate: { [unowned self] in
+            if self.refuses { throw Refused() }
+            self.active = true
+        }, deactivate: { [unowned self] in self.active = false })
+    }
+
+    /// The tuner opens before the tab that was following chords closes
+    func testTheSessionLastsUntilItsLastUserStops() throws {
+        let session = makeSession()
+        try session.begin()
+        try session.begin()
+        session.end()
+        XCTAssertTrue(active)
+        session.end()
+        XCTAssertFalse(active)
+    }
+
+    func testAMicrophoneThatCantStartDoesntEndTheOthersSession() throws {
+        let session = makeSession()
+        try session.begin()
+        refuses = true
+        XCTAssertThrowsError(try session.begin())
+        XCTAssertTrue(active)
+        session.end()
+        XCTAssertFalse(active)
+    }
+}
+
+final class PickedFilesTests: XCTestCase {
+    func testAPickedFileIsWrittenReadAndDeleted() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("My backup \(UUID().uuidString).json")
+        let document = PickedFiles.document(url)
+        XCTAssertEqual(PickedFiles.url(document), url)
+        let files = PickedDocumentFiles()
+        try files.write(document: document, bytes: Data("{}".utf8).kotlinBytes)
+        XCTAssertEqual(files.readText(document: document), "{}")
+        try files.delete(document: document)
+        XCTAssertNil(files.readText(document: document))
     }
 }
 

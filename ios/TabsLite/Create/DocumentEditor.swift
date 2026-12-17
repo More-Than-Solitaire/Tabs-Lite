@@ -677,9 +677,10 @@ struct TabStaffGrid: View {
                             RoundedRectangle(cornerRadius: 2)
                                 .fill(Color.accentColor.opacity(0.3))
                                 .frame(width: charWidth * (wide ? 2 : 1), height: lineHeight)
+                                // before the padding, so scrolling to it centers the cell, not everything left of it
+                                .id("staff-cursor")
                                 .padding(.leading, CGFloat(cursor.column) * charWidth)
                                 .padding(.top, CGFloat(cursor.line) * lineHeight)
-                                .id("staff-cursor")
                         }
                     }
                     .contentShape(Rectangle())

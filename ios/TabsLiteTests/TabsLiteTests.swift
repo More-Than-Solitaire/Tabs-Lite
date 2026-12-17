@@ -216,6 +216,68 @@ final class TabPdfTests: XCTestCase {
     }
 }
 
+/// Fitting lines to a PDF page, 10 columns wide at 10 points and 20 at 5 (a character is as wide as 0.1 of its size)
+final class TabPdfLayoutTests: XCTestCase {
+    private func layout(_ lines: [TabLine]) -> TabPdfLayout.Monospace {
+        TabPdfLayout.monospace(lines, display: { $0 }, charWidth: 0.1, availableWidth: 10, maxFontSize: 10, minFontSize: 5)
+    }
+
+    func testABlockThatFitsIsntShrunk() {
+        let lines = [TabLine(text: "0123456789")]
+        XCTAssertEqual(layout(lines), TabPdfLayout.Monospace(fontSize: 10, chunks: [lines]))
+    }
+
+    func testAWideBlockIsShrunkToFit() {
+        let result = layout([TabLine(text: "short"), TabLine(text: "0123456789abcdef")])
+        XCTAssertEqual(result.fontSize, 6.25, accuracy: 0.001)
+        XCTAssertEqual(result.chunks.count, 1)
+    }
+
+    func testAVeryWideBlockIsCutAtTheSameColumns() {
+        let top = String(repeating: "-", count: 20) + "3"
+        let bottom = String(repeating: "-", count: 20) + "5"
+        let result = layout([TabLine(text: top, chords: [ChordPlacement(column: 20, name: "G")]), TabLine(text: bottom)])
+        XCTAssertEqual(result.fontSize, 5)
+        XCTAssertEqual(result.chunks, [
+            [TabLine(text: String(top.prefix(20))), TabLine(text: String(bottom.prefix(20)))],
+            [TabLine(text: "3", chords: [ChordPlacement(column: 0, name: "G")]), TabLine(text: "5")],
+        ])
+    }
+
+    func testLyricsWrapBetweenWordsWithTheirChords() {
+        let line = TabLine(text: "Amazing grace how", chords: [ChordPlacement(column: 1, name: "G"), ChordPlacement(column: 8, name: "C"), ChordPlacement(column: 17, name: "D")])
+        XCTAssertEqual(TabPdfLayout.wrap(line, columns: 10), [
+            TabLine(text: "Amazing ", chords: [ChordPlacement(column: 1, name: "G")]),
+            TabLine(text: "grace how", chords: [ChordPlacement(column: 0, name: "C"), ChordPlacement(column: 9, name: "D")]),
+        ])
+        XCTAssertEqual(TabPdfLayout.wrap(TabLine(text: "0123456789abc"), columns: 10).map(\.text), ["0123456789", "abc"])
+        XCTAssertEqual(TabPdfLayout.wrap(TabLine(), columns: 10), [TabLine()])
+    }
+
+    func testAChordPastTheEdgeMovesLeft() {
+        let line = TabLine(text: "012345678", chords: [ChordPlacement(column: 5, name: "Am"), ChordPlacement(column: 9, name: "Cmaj7")])
+        XCTAssertEqual(TabPdfLayout.chordRowText(line, maxColumns: 10, display: { $0 }), "  Am Cmaj7")
+    }
+
+    /// Every character of a wide staff and of a long lyric is in the PDF, inside its margins
+    func testNothingRunsOffThePage() throws {
+        let staff = (0..<6).map { _ in String(repeating: "-", count: 149) + "9" }.joined(separator: "\n")
+        let lyric = Array(repeating: "word", count: 40).joined(separator: " ")
+        let data = UIKitTabPdfRenderer().pdf(title: "Song", artist: "", content: [
+            TabContentBlock(text: staff, spans: [], tab: true, monospace: true),
+            TabContentBlock(text: lyric, spans: [], tab: true),
+        ], notation: .english)
+        let document = try XCTUnwrap(PDFDocument(data: data))
+        for (needle, count) in [("9", 6), ("word", 40)] {
+            let found = document.findString(needle, withOptions: [])
+            XCTAssertEqual(found.count, count, needle)
+            for match in found {
+                for page in match.pages { XCTAssertLessThanOrEqual(match.bounds(for: page).maxX, 595 - 40 + 1, needle) }
+            }
+        }
+    }
+}
+
 final class FakeViewModelTests: XCTestCase {
     func testFavoritingATabShowsInFavorites() {
         let store = FakeStore()

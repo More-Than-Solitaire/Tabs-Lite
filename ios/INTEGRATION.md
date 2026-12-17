@@ -126,7 +126,7 @@ and UI tests use; on the Kotlin code the editor state is converted and Kotlin do
 | `RemotePlaylistStore` | `BridgedRemotePlaylistStore` over `FirestoreBridge`: playlist sync and shared playlists |
 | `AudioInput` | `BridgedAudioInput` (Kotlin: windows like Android's `MicrophoneAudioInput`) over `MicrophoneBridge` (Swift `MicrophoneService`, `AVAudioEngine` in measurement mode) |
 | `AudioOutput` | Swift `SpeakerOutput` (`AVAudioPlayerNode`), implementing the Kotlin interface directly |
-| `DocumentFiles` | Swift `PickedDocumentFiles`: files from `fileImporter`/`fileExporter`, by URL, inside security-scoped access |
+| `DocumentFiles` | Swift `PickedDocumentFiles`: files from `fileImporter`/`fileExporter`, by the URL the picker returned (kept by `PickedFiles`, since one made again from its text can't be opened on a device), inside security-scoped access |
 | `TabPdfWriter` | Swift `IosTabPdfWriter`: Kotlin's `TabContent` blocks drawn by `UIKitTabPdfRenderer` |
 | `FeedbackSender`, `ErrorReporter`, `MetricsSink` | Sentry Cocoa (`Platform/SentryServices.swift`), off without `SENTRY_DSN`; no PII, no screenshots |
 | `CastTransport` (`BridgedCastTransport` over `CastBridge`) | Google Cast iOS SDK (`Platform/GoogleCast.swift`), started at launch but only looking for TVs after the Cast button is first tapped, when iOS asks for access to the local network; none in the foss edition |
@@ -248,7 +248,8 @@ The App Store requires it of apps that offer Google sign-in. `AccountAuth.signIn
 has a default that throws, so Android ignores it; `AccountRepository.signInWithApple` and
 `AccountViewModel.signInWithApple` call it. On iOS the account screen's `SignInWithAppleButton` makes the nonce
 (`AppleNonce`), and `FirebaseAuthBridge` signs in with `OAuthProvider.appleCredential`. Firebase needs the Apple
-provider turned on (ios/RELEASING.md).
+provider turned on (ios/RELEASING.md). Deleting an account that uses it asks the user to confirm with Apple first, to
+revoke its tokens (`Platform/AppleTokenRevocation.swift`).
 
 Email sign-in links open the app through `applinks:tabslite.firebaseapp.com`; `SignInLinks` finishes them with
 `AccountRepository.completeEmailSignIn`, as `HomeActivity` does, and handles Google's sign-in redirect.

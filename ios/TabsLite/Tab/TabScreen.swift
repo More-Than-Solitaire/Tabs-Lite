@@ -23,7 +23,9 @@ struct TabScreen: View {
     @State private var showingAddToPlaylist = false
     @State private var showingNote = false
     @State private var showingFeedback = false
-    @State private var exportFormat: TabFileFormat?
+    @State private var exporting = false
+    /// What the exporter is saving the tab as. Kept apart from `exporting`, which SwiftUI clears before it reports the file.
+    @State private var exportFormat = TabFileFormat.pdf
     /// The space for the tab, under the bars too, which says whether the pinned chords go down the side
     @State private var space = CGSize.zero
     @FocusState private var focused: Bool
@@ -164,13 +166,12 @@ struct TabScreen: View {
         }
         .joinWithInvite(join, isPresented: $showingJoin) { viewModel.onReload() }
         .fileExporter(
-            isPresented: Binding(get: { exportFormat != nil }, set: { if !$0 { exportFormat = nil } }),
+            isPresented: $exporting,
             document: ExportPlaceholderDocument(),
             contentType: exportFormat == .pdf ? .pdf : .plainText,
             defaultFilename: exportFilename
         ) { result in
-            if case .success(let url) = result, let format = exportFormat { viewModel.onExport(format: format, exportFile: url) }
-            exportFormat = nil
+            if case .success(let url) = result { viewModel.onExport(format: exportFormat, exportFile: url) }
         }
     }
 
@@ -356,10 +357,10 @@ struct TabScreen: View {
                 }
             }
             Menu {
-                Button { exportFormat = .pdf } label: { Label(L.s("generic_action_export_to_pdf"), systemImage: "doc.richtext") }
-                Button { exportFormat = .chordPro } label: { Label(L.s("action_export_chordpro"), systemImage: "doc.plaintext") }
-                Button { exportFormat = .ultimateGuitar } label: { Label(L.s("action_export_ultimate_guitar"), systemImage: "doc.plaintext") }
-                Button { exportFormat = .plainText } label: { Label(L.s("action_export_plain_text"), systemImage: "doc.text") }
+                Button { export(as: .pdf) } label: { Label(L.s("generic_action_export_to_pdf"), systemImage: "doc.richtext") }
+                Button { export(as: .chordPro) } label: { Label(L.s("action_export_chordpro"), systemImage: "doc.plaintext") }
+                Button { export(as: .ultimateGuitar) } label: { Label(L.s("action_export_ultimate_guitar"), systemImage: "doc.plaintext") }
+                Button { export(as: .plainText) } label: { Label(L.s("action_export_plain_text"), systemImage: "doc.text") }
             } label: {
                 Label(L.s("label_export"), systemImage: "square.and.arrow.up.on.square")
             }
@@ -421,9 +422,14 @@ struct TabScreen: View {
         }
     }
 
+    private func export(as format: TabFileFormat) {
+        exportFormat = format
+        exporting = true
+    }
+
     private var exportFilename: String {
         let name = state.tab.map { "\($0.songName) - \($0.artistName)" } ?? "tab"
-        return name + "." + (exportFormat?.fileExtension ?? "txt")
+        return name + "." + exportFormat.fileExtension
     }
 
     private func updateAutoscroll() {

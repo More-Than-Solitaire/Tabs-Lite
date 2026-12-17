@@ -20,6 +20,10 @@ section 7), and the services below stay off or unavailable until they're set up.
   `project.yml` is its `REVERSED_CLIENT_ID`.
 - [x] **Sign in with Apple in Firebase Auth.** Done: the Apple provider is on (native iOS sign-in needs no Services
   ID or key). The app still needs the Sign in with Apple capability on its App ID (team item above).
+- [ ] **Sign in with Apple key.** Create a key with Sign in with Apple in the Apple developer account, and enter its
+  team ID, key ID and private key in the Apple provider's settings in Firebase Auth. Deleting an account needs it to
+  revoke the account's Apple tokens, which App Review requires (`AppleTokenRevocation`). Without it accounts are still
+  deleted, but the tokens aren't revoked, and Sentry gets an `account.revoke_apple` warning.
 - [ ] **Email link sign-in.** Add the iOS bundle ID to the email link settings if the console asks for it (the app
   sends `ActionCodeSettings` with the iOS bundle ID and the Android package).
 - [ ] **App Store Connect subscription.** Create the app, a subscription group "Tabs Lite Pro" and an auto-renewable
