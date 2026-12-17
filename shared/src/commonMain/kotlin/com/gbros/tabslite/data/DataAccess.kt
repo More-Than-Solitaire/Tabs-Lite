@@ -146,11 +146,17 @@ interface DataAccess {
     @Query("SELECT * FROM playlist WHERE id >= $FIRST_USER_PLAYLIST_ID")
     suspend fun getPlaylists(): List<Playlist>
 
-    @Query("UPDATE playlist SET title = :newTitle WHERE id = :playlistId")
-    suspend fun updateTitle(playlistId: Int, newTitle: String)
+    @Query("UPDATE playlist SET title = :newTitle, date_modified = :now WHERE id = :playlistId AND title != :newTitle")
+    suspend fun updateTitle(playlistId: Int, newTitle: String, now: Long = Clock.System.now().toEpochMilliseconds())
 
-    @Query("UPDATE playlist SET description = :newDescription WHERE id = :playlistId")
-    suspend fun updateDescription(playlistId: Int, newDescription: String)
+    @Query("UPDATE playlist SET description = :newDescription, date_modified = :now WHERE id = :playlistId AND description != :newDescription")
+    suspend fun updateDescription(playlistId: Int, newDescription: String, now: Long = Clock.System.now().toEpochMilliseconds())
+
+    /**
+     * Record that the songs in a playlist changed now, for sorting by date modified
+     */
+    @Query("UPDATE playlist SET date_modified = :now WHERE id = :playlistId")
+    suspend fun setModified(playlistId: Int, now: Long = Clock.System.now().toEpochMilliseconds())
 
     /**
      * Observe a playlist. Emits null if the playlist doesn't exist (e.g. after it's deleted).
@@ -259,6 +265,7 @@ interface DataAccess {
             if (target.prevEntryId == entryId) return
             relinkMovedEntry(entry.prevEntryId, entry.nextEntryId, entryId, destPrv = target.prevEntryId, destNxt = targetEntryId)
         }
+        setModified(entry.playlistId)
     }
 
     /**
@@ -309,6 +316,7 @@ interface DataAccess {
         if (entry.prevEntryId != null) setNextEntryId(entry.prevEntryId, entry.nextEntryId)
         if (entry.nextEntryId != null) setPrevEntryId(entry.nextEntryId, entry.prevEntryId)
         deleteEntry(entry.entryId)
+        setModified(entry.playlistId)
     }
 
     /**
@@ -326,7 +334,20 @@ interface DataAccess {
         val newEntry = PlaylistEntry(entryId = 0, playlistId = playlistId, tabId = tabId, nextEntryId = null, prevEntryId = lastEntry?.entryId, dateAdded = Clock.System.now().toEpochMilliseconds(), transpose = transpose )
         val newEntryId = insert(newEntry).toInt()
         if (lastEntry != null) setNextEntryId(lastEntry.entryId, newEntryId)
+        setModified(playlistId)
         return true
+    }
+
+    /**
+     * Store [playlist] with these tabs in it, each with its transposition, all together or not at all
+     *
+     * @return the playlist's ID
+     */
+    @Transaction
+    suspend fun insertPlaylistWithTabs(playlist: Playlist, tabs: List<Pair<String, Int>>): Int {
+        val playlistId = upsert(playlist).toInt()
+        for ((tabId, transpose) in tabs) appendToPlaylist(playlistId, tabId, transpose)
+        return playlistId
     }
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -576,6 +597,7 @@ interface DataAccess {
             }
         }
         relink(orderedEntryIds)
+        setModified(playlistId)
         return true
     }
 

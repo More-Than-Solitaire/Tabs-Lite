@@ -59,8 +59,13 @@ interface AccountAuth {
 
     /**
      * Sign in with a link from [sendSignInLinkToEmail]; [email] must be the address it was sent to
+     *
+     * @throws LinkUnusableException if the link has expired or was already used, so no address would do
      */
     suspend fun signInWithEmailLink(email: String, link: String)
 
     fun signOut()
+
+    /** An email sign-in link that has expired, was already used, or is broken */
+    class LinkUnusableException(message: String?, cause: Throwable? = null) : Exception(message, cause)
 }

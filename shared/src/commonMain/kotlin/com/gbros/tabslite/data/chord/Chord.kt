@@ -17,8 +17,8 @@ object Chord {
         val name = if (text.startsWith('H')) "B" + text.substring(1) else text
         val natural = name.firstOrNull()?.let { NoteNames.NATURAL_PITCH_CLASSES[it.uppercaseChar()] } ?: return name
         val accidental = when (name.getOrNull(1)) {
-            '#' -> 1
-            'b', 'B' -> -1
+            '#', '♯' -> 1
+            'b', 'B', '♭' -> -1
             else -> 0
         }
         val pitchClass = (natural + accidental + halfSteps).mod(12)

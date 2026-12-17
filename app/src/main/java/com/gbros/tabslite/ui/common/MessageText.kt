@@ -68,6 +68,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.PlaylistSharedWithLink -> R.string.message_playlist_shared_with_link
     Message.PlaylistSharedWithPeople -> R.string.message_playlist_shared_with_people
     Message.PlaylistNotShareable -> R.string.message_playlist_not_shareable
+    Message.PlaylistSaveFailed -> R.string.message_playlist_save_failed
     Message.PlaylistShareFailed -> R.string.message_playlist_share_failed
     Message.PlaylistShareProNeeded -> R.string.message_playlist_share_pro_needed
     Message.PlaylistShareSignInNeeded -> R.string.message_playlist_share_sign_in_needed

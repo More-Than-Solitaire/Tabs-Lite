@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -70,6 +71,8 @@ fun PlaylistListView(
     var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
     // what the field shows is kept here, so typing never waits on the ViewModel
     var searchText by rememberSaveable { mutableStateOf(query) }
+    // the text outlives the app being closed in the background, but the ViewModel's query doesn't
+    LaunchedEffect(Unit) { if (searchText != query) onQueryChange(searchText) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {

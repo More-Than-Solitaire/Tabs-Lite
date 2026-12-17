@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.cast.CastTvMessage
@@ -583,5 +584,40 @@ class CastToTvTest {
         castTransport.tvDisconnects()
         settle()
         assertNull(tab.state.shown().cast.remote)
+    }
+
+    @Test
+    fun theNextTabIsSentWithTheChordSettingsChosenHere() = app.scenario {
+        val (creep, wonderwall) = listOf("Creep", "Wonderwall").map { backend.addTab(songName = it, content = "{ch:G}When you were here before").tabId }
+        signInWithPro("pro-user")
+        newTabScreen(creep).chooseInstrument(Instrument.Ukulele)
+        settle()
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = creep))
+        castTransport.sent.clear()
+
+        newTabScreenInFrontAtOnce(wonderwall)
+
+        val open = castTransport.commands.filterIsInstance<CastCommand.OpenTab>().first()
+        assertEquals(wonderwall, open.tabId)
+        assertEquals(Instrument.Ukulele.firestoreId, open.instrument)
+    }
+
+    @Test
+    fun castingStopsFollowingChordsOnThePhone() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "[tab]{ch:G}When you {ch:B}were here {ch:C}before {ch:Cm}couldn't[/tab]").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        settle()
+        tab.tapAutoscroll()
+        assertTrue(tab.state.shown().wantsMicrophone)
+
+        connectToTv()
+        assertFalse(tab.state.shown().wantsMicrophone)
+
+        // nor does it start again by itself afterwards
+        castTransport.tvDisconnects()
+        assertFalse(tab.state.shown().wantsMicrophone)
     }
 }

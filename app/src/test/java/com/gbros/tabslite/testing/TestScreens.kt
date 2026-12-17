@@ -415,6 +415,16 @@ class TestAccountScreen internal constructor(
      * Tap Sign out
      */
     fun signOut() = viewModel.signOut()
+
+    /**
+     * Ask for a sign-in link to be emailed to [email]
+     */
+    fun sendEmailLink(email: String) = viewModel.sendEmailLink(email)
+
+    /**
+     * Tap Delete account and confirm
+     */
+    fun deleteAccount() = viewModel.deleteAccount()
 }
 
 /**

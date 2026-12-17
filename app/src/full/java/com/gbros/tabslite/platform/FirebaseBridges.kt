@@ -17,6 +17,7 @@ import com.gbros.tabslite.data.firebase.FirestoreWriteCallback
 import com.gbros.tabslite.data.firebase.FunctionsBridge
 import com.gbros.tabslite.data.firebase.FunctionsCallback
 import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.utilities.NetworkErrors
 import com.gbros.tabslite.utilities.TAG
 import com.google.android.gms.tasks.Task
 import com.google.firebase.Firebase
@@ -242,10 +243,11 @@ private fun Map<String, Any?>.toFirestoreFields(): Map<String, Any?> = mapValues
 
 /**
  * An error from Firestore or Functions, with its code named as the bridge says (the SDKs' own
- * names): `UNAVAILABLE` when offline, `PERMISSION_DENIED`, ...
+ * names): `UNAVAILABLE` when offline, `PERMISSION_DENIED`, ... Functions reports a call that couldn't
+ * reach the server as `INTERNAL` or `DEADLINE_EXCEEDED`, with the network error only as its cause.
  */
-private fun Exception.toBridgeError(): FirebaseBridgeError = FirebaseBridgeError(
-    code = when (this) {
+internal fun Exception.toBridgeError(): FirebaseBridgeError = FirebaseBridgeError(
+    code = if (generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).any(NetworkErrors::isOffline)) "UNAVAILABLE" else when (this) {
         is FirebaseFirestoreException -> code.name
         is FirebaseFunctionsException -> code.name
         is IllegalArgumentException -> "INVALID_ARGUMENT"
@@ -253,3 +255,5 @@ private fun Exception.toBridgeError(): FirebaseBridgeError = FirebaseBridgeError
     },
     message = message ?: javaClass.simpleName,
 )
+
+private const val MAX_CAUSES = 10

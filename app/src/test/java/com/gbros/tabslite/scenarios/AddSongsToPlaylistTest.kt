@@ -183,4 +183,21 @@ class AddSongsToPlaylistTest {
 
         assertFalse(gigScreen.state.shown().selection.isSelecting)
     }
+
+    @Test
+    fun aPickedFavoriteThatsRemovedIsUnpicked() = app.scenario {
+        favorite("Creep")
+        val hallelujah = backend.addTab(songName = "Hallelujah", artistName = "Artist")
+        newTabScreen(hallelujah.tabId).tapFavorite()
+        settle()
+        val home = newHome()
+        home.pickSong("Creep")
+        home.pickSong("Hallelujah")
+
+        newTabScreen(hallelujah.tabId).tapFavorite()
+        settle()
+
+        assertEquals(listOf("Creep"), pickedSongs(home))
+        assertEquals(1, home.state.shown().selection.selectedEntryIds.size)
+    }
 }

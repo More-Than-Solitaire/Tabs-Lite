@@ -1,5 +1,9 @@
 package com.gbros.tabslite.ui.playlist
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.Text
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -103,6 +107,8 @@ fun PlaylistSongList(
         entryOrder = incomingOrder
     }
     val songsById = songs.associateBy { it.entry.entryId }
+    // the song being removed from its menu, until it's confirmed
+    var removingEntryId: Int? by rememberSaveable { mutableStateOf(null) }
     val shownSongs = entryOrder.mapNotNull { songsById[it] }
 
     // Once the drag ends, save where the song was dropped, by its new neighbour's entry ID: the shown
@@ -141,7 +147,7 @@ fun PlaylistSongList(
             ) {
                 // key by entry ID, not the entry itself: lazy list keys are kept in saved instance state, and
                 // the entry includes the full tab content, which overflows the binder limit for big playlists
-                items(shownSongs, key = { it.entry.entryId }) { song ->
+                itemsIndexed(shownSongs, key = { _, song -> song.entry.entryId }) { index, song ->
                     val entryId = song.entry.entryId
                     ReorderableItem(reorderableLazyListState, key = entryId) { isDragging ->
                         val interactionSource = remember { MutableInteractionSource() }
@@ -156,12 +162,74 @@ fun PlaylistSongList(
                                 interactionSource = interactionSource,
                                 onClick = { if (selectedEntryIds.isEmpty()) onNavigateToPlaylistEntry(entryId) else onToggleSelected(entryId) },
                                 onLongClick = { onToggleSelected(entryId) },
-                                dragHandleModifier = Modifier.draggableHandle(interactionSource = interactionSource),
-                            )
+                            ) {
+                                SongHandle(
+                                    modifier = Modifier.draggableHandle(interactionSource = interactionSource),
+                                    previousEntryId = shownSongs.getOrNull(index - 1)?.entry?.entryId,
+                                    nextEntryId = shownSongs.getOrNull(index + 1)?.entry?.entryId,
+                                    onMove = { targetEntryId, after -> onReorder(entryId, targetEntryId, after) },
+                                    onRemove = { removingEntryId = entryId },
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    val removing = removingEntryId?.let(songsById::get)
+    if (removing != null) {
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.playlist_entry_remove_confirm_title),
+            text = stringResource(R.string.playlist_entry_remove_confirm_message),
+            onConfirm = { removingEntryId = null; onRemove(removing) },
+            onDismiss = { removingEntryId = null },
+        )
+    }
+}
+
+/**
+ * The handle a song is dragged by. Tapping it opens a menu to move or remove the song, for those who
+ * can't drag or swipe: with a screen reader, a keyboard or a TV's remote.
+ *
+ * @param previousEntryId the entry above the song's, or null if it's first
+ * @param nextEntryId the entry below the song's, or null if it's last
+ * @param onMove move the song to just after (if `after`) or before the one in `targetEntryId`
+ */
+@Composable
+private fun SongHandle(
+    previousEntryId: Int?,
+    nextEntryId: Int?,
+    onMove: (targetEntryId: Int, after: Boolean) -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    Box {
+        IconButton(modifier = modifier, onClick = { showMenu = true }) {
+            Icon(
+                imageVector = ImageVector.vectorResource(R.drawable.ic_drag_handle),
+                contentDescription = stringResource(R.string.generic_action_drag_to_reorder)
+            )
+        }
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            if (previousEntryId != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.playlist_song_move_up)) },
+                    onClick = { showMenu = false; onMove(previousEntryId, false) },
+                )
+            }
+            if (nextEntryId != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.playlist_song_move_down)) },
+                    onClick = { showMenu = false; onMove(nextEntryId, true) },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.playlist_song_remove)) },
+                onClick = { showMenu = false; onRemove() },
+            )
         }
     }
 }
@@ -172,6 +240,7 @@ fun PlaylistSongList(
  * @param selecting Whether songs are being picked: a check mark then replaces the drag handle, and
  * songs can't be reordered
  * @param interactionSource Shared by the card and the handle, so pressing either shows on the card
+ * @param handle The song's [SongHandle]
  */
 @Composable
 private fun PlaylistSongRow(
@@ -181,7 +250,7 @@ private fun PlaylistSongRow(
     interactionSource: MutableInteractionSource,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    dragHandleModifier: Modifier,
+    handle: @Composable () -> Unit,
 ) {
     Card(
         modifier = Modifier
@@ -204,12 +273,7 @@ private fun PlaylistSongRow(
                     )
                 }
             } else {
-                IconButton(modifier = dragHandleModifier, onClick = {}) {
-                    Icon(
-                        imageVector = ImageVector.vectorResource(R.drawable.ic_drag_handle),
-                        contentDescription = stringResource(R.string.generic_action_drag_to_reorder)
-                    )
-                }
+                handle()
             }
             // the check mark beside it shows whether it's picked
             SongListItemRow(song = song, showSelectedIcon = false)

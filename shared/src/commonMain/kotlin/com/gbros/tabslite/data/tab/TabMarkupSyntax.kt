@@ -34,7 +34,8 @@ internal object TabMarkupSyntax {
     /**
      * A run of content inside or outside a `[tab]` block
      *
-     * @param text the content, trimmed, and never empty
+     * @param text the content, never empty, without blank lines or spaces around it, except the spaces
+     * its first line starts with if it's a `[tab]` block of several lines
      * @param blankLineBefore whether a blank line separates it from the segment before it
      */
     class Segment(val text: String, val inTab: Boolean, val blankLineBefore: Boolean)
@@ -53,7 +54,7 @@ internal object TabMarkupSyntax {
         var blankLineBefore = false
 
         fun add(raw: String, inTab: Boolean) {
-            val text = raw.trim()
+            val text = if (inTab) trimTabBlock(raw) else raw.trim()
             if (text.isEmpty()) {
                 blankLineBefore = blankLineBefore || hasBlankLine(raw)
                 return
@@ -72,6 +73,17 @@ internal object TabMarkupSyntax {
         }
         add(content.substring(lastIndex), inTab = false)
         return segments
+    }
+
+    /**
+     * [raw], the content of a `[tab]` block, without blank lines or spaces around it. Several lines
+     * are kept lined up with each other, so the first then keeps the spaces it starts with.
+     */
+    private fun trimTabBlock(raw: String): String {
+        val text = raw.trim()
+        if ('\n' !in text) return text
+        val firstLine = raw.lastIndexOf('\n', startIndex = raw.indexOfFirst { !it.isWhitespace() }) + 1
+        return raw.substring(firstLine).trimEnd()
     }
 
     private fun hasBlankLine(whitespace: String): Boolean = BLANK_LINE.containsMatchIn(whitespace)

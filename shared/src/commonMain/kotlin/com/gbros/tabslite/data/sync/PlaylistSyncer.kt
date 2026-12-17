@@ -53,6 +53,13 @@ class PlaylistSyncer(
     private val rejectedHashes = AtomicReference<Map<String, String>>(emptyMap())
 
     /**
+     * How many writes of each playlist (by document ID) sent since the app started the server hasn't
+     * answered yet. Their callbacks settle the playlist's sync state; a write from before the app
+     * was closed has none, so [settleUnconfirmed] does it.
+     */
+    private val unansweredWrites = AtomicReference<Map<String, Int>>(emptyMap())
+
+    /**
      * Start syncing whenever a Pro account is signed in. Safe to call more than once.
      */
     fun start() {
@@ -163,6 +170,7 @@ class PlaylistSyncer(
         val remote = snapshot.documents.map { document ->
             RemotePlaylists.parseRemote(account.ids.toLocal(document.id), document.fields)
         }
+        settleUnconfirmed(account, snapshot, remote)
         val local = loadLocal()
         val localHashes = local.associate { playlist -> playlist.syncId to playlist.content.hash }
         val syncStates = dataAccess.getSyncStates().associateBy { state -> state.syncId }
@@ -176,6 +184,32 @@ class PlaylistSyncer(
                 throw ex
             } catch (ex: Exception) {
                 AppLog.w(TAG, "Couldn't sync playlist ${action.syncId}", ex)
+            }
+        }
+    }
+
+    /**
+     * Settle the sync states of playlists sent to the account before the app was closed, now that the
+     * account shows whether it accepted them ([SyncState.isUnconfirmed]). If it didn't, the sync state
+     * goes back to what the account last had, so the edit here is sent again or merged, rather than
+     * replaced by the account's older copy.
+     */
+    private suspend fun settleUnconfirmed(account: Account, snapshot: RemotePlaylistStore.Snapshot, remote: List<PlaylistSync.RemotePlaylist>) {
+        if (snapshot.isFromCache) return
+        val unconfirmed = dataAccess.getSyncStates().filter { it.isUnconfirmed }
+        if (unconfirmed.isEmpty()) return
+        val fieldsById = snapshot.documents.associate { document -> document.id to document.fields }
+        val remoteById = remote.associateBy { it.syncId }
+        for (state in unconfirmed) {
+            val documentId = account.ids.toRemote(state.syncId)
+            if (documentId in unansweredWrites.load()) continue // its callback settles it
+            // a write still waiting to be sent shows in the snapshot, without the server's time
+            if (fieldsById[documentId]?.get(RemotePlaylists.UPDATED_AT_FIELD) == null) continue
+            if (remoteById[state.syncId]?.content?.hash == state.lastSyncedHash) {
+                dataAccess.upsert(state.confirmed())
+            } else {
+                val accepted = state.beforeUnconfirmed()
+                if (accepted != null) dataAccess.upsert(accepted) else dataAccess.deleteSyncState(state.syncId)
             }
         }
     }
@@ -215,7 +249,7 @@ class PlaylistSyncer(
         when (action) {
             is Action.Upload -> {
                 write(account, action.syncId, action.playlist.dateCreated, action.playlist.content, syncState)
-                dataAccess.upsert(SyncState.of(action.syncId, action.playlist.content))
+                dataAccess.upsert(SyncState.sent(action.syncId, action.playlist.content, syncState))
             }
             is Action.ApplyRemote -> {
                 if (!dataAccess.applySyncedPlaylist(action.syncId, action.playlist.dateCreated, action.playlist.content, localHash)) return skipped(action)
@@ -224,7 +258,7 @@ class PlaylistSyncer(
             is Action.Merge -> {
                 if (!dataAccess.applySyncedPlaylist(action.syncId, action.dateCreated, action.merged, localHash)) return skipped(action)
                 write(account, action.syncId, action.dateCreated, action.merged, syncState)
-                dataAccess.upsert(SyncState.of(action.syncId, action.merged))
+                dataAccess.upsert(SyncState.sent(action.syncId, action.merged, syncState))
             }
             is Action.DeleteLocal -> {
                 if (!dataAccess.deleteSyncedPlaylist(action.syncId, localHash)) return skipped(action)
@@ -239,7 +273,7 @@ class PlaylistSyncer(
                 // The store shows the tombstone before the server accepts it, so a sync in between
                 // may already have forgotten the sync state; a refusal puts it back.
                 rejectedHashes.update { it - action.syncId }
-                store.merge(account.ids.toRemote(action.syncId), RemotePlaylists.tombstone(account.uid)) { ex ->
+                send(account.ids.toRemote(action.syncId), RemotePlaylists.tombstone(account.uid)) { ex ->
                     rejectedHashes.update { it + (action.syncId to PlaylistSync.DELETION) }
                     AppLog.w(TAG, "Couldn't delete synced playlist ${action.syncId}", ex)
                     restoreSyncState(action.syncId, previous = syncState, ifNowOneOf = setOf(null, syncState?.lastSyncedHash))
@@ -266,7 +300,7 @@ class PlaylistSyncer(
         val names = dataAccess.loadTabNames(content.entries.map { it.tabId })
         val document = RemotePlaylists.document(account.uid, dateCreated, content, names)
         rejectedHashes.update { it - syncId }
-        store.merge(account.ids.toRemote(syncId), document) { ex ->
+        send(account.ids.toRemote(syncId), document, onAccepted = { confirm(account, syncId, content) }) { ex ->
             // Rejected (for example Pro just ended). The store rolls the write back, which starts
             // another sync, so remember not to write this content again until the playlist changes.
             // The sync state goes back to what the account last had (unless a later sync moved it
@@ -275,6 +309,41 @@ class PlaylistSyncer(
             rejectedHashes.update { it + (syncId to content.hash) }
             AppLog.w(TAG, "Couldn't upload playlist $syncId", ex)
             restoreSyncState(syncId, previous = previousState, ifNowOneOf = setOf(content.hash))
+        }
+    }
+
+    /**
+     * Merge [fields] into the document [documentId], counting it in [unansweredWrites] until the server answers
+     */
+    private fun send(documentId: String, fields: Map<String, Any>, onAccepted: () -> Unit = {}, onRejected: (Exception) -> Unit) {
+        unansweredWrites.update { it + (documentId to (it[documentId] ?: 0) + 1) }
+        fun answered() = unansweredWrites.update { counts ->
+            val left = (counts[documentId] ?: 1) - 1
+            if (left > 0) counts + (documentId to left) else counts - documentId
+        }
+        store.merge(
+            documentId,
+            fields,
+            onAccepted = { answered(); onAccepted() },
+            onRejected = { ex -> answered(); onRejected(ex) },
+        )
+    }
+
+    /**
+     * Record that the account accepted [content], unless another account syncs here now
+     */
+    private fun confirm(account: Account, syncId: String, content: PlaylistSync.Content) {
+        scope.launch {
+            mutex.withLock {
+                if (dataAccess.getPreferenceValue(Preference.SYNC_ACCOUNT_UID) != account.uid) return@withLock
+                val state = dataAccess.getSyncState(syncId)?.takeIf { it.isUnconfirmed } ?: return@withLock
+                val accepted = SyncState.of(syncId, content)
+                dataAccess.upsert(
+                    // edited again since: what the account has now is what that edit goes back to if it's refused
+                    if (state.lastSyncedHash == accepted.lastSyncedHash) state.confirmed()
+                    else state.copy(confirmedHash = accepted.lastSyncedHash, confirmedContent = accepted.lastSyncedContent)
+                )
+            }
         }
     }
 

@@ -60,6 +60,11 @@ data class PlaylistUiState(
     val isPlus: Boolean = false,
 
     /**
+     * The signed in account's email address, to fill in the feedback form with, or null
+     */
+    val accountEmail: String? = null,
+
+    /**
      * Whether this edition has accounts. Without them the playlist can't be shared, so Share is
      * hidden.
      */
@@ -164,6 +169,7 @@ class PlaylistViewModel(
     private val shareProgress = MutableStateFlow(ShareProgress())
 
     private val selection = SongSelection(playlists, viewModelScope, excludedPlaylistId = playlistId)
+        .also { it.unpickRemovedFrom(playlists.observePlaylistTabs(playlistId)) }
 
     private val userMessage = MutableStateFlow<UserMessage?>(null)
 
@@ -193,8 +199,8 @@ class PlaylistViewModel(
         )
     }
 
-    val state: StateFlow<PlaylistUiState> = combine(playlistState, selection.state, userMessage) { playlist, selection, message ->
-        playlist.copy(selection = selection, userMessage = message)
+    val state: StateFlow<PlaylistUiState> = combine(playlistState, selection.state, userMessage, account.currentUser) { playlist, selection, message, user ->
+        playlist.copy(selection = selection, userMessage = message, accountEmail = user?.email)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(isLoading = true, accountsAvailable = account.accountsAvailable))
 
     //#region sharing
@@ -363,9 +369,7 @@ class PlaylistViewModel(
     fun addSelectedSongsToPlaylist() {
         val state = state.value
         val target = state.selection.targetPlaylist ?: return
-        selection.addTo(target, state.songs) {
-            userMessage.value = UserMessage(Message.SongsAddedToPlaylist, listOf(target.title))
-        }
+        selection.addTo(target, state.songs) { userMessage.value = it }
     }
 
     fun onUserMessageShown() {

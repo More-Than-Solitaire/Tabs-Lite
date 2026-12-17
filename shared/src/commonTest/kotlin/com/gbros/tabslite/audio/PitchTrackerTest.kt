@@ -226,4 +226,33 @@ class PitchTrackerTest {
         val tracker = PitchTracker()
         assertNull(tracker.process(PitchDetector.Result(hz = 110.0, clarity = 0.5, rms = 0.1), 0))
     }
+
+    @Test
+    fun inManualModeARingingStringDoesNotTuneItsUnisonPartner() {
+        val twelveString = TuningPresets.all.first { it.id == "guitar12_standard" }.strings
+        val tracker = PitchTracker().apply { strings = twelveString; mode = TunerMode.Manual; selectedString = 8 }
+        tracker.play(59, 0)
+        assertEquals(setOf(8), tracker.tunedStrings)
+
+        // the tuner moves on to the other B while the first rings on
+        tracker.selectedString = 9
+        assertFalse(tracker.play(59, 1000, durationMs = 2000).any { it.inTune })
+        assertEquals(setOf(8), tracker.tunedStrings)
+
+        // plucked once the first has stopped
+        assertNull(tracker.process(null, 3500))
+        assertTrue(tracker.play(59, 4000).last().inTune)
+        assertEquals(setOf(8, 9), tracker.tunedStrings)
+    }
+
+    @Test
+    fun inManualModeAnOutOfTuneUnisonPartnerIsTunedWithoutWaiting() {
+        val twelveString = TuningPresets.all.first { it.id == "guitar12_standard" }.strings
+        val tracker = PitchTracker().apply { strings = twelveString; mode = TunerMode.Manual; selectedString = 8 }
+        tracker.play(59, 0)
+        tracker.selectedString = 9
+
+        tracker.play(59, 1000, cents = -20.0)
+        assertTrue(tracker.play(59, 2000, durationMs = 1500).last().inTune)
+    }
 }

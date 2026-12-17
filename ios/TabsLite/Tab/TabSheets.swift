@@ -80,8 +80,9 @@ struct TabHeader: View {
 
     @ViewBuilder private var details: some View {
         if let type = tab.tabType { TabTypeLabel(type: type) }
-        Text(L.s("tab_difficulty", tab.difficultyLabel))
-        Text(L.s("tab_tuning", tab.tuning))
+        // left out when they aren't known
+        if !tab.difficulty.isEmpty { Text(L.s("tab_difficulty", tab.difficultyLabel)) }
+        if !tab.tuning.isEmpty { Text(L.s("tab_tuning", tab.tuning)) }
         Text(L.s("tab_capo", L.capo(tab.capo)))
         if !tab.tonalityName.isEmpty { Text(L.s("tab_key", tab.tonalityName)) }
         Text(L.s("tab_author", tab.contributorUserName))

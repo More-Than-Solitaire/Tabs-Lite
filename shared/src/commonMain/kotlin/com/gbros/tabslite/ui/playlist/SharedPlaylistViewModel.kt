@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.playlist
 
+import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -41,6 +43,11 @@ data class SharedPlaylistUiState(
      * [SharedPlaylistViewModel.onSavedCopyOpened] after opening it
      */
     val savedCopyPlaylistId: Int? = null,
+
+    /**
+     * A message to show once; call [SharedPlaylistViewModel.onUserMessageShown] when it has been
+     */
+    val userMessage: UserMessage? = null,
 ) {
     /**
      * Whether the playlist says a Pro user shared it; without accounts there's no Pro to mention
@@ -92,6 +99,8 @@ class SharedPlaylistViewModel(
 
     private val savedCopy = MutableStateFlow<Int?>(null)
 
+    private val userMessage = MutableStateFlow<UserMessage?>(null)
+
     /**
      * Loaded once for this screen (and again on [retry]), not each time the screen is shown again:
      * it would flash Loading, join the tabs again and fail offline
@@ -112,7 +121,9 @@ class SharedPlaylistViewModel(
         }
     }
 
-    val state: StateFlow<SharedPlaylistUiState> = combine(status, isSaving, savedCopy) { status, isSaving, savedCopy -> SharedPlaylistUiState(status, isSaving, account.accountsAvailable, savedCopy) }
+    val state: StateFlow<SharedPlaylistUiState> = combine(status, isSaving, savedCopy, userMessage) { status, isSaving, savedCopy, message ->
+        SharedPlaylistUiState(status, isSaving, account.accountsAvailable, savedCopy, message)
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SharedPlaylistUiState(accountsAvailable = account.accountsAvailable))
 
     /**
@@ -125,19 +136,28 @@ class SharedPlaylistViewModel(
     /**
      * Save the shared playlist as a new playlist of the user's own. Its tabs are downloaded in the
      * background like any other playlist's. The new playlist's ID is then in
-     * [SharedPlaylistUiState.savedCopyPlaylistId].
+     * [SharedPlaylistUiState.savedCopyPlaylistId]. It's saved even if the screen closes meanwhile.
      */
     fun saveCopy() {
         val playlist = (status.value as? SharedPlaylistUiState.Status.Loaded)?.playlist ?: return
         if (isSaving.value) return
         isSaving.value = true
-        viewModelScope.launch {
+        playlists.edit {
             try {
-                savedCopy.value = playlists.saveCopy(playlist)
+                savedCopy.value = saveCopy(playlist)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                userMessage.value = UserMessage(Message.PlaylistSaveFailed, isError = true)
+                throw ex // [PlaylistRepository.edit] reports it
             } finally {
                 isSaving.value = false
             }
         }
+    }
+
+    fun onUserMessageShown() {
+        userMessage.value = null
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.data.PageTurnerMode
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.ui.input.key.KeyEvent
 import org.junit.Assert.assertEquals
@@ -79,5 +80,22 @@ class TvRemoteKeysTest {
     @Test
     fun keyUpIsNotHandled() {
         assertFalse(press(AndroidKeyEvent.KEYCODE_DPAD_DOWN, action = AndroidKeyEvent.ACTION_UP))
+    }
+
+    @Test
+    fun pageTurnerKeysLeaveAFocusedButtonItsArrows() {
+        fun turn(onControl: Boolean) = handlePageTurnerKeyEvent(
+            event = KeyEvent(AndroidKeyEvent(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DPAD_RIGHT)),
+            mode = PageTurnerMode.Autoscroll,
+            onControl = onControl,
+            viewportHeightPx = 1000,
+            lineHeightPx = 10f,
+            onToggleAutoscroll = { toggles++ },
+            scrollBy = { scrolls += it },
+        )
+        assertFalse(turn(onControl = true))
+        assertEquals(0, toggles)
+        assertTrue(turn(onControl = false))
+        assertEquals(1, toggles)
     }
 }

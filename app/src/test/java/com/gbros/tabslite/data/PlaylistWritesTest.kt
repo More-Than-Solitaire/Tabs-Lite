@@ -158,4 +158,24 @@ class PlaylistWritesTest {
 
         assertEquals(null, dataAccess.getPlaylistBySyncId("gig"))
     }
+
+    @Test
+    fun changingAPlaylistUpdatesWhenItWasModified() = runBlocking {
+        suspend fun modifiedBy(change: suspend (playlistId: Int) -> Unit): Boolean {
+            val id = newPlaylist("Gig")
+            for (tab in listOf("a", "b")) dataAccess.appendToPlaylist(id, tab, transpose = 0)
+            dataAccess.setModified(id, now = 1L)
+            change(id)
+            return dataAccess.getPlaylist(id).dateModified > 1L
+        }
+        suspend fun entry(id: Int, tab: String) = dataAccess.getAllEntriesInPlaylist(id).first { it.tabId == tab }
+
+        assertTrue(modifiedBy { dataAccess.appendToPlaylist(it, "c", transpose = 0) })
+        assertTrue(modifiedBy { dataAccess.removeEntryFromPlaylist(entry(it, "a")) })
+        assertTrue(modifiedBy { dataAccess.moveEntry(entry(it, "a").entryId, entry(it, "b").entryId, after = true) })
+        assertTrue(modifiedBy { dataAccess.updateTitle(it, "Wedding") })
+        assertTrue(modifiedBy { dataAccess.updateDescription(it, "Saturday") })
+        // leaving the title field as it was isn't a change
+        assertFalse(modifiedBy { dataAccess.updateTitle(it, "Gig") })
+    }
 }

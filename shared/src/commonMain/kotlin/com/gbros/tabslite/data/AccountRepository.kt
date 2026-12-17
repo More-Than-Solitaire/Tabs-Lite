@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import org.kotlincrypto.hash.sha2.SHA256
 import kotlin.coroutines.cancellation.CancellationException
@@ -227,7 +228,11 @@ class AccountRepository(
                 _signedInUid.value = user?.uid
                 // signed in some other way (Google, say): the account screen only asks for a
                 // sign-in link's address while signed out
-                if (user != null) dismissPendingEmailLink()
+                if (user != null) {
+                    dismissPendingEmailLink()
+                    // nor is an address that a link was once sent to, and never used, of any use now
+                    forgetEmailedAddress()
+                }
             }
         }
 
@@ -402,22 +407,31 @@ class AccountRepository(
     /**
      * Finish signing in with an email link that opened the app. If the link was requested on this
      * device, the address it was sent to is remembered and sign-in finishes right away; otherwise
-     * the link waits in [pendingEmailLink] for the user to enter their address.
+     * the link waits in [pendingEmailLink] for the user to enter their address. It also does if the
+     * remembered address isn't the one it was sent to (that was another link, never used).
      */
     suspend fun completeEmailSignIn(link: String): EmailLinkResult {
         val email = dataAccess.getPreferenceValue(Preference.PENDING_SIGN_IN_EMAIL)
-        if (email.isNullOrBlank()) {
-            // the account screen only asks for an address while signed out
-            if (auth.currentUser.value != null) {
-                return EmailLinkResult.Failed("you're already signed in")
-            }
-            _pendingEmailLink.value = link
-            _emailLinkNeedsAccountScreen.value = true
-            return EmailLinkResult.NeedsEmail
+        if (email.isNullOrBlank()) return askForAddress(link)
+        val failure = signInWithEmailLink(email, link) ?: return EmailLinkResult.SignedIn
+        if (!failure.mayBeWrongAddress) return EmailLinkResult.Failed(failure.message)
+        forgetEmailedAddress()
+        return askForAddress(link)
+    }
+
+    private fun askForAddress(link: String): EmailLinkResult {
+        // the account screen only asks for an address while signed out
+        if (auth.currentUser.value != null) {
+            return EmailLinkResult.Failed("you're already signed in")
         }
-        return when (val error = signInWithEmailLink(email, link)) {
-            null -> EmailLinkResult.SignedIn
-            else -> EmailLinkResult.Failed(error)
+        _pendingEmailLink.value = link
+        _emailLinkNeedsAccountScreen.value = true
+        return EmailLinkResult.NeedsEmail
+    }
+
+    private suspend fun forgetEmailedAddress() {
+        if (!dataAccess.getPreferenceValue(Preference.PENDING_SIGN_IN_EMAIL).isNullOrBlank()) {
+            dataAccess.upsert(Preference(Preference.PENDING_SIGN_IN_EMAIL, ""))
         }
     }
 
@@ -429,10 +443,13 @@ class AccountRepository(
      */
     suspend fun completeEmailSignInWithAddress(email: String): String? {
         val link = _pendingEmailLink.value ?: return "This sign-in link has already been used"
-        return signInWithEmailLink(email.trim(), link)
+        return signInWithEmailLink(email.trim(), link)?.message
     }
 
-    private suspend fun signInWithEmailLink(email: String, link: String): String? {
+    /** @property mayBeWrongAddress Whether the link might work with another address */
+    private class EmailLinkFailure(val message: String, val mayBeWrongAddress: Boolean)
+
+    private suspend fun signInWithEmailLink(email: String, link: String): EmailLinkFailure? {
         return try {
             auth.signInWithEmailLink(email, link)
             dataAccess.upsert(Preference(Preference.PENDING_SIGN_IN_EMAIL, ""))
@@ -444,8 +461,9 @@ class AccountRepository(
         } catch (ex: Exception) {
             // usually an expired or already used link
             AppLog.w(TAG, "Email link sign-in failed", ex)
-            UsageMetrics.signInFinished("email_link", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
-            ex.message ?: ex.toString()
+            val offline = ErrorReports.isExpected(ex)
+            UsageMetrics.signInFinished("email_link", if (offline) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
+            EmailLinkFailure(ex.message ?: ex.toString(), mayBeWrongAddress = !offline && ex !is AccountAuth.LinkUnusableException)
         }
     }
 
@@ -563,21 +581,23 @@ class AccountRepository(
     /**
      * Permanently delete the account and everything stored for it on the server, then sign out.
      * Local favorites and playlists are kept. The Play subscription has to be cancelled separately.
+     * Once started it finishes even if the caller stops waiting (the screen was closed), as the
+     * server does, so the app never stays signed in to a deleted account.
      *
      * @return null on success, otherwise an error message
      */
-    suspend fun deleteAccount(): String? {
-        return try {
+    suspend fun deleteAccount(): String? = scope.async {
+        try {
             functions.deleteAccount()
             signOut()
             null
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
-            AppLog.w(TAG, "Couldn't delete the account", ex)
+            ErrorReports.unexpected(TAG, "Couldn't delete the account", ex, "account.delete")
             ex.message ?: ex.toString()
         }
-    }
+    }.await()
 
     companion object {
         /**

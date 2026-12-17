@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.playlist
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeOut
@@ -41,7 +42,8 @@ fun SwipeToRemove(
     content: @Composable RowScope.() -> Unit,
 ) {
     var removed by remember { mutableStateOf(false) }
-    var confirming by remember { mutableStateOf(false) }
+    // saved, as the swiped away row is, so rotating keeps both
+    var confirming by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->

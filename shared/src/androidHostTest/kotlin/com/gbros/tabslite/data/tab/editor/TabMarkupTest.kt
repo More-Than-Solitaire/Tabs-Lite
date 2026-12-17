@@ -45,7 +45,17 @@ class TabMarkupTest {
     }
 
     /** A line the tab screen shows, and whether there's a gap above it */
-    private data class RenderedLine(val text: String, val tab: Boolean, val chords: List<Pair<String, Int>>, val gapBefore: Boolean)
+    private data class RenderedLine(val text: String, val tab: Boolean, val chords: List<Pair<String, Int>>, val gapBefore: Boolean) {
+        /**
+         * A lyric line that shared a block loses its indent when it gets its own, as there's nothing left to line
+         * it up with. Tablature keeps it.
+         */
+        fun withoutLyricIndent(): RenderedLine {
+            if (TabMarkup.isTablatureLine(text)) return this
+            val indent = text.length - text.trimStart().length
+            return copy(text = text.drop(indent), chords = chords.map { (name, start) -> name to start - indent })
+        }
+    }
 
     /**
      * The text and monospace flag of each block the tab screen shows
@@ -56,7 +66,7 @@ class TabMarkupTest {
 
     private fun assertRoundTripRendersSame(content: String) {
         val serialized = TabMarkup.serialize(TabMarkup.parse(content))
-        assertEquals(rendered(content), rendered(serialized))
+        assertEquals(rendered(content).map { it.withoutLyricIndent() }, rendered(serialized).map { it.withoutLyricIndent() })
         // serializing again is stable
         assertEquals(serialized, TabMarkup.serialize(TabMarkup.parse(serialized)))
     }

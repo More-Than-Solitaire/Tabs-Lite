@@ -89,14 +89,19 @@ fun TabSummary(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text(
-                    text = stringResource(id = R.string.tab_difficulty, difficulty),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = stringResource(id = R.string.tab_tuning, tuning),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
+                // left out when they aren't known
+                if (difficulty.isNotBlank()) {
+                    Text(
+                        text = stringResource(id = R.string.tab_difficulty, difficulty),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                if (tuning.isNotBlank()) {
+                    Text(
+                        text = stringResource(id = R.string.tab_tuning, tuning),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
                 Text(
                     text = stringResource(id = R.string.tab_capo, capoText(capo)),
                     color = MaterialTheme.colorScheme.onBackground

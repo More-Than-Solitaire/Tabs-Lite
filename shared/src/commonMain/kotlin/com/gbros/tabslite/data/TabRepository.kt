@@ -25,6 +25,7 @@ import com.gbros.tabslite.data.sync.SharingException
 import com.gbros.tabslite.data.sync.SharingProblem
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.sync.withWriteTimeout
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.fetchAndUpdate
@@ -61,6 +62,9 @@ class TabRepository(
      * author can stop sharing it: if the user can't read it any more, its stored content is
      * forgotten. Offline, the stored copy is used.
      *
+     * A stored tab whose tuning isn't known ([Tab.hasUnknownDetails]) is downloaded again too, or
+     * used as it is if it can't be.
+     *
      * @param [viewerUid] the signed-in user, or null if nobody is signed in
      * @return the stored tab
      * @throws AccessLostException if the stored tab is private and the user can't read it any more
@@ -68,7 +72,9 @@ class TabRepository(
     suspend fun load(tabId: String, forceDownload: Boolean = false, viewerUid: String? = null): Tab {
         val stored = if (dataAccess.existsWithContent(tabId)) dataAccess.getTabInstance(tabId) else null
         val recheckAccess = stored != null && stored.isPrivate && !stored.isWrittenBy(viewerUid)
-        if (stored != null && !forceDownload && !recheckAccess) return stored
+        if (stored != null && !forceDownload && !recheckAccess) {
+            return if (stored.hasUnknownDetails) loadLatest(tabId, viewerUid) else stored
+        }
 
         AppLog.d(TAG, "Fetching tab $tabId from internet (force = $forceDownload, private = ${stored?.isPrivate})")
         return try {
@@ -84,6 +90,24 @@ class TabRepository(
             dataAccess.upsert(known.copy(content = "", readers = emptyList(), sharedVia = emptyList()))
             throw AccessLostException("Private tab $tabId isn't readable any more", ex)
         }
+    }
+
+    /**
+     * The tab as the server has it now, stored here too, or the stored copy if it can't be
+     * downloaded. For changing a tab, so the change doesn't undo newer ones.
+     *
+     * @throws AccessLostException if the stored tab is private and the user can't read it any more
+     */
+    suspend fun loadLatest(tabId: String, viewerUid: String? = null): Tab = try {
+        load(tabId, forceDownload = true, viewerUid = viewerUid)
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: AccessLostException) {
+        throw ex
+    } catch (ex: Exception) {
+        val stored = if (dataAccess.existsWithContent(tabId)) dataAccess.getTabInstance(tabId) else throw ex
+        AppLog.w(TAG, "Couldn't download tab $tabId again; using the stored copy", ex)
+        stored
     }
 
     /**
@@ -302,6 +326,8 @@ class TabRepository(
             val hasArtistFilter = !artistId.isNullOrBlank() && artistId != "0"
             val searchResult = try {
                 backend.search(query, artistId, page, types)
+            } catch (ex: CancellationException) {
+                throw ex // the user left, or the screen gave up waiting: not a failed search
             } catch (ex: Exception) {
                 UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.ERROR, resultCount = 0)
                 throw ex

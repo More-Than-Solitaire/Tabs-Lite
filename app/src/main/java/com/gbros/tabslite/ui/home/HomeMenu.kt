@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.utilities.launchFilePicker
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,6 +49,7 @@ fun HomeMenu(
     /** Opens the tuner, or null to hide it on a device without a microphone */
     onNavigateToTuner: (() -> Unit)?,
 ) {
+    val context = LocalContext.current
     val exportPlaylistsPicker = rememberLauncherForActivityResult(remember { CreateBackupFile() }) { destination ->
         destination?.let { actions.onExportPlaylists(it.toString()) }  // null when the user cancelled
     }
@@ -65,12 +67,12 @@ fun HomeMenu(
         ImportTabFormatsDialog(
             onContinue = {
                 showImportTabFormats = false
-                importTabPicker.launch(TAB_FILE_MIME_TYPES)
+                importTabPicker.launchFilePicker(context, TAB_FILE_MIME_TYPES)
             },
             onDontShowAgain = {
                 showImportTabFormats = false
                 actions.onDismissImportTabFormats()
-                importTabPicker.launch(TAB_FILE_MIME_TYPES)
+                importTabPicker.launchFilePicker(context, TAB_FILE_MIME_TYPES)
             },
             onDismiss = { showImportTabFormats = false },
         )
@@ -93,7 +95,6 @@ fun HomeMenu(
     if (!visible) return
 
     val uriHandler = LocalUriHandler.current
-    val context = LocalContext.current
     fun closingMenu(action: () -> Unit): () -> Unit = {
         onDismiss()
         action()
@@ -107,13 +108,13 @@ fun HomeMenu(
         },
         onImportTabClicked = if (state.showImportTab) {
             closingMenu {
-                if (state.showImportTabFormats) showImportTabFormats = true else importTabPicker.launch(TAB_FILE_MIME_TYPES)
+                if (state.showImportTabFormats) showImportTabFormats = true else importTabPicker.launchFilePicker(context, TAB_FILE_MIME_TYPES)
             }
         } else null,
         onNavigateToAccount = if (state.showAccount) closingMenu(navigation.toAccount) else null,
         showLeaveReview = state.showLeaveReview,
-        onExportPlaylistsClicked = closingMenu { exportPlaylistsPicker.launch(BACKUP_FILE_NAME) },
-        onImportPlaylistsClicked = closingMenu { importPlaylistsPicker.launch(BACKUP_MIME_TYPE) },
+        onExportPlaylistsClicked = closingMenu { exportPlaylistsPicker.launchFilePicker(context, BACKUP_FILE_NAME) },
+        onImportPlaylistsClicked = closingMenu { importPlaylistsPicker.launchFilePicker(context, BACKUP_MIME_TYPE) },
         onNavigateToTuner = onNavigateToTuner?.let { closingMenu(it) },
         onNavigateToAdvancedSettings = closingMenu(navigation.toAdvancedSettings),
         // without accounts, feedback is an email

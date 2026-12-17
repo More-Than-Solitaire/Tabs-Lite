@@ -67,6 +67,7 @@ enum class Message(val key: String) {
     PlaylistSharedWithLink("message_playlist_shared_with_link"),
     PlaylistSharedWithPeople("message_playlist_shared_with_people"),
     PlaylistNotShareable("message_playlist_not_shareable"),
+    PlaylistSaveFailed("message_playlist_save_failed"),
     PlaylistShareFailed("message_playlist_share_failed"),
     PlaylistShareProNeeded("message_playlist_share_pro_needed"),
     PlaylistShareSignInNeeded("message_playlist_share_sign_in_needed"),

@@ -51,6 +51,7 @@ internal fun pageTurnerDirection(key: Key): PageTurnerDirection? = when (key) {
  *
  * @param event The key event to handle
  * @param mode The user's selected page turner behavior
+ * @param onControl Whether a button has focus on a TV, where the arrows and Select are then its own
  * @param viewportHeightPx The visible height of the tab, used for page scrolls
  * @param lineHeightPx The approximate height of one line of tab text, used for line scrolls
  * @param onToggleAutoscroll Start or pause autoscroll
@@ -61,12 +62,13 @@ internal fun pageTurnerDirection(key: Key): PageTurnerDirection? = when (key) {
 internal fun handlePageTurnerKeyEvent(
     event: KeyEvent,
     mode: PageTurnerMode,
+    onControl: Boolean,
     viewportHeightPx: Int,
     lineHeightPx: Float,
     onToggleAutoscroll: () -> Unit,
     scrollBy: (Float) -> Unit
 ): Boolean {
-    if (mode == PageTurnerMode.Off) return false
+    if (mode == PageTurnerMode.Off || onControl) return false
     // Ctrl / Alt / Meta with an arrow or Enter is a keyboard shortcut, not a page turner press
     if (event.modifiers.any) return false
     val direction = pageTurnerDirection(event.key) ?: return false

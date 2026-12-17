@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.playlist
 
+import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -90,7 +91,7 @@ class PlaylistSongListTest {
         }
 
         val rowHeight = compose.onNodeWithText("Bravo").getUnclippedBoundsInRoot().top - compose.onNodeWithText("Alpha").getUnclippedBoundsInRoot().top
-        val handle = compose.onAllNodesWithContentDescription("Drag to reorder", useUnmergedTree = true)[0]
+        val handle = compose.onAllNodesWithContentDescription("Drag to reorder, or tap for options", useUnmergedTree = true)[0]
         handle.performTouchInput {
             down(center)
             repeat(12) { moveBy(Offset(0f, rowHeight.toPx() * 1.1f / 12), delayMillis = 50) }
@@ -104,5 +105,36 @@ class PlaylistSongListTest {
 
         assertEquals(listOf(Triple('A'.code, 'B'.code, true)), moves)
         assertShownInOrder("Bravo", "Alpha", "Charlie", "Delta")
+    }
+
+    @Test
+    fun theHandlesMenuMovesAndRemovesASongWithoutDragging() {
+        val moves = mutableListOf<Triple<Int, Int, Boolean>>()
+        val removed = mutableListOf<String>()
+        compose.setContent {
+            AppTheme {
+                PlaylistSongList(
+                    songs = playlistOf("Alpha", "Bravo", "Charlie"),
+                    onNavigateToPlaylistEntry = {},
+                    onReorder = { entryId, target, after -> moves += Triple(entryId, target, after) },
+                    onRemove = { removed += it.tab.songName },
+                )
+            }
+        }
+        fun openMenu(index: Int) = compose.onAllNodesWithContentDescription("Drag to reorder, or tap for options")[index].performClick()
+
+        openMenu(1)
+        compose.onNodeWithText("Move up").performClick()
+        openMenu(1)
+        compose.onNodeWithText("Move down").performClick()
+        assertEquals(listOf(Triple('B'.code, 'A'.code, false), Triple('B'.code, 'C'.code, true)), moves)
+
+        // the first can't go up
+        openMenu(0)
+        compose.onNodeWithText("Move up").assertDoesNotExist()
+        compose.onNodeWithText("Remove from playlist").performClick()
+        assertEquals(emptyList<String>(), removed)  // asks first
+        compose.onNodeWithText("Delete").performClick()
+        assertEquals(listOf("Alpha"), removed)
     }
 }

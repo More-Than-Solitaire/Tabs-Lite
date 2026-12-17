@@ -107,7 +107,10 @@
     <string name="playlists_empty_description" translation_description="Shown on the home screen's Playlists page while the user has no playlists">Create your first playlist by clicking the + button here, or find a song to start and then select the three dot menu at the top right of the screen</string>
     <string name="playlists_action_create_description" translation_description="Accessibility text for the button on the home screen's Playlists page that creates a playlist">Create Playlist</string>
     <string name="generic_action_save">Save</string>
-    <string name="generic_action_drag_to_reorder">Drag to reorder</string>
+    <string name="generic_action_drag_to_reorder" translation_description="Screen reader label of the handle on a song in a playlist: dragging it moves the song, and tapping it opens a menu to move or remove the song">Drag to reorder, or tap for options</string>
+    <string name="playlist_song_move_up" translation_description="Menu item that moves a song one place up in its playlist">Move up</string>
+    <string name="playlist_song_move_down" translation_description="Menu item that moves a song one place down in its playlist">Move down</string>
+    <string name="playlist_song_remove" translation_description="Menu item that removes a song from the playlist it's shown in">Remove from playlist</string>
     <string name="generic_action_play">Play</string>
     <string name="generic_action_pause">Pause</string>
     <string name="generic_action_share">Share</string>
@@ -655,6 +658,8 @@
     <string name="message_playlist_shared_with_link" translation_description="Shown when the user tries to invite people to a playlist that anyone with its link can already open">This playlist is shared with a link. Stop sharing it with a link before inviting people.</string>
     <string name="message_playlist_shared_with_people" translation_description="Shown when the user tries to share a playlist with a link while it's shared with specific people">This playlist is shared with people. Remove them before sharing it with a link.</string>
     <string name="message_playlist_not_shareable" translation_description="Error shown when the user tries to share a playlist that can't be shared, such as Favorites">This playlist can\'t be shared.</string>
+    <string name="message_no_file_picker" translation_description="Shown when the user imports or exports a file on a device that has no app to choose files with">This device has no app for choosing files.</string>
+    <string name="message_playlist_save_failed" translation_description="Error shown when a copy of a playlist someone shared couldn't be saved on the device">Couldn\'t save the playlist.</string>
     <string name="message_playlist_share_failed" translation_description="Error shown when sharing a playlist with a link failed or timed out">Couldn\'t share the playlist. Check your internet connection and try again.</string>
     <string name="message_playlist_share_pro_needed" translation_description="Error shown when someone without Tabs Lite Pro tries to share a playlist">Sharing playlists needs Tabs Lite Pro.</string>
     <string name="message_playlist_share_sign_in_needed" translation_description="Error shown when someone who isn't signed in tries to share a playlist">Sign in to share playlists.</string>

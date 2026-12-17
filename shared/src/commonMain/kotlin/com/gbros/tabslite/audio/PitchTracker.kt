@@ -56,9 +56,20 @@ class PitchTracker(
         }
     var selectedString: Int = 0
         set(value) {
-            if (field != value) reset()
+            if (field != value) {
+                // the other string of a pair on the same note may still be ringing
+                stillRinging = field in tuned && strings.getOrNull(field) == strings.getOrNull(value)
+                reset()
+            }
             field = value
         }
+
+    /**
+     * In Manual mode, whether the note heard may be the last selected string, tuned to the same note
+     * as this one, rather than this one. It can't tune this one until it has stopped, or until the
+     * note is out of tune, as the other string usually is.
+     */
+    private var stillRinging = false
 
     private val recentMidi = ArrayDeque<Double>()
     private var lastReading: TunerReading? = null
@@ -96,12 +107,12 @@ class PitchTracker(
      */
     fun process(result: PitchDetector.Result?, timeMs: Long): TunerReading? {
         if (result == null || result.clarity < minClarity) {
-            if (isStale(timeMs)) reset()
+            if (isStale(timeMs)) startAfresh()
             inTuneSinceMs = null
             return lastReading?.copy(inTune = false)
         }
 
-        if (isStale(timeMs)) reset()
+        if (isStale(timeMs)) startAfresh()
         lastValidMs = timeMs
 
         recentMidi.addLast(Note.midiFromFrequency(result.hz, a4Hz))
@@ -137,10 +148,11 @@ class PitchTracker(
         currentTarget = target
         currentStringIndex = stringIndex
 
-        if (abs(smoothedCents) <= inTuneCents) {
-            if (inTuneSinceMs == null) inTuneSinceMs = timeMs
-        } else {
+        if (abs(smoothedCents) > inTuneCents) {
             inTuneSinceMs = null
+            stillRinging = false
+        } else if (inTuneSinceMs == null && !stillRinging) {
+            inTuneSinceMs = timeMs
         }
         val inTune = inTuneSinceMs?.let { timeMs - it >= inTuneHoldMs } ?: false
         if (inTune && stringIndex != null) tuned += stringIndex
@@ -154,6 +166,12 @@ class PitchTracker(
         )
         lastReading = reading
         return reading
+    }
+
+    /** The last note has stopped */
+    private fun startAfresh() {
+        reset()
+        stillRinging = false
     }
 
     private fun isStale(timeMs: Long): Boolean = lastValidMs.let { it == null || timeMs - it > holdMs }

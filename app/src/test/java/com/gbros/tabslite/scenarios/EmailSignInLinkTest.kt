@@ -105,4 +105,28 @@ class EmailSignInLinkTest {
         assertTrue(startActivity())
         assertTrue(newAccountScreen().state.shown().needsEmailToFinishSignIn)
     }
+
+    @Test
+    fun aLinkForAnotherAddressThanTheRememberedOneAsksForIt() = app.scenario {
+        val first = newAccountScreen()
+        first.sendEmailLink("mistyped@example.com")  // and never used
+        settle()
+        close(first)
+
+        assertEquals(AccountRepository.EmailLinkResult.NeedsEmail, openEmailSignInLink("player@example.com"))
+
+        startActivity()
+        val screen = newAccountScreen()
+        screen.finishEmailSignIn("player@example.com")
+        assertTrue(screen.state.shown().isSignedIn)
+    }
+
+    @Test
+    fun anExpiredLinkSaysSoInsteadOfAskingForTheAddress() = app.scenario {
+        newAccountScreen().sendEmailLink("player@example.com")
+        settle()
+        accountServer.linksExpired = true
+
+        assertEquals(AccountRepository.EmailLinkResult.Failed("The link has expired"), openEmailSignInLink("player@example.com"))
+    }
 }

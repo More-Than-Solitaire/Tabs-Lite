@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.create
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Row
@@ -108,7 +110,7 @@ private fun ReviewTabContent(
     onKeepPrivateChange: (Boolean) -> Unit,
 ) {
     val isFix = state.mode == CreateTabMode.SuggestFix
-    Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+    Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
         Text(stringResource(id = R.string.title_review_tab), style = MaterialTheme.typography.titleLarge)
         if (state.songName.isNotEmpty()) {
             Text(

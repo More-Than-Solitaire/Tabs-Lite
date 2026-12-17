@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.playlist
 
+import com.gbros.tabslite.ui.common.SongSelectionAddDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -161,6 +162,7 @@ fun PlaylistScreen(
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
@@ -197,7 +199,7 @@ fun PlaylistScreen(
 
             // while songs are picked, a bar to add them to another playlist covers the title bar
             if (state.selection.isSelecting) {
-                SongSelectionTopBar(selection = state.selection, actions = selectionActions)
+                SongSelectionTopBar(selection = state.selection, actions = selectionActions, onAddToPlaylistClick = { showAddSongsDialog = true })
             }
         }
 
@@ -217,6 +219,10 @@ fun PlaylistScreen(
             selectedEntryIds = state.selection.selectedEntryIds,
             onToggleSelected = selectionActions.onToggleSong,
         )
+    }
+
+    if (showAddSongsDialog) {
+        SongSelectionAddDialog(state.selection, selectionActions, onDismiss = { showAddSongsDialog = false })
     }
 
     if (showDeleteConfirmation) {
@@ -251,6 +257,8 @@ fun PlaylistScreen(
     if (showFeedbackSheet) {
         FeedbackSheet(
             title = stringResource(R.string.feedback_title),
+            defaultEmail = state.accountEmail,
+            isPro = state.isPlus,
             onSend = { message, email, screenshot ->
                 showFeedbackSheet = false
                 actions.onSendFeedback(message, email, screenshot)

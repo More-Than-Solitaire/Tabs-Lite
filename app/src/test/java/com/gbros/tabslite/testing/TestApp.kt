@@ -53,6 +53,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -174,6 +176,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     lateinit var account: AccountRepository
         private set
     private lateinit var playlists: PlaylistRepository
+    private lateinit var playlistScope: TestScope
     private lateinit var tabCache: TabCacheCleaner
     private lateinit var usage: UsageReporter
 
@@ -520,7 +523,12 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     fun newPlaylistEntryScreen(entryId: Int, from: UsageMetrics.TabSource? = null): TestTabScreen = openTabScreen(tabId = null, entryId = entryId, from = from)
 
-    private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null): TestTabScreen {
+    /**
+     * Open a tab as the app does, with its screen in front from the start rather than once it has loaded
+     */
+    fun newTabScreenInFrontAtOnce(tabId: String): TestTabScreen = openTabScreen(tabId = tabId, entryId = null, inFrontAtOnce = true)
+
+    private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null, inFrontAtOnce: Boolean = false): TestTabScreen {
         val viewModel = keep(
             TabViewModel(
                 tabId = tabId,
@@ -540,6 +548,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             )
         )
         return TestTabScreen(viewModel, documents).also {
+            if (inFrontAtOnce) it.comeToFront()
             open(it)
             it.comeToFront()
             settle()
@@ -671,8 +680,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         backend.playlistIsLive = remotePlaylists::isLive
         remotePlaylists.now = { nowMs }
         remotePlaylists.isEntitled = accountServer::hasPro
-        playlists = PlaylistRepository(database, backend, account, remotePlaylists, TestScope(dispatcher), clock)
-        playlists.startAccountWork()
+        startPlaylists()
         tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })
 
         usage = UsageReporter(
@@ -685,6 +693,24 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
 
         // what the app inserts on first launch
         TestScope(dispatcher).launch { DefaultData.insert(dataAccess) }
+        settle()
+    }
+
+    private fun startPlaylists() {
+        playlistScope = TestScope(dispatcher + Job())
+        playlists = PlaylistRepository(database, backend, account, remotePlaylists, playlistScope, clock)
+        playlists.startAccountWork()
+    }
+
+    /**
+     * The app's process is killed, [whileClosed] happens, and the app starts again: what playlist
+     * sync kept only in memory is lost. Screens open before it keep the old process's playlists.
+     */
+    fun restartPlaylistSync(whileClosed: () -> Unit) {
+        playlistScope.cancel()
+        settle()
+        whileClosed()
+        startPlaylists()
         settle()
     }
 

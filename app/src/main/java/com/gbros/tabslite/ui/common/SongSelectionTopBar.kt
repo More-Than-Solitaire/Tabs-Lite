@@ -12,10 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
@@ -45,18 +41,18 @@ class SongSelectionActions(
 
 /**
  * The bar shown over the top of a song list while songs are picked: how many are picked, a button
- * to stop picking, and a button to add them to a playlist. The back button also stops picking.
+ * to stop picking, and a button to add them to a playlist, which opens [SongSelectionAddDialog]. The
+ * back button also stops picking.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongSelectionTopBar(
     selection: SongSelectionUiState,
     actions: SongSelectionActions,
+    onAddToPlaylistClick: () -> Unit,
     modifier: Modifier = Modifier,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
 ) {
-    var showAddToPlaylistDialog by remember { mutableStateOf(false) }
-
     TopAppBar(
         modifier = modifier,
         windowInsets = windowInsets,
@@ -71,28 +67,33 @@ fun SongSelectionTopBar(
             Text(pluralStringResource(R.plurals.song_selection_count, count, count))
         },
         actions = {
-            IconButton(onClick = { showAddToPlaylistDialog = true }) {
+            IconButton(onClick = onAddToPlaylistClick) {
                 Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.title_add_to_playlist_dialog))
             }
         },
     )
 
-    if (showAddToPlaylistDialog) {
-        AddToPlaylistDialog(
-            playlists = selection.playlists,
-            selectedPlaylistDropdownText = selection.targetPlaylist?.title,
-            onSelectionChange = actions.onChooseTarget,
-            confirmButtonEnabled = selection.targetPlaylist != null,
-            onCreatePlaylist = actions.onCreateTarget,
-            onConfirm = {
-                showAddToPlaylistDialog = false
-                actions.onAddToPlaylist()
-            },
-            onDismiss = { showAddToPlaylistDialog = false },
-        )
-    }
-
     BackHandler(onBack = actions.onClear)
+}
+
+/**
+ * The dialog that asks which playlist to add the picked songs to. Place it where it stays when the
+ * layout changes, so rotating keeps it and what was typed in it.
+ */
+@Composable
+fun SongSelectionAddDialog(selection: SongSelectionUiState, actions: SongSelectionActions, onDismiss: () -> Unit) {
+    AddToPlaylistDialog(
+        playlists = selection.playlists,
+        selectedPlaylistDropdownText = selection.targetPlaylist?.title,
+        onSelectionChange = actions.onChooseTarget,
+        confirmButtonEnabled = selection.targetPlaylist != null,
+        onCreatePlaylist = actions.onCreateTarget,
+        onConfirm = {
+            onDismiss()
+            actions.onAddToPlaylist()
+        },
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable @Preview
@@ -101,6 +102,7 @@ private fun SongSelectionTopBarPreview() {
         SongSelectionTopBar(
             selection = SongSelectionUiState(selectedEntryIds = setOf(1, 2, 3)),
             actions = SongSelectionActions(),
+            onAddToPlaylistClick = {},
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.playlist
 
+import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -106,6 +107,7 @@ fun NavGraphBuilder.sharedPlaylistScreen(
                 onTabClick = { id -> openTab(TabTarget.Tab(id, TabSource.SHARED_PLAYLIST)) { onNavigateToTab(id) } },
                 onSaveCopy = viewModel::saveCopy,
                 onRetry = viewModel::retry,
+                onUserMessageShown = viewModel::onUserMessageShown,
                 onNavigateBack = onNavigateBack,
                 onJoinClick = if (invite != null) { { showJoinSheet = true } } else null,
             )
@@ -133,6 +135,7 @@ fun SharedPlaylistScreen(
     onSaveCopy: () -> Unit,
     onRetry: () -> Unit,
     onNavigateBack: () -> Unit,
+    onUserMessageShown: () -> Unit = {},
     /**
      * Opens the sheet to join a playlist opened from an invite link, after the user closed it;
      * null if it wasn't opened from one
@@ -181,6 +184,8 @@ fun SharedPlaylistScreen(
             is SharedPlaylistUiState.Status.Loaded -> LoadedPlaylist(status, state.isSaving, state.showSharedByPro, onTabClick, onSaveCopy)
         }
     }
+
+    UserMessageSnackbarHost(message = state.userMessage, onMessageShown = onUserMessageShown)
 
     BackHandler {
         onNavigateBack()

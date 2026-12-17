@@ -185,4 +185,18 @@ class MigrationTest {
         dataAccess.saveTabDraft(TabDraft("new", "{}"))
         assertEquals("{}", dataAccess.getTabDraft("new"))
     }
+
+    @Test
+    fun downloadedTabsForgetTheWrongTuningAndDifficulty() = runBlocking {
+        saved(17) {
+            createVersion17Tables()
+            execSQL("INSERT INTO tabs (id, song_name, recommended, content) VALUES ('7567-1', 'Downloaded', '[]', '[tab]Am[/tab]')")
+            execSQL("INSERT INTO tabs (id, song_name, recommended, content) VALUES ('7567-2', 'Search result', '[]', '')")
+        }
+
+        val dataAccess = open().dataAccess()
+
+        assertEquals(true, dataAccess.getTabInstance("7567-1").hasUnknownDetails)
+        assertEquals("[tab]Am[/tab]", dataAccess.getTabInstance("7567-1").content)
+    }
 }

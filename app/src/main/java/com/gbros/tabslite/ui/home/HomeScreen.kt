@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.ui.common.SongSelectionAddDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -231,6 +232,7 @@ fun HomeScreen(
     // kept when the layout changes with the window
     var currentPage by rememberSaveable { mutableStateOf(HomePage.Favorites) }
     var showMenu by remember { mutableStateOf(false) }
+    var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
     val windowSize = currentWindowSize()
     // the tuner listens to the instrument, so it's hidden without a microphone
     val context = LocalContext.current
@@ -246,8 +248,12 @@ fun HomeScreen(
         onNavigateToTuner = onNavigateToTuner,
     )
 
+    if (showAddSongsDialog) {
+        SongSelectionAddDialog(state.selection, selectionActions, onDismiss = { showAddSongsDialog = false })
+    }
+
     val searchBarContent: @Composable ColumnScope.() -> Unit = {
-        HomeSearchBar(state, searchBar, selectionActions, navigation, actions.onStorageFullTryAgain, onOpenMenu = { showMenu = true })
+        HomeSearchBar(state, searchBar, selectionActions, navigation, actions.onStorageFullTryAgain, onOpenMenu = { showMenu = true }, onAddSongsClick = { showAddSongsDialog = true })
     }
     val sortByDropdown: @Composable (HomePage) -> Unit = { page -> HomeSortByDropdown(page, state, actions) }
     val pageContent: @Composable (HomePage) -> Unit = { page -> HomePageContent(page, state, actions, selectionActions, navigation) }
@@ -297,6 +303,7 @@ private fun ColumnScope.HomeSearchBar(
     navigation: HomeNavigation,
     onStorageFullTryAgain: () -> Unit,
     onOpenMenu: () -> Unit,
+    onAddSongsClick: () -> Unit,
 ) {
     Box {
         TabsSearchBar(
@@ -324,6 +331,7 @@ private fun ColumnScope.HomeSearchBar(
             SongSelectionTopBar(
                 selection = state.selection,
                 actions = selectionActions,
+                onAddToPlaylistClick = onAddSongsClick,
                 windowInsets = WindowInsets(0),
                 modifier = Modifier
                     .matchParentSize()

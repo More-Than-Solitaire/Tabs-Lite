@@ -91,16 +91,20 @@ class SongSelection(
 
     /**
      * Add the picked songs in [list] to [target], in the order [list] shows them, and stop picking.
-     * Once they're saved, [onAdded] is called if any were added (none are if [target] was deleted
-     * meanwhile).
+     * Once they're saved, [onMessage] is given what to tell the user: that they were added, or that
+     * private tabs among them were left out because [target] is shared with a link. Nothing if none
+     * were because [target] was deleted meanwhile.
      */
-    fun addTo(target: Playlist, list: List<PlaylistTab>, onAdded: () -> Unit) {
+    fun addTo(target: Playlist, list: List<PlaylistTab>, onMessage: (UserMessage) -> Unit) {
         val songs = list.filter { it.entry.entryId in picked.value.entryIds }
         playlists.edit {
+            val leavesSomeOut = songs.any { !canAdd(target.playlistId, it.tab) }
             val added = addAllToPlaylist(target.playlistId, songs)
-            if (added > 0) {
-                UsageMetrics.playlistTabsAdded("selection", added)
-                onAdded()
+            if (added > 0) UsageMetrics.playlistTabsAdded("selection", added)
+            if (leavesSomeOut) {
+                onMessage(UserMessage(Message.PrivateTabInSharedPlaylist, isError = true))
+            } else if (added > 0) {
+                onMessage(UserMessage(Message.SongsAddedToPlaylist, listOf(target.title)))
             }
         }
         clear()
@@ -117,6 +121,21 @@ class SongSelection(
             list.collect { songs ->
                 previous?.let { followReplacedEntries(it, songs) }
                 previous = songs
+            }
+        }
+    }
+
+    /**
+     * Unpick the songs picked from [list] when they're removed from it
+     */
+    fun unpickRemovedFrom(list: Flow<List<PlaylistTab>>) {
+        scope.launch {
+            var previous = emptySet<Int>()
+            list.collect { songs ->
+                val entryIds = songs.mapTo(HashSet()) { it.entry.entryId }
+                val removed = previous - entryIds
+                if (removed.isNotEmpty()) picked.update { it.copy(entryIds = it.entryIds - removed) }
+                previous = entryIds
             }
         }
     }

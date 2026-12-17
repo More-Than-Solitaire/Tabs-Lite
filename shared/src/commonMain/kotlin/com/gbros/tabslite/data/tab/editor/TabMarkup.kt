@@ -57,7 +57,11 @@ object TabMarkup {
         document.blocks.forEach { block ->
             if (block.inTab) {
                 val (groups, blankAfter) = groupTabLines(block.lines)
-                groups.forEach { group -> emit(TAB_START + group.lines.joinToString("\n") { serializeLine(it) } + TAB_END, group.blankBefore) }
+                groups.forEach { group ->
+                    val lines = group.lines.joinToString("\n") { serializeLine(it) }
+                    // a line on its own is shown without its indent, as there's nothing to line it up with
+                    emit(TAB_START + (if (group.lines.size == 1) lines.trimStart() else lines) + TAB_END, group.blankBefore)
+                }
                 blankLineBefore = blankLineBefore || blankAfter
             } else {
                 // the tab screen trims the text between blocks, so blank lines at either end only matter as a gap

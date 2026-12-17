@@ -197,6 +197,9 @@ fun AutoscrollFloatingActionButton(
                         onValueChangeFinished()
                     },
                     modifier = Modifier
+                        // shorter where there's little height (a phone in landscape), rather than
+                        // leaving none for the button under it
+                        .weight(1f, fill = false)
                         .graphicsLayer {
                             rotationZ = 270f
                             transformOrigin = TransformOrigin(0f, 0f)

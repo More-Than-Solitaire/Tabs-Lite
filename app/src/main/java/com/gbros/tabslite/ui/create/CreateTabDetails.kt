@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.create
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -184,7 +185,7 @@ fun TabDetailSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = textDetail),
     ) {
-        Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             when (detail) {
                 TabDetail.Song -> {}  // the song picker is a sheet of its own, SongPickerSheet
                 TabDetail.Difficulty -> {

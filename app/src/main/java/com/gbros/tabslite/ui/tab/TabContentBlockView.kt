@@ -16,6 +16,9 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,7 +65,9 @@ import com.gbros.tabslite.ui.theme.AppTheme
 private const val MIN_MONOSPACE_SCALE = 0.6f
 
 /**
- * Displays a single TabContentBlock with chords positioned above the text
+ * Displays a single TabContentBlock with chords positioned above the text. Always laid out left to
+ * right, whatever the phone's language: tablature and chords read that way, and the chords' places
+ * are measured from the left.
  *
  * @param onTextTap Called with the character tapped, when the tap isn't on a chord. Null to leave taps alone.
  */
@@ -76,6 +81,22 @@ fun TabContentBlockView(
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onTextTap: ((charOffset: Int) -> Unit)? = null,
+    onChordClick: (chord: String) -> Unit
+) = CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    // as wide as there is room for, so every block starts at the left there too
+    BlockView(modifier.fillMaxWidth(), block, fontSizeSp, fontStyle, notation, highlightedChordOffset, onHighlightedChordPositioned, onTextTap, onChordClick)
+}
+
+@Composable
+private fun BlockView(
+    modifier: Modifier,
+    block: TabContentBlock,
+    fontSizeSp: Float,
+    fontStyle: FontStyle,
+    notation: ChordNotation,
+    highlightedChordOffset: Int?,
+    onHighlightedChordPositioned: (yInWindow: Float) -> Unit,
+    onTextTap: ((charOffset: Int) -> Unit)?,
     onChordClick: (chord: String) -> Unit
 ) {
     if (block.monospace) {
