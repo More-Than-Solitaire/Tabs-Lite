@@ -26,42 +26,12 @@ data class SyncState(
      * both sides with. Null for sync states from older versions, which merge without one.
      */
     @ColumnInfo(name = "last_synced_content") val lastSyncedContent: String? = null,
-
-    /**
-     * Whether [lastSyncedHash] was sent to the account but the server hasn't been seen to accept it.
-     * The answer can come after the app was closed, so this is stored: if the account turns out not
-     * to have it, [beforeUnconfirmed] is what they last matched at.
-     */
-    @ColumnInfo(name = "is_unconfirmed", defaultValue = "0") val isUnconfirmed: Boolean = false,
-
-    /** While [isUnconfirmed], the [lastSyncedHash] the account last accepted, or null if none */
-    @ColumnInfo(name = "confirmed_hash") val confirmedHash: String? = null,
-
-    /** The content of [confirmedHash], if it's known */
-    @ColumnInfo(name = "confirmed_content") val confirmedContent: String? = null,
 ) {
-    /** This state once the server has accepted it */
-    fun confirmed() = SyncState(syncId, lastSyncedHash, lastSyncedContent)
-
-    /**
-     * The state the account last accepted, for when it doesn't have this one: null if it never had
-     * the playlist
-     */
-    fun beforeUnconfirmed(): SyncState? = if (isUnconfirmed) confirmedHash?.let { SyncState(syncId, it, confirmedContent) } else this
-
     companion object {
         /**
          * The sync state of a playlist that's in sync at [content]
          */
         fun of(syncId: String, content: PlaylistSync.Content) = SyncState(syncId, content.hash, PlaylistSync.encode(content))
-
-        /**
-         * The sync state of a playlist whose [content] was just sent to the account, which had [previous]
-         */
-        fun sent(syncId: String, content: PlaylistSync.Content, previous: SyncState?): SyncState {
-            val accepted = previous?.beforeUnconfirmed()
-            return of(syncId, content).copy(isUnconfirmed = true, confirmedHash = accepted?.lastSyncedHash, confirmedContent = accepted?.lastSyncedContent)
-        }
     }
 }
 

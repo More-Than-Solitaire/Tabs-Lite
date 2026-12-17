@@ -1,6 +1,8 @@
 package com.gbros.tabslite.testing
 
 import kotlin.concurrent.Volatile
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.completeWith
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -9,11 +11,12 @@ import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.RemotePlaylists
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.utilities.AccessDeniedException
+import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.flow
 
 /**
  * An in-memory stand-in for the server's synced and shared playlists (`playlists/{id}` and
@@ -21,6 +24,9 @@ import kotlinx.coroutines.flow.onStart
  * calls, so tests can check what the account's other devices (or the website) would see with
  * [playlistTitles], and change things from elsewhere with [createOnAnotherDevice] and
  * [shareFromAnotherAccount].
+ *
+ * Like Firestore, the device can be [online] or not: offline, it sees the account's playlists as
+ * they last were (marked as cached), and transactions fail.
  */
 class FakeRemotePlaylistStore : RemotePlaylistStore {
 
@@ -106,38 +112,75 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
 
     /**
      * Whether the server refuses this device's playlist writes, as it does when Pro has ended on
-     * the server before the app noticed. Like Firestore, a refused write is shown in the device's
-     * snapshots at once, as if it had been saved, until the server answers
-     * ([answerRefusedWrites]): then its `onRejected` is called and it's rolled back.
+     * the server before the app noticed
      */
     @Volatile
     var refuseWrites: Boolean = false
 
     /**
-     * Refused writes the server hasn't answered yet: each one's `onRejected` and its rollback
+     * Whether this device can reach the server. Offline, its listeners send what they last had,
+     * marked as cached, and its transactions fail; back online, they send what the server has now.
      */
-    private val unanswered = mutableListOf<Pair<() -> Unit, () -> Unit>>()
+    val online = MutableStateFlow(true)
 
     /**
-     * The server answers the writes it refused ([refuseWrites]): each one's `onRejected` is called,
-     * then the writes are rolled back, latest first
+     * Whether the server is slow to answer this device's writes: they wait until [answerHeldWrites]
+     * (or the app is closed, [answerHeldWritesWhileClosed])
      */
-    fun answerRefusedWrites() {
-        val answers = takeUnanswered()
-        for ((reject, _) in answers) reject()
-        for ((_, rollBack) in answers.asReversed()) rollBack()
+    @Volatile
+    var holdWrites: Boolean = false
+
+    /**
+     * Writes waiting for the server ([holdWrites]): each one carries itself out, and returns
+     * whether it wrote anything
+     */
+    private val held = mutableListOf<Pair<() -> Boolean, CompletableDeferred<Boolean>>>()
+
+    /**
+     * The server answers the writes it held ([holdWrites]), carrying them out
+     */
+    fun answerHeldWrites() {
+        for ((carryOut, answer) in takeHeld()) answer.completeWith(runCatching(carryOut))
     }
 
     /**
-     * The server answers the writes it refused while the app is closed: they're rolled back, but
-     * nothing is left to be told ([merge]'s `onRejected`)
+     * The server answers the writes it held while the app was closed: they're carried out if
+     * [accepted] (the app wasn't told), or never reach the server if not
      */
-    fun answerRefusedWritesWhileClosed() {
-        for ((_, rollBack) in takeUnanswered().asReversed()) rollBack()
+    fun answerHeldWritesWhileClosed(accepted: Boolean) {
+        for ((carryOut, _) in takeHeld()) if (accepted) runCatching(carryOut)
     }
 
     @Synchronized
-    private fun takeUnanswered(): List<Pair<() -> Unit, () -> Unit>> = unanswered.toList().also { unanswered.clear() }
+    private fun takeHeld(): List<Pair<() -> Boolean, CompletableDeferred<Boolean>>> = held.toList().also { held.clear() }
+
+    /**
+     * Something to do once, after the next write is sent but before the server carries it out: an
+     * edit another device makes meanwhile, say
+     */
+    @Volatile
+    var beforeNextWrite: (() -> Unit)? = null
+
+    /**
+     * How many of this device's next writes can't reach the server although its listeners still
+     * show it as online, as in the moments before Firestore notices the connection is gone
+     */
+    @Volatile
+    var unreachableWrites: Int = 0
+
+    /**
+     * How many of this device's writes the server refused ([refuseWrites])
+     */
+    @Volatile
+    var refusedWrites: Int = 0
+        private set
+
+    /**
+     * How many of this device's writes found the playlist changed since it was planned, so wrote nothing
+     */
+    @Volatile
+    var conflicts: Int = 0
+        private set
 
     //#endregion
 
@@ -150,29 +193,65 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
     @Volatile
     var failingListeners: Int = 0
 
-    override fun observeOwned(uid: String): Flow<RemotePlaylistStore.Snapshot> = documents
-        .onStart {
-            if (failingListeners > 0) {
-                failingListeners--
-                throw IllegalStateException("The listener failed")
+    override fun observeOwned(uid: String): Flow<RemotePlaylistStore.Snapshot> = flow {
+        if (failingListeners > 0) {
+            failingListeners--
+            throw IllegalStateException("The listener failed")
+        }
+        var seen: Map<String, Map<String, Any?>>? = null  // what this listener last had from the server
+        combine(documents, online) { all, isOnline -> all to isOnline }.collect { (all, isOnline) ->
+            if (isOnline) {
+                val owned = all.filterValues { fields -> fields[RemotePlaylists.OWNER_FIELD] == uid }
+                seen = owned
+                emit(snapshot(owned, isFromCache = false))
+            } else {
+                // what's cached: nothing yet if it never reached the server
+                emit(snapshot(seen.orEmpty(), isFromCache = true))
             }
         }
-        .map { all -> all.filterValues { fields -> fields[RemotePlaylists.OWNER_FIELD] == uid } }
-        .distinctUntilChanged()
-        .map { owned -> RemotePlaylistStore.Snapshot(owned.map { (id, fields) -> RemotePlaylistStore.Document(id, fields) }, isFromCache = false) }
+    }.distinctUntilChanged()
+
+    private fun snapshot(owned: Map<String, Map<String, Any?>>, isFromCache: Boolean) =
+        RemotePlaylistStore.Snapshot(owned.map { (id, fields) -> RemotePlaylistStore.Document(id, fields) }, isFromCache)
 
     override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String = favoritesLock.withLock { favoritesIds.getOrPut(uid, newId) }
 
-    @Synchronized
-    override fun merge(id: String, fields: Map<String, Any>, onAccepted: () -> Unit, onRejected: (Exception) -> Unit) {
-        if (!refuseWrites) {
-            write(id, fields)
-            return onAccepted()
+    override suspend fun mergeIfUnchanged(id: String, fields: Map<String, Any>, unchanged: (current: Map<String, Any?>?) -> Boolean): Boolean {
+        if (!online.value) throw TabsBackend.NoInternetException("Fake server: offline")
+        if (unreachableWrites > 0) {
+            unreachableWrites--
+            throw TabsBackend.NoInternetException("Fake server: the connection dropped")
         }
-        val before = documents.value[id]
+        beforeNextWrite?.let { before ->
+            beforeNextWrite = null
+            before()
+        }
+        val carryOut: () -> Boolean = {
+            if (refuseWrites) {
+                refusedWrites++
+                deny()
+            }
+            transaction(id, fields, unchanged)
+        }
+        if (!holdWrites) return carryOut()
+        val answer = CompletableDeferred<Boolean>()
+        hold(carryOut, answer)
+        return answer.await()
+    }
+
+    @Synchronized
+    private fun hold(carryOut: () -> Boolean, answer: CompletableDeferred<Boolean>) {
+        held += carryOut to answer
+    }
+
+    @Synchronized
+    private fun transaction(id: String, fields: Map<String, Any>, unchanged: (current: Map<String, Any?>?) -> Boolean): Boolean {
+        if (!unchanged(documents.value[id])) {
+            conflicts++
+            return false
+        }
         write(id, fields)
-        val rollBack = { documents.value = if (before == null) documents.value - id else documents.value + (id to before) }
-        unanswered += Pair({ onRejected(AccessDeniedException("Fake server: permission-denied")) }, rollBack)
+        return true
     }
 
     override suspend fun mergeAndWait(id: String, fields: Map<String, Any>) = write(id, fields)
