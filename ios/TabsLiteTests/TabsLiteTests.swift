@@ -488,7 +488,7 @@ final class ProGatingTests: XCTestCase {
             tab.onSimplifyQualityToggled(quality: .dom7, keep: false)
             tab.onSimplifyKeepRepeatsToggled(keep: true)
             XCTAssertEqual(tab.state.chords.simplify.customization.removed.contains(.dom7), pro)
-            XCTAssertEqual(tab.state.chords.simplify.customization.keepRepeats, pro)
+            XCTAssertEqual(tab.state.chords.simplify.customization.keepRepeats, pro ? true : nil)
         }
     }
 

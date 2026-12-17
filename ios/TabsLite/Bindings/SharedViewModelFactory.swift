@@ -113,4 +113,5 @@ final class SharedViewModelFactory: ViewModelFactory {
         }
     }
     func tabSharing(tabId: String) -> any TabSharingViewModeling { TabSharingAdapter(kotlin.tabSharing(tabId: tabId)) }
+    func castBar() -> any CastBarViewModeling { CastBarAdapter(kotlin.castBar()) }
 }

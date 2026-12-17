@@ -1,6 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.testing.TestApp
@@ -85,6 +86,8 @@ class FilesAndMicrophoneTest {
         val file = tab.export(TabFileFormat.Pdf)
 
         assertEquals(Message.PdfExportSuccess, tab.state.shown().userMessage?.message)
+        // the message offers to open it
+        assertEquals(UserMessage.SavedFile(file, "application/pdf"), tab.state.shown().userMessage?.file)
         val pdf = documents.text(file).orEmpty()
         assertTrue(pdf, pdf.startsWith("PDF Hey There Delilah - Plain White T's"))
         assertTrue("the PDF has the transposed chords: $pdf", pdf.contains("{ch:C#}Hey there {ch:G#}Delilah"))
@@ -97,6 +100,7 @@ class FilesAndMicrophoneTest {
         val file = tab.export(TabFileFormat.ChordPro)
 
         assertEquals(Message.ExportSuccess, tab.state.shown().userMessage?.message)
+        assertEquals(UserMessage.SavedFile(file, "text/plain"), tab.state.shown().userMessage?.file)
         val chordPro = documents.text(file).orEmpty()
         assertTrue(chordPro, chordPro.contains("{title: Hey There Delilah}"))
         assertTrue(chordPro, chordPro.contains("[C]Hey there [G]Delilah"))

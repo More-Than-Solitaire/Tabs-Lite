@@ -175,8 +175,23 @@ class ChordSimplifierTest {
         assertEquals(true, profile.keepExtras)
         assertEquals("G9", ChordSimplifier.simplify("G9", profile))
 
+        // repeated chords are still kept, as they were at every chord
+        assertEquals(false, profile.removeRepeats)
+
         // putting it back is every chord again
         assertEquals(ChordProfile.ORIGINAL_LEVEL to ChordCustomization(), changes.withQuality(ChordQuality.MAJ7, keep = true).normalize(level))
+    }
+
+    @Test
+    fun everyChordKeepsRepeatsUnlessTheUserRemovesThem() {
+        val every = ChordProfile.forLevel(ChordProfile.ORIGINAL_LEVEL)
+        assertEquals(false, ChordCustomization().applyTo(every).removeRepeats)
+        assertEquals(true, ChordCustomization().applyTo(ChordProfile.forLevel(3)).removeRepeats)
+
+        val (level, changes) = ChordCustomization(keepRepeats = false).normalize(ChordProfile.ORIGINAL_LEVEL)
+        assertEquals(ChordProfile.ORIGINAL_LEVEL, level)
+        assertEquals(true, changes.applyTo(every).removeRepeats)
+        assertEquals(true, changes.changes(level))
     }
 
     @Test

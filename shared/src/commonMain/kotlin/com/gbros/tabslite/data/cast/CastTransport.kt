@@ -28,6 +28,12 @@ interface CastTransport {
 
     val connection: StateFlow<CastConnection>
 
+    /**
+     * Start looking for TVs, and pick up a session that outlived the app's process. Called once the user
+     * has Tabs Lite Pro, so nobody else pays for starting the Cast SDK.
+     */
+    fun start() = Unit
+
     /** Text the TV sent; only while connected */
     val incoming: Flow<String>
 

@@ -185,7 +185,7 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
                 }
             }
             CheckboxRow(R.string.simplify_keep_bass, profile.keepBass, state.isPlus, actions.onKeepBassToggled)
-            CheckboxRow(R.string.simplify_keep_repeats, state.isPlus && state.customization.keepRepeats, state.isPlus, actions.onKeepRepeatsToggled)
+            CheckboxRow(R.string.simplify_keep_repeats, !profile.removeRepeats, state.isPlus, actions.onKeepRepeatsToggled)
             if (!state.isPlus) {
                 Text(stringResource(R.string.simplify_plus_needed), style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = actions.onNavigateToAccount) {

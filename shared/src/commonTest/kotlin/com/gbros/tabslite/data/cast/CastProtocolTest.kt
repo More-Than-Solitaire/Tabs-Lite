@@ -77,6 +77,12 @@ class CastProtocolTest {
     }
 
     @Test
+    fun readsWhatTheReceiverPageSendsWithoutTheApp() {
+        // as web/public/cast.html writes it
+        assertEquals(CastTvMessage.NotInstalled, CastProtocol.decodeTvMessage("""{"v":1,"message":{"type":"NotInstalled"}}"""))
+    }
+
+    @Test
     fun garbageDecodesToNull() {
         assertNull(CastProtocol.decodeCommand("not json"))
         assertNull(CastProtocol.decodeTvMessage("{\"v\":1}"))

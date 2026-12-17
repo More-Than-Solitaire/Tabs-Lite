@@ -92,8 +92,11 @@ data class ChordCustomization(
     val removed: Set<ChordQuality> = emptySet(),
     /** Whether to keep slash bass notes, or null to do what the slider level does */
     val keepBass: Boolean? = null,
-    /** Whether to keep a chord that's the same as the one before it, which is removed by default */
-    val keepRepeats: Boolean = false,
+    /**
+     * Whether to keep a chord that's the same as the one before it, or null to do what the slider
+     * level does (only every chord as written keeps them)
+     */
+    val keepRepeats: Boolean? = null,
     /**
      * Whether to keep extensions like G9, or null to do what the slider level does (only every
      * chord as written keeps them). Set when changes to every chord move the slider down, so
@@ -105,8 +108,8 @@ data class ChordCustomization(
         val kept = base.kept + added - removed + ChordQuality.MAJOR
         val keepBass = keepBass ?: base.keepBass
         val keepExtras = keepExtras ?: base.keepExtras
-        val simplifies = kept != base.kept || keepBass != base.keepBass || keepExtras != base.keepExtras || base.removeRepeats
-        return base.copy(kept = kept, keepBass = keepBass, keepExtras = keepExtras, removeRepeats = simplifies && !keepRepeats)
+        val removeRepeats = keepRepeats?.not() ?: base.removeRepeats
+        return base.copy(kept = kept, keepBass = keepBass, keepExtras = keepExtras, removeRepeats = removeRepeats)
     }
 
     /** Whether these change what slider [level] keeps, so it's shown as custom */
@@ -122,7 +125,7 @@ data class ChordCustomization(
      * the same chords. The slider moves to the highest level whose chords and bass notes are all
      * still kept, and the changes become what's kept on top of it: adding minor chords to majors
      * only moves it up to majors and minors with no changes left, and taking minor chords away
-     * moves it back down. Kept repeated chords stay as they are.
+     * moves it back down. Whether repeated chords are kept stays as it was.
      */
     fun normalize(level: Int): Pair<Int, ChordCustomization> {
         val profile = applyTo(ChordProfile.forLevel(level))
@@ -136,7 +139,7 @@ data class ChordCustomization(
         return newLevel to ChordCustomization(
             added = profile.kept - base.kept,
             keepBass = profile.keepBass.takeIf { it != base.keepBass },
-            keepRepeats = keepRepeats,
+            keepRepeats = (!profile.removeRepeats).takeIf { profile.removeRepeats != base.removeRepeats },
             keepExtras = if (exact) null else profile.keepExtras.takeIf { it != base.keepExtras },
         )
     }

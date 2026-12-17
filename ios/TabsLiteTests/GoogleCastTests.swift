@@ -49,6 +49,25 @@ final class GoogleCastTests: XCTestCase {
         XCTAssertEqual(remote.problem, .messageCastTabNotShown)
     }
 
+    func testTheBarShowsWhatsOnTheTvAwayFromTheRemote() {
+        let shared = SharedStubs.CastBarUiState(Shared.CastBarUiState(
+            visible: true, tvName: "Den", title: "Wonderwall", reconnecting: false, tabId: "1", entryId: KotlinInt(int: 7)
+        ))
+        XCTAssertTrue(shared.isVisible)
+        XCTAssertEqual(shared.title, "Wonderwall")
+        XCTAssertEqual(shared.entryId, 7)
+
+        let store = castingStore()
+        store.tvTabId = "sample-greensleeves"
+        let bar = FakeCastBarViewModel(store: store)
+        XCTAssertEqual(bar.state.title, "Greensleeves")
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        tab.onScreenShown()
+        XCTAssertFalse(bar.state.isVisible)
+        tab.onScreenHidden()
+        XCTAssertTrue(bar.state.isVisible)
+    }
+
     func testTheRemoteNamesTheSongOnTheTv() {
         let store = castingStore()
         let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyCustomization,
+  customizes,
   effectiveProfile,
   NO_CUSTOMIZATION,
   ORIGINAL_LEVEL,
@@ -140,5 +141,18 @@ describe('simplifyContent', () => {
   it('can keep repeats', () => {
     const profile = applyCustomization({ ...NO_CUSTOMIZATION, keepRepeats: true }, majorsOnly);
     expect(simplifyContent('{ch:A} {ch:Am}', profile)).toBe('{ch:A} {ch:A}');
+  });
+
+  it('keeps repeats at every chord unless the user removes them', () => {
+    const every = profileForLevel(ORIGINAL_LEVEL);
+    expect(applyCustomization(NO_CUSTOMIZATION, every).removeRepeats).toBe(false);
+    expect(applyCustomization({ ...NO_CUSTOMIZATION, removed: ['MAJ7'] }, every).removeRepeats).toBe(false);
+    expect(applyCustomization({ ...NO_CUSTOMIZATION, keepRepeats: false }, every).removeRepeats).toBe(true);
+  });
+
+  it('knows when changes match the level', () => {
+    expect(customizes(NO_CUSTOMIZATION, 1)).toBe(false);
+    expect(customizes({ ...NO_CUSTOMIZATION, added: ['MINOR'] }, 1)).toBe(false);
+    expect(customizes({ ...NO_CUSTOMIZATION, keepRepeats: true }, 1)).toBe(true);
   });
 });

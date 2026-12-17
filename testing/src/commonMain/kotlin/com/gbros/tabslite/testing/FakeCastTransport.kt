@@ -28,6 +28,14 @@ class FakeCastTransport(private val tvName: String = "Living room TV") : CastTra
     var connectedTo: String? = null
         private set
 
+    /** Whether the SDK was started, which only Pro does */
+    var started = false
+        private set
+
+    override fun start() {
+        started = true
+    }
+
     /** Make the next [connect] fail with [message] */
     var failNextConnectWith: String? = null
 

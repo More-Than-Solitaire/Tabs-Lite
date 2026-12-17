@@ -10,6 +10,7 @@ import com.gbros.tabslite.ui.search.SongVersionDestination
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.ui.common.Message
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -129,6 +130,25 @@ class SongVersionsTest {
         tabScreen.reload()
 
         assertEquals(listOf(1, 2, 3), tabScreen.state.shown().songVersions.map { it.version }.sorted())
+    }
+
+    @Test
+    fun reloadingATabSaysHowItWent() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val tabScreen = newTabScreen(tab.tabId)
+        val content = tabScreen.state.shown().content
+        assertEquals(null, tabScreen.state.shown().userMessage)
+
+        tabScreen.reload()
+        assertEquals(Message.TabReloaded, tabScreen.state.shown().userMessage?.message)
+        assertEquals(false, tabScreen.state.shown().isReloading)
+
+        // offline the tab stays, with a message rather than nothing happening
+        disconnect()
+        tabScreen.reload()
+        assertEquals(Message.TabLoadNoInternet, tabScreen.state.shown().userMessage?.message)
+        assertEquals(true, tabScreen.state.shown().userMessage?.isError)
+        assertEquals(content, tabScreen.state.shown().content)
     }
 
     @Test

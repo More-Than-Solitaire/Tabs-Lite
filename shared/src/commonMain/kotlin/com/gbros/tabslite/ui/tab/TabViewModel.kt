@@ -380,6 +380,12 @@ data class TabRemoteUiState(
 ) {
     /** Whether the TV shows a tab and can be told what to do with it */
     val ready: Boolean get() = tv?.tabId != null && !reconnecting
+
+    /** Whether asking the TV again may help. Without the app it takes a new session, after installing it. */
+    val canRetry: Boolean get() = problem != null && problem != Message.CastAppMissing && !reconnecting
+
+    /** Whether the TV shows another tab than [tabId], this screen's, since somebody picked it there */
+    fun showsAnotherTab(tabId: String?): Boolean = tv?.tabId != null && tv.tabId != tabId
 }
 
 /**
@@ -387,6 +393,11 @@ data class TabRemoteUiState(
  */
 data class TabUiState(
     val loadingState: LoadingState = LoadingState.Loading,
+
+    /**
+     * Whether the tab shown is being downloaded again because the user asked
+     */
+    val isReloading: Boolean = false,
 
     /**
      * The tab, once it's stored (its content may still be downloading)
@@ -658,6 +669,9 @@ class TabViewModel(
         val listening: Boolean = false,
         val followState: ChordFollowState? = null,
         val changingStatus: Boolean = false,
+
+        /** Whether the shown tab is being downloaded again because the user asked */
+        val reloading: Boolean = false,
         val deleted: Boolean = false,
 
         /**
@@ -1013,6 +1027,7 @@ class TabViewModel(
         tabPart.state.copy(
             // content means the tab loaded, even if a reload is in progress or failed
             loadingState = if (tabPart.state.content.isNotEmpty()) LoadingState.Success else screen.loadingState,
+            isReloading = screen.reloading,
             transpose = shownTranspose(screen.localTranspose, tabPart.savedTranspose),
             isFavorite = screen.localFavorite ?: tabPart.state.isFavorite,
             myRating = screen.myRating,
@@ -1085,8 +1100,11 @@ class TabViewModel(
      */
     private data class LoadResult(val loadingState: LoadingState, val outcome: UsageMetrics.Outcome)
 
-    private fun load(forceReload: Boolean = false) {
-        screen.update { it.copy(loadingState = LoadingState.Loading) }
+    /**
+     * @param showResult Whether to show that the tab is loading over its content, and how it went
+     */
+    private fun load(forceReload: Boolean = false, showResult: Boolean = false) {
+        screen.update { it.copy(loadingState = LoadingState.Loading, reloading = showResult) }
         viewModelScope.launch(ioDispatcher) {
             val started = TimeSource.Monotonic.markNow()
             val result = try {
@@ -1102,8 +1120,14 @@ class TabViewModel(
                 openReported = true
                 UsageMetrics.tabOpened(opened, result.outcome, openedTabType)
             }
-            screen.update { it.copy(loadingState = result.loadingState) }
+            val message = if (showResult) reloadMessage(result.loadingState) else null
+            screen.update { it.copy(loadingState = result.loadingState, reloading = false, userMessage = message ?: it.userMessage) }
         }
+    }
+
+    private fun reloadMessage(result: LoadingState): UserMessage = when (result) {
+        is LoadingState.Error -> UserMessage(result.message, listOf(result.errorDetails), isError = true)
+        else -> UserMessage(Message.TabReloaded)
     }
 
     /**
@@ -1300,7 +1324,8 @@ class TabViewModel(
                 }
                 documents.write(exportFile, bytes)
                 UsageMetrics.exportFinished("tab", format.name.lowercase(), UsageMetrics.Outcome.SUCCESS)
-                UserMessage(if (isPdf) Message.PdfExportSuccess else Message.ExportSuccess)
+                val file = UserMessage.SavedFile(exportFile, if (isPdf) format.mimeType else UserMessage.SavedFile.TEXT)
+                UserMessage(if (isPdf) Message.PdfExportSuccess else Message.ExportSuccess, file = file)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -1378,11 +1403,19 @@ class TabViewModel(
     }
 
     /**
-     * Re-download the tab (the user pulled to refresh, or tapped reload after an error)
+     * Re-download the tab (the user tapped Reload in its menu, or after an error). If the tab is
+     * already shown, [TabUiState.isReloading] is set meanwhile and a message says how it went;
+     * otherwise the loading state shows it. Taps while it's reloading are ignored.
      */
     fun onReload() {
-        load(forceReload = true)
+        if (screen.value.reloading) return
+        load(forceReload = true, showResult = state.value.content.isNotEmpty())
     }
+
+    /**
+     * Re-download the tab because the user joined or left it, so it shows what they can read now
+     */
+    fun onAccessChanged() = load(forceReload = true)
 
     /**
      * Show the shapes of [chord] in the chord sheet
@@ -1857,19 +1890,27 @@ class TabViewModel(
     }
 
     /**
-     * The simplify chords sheet was opened. If the slider is at every chord as written and the user
-     * hasn't customized it, chords are simplified to majors and minors (level 1) straight away, so
+     * The simplify chords sheet was opened. Customize is turned off if the user's changes amount to
+     * exactly one of the slider's levels, so the sheet opens on that level. If the slider is then at
+     * every chord as written, chords are simplified to majors and minors (level 1) straight away, so
      * tapping Simplify simplifies. Otherwise the user's choice stays. (It doesn't check Pro, which
      * may not have loaded yet, so customized chords are never reset.)
      */
     fun onSimplifyOpened() {
         viewModelScope.launch {
-            if (state.value.chords.simplify.active) return@launch
+            // on a TV, how a phone simplifies chords stays until it's changed here
+            if (screen.value.phoneSimplify != null && state.value.chords.simplify.active) return@launch
             takeOverPhoneSimplify()
             val current = settings.current()
-            if (current.chordSimplifyLevel == ChordProfile.ORIGINAL_LEVEL && !current.chordSimplifyCustom) {
-                settings.setChordSimplifyLevel(SIMPLIFY_START_LEVEL)
+            var level = current.chordSimplifyLevel
+            if (current.chordSimplifyCustom) {
+                val (customLevel, customization) = current.chordCustomization.normalize(level)
+                if (customization.changes(customLevel)) return@launch
+                level = customLevel
+                settings.setChordSimplify(level, ChordCustomization())
+                settings.setChordSimplifyCustom(false)
             }
+            if (level == ChordProfile.ORIGINAL_LEVEL) settings.setChordSimplifyLevel(SIMPLIFY_START_LEVEL)
         }
     }
 
@@ -1996,8 +2037,15 @@ class TabViewModel(
                     }
             }
             viewModelScope.launch {
-                cast.tvMessages.collect { if (it is CastTvMessage.NeedsContent) sendContentToTv(it.tabId) }
+                cast.tvMessages.collect {
+                    when (it) {
+                        is CastTvMessage.NeedsContent -> sendContentToTv(it.tabId)
+                        CastTvMessage.NotInstalled -> castProblem.value = Message.CastAppMissing
+                        else -> Unit
+                    }
+                }
             }
+            viewModelScope.launch { screenShown.collect { cast.tabScreenShown(this@TabViewModel, it) } }
             viewModelScope.launch {
                 cast.tvState.collect { tv -> if (tv == null || tv.transpose == askedTranspose?.second) askedTranspose = null }
             }
@@ -2030,7 +2078,7 @@ class TabViewModel(
         castProblem.value = null
         val shownOnTv = withTimeoutOrNull(TV_STATE_WAIT_MS) { cast.tvState.filterNotNull().first() }?.tabId
         when {
-            shownOnTv == tabId -> cast.follow(tabId)
+            shownOnTv == tabId -> cast.follow(tabId, entryId)
             shownOnTv != null && cast.requestedTabId == tabId && !retry -> Unit
             else -> openOnTv(cast, tabId)
         }
@@ -2059,7 +2107,7 @@ class TabViewModel(
 
     /**
      * Ask the TV to open [tabId] as shown here. The TV app may still be starting (Cast launches it),
-     * so the request is repeated until the TV says it shows the tab.
+     * so the request is repeated until the TV says it shows the tab, or that it can't.
      */
     private suspend fun openOnTv(cast: CastRepository, tabId: String) {
         val shown = state.value.chords
@@ -2076,15 +2124,18 @@ class TabViewModel(
             simplifyCustomization = castSimplifyCustomization(),
         )
         repeat(OPEN_ON_TV_ATTEMPTS) {
-            cast.open(open)
-            if (withTimeoutOrNull(OPEN_ON_TV_WAIT_MS) { cast.tvState.first { it?.tabId == tabId } } != null) {
+            if (castProblem.value != null) return@repeat
+            cast.open(open, entryId)
+            val shownOrProblem = combine(cast.tvState, castProblem) { tv, problem -> tv?.tabId == tabId || problem != null }
+            withTimeoutOrNull(OPEN_ON_TV_WAIT_MS) { shownOrProblem.first { it } }
+            if (cast.tvState.value?.tabId == tabId) {
                 UsageMetrics.castTabOpened(UsageMetrics.Outcome.SUCCESS)
                 return
             }
         }
         AppLog.w(TAG, "The TV didn't show tab $tabId")
         val problem = castProblem.updateAndGet { it ?: Message.CastTabNotShown }
-        UsageMetrics.castTabOpened(if (problem == Message.CastTabTooLong) UsageMetrics.Outcome.UNAVAILABLE else UsageMetrics.Outcome.ERROR)
+        UsageMetrics.castTabOpened(if (problem == Message.CastTabNotShown) UsageMetrics.Outcome.ERROR else UsageMetrics.Outcome.UNAVAILABLE)
     }
 
     /** How far this phone simplifies chords, or would once it's turned on */
@@ -2212,6 +2263,7 @@ class TabViewModel(
 
     override fun onCleared() {
         stopListening()
+        cast?.tabScreenShown(this, false)
         UsageMetrics.tabSessionEnded(
             state = currentDisplayState(),
             flags = UsageMetrics.TabSessionFlags(
