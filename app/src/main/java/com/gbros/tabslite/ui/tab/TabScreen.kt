@@ -492,6 +492,7 @@ private fun TabDestination(
             onRate = viewModel::onRate,
             onSignInToRate = onNavigateToAccount,
             onSaveNote = viewModel::onSaveNote,
+            onRetryNote = viewModel::onRetryNote,
             onSendFeedback = viewModel::sendFeedback,
             onNewVersionClick = onNavigateToNewVersion,
             onSuggestFixClick = onNavigateToSuggestFix,
@@ -584,6 +585,10 @@ fun TabScreen(
     onNewVersionClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSuggestFixClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSaveNote: (text: String) -> Unit = {},
+    /**
+     * Loads the user's note again, after it failed to load
+     */
+    onRetryNote: () -> Unit = {},
     onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
@@ -883,7 +888,14 @@ fun TabScreen(
                 },
                 hasNote = state.myNote != null,
                 canEditNote = state.canEditNote,
-                onNoteClick = { if (state.canEditNote) showNoteDialog = true else onSignInToRate() },
+                noteState = state.noteState,
+                onNoteClick = {
+                    when {
+                        !state.canEditNote -> onSignInToRate()
+                        state.noteState == NoteState.Failed -> onRetryNote()
+                        state.noteState == NoteState.Loaded -> showNoteDialog = true
+                    }
+                },
                 showUseFlats = hasChords,
                 useFlats = state.chords.useFlats,
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
@@ -953,7 +965,10 @@ fun TabScreen(
             )
 
             val note = state.myNote
-            if (note != null && state.canEditNote) {
+            if (state.canEditNote && state.noteState == NoteState.Failed) {
+                // not "no note": one may be there, which a new note would replace
+                NoteLoadFailed(onRetry = onRetryNote, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+            } else if (note != null && state.canEditNote) {
                 TabNote(
                     note = note,
                     onClick = { showNoteDialog = true },
@@ -1110,7 +1125,7 @@ fun TabScreen(
         )
     }
 
-    if (showNoteDialog && state.canEditNote) {
+    if (showNoteDialog && state.canEditNote && state.noteState == NoteState.Loaded) {
         NoteDialog(
             note = state.myNote,
             onSave = { text ->

@@ -135,6 +135,10 @@ fun TabTopAppBar(isFavorite: Boolean,
                  hasNote: Boolean = false,
                  canEditNote: Boolean = false,
                  /**
+                  * Whether the user's note has loaded: until it has, the menu doesn't offer writing one
+                  */
+                 noteState: NoteState = NoteState.Loaded,
+                 /**
                   * Whether the menu has notes at all (an edition without accounts has none)
                   */
                  showNote: Boolean = true,
@@ -255,10 +259,13 @@ fun TabTopAppBar(isFavorite: Boolean,
                     )
                     if (showNote) {
                         DropdownMenuItem(
+                            enabled = !canEditNote || noteState != NoteState.Loading,
                             text = {
                                 val noteLabel = stringResource(
                                     when {
                                         !canEditNote -> R.string.tab_sign_in_to_add_note
+                                        noteState == NoteState.Loading -> R.string.tab_note_loading
+                                        noteState == NoteState.Failed -> R.string.tab_note_reload
                                         hasNote -> R.string.tab_edit_note
                                         else -> R.string.tab_add_note
                                     }

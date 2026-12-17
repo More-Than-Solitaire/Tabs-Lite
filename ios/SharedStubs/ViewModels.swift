@@ -96,6 +96,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onFavoriteButtonClick()
     func onRate(stars: Int)
     func onSaveNote(text: String)
+    /// Loads the user's note again, after it failed to load
+    func onRetryNote()
     func onAddPlaylistDialogPlaylistSelected(selection: Playlist)
     func onAddToPlaylist()
     func onCreatePlaylist(title: String, description: String)

@@ -282,7 +282,9 @@ public struct TabUiState: Hashable, Sendable {
     public var playlist: TabPlaylistUiState? = nil
     public var myRating: Int? = nil
     public var canRate = false
+    /// Only known once `noteState` is `.loaded`: until then nil doesn't mean there's no note
     public var myNote: String? = nil
+    public var noteState: NoteState = .loaded
     public var canEditNote = false
     /// The signed-in user wrote this private or pending tab, so can change it in place rather than suggest a fix
     public var canEditOwn = false

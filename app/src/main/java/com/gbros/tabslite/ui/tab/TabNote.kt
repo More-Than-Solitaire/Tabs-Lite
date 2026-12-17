@@ -68,6 +68,31 @@ fun TabNote(note: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
+ * In place of the user's note on the tab, when it couldn't be loaded, with a button to try again
+ */
+@Composable
+fun NoteLoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.tab_note_load_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp)
+            )
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.generic_action_try_again))
+            }
+        }
+    }
+}
+
+/**
  * Write or change the user's private note on a tab. Saving an empty note deletes it.
  */
 @Composable

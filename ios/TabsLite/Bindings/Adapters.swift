@@ -232,6 +232,7 @@ final class TabAdapter: TabViewModeling {
     func onFavoriteButtonClick() { kotlin.onFavoriteButtonClick() }
     func onRate(stars: Int) { kotlin.onRate(stars: Int32(stars)) }
     func onSaveNote(text: String) { kotlin.onSaveNote(text: text) }
+    func onRetryNote() { kotlin.onRetryNote() }
     func onAddPlaylistDialogPlaylistSelected(selection: SharedStubs.Playlist) { kotlin.onAddPlaylistDialogPlaylistSelected(selection: selection.kotlin) }
     func onAddToPlaylist() { kotlin.onAddToPlaylist() }
     func onCreatePlaylist(title: String, description: String) { kotlin.onCreatePlaylist(title: title, description: description) }
