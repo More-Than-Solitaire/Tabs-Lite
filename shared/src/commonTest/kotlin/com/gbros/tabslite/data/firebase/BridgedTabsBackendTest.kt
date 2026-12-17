@@ -97,6 +97,7 @@ class BridgedTabsBackendTest {
             FirestoreQuery(
                 "tabs",
                 FirestoreFilter.And(listOf(FirestoreFilter.InArray("status", listOf("approved", "pending")), FirestoreFilter.InArray("id", listOf("t1")))),
+                limit = 1,
             ),
             query,
         )
