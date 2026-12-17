@@ -214,4 +214,15 @@ class SettingsScenarioTest {
         assertEquals(PageTurnerMode.Off, advanced.state.shown().pageTurnerMode)
         assertEquals(PageTurnerMode.Off, tab.state.shown().pageTurnerMode)
     }
+
+    @Test
+    fun theWidthOfThePinnedChordsAppliesToEveryTab() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        assertEquals(null, tab.state.shown().chords.pinnedColumns)
+        tab.makePinnedChordsWide(columns = 3)
+        settle()
+
+        val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
+        assertEquals(3, otherTab.state.shown().chords.pinnedColumns)
+    }
 }

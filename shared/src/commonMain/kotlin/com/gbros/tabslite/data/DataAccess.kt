@@ -235,6 +235,7 @@ interface DataAccess {
                     when :destNxt then :src
                     else prev_entry_id
                     END)
+            WHERE entry_id IN (:src, :srcPrv, :srcNxt, :destPrv, :destNxt)
             """)
     suspend fun relinkMovedEntry(srcPrv: Int?, srcNxt: Int?, src: Int, destPrv: Int?, destNxt: Int?)
 

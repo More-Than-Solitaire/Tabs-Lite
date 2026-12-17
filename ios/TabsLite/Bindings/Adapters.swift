@@ -71,6 +71,24 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
     }
 }
 
+// MARK: - Cast bar
+
+final class CastBarAdapter: CastBarViewModeling {
+    private let lifetime: ViewModelLifetime
+    private(set) var state: SharedStubs.CastBarUiState
+    @ObservationIgnored private var collector: StateCollector?
+
+    init(_ kotlin: Shared.CastBarViewModel) {
+        lifetime = ViewModelLifetime(viewModel: kotlin)
+        state = SharedStubs.CastBarUiState(kotlin.state.value)
+        collector = StateCollector(kotlin.state) { [weak self] value in
+            self?.state = SharedStubs.CastBarUiState(value)
+        }
+    }
+
+    deinit { lifetime.clear() }
+}
+
 // MARK: - Home
 
 @Observable
@@ -223,6 +241,7 @@ final class TabAdapter: TabViewModeling {
     func onUseFlatsToggled(useFlats: Bool, from: SharedStubs.UseFlatsToggleLocation) { kotlin.onUseFlatsToggled(useFlats: useFlats, from: from.kotlin) }
     func onChordNotationChange(notation: SharedStubs.ChordNotation) { kotlin.onChordNotationChange(notation: notation.sameCase(in: Shared.ChordNotation.self)) }
     func onChordsPinnedToggled(pinChords: Bool) { kotlin.onChordsPinnedToggled(pinChords: pinChords) }
+    func onPinnedChordColumnsChange(columns: Int) { kotlin.onPinnedChordColumnsChange(columns: Int32(columns)) }
     func onSimplifyOpened() { kotlin.onSimplifyOpened() }
     func onSimplifyLevelChange(level: Int) { kotlin.onSimplifyLevelChange(level: Int32(level)) }
     func onSimplifyCustomizeToggled(customize: Bool) { kotlin.onSimplifyCustomizeToggled(customize: customize) }

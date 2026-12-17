@@ -419,7 +419,7 @@ class HomeViewModel(
                 progress.update { it.copy(importProgress = 1f) }
                 delay(EXPORT_FINISHED_SHOWN_MS)
                 UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.SUCCESS)
-                UserMessage(Message.PlaylistExportSuccess)
+                UserMessage(Message.PlaylistExportSuccess, file = UserMessage.SavedFile(destinationFile, UserMessage.SavedFile.TEXT))
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {

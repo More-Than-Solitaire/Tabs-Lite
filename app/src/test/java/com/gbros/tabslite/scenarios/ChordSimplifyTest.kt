@@ -74,6 +74,42 @@ class ChordSimplifyTest {
     }
 
     @Test
+    fun openingSimplifyTurnsOffCustomizeWhenItMatchesALevel() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        signInWithPro("pro-user")
+        val screen = newTabScreen(tab.tabId)
+        screen.setSimplifyLevel(2)
+        screen.setCustomizeSimplify(true)
+        settle()
+        // changed and changed back
+        screen.keepChordQuality(ChordQuality.MINOR, keep = false)
+        settle()
+        screen.keepChordQuality(ChordQuality.MINOR, keep = true)
+        settle()
+        screen.openSimplify()
+        settle()
+
+        assertEquals(false, screen.state.shown().chords.simplify.customize)
+        assertEquals(2, screen.state.shown().chords.simplify.level)
+    }
+
+    @Test
+    fun everyChordKeepsRepeatedChordsWhileCustomizing() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = "[tab]{ch:A}one {ch:A}two {ch:Cmaj7}three[/tab]")
+        signInWithPro("pro-user")
+        val screen = newTabScreen(tab.tabId)
+        screen.setCustomizeSimplify(true)
+        settle()
+        assertEquals(false, screen.state.shown().chords.simplify.customProfile.removeRepeats)
+        assertEquals(listOf("A", "A", "Cmaj7"), screen.state.shown().chordSequence.events.map { it.name })
+
+        // simplifying one kind of chord leaves the repeats alone
+        screen.keepChordQuality(ChordQuality.MAJ7, keep = false)
+        settle()
+        assertEquals(listOf("A", "A", "C"), screen.state.shown().chordSequence.events.map { it.name })
+    }
+
+    @Test
     fun theLevelIsRememberedForOtherTabs() = app.scenario {
         val tab = backend.addTab(songName = "Wonderwall", content = content)
         newTabScreen(tab.tabId).setSimplifyLevel(2)

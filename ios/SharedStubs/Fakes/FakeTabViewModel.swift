@@ -114,6 +114,7 @@ public final class FakeTabViewModel: TabViewModeling {
         chords.isPlus = store.isPlus
         chords.proAvailable = store.accountsAvailable
         chords.pinned = settings.pinChords
+        chords.pinnedColumns = settings.pinnedChordColumns
         let names = chordNames
         if instrument == .piano {
             chords.pinnedPianoChords = names.compactMap { SampleChords.pianoVoicings(chord: $0).first }
@@ -226,8 +227,11 @@ public final class FakeTabViewModel: TabViewModeling {
         autoscroll.paused.toggle()
         if store.settings.autoscrollMode == .followChords { currentChordIndex = autoscroll.paused ? nil : (currentChordIndex ?? 0) }
     }
-    public func onScreenShown() {}
-    public func onScreenHidden() { autoscroll.paused = true }
+    public func onScreenShown() { store.tabScreens.insert(ObjectIdentifier(self)) }
+    public func onScreenHidden() {
+        store.tabScreens.remove(ObjectIdentifier(self))
+        autoscroll.paused = true
+    }
 
     public func onCastStop() { store.castingTo = nil }
     public func onCastRetry() {}
@@ -315,6 +319,7 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation) { store.settings.useFlats = useFlats; refreshContent() }
     public func onChordNotationChange(notation: ChordNotation) { store.settings.chordNotation = notation }
     public func onChordsPinnedToggled(pinChords: Bool) { store.settings.pinChords = pinChords }
+    public func onPinnedChordColumnsChange(columns: Int) { store.settings.pinnedChordColumns = columns }
     public func onSimplifyOpened() {
         guard store.settings.chordSimplifyLevel == 4, !store.settings.chordSimplifyCustom else { return }
         onSimplifyLevelChange(level: 1)

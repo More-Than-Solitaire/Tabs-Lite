@@ -13,51 +13,45 @@ internal const val CHORD_GAP_PX = 16
 data class ChordSlot(val line: Int, val letterLeft: Int, val width: Int)
 
 /**
- * How much wider to make some spaces in a line of lyrics so that each word has room for its chords and words
- * are never split. A word with chords needs room for them drawn in order, each over its letter unless the chord
- * before it is in the way (when it moves right, as [placeChords] does), plus a [gap] before the next word's
- * chords. Where that's wider than the word, the space after the word gets the difference, so the room goes
- * between words. A run of spaces with a chord on it counts as a word too, from that chord on, and gets the
- * room on its own last space.
+ * How much wider to make some spaces in a line of lyrics so that chords don't run into each other and words are
+ * never split. A chord may reach over the words after it as long as they have no chord there, so the lyrics only
+ * move where a chord would come within [gap] of the next one, and only by as much as it's missing. That room goes
+ * in the last space before the next chord. Where there's no space between two chords (in the same word), the later
+ * one moves right instead, as [placeChords] does, and if that takes it past the end of its word, the words after it
+ * move along so it isn't drawn over a later one.
  *
  * @param text one line of lyrics
  * @param chordColumns the index in [text] of the letter each chord is on, in order
  * @param chordWidths the width of each chord's button
- * @param textWidth the width of `text.substring(start, end)` as drawn, in the same units as [chordWidths]
+ * @param letterLeft the x position of the letter at an index of [text] as drawn without any extra room, in the
+ * same units as [chordWidths]
  * @return the extra width for the space at each index that needs it
  */
 fun roomForChords(
     text: String,
     chordColumns: List<Int>,
     chordWidths: List<Int>,
-    textWidth: (start: Int, end: Int) -> Int,
+    letterLeft: (index: Int) -> Int,
     gap: Int = CHORD_GAP_PX,
 ): Map<Int, Int> {
-    fun isSpace(i: Int) = text[i] == ' '
-    val chordAt = chordColumns.toSet()
-    val starts = mutableListOf(0)
-    for (i in 1 until text.length) {
-        if (isSpace(i) != isSpace(i - 1) || (isSpace(i) && i in chordAt)) starts.add(i)
-    }
-
     val room = mutableMapOf<Int, Int>()
-    var next = 0 // index of the next chord
-    for ((n, start) in starts.withIndex()) {
-        val end = if (n + 1 < starts.size) starts[n + 1] else text.length
-        if (start >= end) continue
-        var right = Int.MIN_VALUE
-        while (next < chordColumns.size && chordColumns[next] < end) {
-            val letter = textWidth(start, chordColumns[next].coerceAtLeast(start))
-            val x = if (right == Int.MIN_VALUE) letter else maxOf(letter, right + gap)
-            right = x + chordWidths[next]
-            next++
-        }
-        if (right == Int.MIN_VALUE) continue // no chords in this word
+    // where a letter is with the room added so far in the spaces before it
+    fun left(index: Int) = letterLeft(index) + room.entries.sumOf { (space, extra) -> if (space < index) extra else 0 }
 
-        val extra = right + gap - textWidth(start, end)
-        // a word's room goes in the space after it; a run of spaces takes it in its own last space
-        val space = if (isSpace(start)) end - 1 else end.takeIf { it < text.length && isSpace(it) }
-        if (extra > 0 && space != null) room[space] = (room[space] ?: 0) + extra
+    var right = 0 // where the previous chord ends
+    for ((i, column) in chordColumns.withIndex()) {
+        var x = left(column)
+        if (i > 0 && x < right + gap) {
+            val spaceBefore = text.lastIndexOf(' ', startIndex = column - 1)
+            if (spaceBefore >= chordColumns[i - 1]) {
+                room[spaceBefore] = (room[spaceBefore] ?: 0) + right + gap - x
+            } else {
+                val spaceAfter = text.indexOf(' ', startIndex = column)
+                if (spaceAfter >= 0 && left(spaceAfter) < right + gap) room[spaceAfter] = right + gap - left(spaceAfter)
+            }
+            x = right + gap
+        }
+        right = x + chordWidths[i]
     }
     return room
 }

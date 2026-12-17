@@ -9,6 +9,7 @@ struct TabRemoteView: View {
     let viewModel: any TabViewModeling
     let onPlaylistEntry: (Int) -> Void
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var space = CGSize.zero
 
     var body: some View {
         ScrollView {
@@ -33,9 +34,15 @@ struct TabRemoteView: View {
         // on a phone on its side they'd cover the controls, so they go down the side
         .safeAreaInset(edge: .trailing, spacing: 0) {
             if chordsPinned && verticalSizeClass == .compact {
-                PinnedChordsStrip(chords: state.chords, axis: .vertical) { viewModel.onChordClick(chord: $0) }
+                ChordRail(chords: state.chords, space: space) {
+                    viewModel.onChordClick(chord: $0)
+                } onColumnsChange: {
+                    viewModel.onPinnedChordColumnsChange(columns: $0)
+                }
             }
         }
+        .background { SpaceReader(space: $space) }
+        .barsStayOpaque(chordsPinned && verticalSizeClass == .compact)
     }
 
     // MARK: - Parts
@@ -61,14 +68,26 @@ struct TabRemoteView: View {
             statusCard
         } else {
             Text(statusText).font(.subheadline).foregroundStyle(.secondary)
+            if let capoAndTuning { Text(capoAndTuning).font(.subheadline) }
         }
+    }
+
+    /// How to play the tab that isn't in its chords: the TV starts below the header that says it. Nothing without a
+    /// capo in standard tuning, or for another tab picked on the TV.
+    private var capoAndTuning: String? {
+        guard let tab = state.tab, state.castRemoteOnOtherTab == nil else { return nil }
+        let parts = [
+            tab.capo > 0 ? L.s("tab_capo", L.capo(tab.capo)) : nil,
+            tab.tuning.isEmpty || tab.tuning == "E A D G B E" ? nil : L.s("tab_tuning", tab.tuning),
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private var statusCard: some View {
         HStack {
             if isWaiting { ProgressView() }
             Text(statusText).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
-            if problem != nil && !remote.isReconnecting {
+            if problem != nil && remote.canRetry {
                 Button(L.s("tab_remote_retry")) { viewModel.onCastRetry() }
             }
             Button(L.s("tab_remote_stop")) { viewModel.onCastStop() }

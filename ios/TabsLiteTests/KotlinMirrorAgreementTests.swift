@@ -67,6 +67,37 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         }
     }
 
+    func testPinnedChordLayoutIsKotlins() {
+        let kotlin = Shared.TabPageLayout.shared
+        for (width, height) in [(852.0, 393.0), (393.0, 852.0), (800.0, 800.0), (1194.0, 834.0)] {
+            XCTAssertEqual(SharedStubs.TabPageLayout.chordsInRail(width: width, height: height), kotlin.chordsInRail(widthDp: Float(width), heightDp: Float(height)))
+            let smallest = min(width, height)
+            XCTAssertEqual(SharedStubs.TabPageLayout.maxChordRailColumns(smallestWidth: smallest), Int(kotlin.maxChordRailColumns(smallestScreenWidthDp: Float(smallest))))
+        }
+        for height in [600, 700, 900] {
+            XCTAssertEqual(
+                SharedStubs.TabPageLayout.chordRailColumns(maxColumns: 2, oneColumnHeight: height, availableHeight: 700),
+                Int(kotlin.chordRailColumns(maxColumns: 2, oneColumnHeight: Int32(height), availableHeight: 700))
+            )
+        }
+        for width in [0.0, 100, 259, 260, 500] {
+            for count in [0, 2, 10] {
+                XCTAssertEqual(
+                    SharedStubs.TabPageLayout.widestChordRail(availableWidth: width, chordWidth: 56, gap: 12, chordCount: count),
+                    Int(kotlin.widestChordRail(availableWidth: Float(width), chordWidth: 56, gap: 12, chordCount: Int32(count))),
+                    "\(width) \(count)"
+                )
+            }
+        }
+        for distance in [-500.0, -60, -50, -40, 0, 40, 50, 60, 500] {
+            XCTAssertEqual(
+                SharedStubs.TabPageLayout.draggedChordRailColumns(startColumns: 2, distance: distance, columnWidth: 100, widest: 4),
+                Int(kotlin.draggedChordRailColumns(startColumns: 2, distance: Float(distance), columnWidth: 100, widest: 4)),
+                "\(distance)"
+            )
+        }
+    }
+
     func testTabLinksAreKotlins() {
         for tabId in ["", "123", "7567-123", "abc", "12a", "aB3-_x"] {
             XCTAssertEqual(SharedStubs.TabLink.normalizeTabId(tabId), Shared.TabLink.shared.normalizeTabId(tabId: tabId), tabId)

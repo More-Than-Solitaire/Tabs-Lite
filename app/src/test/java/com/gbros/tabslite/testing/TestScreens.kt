@@ -586,6 +586,7 @@ class TestTabScreen internal constructor(
      * Pick which instrument chord diagrams are shown for
      */
     fun chooseInstrument(instrument: Instrument) = viewModel.onInstrumentSelected(instrument)
+    fun makePinnedChordsWide(columns: Int) = viewModel.onPinnedChordColumnsChange(columns)
 
     /**
      * Stop showing the tab on the TV (the Stop button of the remote)

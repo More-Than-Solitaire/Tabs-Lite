@@ -1536,6 +1536,18 @@
         }
       }
     },
+    "cast_bar_open": {
+      "comment": "Accessibility description of what tapping the bar at the bottom of the screen does while casting to a TV: it opens the phone's remote for the tab on the TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the remote"
+          }
+        }
+      }
+    },
     "chord_commonness_common": {
       "comment": "How often a kind of chord shows up in songs, shown under its explanation in the simplify chords sheet",
       "extractionState": "manual",
@@ -2622,13 +2634,13 @@
       }
     },
     "feedback_priority_support": {
-      "comment": "Small line in the feedback form shown to Tabs Lite Pro subscribers, saying their feedback is answered first",
+      "comment": "Small line in the feedback form shown to Tabs Lite Pro subscribers, after a small Pro badge, saying their feedback is answered first",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pro: your feedback gets priority support"
+            "value": "Your feedback gets priority support"
           }
         }
       }
@@ -3016,6 +3028,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try again"
+          }
+        }
+      }
+    },
+    "generic_action_view": {
+      "comment": "Button on the short confirmation shown after exporting a file, which opens the file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
           }
         }
       }
@@ -3904,6 +3928,18 @@
         }
       }
     },
+    "message_cast_app_missing": {
+      "comment": "Shown on the phone when the TV or Cast device it connected to doesn't have the Tabs Lite app, which can only be installed on an Android TV or Google TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This TV doesn't have Tabs Lite. Install it from Google Play on the TV, then cast again. It needs an Android TV or Google TV."
+          }
+        }
+      }
+    },
     "message_cast_failed": {
       "comment": "Error message shown on the phone when it couldn't connect to the TV the user picked",
       "extractionState": "manual",
@@ -4248,6 +4284,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "New song: it's added along with your tab, and shows in search once it's reviewed."
+          }
+        }
+      }
+    },
+    "message_no_app_for_file": {
+      "comment": "Shown when the user taps View after exporting a file, but no installed app can open that kind of file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No app on this device can open this file"
           }
         }
       }
@@ -4930,6 +4978,18 @@
         }
       }
     },
+    "message_tab_reloaded": {
+      "comment": "Short confirmation shown after the user tapped Reload and the tab was downloaded again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab reloaded"
+          }
+        }
+      }
+    },
     "message_tab_save_failed": {
       "comment": "Error message shown when the changes to the user's own tab couldn't be saved. %s is the error returned by the system.",
       "extractionState": "manual",
@@ -5106,6 +5166,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Root position"
+          }
+        }
+      }
+    },
+    "pinned_chords_width_description": {
+      "comment": "Accessibility label of the handle on the edge of the chord diagrams pinned beside a tab in landscape. Dragging it makes them more or fewer chords wide.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Width of the pinned chords"
+          }
+        }
+      }
+    },
+    "pinned_chords_width_value": {
+      "comment": "Accessibility value of the handle that sets how many chord diagrams wide the chords pinned beside a tab are",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld chord wide"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld chords wide"
+                }
+              }
+            }
           }
         }
       }

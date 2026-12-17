@@ -24,6 +24,8 @@ struct TabScreen: View {
     @State private var showingNote = false
     @State private var showingFeedback = false
     @State private var exportFormat: TabFileFormat?
+    /// The space for the tab, under the bars too, which says whether the pinned chords go down the side
+    @State private var space = CGSize.zero
     @FocusState private var focused: Bool
     /// Whether this screen is the one showing, so only it takes the Tab menu's keyboard shortcuts
     @State private var showing = false
@@ -184,6 +186,9 @@ struct TabScreen: View {
         .onChange(of: state.pageTurnerMode, initial: true) { _, mode in focused = mode != .off }
     }
 
+    private var chordsPinned: Bool { state.chords.pinned && state.hasChords }
+    private var chordsInRail: Bool { chordsPinned && TabPageLayout.chordsInRail(width: space.width, height: space.height) }
+
     private func content(_ tab: Tab) -> some View {
         ScrollViewReader { proxy in
             scrollingContent(tab)
@@ -204,6 +209,8 @@ struct TabScreen: View {
                     ) { viewModel.onFollowPositionSet(eventIndex: $0) }
                 }
         }
+        .background { SpaceReader(space: $space) }
+        .barsStayOpaque(chordsInRail)
     }
 
     private func scrollingContent(_ tab: Tab) -> some View {
@@ -256,8 +263,18 @@ struct TabScreen: View {
                 .onEnded { _ in viewModel.onZoomFinished() }
         )
         .safeAreaInset(edge: .top, spacing: 0) {
-            if state.chords.pinned && state.hasChords {
+            if chordsPinned && !chordsInRail {
                 PinnedChordsStrip(chords: state.chords) { viewModel.onChordClick(chord: $0) }
+            }
+        }
+        // in landscape they'd take height from the tab, so they go down the side
+        .safeAreaInset(edge: .trailing, spacing: 0) {
+            if chordsInRail {
+                ChordRail(chords: state.chords, space: space, bottomClearance: 96) {
+                    viewModel.onChordClick(chord: $0)
+                } onColumnsChange: {
+                    viewModel.onPinnedChordColumnsChange(columns: $0)
+                }
             }
         }
         .overlay(alignment: .bottomTrailing) {

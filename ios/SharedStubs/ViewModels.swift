@@ -53,6 +53,11 @@ public protocol SongVersionViewModeling: AnyObject, Observable {
     func onTypeSelected(type: TabType)
 }
 
+/// `ui.cast.CastBarViewModel`
+public protocol CastBarViewModeling: AnyObject, Observable {
+    var state: CastBarUiState { get }
+}
+
 /// `ui.tab.TabViewModel`, shared by `TabRoute` and `PlaylistEntryRoute`
 public protocol TabViewModeling: AnyObject, Observable {
     var state: TabUiState { get }
@@ -101,6 +106,7 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation)
     func onChordNotationChange(notation: ChordNotation)
     func onChordsPinnedToggled(pinChords: Bool)
+    func onPinnedChordColumnsChange(columns: Int)
     func onSimplifyOpened()
     func onSimplifyLevelChange(level: Int)
     func onSimplifyCustomizeToggled(customize: Bool)
@@ -297,6 +303,8 @@ public protocol ViewModelFactory: AnyObject {
     func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling
     /// The share sheet of the private tab `tabId`
     func tabSharing(tabId: String) -> any TabSharingViewModeling
+    /// The bar shown while casting
+    func castBar() -> any CastBarViewModeling
 }
 
 extension ViewModelFactory {

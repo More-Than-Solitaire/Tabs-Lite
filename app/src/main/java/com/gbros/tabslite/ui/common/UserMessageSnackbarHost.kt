@@ -7,19 +7,25 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.tooling.preview.Preview
+import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.viewFile
 
 /**
  * Shows [message] (if any) as a snackbar at the bottom of the screen, styled as an error if [UserMessage.isError].
+ * If it has a [UserMessage.file], a View button opens it in another app.
  * Calls [onMessageShown] once the snackbar has been dismissed, so the caller can clear the message.
  *
  * Place this as an overlay on top of the screen content; it fills the available space and aligns the snackbar itself.
@@ -32,11 +38,21 @@ fun UserMessageSnackbarHost(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val context = LocalContext.current
 
     LaunchedEffect(message) {
         if (message != null) {
             val text = resources.getString(message.message.stringRes(), *message.formatArgs.toTypedArray())
-            snackbarHostState.showSnackbar(text)  // suspends until the snackbar is dismissed
+            val file = message.file
+            // suspends until the snackbar is dismissed; longer with a button, to give time to tap it
+            val result = snackbarHostState.showSnackbar(
+                message = text,
+                actionLabel = if (file != null) resources.getString(R.string.generic_action_view) else null,
+                duration = if (file != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (file != null && result == SnackbarResult.ActionPerformed && !context.viewFile(file.document, file.mimeType)) {
+                snackbarHostState.showSnackbar(resources.getString(R.string.message_no_app_for_file))
+            }
             onMessageShown()
         }
     }

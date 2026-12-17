@@ -186,6 +186,8 @@ public struct TabChordsUiState: Hashable, Sendable {
     /// Whether Pro features are shown at all; without Pro in this edition, Pro instruments and tunings are hidden
     public var proAvailable = true
     public var pinned = false
+    /// How many chords wide the user made the pinned chords in landscape, or nil until they choose
+    public var pinnedColumns: Int?
     public var pinnedVariations: [ChordVariation] = []
     public var pinnedPianoChords: [PianoChordVoicing] = []
     public var simplify = SimplifyChordsUiState()
@@ -248,9 +250,24 @@ public struct TabRemoteUiState: Hashable, Sendable {
     public var isReconnecting = false
     /// Why the TV doesn't show the tab, once waiting for it has been given up
     public var problem: MessageKey? = nil
+    /// Whether asking the TV again may help; not when it doesn't have the app
+    public var canRetry = false
     /// Whether the TV shows a tab and can be told what to do with it
     public var isReady: Bool { shownTabId != nil && !isReconnecting }
     public init(tvName: String) { self.tvName = tvName }
+}
+
+/// `ui.cast.CastBarUiState`: what the TV shows, on every screen but the remote while casting
+public struct CastBarUiState: Hashable, Sendable {
+    public var isVisible = false
+    public var tvName = ""
+    /// The song on the TV, or nil while it has none yet or the link is down
+    public var title: String? = nil
+    public var isReconnecting = false
+    /// The tab a tap opens the remote of, from the playlist entry `entryId` if there's one
+    public var tabId: String? = nil
+    public var entryId: Int? = nil
+    public init() {}
 }
 
 /// `ui.tab.TabUiState`

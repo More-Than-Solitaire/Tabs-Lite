@@ -88,6 +88,7 @@ class UsageReporter(
             "setting.chord_notation" to settings.chordNotation.name,
             "setting.use_flats" to settings.useFlats,
             "setting.pin_chords" to settings.pinChords,
+            "setting.pinned_chord_columns" to (settings.pinnedChordColumns?.toString() ?: "auto"),
             "setting.page_turner_mode" to settings.pageTurnerMode.name,
             "setting.autoscroll_mode" to settings.autoscrollMode.name,
             "setting.autoscroll_speed" to settings.autoscrollSpeed.roundToStep(0.05f),

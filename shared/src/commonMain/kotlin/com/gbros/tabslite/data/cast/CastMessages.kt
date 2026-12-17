@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data.cast
 
 import com.gbros.tabslite.data.AutoscrollMode
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -121,6 +122,14 @@ sealed interface CastTvMessage {
          */
         val chords: List<String>? = null,
     ) : CastTvMessage
+
+    /**
+     * The TV doesn't have the Tabs Lite app, so Cast opened the receiver page instead (`web/public/cast.html`,
+     * which writes this name by hand)
+     */
+    @Serializable
+    @SerialName("NotInstalled")
+    data object NotInstalled : CastTvMessage
 
     @Serializable
     data object Unknown : CastTvMessage

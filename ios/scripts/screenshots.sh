@@ -71,16 +71,12 @@ if [ "$EDITION" = foss ]; then
   exit 0
 fi
 
-# real data: give the network time to answer
+# real data: give the network time to answer. Only the screens that load something; the others look the same on the
+# fakes below.
 WAIT=12 shoot live-01-popular -tab popular
 WAIT=12 shoot live-02-search -route tabslite://search/wonderwall
 WAIT=12 shoot live-03-song-versions -route tabslite://song/emulator-song-amazing-grace
 WAIT=12 shoot live-04-tab -route tabslite://tab/emulator-amazing-grace
-WAIT=8 shoot live-05-playlists -tab playlists
-WAIT=8 shoot live-06-account -route tabslite://account
-WAIT=8 shoot live-07-tuner -tab tuner
-WAIT=8 shoot live-08-tuning-picker -tab tuner -route tabslite://tunings/guitar
-WAIT=8 shoot live-09-advanced-settings -tab settings -route tabslite://settings/advanced
 # sample data
 shoot 01-favorites -fakes -tab favorites
 shoot 02-popular -fakes -tab popular
@@ -104,6 +100,7 @@ shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet s
 # a longer title than the others', which has to fit beside the toolbar's buttons
 shoot 18b-cast-remote -fakes -pro -casting -route tabslite://tab/sample-home-range
 shoot 18c-cast-remote-other-tab -fakes -pro -casting -tvTab sample-greensleeves -route tabslite://tab/sample-amazing-grace
+shoot 18d-cast-bar -fakes -pro -casting -tvTab sample-greensleeves -tab favorites
 shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
 # a new tab: the editor opens at once, and its song is picked in a sheet
 shoot 24-new-tab -fakes -route "tabslite://create?q=amazing"
