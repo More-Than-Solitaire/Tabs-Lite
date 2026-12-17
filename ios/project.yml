@@ -82,9 +82,7 @@ targets:
     preBuildScripts:
       - name: Build the shared Kotlin framework
         basedOnDependencyAnalysis: false
-        script: |
-          cd "$SRCROOT/.."
-          ./gradlew :shared:embedAndSignAppleFrameworkForXcode --console=plain
+        script: bash "$SRCROOT/scripts/build-shared-framework.sh"
     info:
       path: TabsLite/Info.plist
       properties:
@@ -203,9 +201,7 @@ targets:
     preBuildScripts:
       - name: Build the shared Kotlin framework
         basedOnDependencyAnalysis: false
-        script: |
-          cd "$SRCROOT/.."
-          ./gradlew :shared:embedAndSignAppleFrameworkForXcode --console=plain
+        script: bash "$SRCROOT/scripts/build-shared-framework.sh"
     info:
       path: TabsLite/Info-FOSS.plist
       properties:
@@ -306,3 +302,16 @@ schemes:
     build:
       targets:
         TabsLiteFoss: all
+  # Both editions and the tests, for ios.yml to build in one xcodebuild call
+  TabsLite CI:
+    build:
+      targets:
+        TabsLite: all
+        TabsLiteFoss: all
+        TabsLiteTests: [test]
+        TabsLiteUITests: [test]
+    test:
+      targets:
+        - TabsLiteTests
+        - TabsLiteUITests
+      gatherCoverageData: false

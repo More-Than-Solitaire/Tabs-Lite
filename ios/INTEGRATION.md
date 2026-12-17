@@ -52,7 +52,7 @@ the browser.
 
 `shared/build.gradle.kts` builds `:shared` for `iosArm64` and `iosSimulatorArm64` as the static framework
 `Shared`, exporting kotlinx.coroutines so Swift sees the `StateFlow` types. Both app targets build it in a
-pre-build script (`./gradlew :shared:embedAndSignAppleFrameworkForXcode`, in `project.yml`). There's no
+pre-build script (`ios/scripts/build-shared-framework.sh`, which runs `./gradlew :shared:embedAndSignAppleFrameworkForXcode`). There's no
 `iosX64`: the multiplatform `androidx.lifecycle` the ViewModels use doesn't publish it, so Intel Macs can't run
 the simulator build.
 
@@ -173,15 +173,17 @@ the app's associated domains.
 
 The Windows machine can't run Xcode or build Kotlin/Native iOS targets. `.github/workflows/ios.yml` does both on a
 `macos-26` runner, with its default Xcode 26: it runs `:shared:iosSimulatorArm64Test` and compiles `:shared` for devices, then checks
-the string catalog is up to date, runs `xcodegen generate`, `xcodebuild build-for-testing`, builds the
-`TabsLite FOSS` scheme and checks that app has no Firebase, Google sign-in, Sentry or StoreKit in it. Only then
-does it boot the simulators (xcodebuild stalls for minutes while one boots): `xcodebuild test-without-building`
-runs the unit and UI tests (`TabsLiteUITests`, on the fakes) on an iPhone simulator (with iOS 26.2, since StoreKit's
-test sessions don't work on 26.3 to 26.5) and the UI tests on an iPad with the newest iOS,
-and `ios/scripts/screenshots.sh` opens each main screen with `-tab`/`-route tabslite://...` launch arguments and
-saves light and dark screenshots as the `ios-screenshots` artifact (first the bound screens on the real backends,
-then every screen on the fakes), then the FOSS app's (`screenshots.sh ... foss`) in `foss/`. Both app targets build the `Shared` framework themselves in a pre-build script
-(`./gradlew :shared:embedAndSignAppleFrameworkForXcode`), so a Mac needs JDK 21 and the job sets one up. The
+the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build-for-testing` with the
+`TabsLite CI` scheme, which builds both editions and the tests, and checks that the FOSS app has no Firebase, Google
+sign-in, Sentry or StoreKit in it. Only then does it boot the simulators, one at a time (xcodebuild stalls for
+minutes while one boots): `xcodebuild test-without-building` runs the unit and UI tests (`TabsLiteUITests`, on the
+fakes) on an iPhone simulator (with iOS 26.2, since StoreKit's test sessions don't work on 26.3 to 26.5), then the UI
+tests on an iPad with the newest iOS, and `ios/scripts/screenshots.sh` opens each main screen
+with `-tab`/`-route tabslite://...` launch arguments and saves light and dark screenshots as the `ios-screenshots`
+artifact: a few on the iPad, then on the iPhone the screens that load data on the real backends, every screen on the
+fakes, and the FOSS app's (`screenshots.sh ... foss`) in `foss/`. On `master`, a second job compiles the Kotlin and
+saves the Gradle cache PRs restore. Both app targets build the `Shared` framework themselves in a pre-build script
+(`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 21 and the job sets one up. The
 screenshots are only taken when `ios/` or `shared/` changed, or when the workflow is run by hand.
 
 On a Mac, with Xcode 26: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds

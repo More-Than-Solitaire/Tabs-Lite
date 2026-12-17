@@ -9,7 +9,7 @@ class RoomForChordsTest {
         text = text,
         chordColumns = chords.map { it.first },
         chordWidths = chords.map { it.second.length * 10 },
-        textWidth = { start, end -> (end - start) * 10 },
+        letterLeft = { it * 10 },
         gap = 10,
     )
 
@@ -19,14 +19,31 @@ class RoomForChordsTest {
     }
 
     @Test
-    fun crowdedChordsWidenTheSpaceAfterTheirWord() {
-        // Em over "a" ends at 90, so G moves to 100 and ends at 110; with a gap that's 20 past "wonderwall"
-        assertEquals(mapOf(13 to 20), room("my wonderwall now", 10 to "Em", 11 to "G"))
+    fun aChordReachesOverWordsWithNoChordWithoutMovingThem() {
+        // Am/E ends at 40, over "walk": the next chord is far enough along
+        assertEquals(emptyMap(), room("I walk the line", 0 to "Am/E", 11 to "G"))
+        assertEquals(emptyMap(), room("to be alone", 0 to "Cmaj7"))
     }
 
     @Test
-    fun aWordAtTheEndOfTheLineHasNoSpaceToWiden() {
-        assertEquals(emptyMap(), room("my wonderwall", 10 to "Em", 11 to "G"))
+    fun lyricsMoveOnlyAsFarAsTheNextChordNeeds() {
+        // Am/E ends at 40, so G can start at 50 but its letter is at 20
+        assertEquals(mapOf(1 to 30), room("I walk", 0 to "Am/E", 2 to "G"))
+        // the same chord two words along is at 40, so only 10 is missing, in the space just before it
+        assertEquals(mapOf(3 to 10), room("I a walk", 0 to "Am/E", 4 to "G"))
+    }
+
+    @Test
+    fun crowdedChordsInAWordMakeRoomBeforeTheNextChord() {
+        // Em over "a" ends at 120, so G moves to 130 and ends at 140; C needs 150 and its letter is at 140
+        assertEquals(mapOf(13 to 10), room("my wonderwall now", 10 to "Em", 11 to "G", 14 to "C"))
+        assertEquals(emptyMap(), room("my wonderwall now", 10 to "Em", 11 to "G"))
+    }
+
+    @Test
+    fun roomAlreadyAddedMovesTheChordsAfterIt() {
+        // the 30 added before "b" also moves "c", which then needs only 10 more to clear Em
+        assertEquals(mapOf(1 to 30, 3 to 10), room("a b c", 0 to "Am/E", 2 to "Em", 4 to "C"))
     }
 
     @Test
@@ -36,8 +53,22 @@ class RoomForChordsTest {
     }
 
     @Test
-    fun roomAddsUpOnASpaceAfterACrowdedWordThatHasAChordOfItsOwn() {
-        // "wal{Cadd9}l{Em7}{G}": Cadd9 runs 50 past "wall" (with its gap), and Em7 needs 30 more than its space
-        assertEquals(mapOf(4 to 80, 5 to 10), room("wall  ", 3 to "Cadd9", 4 to "Em7", 5 to "G"))
+    fun aChordPushedPastItsWordTakesTheWordsAfterItAlong() {
+        // Gsus2 ends at 60, so G moves from the space at 20 to 70, and "ya" stays one space after it
+        assertEquals(mapOf(2 to 50), room("do ya", 1 to "Gsus2", 2 to "G"))
+        // G moves from 20 to 60, past the end of "all" at 30
+        assertEquals(mapOf(3 to 30), room("all now", 1 to "Am/E", 2 to "G"))
+    }
+
+    @Test
+    fun roomAddsUpOnASpaceWithAPushedChordBeforeAnotherChord() {
+        // Cadd9 ends at 80, so Em7 moves to 90 (50 more) and ends at 120; G then needs 30 more to get to 130
+        assertEquals(mapOf(4 to 80), room("wall  ", 3 to "Cadd9", 4 to "Em7", 5 to "G"))
+    }
+
+    @Test
+    fun roomAfterAPushedChordDoesNotMoveAChordOnThatSpace() {
+        // G moves to 60 and ends at 70, widening the space after "all"; C is on that space, so it moves to 80 itself
+        assertEquals(mapOf(3 to 50), room("all now", 1 to "Am/E", 2 to "G", 3 to "C"))
     }
 }
