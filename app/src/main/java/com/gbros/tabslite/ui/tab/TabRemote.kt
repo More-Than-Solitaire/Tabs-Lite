@@ -24,15 +24,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TextDecrease
 import androidx.compose.material.icons.filled.TextIncrease
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -53,10 +59,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,9 +74,13 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.cast.CastTvMessage
+import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabLink
+import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.platform.EditionServices
+import com.gbros.tabslite.ui.common.AddToPlaylistDialog
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
+import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
@@ -106,6 +118,8 @@ fun TabRemote(
     modifier: Modifier = Modifier,
     onPlaylistEntry: (entryId: Int?) -> Unit = {},
     onSharePrivateTab: () -> Unit = {},
+    menu: TabRemoteMenuActions = TabRemoteMenuActions(),
+    onUserMessageShown: () -> Unit = {},
 ) {
     val tv = remote.tv
     val hasChords = tv?.chords?.isNotEmpty() ?: state.hasChords
@@ -125,9 +139,10 @@ fun TabRemote(
                     modifier = Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    RemoteTopBar(state, remote, onNavigateBack, onSharePrivateTab)
+                    RemoteTopBar(state, remote, onNavigateBack, onSharePrivateTab, menu)
                     if (sideBySide) {
                         RemoteStatus(state, remote, actions, Modifier.padding(horizontal = 16.dp))
+                        CapoAndTuning(state, remote)
                         Row(modifier = Modifier.weight(1f)) {
                             ScrollingColumn(Modifier.weight(1f)) { PlaybackControls(remote, actions) }
                             ScrollingColumn(Modifier.weight(1f)) {
@@ -138,6 +153,7 @@ fun TabRemote(
                     } else {
                         ScrollingColumn(Modifier.weight(1f).widthIn(max = CONTROLS_MAX_WIDTH)) {
                             RemoteStatus(state, remote, actions)
+                            CapoAndTuning(state, remote)
                             PlaybackControls(remote, actions)
                             ViewControls(state, remote, hasChords, actions)
                         }
@@ -170,16 +186,46 @@ fun TabRemote(
                     )
                 }
             }
+            UserMessageSnackbarHost(message = state.userMessage, onMessageShown = onUserMessageShown)
         }
     }
 }
+
+/**
+ * How to play the tab that isn't in its chords: the TV starts below the header that says it. Nothing
+ * without a capo in standard tuning, or for another tab picked on the TV.
+ */
+@Composable
+private fun CapoAndTuning(state: TabUiState, remote: TabRemoteUiState) {
+    val tab = state.tab ?: return
+    if (remote.showsAnotherTab(tab.tabId)) return
+    val lines = listOfNotNull(
+        if (tab.capo > 0) stringResource(R.string.tab_capo, capoText(tab.capo)) else null,
+        if (tab.tuning.isNotBlank() && tab.tuning != TabTuning.Standard.notes) stringResource(R.string.tab_tuning, tab.tuning) else null,
+    )
+    if (lines.isNotEmpty()) Text(text = lines.joinToString(" · "), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+}
+
+/** What the remote's menu does with the phone's own tab */
+class TabRemoteMenuActions(
+    val onFavorite: () -> Unit = {},
+    val onPlaylistSelected: (Playlist) -> Unit = {},
+    val onAddToPlaylist: () -> Unit = {},
+    val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
+)
 
 /** How wide the controls get, so they stay within reach on a tablet */
 private val CONTROLS_MAX_WIDTH = 560.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RemoteTopBar(state: TabUiState, remote: TabRemoteUiState, onNavigateBack: () -> Unit, onSharePrivateTab: () -> Unit) {
+private fun RemoteTopBar(
+    state: TabUiState,
+    remote: TabRemoteUiState,
+    onNavigateBack: () -> Unit,
+    onSharePrivateTab: () -> Unit,
+    menu: TabRemoteMenuActions,
+) {
     // the TV's, in case somebody picked another tab there
     val tabId = remote.tv?.tabId ?: state.tab?.tabId
     val title = remote.tv?.title ?: state.tab?.songName.orEmpty()
@@ -205,15 +251,63 @@ private fun RemoteTopBar(state: TabUiState, remote: TabRemoteUiState, onNavigate
         },
         actions = {
             EditionServices.CastButton()
-            if (tabId != null) {
-                ShareTabButton(
-                    title = title,
-                    shareUrl = TabLink.link(tabId),
-                    onShareClick = onSharePrivateTab.takeIf { state.sharesPrivateTab && tabId == state.tab?.tabId },
-                )
+            if (tabId != null && tabId == state.tab?.tabId) {
+                RemoteMenu(state, menu, title, shareUrl = TabLink.link(tabId), onSharePrivateTab)
+            } else if (tabId != null) {
+                // the rest of the menu is for the phone's own tab, which isn't the one on the TV
+                ShareTabButton(title = title, shareUrl = TabLink.link(tabId))
             }
         },
     )
+}
+
+/** Favorites, Add to playlist and Share, in a menu to leave room for the title */
+@Composable
+private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions, title: String, shareUrl: String, onSharePrivateTab: () -> Unit) {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    var showAddToPlaylist by rememberSaveable { mutableStateOf(false) }
+    IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.generic_action_more)) }
+    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenuItem(
+            text = { Text(stringResource(if (state.isFavorite) R.string.action_remove_from_favorites else R.string.action_add_to_favorites)) },
+            leadingIcon = { Icon(if (state.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = null) },
+            onClick = {
+                expanded = false
+                menu.onFavorite()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.title_add_to_playlist_dialog)) },
+            leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+            onClick = {
+                expanded = false
+                showAddToPlaylist = true
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.generic_action_share)) },
+            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+            onClick = {
+                expanded = false
+                if (state.sharesPrivateTab) onSharePrivateTab() else context.shareTabLink(title, shareUrl)
+            },
+        )
+    }
+    if (showAddToPlaylist) {
+        AddToPlaylistDialog(
+            playlists = state.addToPlaylist.playlists,
+            selectedPlaylistDropdownText = state.addToPlaylist.selected?.title,
+            onSelectionChange = menu.onPlaylistSelected,
+            confirmButtonEnabled = state.addToPlaylist.selected != null,
+            onConfirm = {
+                showAddToPlaylist = false
+                menu.onAddToPlaylist()
+            },
+            onCreatePlaylist = menu.onCreatePlaylist,
+            onDismiss = { showAddToPlaylist = false },
+        )
+    }
 }
 
 @Composable
@@ -251,7 +345,7 @@ private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: T
                 modifier = Modifier.weight(1f).padding(vertical = 12.dp),
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (problem != null && !remote.reconnecting) {
+            if (problem != null && remote.canRetry) {
                 TextButton(onClick = actions.onRetry) { Text(stringResource(R.string.tab_remote_retry)) }
             }
             TextButton(onClick = actions.onStop) { Text(stringResource(R.string.tab_remote_stop)) }

@@ -167,6 +167,7 @@
     <string name="message_tab_load_no_internet" translation_description="Error message shown when we couldn\'t load a tab due to being disconnected from the internet.">No internet access. This tab is not yet saved offline. Please reconnect to the internet and try again.</string>
     <string name="message_tab_not_found" translation_description="Error message when loading the selected tab from the internet returns a NOT FOUND result. This shouldn\'t happen, so the user is directed to report the issue to the developer.">Tab not found. Please report this issue to the developer.</string>
     <string name="message_tab_not_on_tv" translation_description="Shown on a TV when a phone asked it to show a tab it can't load, usually a private one. The phone then sends the tab, if it's still open there.">This TV can\'t open this tab by itself. If it\'s private, keep it open on your phone.</string>
+    <string name="message_cast_app_missing" translation_description="Shown on the phone when the TV or Cast device it connected to doesn\'t have the Tabs Lite app, which can only be installed on an Android TV or Google TV">This TV doesn\'t have Tabs Lite. Install it from Google Play on the TV, then cast again. It needs an Android TV or Google TV.</string>
     <string name="message_cast_failed" translation_description="Error message shown on the phone when it couldn\'t connect to the TV the user picked">Couldn\'t connect to the TV. Check that it\'s on and on the same Wi-Fi network.</string>
     <string name="message_cast_tab_not_shown" translation_description="Shown on the phone's remote when the TV didn\'t open the tab it was asked to show">The TV didn\'t open this tab.</string>
     <string name="message_cast_tab_too_long" translation_description="Shown on the phone's remote when a private tab is too long to send to the TV">This private tab is too long to send to the TV.</string>
@@ -335,6 +336,7 @@
     <string name="tab_note_hint" translation_description="Hint text in the empty note field, explaining that the note is private to the user">Only you can see this note</string>
     <string name="message_note_failed" translation_description="Error message shown when saving the user's note on a tab failed">Couldn\'t save your note. Please try again.</string>
     <string name="tab_transpose">Transpose: %d</string>
+    <string name="cast_bar_open" translation_description="Accessibility description of what tapping the bar at the bottom of the screen does while casting to a TV: it opens the phone\'s remote for the tab on the TV">Open the remote</string>
     <string name="tab_remote_casting_to" translation_description="Shown on the tab screen while the phone controls a TV that's showing the tab. %1$s is the TV's name">Showing on %1$s</string>
     <string name="tab_remote_waiting" translation_description="Shown while the phone waits for the TV to open the tab it asked for">Opening the tab on the TV…</string>
     <string name="tab_remote_reconnecting" translation_description="Shown on the phone's remote while the connection to the TV is lost and may come back. %1$s is the TV's name">Reconnecting to %1$s…</string>

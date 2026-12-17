@@ -2,6 +2,7 @@ package com.gbros.tabslite.ui.tab
 
 import android.app.Activity.RESULT_OK
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,20 +70,23 @@ import com.gbros.tabslite.utilities.LocalIsTv
 @Composable
 internal fun ShareTabButton(title: String, shareUrl: String, onShareClick: (() -> Unit)? = null) {
     val context = LocalContext.current
-    IconButton(onClick = onShareClick ?: {
-        val sendIntent = Intent().apply {
-            action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_TEXT, shareUrl)
-            putExtra(Intent.EXTRA_TITLE, title)
-            type = "text/plain"
-        }
-        context.startActivity(Intent.createChooser(sendIntent, null))
-    }) {
+    IconButton(onClick = onShareClick ?: { context.shareTabLink(title, shareUrl) }) {
         Icon(
             imageVector = Icons.Default.Share,
             contentDescription = stringResource(R.string.generic_action_share),
         )
     }
+}
+
+/** Let the user pick an app to send a tab's link with */
+internal fun Context.shareTabLink(title: String, shareUrl: String) {
+    val sendIntent = Intent().apply {
+        action = Intent.ACTION_SEND
+        putExtra(Intent.EXTRA_TEXT, shareUrl)
+        putExtra(Intent.EXTRA_TITLE, title)
+        type = "text/plain"
+    }
+    startActivity(Intent.createChooser(sendIntent, null))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

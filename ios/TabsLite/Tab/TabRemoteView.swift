@@ -68,14 +68,26 @@ struct TabRemoteView: View {
             statusCard
         } else {
             Text(statusText).font(.subheadline).foregroundStyle(.secondary)
+            if let capoAndTuning { Text(capoAndTuning).font(.subheadline) }
         }
+    }
+
+    /// How to play the tab that isn't in its chords: the TV starts below the header that says it. Nothing without a
+    /// capo in standard tuning, or for another tab picked on the TV.
+    private var capoAndTuning: String? {
+        guard let tab = state.tab, state.castRemoteOnOtherTab == nil else { return nil }
+        let parts = [
+            tab.capo > 0 ? L.s("tab_capo", L.capo(tab.capo)) : nil,
+            tab.tuning.isEmpty || tab.tuning == "E A D G B E" ? nil : L.s("tab_tuning", tab.tuning),
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private var statusCard: some View {
         HStack {
             if isWaiting { ProgressView() }
             Text(statusText).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
-            if problem != nil && !remote.isReconnecting {
+            if problem != nil && remote.canRetry {
                 Button(L.s("tab_remote_retry")) { viewModel.onCastRetry() }
             }
             Button(L.s("tab_remote_stop")) { viewModel.onCastStop() }

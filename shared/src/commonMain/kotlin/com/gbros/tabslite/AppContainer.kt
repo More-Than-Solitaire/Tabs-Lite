@@ -39,6 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.concurrent.atomics.AtomicBoolean
 
@@ -81,7 +82,7 @@ open class AppContainer(
     private val newAudioOutput: () -> AudioOutput,
     private val compactDatabase: () -> Unit,
     val storageFull: Boolean = false,
-    castTransport: CastTransport = NoCastTransport,
+    private val castTransport: CastTransport = NoCastTransport,
     castReceiverTransport: CastReceiverTransport = NoCastReceiverTransport,
 ) {
     private val dataAccess: DataAccess get() = database.dataAccess()
@@ -200,6 +201,10 @@ open class AppContainer(
     protected open fun startWork() {
         account.start()
         playlists.start(sync = !storageFull)
+        appScope.launch {
+            account.isPlus.first { it }
+            castTransport.start()
+        }
 
         appScope.launch {
             // these writes are the first database access on startup, so they're where a full or

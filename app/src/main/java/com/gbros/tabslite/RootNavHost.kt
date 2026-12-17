@@ -11,6 +11,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
 import com.gbros.tabslite.data.cast.CastCommand
+import com.gbros.tabslite.ui.cast.CastBar
+import com.gbros.tabslite.ui.cast.CastBarViewModel
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gbros.tabslite.ui.tab.TabRoute
 import com.gbros.tabslite.utilities.LocalIsTv
 import androidx.navigation.compose.NavHost
@@ -154,7 +168,19 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         }
     }
 
-    NavHost(navController = navController, startDestination = HomeRoute) {
+    val castBarViewModel = viewModel { CastBarViewModel(app.cast) }
+    val castBar by castBarViewModel.state.collectAsStateWithLifecycle()
+    // not over the keyboard
+    val showCastBar = castBar.visible && WindowInsets.ime.getBottom(LocalDensity.current) == 0
+    Column(modifier = Modifier.fillMaxSize()) {
+    NavHost(
+        navController = navController,
+        startDestination = HomeRoute,
+        // the bar is above the system's navigation bar then, so the screens needn't be
+        modifier = Modifier.weight(1f).then(
+            if (showCastBar) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier
+        ),
+    ) {
         homeScreen(
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTab = navController::navigateToTab,
@@ -259,4 +285,16 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             )
         }
     }
+    if (showCastBar) {
+        CastBar(
+            state = castBar,
+            onOpen = {
+                val entryId = castBar.entryId
+                val tabId = castBar.tabId
+                if (entryId != null) navController.navigateToPlaylistEntry(entryId, TabSource.CAST_BAR)
+                else if (tabId != null) navController.navigateToTab(tabId, TabSource.CAST_BAR)
+            },
+        )
+    }
+    }  // Column
 }
