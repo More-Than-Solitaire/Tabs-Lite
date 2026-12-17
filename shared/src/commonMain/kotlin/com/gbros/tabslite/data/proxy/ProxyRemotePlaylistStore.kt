@@ -26,7 +26,8 @@ class ProxyRemotePlaylistStore internal constructor(private val api: TabsLiteApi
 
     override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String = throw AccountsUnavailableException()
 
-    override fun merge(id: String, fields: Map<String, Any>, onAccepted: () -> Unit, onRejected: (Exception) -> Unit): Unit = throw AccountsUnavailableException()
+    override suspend fun mergeIfUnchanged(id: String, fields: Map<String, Any>, unchanged: (current: Map<String, Any?>?) -> Boolean): Boolean =
+        throw AccountsUnavailableException()
 
     override suspend fun mergeAndWait(id: String, fields: Map<String, Any>): Unit = throw AccountsUnavailableException()
 

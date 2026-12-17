@@ -29,7 +29,7 @@ const val DATABASE_NAME = "local-tabs-db"
  * The Room database for this app. Each platform builds it (on Android, `AppDatabase.getInstance`
  * in androidMain) with [MIGRATIONS].
  */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class], version = 24)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class], version = 25)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -468,6 +468,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_24_25 = object : Migration(24, 25) {
+            override fun migrate(connection: SQLiteConnection) {
+                // Sync now waits for the account to accept each write before saving it as synced, so
+                // nothing is unconfirmed any more. A write that was still unconfirmed goes back to
+                // what the account last accepted (or to no sync state if it had none): if the
+                // account did take it, the next sync finds both sides matching and marks it synced;
+                // if not, the edit here is sent again or merged rather than undone.
+                connection.execSQL(
+                    "UPDATE sync_state SET last_synced_hash = confirmed_hash, last_synced_content = confirmed_content " +
+                        "WHERE is_unconfirmed != 0 AND confirmed_hash IS NOT NULL"
+                )
+                connection.execSQL("DELETE FROM sync_state WHERE is_unconfirmed != 0 AND confirmed_hash IS NULL")
+                // SQLite before 3.35 (Android 11 and older) can't drop columns
+                connection.execSQL(
+                    "CREATE TABLE sync_state_new (sync_id TEXT NOT NULL, last_synced_hash TEXT NOT NULL, " +
+                        "last_synced_content TEXT, PRIMARY KEY(sync_id))"
+                )
+                connection.execSQL(
+                    "INSERT INTO sync_state_new (sync_id, last_synced_hash, last_synced_content) " +
+                        "SELECT sync_id, last_synced_hash, last_synced_content FROM sync_state"
+                )
+                connection.execSQL("DROP TABLE sync_state")
+                connection.execSQL("ALTER TABLE sync_state_new RENAME TO sync_state")
+            }
+        }
+
         /**
          * Every migration from the first version to the current one. Each runs plain SQL on the
          * connection, so the same migrations work with Android's SQLite (Room's compatibility mode
@@ -479,7 +505,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
             MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
             MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23,
-            MIGRATION_23_24,
+            MIGRATION_23_24, MIGRATION_24_25,
         )
     }
 }

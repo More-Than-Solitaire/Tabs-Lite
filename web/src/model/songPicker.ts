@@ -76,6 +76,19 @@ export function isPicked(picked: PickedSong, songId: string): boolean {
   return picked.kind === 'existing' && picked.songId === songId;
 }
 
+/**
+ * The one found song that's the song an imported file names (the app's `pickImportedSong`): the same
+ * name, and the same artist if the file names one, ignoring case. Null if none or several are.
+ */
+export function importedSongMatch<T extends { songName: string; artistName: string }>(
+  song: { title: string; artist: string | null },
+  found: T[],
+): T | null {
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const matches = found.filter((f) => same(f.songName, song.title) && (song.artist === null || same(f.artistName, song.artist)));
+  return matches.length === 1 ? matches[0] : null;
+}
+
 /** Writes for adding a new song (`data/create.ts`). */
 export interface SongWriter {
   /** The ID of the artist with exactly this name, or null if there isn't one */

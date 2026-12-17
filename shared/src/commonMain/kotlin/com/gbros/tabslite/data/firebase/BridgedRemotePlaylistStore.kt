@@ -50,17 +50,12 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
             }
         }
 
-    override fun merge(id: String, fields: Map<String, Any>, onAccepted: () -> Unit, onRejected: (Exception) -> Unit) {
-        firestore.setDocument(
-            playlist(id),
-            fields.withServerUpdateTime(),
-            merge = true,
-            object : FirestoreWriteCallback {
-                override fun onDone() = onAccepted()
-
-                override fun onError(error: FirebaseBridgeError) = onRejected(FirebaseBridgeException(error.code, error.message))
-            },
-        )
+    override suspend fun mergeIfUnchanged(id: String, fields: Map<String, Any>, unchanged: (current: Map<String, Any?>?) -> Boolean): Boolean = firestoreCall {
+        val result = firestore.transaction(playlist(id)) { current ->
+            if (unchanged(current?.fields)) FirestoreTransactionWrite(merge = fields.withServerUpdateTime(), result = WRITTEN)
+            else FirestoreTransactionWrite(merge = null, result = CONFLICT)
+        }
+        result == WRITTEN
     }
 
     override suspend fun mergeAndWait(id: String, fields: Map<String, Any>) {
@@ -121,4 +116,9 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
 
     private fun Map<String, Any>.withServerUpdateTime(): Map<String, Any?> =
         this + (RemotePlaylists.UPDATED_AT_FIELD to FirestoreFieldValue.ServerTimestamp)
+
+    private companion object {
+        const val WRITTEN = "written"
+        const val CONFLICT = "conflict"
+    }
 }

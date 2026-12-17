@@ -353,7 +353,7 @@ class ProxyBackendTest {
             { backend.fetchTabAccess("t1", "u1") },
             { backend.shareTabVia("t1", "p1") },
             { playlists.getOrCreateFavoritesId("u1") { "new" } },
-            { playlists.merge("p1", emptyMap(), onAccepted = {}) {} },
+            { playlists.mergeIfUnchanged("p1", emptyMap()) { true } },
             { playlists.mergeAndWait("p1", emptyMap()) },
             { playlists.update("p1", "title", "Hymns") },
             { playlists.readInvite("p1", "secret") },

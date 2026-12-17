@@ -213,6 +213,15 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
+     * Let the app's background work run for [ms] of its time, leaving what's due later (timeouts,
+     * retries) waiting, as when something happens while the app waits for a server
+     */
+    fun settleFor(ms: Long) {
+        dispatcher.scheduler.advanceTimeBy(ms)
+        dispatcher.scheduler.runCurrent()
+    }
+
+    /**
      * What this state shows once the app has settled. Collects it meanwhile, like a visible screen does.
      */
     fun <T> StateFlow<T>.shown(): T {
