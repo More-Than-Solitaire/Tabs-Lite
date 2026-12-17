@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.tab
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.AppLog
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
@@ -83,6 +84,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -113,6 +115,11 @@ private const val SIMPLIFY_START_LEVEL = 1
  * The start of the ID of every tab that came from ultimate-guitar.com
  */
 private const val UG_TAB_ID_PREFIX = "7567-"
+
+/**
+ * The key [TabViewModel] keeps the ID of a playlist entry's tab under in its saved state
+ */
+private const val SHOWN_TAB_ID_KEY = "shownTabId"
 
 /**
  * The transposition shown: what the user set on this screen ([local]), or else the one saved for
@@ -610,6 +617,11 @@ class TabViewModel(
     private val openedFrom: UsageMetrics.TabSource? = null,
     /** The link to a TV, if this build can cast */
     private val cast: CastRepository? = null,
+    /**
+     * What the screen keeps when the app's process is stopped: the tab a playlist entry resolved to, since the entry
+     * can be gone when the screen comes back (Popular replaces its entries at every launch)
+     */
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     //#region state
@@ -701,21 +713,59 @@ class TabViewModel(
      */
     private val copyFromPhone = MutableStateFlow<Tab?>(null)
 
-    private val storedSource: Flow<Source> = when {
-        entryId != null -> playlists.observeEntry(entryId).map { pt -> Source(pt?.tab, pt?.entry?.transpose, pt?.entry) }
-        tabId != null -> playlists.observeTabWithFavoriteTranspose(tabId).map { ft -> Source(ft?.tab, ft?.transpose, null) }
-        else -> flowOf(Source(null, null, null))
+    /**
+     * The ID of the tab shown, once it's known: [tabId], or the tab the playlist entry holds. Once
+     * resolved it stays, so the tab is still shown when its entry goes (removed from the playlist, the
+     * playlist deleted, or Popular refreshed, which replaces all its entries), and it's kept in
+     * [savedState] for when the screen comes back after the app's process was stopped.
+     */
+    private val shownTabId = MutableStateFlow(tabId ?: entryId?.let { savedState.get<String>(SHOWN_TAB_ID_KEY) })
+
+    private fun tabWithFavoriteTranspose(tabId: String?): Flow<Source> = if (tabId == null) {
+        flowOf(Source(null, null, null))
+    } else {
+        playlists.observeTabWithFavoriteTranspose(tabId).map { ft -> Source(ft?.tab, ft?.transpose, null) }
+    }
+
+    private val storedSource: Flow<Source> = when (entryId) {
+        null -> tabWithFavoriteTranspose(tabId)
+        else -> flow {
+            // the transposition saved in the entry, while it was there
+            var entryTranspose: Int? = null
+            emitAll(
+                playlists.observeEntry(entryId).transformLatest { pt ->
+                    if (pt != null) {
+                        shownTabId.value = pt.tab.tabId
+                        entryTranspose = pt.entry.transpose
+                        emit(Source(pt.tab, pt.entry.transpose, pt.entry))
+                    } else {
+                        // The entry is gone (or its tab isn't stored yet): show its tab by ID, without
+                        // playlist navigation, in the key it's shown in rather than its key in Favorites
+                        entryTranspose?.let { saved -> screen.update { it.copy(localTranspose = it.localTranspose ?: saved) } }
+                        emitAll(shownTabId.flatMapLatest(::tabWithFavoriteTranspose))
+                    }
+                },
+            )
+        }
     }
 
     private val source: StateFlow<Source?> = combine(storedSource, copyFromPhone) { stored, copy ->
         if (copy != null && stored.tab?.content.isNullOrEmpty()) Source(copy, null, null) else stored
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val isFavorite: StateFlow<Boolean> = when {
-        entryId != null -> playlists.observeEntryIsFavorite(entryId)
-        tabId != null -> playlists.observeIsFavorite(tabId)
-        else -> flowOf(false)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /**
+     * The playlist entry the shown tab is from: null once the entry is gone, or if it wasn't opened
+     * from one. Before anything is shown, the one it was opened with.
+     */
+    private fun currentEntryId(): Int? {
+        val shown = source.value
+        return if (shown?.tab == null) entryId else shown.entry?.entryId
+    }
+
+    // the shown tab's, rather than its entry's, so the heart still works once the entry is gone
+    private val isFavorite: StateFlow<Boolean> = shownTabId
+        .flatMapLatest { id -> if (id == null) flowOf(false) else playlists.observeIsFavorite(id) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private fun currentTranspose(): Int = shownTranspose(screen.value.localTranspose, source.value?.savedTranspose)
 
@@ -1089,11 +1139,11 @@ class TabViewModel(
     /**
      * The tab's ID, resolved from the playlist entry if it was opened from one
      */
-    @Volatile private var resolvedTabId: String? = tabId
+    private val resolvedTabId: String? get() = shownTabId.value
 
     private suspend fun resolveTabId(): String? {
-        resolvedTabId?.let { return it }
-        return entryId?.let { playlists.entryTabId(it) }.also { resolvedTabId = it }
+        shownTabId.value?.let { return it }
+        return entryId?.let { playlists.entryTabId(it) }?.also { id -> shownTabId.compareAndSet(null, id) }
     }
 
     /**
@@ -1960,6 +2010,11 @@ class TabViewModel(
     // Last in the class: it starts work that uses the properties declared above, which a property
     // initialized after it would reset.
     init {
+        if (entryId != null) {
+            viewModelScope.launch {
+                shownTabId.filterNotNull().collect { savedState[SHOWN_TAB_ID_KEY] = it }
+            }
+        }
         // show the stored value again once it has caught up with the user's last tap
         viewModelScope.launch {
             combine(isFavorite, screen.map { it.localFavorite to it.favoriteWriteInFlight }.distinctUntilChanged()) { stored, local -> stored to local }
@@ -2085,7 +2140,7 @@ class TabViewModel(
         castProblem.value = null
         val shownOnTv = withTimeoutOrNull(TV_STATE_WAIT_MS) { cast.tvState.filterNotNull().first() }?.tabId
         when {
-            shownOnTv == tabId -> cast.follow(tabId, entryId)
+            shownOnTv == tabId -> cast.follow(tabId, currentEntryId())
             shownOnTv != null && cast.requestedTabId == tabId && !retry -> Unit
             else -> openOnTv(cast, tabId)
         }
@@ -2133,7 +2188,7 @@ class TabViewModel(
         )
         repeat(OPEN_ON_TV_ATTEMPTS) {
             if (castProblem.value != null) return@repeat
-            cast.open(open, entryId)
+            cast.open(open, currentEntryId())
             val shownOrProblem = combine(cast.tvState, castProblem) { tv, problem -> tv?.tabId == tabId || problem != null }
             withTimeoutOrNull(OPEN_ON_TV_WAIT_MS) { shownOrProblem.first { it } }
             if (cast.tvState.value?.tabId == tabId) {

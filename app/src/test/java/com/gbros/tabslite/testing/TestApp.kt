@@ -521,14 +521,15 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /**
      * Open the playlist entry with [entryId], as from a playlist or Favorites
      */
-    fun newPlaylistEntryScreen(entryId: Int, from: UsageMetrics.TabSource? = null): TestTabScreen = openTabScreen(tabId = null, entryId = entryId, from = from)
+    fun newPlaylistEntryScreen(entryId: Int, from: UsageMetrics.TabSource? = null, savedState: SavedStateHandle = SavedStateHandle()): TestTabScreen =
+        openTabScreen(tabId = null, entryId = entryId, from = from, savedState = savedState)
 
     /**
      * Open a tab as the app does, with its screen in front from the start rather than once it has loaded
      */
     fun newTabScreenInFrontAtOnce(tabId: String): TestTabScreen = openTabScreen(tabId = tabId, entryId = null, inFrontAtOnce = true)
 
-    private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null, inFrontAtOnce: Boolean = false): TestTabScreen {
+    private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null, inFrontAtOnce: Boolean = false, savedState: SavedStateHandle = SavedStateHandle()): TestTabScreen {
         val viewModel = keep(
             TabViewModel(
                 tabId = tabId,
@@ -545,6 +546,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 pdfWriter = pdfWriter,
                 openedFrom = from,
                 cast = cast,
+                savedState = savedState,
             )
         )
         return TestTabScreen(viewModel, documents).also {

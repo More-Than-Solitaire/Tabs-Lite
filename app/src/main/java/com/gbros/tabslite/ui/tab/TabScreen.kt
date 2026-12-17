@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -362,6 +363,7 @@ private fun TabDestination(
             openedWithInvite = invite != null,
             openedFrom = source,
             cast = app.cast,
+            savedState = createSavedStateHandle(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

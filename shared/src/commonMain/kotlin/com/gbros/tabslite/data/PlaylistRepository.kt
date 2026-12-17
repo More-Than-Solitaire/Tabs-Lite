@@ -225,11 +225,6 @@ class PlaylistRepository(
     fun observeIsFavorite(tabId: String): Flow<Boolean> = dataAccess.observeTabIsFavorite(tabId)
 
     /**
-     * Whether the tab in the playlist entry with [entryId] is in Favorites
-     */
-    fun observeEntryIsFavorite(entryId: Int): Flow<Boolean> = dataAccess.observeEntryIsFavorite(entryId)
-
-    /**
      * Create an empty playlist
      *
      * @return the new playlist
