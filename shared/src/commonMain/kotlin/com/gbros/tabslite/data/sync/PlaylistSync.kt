@@ -109,9 +109,7 @@ object PlaylistSync {
      * @param lastSyncedHashes The content hash each playlist had when it was last in sync, by sync ID
      * @param rejectedHashes The content the account last refused to save, as its hash by sync ID
      * ([DELETION] for a refused deletion). That content isn't written again, so a refused write
-     * waits for the playlist to change. (A refused write is rolled back, which changes the
-     * account's copy and starts the next sync; if that wrote the same content again, it would be
-     * refused again, nonstop.)
+     * waits for the playlist to change, rather than being refused again by every sync.
      * @param lastSyncedContents The content each playlist had when it was last in sync, by sync ID,
      * where it's known: the base [merge] compares both sides with
      */
@@ -126,20 +124,19 @@ object PlaylistSync {
         val remoteById = remote.associateBy { it.syncId }
         val allIds = (localById.keys + remoteById.keys + lastSyncedHashes.keys).sorted()
         return allIds.mapNotNull { id -> decide(id, localById[id], remoteById[id], lastSyncedHashes[id], lastSyncedContents[id]) }
-            .filterNot { action -> action.writtenHash != null && action.writtenHash == rejectedHashes[action.syncId] }
+            .filterNot { action -> writtenHash(action)?.let { it == rejectedHashes[action.syncId] } == true }
     }
 
     /**
      * The content hash this action writes to the account ([DELETION] for a tombstone), or null if
      * it doesn't write to the account
      */
-    private val Action.writtenHash: String?
-        get() = when (this) {
-            is Action.Upload -> playlist.content.hash
-            is Action.Merge -> merged.hash
-            is Action.UploadDeletion -> DELETION
-            is Action.ApplyRemote, is Action.DeleteLocal, is Action.MarkSynced, is Action.Forget -> null
-        }
+    fun writtenHash(action: Action): String? = when (action) {
+        is Action.Upload -> action.playlist.content.hash
+        is Action.Merge -> action.merged.hash
+        is Action.UploadDeletion -> DELETION
+        is Action.ApplyRemote, is Action.DeleteLocal, is Action.MarkSynced, is Action.Forget -> null
+    }
 
     /**
      * Decide what to do for one playlist

@@ -87,14 +87,14 @@ class PlaylistSyncTest {
             state.shown()
             delete()
         }
-        settle()  // the device sees the tombstone before the server answers
-        remotePlaylists.answerRefusedWrites()
         settle()
         // and then something else syncs
         remotePlaylists.createOnAnotherDevice("pro-user", "Campfire", emptyList())
         settle()
 
         assertEquals(listOf("Campfire"), newHome().state.shown().playlists.map { it.title })
+        // and the deletion isn't sent again until something changes
+        assertEquals(1, remotePlaylists.refusedWrites)
     }
 
     @Test
@@ -111,8 +111,6 @@ class PlaylistSyncTest {
         val screen = newPlaylistScreen(gig.playlistId)
         screen.state.shown()
         screen.remove(1)  // Wonderwall
-        settle()  // the device sees its edit as saved before the server answers
-        remotePlaylists.answerRefusedWrites()
         settle()
         remotePlaylists.refuseWrites = false
         remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId, hallelujah.tabId))
@@ -133,7 +131,7 @@ class PlaylistSyncTest {
         remotePlaylists.createOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId, hallelujah.tabId))
         val gig = newHome().state.shown().playlists.single()
 
-        // Pro ended on the server; two edits are sent before the server answers either
+        // Pro ended on the server; two edits are refused
         remotePlaylists.refuseWrites = true
         val screen = newPlaylistScreen(gig.playlistId)
         screen.state.shown()
@@ -141,14 +139,132 @@ class PlaylistSyncTest {
         settle()
         screen.remove(1)  // Wonderwall
         settle()
-        remotePlaylists.answerRefusedWrites()
-        settle()
         remotePlaylists.refuseWrites = false
         remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId, hallelujah.tabId, yesterday.tabId))
         settle()
 
         assertEquals(listOf("Creep", "Yesterday"), screen.state.shown().songs.map { it.tab.songName })
         assertEquals(listOf(creep.tabId, yesterday.tabId), remotePlaylists.tabIdsIn("pro-user", "Gig"))
+    }
+
+    @Test
+    fun anEditMadeOfflineIsMergedWithOneMadeElsewhereMeanwhile() = app.scenario {
+        val (creep, wonderwall, hallelujah, yesterday) = listOf("Creep", "Wonderwall", "Hallelujah", "Yesterday").map { backend.addTab(songName = it, artistName = "Artist") }
+        for (tab in listOf(creep, wonderwall, hallelujah, yesterday)) newTabScreen(tab.tabId).state.shown()  // downloaded here
+        signInWithPro("pro-user")
+        remotePlaylists.createOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId))
+        val gig = newHome().state.shown().playlists.single()
+
+        // this phone loses signal and a song is added here, while another device changes the playlist
+        remotePlaylists.online.value = false
+        settle()
+        newTabScreen(hallelujah.tabId).addToPlaylist(gig)
+        settle()
+        remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, yesterday.tabId))
+        remotePlaylists.online.value = true
+        settle()
+
+        assertEquals(listOf("Creep", "Yesterday", "Hallelujah"), newPlaylistScreen(gig.playlistId).state.shown().songs.map { it.tab.songName })
+        assertEquals(listOf(creep.tabId, yesterday.tabId, hallelujah.tabId), remotePlaylists.tabIdsIn("pro-user", "Gig"))
+    }
+
+    @Test
+    fun anEditMadeOfflineIsSentOnceTheServerIsBack() = app.scenario {
+        signInWithPro("pro-user")
+
+        remotePlaylists.online.value = false
+        settle()
+        newHome().createPlaylist("Road trip")
+        settle()
+        assertEquals(emptySet<String>(), remotePlaylists.playlistTitles("pro-user"))
+        remotePlaylists.online.value = true
+        settle()
+
+        assertEquals(setOf("Road trip"), remotePlaylists.playlistTitles("pro-user"))
+    }
+
+    @Test
+    fun aPlaylistDeletedOfflineIsKeptIfEditedElsewhereMeanwhile() = app.scenario {
+        val (creep, wonderwall) = listOf("Creep", "Wonderwall").map { backend.addTab(songName = it, artistName = "Artist") }
+        signInWithPro("pro-user")
+        remotePlaylists.createOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId))
+        val gig = newHome().state.shown().playlists.single()
+
+        remotePlaylists.online.value = false
+        settle()
+        newPlaylistScreen(gig.playlistId).apply {
+            state.shown()
+            delete()
+        }
+        settle()
+        remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId))
+        remotePlaylists.online.value = true
+        settle()
+
+        // the other device's edit wins over the deletion, as when both are online
+        assertEquals(setOf("Gig"), remotePlaylists.playlistTitles("pro-user"))
+        assertEquals(listOf(creep.tabId, wonderwall.tabId), remotePlaylists.tabIdsIn("pro-user", "Gig"))
+        assertEquals(listOf("Gig"), newHome().state.shown().playlists.map { it.title })
+    }
+
+    @Test
+    fun aPlaylistChangedElsewhereWhileItsWrittenIsMerged() = app.scenario {
+        val (creep, wonderwall, hallelujah) = listOf("Creep", "Wonderwall", "Hallelujah").map { backend.addTab(songName = it, artistName = "Artist") }
+        for (tab in listOf(creep, wonderwall, hallelujah)) newTabScreen(tab.tabId).state.shown()  // downloaded here
+        signInWithPro("pro-user")
+        remotePlaylists.createOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId))
+        val gig = newHome().state.shown().playlists.single()
+
+        // another device adds a song after this one planned its write, but before the server has it
+        remotePlaylists.beforeNextWrite = { remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, hallelujah.tabId)) }
+        newTabScreen(wonderwall.tabId).addToPlaylist(gig)
+        settle()
+
+        assertEquals(1, remotePlaylists.conflicts)
+        assertEquals(listOf("Creep", "Hallelujah", "Wonderwall"), newPlaylistScreen(gig.playlistId).state.shown().songs.map { it.tab.songName })
+        assertEquals(listOf(creep.tabId, hallelujah.tabId, wonderwall.tabId), remotePlaylists.tabIdsIn("pro-user", "Gig"))
+    }
+
+    @Test
+    fun aWriteThatDidntReachTheServerIsTriedAgain() = app.scenario {
+        signInWithPro("pro-user")
+
+        // the connection drops for a moment, too briefly for the listener to notice
+        remotePlaylists.unreachableWrites = 1
+        newHome().createPlaylist("Road trip")
+        settle()
+
+        assertEquals(setOf("Road trip"), remotePlaylists.playlistTitles("pro-user"))
+        assertTrue(metrics.named("playlist.sync").none { it.attributes["outcome"] == "error" })
+    }
+
+    @Test
+    fun aPlaylistEditedWhileItsMergeIsWrittenKeepsTheEdit() = app.scenario {
+        val (creep, wonderwall, hallelujah, yesterday) = listOf("Creep", "Wonderwall", "Hallelujah", "Yesterday").map { backend.addTab(songName = it, artistName = "Artist") }
+        for (tab in listOf(creep, wonderwall, hallelujah, yesterday)) newTabScreen(tab.tabId).state.shown()  // downloaded here
+        signInWithPro("pro-user")
+        remotePlaylists.createOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId))
+        val gig = newHome().state.shown().playlists.single()
+        val screen = newPlaylistScreen(gig.playlistId)
+        screen.state.shown()
+
+        // both sides changed while offline, so reconnecting merges them
+        remotePlaylists.online.value = false
+        settle()
+        newTabScreen(hallelujah.tabId).addToPlaylist(gig)
+        settle()
+        remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId, yesterday.tabId))
+        remotePlaylists.holdWrites = true
+        remotePlaylists.online.value = true
+        settleFor(1_000)  // the merge is sent, and waits for the server
+        screen.remove(0)  // Creep, meanwhile
+        settleFor(2_000)
+        remotePlaylists.holdWrites = false
+        remotePlaylists.answerHeldWrites()
+        settle()
+
+        assertEquals(listOf("Wonderwall", "Yesterday", "Hallelujah"), screen.state.shown().songs.map { it.tab.songName })
+        assertEquals(listOf(wonderwall.tabId, yesterday.tabId, hallelujah.tabId), remotePlaylists.tabIdsIn("pro-user", "Gig"))
     }
 
     @Test
@@ -250,27 +366,53 @@ class PlaylistSyncTest {
     }
 
     @Test
-    fun anEditTheAccountRefusedWhileTheAppWasClosedIsSentAgain() = app.scenario {
+    fun anEditTheServerHadntAnsweredWhenTheAppClosedIsSentAgain() = app.scenario {
         val (creep, wonderwall, hallelujah) = listOf("Creep", "Wonderwall", "Hallelujah").map { backend.addTab(songName = it, artistName = "Artist") }
         for (tab in listOf(creep, wonderwall, hallelujah)) newTabScreen(tab.tabId).state.shown()  // downloaded here
         signInWithPro("pro-user")
         remotePlaylists.createOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId))
         val gig = newHome().state.shown().playlists.single()
 
-        remotePlaylists.refuseWrites = true
+        remotePlaylists.holdWrites = true
         newPlaylistScreen(gig.playlistId).apply {
             state.shown()
             remove(1)  // Wonderwall
         }
-        settle()
+        settleFor(3_000)  // sent, and waiting for the server
         restartPlaylistSync(whileClosed = {
-            remotePlaylists.answerRefusedWritesWhileClosed()
-            remotePlaylists.refuseWrites = false
+            remotePlaylists.answerHeldWritesWhileClosed(accepted = false)
+            remotePlaylists.holdWrites = false
             remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId, hallelujah.tabId))
         })
 
         assertEquals(listOf("Creep", "Hallelujah"), newPlaylistScreen(gig.playlistId).state.shown().songs.map { it.tab.songName })
         assertEquals(listOf(creep.tabId, hallelujah.tabId), remotePlaylists.tabIdsIn("pro-user", "Gig"))
+    }
+
+    @Test
+    fun anEditAcceptedJustBeforeTheAppClosedIsntUndoneOrBroughtBack() = app.scenario {
+        val (creep, wonderwall) = listOf("Creep", "Wonderwall").map { backend.addTab(songName = it, artistName = "Artist") }
+        for (tab in listOf(creep, wonderwall)) newTabScreen(tab.tabId).state.shown()  // downloaded here
+        signInWithPro("pro-user")
+        remotePlaylists.createOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId))
+        val gig = newHome().state.shown().playlists.single()
+
+        remotePlaylists.holdWrites = true
+        newTabScreen(wonderwall.tabId).addToPlaylist(gig)
+        settleFor(3_000)  // sent, and waiting for the server
+        // the server saves it, but the app is closed before it hears so
+        restartPlaylistSync(whileClosed = {
+            remotePlaylists.answerHeldWritesWhileClosed(accepted = true)
+            remotePlaylists.holdWrites = false
+        })
+        assertEquals(listOf("Creep", "Wonderwall"), newPlaylistScreen(gig.playlistId).state.shown().songs.map { it.tab.songName })
+
+        // and when the other device takes the song out again, it stays out
+        remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId))
+        settle()
+
+        assertEquals(listOf("Creep"), newPlaylistScreen(gig.playlistId).state.shown().songs.map { it.tab.songName })
+        assertEquals(listOf(creep.tabId), remotePlaylists.tabIdsIn("pro-user", "Gig"))
     }
 
     @Test
