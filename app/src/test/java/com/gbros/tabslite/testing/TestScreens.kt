@@ -23,6 +23,7 @@ import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.create.TextSelection
 import com.gbros.tabslite.ui.account.AccountUiState
 import com.gbros.tabslite.ui.account.AccountViewModel
+import com.gbros.tabslite.ui.common.InviteLinksChoice
 import com.gbros.tabslite.ui.common.JoinUiState
 import com.gbros.tabslite.ui.common.JoinViewModel
 import com.gbros.tabslite.ui.common.TabSharingUiState
@@ -265,9 +266,24 @@ class TestPlaylistScreen internal constructor(
     fun loadPeople() = viewModel.loadPeople()
 
     /**
-     * Tap the remove button next to the person named [name] in the share dialog's People with access
+     * Tap the remove button next to the person named [name] in the share dialog's People with access,
+     * then Remove, keeping any invite links
      */
-    fun removeMember(name: String) = viewModel.removeMember(state.value.people!!.single { it.name == name }.uid)
+    fun removeMember(name: String) {
+        tapRemoveMember(name)
+        confirmRemoval(InviteLinksChoice.Keep)
+    }
+
+    /**
+     * Tap the remove button next to the person named [name], which asks first
+     * ([PlaylistUiState.confirmingRemoval])
+     */
+    fun tapRemoveMember(name: String) = viewModel.askToRemoveMember(state.value.people!!.single { it.name == name }.uid)
+
+    /**
+     * Pick what happens to the invite links in the dialog asking before removing someone
+     */
+    fun confirmRemoval(links: InviteLinksChoice) = viewModel.onRemoveMemberConfirmed(links)
 
     /**
      * Pick the song at [index] (a long press on the first, then taps), or unpick it if it's picked
@@ -583,6 +599,11 @@ class TestTabScreen internal constructor(
     fun saveNote(text: String) = viewModel.onSaveNote(text)
 
     /**
+     * Tap Try again where the note that didn't load would be
+     */
+    fun retryNote() = viewModel.onRetryNote()
+
+    /**
      * Tap Send feedback in the three-dot menu, write [message] and tap Send
      */
     fun reportProblem(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
@@ -802,7 +823,21 @@ class TestTabShareDialog internal constructor(
     /**
      * Tap the remove button next to the person named [name] in People with access
      */
-    fun remove(name: String) = viewModel.removePerson(state.value.people!!.single { it.name == name }.uid)
+    fun remove(name: String) {
+        tapRemove(name)
+        confirmRemoval(InviteLinksChoice.Keep)
+    }
+
+    /**
+     * Tap the remove button next to the person named [name], which asks first
+     * ([TabSharingUiState.confirmingRemoval])
+     */
+    fun tapRemove(name: String) = viewModel.askToRemovePerson(state.value.people!!.single { it.name == name }.uid)
+
+    /**
+     * Pick what happens to the invite links in the dialog asking before removing someone
+     */
+    fun confirmRemoval(links: InviteLinksChoice) = viewModel.onRemovePersonConfirmed(links)
 
     /**
      * Tap Stop having access, on a tab someone shared with the user

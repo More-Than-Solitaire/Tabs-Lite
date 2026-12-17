@@ -107,6 +107,8 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
 
     private fun access(id: String) = "${playlist(id)}/${SharingRules.ACCESS_COLLECTION}"
 
+    private fun invites(id: String) = "${playlist(id)}/${SharingRules.INVITES_COLLECTION}"
+
 
     override suspend fun readInvite(id: String, secret: String): SharingRules.Invite? = firestoreCall {
         SharingRules.parseInvite(firestore.get(invite(id, secret), serverOnly = true)?.fields)
@@ -128,6 +130,22 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
             FirestoreWrite.Update(playlist(id), mapOf(SharingRules.MEMBERS_FIELD to FirestoreFieldValue.ArrayRemove(listOf(uid)))),
             FirestoreWrite.Delete("${access(id)}/$uid"),
         )
+    }
+
+    override suspend fun hasLiveInvites(id: String, nowMs: Long): Boolean = firestoreCall {
+        val query = FirestoreQuery(invites(id), BridgedTabsBackend.liveInvites(nowMs), limit = 1)
+        firestore.get(query, serverOnly = true).documents.isNotEmpty()
+    }
+
+    override suspend fun cancelLiveInvites(id: String, nowMs: Long) = firestoreCall {
+        // a page at a time, deleted in batches small enough for the rules, which read the playlist for each
+        val query = FirestoreQuery(invites(id), BridgedTabsBackend.liveInvites(nowMs), limit = BridgedTabsBackend.INVITES_PER_QUERY)
+        do {
+            val found = firestore.get(query, serverOnly = true).documents
+            for (chunk in found.chunked(BridgedTabsBackend.DELETE_BATCH_SIZE)) {
+                firestore.batch(*chunk.map { FirestoreWrite.Delete("${invites(id)}/${it.id}") }.toTypedArray())
+            }
+        } while (found.size >= query.limit)
     }
 
     override suspend fun readAccess(id: String): List<SharingRules.Access> = firestoreCall {

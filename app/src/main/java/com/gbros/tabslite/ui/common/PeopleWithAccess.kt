@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +69,75 @@ fun PeopleWithAccess(
                 }
             }
         }
+    }
+}
+
+/**
+ * Asks before removing someone from a private tab or playlist, as the website does. If invite links
+ * still work, they could use one to come back, so it offers cancelling them, cancelling them and
+ * making a new one (Pro), or keeping them.
+ *
+ * @param isTab Whether it's a tab (otherwise a playlist)
+ */
+@Composable
+fun RemovePersonDialog(
+    state: RemovePersonUiState,
+    isTab: Boolean,
+    onConfirm: (links: InviteLinksChoice) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val name = state.person.name.ifBlank { stringResource(R.string.person_without_name) }
+    AlertDialog(
+        icon = { Icon(Icons.Default.PersonRemove, contentDescription = null) },
+        title = { Text(stringResource(R.string.remove_person_title, name)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(if (isTab) R.string.remove_person_tab else R.string.remove_person_playlist))
+                if (isTab && state.person.playlist != null) Text(stringResource(R.string.remove_person_through_playlist))
+                when {
+                    state.checkFailed -> Text(stringResource(R.string.remove_person_check_failed), color = MaterialTheme.colorScheme.error)
+                    state.hasLiveInvites == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp).size(18.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.remove_person_checking_links))
+                    }
+                    state.hasLiveInvites == true -> Text(stringResource(R.string.remove_person_live_links))
+                }
+            }
+        },
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            // stacked, since there can be four
+            Column(horizontalAlignment = Alignment.End) {
+                when (state.hasLiveInvites) {
+                    true -> {
+                        TextButton(onClick = { onConfirm(InviteLinksChoice.Cancel) }) {
+                            Text(stringResource(R.string.action_remove_cancel_links), color = MaterialTheme.colorScheme.error)
+                        }
+                        if (state.canMakeNewLink) {
+                            TextButton(onClick = { onConfirm(InviteLinksChoice.Replace) }) { Text(stringResource(R.string.action_remove_new_link)) }
+                        }
+                        TextButton(onClick = { onConfirm(InviteLinksChoice.Keep) }) { Text(stringResource(R.string.action_remove_keep_links)) }
+                    }
+                    false -> TextButton(onClick = { onConfirm(InviteLinksChoice.Keep) }) {
+                        Text(stringResource(R.string.action_remove_person_confirm), color = MaterialTheme.colorScheme.error)
+                    }
+                    null -> Unit
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.generic_action_cancel)) }
+            }
+        },
+    )
+}
+
+@Composable @Preview
+private fun RemovePersonDialogWithLinksPreview() {
+    AppTheme {
+        RemovePersonDialog(
+            state = RemovePersonUiState(SharingRules.Access("1", "Ada", 0, null), hasLiveInvites = true, canMakeNewLink = true),
+            isTab = false,
+            onConfirm = {},
+            onDismiss = {},
+        )
     }
 }
 

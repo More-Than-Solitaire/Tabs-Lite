@@ -167,6 +167,12 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     override suspend fun fetchTabInvite(tabId: String, secret: String): SharingRules.Invite? = throw AccountsUnavailableException()
 
+    override suspend fun hasLiveTabInvites(tabId: String, nowMs: Long): Boolean = throw AccountsUnavailableException()
+
+    override suspend fun cancelTabInvites(tabId: String, nowMs: Long): Unit = throw AccountsUnavailableException()
+
+    override suspend fun cancelTabInvitesBy(tabId: String, uid: String): Unit = throw AccountsUnavailableException()
+
     override suspend fun joinTab(tabId: String, uid: String, access: Map<String, Any>): Unit = throw AccountsUnavailableException()
 
     override suspend fun removeTabReader(tabId: String, uid: String): Unit = throw AccountsUnavailableException()

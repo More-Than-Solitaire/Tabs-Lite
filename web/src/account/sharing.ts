@@ -44,10 +44,13 @@ import {
   tabsToShareVia,
   uidsOf,
   cameThroughPlaylist,
+  canEditDirectly,
+  tabsSharedThrough,
   type Access,
   type InviteTarget,
 } from '../model/sharing';
 import { getLibrary } from '../store/library';
+import { findSavedTabs } from '../store/offline';
 import { getAccount, loadAuth, subscribeAccount, type AccountState } from './account';
 
 /**
@@ -552,27 +555,38 @@ export async function removeTabReader(tab: Tab, readerUid: string): Promise<void
 }
 
 /**
- * Removes one person from a playlist the account owns: off `members`, their access document
- * deleted, and off the account's private tabs in it that they joined through the playlist.
+ * Removes one person from a playlist the account owns: off the account's private and pending tabs
+ * they joined through it, then off `members` with their access document deleted, then off those
+ * tabs again in case they joined one in between. Their tabs go first, so if removing them fails
+ * partway they're still listed and it can be tried again.
  */
 export async function removePlaylistMember(playlistId: string, memberUid: string): Promise<void> {
   const uid = getAccount().user?.uid;
   if (!uid) throw new ShareError('Sign in first.');
+  await removeFromTabsSharedThrough(playlistId, memberUid, uid);
   const batch = writeBatch(db);
   batch.update(doc(db, PLAYLISTS, playlistId), { members: arrayRemove(memberUid) });
   batch.delete(doc(db, PLAYLISTS, playlistId, 'access', memberUid));
   await batch.commit();
+  await removeFromTabsSharedThrough(playlistId, memberUid, uid);
+  await refreshShares().catch(() => undefined);
+}
 
-  const playlist = getPlaylist(getLibrary(), playlistId);
-  const saved = await fetchTabs(playlist?.entries.map((e) => e.tabId) ?? []);
-  const own = [...saved.values()].filter((tab) => isAuthor(tab, uid)).map((tab) => tab.id);
+/**
+ * Takes `memberUid` off `uid`'s private and pending tabs that they joined through the playlist:
+ * those in it, and those saved in this browser that were taken out of it but still share through it.
+ */
+async function removeFromTabsSharedThrough(playlistId: string, memberUid: string, uid: string): Promise<void> {
+  const inPlaylist = new Set(getPlaylist(getLibrary(), playlistId)?.entries.map((e) => e.tabId) ?? []);
+  const saved = [...(await fetchTabs([...inPlaylist])).values()];
+  const elsewhere = await findSavedTabs((tab) => tab.sharedVia.includes(playlistId)).catch(() => []);
+  const own = tabsSharedThrough([...saved, ...elsewhere], new Set([...saved].map((tab) => tab.id)), playlistId, uid);
   // who can read them now, not when they were saved here, since people join the tabs from their own devices
   const tabs = await refreshTabs(own);
   for (const tab of tabs.values()) {
-    if (!isPrivate(tab) || !tab.readers.includes(memberUid)) continue;
+    if (!canEditDirectly(tab, uid) || !tab.readers.includes(memberUid)) continue;
     const access = await getDoc(doc(db, 'tabs', tab.id, 'access', memberUid));
     if (!cameThroughPlaylist(access.exists() ? parseAccess(memberUid, access.data()) : null, playlistId)) continue;
     await removeTabReader(tab, memberUid);
   }
-  await refreshShares().catch(() => undefined);
 }

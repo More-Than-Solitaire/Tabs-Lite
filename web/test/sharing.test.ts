@@ -23,6 +23,7 @@ import {
   peopleWithAccess,
   suggestedName,
   tabsToJoin,
+  tabsSharedThrough,
   tabsToShareVia,
   validateName,
   type PrivateTabInfo,
@@ -194,6 +195,19 @@ describe('private tabs', () => {
       tab({ id: 'mine' }),
     ];
     expect(tabsToShareVia(tabs, 'P', 'owner')).toEqual(['mine']);
+  });
+
+  it("checks the owner's private and pending tabs in or shared through a playlist when someone leaves it", () => {
+    const tabs = [
+      tab({ id: 'in' }),
+      tab({ id: 'pending', status: 'pending' }),
+      tab({ id: 'taken-out', sharedVia: ['P'] }),
+      tab({ id: 'other-playlist', sharedVia: ['Q'] }),
+      tab({ id: 'public', status: 'approved' }),
+      tab({ id: 'theirs', contributorUid: 'someone' }),
+    ];
+    const inPlaylist = new Set(['in', 'pending', 'public', 'theirs']);
+    expect(tabsSharedThrough(tabs, inPlaylist, 'P', 'owner')).toEqual(['in', 'pending', 'taken-out']);
   });
 });
 

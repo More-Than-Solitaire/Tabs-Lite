@@ -3,7 +3,9 @@ package com.gbros.tabslite.ui.playlist
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.ui.common.InviteLinksChoice
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.common.RemovePersonUiState
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.playlist.Playlist
@@ -119,6 +121,11 @@ data class PlaylistUiState(
     val removingMembers: Set<String> = emptySet(),
 
     /**
+     * Asking before removing someone, or null
+     */
+    val confirmingRemoval: RemovePersonUiState? = null,
+
+    /**
      * The songs picked to add to another playlist
      */
     val selection: SongSelectionUiState = SongSelectionUiState(),
@@ -164,6 +171,7 @@ class PlaylistViewModel(
         val people: List<SharingRules.Access>? = null,
         val isLoadingPeople: Boolean = false,
         val removingMembers: Set<String> = emptySet(),
+        val confirmingRemoval: RemovePersonUiState? = null,
     )
 
     private val shareProgress = MutableStateFlow(ShareProgress())
@@ -196,6 +204,7 @@ class PlaylistViewModel(
             people = share.people,
             isLoadingPeople = share.isLoadingPeople,
             removingMembers = share.removingMembers,
+            confirmingRemoval = share.confirmingRemoval?.copy(canMakeNewLink = isPlus),
         )
     }
 
@@ -297,16 +306,67 @@ class PlaylistViewModel(
     }
 
     /**
-     * Stop sharing the playlist with the person with [uid], and the private tabs in it they joined
-     * through it
+     * Stop sharing the playlist with the person with [uid] right away, leaving the invite links as
+     * they are ([askToRemoveMember] asks first)
      */
-    fun removeMember(uid: String) {
+    fun removeMember(uid: String) = removeMember(uid, InviteLinksChoice.Keep)
+
+    /**
+     * Ask before removing the person with [uid], checking for invite links that still work:
+     * [PlaylistUiState.confirmingRemoval]
+     */
+    fun askToRemoveMember(uid: String) {
+        val person = shareProgress.value.people?.firstOrNull { it.uid == uid } ?: return
+        if (uid in shareProgress.value.removingMembers) return
+        shareProgress.update { it.copy(confirmingRemoval = RemovePersonUiState(person)) }
+        viewModelScope.launch {
+            val hasLinks = try {
+                playlists.hasLiveInvites(playlistId)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                AppLog.w(TAG, "Couldn't check for invites to playlist $playlistId", ex)
+                null
+            }
+            shareProgress.update { p ->
+                val asking = p.confirmingRemoval?.takeIf { it.person.uid == uid } ?: return@update p
+                p.copy(confirmingRemoval = asking.copy(hasLiveInvites = hasLinks, checkFailed = hasLinks == null))
+            }
+        }
+    }
+
+    /**
+     * Don't remove the person [askToRemoveMember] asked about
+     */
+    fun onRemoveMemberDismissed() {
+        shareProgress.update { it.copy(confirmingRemoval = null) }
+    }
+
+    /**
+     * Remove the person [askToRemoveMember] asked about, doing [links] with the invite links that
+     * still work
+     */
+    fun onRemoveMemberConfirmed(links: InviteLinksChoice) {
+        val asking = shareProgress.value.confirmingRemoval ?: return
+        shareProgress.update { it.copy(confirmingRemoval = null) }
+        removeMember(asking.person.uid, if (asking.hasLiveInvites == true) links else InviteLinksChoice.Keep)
+    }
+
+    /**
+     * Stop sharing the playlist with the person with [uid], and the private tabs in it they joined
+     * through it. With [links] [InviteLinksChoice.Cancel] or [InviteLinksChoice.Replace], the invite
+     * links that still work are cancelled first, as the website does: if removing them then fails,
+     * they can't come back while it's tried again.
+     */
+    private fun removeMember(uid: String, links: InviteLinksChoice) {
         if (uid in shareProgress.value.removingMembers) return
         shareProgress.update { it.copy(removingMembers = it.removingMembers + uid) }
         viewModelScope.launch {
             try {
+                if (links != InviteLinksChoice.Keep) playlists.cancelInviteLinks(playlistId)
                 playlists.removeMember(playlistId, uid)
                 shareProgress.update { it.copy(removingMembers = it.removingMembers - uid, people = it.people?.filter { person -> person.uid != uid }) }
+                if (links == InviteLinksChoice.Replace) invite()
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {

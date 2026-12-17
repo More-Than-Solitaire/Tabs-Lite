@@ -556,23 +556,47 @@ class PlaylistRepository(
     suspend fun peopleWithAccess(playlistId: Int): List<SharingRules.Access> = sharing.peopleWithAccess(playlistId)
 
     /**
+     * Whether the playlist has invite links that still work, which someone removed could use to
+     * come back
+     */
+    suspend fun hasLiveInvites(playlistId: Int): Boolean = sharing.hasLiveInvites(dataAccess.getPlaylist(playlistId).syncId)
+
+    /**
+     * Cancel the playlist's invite links that still work, for everyone who hasn't joined yet
+     */
+    suspend fun cancelInviteLinks(playlistId: Int) = sharing.cancelInviteLinks(dataAccess.getPlaylist(playlistId).syncId)
+
+    /**
      * Stop sharing a playlist with the person with [memberUid]. They're also taken off the
-     * account's private tabs in it that they joined through it.
+     * account's private and pending tabs that they joined through it: those in it, and those taken
+     * out of it that still share through it. Their tabs go first, so if removing them fails partway
+     * they're still listed and it can be tried again; and once they're off the playlist the tabs
+     * are checked again, in case they joined one in between.
      */
     suspend fun removeMember(playlistId: Int, memberUid: String) {
         val syncId = dataAccess.getPlaylist(playlistId).syncId
+        val uid = account.signedInUid.value
+        if (uid != null) removeFromTabsSharedThrough(playlistId, syncId, uid, memberUid)
         sharing.removeMember(syncId, memberUid)
+        if (uid != null) removeFromTabsSharedThrough(playlistId, syncId, uid, memberUid)
+    }
 
-        val uid = account.signedInUid.value ?: return
-        val ownPrivateTabIds = dataAccess.getTabsInPlaylist(playlistId).filter { it.isPrivate && it.isWrittenBy(uid) }.map { it.tabId }
+    /**
+     * Take [memberUid] off [uid]'s private and pending tabs that they joined through the playlist
+     * [syncId]. A pending tab keeps its readers for when its review is cancelled, so it counts too.
+     */
+    private suspend fun removeFromTabsSharedThrough(playlistId: Int, syncId: String, uid: String, memberUid: String) {
+        val inPlaylist = dataAccess.getTabsInPlaylist(playlistId).filter { it.isEditableBy(uid) }
+        val sharedThrough = dataAccess.getOwnEditableTabs(uid).filter { syncId in it.sharedVia }
+        val tabIds = (inPlaylist + sharedThrough).map { it.tabId }.distinct()
         // what the server has now, since people join the tabs from their own devices
-        val readByMember = ownPrivateTabIds.chunked(TabsBackend.MAX_TABS_PER_FETCH).flatMap { chunk ->
+        val readByMember = tabIds.chunked(TabsBackend.MAX_TABS_PER_FETCH).flatMap { chunk ->
             try {
                 backend.fetchTabs(chunk)
             } catch (ex: NotFoundException) {
                 emptyList()
             }
-        }.filter { memberUid in it.readers }
+        }.filter { it.isEditableBy(uid) && memberUid in it.readers }
         for (tab in readByMember) {
             if (SharingRules.cameThroughPlaylist(backend.fetchTabAccess(tab.tabId, memberUid), syncId)) {
                 withWriteTimeout { backend.removeTabReader(tab.tabId, memberUid) }

@@ -111,6 +111,22 @@ interface RemotePlaylistStore {
     suspend fun removeMember(id: String, uid: String)
 
     /**
+     * Whether the playlist [id] has invites that haven't expired by [nowMs], whose links would let
+     * someone join. Only its owner can list them.
+     *
+     * @throws com.gbros.tabslite.utilities.AccessDeniedException if the server refuses
+     */
+    suspend fun hasLiveInvites(id: String, nowMs: Long): Boolean
+
+    /**
+     * Delete the invites to the playlist [id] that haven't expired by [nowMs], so their links stop
+     * working. People who joined with them stay. Only its owner can.
+     *
+     * @throws com.gbros.tabslite.utilities.AccessDeniedException if the server refuses
+     */
+    suspend fun cancelLiveInvites(id: String, nowMs: Long)
+
+    /**
      * How each member joined the playlist [id] (its `access` documents). Only the owner can read them all.
      */
     suspend fun readAccess(id: String): List<SharingRules.Access>

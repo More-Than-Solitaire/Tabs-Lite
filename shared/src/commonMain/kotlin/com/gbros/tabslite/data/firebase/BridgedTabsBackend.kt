@@ -551,6 +551,19 @@ class BridgedTabsBackend(
         AppLog.v(TAG, "Removed a reader from tab $tabId")
     }
 
+    override suspend fun hasLiveTabInvites(tabId: String, nowMs: Long): Boolean = firestoreCall {
+        firestore.get(FirestoreQuery(tabInvites(tabId), liveInvites(nowMs), limit = 1), serverOnly = true).documents.isNotEmpty()
+    }
+
+    override suspend fun cancelTabInvites(tabId: String, nowMs: Long) {
+        firestoreCall { deleteAll(FirestoreQuery(tabInvites(tabId), liveInvites(nowMs), limit = INVITES_PER_QUERY)) }
+        AppLog.v(TAG, "Cancelled the invites to tab $tabId")
+    }
+
+    override suspend fun cancelTabInvitesBy(tabId: String, uid: String) {
+        firestoreCall { deleteAll(FirestoreQuery(tabInvites(tabId), FirestoreFilter.EqualTo("by", uid), limit = INVITES_PER_QUERY)) }
+    }
+
     override suspend fun fetchTabAccess(tabId: String): List<SharingRules.Access> = firestoreCall {
         firestore.get(FirestoreQuery(tabAccess(tabId), null, limit = SharingRules.MAX_READERS), serverOnly = true).documents.map { SharingRules.parseAccess(it.id, it.fields) }
     }
@@ -585,7 +598,7 @@ class BridgedTabsBackend(
 
     private fun Map<String, Any?>.string(name: String): String = this[name] as? String ?: ""
 
-    private companion object {
+    internal companion object {
         const val TABS = "tabs"
         const val SONGS = "songs"
         const val ARTISTS = "artists"
@@ -600,6 +613,11 @@ class BridgedTabsBackend(
          * The most invites read at once while deleting them, as the website's `cancelInvites`
          */
         const val INVITES_PER_QUERY = 100
+
+        /**
+         * Invites that haven't expired by [nowMs]
+         */
+        fun liveInvites(nowMs: Long): FirestoreFilter = FirestoreFilter.GreaterThan("expiresAt", FirestoreFieldValue.Timestamp(nowMs))
 
         /** The statuses of tabs anyone can read */
         val PUBLIC_STATUSES = listOf(Tab.STATUS_APPROVED, Tab.STATUS_PENDING)

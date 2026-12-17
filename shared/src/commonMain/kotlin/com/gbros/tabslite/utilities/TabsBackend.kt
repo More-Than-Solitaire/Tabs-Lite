@@ -249,6 +249,30 @@ interface TabsBackend {
     suspend fun removeTabReader(tabId: String, uid: String)
 
     /**
+     * Whether the tab with [tabId] has invites that haven't expired by [nowMs]. Only its author can
+     * list them all.
+     *
+     * @throws AccessDeniedException if the server refuses
+     */
+    suspend fun hasLiveTabInvites(tabId: String, nowMs: Long): Boolean
+
+    /**
+     * Delete the invites to the tab with [tabId] that haven't expired by [nowMs], whoever made
+     * them, so their links stop working (its author only). People who joined stay.
+     *
+     * @throws AccessDeniedException if the server refuses
+     */
+    suspend fun cancelTabInvites(tabId: String, nowMs: Long)
+
+    /**
+     * Delete the invites to the tab with [tabId] that [uid] made, so they can't use one to come back
+     * once they're removed (its author only)
+     *
+     * @throws AccessDeniedException if the server refuses
+     */
+    suspend fun cancelTabInvitesBy(tabId: String, uid: String)
+
+    /**
      * How each reader joined the tab with [tabId] (its `access` documents). Only its author can
      * read them all.
      *

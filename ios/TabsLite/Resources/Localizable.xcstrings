@@ -840,6 +840,18 @@
         }
       }
     },
+    "action_remove_cancel_links": {
+      "comment": "Button in the dialog that asks before removing someone: removes them and cancels the invite links that still work",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove and cancel links"
+          }
+        }
+      }
+    },
     "action_remove_from_favorites": {
       "comment": "Menu item that removes the tab from the Favorites playlist",
       "extractionState": "manual",
@@ -852,6 +864,30 @@
         }
       }
     },
+    "action_remove_keep_links": {
+      "comment": "Button in the dialog that asks before removing someone: removes them and leaves the invite links working",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove and keep links"
+          }
+        }
+      }
+    },
+    "action_remove_new_link": {
+      "comment": "Button in the dialog that asks before removing someone: removes them, cancels the invite links that still work, and makes a new one to send to others (Tabs Lite Pro)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove and make a new link"
+          }
+        }
+      }
+    },
     "action_remove_person": {
       "comment": "Screen reader label of the button that stops sharing a private tab or playlist with one person. %1$@ is the name they chose",
       "extractionState": "manual",
@@ -860,6 +896,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove %1$@"
+          }
+        }
+      }
+    },
+    "action_remove_person_confirm": {
+      "comment": "Button in the dialog that asks before removing someone from a private tab or playlist, when there are no invite links to deal with",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
           }
         }
       }
@@ -5951,6 +5999,90 @@
         }
       }
     },
+    "remove_person_check_failed": {
+      "comment": "In the dialog that asks before removing someone, when checking for invite links failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't check for invite links. Check your internet connection and try again."
+          }
+        }
+      }
+    },
+    "remove_person_checking_links": {
+      "comment": "In the dialog that asks before removing someone, while checking whether invite links still work",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking for invite links…"
+          }
+        }
+      }
+    },
+    "remove_person_live_links": {
+      "comment": "In the dialog that asks before removing someone, when invite links to the tab or playlist still work (they last 7 days)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite links you shared still work, so they could use one to come back. You can cancel them for everyone who hasn't joined yet."
+          }
+        }
+      }
+    },
+    "remove_person_playlist": {
+      "comment": "In the dialog that asks before removing someone from a shared playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They won't be able to open this playlist any more, or your private tabs they opened through it."
+          }
+        }
+      }
+    },
+    "remove_person_tab": {
+      "comment": "In the dialog that asks before removing someone from a private tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They won't be able to open this tab any more."
+          }
+        }
+      }
+    },
+    "remove_person_through_playlist": {
+      "comment": "In the dialog that asks before removing someone from a private tab, when they got access to it through a shared playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They got this tab through a playlist. Remove them from the playlist too, or they can open it from there again."
+          }
+        }
+      }
+    },
+    "remove_person_title": {
+      "comment": "Title of the dialog that asks before stopping sharing a private tab or playlist with one person. %1$@ is the name they chose",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %1$@?"
+          }
+        }
+      }
+    },
     "search_result_type_count": {
       "comment": "Badge on a search result: a kind of tab (e.g. Chords) and how many versions of that kind the song has",
       "extractionState": "manual",
@@ -6933,6 +7065,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only you can see this note"
+          }
+        }
+      }
+    },
+    "tab_note_load_failed": {
+      "comment": "Shown above the tab, in place of the user's private note, when it couldn't be loaded (for example with no internet); a Try again button is next to it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load your note"
+          }
+        }
+      }
+    },
+    "tab_note_loading": {
+      "comment": "Menu item on the tab screen, greyed out, shown while the user's private note on the tab is loading",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading your note…"
+          }
+        }
+      }
+    },
+    "tab_note_reload": {
+      "comment": "Menu item on the tab screen, shown when the user's private note on the tab couldn't be loaded, that tries loading it again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load your note again"
           }
         }
       }
