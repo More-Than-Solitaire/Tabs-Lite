@@ -202,4 +202,31 @@ class ChordFollowerTest {
         assertEquals(4, follower.state.eventIndex)
         assertEquals(5, follower.play("G", 2.0))
     }
+
+    @Test
+    fun staysOnTheFirstChordWhenTheSongEndsOnItToo() {
+        // a long intro on C, in a song that ends on C: the last chord sounds just as right as the first
+        val follower = ChordFollower(sequence(song))
+        follower.play("C", 90.0)
+        assertEquals(0, follower.state.eventIndex)
+        assertEquals(1, follower.play("G", 2.0))
+    }
+
+    @Test
+    fun staysOnTheFirstChordWhileStrummingIt() {
+        val follower = ChordFollower(sequence(song))
+        var frames = 0
+        follower.hear(90.0) {
+            heard("C").let { ChromaFrame(it.chroma, it.rms, flux = if (frames++ % 12 == 0) 1.0 else 0.0, flatness = it.flatness) }
+        }
+        assertEquals(0, follower.state.eventIndex)
+    }
+
+    @Test
+    fun staysOnTheLastChord() {
+        val follower = ChordFollower(sequence(song))
+        songChords.forEach { follower.play(it, 2.0) }
+        follower.play("C", 90.0)
+        assertEquals(songChords.size - 1, follower.state.eventIndex)
+    }
 }

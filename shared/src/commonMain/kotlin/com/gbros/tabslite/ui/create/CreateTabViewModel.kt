@@ -974,6 +974,8 @@ class CreateTabViewModel(
 
     override fun moveChord(line: Int, chordIndex: Int, delta: Int) = editEditor { it.moveChord(line, chordIndex, delta) }
 
+    override fun moveChordTo(line: Int, chordIndex: Int, to: DocPosition) = editEditor { it.moveChordTo(line, chordIndex, to) }
+
     override fun removeChord(line: Int, chordIndex: Int) = editEditor { it.removeChord(line, chordIndex) }
 
     override fun insertSectionHeader(name: String) {
@@ -1048,10 +1050,11 @@ class CreateTabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Error adding the new song of a new tab", ex, "create_tab.add_song")
-                form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.ErrorCreatingSong, errorDetails = ex.message ?: "")) }
+                form.update { it.copy(submissionStatus = submissionError(ex, Message.ErrorCreatingSong)) }
                 return@launch
             }
             val newTab = TabRequestType(
+                id = unansweredTab?.takeIf { it.song_id == songId && (it.status == Tab.STATUS_PRIVATE) == current.keepPrivate }?.id.orEmpty(),
                 song_id = songId,
                 content = content,
                 version_description = versionDescription,
@@ -1068,10 +1071,22 @@ class CreateTabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Error submitting tab (private ${current.keepPrivate})", ex, if (current.keepPrivate) "tab.save_private" else "create_tab.submit")
-                form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.TabCreationFailed, errorDetails = ex.message ?: "")) }
+                unansweredTab = newTab.takeIf { ex is TabsBackend.NoInternetException }
+                form.update { it.copy(submissionStatus = submissionError(ex, Message.TabCreationFailed)) }
             }
         }
     }
+
+    /**
+     * A new tab that was sent but not answered in time. The server may still get it, so submitting again sends it
+     * with the same ID rather than adding another.
+     */
+    private var unansweredTab: TabRequestType? = null
+
+    /** What to show when submitting failed with [ex]: that the server couldn't be reached, or else [message] */
+    private fun submissionError(ex: Exception, message: Message) =
+        if (ex is TabsBackend.NoInternetException) LoadingState.Error(Message.SharingNoInternet)
+        else LoadingState.Error(message = message, errorDetails = ex.message ?: "")
 
     /**
      * Add the picked new song, and its artist if they don't exist yet, as the tab is submitted. What's added is
@@ -1136,7 +1151,7 @@ class CreateTabViewModel(
                     ErrorReports.unexpected(TAG, "Error submitting a fix to tab $tabId", ex, "create_tab.submit_fix", tags)
                 }
                 val message = if (editOwn) Message.TabSaveFailed else Message.FixFailed
-                form.update { it.copy(submissionStatus = LoadingState.Error(message = message, errorDetails = ex.message ?: "")) }
+                form.update { it.copy(submissionStatus = submissionError(ex, message)) }
             }
         }
     }

@@ -5050,6 +5050,18 @@
         }
       }
     },
+    "message_visual_editor_hint_drag": {
+      "comment": "Hint shown above the visual tab editor explaining how to add and move chords",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap above a word to add a chord. Drag a chord to move it, or tap it to change or delete it."
+          }
+        }
+      }
+    },
     "page_turner_selection_autoscroll": {
       "comment": "Page turner option: pressing forward starts or pauses autoscroll. This is the default option.",
       "extractionState": "manual",

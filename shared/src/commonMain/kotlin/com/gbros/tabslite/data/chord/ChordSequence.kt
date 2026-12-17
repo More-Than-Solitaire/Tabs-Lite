@@ -43,6 +43,14 @@ class ChordSequence(
      */
     val distinctChords: List<ChordEvent> = events.distinctBy { it.name }
 
+    /**
+     * The chord being played at character [charOffset] of the block at [blockIndex]: the last one before it in the
+     * block, or else the next one in the tab. Null if there are no more chords.
+     */
+    fun eventAt(blockIndex: Int, charOffset: Int): ChordEvent? =
+        events.lastOrNull { it.blockIndex == blockIndex && it.charOffset <= charOffset }
+            ?: events.firstOrNull { it.blockIndex >= blockIndex }
+
     companion object {
 
         val EMPTY = ChordSequence(emptyList(), emptyList())

@@ -11,6 +11,7 @@ import com.gbros.tabslite.ui.create.SubmitProblem
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,6 +62,65 @@ class CreateTest {
         screen.submitTab()
         assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
         assertEquals(2, backend.tabsOf("Wonderwall").size)
+    }
+
+    @Test
+    fun submittingWhenTheServerNeverAnswersGivesUp() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Verse]\n{ch:Em7}Today is gona be the day", difficulty = "novice")
+        val noAnswer = LoadingState.Error(Message.SharingNoInternet)
+
+        val newTab = newCreateTab(wonderwall.songId)
+        newTab.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        newTab.difficultyUpdated(TabDifficulty.novice)
+        newTab.tuningUpdated(TabTuning.Standard)
+        newTab.state.shown()
+        backend.failure = FakeTabsBackend.Failure.Timeout
+        newTab.submitTab()
+        assertEquals(noAnswer, newTab.state.shown().submissionStatus)
+        // what was written is still there to try again with
+        assertTrue(newTab.state.shown().hasUnsavedChanges)
+        backend.failure = null
+        newTab.submitTab()
+        assertEquals(LoadingState.Success, newTab.state.shown().submissionStatus)
+
+        // changing the user's own tab
+        val own = newEditOwnTab(wonderwall.songId, newTab.state.shown().createdTabId!!)
+        own.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day that")
+        own.state.shown()
+        backend.failure = FakeTabsBackend.Failure.Timeout
+        own.submitTab()
+        assertEquals(noAnswer, own.state.shown().submissionStatus)
+        backend.failure = null
+
+        // and suggesting a fix to someone else's
+        val fix = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        fix.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        fix.state.shown()
+        backend.failure = FakeTabsBackend.Failure.Timeout
+        fix.submitTab()
+        assertEquals(noAnswer, fix.state.shown().submissionStatus)
+    }
+
+    @Test
+    fun aTabWhoseAnswerWasLostIsNotAddedTwice() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
+
+        backend.failure = FakeTabsBackend.Failure.AnswerLost
+        screen.submitTab()
+        assertEquals(LoadingState.Error(Message.SharingNoInternet), screen.state.shown().submissionStatus)
+
+        backend.failure = null
+        screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day that")
+        screen.submitTab()
+        assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
+        val added = backend.tabsOf("Wonderwall").filter { it.tabId != wonderwall.tabId }
+        assertEquals(listOf("[Verse]\n{ch:Em7}Today is gonna be the day that"), added.map { it.content })
     }
 
     @Test

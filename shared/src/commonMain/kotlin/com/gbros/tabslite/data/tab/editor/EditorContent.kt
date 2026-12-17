@@ -124,6 +124,24 @@ data class EditorContent(val lines: List<DocLine>) {
         }
     }
 
+    /**
+     * Move a chord to [to], on the same line or another one, as when it's dragged there. A chord already at that
+     * column, and any in the way of that one, are pushed right. Nothing moves if [to] isn't on a line of text.
+     */
+    fun moveChordTo(line: Int, chordIndex: Int, to: DocPosition): EditorContent {
+        val chord = (lines.getOrNull(line)?.line as? ChordLine)?.chords?.getOrNull(chordIndex) ?: return this
+        if (lines.getOrNull(to.line)?.line !is ChordLine) return this
+        val column = to.column.coerceAtLeast(0)
+        if (to.line == line && column == chord.offset) return this
+        return removeChord(line, chordIndex).updateChordLine(to.line) {
+            val (before, after) = it.chords.partition { c -> c.offset < column }
+            var free = column + 1
+            it.copy(chords = before + chord.copy(offset = column) + after.map { c ->
+                c.copy(offset = maxOf(c.offset, free)).also { pushed -> free = pushed.offset + 1 }
+            })
+        }
+    }
+
     fun removeChord(line: Int, chordIndex: Int): EditorContent = updateChordLine(line) {
         if (chordIndex !in it.chords.indices) it else it.copy(chords = it.chords.filterIndexed { i, _ -> i != chordIndex })
     }
