@@ -13,9 +13,15 @@ export interface NameRange {
   end: string;
 }
 
-/** The name ranges that make up a letter. `#` is everything before "A" (digits, punctuation). */
+/** The name ranges that make up a letter. `#` is everything that isn't A to Z: digits, punctuation, and other letters such as É. */
 export function letterRanges(letter: string): NameRange[] {
-  if (letter === '#') return [{ start: '', end: 'A' }];
+  if (letter === '#') {
+    return [
+      { start: '', end: 'A' },
+      { start: '[', end: 'a' },
+      { start: '{', end: '\u{10ffff}' },
+    ];
+  }
   const upper = letter.toUpperCase();
   const lower = letter.toLowerCase();
   const next = (c: string) => String.fromCharCode(c.charCodeAt(0) + 1);
@@ -31,10 +37,10 @@ export function isLetter(value: string | null | undefined): value is string {
 
 /**
  * Sort key that matches Firestore's order within each stream of a letter and orders the streams
- * together: the first character is upper-cased, the rest compared by code point as Firestore does.
+ * together: a first letter from a to z is upper-cased, the rest compared by code point as Firestore does.
  */
 export function browseKey(name: string): string {
-  return name.charAt(0).toUpperCase() + name.slice(1);
+  return name.replace(/^[a-z]/, (letter) => letter.toUpperCase());
 }
 
 function compareKeys(a: string, b: string): number {

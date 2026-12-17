@@ -33,6 +33,8 @@ export function ShareButton({
   const link = share?.link ? shareLink(playlistId) : null;
   const members = share?.members ?? 0;
   const [open, setOpen] = useState(false);
+  /** How often the invite links were cancelled, so a cancelled link isn't still shown */
+  const [cancelled, setCancelled] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -90,10 +92,14 @@ export function ShareButton({
           ) : (
             <div class="stack">
               <h3>Invite people</h3>
-              <InviteLink title={title} what="playlist" create={() => invitePlaylist(playlistId)} />
+              <InviteLink key={cancelled} title={title} what="playlist" create={() => invitePlaylist(playlistId)} />
               <p class="hint">People you invite can also open your private tabs in this playlist, including ones you add later.</p>
               <PeopleWithAccess
                 what="playlist"
+                id={playlistId}
+                title={title}
+                invite={() => invitePlaylist(playlistId)}
+                onLinksCancelled={() => setCancelled((n) => n + 1)}
                 load={() => playlistAccessList(playlistId)}
                 remove={(uid) => removePlaylistMember(playlistId, uid)}
               />

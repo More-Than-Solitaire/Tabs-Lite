@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { fetchTabs, type Tab } from '../data/tabs';
-import { deletePlaylist, FAVORITES_ID, getPlaylist, moveEntry, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
+import { deletePlaylist, displayOrder, FAVORITES_ID, getPlaylist, moveEntry, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
 import { navigate } from '../router';
 import { updateLibrary, useLibrary } from '../store/library';
 import { usePreferences, type SortBy } from '../store/settings';
@@ -57,13 +57,11 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
     );
   }
 
-  // Favorites can be sorted like the app's Favorites tab; playlists keep their own order.
   const keys = occurrenceKeys(ids);
-  const rows = playlist.entries.map((entry, index) => ({ entry, index, key: keys[index], tab: tabs?.get(entry.tabId) }));
-  if (isFavorites) {
-    const name = (r: (typeof rows)[number]) => (sortBy === 'artistName' ? r.tab?.artistName : r.tab?.songName) ?? '';
-    rows.sort((a, b) => (sortBy === 'dateAdded' ? b.entry.dateAdded - a.entry.dateAdded : name(a).localeCompare(name(b))));
-  }
+  const rows = displayOrder(playlist, sortBy, tabs).map((index) => {
+    const entry = playlist.entries[index];
+    return { entry, index, key: keys[index], tab: tabs?.get(entry.tabId) };
+  });
 
   const edit = (change: Parameters<typeof updatePlaylist>[2]) => updateLibrary((lib) => updatePlaylist(lib, playlistId, change));
   const entryUrl = (row: (typeof rows)[number]) => playlistTabUrl(row.entry.tabId, { playlistId, index: row.index });

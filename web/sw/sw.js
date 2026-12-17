@@ -45,16 +45,16 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-/** Every path is the same single-page app, so any page works offline from the cached `/`. */
+/**
+ * Every path is the same single-page app, so any page works offline from the cached `/`. That copy is
+ * saved only on install, with the files it needs: one saved while browsing could be another page (/cast),
+ * or point at a new release's files before they're saved.
+ */
 async function navigation(request) {
   const cache = await caches.open(CACHE);
   // `no-cache` asks Hosting whether the page changed rather than trusting the browser's HTTP cache:
   // an old copy of the page points at scripts the last deploy removed, and would load blank
-  const network = fetch(request.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' }).then((response) => {
-    // only the page itself: opening /icon.png or /robots.txt directly must not replace the app shell
-    if (response.ok && (response.headers.get('content-type') || '').includes('text/html')) cache.put('/', response.clone());
-    return response;
-  });
+  const network = fetch(request.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' });
   const timeout = new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS));
   try {
     const response = await Promise.race([network, timeout]);

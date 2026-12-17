@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createPlaylist,
+  displayOrder,
   emptyLibrary,
   FAVORITES_ID,
   importPlaylistFile,
@@ -24,6 +25,26 @@ describe('favorites', () => {
     expect(lib.favorites.entries[0]).toEqual({ tabId: '7567-1', transpose: 2, dateAdded: 100 });
     lib = toggleFavorite(lib, '7567-1', 0, 200);
     expect(isFavorite(lib, '7567-1')).toBe(false);
+  });
+});
+
+describe('display order', () => {
+  const entries = [1000, 3000, 2000].map((dateAdded, i) => ({ tabId: `t${i}`, transpose: 0, dateAdded }));
+  const tabs = new Map([
+    ['t0', { songName: 'B', artistName: 'Y' }],
+    ['t1', { songName: 'C', artistName: 'X' }],
+    ['t2', { songName: 'A', artistName: 'Z' }],
+  ]);
+
+  it('sorts Favorites', () => {
+    const favorites = { ...emptyLibrary().favorites, entries };
+    expect(displayOrder(favorites, 'dateAdded', null)).toEqual([1, 2, 0]);
+    expect(displayOrder(favorites, 'songName', tabs)).toEqual([2, 0, 1]);
+    expect(displayOrder(favorites, 'artistName', tabs)).toEqual([1, 0, 2]);
+  });
+
+  it('keeps the order of other playlists', () => {
+    expect(displayOrder({ ...emptyLibrary().favorites, id: 'other', entries }, 'songName', tabs)).toEqual([0, 1, 2]);
   });
 });
 

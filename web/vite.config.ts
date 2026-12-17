@@ -16,7 +16,8 @@ function serviceWorker(): Plugin {
       // .well-known must always come from Hosting; index.html is precached as `/`
       const publicFiles = readdirSync('public').filter((f) => !f.startsWith('.'));
       const built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html');
-      const files = [...built, ...publicFiles].sort();
+      // only accounts that sync need the full Firestore SDK; it's saved when it's first used
+      const files = [...built.filter((f) => !f.startsWith('assets/livePlaylists')), ...publicFiles].sort();
       const hash = createHash('sha256');
       for (const f of built) {
         const output = bundle[f];

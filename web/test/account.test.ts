@@ -1,0 +1,109 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+
+const getDoc = vi.hoisted(() => vi.fn());
+const auth = vi.hoisted(() => ({ onUser: (_: unknown) => {}, fails: false }));
+vi.mock('../src/firebase', () => ({ app: {}, db: {}, EMULATOR: {}, useEmulators: false }));
+vi.mock('firebase/firestore/lite', () => ({
+  doc: vi.fn(),
+  getDoc,
+  Timestamp: class {
+    constructor(private millis: number) {}
+    toDate = () => new Date(this.millis);
+  },
+}));
+vi.mock('firebase/auth', () => ({
+  getAuth: () => {
+    if (auth.fails) throw new Error('Failed to fetch dynamically imported module');
+    return {};
+  },
+  connectAuthEmulator: vi.fn(),
+  onAuthStateChanged: (_: unknown, listener: (user: unknown) => void) => (auth.onUser = listener),
+}));
+
+const HOUR = 60 * 60 * 1000;
+const user = (uid: string) => ({ uid, email: null, displayName: null });
+const offline = () => getDoc.mockRejectedValue(new Error('offline'));
+let storage: Map<string, string>;
+let page: EventTarget;
+
+async function online(expiresIn: number) {
+  const { Timestamp } = (await import('firebase/firestore/lite')) as unknown as { Timestamp: new (millis: number) => unknown };
+  const data = { active: true, expiresAt: new Timestamp(Date.now() + expiresIn), sources: {} };
+  getDoc.mockResolvedValue({ exists: () => true, data: () => data });
+}
+
+/** Opens the page afresh, keeping what the browser stored, with `uid`'s session restored */
+async function open(uid: string) {
+  vi.resetModules();
+  page = new EventTarget();
+  vi.stubGlobal('window', page);
+  const account = await import('../src/account/account');
+  account.initAccount();
+  await account.loadAuth();
+  auth.onUser(user(uid));
+  await vi.waitFor(() => expect(account.getAccount().plusKnown).toBe(true));
+  return account;
+}
+
+beforeEach(() => {
+  storage = new Map();
+  vi.stubGlobal('location', { href: 'https://tabslite.com/' });
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  });
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+it('keeps Pro when the page opens offline, until it expires', async () => {
+  await online(HOUR);
+  expect((await open('a')).getAccount().isPlus).toBe(true);
+  offline();
+  expect((await open('a')).getAccount().isPlus).toBe(true);
+  vi.useFakeTimers({ now: Date.now() + 2 * HOUR, toFake: ['Date'] });
+  expect((await open('a')).getAccount().isPlus).toBe(false);
+  vi.useRealTimers();
+});
+
+it("doesn't give one account's Pro to another, or keep it after signing out", async () => {
+  await online(HOUR);
+  const account = await open('a');
+  offline();
+  auth.onUser(user('b'));
+  await vi.waitFor(() => expect(account.getAccount().plusKnown).toBe(true));
+  expect(account.getAccount().isPlus).toBe(false);
+  auth.onUser(null);
+  expect((await open('a')).getAccount().isPlus).toBe(false);
+});
+
+it('tries again when the connection is back, and only after a failure', async () => {
+  offline();
+  const account = await open('a');
+  expect(account.getAccount().isPlus).toBe(false);
+  await online(HOUR);
+  page.dispatchEvent(new Event('online'));
+  await vi.waitFor(() => expect(account.getAccount().isPlus).toBe(true));
+  const reads = getDoc.mock.calls.length;
+  page.dispatchEvent(new Event('focus'));
+  expect(getDoc.mock.calls.length).toBe(reads);
+});
+
+it('goes on signed out when Auth fails to load, then restores the session', async () => {
+  await online(HOUR);
+  storage.set('tabslite:signedIn', '1');
+  vi.resetModules();
+  page = new EventTarget();
+  vi.stubGlobal('window', page);
+  auth.fails = true;
+  const account = await import('../src/account/account');
+  account.initAccount();
+  expect(await account.whenAccountReady()).toMatchObject({ user: null, plusKnown: true, restoreFailed: true });
+  expect(storage.get('tabslite:signedIn')).toBe('1');
+
+  auth.fails = false;
+  page.dispatchEvent(new Event('online'));
+  await account.loadAuth();
+  auth.onUser(user('a'));
+  await vi.waitFor(() => expect(account.getAccount()).toMatchObject({ user: { uid: 'a' }, isPlus: true, restoreFailed: false }));
+});

@@ -13,7 +13,7 @@ import { JoinInvite } from './components/JoinInvite';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
-import { dropInvite, playlistUrl, tabUrl } from './routes';
+import { dropInvite, playlistUrl, sharedTabUrl } from './routes';
 
 type State =
   | { kind: 'loading' }
@@ -130,7 +130,7 @@ export function SharedPlaylistPage({ shareId, invite }: { shareId: string; invit
         <ol class="song-list">
           {playlist.entries.map((entry, i) => (
             <li key={`${entry.tabId}-${i}`}>
-              <a href={tabUrl(entry.tabId)}>
+              <a href={sharedTabUrl(entry.tabId, entry.transpose)}>
                 <span class="song-name">{entry.songName || entry.tabId}</span>
                 <span class="song-artist">{entry.artistName}</span>
               </a>
@@ -200,7 +200,7 @@ function MemberEntries({ playlist }: { playlist: SharedPlaylist }) {
                 <span class="song-meta">🔒 Not shared with you</span>
               </span>
             ) : (
-              <a href={tabUrl(entry.tabId)}>{name}</a>
+              <a href={sharedTabUrl(entry.tabId, entry.transpose)}>{name}</a>
             )}
             <Transpose transpose={entry.transpose} />
           </li>

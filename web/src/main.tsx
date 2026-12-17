@@ -38,13 +38,13 @@ import { AppBanner } from './views/components/AppBanner';
 import { ErrorBoundary } from './views/components/ErrorBoundary';
 import { OfflineBanner } from './views/components/OfflineBanner';
 import { PLAY_STORE_URL } from './views/links';
-import { createUrl, inviteParam, parsePlaylistContext } from './views/routes';
+import { createUrl, inviteParam, parsePlaylistContext, transposeParam } from './views/routes';
 
 function App({ url }: { url: URL }) {
   const path = url.pathname;
 
   const tab = path.match(/^\/tab\/([^/]+)\/?$/);
-  if (tab) return <TabPage key={tab[1]} tabId={decodeURIComponent(tab[1])} context={parsePlaylistContext(url)} invite={inviteParam(url)} />;
+  if (tab) return <TabPage key={tab[1]} tabId={decodeURIComponent(tab[1])} context={parsePlaylistContext(url)} linkTranspose={transposeParam(url)} invite={inviteParam(url)} />;
 
   const song = path.match(/^\/song\/([^/]+)\/?$/);
   if (song)

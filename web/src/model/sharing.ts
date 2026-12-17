@@ -28,6 +28,8 @@ export const INVITE_LIFETIME_MS = INVITE_LIFETIME_DAYS * 24 * 60 * 60 * 1000;
  */
 const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
 
+/** The most people a private tab or playlist can be shared with (the rules' `maxSharedWith()`). */
+export const MAX_SHARED_WITH = 50;
 /** The most playlists a private tab can be shared through. */
 export const MAX_SHARED_VIA = 20;
 /** The longest name someone can show the owner when they join. */
