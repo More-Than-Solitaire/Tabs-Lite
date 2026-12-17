@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
@@ -21,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -427,6 +430,15 @@ private fun TabDestination(
             onChordClick = viewModel::onChordClick,
             onPlaylistEntry = ::navigateToEntry,
             onSharePrivateTab = { showShareDialog = true },
+            menu = remember(viewModel) {
+                TabRemoteMenuActions(
+                    onFavorite = viewModel::onFavoriteButtonClick,
+                    onPlaylistSelected = viewModel::onAddPlaylistDialogPlaylistSelected,
+                    onAddToPlaylist = viewModel::onAddToPlaylist,
+                    onCreatePlaylist = viewModel::onCreatePlaylist,
+                )
+            },
+            onUserMessageShown = viewModel::onUserMessageShown,
         )
         TabChordSheet(
             state = state,
@@ -495,6 +507,7 @@ private fun TabDestination(
             onJoinClick = if (invite != null) { { showJoinSheet = true } } else null,
             navigationIcon = navigationIcon,
             tvRemote = tvRemote,
+            startAtContent = tvRemote != null && source == UsageMetrics.TabSource.REMOTE,
         )
     }
     if (invite != null && tabId != null) {
@@ -502,7 +515,7 @@ private fun TabDestination(
             target = SharingRules.Target.Tab,
             id = tabId,
             secret = invite,
-            onJoined = viewModel::onReload,
+            onJoined = viewModel::onAccessChanged,
             onNavigateToAccount = onNavigateToAccount,
             visible = showJoinSheet,
             onDismiss = { showJoinSheet = false },
@@ -515,7 +528,7 @@ private fun TabDestination(
             tabId = sharedTab.tabId,
             title = sharedTab.songName,
             onDismiss = { showShareDialog = false },
-            onLeft = viewModel::onReload,
+            onLeft = viewModel::onAccessChanged,
             onNavigateToAccount = onNavigateToAccount,
         )
     }
@@ -590,6 +603,11 @@ fun TabScreen(
      * far it is scrolled
      */
     tvRemote: TvRemote? = null,
+    /**
+     * Whether to start scrolled past the header, at the music: on a TV, for a tab a phone opened. The
+     * header is up from there.
+     */
+    startAtContent: Boolean = false,
 ) {
     // the user deleted their private tab from here, so there's nothing left to show
     LaunchedEffect(state.isTabDeleted) {
@@ -682,6 +700,14 @@ fun TabScreen(
     // the header is the first item, then the pinned chords if they're shown
     val stickyHeaderItemIndex = if (chordsInHeader) 1 else null
     val firstBlockItemIndex = if (chordsInHeader) 2 else 1
+    var startedAtContent by rememberSaveable { mutableStateOf(false) }
+    if (startAtContent && !startedAtContent && state.content.isNotEmpty()) {
+        LaunchedEffect(Unit) {
+            // the pinned chords stick to the top, and would cover the first lines
+            scrollState.scrollToItem(stickyHeaderItemIndex ?: firstBlockItemIndex)
+            startedAtContent = true
+        }
+    }
     // how close the pinned chords are to sticking under the status bar: 0 while they're further
     // down the list than the status bar's height, 1 once they're stuck
     val statusBarHeightPx = WindowInsets.safeDrawing.getTop(LocalDensity.current)
@@ -1118,6 +1144,15 @@ fun TabScreen(
                 onSendFeedback(message, email, screenshot)
             },
             onDismiss = { showFeedbackSheet = false }
+        )
+    }
+
+    // the tab stays readable while it's downloaded again
+    if (state.isReloading) {
+        LinearProgressIndicator(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         )
     }
 

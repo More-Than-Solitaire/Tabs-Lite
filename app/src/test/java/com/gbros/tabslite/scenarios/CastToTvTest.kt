@@ -8,6 +8,8 @@ import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.tab.phoneMayHaveTab
 import com.gbros.tabslite.ui.tab.toCastState
+import com.gbros.tabslite.ui.cast.CastBarUiState
+import com.gbros.tabslite.ui.cast.CastBarViewModel
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -446,6 +448,70 @@ class CastToTvTest {
         onTv.setSimplifyLevel(1)
         settle()
         assertEquals(listOf("Gm", "B"), chordsShown())
+    }
+
+    @Test
+    fun aTvWithoutTheAppSaysSoAtOnceAndIsntAskedAgain() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        runBlocking { cast.connect("tv-1") }
+        dispatcher.scheduler.advanceTimeBy(1_500)
+        assertEquals(listOf(tabId), openedOnTv())
+
+        tvSays(CastTvMessage.NotInstalled)
+
+        val remote = tab.state.shown().cast.remote
+        assertEquals(Message.CastAppMissing, remote?.problem)
+        assertEquals(false, remote?.canRetry)
+        assertEquals(listOf(tabId), openedOnTv())
+    }
+
+    @Test
+    fun theBarShowsWhatsOnTheTvAwayFromTheRemote() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val bar = CastBarViewModel(cast)
+        assertFalse(bar.state.shown().visible)
+        val tab = newTabScreen(tabId)
+        castShowing(tabId)
+        tvSays(CastTvMessage.State(tabId = tabId, title = "Creep"))
+        assertFalse(bar.state.shown().visible)
+
+        close(tab)
+        assertEquals(CastBarUiState(visible = true, tvName = "Living room TV", title = "Creep", tabId = tabId), bar.state.shown())
+
+        // somebody picks another tab there
+        tvSays(CastTvMessage.State(tabId = "picked-on-tv", title = "Yesterday"))
+        assertEquals("picked-on-tv", bar.state.shown().tabId)
+
+        castTransport.linkDrops()
+        assertTrue(bar.state.shown().reconnecting)
+        castTransport.tvDisconnects()
+        assertFalse(bar.state.shown().visible)
+    }
+
+    @Test
+    fun theBarGoesBackToThePlaylistTheTabWasOpenedFrom() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        newHome().createPlaylist("Gig")
+        newTabScreen(tabId).apply {
+            addToPlaylist(newHome().state.shown().playlists.single())
+            settle()
+            close(this)
+        }
+        val gig = newHome().state.shown().playlists.single().playlistId
+        val entryId = newPlaylistScreen(gig).state.shown().songs.single().entry.entryId
+        val tab = newPlaylistEntryScreen(entryId)
+        castShowing(tabId)
+        close(tab)
+
+        val bar = CastBarViewModel(cast)
+        assertEquals(entryId, bar.state.shown().entryId)
+        // not for a tab that isn't the one this phone asked for
+        tvSays(CastTvMessage.State(tabId = "picked-on-tv"))
+        assertNull(bar.state.shown().entryId)
     }
 
     @Test

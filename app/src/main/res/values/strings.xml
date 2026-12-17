@@ -107,6 +107,7 @@
     <string name="generic_action_share">Share</string>
     <string name="generic_action_more">More</string>
     <string name="generic_action_reload">Reload</string>
+    <string name="generic_action_view" translation_description="Button on the short confirmation shown after exporting a file, which opens the file">View</string>
     <string name="generic_action_menu">Menu</string>
     <string name="generic_action_copy">Copy</string>
     <string name="generic_action_export_to_pdf">Export to PDF</string>
@@ -166,6 +167,7 @@
     <string name="message_tab_load_no_internet" translation_description="Error message shown when we couldn\'t load a tab due to being disconnected from the internet.">No internet access. This tab is not yet saved offline. Please reconnect to the internet and try again.</string>
     <string name="message_tab_not_found" translation_description="Error message when loading the selected tab from the internet returns a NOT FOUND result. This shouldn\'t happen, so the user is directed to report the issue to the developer.">Tab not found. Please report this issue to the developer.</string>
     <string name="message_tab_not_on_tv" translation_description="Shown on a TV when a phone asked it to show a tab it can't load, usually a private one. The phone then sends the tab, if it's still open there.">This TV can\'t open this tab by itself. If it\'s private, keep it open on your phone.</string>
+    <string name="message_cast_app_missing" translation_description="Shown on the phone when the TV or Cast device it connected to doesn\'t have the Tabs Lite app, which can only be installed on an Android TV or Google TV">This TV doesn\'t have Tabs Lite. Install it from Google Play on the TV, then cast again. It needs an Android TV or Google TV.</string>
     <string name="message_cast_failed" translation_description="Error message shown on the phone when it couldn\'t connect to the TV the user picked">Couldn\'t connect to the TV. Check that it\'s on and on the same Wi-Fi network.</string>
     <string name="message_cast_tab_not_shown" translation_description="Shown on the phone's remote when the TV didn\'t open the tab it was asked to show">The TV didn\'t open this tab.</string>
     <string name="message_cast_tab_too_long" translation_description="Shown on the phone's remote when a private tab is too long to send to the TV">This private tab is too long to send to the TV.</string>
@@ -173,6 +175,8 @@
     <string name="message_tab_unavailable_for_legal_reasons" translation_description="Error message shown when a tab can't be downloaded, usually because it was taken down (e.g. a copyright takedown). It may still appear in search results and in the user's playlists, but the tab itself is not available. Other versions of the same song may still work.">This tab isn\'t available. It may have been taken down at the copyright holder\'s request. Try another version of this song.</string>
     <string name="message_playlist_import_export_unexpected_error" translation_description="Error message shown when an import or export operation failed">Unexpected error importing/exporting playlists. Please report this to the developer.</string>
     <string name="message_pdf_export_success" translation_description="Short confirmation shown after a tab was successfully exported to a PDF file">Exported to PDF</string>
+    <string name="message_tab_reloaded" translation_description="Short confirmation shown after the user tapped Reload and the tab was downloaded again">Tab reloaded</string>
+    <string name="message_no_app_for_file" translation_description="Shown when the user taps View after exporting a file, but no installed app can open that kind of file">No app on this device can open this file</string>
     <string name="message_pdf_export_failed" translation_description="Error message shown when exporting a tab to a PDF file failed">Couldn\'t export to PDF. Please try again.</string>
     <string name="message_chord_follow_needs_microphone" translation_description="Message shown when the user chose to have autoscroll follow the chords they play but did not allow microphone access">To follow the chords you play, allow Tabs Lite to use the microphone.</string>
     <string name="chord_follow_permission_title" translation_description="Title of the popup explaining why following the chords you play needs the microphone, shown before asking Android for it again">Allow microphone access</string>
@@ -332,6 +336,7 @@
     <string name="tab_note_hint" translation_description="Hint text in the empty note field, explaining that the note is private to the user">Only you can see this note</string>
     <string name="message_note_failed" translation_description="Error message shown when saving the user's note on a tab failed">Couldn\'t save your note. Please try again.</string>
     <string name="tab_transpose">Transpose: %d</string>
+    <string name="cast_bar_open" translation_description="Accessibility description of what tapping the bar at the bottom of the screen does while casting to a TV: it opens the phone\'s remote for the tab on the TV">Open the remote</string>
     <string name="tab_remote_casting_to" translation_description="Shown on the tab screen while the phone controls a TV that's showing the tab. %1$s is the TV's name">Showing on %1$s</string>
     <string name="tab_remote_waiting" translation_description="Shown while the phone waits for the TV to open the tab it asked for">Opening the tab on the TV…</string>
     <string name="tab_remote_reconnecting" translation_description="Shown on the phone's remote while the connection to the TV is lost and may come back. %1$s is the TV's name">Reconnecting to %1$s…</string>
@@ -707,7 +712,7 @@
     <string name="feedback_action_cancel" translation_description="Button that closes the feedback form without sending">Cancel</string>
     <string name="feedback_action_send" translation_description="Button that sends the feedback">Send</string>
     <string name="message_feedback_failed" translation_description="Message shown when sending feedback failed">Sorry, your feedback couldn\'t be sent</string>
-    <string name="feedback_priority_support" translation_description="Small line in the feedback form shown to Tabs Lite Pro subscribers, saying their feedback is answered first">Pro: your feedback gets priority support</string>
+    <string name="feedback_priority_support" translation_description="Small line in the feedback form shown to Tabs Lite Pro subscribers, after a small Pro badge, saying their feedback is answered first">Your feedback gets priority support</string>
     <string name="feedback_discard_title" translation_description="Title of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form">Discard your feedback?</string>
     <string name="feedback_discard_message" translation_description="Text of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form">What you wrote won\'t be sent.</string>
     <string name="feedback_discard_confirm" translation_description="Button that closes the feedback form and throws away what the user wrote">Discard</string>

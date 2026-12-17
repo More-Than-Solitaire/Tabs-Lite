@@ -55,6 +55,28 @@ fun Context.openWebPage(url: String) {
 }
 
 /**
+ * Open the file at [uri] (a content URI this app can read) as [mimeType] in another app, letting
+ * that app read it
+ *
+ * @return whether there was an app to open it
+ */
+fun Context.viewFile(uri: String, mimeType: String): Boolean {
+    val intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri.toUri(), mimeType)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    return try {
+        startActivity(intent)
+        true
+    } catch (ex: ActivityNotFoundException) {
+        AppLog.w(TAG, "No app can open a $mimeType file", ex)
+        false
+    } catch (ex: SecurityException) {
+        AppLog.w(TAG, "Not allowed to open a $mimeType file", ex)
+        false
+    }
+}
+
+/**
  * Opens links with [uriHandler], logging instead of crashing when one can't be opened (see
  * [tryOpenUri]). Provide it as `LocalUriHandler` around text with links.
  */

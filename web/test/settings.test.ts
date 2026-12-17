@@ -42,7 +42,7 @@ describe('parsePreferences', () => {
       pinChords: true,
       pinnedChordColumns: 0,
     });
-    expect(parsed).toEqual({ ...defaults, pinChords: true, chordCustomization: { added: ['MIN7'], removed: [], keepBass: null, keepRepeats: false } });
+    expect(parsed).toEqual({ ...defaults, pinChords: true, chordCustomization: { added: ['MIN7'], removed: [], keepBass: null, keepRepeats: null } });
   });
 });
 

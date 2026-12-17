@@ -107,7 +107,7 @@ export function SimplifyChordsDialog({
             <label class="simplify-check">
               <input
                 type="checkbox"
-                checked={isPlus && customization.keepRepeats}
+                checked={!profile.removeRepeats}
                 disabled={!isPlus}
                 onChange={(e) => customize((c) => ({ ...c, keepRepeats: e.currentTarget.checked }))}
               />
