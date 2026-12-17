@@ -63,6 +63,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -363,7 +366,8 @@ private fun TabDestination(
             openedWithInvite = invite != null,
             openedFrom = source,
             cast = app.cast,
-            savedState = createSavedStateHandle(),
+            // a tab beside a list (TabListDetail) has its own ViewModel store, which keeps no saved state
+            savedState = if (this[SAVED_STATE_REGISTRY_OWNER_KEY] != null && this[VIEW_MODEL_STORE_OWNER_KEY] != null) createSavedStateHandle() else SavedStateHandle(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
