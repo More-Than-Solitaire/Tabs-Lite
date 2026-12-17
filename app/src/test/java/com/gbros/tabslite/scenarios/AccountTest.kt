@@ -3,6 +3,8 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.testing.TestApp
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -84,7 +86,7 @@ class AccountTest {
 
     @Test
     fun anAccountWithCurrentProShowsProUntilItsEndDate() = app.scenario {
-        val endsAt = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000
+        val endsAt = nowMs + 30L * 24 * 60 * 60 * 1000
         accountServer.grantPro("pro-user", expiresAtMs = endsAt)
 
         signIn("pro-user")
@@ -117,6 +119,65 @@ class AccountTest {
 
         assertFalse(screen.state.shown().isPlus)
         assertTrue(screen.state.shown().isSignedIn)
+    }
+
+    @Test
+    fun proGrantedUntilADateEndsThenWhileTheAppIsOpen() = app.scenario {
+        // a manual grant with an end date, which gets no write when it ends
+        accountServer.grantPro("pro-user", expiresAtMs = nowMs + 60L * 60 * 1000)
+        signIn("pro-user")
+        val screen = newAccountScreen()
+        assertTrue(screen.state.shown().isPlus)
+
+        passMinutesWhileOpen(59)
+        assertTrue(screen.state.shown().isPlus)
+
+        passMinutesWhileOpen(2)
+        assertFalse(screen.state.shown().isPlus)
+        assertTrue(screen.state.shown().isSignedIn)
+    }
+
+    @Test
+    fun proThatEndedWhileTheDeviceSleptEndsWhenTheAppComesBack() = app.scenario {
+        accountServer.grantPro("pro-user", expiresAtMs = nowMs + 60L * 60 * 1000)
+        signIn("pro-user")
+        val screen = newAccountScreen()
+
+        // asleep, the app's timers don't run
+        passHours(2)
+        settle()
+        comeToForeground()
+
+        assertFalse(screen.state.shown().isPlus)
+    }
+
+    @Test
+    fun aSubscriptionRenewedALittleLateStaysPro() = app.scenario {
+        accountServer.grantPro("pro-user", expiresAtMs = nowMs + 60L * 60 * 1000, source = "google_play")
+        signIn("pro-user")
+        val screen = newAccountScreen()
+        val shown = mutableListOf<Boolean>()
+        val watching = TestScope(dispatcher).launch { screen.state.collect { shown += it.isPlus } }
+
+        // Play renews it a few minutes after it ended
+        passMinutesWhileOpen(63)
+        accountServer.grantPro("pro-user", expiresAtMs = nowMs + 30L * 24 * 60 * 60 * 1000, source = "google_play")
+        settle()
+
+        assertTrue(screen.state.shown().isPlus)
+        assertFalse("Pro went off while the renewal was on its way: $shown", false in shown)
+        watching.cancel()
+    }
+
+    @Test
+    fun aSubscriptionThatIsntRenewedEnds() = app.scenario {
+        accountServer.grantPro("pro-user", expiresAtMs = nowMs + 60L * 60 * 1000, source = "google_play")
+        signIn("pro-user")
+        val screen = newAccountScreen()
+
+        passMinutesWhileOpen(60 + 11)
+
+        assertFalse(screen.state.shown().isPlus)
     }
 
     @Test

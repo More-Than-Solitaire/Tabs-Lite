@@ -221,9 +221,10 @@ open class AppContainer(
     /**
      * Called when the app comes to the foreground. Downloads that failed while it was in the
      * background (where the system may block its network access) are tried again. The day's use is
-     * reported, if the app stayed open since another day.
+     * reported, if the app stayed open since another day. Pro that ended meanwhile ends.
      */
     open fun onAppForeground() {
+        account.onAppForeground()
         if (!isBackgroundWorkStarted) return
         playlists.retryMissingTabDownloads()
         reportUsage()
