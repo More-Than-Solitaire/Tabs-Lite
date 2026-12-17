@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import evenIfFullTab from '../../app/src/main/assets/EvenIfFullTab.json?raw';
 import { chordLine, emptyDocument, isSectionHeader, rawLine, type TabDocument } from '../src/model/tabDocument';
-import { insertChordTag, parseMarkup, serializeMarkup } from '../src/model/tabMarkup';
-import { parseTabContent } from '../src/model/tabContent';
+import { insertChordTag, isTablatureLine, parseMarkup, serializeMarkup } from '../src/model/tabMarkup';
+import { parseTabContent, type ContentBlock } from '../src/model/tabContent';
 
 // Ported from the app's TabMarkupTest.
 
@@ -18,14 +18,63 @@ const sample = [
   'Outro: {ch:C}',
 ].join('\n');
 
-/** What the tab page actually shows for some content. */
-function rendered(content: string) {
-  return parseTabContent(content.replace(/\r\n/g, '\n'));
+/** A line the tab page shows: its text, whether it's in a `[tab]` block, its chords and whether there's a gap above it */
+interface RenderedLine {
+  text: string;
+  tab: boolean;
+  chords: [string, number][];
+  gapBefore: boolean;
+}
+
+/**
+ * What the tab page actually shows for some content, line by line, with chord columns relative to the
+ * line (inline chords marked `{il}`). Lines rather than blocks, since `serializeMarkup` gives each lyric
+ * line its own `[tab]` block.
+ */
+function rendered(content: string): RenderedLine[] {
+  return parseTabContent(content.replace(/\r\n/g, '\n')).blocks.flatMap((block): RenderedLine[] => {
+    if (block.tab) {
+      return block.lines.map((line, i) => ({
+        text: line.text,
+        tab: true,
+        chords: line.chords.map((c): [string, number] => [c.chord, c.column]),
+        gapBefore: block.spaceBefore && i === 0,
+      }));
+    }
+    return block.lines.map((parts, i) => {
+      let text = '';
+      const chords: [string, number][] = [];
+      for (const part of parts) {
+        if (part.kind === 'chord') chords.push(['{il}' + part.chord, text.length]);
+        else text += part.text;
+      }
+      return { text, tab: false, chords, gapBefore: block.spaceBefore && i === 0 };
+    });
+  });
+}
+
+/**
+ * A lyric line that shared a block loses its indent when it gets its own, as there's nothing left to
+ * line it up with. Tablature keeps it.
+ */
+function withoutLyricIndent(line: RenderedLine): RenderedLine {
+  if (isTablatureLine(line.text)) return line;
+  const indent = line.text.length - line.text.trimStart().length;
+  return { ...line, text: line.text.substring(indent), chords: line.chords.map(([name, start]) => [name, start - indent]) };
+}
+
+/** The text and monospace flag of each block the tab page shows: several lines in one `[tab]` block are monospace */
+function monospaceBlocks(content: string): [string, boolean][] {
+  return parseTabContent(content).blocks.map((block: ContentBlock): [string, boolean] =>
+    block.tab
+      ? [block.lines.map((line) => line.text).join('\n'), block.lines.length > 1]
+      : [block.lines.map((parts) => parts.map((part) => (part.kind === 'chord' ? '' : part.text)).join('')).join('\n'), false],
+  );
 }
 
 function expectRoundTripRendersSame(content: string) {
   const serialized = serializeMarkup(parseMarkup(content));
-  expect(rendered(serialized)).toEqual(rendered(content));
+  expect(rendered(serialized).map(withoutLyricIndent)).toEqual(rendered(content).map(withoutLyricIndent));
   // serializing again is stable
   expect(serializeMarkup(parseMarkup(serialized))).toBe(serialized);
 }
@@ -111,6 +160,39 @@ describe('tabMarkup', () => {
     expect(serializeMarkup(doc)).toBe('[tab]{ch:C}{ch:G}x[/tab]');
   });
 
+  it('still shows chords above the letter they were typed before after editing', () => {
+    const serialized = serializeMarkup(parseMarkup('[tab]{ch:C}Hello {ch:G}world{ch:Am}[/tab]'));
+    // compare the visible text: the page pads a space so the last chord has a letter to sit over
+    const shown = rendered(serialized).map((line) => [line.text.trimEnd(), line.tab, line.chords]);
+    expect(shown).toEqual([
+      [
+        'Hello world',
+        true,
+        [
+          ['C', 0],
+          ['G', 6],
+          ['Am', 11],
+        ],
+      ],
+    ]);
+  });
+
+  it('keeps tablature and broken chord markup exactly as typed after editing', () => {
+    const lines = rendered(serializeMarkup(parseMarkup('[tab]e|--0--|\n{ch:C oops\nlyrics[/tab]')));
+    expect(lines.map((line) => line.text).filter((text) => text !== '')).toEqual(['e|--0--|', '{ch:C oops', 'lyrics']);
+    expect(lines.every((line) => line.chords.length === 0)).toBe(true);
+  });
+
+  it('gives each lyric line its own tab block', () => {
+    const doc = parseMarkup('[tab]{ch:Bb}Even if the {ch:F}sun refused to shine\nEven if we {ch:Gm}lived[/tab]');
+    expect(serializeMarkup(doc)).toBe('[tab]{ch:Bb}Even if the {ch:F}sun refused to shine[/tab]\n[tab]Even if we {ch:Gm}lived[/tab]');
+  });
+
+  it('keeps a blank line between lyric lines as a gap', () => {
+    const doc = parseMarkup('[tab]{ch:Bb}Even if the {ch:F}sun refused to shine\n\n\nEven if we {ch:Gm}lived[/tab]');
+    expect(serializeMarkup(doc)).toBe('[tab]{ch:Bb}Even if the {ch:F}sun refused to shine[/tab]\n\n[tab]Even if we {ch:Gm}lived[/tab]');
+  });
+
   it('keeps the blank lines between verses when editing (issue #181)', () => {
     const content =
       'Words by someone\r\n\r\n[tab]{ch:A}Rock of Ages,[/tab]\r\n[tab]let me {ch:E}hide[/tab]\r\n\r\n[tab]{ch:A}Not the labors[/tab]\r\n\r\nOutro';
@@ -124,6 +206,26 @@ describe('tabMarkup', () => {
     expect(serializeMarkup(parseMarkup('\n\n[tab]a[/tab]\n\n'))).toBe('[tab]a[/tab]');
     const doc: TabDocument = { blocks: [{ inTab: true, lines: [chordLine(''), chordLine('a'), chordLine('')] }] };
     expect(serializeMarkup(doc)).toBe('[tab]a[/tab]');
+  });
+
+  it('keeps a chord line with the lyrics below it', () => {
+    const content = '[tab]{ch:Bb}       {ch:F}\nEven if the sun refused to shine\nEven if we lived[/tab]';
+    const serialized = serializeMarkup(parseMarkup(content));
+    expect(serialized).toBe('[tab]{ch:Bb}       {ch:F}\nEven if the sun refused to shine[/tab]\n[tab]Even if we lived[/tab]');
+    expect(monospaceBlocks(serialized).map(([, monospace]) => monospace)).toEqual([true, false]);
+  });
+
+  it('keeps tablature in one monospace block', () => {
+    const content = '[tab][Solo]\ne|-----0-----|\nB|---1---1---|\n\ne|-----3-----|\nB|-----3-----|\nlyrics {ch:C}after[/tab]';
+    const serialized = serializeMarkup(parseMarkup(content));
+    expect(serialized).toBe(
+      '[tab][Solo][/tab]\n[tab]e|-----0-----|\nB|---1---1---|\n\ne|-----3-----|\nB|-----3-----|[/tab]\n[tab]lyrics {ch:C}after[/tab]',
+    );
+    expect(monospaceBlocks(serialized)).toEqual([
+      ['[Solo]', false],
+      ['e|-----0-----|\nB|---1---1---|\n\ne|-----3-----|\nB|-----3-----|', true],
+      ['lyrics after', false],
+    ]);
   });
 
   it('serializes an empty document to an empty string', () => {

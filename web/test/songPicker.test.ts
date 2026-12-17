@@ -12,7 +12,7 @@ import {
   type PickedSong,
   type SongWriter,
 } from '../src/model/songPicker';
-import { STANDARD_TUNING, validateNewTab } from '../src/model/newTab';
+import { STANDARD_TUNING, submitProblems } from '../src/model/newTab';
 
 /** A SongWriter that records each write, with artists by name, and fails the calls named in `failing` once. */
 function fakeWriter(artists: Record<string, string> = {}, failing: string[] = []) {
@@ -88,8 +88,8 @@ describe('the song picker', () => {
 
   it("won't submit a new tab until a song is picked", () => {
     const fields = { content: 'hi', versionDescription: '', difficulty: 'novice' as const, tuning: STANDARD_TUNING, capo: 0 };
-    expect(validateNewTab(fields, pickedSongNames(NO_SONG))).toBe('Pick the song this is a tab of.');
-    expect(validateNewTab(fields, pickedSongNames(newSong()))).toBeNull();
+    expect(submitProblems({ fields, summary: '', song: pickedSongNames(NO_SONG) })).toEqual(['noSong']);
+    expect(submitProblems({ fields, summary: '', song: pickedSongNames(newSong()) })).toEqual([]);
   });
 });
 

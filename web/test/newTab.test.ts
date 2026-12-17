@@ -7,12 +7,11 @@ import {
   newTabDocument,
   newTabEditDocument,
   ownTabUpdate,
-  validateOwnTabEdit,
   STANDARD_TUNING,
+  submitProblems,
   TUNINGS,
   tuningFromString,
-  validateNewTab,
-  validateTabFix,
+  tuningStrings,
   type NewTabFields,
 } from '../src/model/newTab';
 
@@ -72,20 +71,23 @@ describe('newSongDocument and newArtistDocument', () => {
   });
 });
 
-describe('validateNewTab', () => {
-  it('accepts a complete tab', () => {
-    expect(validateNewTab(fields, song)).toBeNull();
+describe('submitProblems for a new tab', () => {
+  const problems = (f: NewTabFields, s: { songName: string; artistName: string } | null = song) => submitProblems({ fields: f, summary: '', song: s });
+
+  it('finds none in a complete tab', () => {
+    expect(problems(fields)).toEqual([]);
   });
 
-  it('rejects missing or out-of-range fields', () => {
-    expect(validateNewTab({ ...fields, content: '' }, song)).not.toBeNull();
-    expect(validateNewTab({ ...fields, difficulty: '' }, song)).not.toBeNull();
-    expect(validateNewTab({ ...fields, capo: 31 }, song)).not.toBeNull();
-    expect(validateNewTab({ ...fields, capo: 1.5 }, song)).not.toBeNull();
-    expect(validateNewTab({ ...fields, tuning: 'E A D G' }, song)).not.toBeNull();
-    expect(validateNewTab({ ...fields, versionDescription: 'x'.repeat(10001) }, song)).not.toBeNull();
-    expect(validateNewTab(fields, { songName: '', artistName: 'a' })).not.toBeNull();
-    expect(validateNewTab(fields, null)).not.toBeNull();
+  it('lists missing or out-of-range fields in the order the review shows them', () => {
+    expect(problems({ ...fields, content: ' \n ' })).toEqual(['noContent']);
+    expect(problems({ ...fields, difficulty: '' })).toEqual(['noDifficulty']);
+    expect(problems({ ...fields, capo: 31 })).toEqual(['capoOutOfRange']);
+    expect(problems({ ...fields, capo: 1.5 })).toEqual(['capoOutOfRange']);
+    expect(problems({ ...fields, tuning: 'E A D G' })).toEqual(['noTuning']);
+    expect(problems({ ...fields, tuning: '' })).toEqual(['noTuning']);
+    expect(problems({ ...fields, versionDescription: 'x'.repeat(10001) })).toEqual(['descriptionTooLong']);
+    expect(problems(fields, { songName: '', artistName: 'a' })).toEqual(['songNotLoaded']);
+    expect(problems({ ...fields, content: '', difficulty: '', tuning: '' }, null)).toEqual(['noSong', 'noContent', 'noDifficulty', 'noTuning']);
   });
 });
 
@@ -105,19 +107,26 @@ describe('suggested fixes', () => {
     });
   });
 
+  const problems = ({ summary, ...f }: typeof fix) => submitProblems({ fields: f, summary, original: fields });
+
   it('needs a change', () => {
-    expect(validateTabFix(fix, fields)).toBeNull();
-    expect(validateTabFix({ ...fields, summary: '' }, fields)).not.toBeNull();
-    expect(validateTabFix({ ...fields, summary: '', capo: 3 }, fields)).toBeNull();
-    expect(validateTabFix({ ...fields, summary: '', versionDescription: 'Moved from the content' }, fields)).toBeNull();
+    expect(problems(fix)).toEqual([]);
+    expect(problems({ ...fields, summary: '' })).toEqual(['nothingChanged']);
+    expect(problems({ ...fields, summary: 'Only a note' })).toEqual(['nothingChanged']);
+    expect(problems({ ...fields, summary: '', capo: 3 })).toEqual([]);
+    expect(problems({ ...fields, summary: '', versionDescription: 'Moved from the content' })).toEqual([]);
+  });
+
+  it('can’t be checked until the tab has loaded, and needs no song', () => {
+    expect(submitProblems({ fields: fix, summary: '', original: null })).toEqual(['tabNotLoaded']);
   });
 
   it('rejects the same out-of-range fields as a new tab, and a long summary', () => {
-    expect(validateTabFix({ ...fix, content: '' }, fields)).not.toBeNull();
-    expect(validateTabFix({ ...fix, difficulty: '' }, fields)).not.toBeNull();
-    expect(validateTabFix({ ...fix, capo: 31 }, fields)).not.toBeNull();
-    expect(validateTabFix({ ...fix, tuning: 'E A D G' }, fields)).not.toBeNull();
-    expect(validateTabFix({ ...fix, summary: 'x'.repeat(501) }, fields)).not.toBeNull();
+    expect(problems({ ...fix, content: '' })).toEqual(['noContent']);
+    expect(problems({ ...fix, difficulty: '' })).toEqual(['noDifficulty']);
+    expect(problems({ ...fix, capo: 31 })).toEqual(['capoOutOfRange']);
+    expect(problems({ ...fix, tuning: 'E A D G' })).toEqual(['noTuning']);
+    expect(problems({ ...fix, summary: 'x'.repeat(501) })).toEqual(['summaryTooLong']);
   });
 });
 
@@ -151,6 +160,11 @@ describe('tunings', () => {
     expect(CHORD_TUNINGS.guitar.map((t) => t.notes).sort()).toEqual([...ALLOWED_TUNINGS].sort());
   });
 
+  it('names each tuning’s strings, lowest first', () => {
+    expect(tuningStrings(STANDARD_TUNING)).toEqual(['E', 'A', 'D', 'G', 'B', 'E']);
+    expect(tuningStrings('D A D F# A D')).toEqual(['D', 'A', 'D', 'F#', 'A', 'D']);
+  });
+
   it('reads tuning strings like TabTuning.fromString', () => {
     expect(tuningFromString('E A D G B E')).toBe('E A D G B E');
     expect(tuningFromString('DropD')).toBe('D A D G B E');
@@ -179,8 +193,9 @@ describe('private tabs', () => {
       tuning: STANDARD_TUNING,
       capo: 3,
     });
-    expect(validateOwnTabEdit(fields, fields)).toBe('Nothing has changed.');
-    expect(validateOwnTabEdit({ ...fields, capo: 3 }, fields)).toBeNull();
-    expect(validateOwnTabEdit({ ...fields, content: '' }, fields)).toBe('The tab is empty.');
+    const problems = (f: NewTabFields) => submitProblems({ fields: f, summary: '', original: fields });
+    expect(problems(fields)).toEqual(['nothingChanged']);
+    expect(problems({ ...fields, capo: 3 })).toEqual([]);
+    expect(problems({ ...fields, content: '' })).toEqual(['noContent']);
   });
 });

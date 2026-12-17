@@ -2005,6 +2005,12 @@ button.danger {
   background: var(--bg);
 }
 
+.modal .song-picker {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
 .song-picker .hint {
   margin: 0;
 }
@@ -2078,17 +2084,6 @@ fieldset.card legend {
   padding: 0 0.25rem;
 }
 
-.create-tab .editor-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-}
-
-.create-tab .editor-toolbar + .hint {
-  margin: 0.5rem 0 0.75rem;
-}
-
 .field-row {
   display: flex;
   flex-wrap: wrap;
@@ -2122,98 +2117,454 @@ fieldset.card legend {
   resize: vertical;
 }
 
-.visual-editor .hint {
-  margin-top: 0;
+/* The create tab page (CreateTabPage.tsx): details as chips, the editor, and a bar under it */
+
+.create-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
-/* Measures a character of the lines' font, which it's inside of */
+.create-title {
+  min-width: 0;
+}
+
+.create-title h1 {
+  margin: 0.5rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.create-title .artist {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+}
+
+.create-header > button {
+  margin-top: 0.6rem;
+  flex-shrink: 0;
+}
+
+.notice-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.detail-chips {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  padding-bottom: 0.25rem;
+  overflow-x: auto;
+}
+
+.detail-chip {
+  flex-shrink: 0;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.detail-chip.needs-attention {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.create-editor {
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+}
+
+.document-editor > .hint,
+.markup-editor > .hint {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+/* Measures a character of the font it's inside of */
 .ch-probe {
   position: absolute;
   visibility: hidden;
   white-space: pre;
+  pointer-events: none;
 }
 
-.editor-lines {
-  font-family: var(--mono);
-  font-size: 1rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  padding: 0.25rem 0;
-}
-
-.editor-line {
+.doc-sections {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
   gap: 0.25rem;
-  padding: 0 0.25rem 0 0.5rem;
+  min-height: 12rem;
 }
 
-.editor-line-main {
-  flex: 1;
-  min-width: 0;
+/* A section of text: a textarea whose lines leave room above the letters for the chords drawn there */
+.doc-section {
   overflow-x: auto;
 }
 
-.editor-line > .icon-button {
-  color: var(--muted);
-  opacity: 0.5;
-}
-
-.editor-line:focus-within > .icon-button,
-.editor-line:hover > .icon-button {
-  opacity: 1;
-}
-
-/* The strip above a line where chords sit; clicking it adds a chord at that column. */
-.chord-row {
+.doc-text {
   position: relative;
   min-width: 100%;
-  height: 1.5em;
-  cursor: copy;
+  font-family: var(--mono);
+  font-size: 1rem;
+  /* room above the first line's chords */
+  padding-top: 0.2em;
 }
 
-.chord-row:hover {
+.doc-input {
+  display: block;
+  box-sizing: content-box;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  /* LINE_HEIGHT_EM in DocumentEditor.tsx */
+  line-height: 2.8;
+  white-space: pre;
+  overflow: hidden;
+  resize: none;
+}
+
+.doc-input:focus {
+  outline: none;
+}
+
+.doc-input::placeholder {
+  color: var(--muted);
+}
+
+/* A chord, above the letter it's on: placed at that letter's column, then moved up by its own height */
+.doc-chord {
+  position: absolute;
+  transform: translateY(-100%);
+  margin-top: 0.2em;
+  white-space: nowrap;
+}
+
+.doc-chord button {
+  padding: 0;
+  border: none;
+  border-radius: 0.25rem;
+  background: none;
+  color: var(--chord);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: grab;
+  touch-action: none;
+}
+
+.doc-chord button:hover,
+.doc-chord button:focus-visible {
+  background: color-mix(in srgb, var(--chord) 15%, transparent);
+}
+
+.doc-chord.dragging {
+  z-index: 1;
+}
+
+.doc-chord.dragging button {
+  cursor: grabbing;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+/* Where a dragged chord would be dropped */
+.doc-drop {
+  position: absolute;
+  width: 1ch;
+  height: 1.2em;
+  margin-top: 0.2em;
+  border-radius: 0.15rem;
+  background: color-mix(in srgb, var(--chord) 30%, transparent);
+  pointer-events: none;
+}
+
+/* A staff of tablature, as a grid or as text */
+.doc-staff {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin: 0.25rem 0;
+  border-radius: 0.5rem;
   background: var(--surface);
 }
 
-.chord-chip {
-  position: absolute;
-  top: 0;
-  line-height: 1.5em;
-  white-space: pre;
+.staff-grid {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 0.5rem;
+  font-family: var(--mono);
+  font-size: 1rem;
+  line-height: 1.5;
   cursor: pointer;
+  border-radius: 0.5rem;
 }
 
-.line-input {
-  display: block;
-  min-width: 100%;
+.staff-grid:focus-visible {
+  outline: 2px solid var(--primary);
+}
+
+.staff-grid pre {
+  margin: 0;
   font: inherit;
-  color: var(--fg);
-  background: none;
+}
+
+.staff-cursor {
+  position: absolute;
+  margin: 0.5rem 0 0 0.5rem;
+  height: 1.5em;
+  background: color-mix(in srgb, var(--chord) 35%, transparent);
+  pointer-events: none;
+}
+
+.staff-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem;
   border: none;
-  border-bottom: 1px dashed var(--border);
-  border-radius: 0;
-  padding: 0;
+  background: none;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 1rem;
   line-height: 1.5;
   white-space: pre;
+  resize: vertical;
 }
 
-.line-input:focus {
-  outline: none;
-  border-bottom: 1px solid var(--chord);
+.staff-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0.25rem;
 }
 
-.line-input.section-header {
-  font-weight: 700;
-}
-
-.line-input.raw {
+.staff-actions .icon-button {
+  font-size: 0.85rem;
   color: var(--muted);
 }
 
-.editor-toolbar {
-  margin-top: 0.5rem;
+/* The bar under the editor: chords and sections to add, or the fret pad, and the review button */
+.editor-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.chord-bar {
+  display: flex;
+  flex: 1 1 16rem;
+  min-width: 0;
+  gap: 0.4rem;
+  overflow-x: auto;
+}
+
+.chord-bar > * {
+  flex-shrink: 0;
+}
+
+.chord-bar select {
+  width: auto;
+}
+
+.chord-bar .chord-chip {
+  color: var(--chord);
+  font-weight: 700;
+}
+
+.review-button {
+  margin-left: auto;
+}
+
+.fret-pad {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.fret-pad-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.fret-pad-row {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.fret-pad-row button {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4rem 0;
+  border-radius: 0.5rem;
+  font-family: var(--mono);
+}
+
+.markup-editor .chord-bar {
+  flex: 0 1 auto;
+}
+
+/* The detail dialogs */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.choices button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  border-radius: 0.5rem;
+  text-align: left;
+}
+
+.choices button[aria-checked='true'] {
+  background: var(--secondary-container);
+  border-color: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.choices .hint {
+  font-size: 0.85rem;
+}
+
+.capo-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.capo-stepper button {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.capo-stepper output {
+  min-width: 5rem;
+  text-align: center;
+  font-size: 1.25rem;
+}
+
+.detail-text {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 0.5rem;
+}
+
+/* Review before submitting */
+.review-dialog .artist {
+  margin-top: 0;
+  color: var(--muted);
+}
+
+.review-note {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.review-problems {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+
+.review-problems li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+}
+
+.review-problems .problem > span:first-child {
+  color: var(--error);
+}
+
+.review-problems .ready > span {
+  color: var(--chord);
+}
+
+.problem-text {
+  flex: 1;
+}
+
+.review-details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 1rem;
+  margin: 0.75rem 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.review-details dt {
+  color: var(--muted);
+}
+
+.review-details dd {
+  margin: 0;
+}
+
+.review-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.75rem 0;
+  cursor: pointer;
+}
+
+.switch-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.switch-row .hint {
+  font-size: 0.85rem;
+}
+
+.switch-row input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
 }
 
 .tab-content.preview {

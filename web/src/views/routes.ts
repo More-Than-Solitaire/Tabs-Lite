@@ -52,8 +52,8 @@ export function dropInvite() {
 }
 
 /**
- * `/create`: a new tab, with the song picker open, searching for `query` if there is one, or (if
- * `newSong`) describing a new song named `query`.
+ * `/create`: a new tab. With a `query`, the song picker opens searching for it, or (if `newSong`)
+ * describing a new song named `query`.
  */
 export function createUrl(query = '', newSong = false): string {
   const params = new URLSearchParams();
