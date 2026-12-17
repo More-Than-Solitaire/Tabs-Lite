@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addNewSongLabel,
   canPickNewSong,
+  importedSongMatch,
   isPicked,
   isSearchable,
   NO_SONG,
@@ -142,5 +143,29 @@ describe('songIdToSubmit', () => {
     // the tab failed here; trying again
     expect(await songIdToSubmit(picked, writer, (p) => (picked = p))).toBe(first);
     expect(writes).toHaveLength(2);
+  });
+});
+
+describe('importedSongMatch', () => {
+  const found = [
+    { id: '1', songName: 'Wonderwall', artistName: 'Oasis' },
+    { id: '2', songName: 'Wonderwall', artistName: 'Ryan Adams' },
+    { id: '3', songName: 'Wonderwall (Live)', artistName: 'Oasis' },
+  ];
+
+  it('picks the one song with the same name and artist, ignoring case', () => {
+    expect(importedSongMatch({ title: 'wonderwall ', artist: 'OASIS' }, found)?.id).toBe('1');
+  });
+
+  it('picks nothing when several songs have the name and the file names no artist', () => {
+    expect(importedSongMatch({ title: 'Wonderwall', artist: null }, found)).toBeNull();
+  });
+
+  it('picks the only song with the name when the file names no artist', () => {
+    expect(importedSongMatch({ title: 'Wonderwall (Live)', artist: null }, found)?.id).toBe('3');
+  });
+
+  it('picks nothing when no song matches', () => {
+    expect(importedSongMatch({ title: 'Wonderwall', artist: 'Someone' }, found)).toBeNull();
   });
 });
