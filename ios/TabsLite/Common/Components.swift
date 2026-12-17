@@ -132,8 +132,9 @@ struct ProBadge: View {
         .font(.caption.weight(.semibold))
         .padding(.horizontal, 7)
         .padding(.vertical, 2)
-        // on the tint, the background colour: white on the dark light-mode tint, black on the bright dark-mode one
-        .foregroundStyle(isPlus ? AnyShapeStyle(.background) : AnyShapeStyle(.secondary))
+        // on the tint, the background colour: white on the dark light-mode tint, black on the bright dark-mode one.
+        // Not the `.background` style, which is see-through on iOS 26's glass sheets.
+        .foregroundStyle(isPlus ? AnyShapeStyle(Color(uiColor: .systemBackground)) : AnyShapeStyle(.secondary))
         .background {
             if isPlus {
                 Capsule().fill(.tint)
