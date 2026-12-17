@@ -1,5 +1,10 @@
 package com.gbros.tabslite.ui.playlist
 
+import com.gbros.tabslite.ui.common.RemovePlaylistEntryConfirmationDialog
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.Text
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -101,6 +106,8 @@ fun PlaylistSongList(
         entryOrder = incomingOrder
     }
     val songsById = songs.associateBy { it.entry.entryId }
+    // the song being removed from its menu, until it's confirmed
+    var removingEntryId: Int? by rememberSaveable { mutableStateOf(null) }
     val reorderedSongsForDisplay = entryOrder.mapNotNull { songsById[it] }
 
     // Once the drag ends, save where the song was dropped, by its new neighbour's entry ID: the shown
@@ -141,7 +148,7 @@ fun PlaylistSongList(
             ) {
                 // key by entry ID, not the entry itself: lazy list keys are kept in saved instance state, and
                 // the entry includes the full tab content, which overflows the binder limit for big playlists
-                items(reorderedSongsForDisplay, key = { it.entry.entryId }) {
+                itemsIndexed(reorderedSongsForDisplay, key = { _, song -> song.entry.entryId }) { index, it ->
                     ReorderableItem(reorderableLazyListState, key = it.entry.entryId) { isDragging ->
                         val interactionSource = remember { MutableInteractionSource() }
                         MaterialSwipeToDismiss(
@@ -174,17 +181,13 @@ fun PlaylistSongList(
                                                     tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
                                             }
-                                        } else IconButton(
-                                            modifier = Modifier.draggableHandle(
-                                                interactionSource = interactionSource
-                                            ),
-                                            onClick = {},
-                                        ) {
-                                            Icon(
-                                                imageVector = ImageVector.vectorResource(R.drawable.ic_drag_handle),
-                                                contentDescription = stringResource(R.string.generic_action_drag_to_reorder)
-                                            )
-                                        }
+                                        } else SongHandle(
+                                            modifier = Modifier.draggableHandle(interactionSource = interactionSource),
+                                            previousEntryId = reorderedSongsForDisplay.getOrNull(index - 1)?.entry?.entryId,
+                                            nextEntryId = reorderedSongsForDisplay.getOrNull(index + 1)?.entry?.entryId,
+                                            onMove = { targetEntryId, after -> onReorder(it.entry.entryId, targetEntryId, after) },
+                                            onRemove = { removingEntryId = it.entry.entryId },
+                                        )
                                         // the check mark beside it shows whether it's picked
                                         SongListItem(song = it.tab, selected = selected, showSelectedIcon = false)
                                     }
@@ -194,6 +197,59 @@ fun PlaylistSongList(
                     }
                 }
             }
+        }
+    }
+
+    val removing = removingEntryId?.let(songsById::get)
+    if (removing != null) {
+        RemovePlaylistEntryConfirmationDialog(
+            onConfirm = { removingEntryId = null; onRemove(removing) },
+            onDismiss = { removingEntryId = null },
+        )
+    }
+}
+
+/**
+ * The handle a song is dragged by. Tapping it opens a menu to move or remove the song, for those who
+ * can't drag or swipe: with a screen reader, a keyboard or a TV's remote.
+ *
+ * @param previousEntryId the entry above the song's, or null if it's first
+ * @param nextEntryId the entry below the song's, or null if it's last
+ * @param onMove move the song to just after (if `after`) or before the one in `targetEntryId`
+ */
+@Composable
+private fun SongHandle(
+    previousEntryId: Int?,
+    nextEntryId: Int?,
+    onMove: (targetEntryId: Int, after: Boolean) -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    Box {
+        IconButton(modifier = modifier, onClick = { showMenu = true }) {
+            Icon(
+                imageVector = ImageVector.vectorResource(R.drawable.ic_drag_handle),
+                contentDescription = stringResource(R.string.generic_action_drag_to_reorder)
+            )
+        }
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            if (previousEntryId != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.playlist_song_move_up)) },
+                    onClick = { showMenu = false; onMove(previousEntryId, false) },
+                )
+            }
+            if (nextEntryId != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.playlist_song_move_down)) },
+                    onClick = { showMenu = false; onMove(nextEntryId, true) },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.playlist_song_remove)) },
+                onClick = { showMenu = false; onRemove() },
+            )
         }
     }
 }

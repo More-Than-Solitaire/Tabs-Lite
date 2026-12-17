@@ -242,9 +242,12 @@ class PlaylistRepository(
      *
      * @return its ID
      */
-    private suspend fun insertPlaylist(title: String, description: String, userCreated: Boolean = true): Int {
+    private suspend fun insertPlaylist(title: String, description: String, userCreated: Boolean = true): Int =
+        dataAccess.upsert(newPlaylist(title, description, userCreated)).toInt()
+
+    private fun newPlaylist(title: String, description: String, userCreated: Boolean = true): Playlist {
         val now = Clock.System.now().toEpochMilliseconds()
-        return dataAccess.upsert(Playlist(userCreated = userCreated, title = title, description = description, dateCreated = now, dateModified = now)).toInt()
+        return Playlist(userCreated = userCreated, title = title, description = description, dateCreated = now, dateModified = now)
     }
 
     suspend fun setTitle(playlistId: Int, title: String) = dataAccess.updateTitle(playlistId, title)
@@ -648,13 +651,8 @@ class PlaylistRepository(
      *
      * @return the new playlist's ID
      */
-    suspend fun saveCopy(shared: SharedPlaylist.Snapshot): Int {
-        val playlistId = insertPlaylist(shared.title, shared.description)
-        for (entry in shared.entries) {
-            addToPlaylist(playlistId, entry.tabId, entry.transpose)
-        }
-        return playlistId
-    }
+    suspend fun saveCopy(shared: SharedPlaylist.Snapshot): Int =
+        dataAccess.insertPlaylistWithTabs(newPlaylist(shared.title, shared.description), shared.entries.map { it.tabId to it.transpose })
 
     //#endregion
 

@@ -337,6 +337,18 @@ interface DataAccess {
         return true
     }
 
+    /**
+     * Store [playlist] with these tabs in it, each with its transposition, all together or not at all
+     *
+     * @return the playlist's ID
+     */
+    @Transaction
+    suspend fun insertPlaylistWithTabs(playlist: Playlist, tabs: List<Pair<String, Int>>): Int {
+        val playlistId = upsert(playlist).toInt()
+        for ((tabId, transpose) in tabs) appendToPlaylist(playlistId, tabId, transpose)
+        return playlistId
+    }
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entry: PlaylistEntry): Long
 

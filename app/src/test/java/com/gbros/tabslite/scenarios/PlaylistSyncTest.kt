@@ -288,4 +288,20 @@ class PlaylistSyncTest {
 
         assertEquals(listOf("Creep"), newPlaylistScreen(gig.playlistId).state.shown().songs.map { it.tab.songName })
     }
+
+    @Test
+    fun leavingWhileACopyIsSavedStillSavesAllOfIt() = app.scenario {
+        val songs = (1..5).map { backend.addTab(songName = "Song $it", artistName = "Artist") }
+        for (song in songs) newTabScreen(song.tabId).state.shown()  // downloaded here
+        val shareId = remotePlaylists.shareFromAnotherAccount("friend", "Gig set", songs.associate { it.tabId to (it.songName to it.artistName) })
+        val screen = newSharedPlaylist(shareId)
+        screen.state.shown()
+
+        screen.saveCopy()
+        close(screen)
+        settle()
+
+        val saved = newHome().state.shown().playlists.single()
+        assertEquals(songs.map { it.songName }, newPlaylistScreen(saved.playlistId).state.shown().songs.map { it.tab.songName })
+    }
 }

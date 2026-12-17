@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.utilities.launchFilePicker
 import android.app.Activity.RESULT_OK
 import android.content.ClipData
 import android.content.Context
@@ -165,8 +166,9 @@ fun TabTopAppBar(isFavorite: Boolean,
     // remember whether three-dot menu is shown currently
     var showMenu by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
     // remember whether the Add To Playlist dialog is shown currently
-    var showAddToPlaylistDialog by remember { mutableStateOf(false) }
+    var showAddToPlaylistDialog by rememberSaveable { mutableStateOf(false) }
 
     // remember whether the Import / export dialog is shown currently
     var showImportExportDialog by remember { mutableStateOf(false) }
@@ -378,12 +380,12 @@ fun TabTopAppBar(isFavorite: Boolean,
                     type = format.mimeType
                     putExtra(Intent.EXTRA_TITLE, "$title.${format.extension}")
                 }
-                exportDataFilePickerActivityLauncher.launch(exportFileIntent)
+                exportDataFilePickerActivityLauncher.launchFilePicker(context, exportFileIntent)
             },
             onImport = if (showImport) {
                 {
                     showImportExportDialog = false
-                    importFilePickerLauncher.launch(arrayOf("*/*"))
+                    importFilePickerLauncher.launchFilePicker(context, arrayOf("*/*"))
                 }
             } else null,
             onDismiss = { showImportExportDialog = false },

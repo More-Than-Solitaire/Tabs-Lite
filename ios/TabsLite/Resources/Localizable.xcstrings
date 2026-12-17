@@ -2871,12 +2871,13 @@
       }
     },
     "generic_action_drag_to_reorder": {
+      "comment": "Screen reader label of the handle on a song in a playlist: dragging it moves the song, and tapping it opens a menu to move or remove the song",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drag to reorder"
+            "value": "Drag to reorder, or tap for options"
           }
         },
         "it": {
@@ -4300,6 +4301,18 @@
         }
       }
     },
+    "message_no_file_picker": {
+      "comment": "Shown when the user imports or exports a file on a device that has no app to choose files with",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device has no app for choosing files."
+          }
+        }
+      }
+    },
     "message_no_search_results": {
       "comment": "Info message shown when there are no results to a search query. This could be due to an internet connection issue.",
       "extractionState": "manual",
@@ -4494,6 +4507,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "This playlist can't be shared."
+          }
+        }
+      }
+    },
+    "message_playlist_save_failed": {
+      "comment": "Error shown when a copy of a playlist someone shared couldn't be saved on the device",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save the playlist."
           }
         }
       }
@@ -5430,6 +5455,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shared with people"
+          }
+        }
+      }
+    },
+    "playlist_song_move_down": {
+      "comment": "Menu item that moves a song one place down in its playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move down"
+          }
+        }
+      }
+    },
+    "playlist_song_move_up": {
+      "comment": "Menu item that moves a song one place up in its playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move up"
+          }
+        }
+      }
+    },
+    "playlist_song_remove": {
+      "comment": "Menu item that removes a song from the playlist it's shown in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from playlist"
           }
         }
       }

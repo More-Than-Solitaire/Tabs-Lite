@@ -238,6 +238,7 @@ class HomeViewModel(
         // Popular's entries are all replaced each time it refreshes, so songs picked from it stay
         // picked by their tab
         selection.follow(playlists.observePlaylistTabs(Playlist.TOP_TABS_PLAYLIST_ID))
+        selection.unpickRemovedFrom(playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID))
     }
 
     private val songLists = combine(
@@ -399,8 +400,8 @@ class HomeViewModel(
     fun addSelectedSongsToPlaylist() {
         val state = state.value
         val target = state.selection.targetPlaylist ?: return
-        selection.addTo(target, state.favorites.songs + state.popular.songs) {
-            progress.update { it.copy(userMessage = UserMessage(Message.SongsAddedToPlaylist, listOf(target.title))) }
+        selection.addTo(target, state.favorites.songs + state.popular.songs) { message ->
+            progress.update { it.copy(userMessage = message) }
         }
     }
 

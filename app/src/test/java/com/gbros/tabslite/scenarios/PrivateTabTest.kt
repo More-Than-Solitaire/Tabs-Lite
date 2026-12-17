@@ -280,4 +280,27 @@ class PrivateTabTest {
         assertNull(playlistScreen.state.shown().shareLink)
         assertEquals(Message.PrivateTabInSharedPlaylist, playlistScreen.state.shown().userMessage?.message)
     }
+
+    @Test
+    fun pickingAPrivateSongForAPlaylistSharedWithALinkSaysItWasLeftOut() = app.scenario {
+        signInWithPro("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val writing = writeTab(wonderwall.songId)
+        writing.submitTab()
+        newTabScreen(writing.state.shown().createdTabId!!).apply { state.shown(); tapFavorite() }
+        settle()
+        newHome().createPlaylist("Road trip")
+        val playlist = newHome().state.shown().playlists.single { it.title == "Road trip" }
+        newPlaylistScreen(playlist.playlistId).apply { state.shown(); share() }
+        settle()
+
+        val home = newHome()
+        home.state.shown()
+        home.pickSong("Wonderwall")
+        home.addPickedSongsTo(playlist)
+        settle()
+
+        assertEquals(Message.PrivateTabInSharedPlaylist, home.state.shown().userMessage?.message)
+        assertTrue(newPlaylistScreen(playlist.playlistId).state.shown().songs.isEmpty())
+    }
 }

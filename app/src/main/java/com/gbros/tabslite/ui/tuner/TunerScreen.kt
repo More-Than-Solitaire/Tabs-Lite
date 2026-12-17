@@ -237,7 +237,8 @@ fun TunerScreen(
 
     // vibrate when a string reaches pitch
     val haptics = LocalHapticFeedback.current
-    var previousTunedCount by remember { mutableIntStateOf(0) }
+    // strings tuned before this was shown (the screen was rotated, or returned to) don't count
+    var previousTunedCount by remember { mutableIntStateOf(tunedStrings.size) }
     LaunchedEffect(tunedStrings.size) {
         if (tunedStrings.size > previousTunedCount && hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         previousTunedCount = tunedStrings.size

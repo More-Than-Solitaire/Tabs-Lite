@@ -232,6 +232,8 @@ fun PlaylistScreen(
     if (feedbackSheetShowing) {
         FeedbackSheet(
             title = stringResource(R.string.feedback_title),
+            defaultEmail = state.accountEmail,
+            isPro = state.isPlus,
             onSend = { message, email, screenshot ->
                 feedbackSheetShowing = false
                 onSendFeedback(message, email, screenshot)

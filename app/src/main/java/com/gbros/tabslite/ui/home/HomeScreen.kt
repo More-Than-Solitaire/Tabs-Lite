@@ -1,5 +1,8 @@
 package com.gbros.tabslite.ui.home
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.gbros.tabslite.utilities.launchFilePicker
 import android.app.Activity.RESULT_OK
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -269,12 +272,12 @@ fun HomeScreen(
         ImportTabFormatsDialog(
             onContinue = {
                 showImportTabFormats = false
-                importTabPickerLauncher.launch(arrayOf("*/*"))
+                importTabPickerLauncher.launchFilePicker(context, arrayOf("*/*"))
             },
             onDontShowAgain = {
                 showImportTabFormats = false
                 onDismissImportTabFormats()
-                importTabPickerLauncher.launch(arrayOf("*/*"))
+                importTabPickerLauncher.launchFilePicker(context, arrayOf("*/*"))
             },
             onDismiss = { showImportTabFormats = false },
         )
@@ -297,7 +300,7 @@ fun HomeScreen(
                     if (state.showImportTabFormats) {
                         showImportTabFormats = true
                     } else {
-                        importTabPickerLauncher.launch(arrayOf("*/*"))
+                        importTabPickerLauncher.launchFilePicker(context, arrayOf("*/*"))
                     }
                 }
             } else null,
@@ -317,13 +320,13 @@ fun HomeScreen(
                     type = "application/json"
                     putExtra(Intent.EXTRA_TITLE, "tabslite_backup.json")
                 }
-                exportDataFilePickerActivityLauncher.launch(filePickerEvent)
+                exportDataFilePickerActivityLauncher.launchFilePicker(context, filePickerEvent)
             },
             onImportPlaylistsClicked = {
                 showAboutDialog = false
 
                 // launch a file picker to choose the file to import
-                importPlaylistsPickerLauncher.launch("application/json")
+                importPlaylistsPickerLauncher.launchFilePicker(context, "application/json")
             },
             onNavigateToTuner = if (hasMicrophone) {
                 {
@@ -517,7 +520,8 @@ fun HomeScreen(
                 } else null
             }
         }
-        var pagerNav by remember { mutableIntStateOf(-1) }
+        // scrolls to a page when its tab is tapped; another tap or a drag takes over from it
+        val tabScroll = rememberCoroutineScope()
 
         val content = @Composable {
             // a phone in landscape has the search bar, tabs and sort beside the list
@@ -543,7 +547,7 @@ fun HomeScreen(
                             activeIcon = page.activeIcon,
                             title = page.title
                         ) {
-                            pagerNav = if (pagerNav != index) index else -1
+                            tabScroll.launch { pagerState.animateScrollToPage(index) }
                         }
                     }
                 }
@@ -598,14 +602,6 @@ fun HomeScreen(
                 currentPage = it
                 onPageViewed(it)
             }
-        }
-
-        // scroll to page when that page's tab is clicked
-        LaunchedEffect(pagerNav) {
-            if (pagerNav >= 0 && pagerNav != pagerState.currentPage) {
-                pagerState.animateScrollToPage(pagerNav)
-            }
-            pagerNav = -1
         }
 
         // sync secondary horizontal pager for sort by dropdown to primary (and vice versa)

@@ -232,6 +232,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messagePlaylistShareFailed = "message_playlist_share_failed"
     case messagePlaylistShareProNeeded = "message_playlist_share_pro_needed"
     case messagePlaylistShareSignInNeeded = "message_playlist_share_sign_in_needed"
+    case messagePlaylistSaveFailed = "message_playlist_save_failed"
     case messagePlaylistUnshareFailed = "message_playlist_unshare_failed"
     case messagePrefillingTabFailed = "message_prefilling_tab_failed"
     case messagePrivateTabInSharedPlaylist = "message_private_tab_in_shared_playlist"

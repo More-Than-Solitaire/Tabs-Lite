@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.playlist
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeOut
@@ -30,7 +31,8 @@ fun MaterialSwipeToDismiss(
 ) {
     var show by remember { mutableStateOf(true) }  // whether to show the row at all
     var resetEntryRemoval by remember { mutableStateOf(false) }  // trigger a reset of the removal state
-    var showEntryConfirmationDialog by remember { mutableStateOf(false) }  // trigger the entry removal confirmation dialog
+    // trigger the entry removal confirmation dialog. Saved, as the swiped away row is, so rotating keeps both
+    var showEntryConfirmationDialog by rememberSaveable { mutableStateOf(false) }
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = {dismissValue ->
             if (dismissValue == SwipeToDismissBoxValue.StartToEnd || dismissValue == SwipeToDismissBoxValue.EndToStart) {
