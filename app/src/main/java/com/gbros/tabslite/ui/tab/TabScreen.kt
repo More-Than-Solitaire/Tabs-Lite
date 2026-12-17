@@ -63,10 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -88,6 +84,7 @@ import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.savedStateHandleIfKept
 import com.gbros.tabslite.ui.common.TabPane
 import com.gbros.tabslite.ui.common.TabTarget
 import androidx.compose.material.icons.Icons
@@ -366,8 +363,7 @@ private fun TabDestination(
             openedWithInvite = invite != null,
             openedFrom = source,
             cast = app.cast,
-            // a tab beside a list (TabListDetail) has its own ViewModel store, which keeps no saved state
-            savedState = if (this[SAVED_STATE_REGISTRY_OWNER_KEY] != null && this[VIEW_MODEL_STORE_OWNER_KEY] != null) createSavedStateHandle() else SavedStateHandle(),
+            savedState = savedStateHandleIfKept(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
