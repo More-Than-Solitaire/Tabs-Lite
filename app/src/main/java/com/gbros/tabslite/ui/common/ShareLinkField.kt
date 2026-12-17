@@ -1,6 +1,8 @@
 package com.gbros.tabslite.ui.common
 
 import android.content.ClipData
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -54,6 +56,19 @@ fun ShareLinkField(link: String, modifier: Modifier = Modifier) {
         },
         modifier = modifier.fillMaxWidth(),
     )
+}
+
+/**
+ * Open the system share sheet to send an invite or shared link
+ */
+fun sendLink(context: Context, link: String, title: String) {
+    val sendIntent = Intent().apply {
+        action = Intent.ACTION_SEND
+        putExtra(Intent.EXTRA_TEXT, link)
+        putExtra(Intent.EXTRA_TITLE, title)
+        type = "text/plain"
+    }
+    context.startActivity(Intent.createChooser(sendIntent, null))
 }
 
 @Composable @Preview

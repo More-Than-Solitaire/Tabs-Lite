@@ -63,16 +63,9 @@ private class RectShape(private val fillPercentage: Float) : Shape {
 private fun ProportionallyFilledStarPreview(){
     AppTheme {
         Column {
-            RatingIcon(5.0)
-            RatingIcon(4.9)
-            RatingIcon(4.7)
-            RatingIcon(4.1)
-            RatingIcon(3.5)
-            RatingIcon(2.5)
-            RatingIcon(0.9)
-            RatingIcon(0.5)
-            RatingIcon(0.1)
-            RatingIcon(0.0)
+            for (fill in listOf(1f, 0.75f, 0.5f, 0.1f, 0f)) {
+                ProportionallyFilledStar(fillPercentage = fill)
+            }
         }
     }
 }

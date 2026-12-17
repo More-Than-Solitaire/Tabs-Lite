@@ -169,13 +169,13 @@ class HomeActivity : FragmentActivity() {
      * Finish signing in if this activity was opened by an emailed sign-in link
      */
     private fun handleEmailSignInLink(intent: Intent?) {
-        val link = intent?.data?.toString()
+        val link = intent?.data?.toString() ?: return
         if (!appContainer.account.isEmailSignInLink(link)) return
 
         // in the app's scope, so rotating while it signs in doesn't cancel it
         val app = applicationContext
         appContainer.appScope.launch {
-            val message = when (val result = appContainer.account.completeEmailSignIn(link!!)) {
+            val message = when (val result = appContainer.account.completeEmailSignIn(link)) {
                 AccountRepository.EmailLinkResult.SignedIn -> app.getString(R.string.account_email_sign_in_succeeded)
                 // the navigation graph opens the account screen, which asks for the address
                 AccountRepository.EmailLinkResult.NeedsEmail -> return@launch

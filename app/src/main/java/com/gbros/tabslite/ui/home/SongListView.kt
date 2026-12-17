@@ -1,4 +1,4 @@
-package com.gbros.tabslite.ui.common
+package com.gbros.tabslite.ui.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -27,18 +27,20 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.ui.common.CenteredListWidth
+import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.SongListItem
+import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * The view including both the list of songs and the dropdown for sorting them
+ * A page of songs on the home screen (Favorites or Popular)
  */
 @Composable
 fun SongListView(
     modifier: Modifier = Modifier,
     songs: List<PlaylistTab>,
-    navigateByPlaylistEntryId: Boolean,
-    navigateToTabByPlaylistEntryId: (playlistEntryId: Int) -> Unit,
-    navigateToTabById: (id: String) -> Unit,
+    onNavigateToTab: (tabId: String) -> Unit,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(4.dp),
     emptyListText: String = stringResource(id = R.string.message_empty_list),
     /**
@@ -59,7 +61,6 @@ fun SongListView(
         if (isLoading) {
             // shows nothing until the songs are read, which is quick, so a spinner would only flash
         } else if (songs.isEmpty()) {
-            // no songs
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -82,13 +83,7 @@ fun SongListView(
                         )))
                     }
                     items(songs, key = { it.entry.entryId }) { song ->
-                        val open = {
-                            if (navigateByPlaylistEntryId) {
-                                navigateToTabByPlaylistEntryId(song.entry.entryId)
-                            } else {
-                                navigateToTabById(song.tab.tabId)
-                            }
-                        }
+                        val open = { onNavigateToTab(song.tab.tabId) }
                         SongListItem(
                             modifier = if (onToggleSelected == null) {
                                 Modifier.clickable(onClick = open)
@@ -114,16 +109,10 @@ fun SongListView(
 
 @Composable @Preview
 private fun SongListViewPreview(){
-    val tabForTest1 = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
-    val tabForTest2 = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
-    val tabListForTest = listOf(tabForTest1, tabForTest2).mapIndexed { i, tab -> PlaylistTab(tab, PlaylistEntry(entryId = i, playlistId = 1, tabId = tab.tabId, nextEntryId = null, prevEntryId = null, dateAdded = 1234, transpose = 0)) }
+    val tab = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
+    val songs = List(2) { i -> PlaylistTab(tab, PlaylistEntry(entryId = i, playlistId = 1, tabId = tab.tabId, nextEntryId = null, prevEntryId = null, dateAdded = 1234, transpose = 0)) }
 
     AppTheme {
-        SongListView(
-            songs = tabListForTest,
-            navigateToTabById = {},
-            navigateToTabByPlaylistEntryId = {},
-            navigateByPlaylistEntryId = false
-        )
+        SongListView(songs = songs, onNavigateToTab = {})
     }
 }

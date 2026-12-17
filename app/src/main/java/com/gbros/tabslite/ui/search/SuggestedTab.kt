@@ -26,6 +26,13 @@ import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/**
+ * Whether the suggestion is a song in a playlist the user made: not one in Favorites or Popular
+ * (whose playlist IDs are negative), and not a tab that's only saved on the device
+ */
+internal val TabSuggestion.isInUserPlaylist: Boolean
+    get() = (entryId ?: 0) > 0 && (playlistId ?: 0) > 0
+
 @Composable
 fun SuggestedTab(
     modifier: Modifier = Modifier,
@@ -41,7 +48,7 @@ fun SuggestedTab(
             val icon = when {
                 suggestion.playlistId == FAVORITES_PLAYLIST_ID -> Icons.Default.Favorite
                 suggestion.playlistId == TOP_TABS_PLAYLIST_ID -> Icons.Default.Person
-                (suggestion.entryId ?: 0) > 0 -> ImageVector.vectorResource(id = R.drawable.ic_playlist_play)
+                suggestion.isInUserPlaylist -> ImageVector.vectorResource(id = R.drawable.ic_playlist_play)
                 else -> ImageVector.vectorResource(id = R.drawable.ic_search_activity)
             }
             Icon(
@@ -89,7 +96,7 @@ private fun SuggestedTabPreview() {
 @Preview
 private fun SuggestedTabPreviewFavorite() {
     val suggestion = previewSuggestion(
-        playlistId = -1,
+        playlistId = FAVORITES_PLAYLIST_ID,
         songName = "Three Little Birds",
         artistName = "Bob Marley"
     )
@@ -105,7 +112,7 @@ private fun SuggestedTabPreviewFavorite() {
 @Preview
 private fun SuggestedTabPreviewPopular() {
     val suggestion = previewSuggestion(
-        playlistId = -2,
+        playlistId = TOP_TABS_PLAYLIST_ID,
         songName = "Three Little Birds",
         artistName = "Bob Marley"
     )
@@ -122,6 +129,7 @@ private fun SuggestedTabPreviewPopular() {
 private fun SuggestedTabPreviewPlaylist() {
     val suggestion = previewSuggestion(
         entryId = 1,
+        playlistId = 1,
         songName = "Three Little Birds",
         artistName = "Bob Marley"
     )

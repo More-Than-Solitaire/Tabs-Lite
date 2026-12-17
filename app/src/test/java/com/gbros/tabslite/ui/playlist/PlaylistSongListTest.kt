@@ -33,7 +33,7 @@ class PlaylistSongListTest {
         val songs = mutableStateOf(listOf(playlistTab("Old name")))
         compose.setContent {
             AppTheme {
-                PlaylistSongList(songs = songs.value, navigateToTabByPlaylistEntryId = {}, onReorder = { _, _, _ -> }, onRemove = {})
+                PlaylistSongList(songs = songs.value, onNavigateToPlaylistEntry = {}, onReorder = { _, _, _ -> }, onRemove = {})
             }
         }
         compose.onNodeWithText("Old name").assertIsDisplayed()
@@ -63,7 +63,7 @@ class PlaylistSongListTest {
         val songs = mutableStateOf(playlistOf("Alpha", "Bravo", "Charlie"))
         compose.setContent {
             AppTheme {
-                PlaylistSongList(songs = songs.value, navigateToTabByPlaylistEntryId = {}, onReorder = { _, _, _ -> }, onRemove = {})
+                PlaylistSongList(songs = songs.value, onNavigateToPlaylistEntry = {}, onReorder = { _, _, _ -> }, onRemove = {})
             }
         }
         assertShownInOrder("Alpha", "Bravo", "Charlie")
@@ -82,7 +82,7 @@ class PlaylistSongListTest {
             AppTheme {
                 PlaylistSongList(
                     songs = songs.value,
-                    navigateToTabByPlaylistEntryId = {},
+                    onNavigateToPlaylistEntry = {},
                     onReorder = { entryId, target, after -> moves += Triple(entryId, target, after) },
                     onRemove = {},
                 )

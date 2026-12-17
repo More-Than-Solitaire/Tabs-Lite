@@ -68,8 +68,8 @@ import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.labelResId
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.AppLinks
 import com.gbros.tabslite.utilities.tvFieldKeys
-import com.gbros.tabslite.utilities.COPYRIGHT_POLICY_URL
 import com.gbros.tabslite.utilities.hasMicrophone
 import com.gbros.tabslite.utilities.openWebPage
 import kotlin.math.roundToInt
@@ -155,21 +155,23 @@ fun AdvancedSettingsScreen(
             if (state.showProSettings) {
                 AutoscrollButtonOpacitySetting(
                     opacity = state.autoscrollButtonOpacity,
-                    isPlus = state.isPlus,
+                    isPro = state.isPlus,
                     onOpacityChange = onAutoscrollButtonOpacityChange,
                     onNavigateToAccount = onNavigateToAccount,
                     modifier = Modifier.padding(top = 24.dp)
                 )
-                AutoscrollHideSystemBarsSetting(
-                    hide = state.autoscrollHideSystemBars,
-                    isPlus = state.isPlus,
-                    onHideChange = onAutoscrollHideSystemBarsChange,
+                ProSwitchSetting(
+                    title = stringResource(id = R.string.autoscroll_hide_system_bars_title),
+                    description = stringResource(id = R.string.autoscroll_hide_system_bars_description),
+                    checked = state.autoscrollHideSystemBars,
+                    isPro = state.isPlus,
+                    onCheckedChange = onAutoscrollHideSystemBarsChange,
                     onNavigateToAccount = onNavigateToAccount,
                     modifier = Modifier.padding(top = 24.dp)
                 )
                 PageTurnerSetting(
                     mode = state.pageTurnerMode,
-                    isPlus = state.isPlus,
+                    isPro = state.isPlus,
                     onModeChange = onPageTurnerModeChange,
                     onNavigateToAccount = onNavigateToAccount,
                     modifier = Modifier.padding(top = 24.dp)
@@ -195,7 +197,7 @@ private fun ThemeSetting(
     onThemeChange: (ThemeSelection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.widthIn(max = 600.dp)) {
+    Column(modifier = modifier) {
         Text(text = stringResource(id = R.string.theme_selection_title), style = MaterialTheme.typography.titleMedium)
         var expanded by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(
@@ -251,7 +253,6 @@ private fun SmartScrollSetting(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier
-            .widthIn(max = 600.dp)
             .fillMaxWidth()
             .toggleable(
                 value = smartScroll,
@@ -281,9 +282,8 @@ private fun CopyrightPolicyLink(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     Column(
         modifier = modifier
-            .widthIn(max = 600.dp)
             .fillMaxWidth()
-            .clickable(role = Role.Button) { context.openWebPage(COPYRIGHT_POLICY_URL) }
+            .clickable(role = Role.Button) { context.openWebPage(AppLinks.COPYRIGHT_POLICY) }
             .padding(vertical = 8.dp)
     ) {
         Text(text = stringResource(id = R.string.advanced_settings_copyright), style = MaterialTheme.typography.titleMedium)
@@ -305,7 +305,7 @@ private fun ChordNotationSetting(
     onNotationChange: (ChordNotation) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.widthIn(max = 600.dp).selectableGroup()) {
+    Column(modifier = modifier.selectableGroup()) {
         Text(text = stringResource(id = R.string.chord_notation_title), style = MaterialTheme.typography.titleMedium)
         Text(
             text = stringResource(id = R.string.chord_notation_description),
@@ -338,25 +338,16 @@ private fun ChordNotationSetting(
 @Composable
 private fun PageTurnerSetting(
     mode: PageTurnerMode,
-    isPlus: Boolean,
+    isPro: Boolean,
     onModeChange: (PageTurnerMode) -> Unit,
     onNavigateToAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.widthIn(max = 600.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = stringResource(id = R.string.page_turner_selection_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            ProBadge(isPlus = isPlus)
-        }
-        Text(
-            text = stringResource(id = R.string.page_turner_setting_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp)
+    Column(modifier = modifier) {
+        ProSettingHeader(
+            title = stringResource(id = R.string.page_turner_selection_title),
+            description = stringResource(id = R.string.page_turner_setting_description),
+            isPro = isPro,
         )
         // without Pro the dropdown shows Off, and opens to show the modes, marked Pro and disabled
         var expanded by remember { mutableStateOf(false) }
@@ -366,7 +357,7 @@ private fun PageTurnerSetting(
             modifier = Modifier.padding(top = 8.dp)
         ) {
             TextField(
-                value = stringResource(id = (if (isPlus) mode else PageTurnerMode.Off).labelResId()),
+                value = stringResource(id = (if (isPro) mode else PageTurnerMode.Off).labelResId()),
                 onValueChange = {},
                 readOnly = true,
                 singleLine = true,
@@ -377,7 +368,7 @@ private fun PageTurnerSetting(
             ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 PageTurnerMode.entries.forEach { option ->
                     // Off is what free accounts have, so only the other modes need Pro
-                    val locked = !isPlus && option != PageTurnerMode.Off
+                    val locked = !isPro && option != PageTurnerMode.Off
                     DropdownMenuItem(
                         text = { Text(stringResource(id = option.labelResId())) },
                         onClick = {
@@ -392,11 +383,7 @@ private fun PageTurnerSetting(
                 }
             }
         }
-        if (!isPlus) {
-            TextButton(onClick = onNavigateToAccount) {
-                Text(text = stringResource(id = R.string.plus_action_get))
-            }
-        }
+        GetProButton(isPro = isPro, onNavigateToAccount = onNavigateToAccount)
     }
 }
 
@@ -411,66 +398,13 @@ private fun PageTurnerMode.labelResId(): Int = when (this) {
 }
 
 /**
- * Hide the status and navigation bars while autoscroll runs. A Tabs Lite Pro setting: without Pro
- * it shows as off and locked, and tapping it opens the Pro account screen.
- */
-@Composable
-private fun AutoscrollHideSystemBarsSetting(
-    hide: Boolean,
-    isPlus: Boolean,
-    onHideChange: (Boolean) -> Unit,
-    onNavigateToAccount: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier.widthIn(max = 600.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (isPlus) {
-                        Modifier.toggleable(value = hide, role = Role.Switch, onValueChange = onHideChange)
-                    } else {
-                        Modifier.clickable(onClick = onNavigateToAccount)
-                    }
-                )
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(id = R.string.autoscroll_hide_system_bars_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    ProBadge(isPlus = isPlus)
-                }
-                Text(
-                    text = stringResource(id = R.string.autoscroll_hide_system_bars_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-            // the whole row toggles it, so the switch itself takes no clicks
-            Switch(checked = hide && isPlus, onCheckedChange = null, enabled = isPlus)
-        }
-        if (!isPlus) {
-            TextButton(onClick = onNavigateToAccount) {
-                Text(text = stringResource(id = R.string.plus_action_get))
-            }
-        }
-    }
-}
-
-/**
  * How opaque the autoscroll button is while autoscroll runs. A Tabs Lite Pro setting: without Pro
  * the slider is disabled at the default opacity, and a button gets Pro.
  */
 @Composable
 private fun AutoscrollButtonOpacitySetting(
     opacity: Float,
-    isPlus: Boolean,
+    isPro: Boolean,
     onOpacityChange: (Float) -> Unit,
     onNavigateToAccount: () -> Unit,
     modifier: Modifier = Modifier,
@@ -480,20 +414,11 @@ private fun AutoscrollButtonOpacitySetting(
     val shownOpacity = draggedOpacity ?: opacity
     val percent = (shownOpacity * 100).roundToInt()
 
-    Column(modifier = modifier.widthIn(max = 600.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = stringResource(id = R.string.autoscroll_button_opacity_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            ProBadge(isPlus = isPlus)
-        }
-        Text(
-            text = stringResource(id = R.string.autoscroll_button_opacity_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp)
+    Column(modifier = modifier) {
+        ProSettingHeader(
+            title = stringResource(id = R.string.autoscroll_button_opacity_title),
+            description = stringResource(id = R.string.autoscroll_button_opacity_description),
+            isPro = isPro,
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -508,7 +433,7 @@ private fun AutoscrollButtonOpacitySetting(
                     draggedOpacity = null
                 },
                 valueRange = 0f..1f,
-                enabled = isPlus,
+                enabled = isPro,
                 modifier = Modifier.weight(1f)
             )
             Text(
@@ -528,10 +453,78 @@ private fun AutoscrollButtonOpacitySetting(
                 }
             }
         }
-        if (!isPlus) {
-            TextButton(onClick = onNavigateToAccount) {
-                Text(text = stringResource(id = R.string.plus_action_get))
+        GetProButton(isPro = isPro, onNavigateToAccount = onNavigateToAccount)
+    }
+}
+
+/**
+ * A Tabs Lite Pro setting that's on or off. Without Pro it shows as off and locked, and tapping it
+ * opens the Pro account screen.
+ */
+@Composable
+private fun ProSwitchSetting(
+    title: String,
+    description: String,
+    checked: Boolean,
+    isPro: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    onNavigateToAccount: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (isPro) {
+                        Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+                    } else {
+                        Modifier.clickable(onClick = onNavigateToAccount)
+                    }
+                )
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                ProSettingHeader(title = title, description = description, isPro = isPro)
             }
+            // the whole row toggles it, so the switch itself takes no clicks
+            Switch(checked = checked && isPro, onCheckedChange = null, enabled = isPro)
+        }
+        GetProButton(isPro = isPro, onNavigateToAccount = onNavigateToAccount)
+    }
+}
+
+/**
+ * The title of a Tabs Lite Pro setting, marked Pro, over what it does. Emits them into the column
+ * it's called from.
+ */
+@Composable
+private fun ProSettingHeader(title: String, description: String, isPro: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        ProBadge(isPlus = isPro)
+    }
+    Text(
+        text = description,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp)
+    )
+}
+
+/**
+ * Opens the Pro account screen, under a setting that needs Pro; nothing with Pro
+ */
+@Composable
+private fun GetProButton(isPro: Boolean, onNavigateToAccount: () -> Unit) {
+    if (!isPro) {
+        TextButton(onClick = onNavigateToAccount) {
+            Text(text = stringResource(id = R.string.plus_action_get))
         }
     }
 }

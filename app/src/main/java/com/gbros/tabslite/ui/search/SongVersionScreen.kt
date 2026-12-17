@@ -23,9 +23,6 @@ import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -50,7 +47,6 @@ import com.gbros.tabslite.ui.common.TabTarget
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.ui.common.CenteredListWidth
 import com.gbros.tabslite.ui.common.navigationBarPadding
-import com.gbros.tabslite.ui.common.RatingIcon
 import com.gbros.tabslite.ui.common.label
 import kotlinx.serialization.Serializable
 
@@ -105,22 +101,18 @@ internal fun SongVersionDestination(
     onNavigateBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val searchBarSuggestions by viewModel.tabSearchBarViewModel.suggestions.collectAsStateWithLifecycle()
-
-    // what the search field shows is kept here, so typing never waits on the ViewModel; it takes
-    // the ViewModel's text again when the ViewModel sets it (the song's name, once it's known)
-    var searchBarQuery by remember(state.searchQueryRevision) { mutableStateOf(viewModel.tabSearchBarViewModel.query) }
+    // the search field takes the ViewModel's text again when the ViewModel sets it (the song's
+    // name, once it's known)
+    val searchBar = rememberTabsSearchBarState(viewModel.tabSearchBarViewModel, queryRevision = state.searchQueryRevision)
     TabListDetail(tabPane) { openTab ->
         SongVersionScreen(
             state = state,
-            searchBarQuery = searchBarQuery,
-            searchBarSuggestions = searchBarSuggestions,
-            onTabSearchBarQueryChange = { searchBarQuery = it; viewModel.tabSearchBarViewModel.onQueryChange(it) },
+            searchBar = searchBar,
             onTypeSelected = viewModel::onTypeSelected,
-            onNavigateToTabByTabId = { id -> openTab(TabTarget.Tab(id, TabSource.SEARCH)) { onNavigateToTabByTabId(id) } },
+            onNavigateToTab = { id -> openTab(TabTarget.Tab(id, TabSource.SEARCH)) { onNavigateToTabByTabId(id) } },
             onNavigateBack = onNavigateBack,
             onNavigateToSearch = onNavigateToSearch,
-            onNavigateToTabByPlaylistEntryId = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.SEARCH)) { onNavigateToTabByPlaylistEntryId(id) } },
+            onNavigateToPlaylistEntry = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.SEARCH)) { onNavigateToTabByPlaylistEntryId(id) } },
         )
     }
 }
@@ -128,14 +120,12 @@ internal fun SongVersionDestination(
 @Composable
 fun SongVersionScreen(
     state: SongVersionUiState,
-    searchBarQuery: String,
-    searchBarSuggestions: SearchSuggestionsUiState,
-    onTabSearchBarQueryChange: (newQuery: String) -> Unit,
+    searchBar: TabsSearchBarState,
     onTypeSelected: (TabType) -> Unit,
-    onNavigateToTabByTabId: (id: String) -> Unit,
+    onNavigateToTab: (tabId: String) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToSearch: (query: String) -> Unit,
-    onNavigateToTabByPlaylistEntryId: (id: Int) -> Unit
+    onNavigateToPlaylistEntry: (entryId: Int) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -151,12 +141,10 @@ fun SongVersionScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(id = R.string.generic_action_back))
                 }
             },
-            query = searchBarQuery,
-            suggestions = searchBarSuggestions,
+            state = searchBar,
             onSearch = onNavigateToSearch,
-            onQueryChange = onTabSearchBarQueryChange,
-            onNavigateToTabById = onNavigateToTabByTabId,
-            onNavigateToPlaylistEntryById = onNavigateToTabByPlaylistEntryId
+            onNavigateToTab = onNavigateToTab,
+            onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
         )
 
         // only worth choosing between types if the song has more than one
@@ -182,7 +170,7 @@ fun SongVersionScreen(
             LazyColumn(contentPadding = sides) {
                 items(state.versions, key = { it.tabId }) { version ->
                     SongVersionListItem(version = version) {
-                        onNavigateToTabByTabId(version.tabId)
+                        onNavigateToTab(version.tabId)
                     }
                 }
             }
@@ -262,14 +250,12 @@ private fun SongVersionScreenPreview() {
                 selectedType = TabType.Chords,
                 versions = listOf(version, version.copy(tabId = "2", version = 2, votes = 2, rating = 4.5, capo = 0, part = "Intro")),
             ),
-            searchBarQuery = "Long Time Ago",
-            searchBarSuggestions = SearchSuggestionsUiState(),
-            onTabSearchBarQueryChange = {},
+            searchBar = TabsSearchBarState(query = "Long Time Ago"),
             onTypeSelected = {},
-            onNavigateToTabByTabId = {},
+            onNavigateToTab = {},
             onNavigateBack = {},
             onNavigateToSearch = {},
-            onNavigateToTabByPlaylistEntryId = {},
+            onNavigateToPlaylistEntry = {},
         )
     }
 }

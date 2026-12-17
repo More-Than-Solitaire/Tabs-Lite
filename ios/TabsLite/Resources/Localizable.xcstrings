@@ -5350,6 +5350,30 @@
         }
       }
     },
+    "playlist_delete_confirm_message": {
+      "comment": "Text of the dialog that asks whether to delete a playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting a playlist cannot be undone."
+          }
+        }
+      }
+    },
+    "playlist_delete_confirm_title": {
+      "comment": "Title of the dialog that asks whether to delete a playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete playlist?"
+          }
+        }
+      }
+    },
     "playlist_empty_description": {
       "comment": "The description shown on the playlist screen for an empty playlist with no songs added",
       "extractionState": "manual",
@@ -5362,14 +5386,26 @@
         }
       }
     },
-    "playlist_list_empty": {
-      "comment": "Shown on the Playlists tab when the user has no playlists yet",
+    "playlist_entry_remove_confirm_message": {
+      "comment": "Text of the dialog that asks whether to remove a song from a playlist",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create your first playlist by clicking the + button here, or find a song to start and then select the three dot menu at the top right of the screen"
+            "value": "You'll have to go find the song again if you want to add it back to the playlist."
+          }
+        }
+      }
+    },
+    "playlist_entry_remove_confirm_title": {
+      "comment": "Title of the dialog that asks whether to remove a song from a playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from playlist?"
           }
         }
       }
@@ -5490,6 +5526,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shared with people"
+          }
+        }
+      }
+    },
+    "playlists_action_create_description": {
+      "comment": "Accessibility text for the button on the home screen's Playlists page that creates a playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create Playlist"
+          }
+        }
+      }
+    },
+    "playlists_empty_description": {
+      "comment": "Shown on the home screen's Playlists page while the user has no playlists",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create your first playlist by clicking the + button here, or find a song to start and then select the three dot menu at the top right of the screen"
           }
         }
       }
@@ -5826,30 +5886,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shorten what you changed"
-          }
-        }
-      }
-    },
-    "remove_playlist_entry_dialog_message": {
-      "comment": "Text of the dialog confirming that a song should be removed from a playlist",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You'll have to go find the song again if you want to add it back to the playlist."
-          }
-        }
-      }
-    },
-    "remove_playlist_entry_dialog_title": {
-      "comment": "Title of the dialog confirming that a song should be removed from a playlist",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove from playlist?"
           }
         }
       }

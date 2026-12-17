@@ -27,7 +27,6 @@ val md_theme_light_outline = Color(0xFF7F7667)
 val md_theme_light_inverseOnSurface = Color(0xFFF8EFE7)
 val md_theme_light_inverseSurface = Color(0xFF34302A)
 val md_theme_light_inversePrimary = Color(0xFFF8BD2A)
-val md_theme_light_shadow = Color(0xFF000000)
 val md_theme_light_surfaceTint = Color(0xFF795900)
 val md_theme_light_outlineVariant = Color(0xFFD0C5B4)
 val md_theme_light_scrim = Color(0xFF000000)
@@ -67,7 +66,6 @@ val md_theme_dark_outline = Color(0xFF998F80)
 val md_theme_dark_inverseOnSurface = Color(0xFF1E1B16)
 val md_theme_dark_inverseSurface = Color(0xFFE9E1D8)
 val md_theme_dark_inversePrimary = Color(0xFF795900)
-val md_theme_dark_shadow = Color(0xFF000000)
 val md_theme_dark_surfaceTint = Color(0xFFF8BD2A)
 val md_theme_dark_outlineVariant = Color(0xFF4D4639)
 val md_theme_dark_scrim = Color(0xFF000000)
@@ -79,6 +77,5 @@ val md_theme_dark_surfaceContainer = Color(0xFF221F1A)
 val md_theme_dark_surfaceContainerHigh = Color(0xFF2D2924)
 val md_theme_dark_surfaceContainerHighest = Color(0xFF38342E)
 
-
+/** The colour the scheme was generated from */
 val seed = Color(0xFFF8BD2A)
-

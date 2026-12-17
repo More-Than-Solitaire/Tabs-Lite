@@ -100,6 +100,12 @@
     <string name="list_detail_show_list">Show the list</string>
     <string name="generic_action_next">Next</string>
     <string name="generic_action_delete">Delete</string>
+    <string name="playlist_delete_confirm_title" translation_description="Title of the dialog that asks whether to delete a playlist">Delete playlist?</string>
+    <string name="playlist_delete_confirm_message" translation_description="Text of the dialog that asks whether to delete a playlist">Deleting a playlist cannot be undone.</string>
+    <string name="playlist_entry_remove_confirm_title" translation_description="Title of the dialog that asks whether to remove a song from a playlist">Remove from playlist?</string>
+    <string name="playlist_entry_remove_confirm_message" translation_description="Text of the dialog that asks whether to remove a song from a playlist">You\'ll have to go find the song again if you want to add it back to the playlist.</string>
+    <string name="playlists_empty_description" translation_description="Shown on the home screen's Playlists page while the user has no playlists">Create your first playlist by clicking the + button here, or find a song to start and then select the three dot menu at the top right of the screen</string>
+    <string name="playlists_action_create_description" translation_description="Accessibility text for the button on the home screen's Playlists page that creates a playlist">Create Playlist</string>
     <string name="generic_action_save">Save</string>
     <string name="generic_action_drag_to_reorder">Drag to reorder</string>
     <string name="generic_action_play">Play</string>
@@ -653,9 +659,6 @@
     <string name="message_playlist_share_pro_needed" translation_description="Error shown when someone without Tabs Lite Pro tries to share a playlist">Sharing playlists needs Tabs Lite Pro.</string>
     <string name="message_playlist_share_sign_in_needed" translation_description="Error shown when someone who isn't signed in tries to share a playlist">Sign in to share playlists.</string>
     <string name="message_playlist_unshare_failed" translation_description="Error shown when stopping sharing a playlist failed or timed out">Couldn\'t stop sharing the playlist. Check your internet connection and try again.</string>
-    <string name="remove_playlist_entry_dialog_title" translation_description="Title of the dialog confirming that a song should be removed from a playlist">Remove from playlist?</string>
-    <string name="remove_playlist_entry_dialog_message" translation_description="Text of the dialog confirming that a song should be removed from a playlist">You\'ll have to go find the song again if you want to add it back to the playlist.</string>
-    <string name="playlist_list_empty" translation_description="Shown on the Playlists tab when the user has no playlists yet">Create your first playlist by clicking the + button here, or find a song to start and then select the three dot menu at the top right of the screen</string>
     <string name="message_sharing_no_internet" translation_description="Error shown when inviting people or joining with an invite failed because the device is offline">Couldn\'t reach Tabs Lite. Check your internet connection and try again.</string>
     <string name="message_tab_join_to_open" translation_description="Shown instead of a private tab opened from an invite link, until the user joins it">This tab is private. Join it to see it.</string>
     <string name="share_tab_dialog_title" translation_description="Title of the dialog for sharing a private tab with specific people">Share private tab</string>
