@@ -1,6 +1,7 @@
 // Google Cast, to show a tab on a TV that runs Tabs Lite with this phone as its remote: the shared Kotlin code's
 // `CastBridge` over the Cast iOS SDK (as GoogleCastTransport is on Android), and the Cast button. The full
-// edition only: the SDK isn't free software. CAST_TO_TV.md describes the whole feature.
+// edition only: the SDK isn't free software. The protocol and the TV's side are in the shared Kotlin code
+// (`data/cast/`) and the Android app.
 import GoogleCast
 import Shared
 import SwiftUI
