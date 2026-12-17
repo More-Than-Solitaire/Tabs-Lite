@@ -42,7 +42,6 @@ public struct HomeUiState: Hashable, Sendable {
     public var playlistsSharedWithPeople: Set<String> = []
     public var appTheme: ThemeSelection = .system
     public var fontStyle: FontStyle = .modern
-    public var autoscrollMode: AutoscrollMode = .timed
     public var isPlus = false
     public var importProgress: Double = 0
     public var userMessage: UserMessage? = nil
@@ -563,6 +562,8 @@ public struct TuningPickerUiState: Hashable, Sendable {
 
 /// `ui.settings.AdvancedSettingsUiState`.
 public struct AdvancedSettingsUiState: Hashable, Sendable {
+    public var appTheme: ThemeSelection = .system
+    public var autoscrollMode: AutoscrollMode = .timed
     public var autoscrollButtonOpacity: Double = 1
     public var autoscrollHideSystemBars = false
     public var pageTurnerMode: PageTurnerMode = .autoscroll

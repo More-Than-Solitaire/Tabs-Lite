@@ -129,6 +129,8 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
 
     public var state: AdvancedSettingsUiState {
         var state = AdvancedSettingsUiState()
+        state.appTheme = store.settings.appTheme
+        state.autoscrollMode = store.settings.autoscrollMode
         state.autoscrollButtonOpacity = store.settings.autoscrollButtonOpacity
         state.autoscrollHideSystemBars = store.settings.autoscrollHideSystemBars
         state.pageTurnerMode = store.isPlus ? store.settings.pageTurnerMode : .off
@@ -139,6 +141,8 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         return state
     }
 
+    public func setAppTheme(theme: ThemeSelection) { store.settings.appTheme = theme }
+    public func setAutoscrollMode(mode: AutoscrollMode) { store.settings.autoscrollMode = mode }
     public func setAutoscrollButtonOpacity(opacity: Double) { store.settings.autoscrollButtonOpacity = min(max(opacity, 0), 1) }
     public func setAutoscrollHideSystemBars(hide: Bool) { store.settings.autoscrollHideSystemBars = hide }
     public func setPageTurnerMode(mode: PageTurnerMode) { if store.isPlus { store.settings.pageTurnerMode = mode } }
