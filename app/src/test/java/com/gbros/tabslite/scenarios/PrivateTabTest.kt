@@ -287,8 +287,7 @@ class PrivateTabTest {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val writing = writeTab(wonderwall.songId)
         writing.submitTab()
-        newTabScreen(writing.state.shown().createdTabId!!).apply { state.shown(); tapFavorite() }
-        settle()
+        assertTrue(newTabScreen(writing.state.shown().createdTabId!!).state.shown().isFavorite)  // as new tabs are
         newHome().createPlaylist("Road trip")
         val playlist = newHome().state.shown().playlists.single { it.title == "Road trip" }
         newPlaylistScreen(playlist.playlistId).apply { state.shown(); share() }
