@@ -76,7 +76,8 @@ fun TabContentBlockView(
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onChordClick: (chord: String) -> Unit
 ) = CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-    BlockView(modifier, block, fontSizeSp, fontStyle, notation, highlightedChordOffset, onHighlightedChordPositioned, onChordClick)
+    // as wide as there is room for, so every block starts at the left there too
+    BlockView(modifier.fillMaxWidth(), block, fontSizeSp, fontStyle, notation, highlightedChordOffset, onHighlightedChordPositioned, onChordClick)
 }
 
 @Composable

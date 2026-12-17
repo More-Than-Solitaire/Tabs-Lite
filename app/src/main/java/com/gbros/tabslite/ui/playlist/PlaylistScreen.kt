@@ -36,6 +36,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.ui.common.SongSelectionAddDialog
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.TabListDetail
@@ -136,6 +137,16 @@ fun PlaylistScreen(
     var deletePlaylistConfirmationDialogShowing by remember { mutableStateOf(false) }
     var shareDialogShowing by remember { mutableStateOf(false) }
     var feedbackSheetShowing by rememberSaveable { mutableStateOf(false) }
+    var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
+    if (showAddSongsDialog) {
+        SongSelectionAddDialog(
+            selection = state.selection,
+            onChooseTarget = onChooseSelectionTargetPlaylist,
+            onCreateTarget = onCreateSelectionTargetPlaylist,
+            onAddToPlaylist = onAddSelectedSongsToPlaylist,
+            onDismiss = { showAddSongsDialog = false },
+        )
+    }
     val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
@@ -181,9 +192,7 @@ fun PlaylistScreen(
                 SongSelectionTopBar(
                     selection = state.selection,
                     onClear = onClearSongSelection,
-                    onChooseTarget = onChooseSelectionTargetPlaylist,
-                    onCreateTarget = onCreateSelectionTargetPlaylist,
-                    onAddToPlaylist = onAddSelectedSongsToPlaylist,
+                    onAddToPlaylistClick = { showAddSongsDialog = true },
                 )
             }
         }

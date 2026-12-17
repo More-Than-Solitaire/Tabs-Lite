@@ -95,6 +95,7 @@ import com.gbros.tabslite.ui.common.TabPane
 import com.gbros.tabslite.ui.common.TabTarget
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongListView
+import com.gbros.tabslite.ui.common.SongSelectionAddDialog
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
 import androidx.compose.ui.zIndex
 import com.gbros.tabslite.ui.common.SortBy
@@ -266,6 +267,18 @@ fun HomeScreen(
         } // else: user cancelled the action
     }
 
+    // the playlist the picked songs are added to
+    var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
+    if (showAddSongsDialog) {
+        SongSelectionAddDialog(
+            selection = state.selection,
+            onChooseTarget = onChooseSelectionTargetPlaylist,
+            onCreateTarget = onCreateSelectionTargetPlaylist,
+            onAddToPlaylist = onAddSelectedSongsToPlaylist,
+            onDismiss = { showAddSongsDialog = false },
+        )
+    }
+
     // before the file picker, Import tab says which files it reads, until the user asks not to be told again
     var showImportTabFormats by rememberSaveable { mutableStateOf(false) }
     if (showImportTabFormats) {
@@ -394,9 +407,7 @@ fun HomeScreen(
                 SongSelectionTopBar(
                     selection = state.selection,
                     onClear = onClearSongSelection,
-                    onChooseTarget = onChooseSelectionTargetPlaylist,
-                    onCreateTarget = onCreateSelectionTargetPlaylist,
-                    onAddToPlaylist = onAddSelectedSongsToPlaylist,
+                    onAddToPlaylistClick = { showAddSongsDialog = true },
                     windowInsets = WindowInsets(0),
                     modifier = Modifier
                         .matchParentSize()
