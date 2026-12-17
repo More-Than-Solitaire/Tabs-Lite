@@ -126,9 +126,26 @@ class BridgedTabsBackend(
         tab.song_name = song["song_name"] as String
         tab.date = Clock.System.now().toEpochMilliseconds()
 
-        val id = firestore.autoId(TABS)
+        val isRetry = tab.id.isNotEmpty()
+        val id = tab.id.ifEmpty { firestore.autoId(TABS) }
         tab.id = id
-        firestore.set("$TABS/$id", TabRequestTypeFields.toFields(tab))
+        try {
+            firestore.set("$TABS/$id", TabRequestTypeFields.toFields(tab))
+        } catch (ex: FirebaseBridgeException) {
+            if (!isRetry || ex.code != FirebaseBridgeException.PERMISSION_DENIED) throw ex
+            // the rules refuse creating it again: the earlier one did arrive, so bring it up to date instead
+            AppLog.i(TAG, "Tab $id was already created")
+            updateOwnTab(
+                TabEditRequestType(
+                    tab_id = id,
+                    content = tab.content,
+                    version_description = tab.version_description.orEmpty(),
+                    difficulty = tab.difficulty,
+                    tuning = tab.tuning,
+                    capo = tab.capo,
+                )
+            )
+        }
         AppLog.v(TAG, "Created ${tab.status} tab $id")
         return tab.toTab()
     }

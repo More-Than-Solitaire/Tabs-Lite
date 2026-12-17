@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.create
 
+import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
 
@@ -48,6 +49,11 @@ interface IDocumentEditorActions {
     fun addChordAtCursor(name: String)
     fun renameChord(line: Int, chordIndex: Int, name: String)
     fun moveChord(line: Int, chordIndex: Int, delta: Int)
+
+    /**
+     * A chord was dragged to [to]
+     */
+    fun moveChordTo(line: Int, chordIndex: Int, to: DocPosition)
     fun removeChord(line: Int, chordIndex: Int)
 
     /**

@@ -88,6 +88,19 @@ class ChordSequenceTest {
     }
 
     @Test
+    fun findsTheChordBeingPlayedAtAPlaceInTheTab() {
+        val sequence = sequence("[tab]one {ch:C}two {ch:G}three[/tab]\n[Outro]\n[tab]four {ch:F}five[/tab]\nthe end")
+        val (c, g, f) = sequence.events
+        assertEquals("C", sequence.eventAt(c.blockIndex, c.charOffset + 2)?.name)
+        assertEquals("G", sequence.eventAt(g.blockIndex, g.charOffset)?.name)
+        // before the line's first chord, or on a line without any: the next one
+        assertEquals("C", sequence.eventAt(c.blockIndex, 0)?.name)
+        assertEquals("F", sequence.eventAt(f.blockIndex - 1, 3)?.name)
+        // after the last chord
+        assertEquals(null, sequence.eventAt(f.blockIndex + 1, 0))
+    }
+
+    @Test
     fun emptyTab() {
         assertTrue(sequence("just some words").events.isEmpty())
     }

@@ -3,6 +3,7 @@ package com.gbros.tabslite.data.firebase
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
+import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.utilities.ErrorReports
@@ -153,6 +154,25 @@ class BridgedTabsBackendTest {
         assertEquals("tabs/t1", path)
         assertEquals("private", fields["status"])
         assertEquals(FirestoreFieldValue.ArrayUnion(listOf("u1")), fields["readers"])
+    }
+
+    @Test
+    fun aTabSentAgainUpdatesTheOneThatArrived() = runTest {
+        uid = "u1"
+        firestore.documents["songs/s1"] = mapOf("artist_id" to "a1", "artist_name" to "Oasis", "song_genre" to "Rock", "song_name" to "Wonderwall")
+        firestore.writeError = FirebaseBridgeError(FirebaseBridgeException.PERMISSION_DENIED, "refused")
+
+        // a new tab that's refused is an error
+        val refused = TabRequestType(song_id = "s1", content = "first")
+        assertFailsWith<FirebaseBridgeException> { backend.createTab(refused, isPrivate = true) }
+        assertEquals(emptyList(), firestore.updates)
+
+        // refused when it's sent again: the rules don't create a tab twice, so it had arrived
+        val created = backend.createTab(TabRequestType(id = refused.id, song_id = "s1", content = "second"), isPrivate = true)
+        assertEquals(refused.id, created.tabId)
+        val (path, fields) = firestore.updates.single()
+        assertEquals("tabs/${refused.id}", path)
+        assertEquals("second", fields["content"])
     }
 
     @Test

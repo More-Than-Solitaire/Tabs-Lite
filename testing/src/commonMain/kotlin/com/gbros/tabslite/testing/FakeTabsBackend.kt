@@ -42,6 +42,9 @@ class FakeTabsBackend : TabsBackend {
         /** The server never answers; requests hang until whoever made them gives up */
         Timeout,
 
+        /** The server does what it's asked, but its answer never arrives */
+        AnswerLost,
+
         /** The server says the requested content doesn't exist */
         NotFound,
 
@@ -330,7 +333,8 @@ class FakeTabsBackend : TabsBackend {
         tab.song_genre = song.song_genre
         tab.song_name = song.song_name
         tab.date = Clock.System.now().toEpochMilliseconds()
-        tab.id = "fake-tab-${nextId++}"
+        // sent again after its answer was lost: the same tab, brought up to date
+        if (tab.id.isEmpty()) tab.id = "fake-tab-${nextId++}"
         val created = tab.toTab()
         tabs[created.tabId] = created
         created
@@ -569,6 +573,10 @@ class FakeTabsBackend : TabsBackend {
     private suspend fun <T> respond(answer: () -> T): T {
         when (failure) {
             null -> {}
+            Failure.AnswerLost -> {
+                lock.withLock { answer() }
+                awaitCancellation()
+            }
             Failure.Offline -> throw TabsBackend.NoInternetException("Fake network is offline")
             Failure.Timeout -> awaitCancellation()
             Failure.NotFound -> throw NotFoundException("Fake server: not found")

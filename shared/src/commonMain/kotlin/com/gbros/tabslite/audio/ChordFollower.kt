@@ -182,7 +182,10 @@ class ChordFollower(
             if (mass < 1e-15) continue
             val forward = minOf(n - 1 - i, SKIP_WEIGHTS.size)
             val back = backTargets[i]
-            val moveAway = if (forward > 0) advance else 0.0
+            // The last chord has nothing to move on to, so the player stays on it once they're there. Until then
+            // it's left at the same rate as the others, or it would only ever gain: in a song that starts and
+            // ends on the same chord, staying on the first one would slowly move the position to the last.
+            val moveAway = if (forward > 0 || i != committed) advance else 0.0
             val jumpBack = if (back.isNotEmpty()) advance * BACK_JUMP_SHARE else 0.0
             scratch[i] += mass * (1 - moveAway - jumpBack)
             if (forward > 0) {

@@ -987,6 +987,10 @@ fun TabScreen(
                         notation = state.chords.chordNotation,
                         highlightedChordOffset = playingChord?.charOffset,
                         onHighlightedChordPositioned = { y -> playingChord?.let { followedChordPosition.chord = it to y } },
+                        // while following the chords being played, tapping a line skips to it
+                        onTextTap = if (followingChords) {
+                            { charOffset -> state.chordSequence.eventAt(blockIndex, charOffset)?.let { onFollowPositionSet(it.index) } }
+                        } else null,
                         onChordClick = onTextClick
                     )
                 }

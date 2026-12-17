@@ -125,6 +125,9 @@ interface TabsBackend {
      * Create a new tab as the signed-in user. The song details (name, artist, genre) are filled in
      * from the tab's song.
      *
+     * [tab] is given its ID before it's sent. If the answer never came, sending a tab with that ID again
+     * creates it only if the first one didn't arrive, and otherwise updates it.
+     *
      * @param [isPrivate] keep it to the user (status `private`, readable only by them) rather than
      * submitting it for review (status `pending`)
      * @throws IllegalStateException if nobody is signed in

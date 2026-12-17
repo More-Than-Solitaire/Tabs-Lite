@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,9 +13,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
@@ -59,6 +63,8 @@ private const val MIN_MONOSPACE_SCALE = 0.6f
 
 /**
  * Displays a single TabContentBlock with chords positioned above the text
+ *
+ * @param onTextTap Called with the character tapped, when the tap isn't on a chord. Null to leave taps alone.
  */
 @Composable
 fun TabContentBlockView(
@@ -69,6 +75,7 @@ fun TabContentBlockView(
     notation: ChordNotation = ChordNotation.English,
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
+    onTextTap: ((charOffset: Int) -> Unit)? = null,
     onChordClick: (chord: String) -> Unit
 ) {
     if (block.monospace) {
@@ -79,6 +86,7 @@ fun TabContentBlockView(
             notation = notation,
             highlightedChordOffset = highlightedChordOffset,
             onHighlightedChordPositioned = onHighlightedChordPositioned,
+            onTextTap = onTextTap,
             onChordClick = onChordClick
         )
         return
@@ -111,6 +119,7 @@ fun TabContentBlockView(
             makeRoomForChords = block.tab,
             highlightedChordOffset = highlightedChordOffset,
             onHighlightedChordPositioned = onHighlightedChordPositioned,
+            onTextTap = onTextTap,
             onChordClick = onChordClick
         )
     }
@@ -130,6 +139,7 @@ private fun MonospaceBlockView(
     notation: ChordNotation,
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
+    onTextTap: ((charOffset: Int) -> Unit)? = null,
     onChordClick: (chord: String) -> Unit
 ) {
     val contentFontFamily = remember { Font(R.font.roboto_mono_regular).toFontFamily() }
@@ -182,6 +192,7 @@ private fun MonospaceBlockView(
                     softWrap = false,
                     highlightedChordOffset = highlightedChordOffset,
                     onHighlightedChordPositioned = onHighlightedChordPositioned,
+                    onTextTap = onTextTap,
                     onChordClick = onChordClick
                 )
             }
@@ -204,9 +215,11 @@ private fun ChordAnnotatedText(
     makeRoomForChords: Boolean = false,
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
+    onTextTap: ((charOffset: Int) -> Unit)? = null,
     onChordClick: (chord: String) -> Unit
 ) {
     val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val currentOnTextTap by rememberUpdatedState(onTextTap)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val text = remember(content, makeRoomForChords, textStyle, chordFontFamily, chordFontSizeSp, notation, density) {
@@ -225,7 +238,11 @@ private fun ChordAnnotatedText(
                     textLayoutResult.value = it
                 },
                 softWrap = softWrap,
-                style = textStyle
+                style = textStyle,
+                // the chords are drawn over the text and take their own taps
+                modifier = if (onTextTap == null) Modifier else Modifier.pointerInput(Unit) {
+                    detectTapGestures { tap -> textLayoutResult.value?.let { currentOnTextTap?.invoke(it.getOffsetForPosition(tap)) } }
+                },
             )
 
             for (annotation in chordAnnotations) {
