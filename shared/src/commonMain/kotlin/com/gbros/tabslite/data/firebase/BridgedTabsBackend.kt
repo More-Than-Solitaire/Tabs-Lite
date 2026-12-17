@@ -182,14 +182,9 @@ class BridgedTabsBackend(
     override suspend fun deleteOwnTab(tabId: String) {
         signedInUidForSubmitting()
         firestoreCall {
-            // the rules for these need the tab to exist, so they go first; ten at a time, to stay
-            // under the rules' limit on document reads
-            val children = listOf(tabAccess(tabId), "$TABS/$tabId/${SharingRules.INVITES_COLLECTION}").flatMap { collection ->
-                firestore.get(FirestoreQuery(collection, null), serverOnly = true).documents.map { "$collection/${it.id}" }
-            }
-            for (chunk in children.chunked(DELETE_BATCH_SIZE)) {
-                firestore.batch(*chunk.map { FirestoreWrite.Delete(it) }.toTypedArray())
-            }
+            // the rules for these need the tab to exist, so they go first
+            deleteAll(FirestoreQuery(tabAccess(tabId), null, limit = SharingRules.MAX_READERS))
+            deleteAll(FirestoreQuery(tabInvites(tabId), null, limit = INVITES_PER_QUERY))
             firestore.batch(FirestoreWrite.Delete("$TABS/$tabId"))
         }
         AppLog.v(TAG, "Deleted own tab $tabId")
@@ -263,6 +258,8 @@ class BridgedTabsBackend(
                     FirestoreFilter.InArray("id", tabIds),
                 ),
             ),
+            // one document per ID
+            limit = tabIds.size,
         ),
         tabIds,
     )
@@ -293,6 +290,7 @@ class BridgedTabsBackend(
                                 ),
                             ),
                         ),
+                        limit = tabIds.size,
                     ),
                     tabIds,
                 )
@@ -326,6 +324,7 @@ class BridgedTabsBackend(
                             FirestoreFilter.InArray("id", missing),
                         ),
                     ),
+                    limit = missing.size,
                 ),
                 missing,
             )
@@ -355,6 +354,7 @@ class BridgedTabsBackend(
                             FirestoreFilter.InArray("id", tabIds),
                         ),
                     ),
+                    limit = tabIds.size,
                 ),
                 serverOnly = true,
             ).documents
@@ -500,6 +500,21 @@ class BridgedTabsBackend(
 
     private fun tabAccess(tabId: String) = "$TABS/$tabId/${SharingRules.ACCESS_COLLECTION}"
 
+    private fun tabInvites(tabId: String) = "$TABS/$tabId/${SharingRules.INVITES_COLLECTION}"
+
+    /**
+     * Delete the documents [query] finds, a page at a time until a page isn't full, each page in
+     * batches of [DELETE_BATCH_SIZE] to stay under the rules' limit on document reads
+     */
+    private suspend fun deleteAll(query: FirestoreQuery) {
+        do {
+            val found = firestore.get(query, serverOnly = true).documents
+            for (chunk in found.chunked(DELETE_BATCH_SIZE)) {
+                firestore.batch(*chunk.map { FirestoreWrite.Delete("${query.collectionPath}/${it.id}") }.toTypedArray())
+            }
+        } while (found.size >= query.limit)
+    }
+
 
     override suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite) {
         firestoreCall {
@@ -537,7 +552,7 @@ class BridgedTabsBackend(
     }
 
     override suspend fun fetchTabAccess(tabId: String): List<SharingRules.Access> = firestoreCall {
-        firestore.get(FirestoreQuery(tabAccess(tabId), null), serverOnly = true).documents.map { SharingRules.parseAccess(it.id, it.fields) }
+        firestore.get(FirestoreQuery(tabAccess(tabId), null, limit = SharingRules.MAX_READERS), serverOnly = true).documents.map { SharingRules.parseAccess(it.id, it.fields) }
     }
 
     override suspend fun fetchTabAccess(tabId: String, uid: String): SharingRules.Access? = firestoreCall {
@@ -580,6 +595,11 @@ class BridgedTabsBackend(
 
         /** How many documents under a tab one batch deletes: firestore.rules reads the tab for each */
         const val DELETE_BATCH_SIZE = 10
+
+        /**
+         * The most invites read at once while deleting them, as the website's `cancelInvites`
+         */
+        const val INVITES_PER_QUERY = 100
 
         /** The statuses of tabs anyone can read */
         val PUBLIC_STATUSES = listOf(Tab.STATUS_APPROVED, Tab.STATUS_PENDING)

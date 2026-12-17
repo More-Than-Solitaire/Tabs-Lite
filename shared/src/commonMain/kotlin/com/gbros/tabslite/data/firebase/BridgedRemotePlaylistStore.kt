@@ -16,14 +16,30 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
     private fun playlist(id: String) = "${RemotePlaylists.COLLECTION}/$id"
 
     override fun observeOwned(uid: String): Flow<RemotePlaylistStore.Snapshot> = callbackFlow {
-        val query = FirestoreQuery(RemotePlaylists.COLLECTION, FirestoreFilter.EqualTo(RemotePlaylists.OWNER_FIELD, uid))
+        val query = FirestoreQuery(
+            RemotePlaylists.COLLECTION,
+            FirestoreFilter.EqualTo(RemotePlaylists.OWNER_FIELD, uid),
+            limit = RemotePlaylists.MAX_PLAYLISTS,
+        )
+        var listener: FirestoreListener? = null
+        var stopped = false
         // include metadata changes so the switch from cached to server data is seen even when the
         // documents themselves didn't change
-        val listener = firestore.listenQuery(
+        listener = firestore.listenQuery(
             query,
             includeMetadataChanges = true,
             object : FirestoreQueryCallback {
                 override fun onSnapshot(snapshot: FirestoreQuerySnapshot) {
+                    if (stopped) return
+                    if (!snapshot.isFromCache && snapshot.documents.size >= RemotePlaylists.MAX_PLAYLISTS) {
+                        // playlists past the limit would look like ones the account doesn't have, and
+                        // be uploaded again: stop, as the website does, and send nothing more
+                        stopped = true
+                        listener?.remove()
+                        listener = null
+                        ErrorReports.problem(TAG, "Too many playlists to sync (${snapshot.documents.size})", what = "playlist.listen")
+                        return
+                    }
                     val documents = snapshot.documents.map { RemotePlaylistStore.Document(it.id, it.fields) }
                     trySend(RemotePlaylistStore.Snapshot(documents, snapshot.isFromCache))
                 }
@@ -36,7 +52,12 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
                 }
             },
         )
-        awaitClose { listener.remove() }
+        // a listener can answer before it's returned
+        if (stopped) {
+            listener?.remove()
+            listener = null
+        }
+        awaitClose { listener?.remove() }
     }
 
     override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String =
@@ -110,7 +131,7 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
     }
 
     override suspend fun readAccess(id: String): List<SharingRules.Access> = firestoreCall {
-        firestore.get(FirestoreQuery(access(id), null), serverOnly = true).documents.map { SharingRules.parseAccess(it.id, it.fields) }
+        firestore.get(FirestoreQuery(access(id), null, limit = SharingRules.MAX_MEMBERS), serverOnly = true).documents.map { SharingRules.parseAccess(it.id, it.fields) }
     }
 
     override suspend fun readAccess(id: String, uid: String): SharingRules.Access? = firestoreCall {

@@ -210,4 +210,63 @@ class BridgedTabsBackendTest {
         assertEquals(4.5, result.rating)
         assertEquals(2, result.votes)
     }
+
+    @Test
+    fun tabQueriesAreLimitedToTheIdsAskedFor() = runTest {
+        firestore.queryResult = { FirestoreQuerySnapshot(listOf(FirestoreDocument("t1", tabFields("t1"))), isFromCache = false) }
+        backend.fetchTabs(listOf("t1", "t2", "t3"))
+
+        // signed in: the combined query, then (once it's refused) the public and private ones apart,
+        // and the user's own taken-down tabs
+        uid = "u1"
+        backend.fetchTabs(listOf("t1", "t2", "t3"))
+        var refuseCombined = true
+        firestore.queryResult = { query ->
+            if (refuseCombined && (query.filter as? FirestoreFilter.And)?.filters?.any { it is FirestoreFilter.Or } == true) {
+                refuseCombined = false
+                throw FirebaseBridgeException(FirebaseBridgeException.PERMISSION_DENIED, "refused")
+            }
+            FirestoreQuerySnapshot(listOf(FirestoreDocument("t1", tabFields("t1"))), isFromCache = false)
+        }
+        backend.fetchTabs(listOf("t1", "t2", "t3"))
+
+        assertTrue(firestore.queries.size >= 5, "${firestore.queries}")
+        for ((query, _) in firestore.queries) {
+            val ids = (query.filter as FirestoreFilter.And).filters.filterIsInstance<FirestoreFilter.InArray>().single { it.field == "id" }.values
+            assertEquals(ids.size, query.limit, "$query")
+        }
+    }
+
+    @Test
+    fun peopleWithAccessToATabAreReadUpToTheMostItCanHave() = runTest {
+        uid = "u1"
+
+        backend.fetchTabAccess("t1")
+
+        assertEquals(FirestoreQuery("tabs/t1/access", null, limit = 50) to true, firestore.queries.single())
+    }
+
+    @Test
+    fun deletingOwnTabDeletesItsInvitesAPageAtATime() = runTest {
+        uid = "u1"
+        val invitePages = ArrayDeque(listOf(100, 3))
+        firestore.queryResult = { query ->
+            val count = if (query.collectionPath.endsWith("/invites")) invitePages.removeFirstOrNull() ?: 0 else 2
+            FirestoreQuerySnapshot((1..count).map { FirestoreDocument("d$it", emptyMap()) }, isFromCache = false)
+        }
+
+        backend.deleteOwnTab("t1")
+
+        assertEquals(
+            listOf(
+                FirestoreQuery("tabs/t1/access", null, limit = 50),
+                FirestoreQuery("tabs/t1/invites", null, limit = 100),
+                FirestoreQuery("tabs/t1/invites", null, limit = 100),
+            ),
+            firestore.queries.map { it.first },
+        )
+        // the access records, 11 batches of invites (10 of 10, then 3), then the tab
+        assertEquals(listOf(2) + List(10) { 10 } + listOf(3, 1), firestore.batches.map { it.size })
+        assertEquals(listOf(FirestoreWrite.Delete("tabs/t1")), firestore.batches.last())
+    }
 }
