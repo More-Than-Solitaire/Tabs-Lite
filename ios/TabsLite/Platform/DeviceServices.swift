@@ -8,6 +8,52 @@ import Shared
 import SharedStubs
 import UIKit
 
+/// The app's one audio session, recording for as long as any `MicrophoneService` uses it. Deactivating it stops every
+/// engine in the app, so a tab that stops following chords mustn't while the tuner (opened just before the tab closed,
+/// or in another iPad window) listens.
+final class RecordingSession {
+    static let shared = RecordingSession(
+        activate: {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+            try session.setActive(true)
+        },
+        deactivate: { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+    )
+
+    private let lock = NSLock()
+    private var users = 0
+    private let activate: () throws -> Void
+    private let deactivate: () -> Void
+
+    init(activate: @escaping () throws -> Void, deactivate: @escaping () -> Void) {
+        self.activate = activate
+        self.deactivate = deactivate
+    }
+
+    /// Start using the session. Call `end` once for each `begin` that didn't throw.
+    func begin() throws {
+        try lock.withLock {
+            do {
+                try activate()
+                users += 1
+            } catch {
+                if users == 0 { deactivate() }
+                throw error
+            }
+        }
+    }
+
+    /// Stop using the session, which lets go of it if nobody else does
+    func end() {
+        lock.withLock {
+            guard users > 0 else { return }
+            users -= 1
+            if users == 0 { deactivate() }
+        }
+    }
+}
+
 /// The microphone with `AVAudioEngine`, in measurement mode (no voice processing, so the tuner and chord
 /// following hear the instrument as it is). The screens ask for permission before listening.
 ///
@@ -63,10 +109,10 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
             lock.unlock()
             return false
         }
+        var usesSession = false
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .allowBluetoothA2DP])
-            try session.setActive(true)
+            try RecordingSession.shared.begin()
+            usesSession = true
             self.listener = listener
             try startEngine()
             running = true
@@ -77,7 +123,7 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
             engine.stop()
             self.listener = nil
             recordingRate = 0
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            if usesSession { RecordingSession.shared.end() }
             lock.unlock()
             listener.onError(message: error.localizedDescription)
             return false
@@ -127,7 +173,7 @@ final class MicrophoneService: NSObject, Shared.MicrophoneBridge {
         running = false
         listener = nil
         recordingRate = 0
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        RecordingSession.shared.end()
     }
 
     private func observeInterruptions() {
@@ -211,10 +257,30 @@ final class SpeakerOutput: NSObject, Shared.AudioOutput {
     }
 }
 
-/// Files the user picked with `fileImporter` / `fileExporter`, named by their file URL (`URL.absoluteString`)
+/// The files the user picked, by the name the shared Kotlin code knows them by (a document in `DocumentFiles`). The
+/// right to open a file outside the app's container belongs to the `URL` the picker returned: one made again from its
+/// text doesn't have it (on a device; the simulator doesn't check).
+enum PickedFiles {
+    private static let lock = NSLock()
+    private static var urls: [String: URL] = [:]
+
+    /// Remember `url`, and name it for Kotlin
+    static func document(_ url: URL) -> String {
+        let document = url.absoluteString
+        lock.withLock { urls[document] = url }
+        return document
+    }
+
+    /// The URL the picker returned for `document`
+    static func url(_ document: String) -> URL? {
+        lock.withLock { urls[document] } ?? URL(string: document)
+    }
+}
+
+/// Files the user picked with `fileImporter` / `fileExporter`, named by `PickedFiles.document`
 final class PickedDocumentFiles: NSObject, Shared.DocumentFiles {
     func readText(document: String) -> String? {
-        guard let url = URL(string: document) else { return nil }
+        guard let url = PickedFiles.url(document) else { return nil }
         return Self.accessing(url) { try? String(contentsOf: url, encoding: .utf8) }
     }
 
@@ -232,7 +298,7 @@ final class PickedDocumentFiles: NSObject, Shared.DocumentFiles {
     }
 
     private static func url(_ document: String) throws -> URL {
-        guard let url = URL(string: document) else { throw CocoaError(.fileNoSuchFile) }
+        guard let url = PickedFiles.url(document) else { throw CocoaError(.fileNoSuchFile) }
         return url
     }
 

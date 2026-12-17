@@ -95,11 +95,16 @@ enum FirebaseValues {
 
     static func plainMap(_ map: [String: Any]) -> [String: Any] { map.compactMapValues { plain($0) } }
 
-    /// An error from Firestore or Functions, with its code named as the Android SDKs name it
+    /// An error from Firestore or Functions, with its code named as the Android SDKs name it. Functions passes on
+    /// URLSession's error when it can't reach the server, which is `UNAVAILABLE` (offline) to the shared code.
     static func bridgeError(_ error: Error) -> Shared.FirebaseBridgeError {
         let nsError = error as NSError
         let known = nsError.domain == FirestoreErrorDomain || nsError.domain == FunctionsErrorDomain
-        let code = known && codeNames.indices.contains(nsError.code) ? codeNames[nsError.code] : "UNKNOWN"
+        let code = if nsError.domain == NSURLErrorDomain {
+            "UNAVAILABLE"
+        } else {
+            known && codeNames.indices.contains(nsError.code) ? codeNames[nsError.code] : "UNKNOWN"
+        }
         return Shared.FirebaseBridgeError(code: code, message: nsError.localizedDescription)
     }
 

@@ -100,7 +100,9 @@ struct RootView: View {
     private func stack<Content: View>(_ tab: AppTab, @ViewBuilder root: () -> Content) -> some View {
         let list = NavigationStack(path: router.path(tab)) {
             root().navigationDestination(for: Route.self) { route in
-                RouteDestination(route: route, factory: factory)
+                // a new identity for each route, so one that replaces another at the same depth (the next song in
+                // a playlist, another version of a tab) gets its own ViewModel
+                RouteDestination(route: route, factory: factory).id(route)
             }
         }
         if Router.splitTabs.contains(tab) && isWide {

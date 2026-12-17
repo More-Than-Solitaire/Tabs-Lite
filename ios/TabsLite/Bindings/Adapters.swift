@@ -73,6 +73,7 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
 
 // MARK: - Cast bar
 
+@Observable
 final class CastBarAdapter: CastBarViewModeling {
     private let lifetime: ViewModelLifetime
     private(set) var state: SharedStubs.CastBarUiState
@@ -122,8 +123,8 @@ final class HomeAdapter: HomeViewModeling {
     func chooseSelectionTargetPlaylist(playlist: SharedStubs.Playlist) { kotlin.chooseSelectionTargetPlaylist(playlist: playlist.kotlin) }
     func createSelectionTargetPlaylist(title: String, description: String) { kotlin.createSelectionTargetPlaylist(title: title, description: description) }
     func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
-    func exportPlaylists(destinationFile: URL) { kotlin.exportPlaylists(destinationFile: destinationFile.absoluteString) }
-    func importPlaylists(sourceFile: URL) { kotlin.importPlaylists(sourceFile: sourceFile.absoluteString) }
+    func exportPlaylists(destinationFile: URL) { kotlin.exportPlaylists(destinationFile: PickedFiles.document(destinationFile)) }
+    func importPlaylists(sourceFile: URL) { kotlin.importPlaylists(sourceFile: PickedFiles.document(sourceFile)) }
     func sendFeedback(message: String, email: String?) { kotlin.sendFeedback(message: message, email: email, screenshot: nil) }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
 }
@@ -199,7 +200,7 @@ final class TabAdapter: TabViewModeling {
     deinit { lifetime.clear() }
 
     func onExport(format: SharedStubs.TabFileFormat, exportFile: URL) {
-        kotlin.onExport(format: format.sameCase(in: Shared.TabFileFormat.self), exportFile: exportFile.absoluteString)
+        kotlin.onExport(format: format.sameCase(in: Shared.TabFileFormat.self), exportFile: PickedFiles.document(exportFile))
     }
     func sendFeedback(message: String, email: String?) { kotlin.sendFeedback(message: message, email: email, screenshot: nil) }
     func onUserMessageShown() { kotlin.onUserMessageShown() }

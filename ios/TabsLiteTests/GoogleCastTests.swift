@@ -1,8 +1,17 @@
 import GoogleCast
+import Observation
 import Shared
 import SharedStubs
 import XCTest
 @testable import TabsLite
+
+/// A Cast SDK without TVs, whose session the tests start
+private final class TestCastBridge: NSObject, Shared.CastBridge {
+    private(set) var listener: (any Shared.CastBridgeListener)?
+    func start(listener: any Shared.CastBridgeListener) { self.listener = listener }
+    func send(message: String) {}
+    func disconnect(stopTvApp: Bool) {}
+}
 
 final class GoogleCastTests: XCTestCase {
     /// The SDK calls these by their Objective-C names, and they're all optional: one the SDK doesn't know would
@@ -66,6 +75,26 @@ final class GoogleCastTests: XCTestCase {
         XCTAssertFalse(bar.state.isVisible)
         tab.onScreenHidden()
         XCTAssertTrue(bar.state.isVisible)
+    }
+
+    /// The bar over the Kotlin ViewModel tells SwiftUI when it changes, which the fake can't show
+    @MainActor
+    func testTheBarAppearsWhenCastingStarts() async throws {
+        let bridge = TestCastBridge()
+        let cast = Shared.CastRepository(transport: BridgedCastTransport(bridge: bridge), scope: Shared.GlobalScope.shared, seekIntervalMs: 100)
+        let bar = CastBarAdapter(Shared.CastBarViewModel(cast: cast))
+        // let the adapter take the first state, so what's observed below is the change
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertFalse(bar.state.isVisible)
+
+        let changed = expectation(description: "SwiftUI is told the bar changed")
+        withObservationTracking { _ = bar.state } onChange: { changed.fulfill() }
+        try XCTUnwrap(bridge.listener).onConnected(tvName: "Den")
+        await fulfillment(of: [changed], timeout: 10)
+        // it's told just before the change
+        await Task.yield()
+        XCTAssertTrue(bar.state.isVisible)
+        XCTAssertEqual(bar.state.tvName, "Den")
     }
 
     func testTheRemoteNamesTheSongOnTheTv() {

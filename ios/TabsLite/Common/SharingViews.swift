@@ -88,7 +88,8 @@ struct JoinSheet: View {
 
 /// Shows the join sheet over a screen opened from an invite link (`JoinWithInvite` on Android): open at first,
 /// reopened by the screen's Join button after the user closes it, and gone once the user can open what was
-/// shared. Signing in leaves for the account screen and reopens the sheet on the way back.
+/// shared. Signing in leaves for the account screen and reopens the sheet on the way back, or once signed in if the
+/// account screen opened beside this one (a wide window).
 private struct JoinWithInviteModifier: ViewModifier {
     let viewModel: (any JoinViewModeling)?
     @Binding var isPresented: Bool
@@ -96,6 +97,8 @@ private struct JoinWithInviteModifier: ViewModifier {
     @Environment(Router.self) private var router
     @State private var reported = false
     @State private var reopenOnReturn = false
+    /// Whether this screen is showing, so signing in on a screen that covers it doesn't open the sheet over that one
+    @State private var showing = false
 
     private var joined: Bool { viewModel?.state.status == .joined }
 
@@ -117,11 +120,19 @@ private struct JoinWithInviteModifier: ViewModifier {
                 }
             }
             .onAppear {
-                if reopenOnReturn {
-                    reopenOnReturn = false
-                    isPresented = true
-                }
+                showing = true
+                reopen()
             }
+            .onDisappear { showing = false }
+            .onChange(of: viewModel?.state.isSignedIn) { _, isSignedIn in
+                if showing && isSignedIn == true { reopen() }
+            }
+    }
+
+    private func reopen() {
+        guard reopenOnReturn else { return }
+        reopenOnReturn = false
+        isPresented = true
     }
 }
 

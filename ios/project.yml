@@ -184,6 +184,7 @@ targets:
           # entitlements
           - Platform/FirebaseBridges.swift
           - Platform/AuthBridges.swift
+          - Platform/AppleTokenRevocation.swift
           - Platform/SentryServices.swift
           - Platform/StoreKitService.swift
           - Platform/GoogleCast.swift
