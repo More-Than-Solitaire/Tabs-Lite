@@ -80,6 +80,11 @@ class FakeTabsBackend : TabsBackend {
      */
     var topTabIds: List<String>? = null
 
+    /**
+     * The chords each request for shapes asked for, oldest first
+     */
+    val chordRequests = mutableListOf<List<String>>()
+
     private var nextId = 1000
 
     //#region putting content online
@@ -270,7 +275,7 @@ class FakeTabsBackend : TabsBackend {
     }
 
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> = respond {
-        // like BackendConnection: the signed-in query has three disjunctions per tab, and Firestore allows 30
+        // like BridgedTabsBackend: the signed-in query has three disjunctions per tab, and Firestore allows 30
         if (tabIds.size > TabsBackend.MAX_TABS_PER_FETCH) throw IllegalArgumentException("Fake server: too many disjunctions")
         // like firestore.rules: public tabs, and private ones that list the signed-in user as a reader
         val found = tabIds.filter { it !in takenDown }.mapNotNull { tabs[it] }.filter { it.isReadableBy(signedInUid) }
@@ -296,9 +301,8 @@ class FakeTabsBackend : TabsBackend {
     }
 
     override suspend fun fetchChordVariations(chordIds: List<String>, tuning: ChordTuning, tabId: String?): Map<String, List<ChordVariation>> = respond {
-        chordIds.map { it.toString() }.distinct()
-            .mapNotNull { chord -> chords[chord to tuning]?.let { chord to it.toList() } }
-            .toMap()
+        chordRequests += chordIds
+        chordIds.distinct().associateWith { chord -> chords[chord to tuning]?.toList().orEmpty() }
     }
 
     override suspend fun createSong(song: SongRequestType): String = respond {
@@ -351,6 +355,15 @@ class FakeTabsBackend : TabsBackend {
         val tab = ownEditableTab(tabId)
         val readers = if (status == OwnTabStatus.Private) (tab.readers + tab.contributorUserId).distinct() else tab.readers
         tabs[tabId] = tab.copy(status = status.serverName, readers = readers)
+        Unit
+    }
+
+    override suspend fun deleteOwnTab(tabId: String): Unit = respond {
+        // like firestore.rules: the author deletes a private tab, not a pending one
+        val tab = tabs[tabId] ?: deny()
+        if (!tab.isPrivate || !tab.isWrittenBy(signedInUid)) deny()
+        tabAccess.keys.removeAll { it.first == tabId }
+        tabs.remove(tabId)
         Unit
     }
 

@@ -28,13 +28,12 @@ class SettingsTest {
         assertEquals(ChordNotation.English, settings.chordNotation)
         assertEquals(ThemeSelection.System, settings.appTheme)
         assertEquals(false, settings.pinChords)
+        assertEquals(null, settings.pinnedChordColumns)
         assertEquals(FontStyle.Modern, settings.fontStyle)
         assertEquals(PageTurnerMode.Autoscroll, settings.pageTurnerMode)
         assertEquals(AutoscrollMode.Timed, settings.autoscrollMode)
         assertEquals(0.5f, settings.autoscrollButtonOpacity)
         assertEquals(false, settings.autoscrollHideSystemBars)
-        assertEquals(false, settings.suggestNowPlaying)
-        assertEquals(false, settings.nowPlayingBannerDismissed)
         assertEquals(false, settings.importTabFormatsDismissed)
 
         assertEquals(null, settings.tunerTuningId)
@@ -53,12 +52,11 @@ class SettingsTest {
             Preference.USE_FLATS to "true",
             Preference.CHORD_NOTATION to "Solfege",
             Preference.APP_THEME to "ForceDark",
+            Preference.PINNED_CHORD_COLUMNS to "3",
             Preference.PAGE_TURNER_MODE to "PageDown",
             Preference.AUTOSCROLL_MODE to "FollowChords",
             Preference.AUTOSCROLL_BUTTON_OPACITY to "0.0",
             Preference.AUTOSCROLL_HIDE_SYSTEM_BARS to "true",
-            Preference.SEARCH_SUGGEST_NOW_PLAYING to "true",
-            Preference.NOW_PLAYING_BANNER_DISMISSED to "true",
             Preference.IMPORT_TAB_FORMATS_DISMISSED to "true",
             Preference.TUNER_TUNING_ID to "drop-d",
             Preference.TUNER_A4 to "432.0",
@@ -72,12 +70,11 @@ class SettingsTest {
         assertEquals(true, settings.useFlats)
         assertEquals(ChordNotation.Solfege, settings.chordNotation)
         assertEquals(ThemeSelection.ForceDark, settings.appTheme)
+        assertEquals(3, settings.pinnedChordColumns)
         assertEquals(PageTurnerMode.PageDown, settings.pageTurnerMode)
         assertEquals(AutoscrollMode.FollowChords, settings.autoscrollMode)
         assertEquals(0f, settings.autoscrollButtonOpacity)
         assertEquals(true, settings.autoscrollHideSystemBars)
-        assertEquals(true, settings.suggestNowPlaying)
-        assertEquals(true, settings.nowPlayingBannerDismissed)
         assertEquals(true, settings.importTabFormatsDismissed)
         assertEquals("drop-d", settings.tunerTuningId)
         assertEquals(432.0, settings.tunerA4Hz, 0.0)

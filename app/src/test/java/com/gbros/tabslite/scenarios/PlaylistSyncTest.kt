@@ -40,6 +40,17 @@ class PlaylistSyncTest {
     }
 
     @Test
+    fun syncResumesAfterTheFirestoreListenerFails() = app.scenario {
+        remotePlaylists.failingListeners = 2
+
+        signInWithPro("pro-user")
+        newHome().createPlaylist("Road trip")
+        settle()
+
+        assertEquals(setOf("Road trip"), remotePlaylists.playlistTitles("pro-user"))
+    }
+
+    @Test
     fun playlistsMadeBeforeSigningInAreSyncedOnceProStarts() = app.scenario {
         newHome().createPlaylist("Practice")
         settle()

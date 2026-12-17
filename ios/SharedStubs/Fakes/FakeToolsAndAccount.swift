@@ -129,6 +129,8 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
 
     public var state: AdvancedSettingsUiState {
         var state = AdvancedSettingsUiState()
+        state.appTheme = store.settings.appTheme
+        state.autoscrollMode = store.settings.autoscrollMode
         state.autoscrollButtonOpacity = store.settings.autoscrollButtonOpacity
         state.autoscrollHideSystemBars = store.settings.autoscrollHideSystemBars
         state.pageTurnerMode = store.isPlus ? store.settings.pageTurnerMode : .off
@@ -139,6 +141,8 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         return state
     }
 
+    public func setAppTheme(theme: ThemeSelection) { store.settings.appTheme = theme }
+    public func setAutoscrollMode(mode: AutoscrollMode) { store.settings.autoscrollMode = mode }
     public func setAutoscrollButtonOpacity(opacity: Double) { store.settings.autoscrollButtonOpacity = min(max(opacity, 0), 1) }
     public func setAutoscrollHideSystemBars(hide: Bool) { store.settings.autoscrollHideSystemBars = hide }
     public func setPageTurnerMode(mode: PageTurnerMode) { if store.isPlus { store.settings.pageTurnerMode = mode } }
@@ -272,4 +276,23 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func account() -> any AccountViewModeling { FakeAccountViewModel(store: store, billing: services.billing, googleSignIn: services.googleSignIn) }
     public func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling { FakeJoinViewModel(store: store, target: target, id: id, secret: secret) }
     public func tabSharing(tabId: String) -> any TabSharingViewModeling { FakeTabSharingViewModel(store: store, tabId: tabId) }
+    public func castBar() -> any CastBarViewModeling { FakeCastBarViewModel(store: store) }
+}
+
+/// The casting bar, while the fakes pretend to be connected to a TV (`-casting`, with `-tvTab` for what it shows)
+@Observable
+public final class FakeCastBarViewModel: CastBarViewModeling {
+    private let store: FakeStore
+
+    public init(store: FakeStore) { self.store = store }
+
+    public var state: CastBarUiState {
+        var state = CastBarUiState()
+        guard let tvName = store.castingTo, store.tabScreens.isEmpty else { return state }
+        state.isVisible = true
+        state.tvName = tvName
+        state.tabId = store.tvTabId
+        state.title = store.tvTabId.flatMap { store.tabs[$0]?.songName }
+        return state
+    }
 }

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
@@ -113,11 +114,6 @@ class TestHomeScreen internal constructor(
     override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
 
     /**
-     * Pick the app theme in the settings menu
-     */
-    fun chooseTheme(theme: ThemeSelection) = viewModel.setAppTheme(theme)
-
-    /**
      * Tap Don't show again on the popup saying which files Import tab reads
      */
     fun dontShowImportTabFormatsAgain() = viewModel.dismissImportTabFormats()
@@ -133,14 +129,14 @@ class TestHomeScreen internal constructor(
     fun tapStorageFullTryAgain() = viewModel.onStorageFullTryAgain()
 
     /**
-     * Pick how autoscroll moves in the settings menu
-     */
-    fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.setAutoscrollMode(mode)
-
-    /**
      * Change how the Favorites list is sorted
      */
     fun sortFavorites(sortBy: SortBy) = viewModel.sortFavorites(sortBy)
+
+    /**
+     * Type [query] in the Playlists tab's search field
+     */
+    fun searchPlaylists(query: String) = viewModel.searchPlaylists(query)
 
     /**
      * Create a new, empty playlist from the Playlists tab
@@ -239,9 +235,14 @@ class TestPlaylistScreen internal constructor(
     fun describe(description: String) = viewModel.descriptionChanged(description)
 
     /**
-     * Delete the playlist with the trash button, confirming the dialog
+     * Delete the playlist from the three dot menu, confirming the dialog
      */
     fun delete() = viewModel.playlistDeleted()
+
+    /**
+     * Write [message] in the three dot menu's Send feedback form and tap Send
+     */
+    fun sendFeedback(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
 
     /**
      * Share the playlist with a link, from the share button
@@ -315,18 +316,6 @@ class TestSearchBar internal constructor(private val searchBar: TabSearchBarView
      * Type [text] into the search bar, replacing what's there
      */
     fun type(text: String) = searchBar.onQueryChange(text)
-
-    /**
-     * Tap Turn on in the banner offering to suggest the song that's playing (and Continue in the
-     * dialog asking for notification access, if it shows). Doesn't give notification access: the
-     * real app sends the user to the system settings for that ([TestApp.grantNotificationAccess]).
-     */
-    fun tapTurnOnNowPlaying() = searchBar.onTurnOnNowPlaying()
-
-    /**
-     * Close the banner offering to suggest the song that's playing
-     */
-    fun dismissNowPlayingBanner() = searchBar.onDismissNowPlayingBanner()
 }
 
 /**
@@ -442,6 +431,13 @@ class TestAdvancedSettingsScreen internal constructor(
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
+    fun chooseTheme(theme: ThemeSelection) = viewModel.setAppTheme(theme)
+
+    /**
+     * Turn Smart Scroll on ([AutoscrollMode.FollowChords]) or off
+     */
+    fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.setAutoscrollMode(mode)
+
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 
     fun setAutoscrollHideSystemBars(hide: Boolean) = viewModel.setAutoscrollHideSystemBars(hide)
@@ -450,12 +446,6 @@ class TestAdvancedSettingsScreen internal constructor(
      * Choose what a page turner or foot pedal press does (the real screen only offers it with Pro)
      */
     fun setPageTurnerMode(mode: PageTurnerMode) = viewModel.setPageTurnerMode(mode)
-
-    /**
-     * Turn on or off suggesting the song that's playing. Doesn't give notification access: the
-     * real screen sends the user to the system settings for that ([TestApp.grantNotificationAccess]).
-     */
-    fun setSuggestNowPlaying(enabled: Boolean) = viewModel.setSuggestNowPlaying(enabled)
 
     fun setChordNotation(notation: ChordNotation) = viewModel.setChordNotation(notation)
 }
@@ -583,7 +573,7 @@ class TestTabScreen internal constructor(
     fun saveNote(text: String) = viewModel.onSaveNote(text)
 
     /**
-     * Tap Report a problem in the three-dot menu, write [message] and tap Send
+     * Tap Send feedback in the three-dot menu, write [message] and tap Send
      */
     fun reportProblem(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
 
@@ -596,6 +586,20 @@ class TestTabScreen internal constructor(
      * Pick which instrument chord diagrams are shown for
      */
     fun chooseInstrument(instrument: Instrument) = viewModel.onInstrumentSelected(instrument)
+    fun makePinnedChordsWide(columns: Int) = viewModel.onPinnedChordColumnsChange(columns)
+
+    /**
+     * Stop showing the tab on the TV (the Stop button of the remote)
+     */
+    fun stopCasting() = viewModel.onCastStop()
+
+    fun remoteTranspose(halfSteps: Int) = viewModel.onCastTranspose(halfSteps)
+
+    fun remotePlayPause(running: Boolean) = viewModel.onCastAutoscroll(running)
+
+    fun remotePage(forward: Boolean) = viewModel.onCastScrollPage(forward)
+
+    fun remoteSeek(percent: Float) = viewModel.onCastSeek(percent)
 
     /**
      * Pick which tuning chord diagrams are shown in (this also picks its instrument)
@@ -617,6 +621,9 @@ class TestTabScreen internal constructor(
      * given, always in English.
      */
     fun tapChord(chord: String) = viewModel.onChordClick(chord)
+
+    /** Close the chord's shapes */
+    fun closeChord() = viewModel.onChordDetailsDismiss()
 
     /**
      * Tap Simplify, which opens the simplify chords sheet
@@ -649,6 +656,19 @@ class TestTabScreen internal constructor(
     fun leaveApp() = viewModel.onScreenHidden()
 
     /**
+     * Come back to this screen, from another one on top of it or another app
+     */
+    fun comeToFront() = viewModel.onScreenShown()
+
+    /** Tap Try again on the remote */
+    fun retryCast() = viewModel.onCastRetry()
+
+    fun remoteSpeed(speed: Float) = viewModel.onCastAutoscrollSpeed(speed)
+
+    /** On a TV: what a phone asked for */
+    fun phoneSends(command: CastCommand) = viewModel.onRemoteCommand(command)
+
+    /**
      * Pick timed autoscroll or chord following with the toggle by the autoscroll button
      */
     fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.onAutoscrollModeChange(mode)
@@ -662,6 +682,16 @@ class TestTabScreen internal constructor(
      * Start listening to the microphone to follow chords, as the screen does once the permission is granted
      */
     fun startListening() = viewModel.startListening()
+
+    /**
+     * Stop listening to the microphone, as the screen does when following pauses
+     */
+    fun stopListening() = viewModel.stopListening()
+
+    /**
+     * Tell chord following which chord the player is at, as the screen does after scrolling by hand
+     */
+    fun setFollowPosition(eventIndex: Int) = viewModel.onFollowPositionSet(eventIndex)
 
     /**
      * Export the tab in [format] to a new file named [file], as from the menu's Import / export, and return its name
@@ -683,6 +713,7 @@ class TestTabScreen internal constructor(
      * Tap Submit for review on the user's own private tab, and confirm
      */
     fun submitForReview() = viewModel.onSubmitForReview()
+    fun deleteTab() = viewModel.onDeleteTab()
 
     /**
      * Tap Cancel review on the user's own tab that's waiting for review

@@ -17,6 +17,10 @@ final class MainFlowsUITests: XCTestCase {
         app = XCUIApplication()
     }
 
+    override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     private func launch(_ arguments: String...) {
         app.launchArguments = ["-fakes"] + arguments
         app.launch()
@@ -59,6 +63,51 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
     }
 
+    /// In landscape the pinned chords go down the side, and dragging their edge makes them more chords wide
+    func testPinnedChordsAreResizedInLandscape() throws {
+        // an iPad shows the tab beside the list, which leaves it too narrow for them to go down the side
+        try XCTSkipIf(isPad)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch("-pinChords", "-route", "tabslite://tab/sample-amazing-grace")
+        let handle = app.descendants(matching: .any).matching(identifier: "pinned-chords-width").firstMatch
+        XCTAssertTrue(handle.waitForExistence(timeout: Self.wait), "the pinned chords aren't at the side")
+        XCTAssertEqual(handle.value as? String, "1 chord wide")
+        keepScreenshot("pinned-chords-landscape")
+
+        // a chord and the space beside it are 68 points
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: -136, dy: 0)))
+        expectation(for: NSPredicate(format: "value == %@", "3 chords wide"), evaluatedWith: handle)
+        waitForExpectations(timeout: Self.wait)
+        keepScreenshot("pinned-chords-landscape-wide")
+
+        // the tab still scrolls beside them. Dragged on the tab itself: `swipeUp()` did nothing on iOS 26,
+        // where the tab bar floats over the middle of the screen.
+        let description = text(containing: "Simple open chords")
+        let top = description.frame.minY
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)))
+        XCTAssertLessThan(description.frame.minY, top - 50, "the tab didn't scroll")
+        keepScreenshot("pinned-chords-landscape-scrolled")
+    }
+
+    /// Opening a sheet lays the tab out again, which must not go on forever
+    func testASheetOpensOverThePinnedChordsInLandscape() throws {
+        try XCTSkipIf(isPad)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch("-pinChords", "-route", "tabslite://tab/sample-amazing-grace", "-openSheet", "simplify")
+        XCTAssertTrue(app.sliders.firstMatch.waitForExistence(timeout: Self.wait), "the simplify sheet didn't open")
+    }
+
+    /// Screenshots CI uploads with the others (`ios.yml`), for what `screenshots.sh` can't do, like turning the phone
+    private func keepScreenshot(_ name: String) {
+        // the screen's, since the app's is cut off when the phone is turned
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     /// A playlist's row on the Playlists page (`SampleData`'s "Campfire"), whose label has its title and
     /// description. `-tab` opens the page directly, so this works with the iPhone's tab bar and the iPad's sidebar.
     private func campfireRow(containing fragment: String = "Campfire") -> XCUIElement {
@@ -87,6 +136,22 @@ final class MainFlowsUITests: XCTestCase {
 
         app.navigationBars.buttons["Playlists"].firstMatch.tap()
         XCTAssertTrue(campfireRow(containing: "Easy songs everyone knows").waitForExistence(timeout: Self.wait), "opening the playlist changed its title or description")
+    }
+
+    /// While casting, the toolbar leaves room for the title, so favoriting and adding to a playlist are in the menu
+    func testCastRemoteHasFavoriteAndAddToPlaylistInItsMenu() {
+        launch("-pro", "-casting", "-route", "tabslite://tab/sample-amazing-grace")
+        let menu = app.buttons["More"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: Self.wait))
+        XCTAssertFalse(app.navigationBars.buttons["Add to playlist"].exists)
+        menu.tap()
+        let remove = app.buttons["Remove from favorites"]
+        XCTAssertTrue(remove.waitForExistence(timeout: Self.wait))
+        XCTAssertTrue(app.buttons["Add to playlist"].exists)
+        remove.tap()
+        waitUntilGone(remove)
+        menu.tap()
+        XCTAssertTrue(app.buttons["Add to favorites"].waitForExistence(timeout: Self.wait))
     }
 
     // MARK: sharing with people

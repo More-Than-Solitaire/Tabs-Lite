@@ -41,6 +41,12 @@ data class Settings(
     val chordNotation: ChordNotation = ChordNotation.English,
     val appTheme: ThemeSelection = ThemeSelection.System,
     val pinChords: Boolean = false,
+
+    /**
+     * How many chords wide the pinned chords are in landscape, in every tab, or null to fit the
+     * chords to the screen until the user chooses. A narrow screen can show fewer.
+     */
+    val pinnedChordColumns: Int? = null,
     val fontStyle: FontStyle = FontStyle.Modern,
     val pageTurnerMode: PageTurnerMode = PageTurnerMode.Autoscroll,
     val autoscrollMode: AutoscrollMode = AutoscrollMode.Timed,
@@ -88,18 +94,6 @@ data class Settings(
      * that isn't in it uses its standard tuning.
      */
     val chordTunings: Map<Instrument, String> = emptyMap(),
-
-    /**
-     * Whether the search bar suggests the song another app is playing. It also needs notification
-     * access, which the user grants in the system settings.
-     */
-    val suggestNowPlaying: Boolean = false,
-
-    /**
-     * Whether the user has closed the search bar's banner offering [suggestNowPlaying], so it's
-     * never shown again
-     */
-    val nowPlayingBannerDismissed: Boolean = false,
 
     /**
      * Whether the user asked not to see which files Import tab reads again, so the menu's Import
@@ -155,6 +149,7 @@ data class Settings(
                 chordNotation = values[Preference.CHORD_NOTATION].toEnumOr(defaults.chordNotation),
                 appTheme = values[Preference.APP_THEME].toEnumOr(defaults.appTheme),
                 pinChords = values[Preference.PIN_CHORDS]?.toBooleanStrictOrNull() ?: defaults.pinChords,
+                pinnedChordColumns = values[Preference.PINNED_CHORD_COLUMNS]?.toIntOrNull()?.takeIf { it >= 1 },
                 fontStyle = values[Preference.FONT_STYLE].toEnumOr(defaults.fontStyle),
                 pageTurnerMode = values[Preference.PAGE_TURNER_MODE].toEnumOr(defaults.pageTurnerMode),
                 autoscrollMode = values[Preference.AUTOSCROLL_MODE].toEnumOr(defaults.autoscrollMode),
@@ -173,9 +168,6 @@ data class Settings(
                 chordSimplifyCustom = values[Preference.CHORD_SIMPLIFY_CUSTOM]?.toBooleanStrictOrNull() ?: defaults.chordSimplifyCustom,
                 chordCustomization = parseChordCustomization(values[Preference.CHORD_SIMPLIFY_CUSTOMIZATION]),
                 chordTunings = parseChordTunings(values[Preference.CHORD_TUNINGS]),
-                suggestNowPlaying = values[Preference.SEARCH_SUGGEST_NOW_PLAYING]?.toBooleanStrictOrNull() ?: defaults.suggestNowPlaying,
-                nowPlayingBannerDismissed = values[Preference.NOW_PLAYING_BANNER_DISMISSED]?.toBooleanStrictOrNull()
-                    ?: defaults.nowPlayingBannerDismissed,
                 importTabFormatsDismissed = values[Preference.IMPORT_TAB_FORMATS_DISMISSED]?.toBooleanStrictOrNull()
                     ?: defaults.importTabFormatsDismissed,
             )
@@ -220,7 +212,7 @@ data class Settings(
             }
         }
 
-        private fun parseChordCustomization(json: String?): ChordCustomization {
+        internal fun parseChordCustomization(json: String?): ChordCustomization {
             if (json.isNullOrBlank()) return ChordCustomization()
             return try {
                 Json.decodeFromString<ChordCustomization>(json)
@@ -259,6 +251,7 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setChordNotation(notation: ChordNotation) = save(Preference.CHORD_NOTATION, notation.name)
     suspend fun setAppTheme(theme: ThemeSelection) = save(Preference.APP_THEME, theme.name)
     suspend fun setPinChords(pinChords: Boolean) = save(Preference.PIN_CHORDS, pinChords.toString())
+    suspend fun setPinnedChordColumns(columns: Int) = save(Preference.PINNED_CHORD_COLUMNS, columns.coerceAtLeast(1).toString())
     suspend fun setFontStyle(style: FontStyle) = save(Preference.FONT_STYLE, style.name)
     suspend fun setPageTurnerMode(mode: PageTurnerMode) = save(Preference.PAGE_TURNER_MODE, mode.name)
     suspend fun setAutoscrollMode(mode: AutoscrollMode) = save(Preference.AUTOSCROLL_MODE, mode.name)
@@ -290,8 +283,6 @@ class SettingsRepository(private val dataAccess: DataAccess) {
 
     private fun simplifyLevelRow(level: Int) = Preference(Preference.CHORD_SIMPLIFY_LEVEL, level.coerceIn(0, ChordProfile.ORIGINAL_LEVEL).toString())
 
-    suspend fun setSuggestNowPlaying(enabled: Boolean) = save(Preference.SEARCH_SUGGEST_NOW_PLAYING, enabled.toString())
-    suspend fun setNowPlayingBannerDismissed(dismissed: Boolean) = save(Preference.NOW_PLAYING_BANNER_DISMISSED, dismissed.toString())
     suspend fun setImportTabFormatsDismissed(dismissed: Boolean) = save(Preference.IMPORT_TAB_FORMATS_DISMISSED, dismissed.toString())
 
     /**

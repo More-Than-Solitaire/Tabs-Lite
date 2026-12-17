@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalAtomicApi::class)
-
 package com.gbros.tabslite.utilities
 
 import android.content.Context
@@ -10,8 +8,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.key.KeyEvent
-import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
  * Routes hardware key presses (e.g. from a Bluetooth page turner, foot pedal or keyboard) to the
@@ -29,8 +25,8 @@ object HardwareKeyEvents {
      */
     internal class Handler(val skipWhileTyping: Boolean, val onKeyEvent: (KeyEvent) -> Boolean)
 
-    /** The registered handlers, replaced as a whole on each change so dispatch never sees a half-made list */
-    private val handlers = AtomicReference<List<Handler>>(emptyList())
+    /** Only the main thread registers handlers and dispatches keys */
+    private var handlers = emptyList<Handler>()
 
     /**
      * Offer a key event to the registered handlers, most recently registered first.
@@ -40,20 +36,17 @@ object HardwareKeyEvents {
      */
     fun dispatch(event: android.view.KeyEvent, typing: Boolean = false): Boolean {
         val composeEvent = KeyEvent(event)
-        return handlers.load().reversed().any { handler ->
+        return handlers.reversed().any { handler ->
             !(typing && handler.skipWhileTyping) && handler.onKeyEvent(composeEvent)
         }
     }
 
-    internal fun register(handler: Handler) = updateHandlers { it + handler }
+    internal fun register(handler: Handler) {
+        handlers += handler
+    }
 
-    internal fun unregister(handler: Handler) = updateHandlers { it - handler }
-
-    private inline fun updateHandlers(change: (List<Handler>) -> List<Handler>) {
-        while (true) {
-            val current = handlers.load()
-            if (handlers.compareAndSet(current, change(current))) return
-        }
+    internal fun unregister(handler: Handler) {
+        handlers -= handler
     }
 }
 
@@ -75,12 +68,16 @@ object HardwareKeyEvents {
  * composable, which is the search field (and focusing it expands the search bar). Because this
  * layout is focusable in touch mode and takes focus before its children, it gets that focus and
  * keeps it. Check on an API 26/27 emulator before changing how this layout takes focus.
+ *
+ * @param holdsFocus False on a TV, which has no touch mode: its remote moves focus between the
+ * buttons, so the content must have it, or the D-pad does nothing. Keys still come through here,
+ * since this layout is the content's parent.
  */
-class HardwareKeyInterceptingLayout(context: Context) : FrameLayout(context) {
+class HardwareKeyInterceptingLayout(context: Context, holdsFocus: Boolean = true) : FrameLayout(context) {
     private val inputMethodManager = context.getSystemService(InputMethodManager::class.java)
 
     init {
-        isFocusableInTouchMode = true
+        if (holdsFocus) isFocusableInTouchMode = true
     }
 
     override fun dispatchKeyEventPreIme(event: android.view.KeyEvent): Boolean {

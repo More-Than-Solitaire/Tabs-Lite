@@ -15,6 +15,7 @@
   /* The bright yellow of the app icon and store listing */
   --brand: #f8bd2a;
   --on-brand: #261a00;
+  --error: #ba1a1a;
   /* Dropdown arrow, stroked in --fg (a data URI can't use currentColor) */
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231e1b16' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -39,6 +40,7 @@
     --chord: var(--primary);
     --hero-bg: var(--primary-container);
     --hero-fg: var(--on-primary-container);
+    --error: #ffb4ab;
     --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23e9e1d8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
@@ -59,6 +61,7 @@
   --chord: var(--primary);
   --hero-bg: var(--primary-container);
   --hero-fg: var(--on-primary-container);
+  --error: #ffb4ab;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23e9e1d8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
@@ -122,7 +125,7 @@ button[aria-pressed='true'] {
 }
 
 .status.error {
-  color: #ba1a1a;
+  color: var(--error);
 }
 
 /* For screen readers only */
@@ -1271,6 +1274,32 @@ button[aria-pressed='true'] {
   align-items: center;
 }
 
+.modal-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.chord-info {
+  display: flex;
+  padding: 0.5rem;
+  color: var(--muted);
+}
+
+.chord-info svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.chord-missing {
+  margin: 0;
+  text-align: center;
+}
+
 .chord-dialog header {
   width: 100%;
 }
@@ -1655,7 +1684,7 @@ select {
 }
 
 .piano .bass-dot {
-  fill: #ba1a1a;
+  fill: var(--error);
 }
 
 /* Account */
@@ -1688,7 +1717,7 @@ select {
 }
 
 button.danger {
-  color: #ba1a1a;
+  color: var(--error);
 }
 
 .link-button {
@@ -1733,7 +1762,6 @@ button.danger {
 
 .tuner {
   --in-tune: #2e9e6a;
-  --error: #ba1a1a;
   max-width: 36rem;
   margin: 0 auto;
 }
@@ -2446,7 +2474,7 @@ fieldset.card legend {
 
 /* Landscape (TabPage: `chordRailWidth`): pinned chord diagrams in a rail at the right of the tab,
    on screen under the toolbar, one diagram wide, or on tablets two when one column doesn't fit
-   (ChordStrip: `useRailColumns`). */
+   (ChordStrip: `useRailColumns`), until the user drags the handle on its edge. */
 .tab-body {
   display: flex;
   align-items: flex-start;
@@ -2473,6 +2501,35 @@ fieldset.card legend {
 
 .chord-rail .pin-button {
   order: -1;
+}
+
+/* Between the tab and the rail, beside the first row of diagrams, so it stays put as the rail gets
+   wider and shorter */
+.chord-rail-handle {
+  position: absolute;
+  top: 3rem;
+  left: -1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 4.5rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.chord-rail-handle::before {
+  content: '';
+  width: 0.25rem;
+  height: 3rem;
+  border-radius: 0.125rem;
+  background: var(--muted);
+}
+
+.chord-rail-handle:hover::before,
+.chord-rail-handle:active::before {
+  width: 0.375rem;
+  background: var(--fg);
 }
 
 .chord-rail .chord-strip-list {
@@ -2503,6 +2560,10 @@ article:not([data-tablet]) .chord-rail .piano {
   .chord-rail-wrapper {
     position: static;
   }
+
+  .chord-rail-handle {
+    display: none;
+  }
 }
 
 /* Touch screens (tablets and phones): the tab page's buttons are at least 44px tall, the smallest
@@ -2523,4 +2584,11 @@ article:not([data-tablet]) .chord-rail .piano {
   .toolbar input[type='range'] {
     min-height: 44px;
   }
+}
+
+/* the code a TV shows, on /tv */
+.tv-code {
+  font-family: monospace;
+  font-size: 1.5rem;
+  letter-spacing: 0.1em;
 }

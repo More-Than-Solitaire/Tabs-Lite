@@ -122,10 +122,11 @@ export interface ChordCustomization {
   removed: ChordQuality[];
   /** Whether to keep slash bass notes, or null to do what the slider level does. */
   keepBass: boolean | null;
-  keepRepeats: boolean;
+  /** Whether to keep repeated chords, or null to do what the slider level does (only every chord as written keeps them). */
+  keepRepeats: boolean | null;
 }
 
-export const NO_CUSTOMIZATION: ChordCustomization = { added: [], removed: [], keepBass: null, keepRepeats: false };
+export const NO_CUSTOMIZATION: ChordCustomization = { added: [], removed: [], keepBass: null, keepRepeats: null };
 
 export function applyCustomization(customization: ChordCustomization, base: ChordProfile): ChordProfile {
   const kept = new Set(base.kept);
@@ -133,8 +134,14 @@ export function applyCustomization(customization: ChordCustomization, base: Chor
   customization.removed.forEach((q) => kept.delete(q));
   kept.add('MAJOR');
   const keepBass = customization.keepBass ?? base.keepBass;
-  const simplifies = !sameSet(kept, base.kept) || keepBass !== base.keepBass || base.removeRepeats;
-  return { ...base, kept, keepBass, removeRepeats: simplifies && !customization.keepRepeats };
+  const removeRepeats = customization.keepRepeats === null ? base.removeRepeats : !customization.keepRepeats;
+  return { ...base, kept, keepBass, removeRepeats };
+}
+
+/** Whether these change what slider `level` keeps, like the app's `ChordCustomization.changes`. */
+export function customizes(customization: ChordCustomization, level: number): boolean {
+  const base = profileForLevel(level);
+  return !sameProfile(applyCustomization(customization, base), base);
 }
 
 /** These changes, with `quality` kept or not. */
@@ -166,6 +173,12 @@ export interface ParsedChord {
   bass: string | null;
   /** False when the name has more than its kind says (extensions, alterations, added notes). */
   exact: boolean;
+}
+
+/** `quality` and the simpler kinds it falls back to, in order. */
+export function simplerQualities(quality: ChordQuality): ChordQuality[] {
+  const next = FALLBACK[quality];
+  return next ? [quality, ...simplerQualities(next)] : [quality];
 }
 
 /** `chord` simplified to what `profile` keeps. Names that aren't chords (N.C., text) are returned as they are. */

@@ -29,6 +29,7 @@ extension SharedStubs.UseFlatsToggleLocation {
         switch self {
         case .chordSheet: .chordSheet
         case .menu: .menu
+        case .remote: .remote
         }
     }
 }
@@ -218,7 +219,7 @@ extension SharedStubs.ChordCustomization {
             added: Set(customization.added.map { $0.sameCase(in: SharedStubs.ChordQuality.self) }),
             removed: Set(customization.removed.map { $0.sameCase(in: SharedStubs.ChordQuality.self) }),
             keepBass: customization.keepBass?.boolValue,
-            keepRepeats: customization.keepRepeats
+            keepRepeats: customization.keepRepeats?.boolValue
         )
     }
 }
@@ -264,7 +265,6 @@ extension SharedStubs.HomeUiState {
         playlistsSharedWithPeople = state.playlistsSharedWithPeople
         appTheme = state.appTheme.sameCase(in: SharedStubs.ThemeSelection.self)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
-        autoscrollMode = state.autoscrollMode.sameCase(in: SharedStubs.AutoscrollMode.self)
         isPlus = state.isPlus
         importProgress = Double(state.importProgress)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
@@ -309,9 +309,42 @@ extension SharedStubs.SongVersionUiState {
     }
 }
 
+extension SharedStubs.TabRemoteUiState {
+    init(_ remote: Shared.TabRemoteUiState) {
+        self.init(tvName: remote.tvName)
+        isReconnecting = remote.reconnecting
+        problem = remote.problem.map { SharedStubs.MessageKey($0) }
+        canRetry = remote.canRetry
+        guard let tv = remote.tv else { return }
+        shownTabId = tv.tabId
+        title = tv.title
+        transpose = Int(tv.transpose)
+        isSimplified = tv.simplify
+        isAutoscrolling = tv.autoscroll
+        autoscrollSpeed = tv.autoscrollSpeed.map { Double($0.floatValue) }
+        progress = Double(tv.progress)
+        useFlats = tv.useFlats?.boolValue
+        hasChords = tv.chords.map { !$0.isEmpty }
+    }
+}
+
+extension SharedStubs.CastBarUiState {
+    init(_ state: Shared.CastBarUiState) {
+        self.init()
+        isVisible = state.visible
+        tvName = state.tvName
+        title = state.title
+        isReconnecting = state.reconnecting
+        tabId = state.tabId
+        entryId = state.entryId.map { Int($0.int32Value) }
+    }
+}
+
 extension SharedStubs.TabUiState {
     init(_ state: Shared.TabUiState) {
         self.init()
+        castAvailable = state.cast.available
+        castRemote = state.cast.remote.map { SharedStubs.TabRemoteUiState($0) }
         loadingState = SharedStubs.LoadingState(state.loadingState)
         tab = state.tab.map(SharedStubs.Tab.init)
         content = state.content.map(SharedStubs.TabContentBlock.init)
@@ -355,6 +388,7 @@ extension SharedStubs.TabUiState {
         chords.isPlus = state.chords.isPlus
         chords.proAvailable = state.chords.proAvailable
         chords.pinned = state.chords.pinned
+        chords.pinnedColumns = state.chords.pinnedColumns.map { Int($0.intValue) }
         chords.pinnedVariations = state.chords.pinnedVariations.map(SharedStubs.ChordVariation.init)
         chords.pinnedPianoChords = state.chords.pinnedPianoChords.map(SharedStubs.PianoChordVoicing.init)
         chords.instrumentOptions = state.chords.instrumentOptions.map { $0.sameCase(in: SharedStubs.Instrument.self) }
@@ -376,6 +410,8 @@ extension SharedStubs.TabUiState {
             SharedStubs.ChordDetailsUiState(
                 chord: details.chord,
                 variations: details.variations.map(SharedStubs.ChordVariation.init),
+                simplerChord: details.simplerChord,
+                missingReported: details.missingReported,
                 pianoVoicings: details.pianoVoicings.map(SharedStubs.PianoChordVoicing.init),
                 loadingState: SharedStubs.LoadingState(details.loadingState)
             )

@@ -50,6 +50,12 @@ data class Preference(
         /** Whether chord fingerings are pinned to the top of the tab screen */
         const val PIN_CHORDS: String = "PIN_CHORDS"
 
+        /**
+         * How many chords wide the user made the pinned chords down the side of the tab in
+         * landscape. Missing until they choose.
+         */
+        const val PINNED_CHORD_COLUMNS: String = "PINNED_CHORD_COLUMNS"
+
         /** The [FontStyle] tabs are shown in */
         const val FONT_STYLE: String = "FONT_STYLE"
 
@@ -153,16 +159,6 @@ data class Preference(
          * its standard tuning.
          */
         const val CHORD_TUNINGS: String = "CHORD_TUNINGS"
-
-        /**
-         * Whether the search bar suggests the song another app is playing
-         */
-        const val SEARCH_SUGGEST_NOW_PLAYING: String = "SEARCH_SUGGEST_NOW_PLAYING"
-
-        /**
-         * Whether the user has closed the search bar's banner offering to suggest the song that's playing
-         */
-        const val NOW_PLAYING_BANNER_DISMISSED: String = "NOW_PLAYING_BANNER_DISMISSED"
 
         /**
          * Whether the user asked not to be told again which files Import tab reads before it opens the file picker

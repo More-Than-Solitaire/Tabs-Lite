@@ -44,8 +44,9 @@ fun HomeMenu(
     onDismiss: () -> Unit,
     state: HomeUiState,
     actions: HomeActions,
-    settingsActions: MenuSettingsActions,
     navigation: HomeNavigation,
+    /** Opens the tuner, or null to hide it on a device without a microphone */
+    onNavigateToTuner: (() -> Unit)?,
 ) {
     val exportPlaylistsPicker = rememberLauncherForActivityResult(remember { CreateBackupFile() }) { destination ->
         destination?.let { actions.onExportPlaylists(it.toString()) }  // null when the user cancelled
@@ -79,6 +80,8 @@ fun HomeMenu(
     if (showFeedbackSheet) {
         FeedbackSheet(
             title = stringResource(R.string.feedback_title),
+            defaultEmail = state.accountEmail,
+            isPro = state.isPlus,
             onSend = { message, email, screenshot ->
                 showFeedbackSheet = false
                 actions.onSendFeedback(message, email, screenshot)
@@ -96,10 +99,6 @@ fun HomeMenu(
         action()
     }
     MainMenuDialog(
-        selectedTheme = state.appTheme,
-        selectedFontStyle = state.fontStyle,
-        selectedAutoscrollMode = state.autoscrollMode,
-        settingsActions = settingsActions,
         onDismissRequest = onDismiss,
         // without accounts, tabs are created on the website
         onCreateTabClicked = closingMenu {
@@ -115,7 +114,7 @@ fun HomeMenu(
         showLeaveReview = state.showLeaveReview,
         onExportPlaylistsClicked = closingMenu { exportPlaylistsPicker.launch(BACKUP_FILE_NAME) },
         onImportPlaylistsClicked = closingMenu { importPlaylistsPicker.launch(BACKUP_MIME_TYPE) },
-        onNavigateToTuner = closingMenu(navigation.toTuner),
+        onNavigateToTuner = onNavigateToTuner?.let { closingMenu(it) },
         onNavigateToAdvancedSettings = closingMenu(navigation.toAdvancedSettings),
         // without accounts, feedback is an email
         onSendFeedbackClicked = closingMenu {

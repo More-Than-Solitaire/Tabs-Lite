@@ -87,7 +87,7 @@ class TabContentTest {
     @Test
     fun inlineChordsKeepRoomForTheNameAsShownButStayEnglish() {
         val block = TabContent("Intro: {ch:G} {ch:Bb}", ChordNotation.Solfege).contentBlocks.single().content
-        assertEquals("Intro: Sol  Sib ", block.text)
+        assertEquals("Intro: Sol   Sib  ", block.text)
         assertEquals(listOf("G" to true, "Bb" to true), block.chords.map { it.chord to it.inline })
     }
 }

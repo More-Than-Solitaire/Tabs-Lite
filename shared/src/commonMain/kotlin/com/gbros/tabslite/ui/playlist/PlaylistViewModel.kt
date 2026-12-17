@@ -16,6 +16,13 @@ import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.common.message
 import com.gbros.tabslite.ui.common.sharingFailureMessage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.Screenshot
+import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.common.SongSelectionUiState
 import com.gbros.tabslite.ui.common.UserMessage
@@ -122,6 +129,11 @@ data class PlaylistUiState(
     val canShare: Boolean get() = accountsAvailable
 
     /**
+     * Whether Send feedback is an email to support (without accounts) rather than the feedback form
+     */
+    val sendsFeedbackByEmail: Boolean get() = !accountsAvailable
+
+    /**
      * Whether the playlist has been read and has no songs
      */
     val isEmpty: Boolean get() = !isLoading && songs.isEmpty()
@@ -133,7 +145,9 @@ data class PlaylistUiState(
 class PlaylistViewModel(
     private val playlistId: Int,
     private val playlists: PlaylistRepository,
-    account: AccountRepository,
+    private val account: AccountRepository,
+    private val feedback: FeedbackSender,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
     private data class ShareProgress(
@@ -356,6 +370,19 @@ class PlaylistViewModel(
 
     fun onUserMessageShown() {
         userMessage.value = null
+    }
+
+    /**
+     * Send the feedback the user wrote in the menu's Send feedback form, with [screenshot] of this
+     * screen if they kept it
+     */
+    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
+        if (message.isBlank()) return
+        val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value)
+        viewModelScope.launch {
+            val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
+            userMessage.value = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)
+        }
     }
 
     //#endregion

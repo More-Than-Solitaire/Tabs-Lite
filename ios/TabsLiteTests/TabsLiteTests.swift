@@ -265,6 +265,14 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertNil(tab.state.chordDetails)
     }
 
+    func testTheWidthOfThePinnedChordsAppliesToEveryTab() {
+        let store = FakeStore()
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        XCTAssertNil(tab.state.chords.pinnedColumns)
+        tab.onPinnedChordColumnsChange(columns: 3)
+        XCTAssertEqual(FakeTabViewModel(store: store, tabId: "sample-scarborough").state.chords.pinnedColumns, 3)
+    }
+
     /// `onZoom` multiplies the current size, as `TabViewModel.onZoom` does, so the screen sends each event's change
     func testPinchZoomDoesNotCompound() {
         let store = FakeStore()
@@ -480,7 +488,7 @@ final class ProGatingTests: XCTestCase {
             tab.onSimplifyQualityToggled(quality: .dom7, keep: false)
             tab.onSimplifyKeepRepeatsToggled(keep: true)
             XCTAssertEqual(tab.state.chords.simplify.customization.removed.contains(.dom7), pro)
-            XCTAssertEqual(tab.state.chords.simplify.customization.keepRepeats, pro)
+            XCTAssertEqual(tab.state.chords.simplify.customization.keepRepeats, pro ? true : nil)
         }
     }
 

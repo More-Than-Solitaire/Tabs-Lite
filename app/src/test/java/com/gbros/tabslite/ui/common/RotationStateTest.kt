@@ -1,0 +1,55 @@
+package com.gbros.tabslite.ui.common
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tuner.TunerInstrument
+import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.ui.tuner.CustomTuningEditor
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Dialogs keep what was typed or changed when the activity is recreated, as on rotation
+ */
+@RunWith(RobolectricTestRunner::class)
+class RotationStateTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun createPlaylistDialogKeepsItsFields() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { AppTheme { CreatePlaylistDialog(onConfirm = { _, _ -> }, onDismiss = {}) } }
+        compose.onNodeWithText(compose.activity.getString(R.string.placeholder_playlist_title)).performTextInput("Campfire songs")
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Campfire songs").assertIsDisplayed()
+    }
+
+    @Test
+    fun customTuningEditorKeepsItsEditedStrings() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            AppTheme {
+                CustomTuningEditor(existing = null, initialInstrument = TunerInstrument.Guitar, useFlats = false, onSave = {}, onDismiss = {})
+            }
+        }
+        compose.onNodeWithText("E2").assertIsDisplayed()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.tuner_action_raise_string, 1)).performClick()
+        compose.onNodeWithText("F2").assertIsDisplayed()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("F2").assertIsDisplayed()
+    }
+}

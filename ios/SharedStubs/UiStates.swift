@@ -42,7 +42,6 @@ public struct HomeUiState: Hashable, Sendable {
     public var playlistsSharedWithPeople: Set<String> = []
     public var appTheme: ThemeSelection = .system
     public var fontStyle: FontStyle = .modern
-    public var autoscrollMode: AutoscrollMode = .timed
     public var isPlus = false
     public var importProgress: Double = 0
     public var userMessage: UserMessage? = nil
@@ -63,7 +62,7 @@ public struct HomeUiState: Hashable, Sendable {
 
 // MARK: - Search
 
-/// `ui.search.SearchSuggestionsUiState`. The Now Playing fields are left out: iOS can't see what other apps play.
+/// `ui.search.SearchSuggestionsUiState`.
 public struct SearchSuggestionsUiState: Hashable, Sendable {
     public var tabs: [TabSuggestion] = []
     public var searches: [String] = []
@@ -153,7 +152,7 @@ public enum Autoscroll {
 }
 
 /// `ui.tab.UseFlatsToggleLocation`
-public enum UseFlatsToggleLocation: Hashable, Sendable { case chordSheet, menu }
+public enum UseFlatsToggleLocation: Hashable, Sendable { case chordSheet, menu, remote }
 
 /// `ui.tab.SimplifyChordsUiState`
 public struct SimplifyChordsUiState: Hashable, Sendable {
@@ -187,6 +186,8 @@ public struct TabChordsUiState: Hashable, Sendable {
     /// Whether Pro features are shown at all; without Pro in this edition, Pro instruments and tunings are hidden
     public var proAvailable = true
     public var pinned = false
+    /// How many chords wide the user made the pinned chords in landscape, or nil until they choose
+    public var pinnedColumns: Int?
     public var pinnedVariations: [ChordVariation] = []
     public var pinnedPianoChords: [PianoChordVoicing] = []
     public var simplify = SimplifyChordsUiState()
@@ -202,11 +203,17 @@ public struct TabChordsUiState: Hashable, Sendable {
 public struct ChordDetailsUiState: Hashable, Sendable {
     public var chord: String
     public var variations: [ChordVariation] = []
+    /// The simpler chord `variations` are shapes of, because there are none for `chord`
+    public var simplerChord: String? = nil
+    /// Whether the developer was told there are no shapes for `chord`
+    public var missingReported: Bool = false
     public var pianoVoicings: [PianoChordVoicing] = []
     public var loadingState: LoadingState = .loading
-    public init(chord: String, variations: [ChordVariation] = [], pianoVoicings: [PianoChordVoicing] = [], loadingState: LoadingState = .loading) {
+    public init(chord: String, variations: [ChordVariation] = [], simplerChord: String? = nil, missingReported: Bool = false, pianoVoicings: [PianoChordVoicing] = [], loadingState: LoadingState = .loading) {
         self.chord = chord
         self.variations = variations
+        self.simplerChord = simplerChord
+        self.missingReported = missingReported
         self.pianoVoicings = pianoVoicings
         self.loadingState = loadingState
     }
@@ -220,6 +227,47 @@ public struct AddToPlaylistUiState: Hashable, Sendable {
         self.playlists = playlists
         self.selected = selected
     }
+}
+
+/// `ui.tab.TabRemoteUiState`, with what the TV shows (`CastTvMessage.State`) flattened into it
+public struct TabRemoteUiState: Hashable, Sendable {
+    public var tvName: String
+    /// The tab the TV shows, or nil until it has said anything
+    public var shownTabId: String? = nil
+    /// The title of the tab the TV shows, which may not be this one if somebody picked another there
+    public var title: String? = nil
+    public var transpose = 0
+    public var isSimplified = false
+    public var isAutoscrolling = false
+    /// The speed slider, 0...1; nil from a TV app that doesn't say
+    public var autoscrollSpeed: Double? = nil
+    /// How far through the tab the TV is scrolled, 0...1
+    public var progress: Double = 0
+    /// Whether the TV writes chords with flats; nil from a TV app that doesn't say
+    public var useFlats: Bool? = nil
+    /// Whether the tab the TV shows has chords; nil until it has loaded
+    public var hasChords: Bool? = nil
+    public var isReconnecting = false
+    /// Why the TV doesn't show the tab, once waiting for it has been given up
+    public var problem: MessageKey? = nil
+    /// Whether asking the TV again may help; not when it doesn't have the app
+    public var canRetry = false
+    /// Whether the TV shows a tab and can be told what to do with it
+    public var isReady: Bool { shownTabId != nil && !isReconnecting }
+    public init(tvName: String) { self.tvName = tvName }
+}
+
+/// `ui.cast.CastBarUiState`: what the TV shows, on every screen but the remote while casting
+public struct CastBarUiState: Hashable, Sendable {
+    public var isVisible = false
+    public var tvName = ""
+    /// The song on the TV, or nil while it has none yet or the link is down
+    public var title: String? = nil
+    public var isReconnecting = false
+    /// The tab a tap opens the remote of, from the playlist entry `entryId` if there's one
+    public var tabId: String? = nil
+    public var entryId: Int? = nil
+    public init() {}
 }
 
 /// `ui.tab.TabUiState`
@@ -269,6 +317,10 @@ public struct TabUiState: Hashable, Sendable {
     public var suggestFixOnWebUrl: String? = nil
     /// Kotlin's: whether Report a problem is an email to support (without accounts) rather than the feedback form
     public var reportsProblemsByEmail = false
+    /// Whether to offer the Cast button (`TabUiState.cast.available`)
+    public var castAvailable = false
+    /// Set while connected to a TV: the screen then is a remote for it (`TabUiState.cast.remote`)
+    public var castRemote: TabRemoteUiState? = nil
     public init() {}
 }
 
@@ -429,6 +481,7 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var problems: [SubmitProblem] = [.songNotLoaded, .noContent, .noDifficulty, .noTuning]
     public var isSignedIn = false
     public var hasPendingFix = false
+    public var hasUnsavedChanges = false
     /// For a new tab or version: keep it to the user (private) rather than submitting it for review. On by default.
     public var keepPrivate = true
     /// The tab content markup and the selection in it: the source of truth, which the visual editor writes back to
@@ -507,8 +560,10 @@ public struct TuningPickerUiState: Hashable, Sendable {
 
 // MARK: - Settings and account
 
-/// `ui.settings.AdvancedSettingsUiState`. Now Playing fields are left out (Android only).
+/// `ui.settings.AdvancedSettingsUiState`.
 public struct AdvancedSettingsUiState: Hashable, Sendable {
+    public var appTheme: ThemeSelection = .system
+    public var autoscrollMode: AutoscrollMode = .timed
     public var autoscrollButtonOpacity: Double = 1
     public var autoscrollHideSystemBars = false
     public var pageTurnerMode: PageTurnerMode = .autoscroll

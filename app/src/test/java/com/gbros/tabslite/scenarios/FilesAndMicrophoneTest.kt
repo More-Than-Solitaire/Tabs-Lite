@@ -1,6 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.testing.TestApp
@@ -85,6 +86,8 @@ class FilesAndMicrophoneTest {
         val file = tab.export(TabFileFormat.Pdf)
 
         assertEquals(Message.PdfExportSuccess, tab.state.shown().userMessage?.message)
+        // the message offers to open it
+        assertEquals(UserMessage.SavedFile(file, "application/pdf"), tab.state.shown().userMessage?.file)
         val pdf = documents.text(file).orEmpty()
         assertTrue(pdf, pdf.startsWith("PDF Hey There Delilah - Plain White T's"))
         assertTrue("the PDF has the transposed chords: $pdf", pdf.contains("{ch:C#}Hey there {ch:G#}Delilah"))
@@ -97,6 +100,7 @@ class FilesAndMicrophoneTest {
         val file = tab.export(TabFileFormat.ChordPro)
 
         assertEquals(Message.ExportSuccess, tab.state.shown().userMessage?.message)
+        assertEquals(UserMessage.SavedFile(file, "text/plain"), tab.state.shown().userMessage?.file)
         val chordPro = documents.text(file).orEmpty()
         assertTrue(chordPro, chordPro.contains("{title: Hey There Delilah}"))
         assertTrue(chordPro, chordPro.contains("[C]Hey there [G]Delilah"))
@@ -131,6 +135,28 @@ class FilesAndMicrophoneTest {
 
         assertEquals(1, microphone.timesOpened)
         // listening highlights the chord the player is at, starting from the first
+        assertEquals("C", tab.state.shown().currentChord?.name)
+    }
+
+    @Test
+    fun followingAgainStartsFromThePositionSetNotWhereItLastStopped() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = "[Verse]\n[tab]{ch:C}Hey {ch:G}there {ch:Am}Delilah {ch:F}what[/tab]").tabId)
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        tab.tapAutoscroll()
+        settle()
+        tab.startListening()
+        settle()
+        tab.setFollowPosition(3)
+        assertEquals("F", tab.state.shown().currentChord?.name)
+        tab.stopListening()
+        settle()
+        assertEquals(null, tab.state.shown().currentChord)
+
+        // the player is back at the start; the tab shouldn't be sent to where it left off
+        tab.setFollowPosition(0)
+        tab.startListening()
+        settle()
+
         assertEquals("C", tab.state.shown().currentChord?.name)
     }
 

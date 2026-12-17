@@ -28,8 +28,10 @@ fun interface FeedbackSender {
     /**
      * Send [feedback], with [screenshot] of the screen the user was on if they chose to include it.
      * Feedback written offline is kept and sent once the device is online.
+     *
+     * @return whether it was sent (or kept to send); false if sending failed, which the user is told
      */
-    fun send(feedback: UserFeedback, screenshot: Screenshot?)
+    fun send(feedback: UserFeedback, screenshot: Screenshot?): Boolean
 }
 
 /**

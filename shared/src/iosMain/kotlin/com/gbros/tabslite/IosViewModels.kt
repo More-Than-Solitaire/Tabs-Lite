@@ -4,6 +4,7 @@ import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.account.AccountViewModel
+import com.gbros.tabslite.ui.cast.CastBarViewModel
 import com.gbros.tabslite.ui.common.JoinViewModel
 import com.gbros.tabslite.ui.common.TabSharingViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
@@ -31,7 +32,6 @@ class IosViewModels(private val app: AppContainer) {
         playlists = app.playlists,
         account = app.account,
         settings = app.settings,
-        nowPlaying = app.nowPlaying,
         ioDispatcher = Dispatchers.IO,
         // iOS doesn't watch for full storage, so the storage-full banner never shows there
         storage = StorageStatus.Available,
@@ -39,12 +39,12 @@ class IosViewModels(private val app: AppContainer) {
         documents = app.documents,
     )
 
-    fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying, app.account)
+    fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, letUserChooseTypes = true, app.tabs, app.settings, app.account)
 
-    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, letUserChooseTypes = true, app.tabs, app.settings, app.nowPlaying, app.account)
+    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, letUserChooseTypes = true, app.tabs, app.settings, app.account)
 
 
-    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, app.nowPlaying, type)
+    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, type)
 
     /**
      * @param openedWithInvite whether the tab was opened from an invite link to a private tab, which
@@ -68,9 +68,10 @@ class IosViewModels(private val app: AppContainer) {
         documents = app.documents,
         pdfWriter = app.tabPdfWriter,
         openedWithInvite = openedWithInvite,
+        cast = app.cast,
     )
 
-    fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account)
+    fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback)
 
     fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.account)
 
@@ -89,6 +90,7 @@ class IosViewModels(private val app: AppContainer) {
         playlists = app.playlists,
         settings = app.settings,
         account = app.account,
+        feedback = app.feedback,
         importFile = importFile?.let { document -> { app.documents.readText(document) ?: throw IllegalStateException("Couldn't read the file to import") } },
         editOwn = editOwn,
         initialSongQuery = songQuery,
@@ -98,7 +100,7 @@ class IosViewModels(private val app: AppContainer) {
 
     fun tuningPicker(instrument: TunerInstrument?): TuningPickerViewModel = TuningPickerViewModel(app.settings, app.account, instrument)
 
-    fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account, app.nowPlaying)
+    fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account)
 
     fun account(): AccountViewModel = AccountViewModel(app.account)
 
@@ -116,6 +118,8 @@ class IosViewModels(private val app: AppContainer) {
      * The share sheet of the private tab [tabId]
      */
     fun tabSharing(tabId: String): TabSharingViewModel = TabSharingViewModel(tabId, app.tabs, app.playlists, app.account)
+
+    fun castBar(): CastBarViewModel = CastBarViewModel(app.cast)
 
 
     private companion object {

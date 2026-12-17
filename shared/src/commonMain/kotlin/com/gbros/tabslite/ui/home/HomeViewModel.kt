@@ -6,10 +6,8 @@ import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
-import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.PlaylistRepository.ImportStatus
@@ -82,6 +80,16 @@ data class HomeUiState(
     val playlistsSortBy: PlaylistsSortBy = Settings().playlistSort,
 
     /**
+     * What the user is searching their playlists for; [playlists] only has the ones that match it
+     */
+    val playlistQuery: String = "",
+
+    /**
+     * How many playlists the user has, whatever [playlistQuery] is
+     */
+    val playlistCount: Int = 0,
+
+    /**
      * The sync IDs of the playlists the signed in account shares with a link
      */
     val sharedPlaylistSyncIds: Set<String> = emptySet(),
@@ -91,13 +99,11 @@ data class HomeUiState(
      */
     val playlistsSharedWithPeople: Set<String> = emptySet(),
 
+    /**
+     * The theme chosen in Advanced settings, which the iOS app applies from its home state
+     */
     val appTheme: ThemeSelection = Settings().appTheme,
     val fontStyle: FontStyle = Settings().fontStyle,
-
-    /**
-     * Whether autoscroll scrolls at a set speed or follows the chords being played
-     */
-    val autoscrollMode: AutoscrollMode = Settings().autoscrollMode,
 
     /**
      * Whether Import tab first says which files it reads, before opening the file picker; false once
@@ -109,6 +115,11 @@ data class HomeUiState(
      * Whether the signed in account has Tabs Lite Pro, which page turner / foot pedal support needs
      */
     val isPlus: Boolean = false,
+
+    /**
+     * The signed in account's email address, which the feedback form starts with, or null
+     */
+    val accountEmail: String? = null,
 
     /**
      * Whether this edition has accounts. Without them the menu hides the account entry (Pro),
@@ -203,7 +214,6 @@ class HomeViewModel(
     private val playlists: PlaylistRepository,
     private val account: AccountRepository,
     private val settings: SettingsRepository,
-    nowPlaying: NowPlayingRepository,
     /**
      * Where backup files are read and written, which blocks
      */
@@ -221,6 +231,8 @@ class HomeViewModel(
     private val progress = MutableStateFlow(Progress())
 
     private val selection = SongSelection(playlists, viewModelScope)
+
+    private val playlistQuery = MutableStateFlow("")
 
     init {
         // Popular's entries are all replaced each time it refreshes, so songs picked from it stay
@@ -242,7 +254,6 @@ class HomeViewModel(
             playlistsSortBy = settings.playlistSort,
             appTheme = settings.appTheme,
             fontStyle = settings.fontStyle,
-            autoscrollMode = settings.autoscrollMode,
             showImportTabFormats = !settings.importTabFormatsDismissed,
             selection = selection,
         )
@@ -265,14 +276,18 @@ class HomeViewModel(
     val state: StateFlow<HomeUiState> = combine(
         songLists,
         combine(playlists.sharedSyncIds, playlists.sharedWithPeopleSyncIds) { link, people -> link to people },
-        account.isPlus,
+        combine(account.isPlus, account.currentUser) { isPlus, user -> isPlus to user?.email },
         progress,
-        runningImport,
-    ) { state, (shared, withPeople), isPlus, progress, import ->
+        combine(runningImport, playlistQuery) { import, query -> import to query },
+    ) { state, (shared, withPeople), (isPlus, email), progress, (import, query) ->
         state.copy(
+            playlists = filterPlaylists(state.playlists, query),
+            playlistQuery = query,
+            playlistCount = state.playlists.size,
             sharedPlaylistSyncIds = shared,
             playlistsSharedWithPeople = withPeople,
             isPlus = isPlus,
+            accountEmail = email,
             importProgress = if (import.importProgress > 0f) import.importProgress else progress.importProgress,
             // onUserMessageShown clears them in the same order
             userMessage = progress.userMessage ?: import.userMessage,
@@ -290,7 +305,7 @@ class HomeViewModel(
         ),
     )
 
-    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, nowPlaying = nowPlaying, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, scope = viewModelScope)
 
     /**
      * Try again on the storage full banner: restart on the saved database if storage has been
@@ -306,20 +321,8 @@ class HomeViewModel(
 
     //#region settings
 
-    fun setAppTheme(theme: ThemeSelection) {
-        viewModelScope.launch { settings.setAppTheme(theme) }
-    }
-
     fun setTextStyle(style: FontStyle) {
         viewModelScope.launch { settings.setFontStyle(style) }
-    }
-
-    /**
-     * Set whether autoscroll scrolls at a set speed or follows the chords being played
-     */
-    fun setAutoscrollMode(mode: AutoscrollMode) {
-        viewModelScope.launch { settings.setAutoscrollMode(mode) }
-        UsageMetrics.tabAutoscrollModeChanged(mode)
     }
 
     /**
@@ -339,6 +342,14 @@ class HomeViewModel(
 
     fun sortPlaylists(sortBy: PlaylistsSortBy) {
         viewModelScope.launch { settings.setPlaylistSort(sortBy) }
+    }
+
+    /**
+     * Search the user's playlists: [HomeUiState.playlists] then only has the ones whose title or
+     * description has every word of [query]
+     */
+    fun searchPlaylists(query: String) {
+        playlistQuery.value = query
     }
 
     //#endregion
@@ -402,7 +413,7 @@ class HomeViewModel(
                 progress.update { it.copy(importProgress = 1f) }
                 delay(EXPORT_FINISHED_SHOWN_MS)
                 UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.SUCCESS)
-                UserMessage(Message.PlaylistExportSuccess)
+                UserMessage(Message.PlaylistExportSuccess, file = UserMessage.SavedFile(destinationFile, UserMessage.SavedFile.TEXT))
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -468,8 +479,8 @@ class HomeViewModel(
         if (message.isBlank()) return
         val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value)
         viewModelScope.launch {
-            withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
-            progress.update { it.copy(userMessage = UserMessage(Message.FeedbackSent)) }
+            val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
+            progress.update { it.copy(userMessage = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)) }
         }
     }
 
@@ -503,6 +514,20 @@ class HomeViewModel(
             SortBy.Popularity -> songs.sortedByDescending { it.tab.votes }
             SortBy.ArtistName -> songs.sortedBy { it.tab.artistName }
             SortBy.DateAdded -> songs.sortedByDescending { it.entry.dateAdded }
+        }
+
+        /**
+         * The playlists whose title or description has every word of [query] (ignoring case); all of
+         * them if the query is blank
+         */
+        fun filterPlaylists(playlists: List<Playlist>, query: String): List<Playlist> {
+            val words = query.split(' ', '\t', '\n').filter { it.isNotEmpty() }
+            if (words.isEmpty()) return playlists
+            return playlists.filter { playlist ->
+                words.all { word ->
+                    playlist.title.contains(word, ignoreCase = true) || playlist.description.contains(word, ignoreCase = true)
+                }
+            }
         }
 
         fun sortPlaylists(playlists: List<Playlist>, sortBy: PlaylistsSortBy): List<Playlist> = when (sortBy) {

@@ -6,6 +6,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.data.AccountUser
+import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.Screenshot
+import com.gbros.tabslite.utilities.UserFeedback
+import kotlinx.coroutines.withContext
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
@@ -223,6 +229,22 @@ data class CreateTabUiState(
     val hasUnsavedChanges: Boolean = false,
 
     /**
+     * The signed in account's email address, which the feedback form starts with, or null
+     */
+    val accountEmail: String? = null,
+
+    /**
+     * Whether the signed in account has Tabs Lite Pro, whose feedback is answered first
+     */
+    val isPlus: Boolean = false,
+
+    /**
+     * A message to show once, such as that the feedback was sent; the screen calls
+     * [CreateTabActions.onUserMessageShown] when it has
+     */
+    val userMessage: UserMessage? = null,
+
+    /**
      * The song's name and artist couldn't be loaded; loading them can be tried again
      */
     val songLoadFailed: Boolean = false,
@@ -237,6 +259,11 @@ data class CreateTabUiState(
  * What the user can do on the create tab screen
  */
 interface CreateTabActions : IDocumentEditorActions {
+    /**
+     * Send the feedback the user wrote on this screen, with [screenshot] of it if they kept it
+     */
+    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?)
+    fun onUserMessageShown()
     fun difficultyUpdated(difficulty: TabDifficulty)
     fun capoUpdated(capo: Int)
     /**
@@ -311,6 +338,7 @@ class CreateTabViewModel(
     private val playlists: PlaylistRepository,
     settings: SettingsRepository,
     private val account: AccountRepository,
+    private val feedback: FeedbackSender,
     /** The time in milliseconds, for telling a two-digit fret from two notes */
     private val clock: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } },
     /**
@@ -333,7 +361,7 @@ class CreateTabViewModel(
     /**
      * Where the content is parsed for the preview
      */
-    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), CreateTabActions {
 
     private val mode = when {
@@ -523,13 +551,18 @@ class CreateTabViewModel(
 
     private val preview = markup.map { it.text }.distinctUntilChanged().map { text -> TabContent(text).contentBlocks }.flowOn(ioDispatcher)
 
+    private val feedbackMessage = MutableStateFlow<UserMessage?>(null)
+
+    private data class AccountPart(val uid: String?, val user: AccountUser?, val isPlus: Boolean, val userMessage: UserMessage?)
+
     val state: StateFlow<CreateTabUiState> = combine(
         combine(form, markup, details, baseline, ::Editing),
         preview,
         combine(editorState, picker, ::Pair),
         settings.observe { it.fontStyle },
-        account.signedInUid,
-    ) { (form, markup, details, baseline), preview, (editorState, picker), fontStyle, uid ->
+        combine(account.signedInUid, account.currentUser, account.isPlus, feedbackMessage, ::AccountPart),
+    ) { (form, markup, details, baseline), preview, (editorState, picker), fontStyle, accountPart ->
+        val uid = accountPart.uid
         CreateTabUiState(
             mode = mode,
             songName = form.songName,
@@ -560,8 +593,24 @@ class CreateTabViewModel(
             editor = editorState,
             hasUnsavedChanges = form.submissionStatus !is LoadingState.Success && snapshotOf(form, markup, details) != baseline,
             songLoadFailed = form.songLoadFailed,
+            accountEmail = accountPart.user?.email,
+            isPlus = accountPart.isPlus,
+            userMessage = accountPart.userMessage,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateTabUiState())
+
+    override fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
+        if (message.isBlank()) return
+        val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value, "screen" to "create_tab")
+        viewModelScope.launch {
+            val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
+            feedbackMessage.value = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)
+        }
+    }
+
+    override fun onUserMessageShown() {
+        feedbackMessage.value = null
+    }
 
     /**
      * What stops the tab from being submitted, in the order the review sheet lists it
@@ -1145,7 +1194,7 @@ class CreateTabViewModel(
             versionDescription = tab.versionDescription,
             summary = "",
             difficulty = difficultyOf(tab.difficulty),
-            tuning = TabTuning.fromString(tab.tuning),
+            tuning = TabTuning.fromStringOrNull(tab.tuning),
             capo = tab.capo,
         )
         val asTheFixIs = pendingFix?.let {
@@ -1154,7 +1203,7 @@ class CreateTabViewModel(
                 versionDescription = it.version_description,
                 summary = it.summary,
                 difficulty = difficultyOf(it.difficulty),
-                tuning = TabTuning.fromString(it.tuning),
+                tuning = TabTuning.fromStringOrNull(it.tuning),
                 capo = it.capo,
             )
         }
@@ -1203,7 +1252,7 @@ class CreateTabViewModel(
                         content = startingTab.content,
                         versionDescription = startingTab.versionDescription,
                         capo = startingTab.capo,
-                        tuning = TabTuning.fromString(startingTab.tuning),
+                        tuning = TabTuning.fromStringOrNull(startingTab.tuning),
                     )
                 )
             }

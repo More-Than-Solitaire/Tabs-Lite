@@ -9,13 +9,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.toRoute
+import com.gbros.tabslite.data.cast.CastCommand
+import com.gbros.tabslite.ui.cast.CastBar
+import com.gbros.tabslite.ui.cast.CastBarViewModel
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.gbros.tabslite.ui.tab.TabRoute
+import com.gbros.tabslite.utilities.LocalIsTv
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import com.gbros.tabslite.ui.account.AccountRoute
 import com.gbros.tabslite.ui.account.accountScreen
 import com.gbros.tabslite.ui.account.navigateToAccount
+import com.gbros.tabslite.ui.account.tvApprovalScreen
 import com.gbros.tabslite.ui.create.createTabContentScreen
 import com.gbros.tabslite.ui.create.navigateToCreateTab
+import com.gbros.tabslite.ui.create.navigateToCreatedTab
 import com.gbros.tabslite.ui.create.navigateToEditOwnTab
 import com.gbros.tabslite.ui.create.navigateToPrefilledCreateTabContent
 import com.gbros.tabslite.ui.create.navigateToSuggestTabFix
@@ -78,6 +98,26 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         }
     }
 
+    // on a TV, the phone remote (Cast) opens tabs; the tab screen handles the rest of its commands
+    val isTv = LocalIsTv.current
+    val castReceiver = LocalContext.current.appContainer.castReceiver
+    LaunchedEffect(isTv, castReceiver) {
+        if (!isTv) return@LaunchedEffect
+        castReceiver.commands.collect { command ->
+            when (command) {
+                is CastCommand.OpenTab -> {
+                    // a tab already open for it only needs the settings, which its screen applies
+                    val open = navController.currentBackStackEntry?.takeIf { it.destination.hasRoute<TabRoute>() }
+                    if (open?.toRoute<TabRoute>()?.tabId != command.tabId) {
+                        if (open != null) navController.swapToTab(command.tabId, TabSource.REMOTE)
+                        else navController.navigateToTab(command.tabId, TabSource.REMOTE)
+                    }
+                }
+                CastCommand.Stop -> navController.popUpToHome()
+                else -> Unit
+            }
+        }
+    }
     // Without accounts (the foss edition) there's no account screen, and tabs are created and
     // edited on tabslite.com, so those routes aren't registered. The screens hide the buttons that
     // would open them; navigation from one that doesn't only logs a warning.
@@ -128,7 +168,19 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         }
     }
 
-    NavHost(navController = navController, startDestination = HomeRoute) {
+    val castBarViewModel = viewModel { CastBarViewModel(app.cast) }
+    val castBar by castBarViewModel.state.collectAsStateWithLifecycle()
+    // not over the keyboard
+    val showCastBar = castBar.visible && WindowInsets.ime.getBottom(LocalDensity.current) == 0
+    Column(modifier = Modifier.fillMaxSize()) {
+    NavHost(
+        navController = navController,
+        startDestination = HomeRoute,
+        // the bar is above the system's navigation bar then, so the screens needn't be
+        modifier = Modifier.weight(1f).then(
+            if (showCastBar) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier
+        ),
+    ) {
         homeScreen(
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTab = navController::navigateToTab,
@@ -217,13 +269,29 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         // the account screen, and creating, importing and editing tabs (submitting them needs an account)
         if (accounts) {
             accountScreen(onNavigateBack = navController::popBackStack)
+            tvApprovalScreen(
+                onNavigateBack = navController::popBackStack,
+                onNavigateToAccount = navigateToAccount,
+            )
             createTabContentScreen(
-                onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.CREATED) },
+                onNavigateToTabByTabId = navController::navigateToCreatedTab,
                 onNavigateBack = navController::popBackStack,
                 onNavigateToAccount = navigateToAccount
             )
         }
     }
+    if (showCastBar) {
+        CastBar(
+            state = castBar,
+            onOpen = {
+                val entryId = castBar.entryId
+                val tabId = castBar.tabId
+                if (entryId != null) navController.navigateToPlaylistEntry(entryId, TabSource.CAST_BAR)
+                else if (tabId != null) navController.navigateToTab(tabId, TabSource.CAST_BAR)
+            },
+        )
+    }
+    }  // Column
 }
 
 private fun logNoAccounts(destination: String) {

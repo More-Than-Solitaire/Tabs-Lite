@@ -385,6 +385,18 @@
         }
       }
     },
+    "action_add_to_favorites": {
+      "comment": "Menu item that adds the tab to the Favorites playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to favorites"
+          }
+        }
+      }
+    },
     "action_cancel_review": {
       "comment": "Button on the user's own tab that's waiting for review, which makes it private again",
       "extractionState": "manual",
@@ -477,6 +489,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete column"
+          }
+        }
+      }
+    },
+    "action_delete_tab": {
+      "comment": "Button that deletes the user's own private tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete tab"
           }
         }
       }
@@ -812,6 +836,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Raise capo"
+          }
+        }
+      }
+    },
+    "action_remove_from_favorites": {
+      "comment": "Menu item that removes the tab from the Favorites playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from favorites"
           }
         }
       }
@@ -1500,6 +1536,18 @@
         }
       }
     },
+    "cast_bar_open": {
+      "comment": "Accessibility description of what tapping the bar at the bottom of the screen does while casting to a TV: it opens the phone's remote for the tab on the TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the remote"
+          }
+        }
+      }
+    },
     "chord_commonness_common": {
       "comment": "How often a kind of chord shows up in songs, shown under its explanation in the simplify chords sheet",
       "extractionState": "manual",
@@ -1628,6 +1676,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose instrument"
+          }
+        }
+      }
+    },
+    "chord_missing": {
+      "comment": "Note on the chord sheet when the app has no diagrams for the chord the user tapped, nor a simpler one. %s is the chord's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We don't have shapes for %@ yet."
+          }
+        }
+      }
+    },
+    "chord_missing_info_description": {
+      "comment": "Read by screen readers for the info icon beside a chord's name, which says that the diagrams shown are of a simpler chord",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why this chord is simplified"
+          }
+        }
+      }
+    },
+    "chord_missing_reported": {
+      "comment": "Follows the note that the app has no diagrams for a chord, as a second sentence",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The missing chord has been reported to the developer."
+          }
+        }
+      }
+    },
+    "chord_missing_simpler_shown": {
+      "comment": "Note on the chord sheet when the app has no diagrams for the chord the user tapped, so it shows those of a simpler chord. %1$@ is the chord tapped (Amaj7sus2), %2$@ is the simpler one (Asus2)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We don't have %1$@ yet, so here's %2$@, a simpler version."
           }
         }
       }
@@ -2417,6 +2513,54 @@
         }
       }
     },
+    "feedback_discard_confirm": {
+      "comment": "Button that closes the feedback form and throws away what the user wrote",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "feedback_discard_keep": {
+      "comment": "Button that goes back to writing the feedback",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep writing"
+          }
+        }
+      }
+    },
+    "feedback_discard_message": {
+      "comment": "Text of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you wrote won't be sent."
+          }
+        }
+      }
+    },
+    "feedback_discard_title": {
+      "comment": "Title of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard your feedback?"
+          }
+        }
+      }
+    },
     "feedback_disclosure": {
       "comment": "Small text above the feedback form's Send button saying what is sent with the feedback",
       "extractionState": "manual",
@@ -2489,6 +2633,18 @@
         }
       }
     },
+    "feedback_priority_support": {
+      "comment": "Small line in the feedback form shown to Tabs Lite Pro subscribers, after a small Pro badge, saying their feedback is answered first",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your feedback gets priority support"
+          }
+        }
+      }
+    },
     "feedback_privacy_policy": {
       "comment": "Link in the feedback form to the privacy policy",
       "extractionState": "manual",
@@ -2532,7 +2688,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report a problem with this tab"
+            "value": "Send feedback about this tab"
           }
         }
       }
@@ -2872,6 +3028,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try again"
+          }
+        }
+      }
+    },
+    "generic_action_view": {
+      "comment": "Button on the short confirmation shown after exporting a file, which opens the file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
           }
         }
       }
@@ -3701,7 +3869,7 @@
       }
     },
     "menu_section_settings": {
-      "comment": "Heading in the main menu above the app settings (theme, font, autoscroll)",
+      "comment": "Name of the app settings: the button that opens the main menu in the navigation rail at the side of wide screens, and on iPhone the Settings tab and its heading",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3760,6 +3928,54 @@
         }
       }
     },
+    "message_cast_app_missing": {
+      "comment": "Shown on the phone when the TV or Cast device it connected to doesn't have the Tabs Lite app, which can only be installed on an Android TV or Google TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This TV doesn't have Tabs Lite. Install it from Google Play on the TV, then cast again. It needs an Android TV or Google TV."
+          }
+        }
+      }
+    },
+    "message_cast_failed": {
+      "comment": "Error message shown on the phone when it couldn't connect to the TV the user picked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't connect to the TV. Check that it's on and on the same Wi-Fi network."
+          }
+        }
+      }
+    },
+    "message_cast_tab_not_shown": {
+      "comment": "Shown on the phone's remote when the TV didn't open the tab it was asked to show",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The TV didn't open this tab."
+          }
+        }
+      }
+    },
+    "message_cast_tab_too_long": {
+      "comment": "Shown on the phone's remote when a private tab is too long to send to the TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This private tab is too long to send to the TV."
+          }
+        }
+      }
+    },
     "message_chord_follow_microphone_error": {
       "comment": "Error message shown when the microphone could not be opened to follow the chords being played",
       "extractionState": "manual",
@@ -3798,6 +4014,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Impossibile caricare gli accordi '%@'. Controlla la tua connessione internet."
+          }
+        }
+      }
+    },
+    "message_delete_tab": {
+      "comment": "Asks the user to confirm deleting their own private tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This deletes the tab from Tabs Lite for good, including from your other devices and from anyone you shared it with. It can't be undone."
           }
         }
       }
@@ -3864,6 +4092,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Exported"
+          }
+        }
+      }
+    },
+    "message_feedback_failed": {
+      "comment": "Message shown when sending feedback failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorry, your feedback couldn't be sent"
           }
         }
       }
@@ -4044,6 +4284,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "New song: it's added along with your tab, and shows in search once it's reviewed."
+          }
+        }
+      }
+    },
+    "message_no_app_for_file": {
+      "comment": "Shown when the user taps View after exporting a file, but no installed app can open that kind of file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No app on this device can open this file"
           }
         }
       }
@@ -4354,6 +4606,30 @@
         }
       }
     },
+    "message_private_tab_info_own": {
+      "comment": "Explains a private tab to the person who wrote it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you, and anyone you share it with, can see this tab. It doesn't appear in search or in the public versions of the song. Submit it for review to make it public, or delete it for good."
+          }
+        }
+      }
+    },
+    "message_private_tab_info_shared": {
+      "comment": "Explains a private tab to someone another person shared it with",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone shared this private tab with you. Only they, and the people they share it with, can see it. It doesn't appear in search or in the public versions of the song."
+          }
+        }
+      }
+    },
     "message_rating_failed": {
       "comment": "Error message shown when saving the user's rating of a tab failed",
       "extractionState": "manual",
@@ -4606,6 +4882,18 @@
         }
       }
     },
+    "message_tab_delete_failed": {
+      "comment": "Error message shown when the user's private tab couldn't be deleted",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't delete your tab. Check your internet connection and try again."
+          }
+        }
+      }
+    },
     "message_tab_join_to_open": {
       "comment": "Shown instead of a private tab opened from an invite link, until the user joins it",
       "extractionState": "manual",
@@ -4666,6 +4954,18 @@
         }
       }
     },
+    "message_tab_not_on_tv": {
+      "comment": "Shown on a TV when a phone asked it to show a tab it can't load, usually a private one. The phone then sends the tab, if it's still open there.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This TV can't open this tab by itself. If it's private, keep it open on your phone."
+          }
+        }
+      }
+    },
     "message_tab_playlist_entry_not_found": {
       "comment": "Error message when loading the selected tab (in a playlist) from the internet returns a NOT FOUND result. This shouldn't happen, so the user is directed to report the issue to the developer.",
       "extractionState": "manual",
@@ -4674,6 +4974,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Playlist entry not found. Please report this issue to the developer."
+          }
+        }
+      }
+    },
+    "message_tab_reloaded": {
+      "comment": "Short confirmation shown after the user tapped Reload and the tab was downloaded again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab reloaded"
           }
         }
       }
@@ -4714,6 +5026,18 @@
         }
       }
     },
+    "message_tab_under_review_info": {
+      "comment": "Explains a tab the user submitted that is waiting for a moderator to approve it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This tab is waiting for review. Until it's approved or declined, it doesn't appear in search. You can take it back to private while you wait."
+          }
+        }
+      }
+    },
     "message_visual_editor_hint": {
       "comment": "Hint shown above the visual tab editor explaining how to add chords",
       "extractionState": "manual",
@@ -4722,126 +5046,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap above a word to add a chord. Tap a chord to change, move, or delete it."
-          }
-        }
-      }
-    },
-    "now_playing_access_dialog_text": {
-      "comment": "Text of the dialog shown before sending the user to Android's notification access settings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To see which song is playing, Tabs Lite needs notification access. On the next screen, turn on Tabs Lite.\n\nTabs Lite only reads the song's title and artist, never your notifications, and they stay on your phone unless you search for them."
-          }
-        }
-      }
-    },
-    "now_playing_access_dialog_title": {
-      "comment": "Title of the dialog shown before sending the user to Android's notification access settings, so Tabs Lite can see what song is playing. Android calls the permission notification access.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Give notification access"
-          }
-        }
-      }
-    },
-    "now_playing_banner_description": {
-      "comment": "Text of the banner at the bottom of the open search bar offering to suggest the song the user's music app is playing",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tabs Lite can suggest the song your music app is playing whenever you open search."
-          }
-        }
-      }
-    },
-    "now_playing_banner_dismiss": {
-      "comment": "Screen reader label of the X button that closes the banner offering to suggest the song that's playing, so it's never shown again",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Don't show again"
-          }
-        }
-      }
-    },
-    "now_playing_banner_title": {
-      "comment": "Title of the banner at the bottom of the open search bar, shown to Tabs Lite Pro users, offering to suggest the song their music app is playing",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search for the song that's playing"
-          }
-        }
-      }
-    },
-    "now_playing_banner_turn_on": {
-      "comment": "Button on the banner offering to suggest the song that's playing. Turns the feature on (and opens Android's notification access settings if needed).",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turn on"
-          }
-        }
-      }
-    },
-    "now_playing_listener_label": {
-      "comment": "Name of Tabs Lite in Android's list of apps that can have notification access. Explains why it asks for it.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tabs Lite: suggest the song that's playing"
-          }
-        }
-      }
-    },
-    "now_playing_setting_description": {
-      "comment": "Explanation under the setting that makes the search bar suggest the song another app is playing",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When you open search, suggest the song your music app is playing."
-          }
-        }
-      }
-    },
-    "now_playing_setting_title": {
-      "comment": "Title of the setting that makes the search bar suggest the song that another app (e.g. a music player) is playing",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suggest the song that's playing"
-          }
-        }
-      }
-    },
-    "now_playing_suggestion_description": {
-      "comment": "Screen reader label on the icon next to a search suggestion that comes from the song another app is playing",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Playing now"
           }
         }
       }
@@ -4962,6 +5166,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Root position"
+          }
+        }
+      }
+    },
+    "pinned_chords_width_description": {
+      "comment": "Accessibility label of the handle on the edge of the chord diagrams pinned beside a tab in landscape. Dragging it makes them more or fewer chords wide.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Width of the pinned chords"
+          }
+        }
+      }
+    },
+    "pinned_chords_width_value": {
+      "comment": "Accessibility value of the handle that sets how many chord diagrams wide the chords pinned beside a tab are",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld chord wide"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld chords wide"
+                }
+              }
+            }
           }
         }
       }
@@ -5106,6 +5346,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove from playlist?"
+          }
+        }
+      }
+    },
+    "playlist_menu_more": {
+      "comment": "Screen reader label of the three dot button on a playlist's screen, which opens a menu with Delete and Send feedback",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More options"
+          }
+        }
+      }
+    },
+    "playlist_search_label": {
+      "comment": "Label of the field on the Playlists page for searching the user's playlists by name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search playlists"
+          }
+        }
+      }
+    },
+    "playlist_search_no_results": {
+      "comment": "Shown on the Playlists page when no playlist matches what the user searched for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No playlists match your search."
           }
         }
       }
@@ -5274,6 +5550,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tabs Lite Pro feature, included in your subscription"
+          }
+        }
+      }
+    },
+    "plus_benefit_cast": {
+      "comment": "Tabs Lite Pro benefit: with Google Cast, a tab is shown on a TV and controlled from the phone",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show tabs on your TV, with your phone as the remote"
           }
         }
       }
@@ -6215,7 +6503,7 @@
       }
     },
     "smart_scroll_description": {
-      "comment": "Explanation under the Smart Scroll switch in the main menu",
+      "comment": "Explanation under the Smart Scroll switch in Advanced settings",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6227,13 +6515,25 @@
       }
     },
     "smart_scroll_title": {
-      "comment": "Main menu switch. When on, autoscroll listens through the microphone to the chords being played and scrolls to keep up with them, instead of scrolling at a set speed. Smart Scroll is the feature's name.",
+      "comment": "Switch in Advanced settings. When on, autoscroll listens through the microphone to the chords being played and scrolls to keep up with them, instead of scrolling at a set speed. Smart Scroll is the feature's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Smart Scroll"
+          }
+        }
+      }
+    },
+    "song_not_selected": {
+      "comment": "Screen reader label of the empty circle in front of a song that isn't picked, while other songs in the playlist are picked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not selected"
           }
         }
       }
@@ -6395,7 +6695,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report a problem"
+            "value": "Send feedback"
           }
         }
       }
@@ -6536,6 +6836,234 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rate %lld stars"
+          }
+        }
+      }
+    },
+    "tab_remote_casting_to": {
+      "comment": "Shown on the tab screen while the phone controls a TV that's showing the tab. %1$@ is the TV's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing on %1$@"
+          }
+        }
+      }
+    },
+    "tab_remote_chords": {
+      "comment": "Button on the phone's remote that shows or hides the fingerings of the chords in the tab. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chords"
+          }
+        }
+      }
+    },
+    "tab_remote_page_down": {
+      "comment": "Accessibility description of the button that scrolls the tab on the TV down a page",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page down"
+          }
+        }
+      }
+    },
+    "tab_remote_page_up": {
+      "comment": "Accessibility description of the button that scrolls the tab on the TV up a page",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page up"
+          }
+        }
+      }
+    },
+    "tab_remote_pause": {
+      "comment": "Accessibility description of the button that pauses autoscroll on the TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause autoscroll"
+          }
+        }
+      }
+    },
+    "tab_remote_play": {
+      "comment": "Accessibility description of the button that starts autoscroll on the TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start autoscroll"
+          }
+        }
+      }
+    },
+    "tab_remote_progress": {
+      "comment": "Accessibility description of the bar that shows and sets how far through the tab the TV has scrolled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position in the tab"
+          }
+        }
+      }
+    },
+    "tab_remote_reconnecting": {
+      "comment": "Shown on the phone's remote while the connection to the TV is lost and may come back. %1$@ is the TV's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnecting to %1$@…"
+          }
+        }
+      }
+    },
+    "tab_remote_retry": {
+      "comment": "Button on the phone's remote that asks the TV again to open the tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
+    "tab_remote_speed": {
+      "comment": "Accessibility description of the slider that sets how fast the tab on the TV autoscrolls",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoscroll speed on the TV"
+          }
+        }
+      }
+    },
+    "tab_remote_speed_label": {
+      "comment": "Label in front of the slider on the phone's remote that sets how fast the tab on the TV autoscrolls. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speed"
+          }
+        }
+      }
+    },
+    "tab_remote_stop": {
+      "comment": "Button that stops showing the tab on the TV and goes back to the tab on the phone",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
+    "tab_remote_text_bigger": {
+      "comment": "Accessibility description of the button that makes the tab's text on the TV bigger",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bigger text"
+          }
+        }
+      }
+    },
+    "tab_remote_text_size": {
+      "comment": "Label on the phone's remote between the buttons that make the tab's text on the TV smaller and bigger. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text size"
+          }
+        }
+      }
+    },
+    "tab_remote_text_smaller": {
+      "comment": "Accessibility description of the button that makes the tab's text on the TV smaller",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller text"
+          }
+        }
+      }
+    },
+    "tab_remote_transpose_down": {
+      "comment": "Accessibility description of the button that transposes the tab on the TV down a half step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose down"
+          }
+        }
+      }
+    },
+    "tab_remote_transpose_label": {
+      "comment": "Label on the phone's remote above how many half steps the tab on the TV is transposed, between the buttons that transpose it. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose"
+          }
+        }
+      }
+    },
+    "tab_remote_transpose_up": {
+      "comment": "Accessibility description of the button that transposes the tab on the TV up a half step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose up"
+          }
+        }
+      }
+    },
+    "tab_remote_waiting": {
+      "comment": "Shown while the phone waits for the TV to open the tab it asked for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening the tab on the TV…"
           }
         }
       }
@@ -6699,6 +7227,18 @@
         }
       }
     },
+    "tab_use_monospace": {
+      "comment": "Switch menu item on the tab screen. When checked, the tab is shown in a monospace font instead of the modern font",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monospace font"
+          }
+        }
+      }
+    },
     "tab_version_abbreviation": {
       "comment": "Shortened version number for display in places where space is limited (like in search results)",
       "extractionState": "manual",
@@ -6854,6 +7394,18 @@
         }
       }
     },
+    "title_delete_tab": {
+      "comment": "Title of the dialog asking the user to confirm deleting their private tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this tab?"
+          }
+        }
+      }
+    },
     "title_discard_tab_changes": {
       "comment": "Title of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved",
       "extractionState": "manual",
@@ -6992,6 +7544,18 @@
         }
       }
     },
+    "title_private_tab_info": {
+      "comment": "Title of the dialog explaining what a private tab is",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private tab"
+          }
+        }
+      }
+    },
     "title_review_tab": {
       "comment": "Title of the sheet shown before submitting a new tab or a fix, listing the tab's details and anything still missing",
       "extractionState": "manual",
@@ -7024,6 +7588,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Submit for review?"
+          }
+        }
+      }
+    },
+    "title_tab_under_review_info": {
+      "comment": "Title of the dialog explaining a tab that is waiting for review",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab under review"
           }
         }
       }
@@ -7997,6 +8573,222 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open C"
+          }
+        }
+      }
+    },
+    "tv_approve_account": {
+      "comment": "Shown on a phone before signing a TV in. %1$@ is the email address of the user's account",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The TV will be signed in as %1$@."
+          }
+        }
+      }
+    },
+    "tv_approve_action": {
+      "comment": "Button on a phone that signs the TV in to the user's account",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in on the TV"
+          }
+        }
+      }
+    },
+    "tv_approve_already": {
+      "comment": "Shown on a phone when the TV's code was approved a moment ago",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This code was already approved. Your TV should sign in within a few seconds."
+          }
+        }
+      }
+    },
+    "tv_approve_code_label": {
+      "comment": "Label of the field for the 8 letter code a TV shows",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code on the TV"
+          }
+        }
+      }
+    },
+    "tv_approve_done": {
+      "comment": "Shown on a phone once a TV was signed in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done. Your TV signs in within a few seconds."
+          }
+        }
+      }
+    },
+    "tv_approve_failed": {
+      "comment": "Error shown on a phone when a TV couldn't be signed in, for example without internet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't sign in on the TV. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "tv_approve_sign_in_first": {
+      "comment": "Shown on a phone that isn't signed in, when the user wants to sign a TV in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in on this phone first, then come back to approve the TV."
+          }
+        }
+      }
+    },
+    "tv_approve_title": {
+      "comment": "Title of the screen, on a phone, that signs a TV in to the user's account",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in on a TV"
+          }
+        }
+      }
+    },
+    "tv_approve_warning": {
+      "comment": "Warns the user before they sign a TV in to their account. The code is in the field above it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only continue if this code is on your own TV right now. If someone sent you this code or a link with it, don't continue: they'd get into your account."
+          }
+        }
+      }
+    },
+    "tv_approve_wrong_code": {
+      "comment": "Error shown on a phone when no TV is waiting with the code the user entered",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No TV is waiting with this code. Check it against the TV; codes expire after 10 minutes."
+          }
+        }
+      }
+    },
+    "tv_sign_in_getting_code": {
+      "comment": "Shown on a TV while it gets a code to sign in with",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getting a code…"
+          }
+        }
+      }
+    },
+    "tv_sign_in_instructions": {
+      "comment": "Shown on a TV. %1$@ is the website address tabslite.com/tv, where the user enters the code shown below",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the code with your phone, or go to %1$@ on a phone or computer and enter:"
+          }
+        }
+      }
+    },
+    "tv_sign_in_new_code": {
+      "comment": "Button on a TV that shows a new code to sign in with",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get a new code"
+          }
+        }
+      }
+    },
+    "tv_sign_in_offline": {
+      "comment": "Shown on a TV when it can't get a code to sign in with, usually because there's no internet. It tries again by itself.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't get a code right now. Check the TV's internet connection; trying again…"
+          }
+        }
+      }
+    },
+    "tv_sign_in_paused": {
+      "comment": "Shown on a TV after the codes it showed ran out without being used",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code expired."
+          }
+        }
+      }
+    },
+    "tv_sign_in_qr_description": {
+      "comment": "Accessibility description of the QR code on a TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR code that opens tabslite.com to sign in on this TV"
+          }
+        }
+      }
+    },
+    "tv_sign_in_title": {
+      "comment": "Heading on a TV, above the code that signs it in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in on this TV"
+          }
+        }
+      }
+    },
+    "tv_sign_in_waiting": {
+      "comment": "Shown on a TV under the code, until the user approves it on their phone",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for you to approve this TV…"
           }
         }
       }

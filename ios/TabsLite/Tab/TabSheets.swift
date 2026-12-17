@@ -50,7 +50,7 @@ struct TabHeader: View {
                     Menu {
                         ForEach(state.songVersions) { version in
                             Button { onVersion(version) } label: {
-                                Text((version.tabType?.label ?? version.type) + " · " + L.s("tab_version_number", version.version) + " · ★ " + version.rating.formatted(.number.precision(.fractionLength(1))))
+                                Text(Self.versionLabel(version))
                             }
                             .disabled(version.tabId == tab.tabId)
                         }
@@ -68,6 +68,14 @@ struct TabHeader: View {
             if state.showNote { noteRow }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A version in the versions menu: its type, number and rating
+    private static func versionLabel(_ version: Tab) -> String {
+        let type = version.tabType?.label ?? version.type
+        let number = L.s("tab_version_number", version.version)
+        let rating = version.rating.formatted(.number.precision(.fractionLength(1)))
+        return "\(type) · \(number) · ★ \(rating)"
     }
 
     @ViewBuilder private var details: some View {
@@ -218,7 +226,7 @@ struct SimplifyChordsSheet: View {
                 }
                 Group {
                     Toggle(isOn: Binding(get: { customization.keepBass ?? (simplify.level >= 3) }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) })) { Text(L.styled("simplify_keep_bass")) }
-                    Toggle(L.s("simplify_keep_repeats"), isOn: Binding(get: { customization.keepRepeats }, set: { viewModel.onSimplifyKeepRepeatsToggled(keep: $0) }))
+                    Toggle(L.s("simplify_keep_repeats"), isOn: Binding(get: { customization.keepsRepeats(level: simplify.level) }, set: { viewModel.onSimplifyKeepRepeatsToggled(keep: $0) }))
                 }
                 .disabled(!simplify.isPlus)
                 if !simplify.isPlus {
@@ -292,6 +300,7 @@ struct NoteSheet: View {
     let onSave: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
+    @FocusState private var focused: Bool
 
     init(initial: String, onSave: @escaping (String) -> Void) {
         self.initial = initial
@@ -303,7 +312,9 @@ struct NoteSheet: View {
         NavigationStack {
             Form {
                 TextField(L.s("tab_note_hint"), text: $text, axis: .vertical).lineLimit(3...12)
+                    .focused($focused)
             }
+            .onAppear { focused = true }
             .navigationTitle(L.s("tab_note_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

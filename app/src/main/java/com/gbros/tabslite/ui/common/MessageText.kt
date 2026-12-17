@@ -11,9 +11,15 @@ import com.gbros.tabslite.R
 fun Message.stringRes(): Int = when (this) {
     Message.ChordFollowMicrophoneError -> R.string.message_chord_follow_microphone_error
     Message.ChordFollowNeedsMicrophone -> R.string.message_chord_follow_needs_microphone
+    Message.ChordLoadFailed -> R.string.message_chord_load_failed
     Message.ErrorCreatingSong -> R.string.message_error_creating_song
     Message.ExportFailed -> R.string.message_export_failed
     Message.ExportSuccess -> R.string.message_export_success
+    Message.CastAppMissing -> R.string.message_cast_app_missing
+    Message.CastFailed -> R.string.message_cast_failed
+    Message.CastTabNotShown -> R.string.message_cast_tab_not_shown
+    Message.CastTabTooLong -> R.string.message_cast_tab_too_long
+    Message.FeedbackFailed -> R.string.message_feedback_failed
     Message.FeedbackSent -> R.string.message_feedback_sent
     Message.FixFailed -> R.string.message_fix_failed
     Message.ImportFailed -> R.string.message_import_failed
@@ -40,11 +46,14 @@ fun Message.stringRes(): Int = when (this) {
     Message.TabAccessLost -> R.string.message_tab_access_lost
     Message.TabCreationFailed -> R.string.message_tab_creation_failed
     Message.TabCreationFailedMissingArguments -> R.string.message_tab_creation_failed_missing_arguments
+    Message.TabDeleteFailed -> R.string.message_tab_delete_failed
     Message.TabLoadFromPlaylistUnexpectedError -> R.string.message_tab_load_from_playlist_unexpected_error
     Message.TabLoadNoInternet -> R.string.message_tab_load_no_internet
     Message.TabLoadUnexpectedError -> R.string.message_tab_load_unexpected_error
     Message.TabNotFound -> R.string.message_tab_not_found
+    Message.TabNotOnTv -> R.string.message_tab_not_on_tv
     Message.TabPlaylistEntryNotFound -> R.string.message_tab_playlist_entry_not_found
+    Message.TabReloaded -> R.string.message_tab_reloaded
     Message.TabSaveFailed -> R.string.message_tab_save_failed
     Message.TabStatusChangeFailed -> R.string.message_tab_status_change_failed
     Message.TabUnavailableForLegalReasons -> R.string.message_tab_unavailable_for_legal_reasons

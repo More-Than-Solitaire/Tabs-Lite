@@ -19,9 +19,9 @@
     <string name="generic_action_ok">OK</string>
     <string name="action_dont_show_again" translation_description="Button in a popup that closes it and carries on, and stops the popup from being shown again">Don\'t show again</string>
     <string name="menu_section_backup" translation_description="Heading in the main menu above the options to import and export favorites and playlists">Backup</string>
-    <string name="menu_section_settings" translation_description="Heading in the main menu above the app settings (theme, font, autoscroll)">Settings</string>
-    <string name="smart_scroll_title" translation_description="Main menu switch. When on, autoscroll listens through the microphone to the chords being played and scrolls to keep up with them, instead of scrolling at a set speed. Smart Scroll is the feature's name.">Smart Scroll</string>
-    <string name="smart_scroll_description" translation_description="Explanation under the Smart Scroll switch in the main menu">Autoscroll follows the chords you play</string>
+    <string name="menu_section_settings" translation_description="Name of the app settings: the button that opens the main menu in the navigation rail at the side of wide screens, and on iPhone the Settings tab and its heading">Settings</string>
+    <string name="smart_scroll_title" translation_description="Switch in Advanced settings. When on, autoscroll listens through the microphone to the chords being played and scrolls to keep up with them, instead of scrolling at a set speed. Smart Scroll is the feature's name.">Smart Scroll</string>
+    <string name="smart_scroll_description" translation_description="Explanation under the Smart Scroll switch in Advanced settings">Autoscroll follows the chords you play</string>
     <string name="app_action_leave_review" translation_description="The button text to leave a review">Leave review</string>
     <string name="app_action_donate" translation_description="The button text to donate to TabsLite">Donate</string>
     <string name="app_action_search" translation_description="The placeholder text for the search bar">Search TabsLite</string>
@@ -60,8 +60,6 @@
     <string name="plus_badge_unlocked_description" translation_description="Screen reader label on the Pro badge next to a Tabs Lite Pro feature when the user has Pro">Tabs Lite Pro feature, included in your subscription</string>
     <string name="autoscroll_hide_system_bars_title" translation_description="Title of the setting that hides the phone's status bar and navigation bar on the tab screen while autoscroll is running">Full screen while autoscrolling</string>
     <string name="autoscroll_hide_system_bars_description" translation_description="Explanation under the setting that hides the phone's status bar and navigation bar while autoscroll is running">Hide the status bar and navigation bar while autoscroll is running. Swipe in from the edge of the screen to show them for a moment.</string>
-    <string name="now_playing_setting_title" translation_description="Title of the setting that makes the search bar suggest the song that another app (e.g. a music player) is playing">Suggest the song that\'s playing</string>
-    <string name="now_playing_setting_description" translation_description="Explanation under the setting that makes the search bar suggest the song another app is playing">When you open search, suggest the song your music app is playing.</string>
     <string name="chord_notation_title" translation_description="Title of the setting that picks how chord and note names are written (e.g. B, H, or Si)">Chord names</string>
     <string name="chord_notation_description" translation_description="Explanation under the chord names setting. The chord names in a tab's text are not changed, only how they are shown">How chords and notes are named in tabs, chord diagrams, and the tuner.</string>
     <string name="advanced_settings_copyright" translation_description="Title of the row at the bottom of Advanced settings that opens the website's copyright (DMCA) policy">Copyright and DMCA</string>
@@ -69,14 +67,6 @@
     <string name="chord_notation_selection_english" translation_description="Chord names setting option: English letter names. Keep the note letters as they are">English (C D E F G A B)</string>
     <string name="chord_notation_selection_german" translation_description="Chord names setting option: German and Central European names, where B is written H. Keep the note letters as they are">German (C D E F G A H)</string>
     <string name="chord_notation_selection_solfege" translation_description="Chord names setting option: solfège names as used in Italy, France, Spain and Latin America. Keep the note names as they are">Do Re Mi (Do Re Mi Fa Sol La Si)</string>
-    <string name="now_playing_access_dialog_title" translation_description="Title of the dialog shown before sending the user to Android's notification access settings, so Tabs Lite can see what song is playing. Android calls the permission notification access.">Give notification access</string>
-    <string name="now_playing_access_dialog_text" translation_description="Text of the dialog shown before sending the user to Android's notification access settings">To see which song is playing, Tabs Lite needs notification access. On the next screen, turn on Tabs Lite.\n\nTabs Lite only reads the song\'s title and artist, never your notifications, and they stay on your phone unless you search for them.</string>
-    <string name="now_playing_listener_label" translation_description="Name of Tabs Lite in Android's list of apps that can have notification access. Explains why it asks for it.">Tabs Lite: suggest the song that\'s playing</string>
-    <string name="now_playing_suggestion_description" translation_description="Screen reader label on the icon next to a search suggestion that comes from the song another app is playing">Playing now</string>
-    <string name="now_playing_banner_title" translation_description="Title of the banner at the bottom of the open search bar, shown to Tabs Lite Pro users, offering to suggest the song their music app is playing">Search for the song that\'s playing</string>
-    <string name="now_playing_banner_description" translation_description="Text of the banner at the bottom of the open search bar offering to suggest the song the user's music app is playing">Tabs Lite can suggest the song your music app is playing whenever you open search.</string>
-    <string name="now_playing_banner_turn_on" translation_description="Button on the banner offering to suggest the song that's playing. Turns the feature on (and opens Android's notification access settings if needed).">Turn on</string>
-    <string name="now_playing_banner_dismiss" translation_description="Screen reader label of the X button that closes the banner offering to suggest the song that's playing, so it's never shown again">Don\'t show again</string>
     <string name="chord_follow_status_listening" translation_description="Accessibility state of the follow chords button while it is listening for the first chords">Listening</string>
     <string name="chord_follow_status_following" translation_description="Accessibility state of the follow chords button while it knows which chord is being played">Following</string>
     <string name="chord_follow_status_lost" translation_description="Accessibility state of the follow chords button when what is being played does not match the tab">Lost your place</string>
@@ -94,6 +84,10 @@
     <string name="song_selected" translation_description="Screen reader label of the check mark on a song the user picked from a list (to add it to a playlist)">Selected</string>
     <string name="message_songs_added_to_playlist" translation_description="Short confirmation shown after the songs the user picked from a list were added to a playlist. %1$s is the playlist's title">Added to %1$s</string>
     <string name="select_playlist_dialog_no_selection" translation_description="The playlist text shown when there's no playlist selected in the Add To Playlist dialog. This can happen when no playlists have been created yet.">Select a playlist…</string>
+    <string name="song_not_selected" translation_description="Screen reader label of the empty circle in front of a song that isn't picked, while other songs in the playlist are picked">Not selected</string>
+    <string name="playlist_search_label" translation_description="Label of the field on the Playlists page for searching the user's playlists by name">Search playlists</string>
+    <string name="playlist_search_no_results" translation_description="Shown on the Playlists page when no playlist matches what the user searched for">No playlists match your search.</string>
+    <string name="playlist_menu_more" translation_description="Screen reader label of the three dot button on a playlist's screen, which opens a menu with Delete and Send feedback">More options</string>
     <string name="empty_favorites" translation_description="The text shown on the Favorites page when no songs have been favorited">Select the heart icon on any song to save it offline in this list.</string>
     <string name="empty_popular" translation_description="The text shown on the Popular page when no popular songs have been loaded from the internet (yet).">Today\'s popular songs will load when you\'re connected to the internet.</string>
 
@@ -119,6 +113,7 @@
     <string name="generic_action_share">Share</string>
     <string name="generic_action_more">More</string>
     <string name="generic_action_reload">Reload</string>
+    <string name="generic_action_view" translation_description="Button on the short confirmation shown after exporting a file, which opens the file">View</string>
     <string name="generic_action_menu">Menu</string>
     <string name="generic_action_copy">Copy</string>
     <string name="generic_action_export_to_pdf">Export to PDF</string>
@@ -141,6 +136,11 @@
     <string name="chord_instrument_menu_description" translation_description="Accessibility description of the arrow that opens the menu of instruments chord diagrams can be shown for">Choose instrument</string>
     <string name="chord_tuning_menu_description" translation_description="Accessibility description of the arrow that opens the menu of tunings chord diagrams can be shown in">Choose tuning</string>
     <string name="chord_tuning_name_with_notes" translation_description="A tuning in the chord diagrams tuning menu. %1$s is the tuning name (like Drop D), %2$s its string notes (like D A D G B E)">%1$s (%2$s)</string>
+    <string name="pinned_chords_width_description" translation_description="Accessibility label of the handle on the edge of the chord diagrams pinned beside a tab in landscape. Dragging it makes them more or fewer chords wide.">Width of the pinned chords</string>
+    <plurals name="pinned_chords_width_value" translation_description="Accessibility value of the handle that sets how many chord diagrams wide the chords pinned beside a tab are">
+        <item quantity="one">%d chord wide</item>
+        <item quantity="other">%d chords wide</item>
+    </plurals>
     <string name="chord_option_selected" translation_description="Accessibility description of the check mark next to the selected instrument or tuning">Selected</string>
     <string name="piano_root_position" translation_description="Label under a piano chord diagram showing the chord with its root note lowest">Root position</string>
     <string name="piano_inversion" translation_description="Label under a piano chord diagram showing an inversion of the chord. %d is the inversion number (1, 2, 3)">Inversion %d</string>
@@ -162,16 +162,27 @@
     <string name="sort_by_title" translation_description="Used to pick what order to show songs and playlists in - song title, a to z">Title</string>
 
     <string name="message_chord_load_failed" translation_description="Error message shown when chord could not be loaded. %s represents the name of the chord that couldn\'t be loaded">Couldn\'t load chord \'%s\'. Please check your internet connection.</string>
+    <string name="chord_missing_simpler_shown" translation_description="Note on the chord sheet when the app has no diagrams for the chord the user tapped, so it shows those of a simpler chord. %1$s is the chord tapped (Amaj7sus2), %2$s is the simpler one (Asus2)">We don\'t have %1$s yet, so here\'s %2$s, a simpler version.</string>
+    <string name="chord_missing" translation_description="Note on the chord sheet when the app has no diagrams for the chord the user tapped, nor a simpler one. %s is the chord's name">We don\'t have shapes for %s yet.</string>
+    <string name="chord_missing_reported" translation_description="Follows the note that the app has no diagrams for a chord, as a second sentence">The missing chord has been reported to the developer.</string>
+    <string name="chord_missing_info_description" translation_description="Read by screen readers for the info icon beside a chord's name, which says that the diagrams shown are of a simpler chord">Why this chord is simplified</string>
     <string name="message_no_search_results" translation_description="Info message shown when there are no results to a search query. This could be due to an internet connection issue.">No search results. Revise your query or check your internet connection.</string>
     <string name="message_empty_list" translation_description="Default info message when there are no items in a list">Nothing here!</string>
     <string name="message_tab_load_unexpected_error" translation_description="Error message shown when a tab couldn\'t be loaded and an unexpected error occurred. %s represents the error message returned by the system.">Unexpected error loading tab: %s</string>
     <string name="message_tab_load_from_playlist_unexpected_error" translation_description="Error message shown when we're trying to load a tab from a playlist and an unexpected error occurs.">Unexpected error loading tab from playlist.</string>
     <string name="message_tab_load_no_internet" translation_description="Error message shown when we couldn\'t load a tab due to being disconnected from the internet.">No internet access. This tab is not yet saved offline. Please reconnect to the internet and try again.</string>
     <string name="message_tab_not_found" translation_description="Error message when loading the selected tab from the internet returns a NOT FOUND result. This shouldn\'t happen, so the user is directed to report the issue to the developer.">Tab not found. Please report this issue to the developer.</string>
+    <string name="message_tab_not_on_tv" translation_description="Shown on a TV when a phone asked it to show a tab it can't load, usually a private one. The phone then sends the tab, if it's still open there.">This TV can\'t open this tab by itself. If it\'s private, keep it open on your phone.</string>
+    <string name="message_cast_app_missing" translation_description="Shown on the phone when the TV or Cast device it connected to doesn\'t have the Tabs Lite app, which can only be installed on an Android TV or Google TV">This TV doesn\'t have Tabs Lite. Install it from Google Play on the TV, then cast again. It needs an Android TV or Google TV.</string>
+    <string name="message_cast_failed" translation_description="Error message shown on the phone when it couldn\'t connect to the TV the user picked">Couldn\'t connect to the TV. Check that it\'s on and on the same Wi-Fi network.</string>
+    <string name="message_cast_tab_not_shown" translation_description="Shown on the phone's remote when the TV didn\'t open the tab it was asked to show">The TV didn\'t open this tab.</string>
+    <string name="message_cast_tab_too_long" translation_description="Shown on the phone's remote when a private tab is too long to send to the TV">This private tab is too long to send to the TV.</string>
     <string name="message_tab_playlist_entry_not_found" translation_description="Error message when loading the selected tab (in a playlist) from the internet returns a NOT FOUND result. This shouldn\'t happen, so the user is directed to report the issue to the developer.">Playlist entry not found. Please report this issue to the developer.</string>
     <string name="message_tab_unavailable_for_legal_reasons" translation_description="Error message shown when a tab can't be downloaded, usually because it was taken down (e.g. a copyright takedown). It may still appear in search results and in the user's playlists, but the tab itself is not available. Other versions of the same song may still work.">This tab isn\'t available. It may have been taken down at the copyright holder\'s request. Try another version of this song.</string>
     <string name="message_playlist_import_export_unexpected_error" translation_description="Error message shown when an import or export operation failed">Unexpected error importing/exporting playlists. Please report this to the developer.</string>
     <string name="message_pdf_export_success" translation_description="Short confirmation shown after a tab was successfully exported to a PDF file">Exported to PDF</string>
+    <string name="message_tab_reloaded" translation_description="Short confirmation shown after the user tapped Reload and the tab was downloaded again">Tab reloaded</string>
+    <string name="message_no_app_for_file" translation_description="Shown when the user taps View after exporting a file, but no installed app can open that kind of file">No app on this device can open this file</string>
     <string name="message_pdf_export_failed" translation_description="Error message shown when exporting a tab to a PDF file failed">Couldn\'t export to PDF. Please try again.</string>
     <string name="message_chord_follow_needs_microphone" translation_description="Message shown when the user chose to have autoscroll follow the chords they play but did not allow microphone access">To follow the chords you play, allow Tabs Lite to use the microphone.</string>
     <string name="chord_follow_permission_title" translation_description="Title of the popup explaining why following the chords you play needs the microphone, shown before asking Android for it again">Allow microphone access</string>
@@ -324,12 +335,33 @@
     <string name="tab_add_note" translation_description="Menu item on the tab screen that opens a dialog to write a private note on the tab">Add note</string>
     <string name="tab_edit_note" translation_description="Menu item on the tab screen that opens a dialog to change the user's private note on the tab, and accessibility text for the note shown on the tab">Edit note</string>
     <string name="tab_use_flats" translation_description="Switch menu item on the tab screen, and in the chord settings menu of the chord sheet. When checked, chords are written with flats (Bb) instead of sharps (A#)">Use flats</string>
+    <string name="tab_use_monospace" translation_description="Switch menu item on the tab screen. When checked, the tab is shown in a monospace font instead of the modern font">Monospace font</string>
     <string name="chord_settings_action" translation_description="Accessibility text for the gear button in the chord sheet (shown when a chord is tapped) that opens a menu of chord settings: use flats, simplify chords, and chord names">Chord settings</string>
     <string name="tab_sign_in_to_add_note" translation_description="Menu item on the tab screen, shown when signed out, that opens the account screen so the user can sign in and write a note on the tab">Sign in to add a note</string>
     <string name="tab_note_title" translation_description="Title of the dialog where the user writes a private note on a tab, and the label above that note on the tab screen">Your note</string>
     <string name="tab_note_hint" translation_description="Hint text in the empty note field, explaining that the note is private to the user">Only you can see this note</string>
     <string name="message_note_failed" translation_description="Error message shown when saving the user's note on a tab failed">Couldn\'t save your note. Please try again.</string>
     <string name="tab_transpose">Transpose: %d</string>
+    <string name="cast_bar_open" translation_description="Accessibility description of what tapping the bar at the bottom of the screen does while casting to a TV: it opens the phone\'s remote for the tab on the TV">Open the remote</string>
+    <string name="tab_remote_casting_to" translation_description="Shown on the tab screen while the phone controls a TV that's showing the tab. %1$s is the TV's name">Showing on %1$s</string>
+    <string name="tab_remote_waiting" translation_description="Shown while the phone waits for the TV to open the tab it asked for">Opening the tab on the TV…</string>
+    <string name="tab_remote_reconnecting" translation_description="Shown on the phone's remote while the connection to the TV is lost and may come back. %1$s is the TV's name">Reconnecting to %1$s…</string>
+    <string name="tab_remote_retry" translation_description="Button on the phone's remote that asks the TV again to open the tab">Try again</string>
+    <string name="tab_remote_speed" translation_description="Accessibility description of the slider that sets how fast the tab on the TV autoscrolls">Autoscroll speed on the TV</string>
+    <string name="tab_remote_stop" translation_description="Button that stops showing the tab on the TV and goes back to the tab on the phone">Stop</string>
+    <string name="tab_remote_progress" translation_description="Accessibility description of the bar that shows and sets how far through the tab the TV has scrolled">Position in the tab</string>
+    <string name="tab_remote_page_up" translation_description="Accessibility description of the button that scrolls the tab on the TV up a page">Page up</string>
+    <string name="tab_remote_page_down" translation_description="Accessibility description of the button that scrolls the tab on the TV down a page">Page down</string>
+    <string name="tab_remote_play" translation_description="Accessibility description of the button that starts autoscroll on the TV">Start autoscroll</string>
+    <string name="tab_remote_pause" translation_description="Accessibility description of the button that pauses autoscroll on the TV">Pause autoscroll</string>
+    <string name="tab_remote_transpose_down" translation_description="Accessibility description of the button that transposes the tab on the TV down a half step">Transpose down</string>
+    <string name="tab_remote_transpose_up" translation_description="Accessibility description of the button that transposes the tab on the TV up a half step">Transpose up</string>
+    <string name="tab_remote_text_smaller" translation_description="Accessibility description of the button that makes the tab's text on the TV smaller">Smaller text</string>
+    <string name="tab_remote_text_bigger" translation_description="Accessibility description of the button that makes the tab's text on the TV bigger">Bigger text</string>
+    <string name="tab_remote_speed_label" translation_description="Label in front of the slider on the phone's remote that sets how fast the tab on the TV autoscrolls. Keep it short.">Speed</string>
+    <string name="tab_remote_transpose_label" translation_description="Label on the phone's remote above how many half steps the tab on the TV is transposed, between the buttons that transpose it. Keep it short.">Transpose</string>
+    <string name="tab_remote_text_size" translation_description="Label on the phone's remote between the buttons that make the tab's text on the TV smaller and bigger. Keep it short.">Text size</string>
+    <string name="tab_remote_chords" translation_description="Button on the phone's remote that shows or hides the fingerings of the chords in the tab. Keep it short.">Chords</string>
     <string name="tab_simplify" translation_description="Button under a tab's version picker that opens the simplify chords options, shown while chords aren't simplified">Simplify</string>
     <string name="simplify_short_0" translation_description="Very short label on the simplify button while chords are simplified to major chords only">Majors only</string>
     <string name="simplify_short_1" translation_description="Very short label on the simplify button while chords are simplified to major and minor chords">Majors &amp; minors</string>
@@ -397,6 +429,8 @@
     <string name="tab_version_number">Version %d</string>
     <string name="tab_version_abbreviation" translation_description="Shortened version number for display in places where space is limited (like in search results)">ver. %s</string>
     <string name="tab_favorite_button_accessibility_text" translation_description="Accessibility text used for the favorite button">Favorite</string>
+    <string name="action_add_to_favorites" translation_description="Menu item that adds the tab to the Favorites playlist">Add to favorites</string>
+    <string name="action_remove_from_favorites" translation_description="Menu item that removes the tab from the Favorites playlist">Remove from favorites</string>
     <string name="action_edit_tab">Edit tab</string>
     <string name="title_edit_tab_choice" translation_description="Title of the dialog, opened from Edit tab on the tab screen, where the user picks between suggesting a fix to the tab and adding a new version of the song">Edit this tab</string>
     <string name="action_suggest_fix" translation_description="Option in the Edit this tab dialog, and the title of the editor it opens, for suggesting a correction to the tab the user is viewing">Suggest a fix</string>
@@ -419,6 +453,15 @@
     <string name="message_tab_access_lost" translation_description="Shown instead of a private tab that someone had shared with the user, after they stopped sharing it (or the user signed out)">You no longer have access to this private tab. Ask the person who shared it to share it with you again.</string>
     <string name="message_tab_save_failed" translation_description="Error message shown when the changes to the user's own tab couldn't be saved. %s is the error returned by the system.">Couldn\'t save your changes. %s</string>
     <string name="message_tab_status_change_failed" translation_description="Error message shown when the user's tab couldn't be submitted for review, or its review couldn't be cancelled">Couldn\'t change your tab. Check your internet connection and try again.</string>
+    <string name="message_tab_delete_failed" translation_description="Error message shown when the user's private tab couldn't be deleted">Couldn\'t delete your tab. Check your internet connection and try again.</string>
+    <string name="title_private_tab_info" translation_description="Title of the dialog explaining what a private tab is">Private tab</string>
+    <string name="message_private_tab_info_own" translation_description="Explains a private tab to the person who wrote it">Only you, and anyone you share it with, can see this tab. It doesn\'t appear in search or in the public versions of the song. Submit it for review to make it public, or delete it for good.</string>
+    <string name="message_private_tab_info_shared" translation_description="Explains a private tab to someone another person shared it with">Someone shared this private tab with you. Only they, and the people they share it with, can see it. It doesn\'t appear in search or in the public versions of the song.</string>
+    <string name="title_tab_under_review_info" translation_description="Title of the dialog explaining a tab that is waiting for review">Tab under review</string>
+    <string name="message_tab_under_review_info" translation_description="Explains a tab the user submitted that is waiting for a moderator to approve it">This tab is waiting for review. Until it\'s approved or declined, it doesn\'t appear in search. You can take it back to private while you wait.</string>
+    <string name="action_delete_tab" translation_description="Button that deletes the user's own private tab">Delete tab</string>
+    <string name="title_delete_tab" translation_description="Title of the dialog asking the user to confirm deleting their private tab">Delete this tab?</string>
+    <string name="message_delete_tab" translation_description="Asks the user to confirm deleting their own private tab">This deletes the tab from Tabs Lite for good, including from your other devices and from anyone you shared it with. It can\'t be undone.</string>
     <string name="message_private_tab_in_shared_playlist" translation_description="Shown when the user tries to add a private tab to a playlist that's shared with a link, or to share a playlist with a link that has a private tab in it">Private tabs can\'t go in a playlist shared with a link, since anyone with the link could see them.</string>
     <string name="action_add_new_version" translation_description="Option in the Edit this tab dialog for writing a different version of the song, starting from the tab the user is viewing">Add a new version</string>
     <string name="description_add_new_version" translation_description="Explains the Add a new version option in the Edit this tab dialog: a separate tab of the same song that's listed alongside this one">Different wording, chords or verse arrangement. Appears next to this one as its own version.</string>
@@ -447,6 +490,7 @@
     <string name="plus_intro" translation_description="Short pitch shown at the top of the Tabs Lite Pro screen">Support Tabs Lite and unlock:</string>
     <string name="plus_benefit_sync" translation_description="Tabs Lite Pro benefit: favorites and playlists sync between the user's devices">Favorites and playlists synced across your devices</string>
     <string name="plus_benefit_share" translation_description="Tabs Lite Pro benefit: playlists can be shared with other people using a link">Share playlists with a link</string>
+    <string name="plus_benefit_cast" translation_description="Tabs Lite Pro benefit: with Google Cast, a tab is shown on a TV and controlled from the phone">Show tabs on your TV, with your phone as the remote</string>
     <string name="plus_benefit_pedal" translation_description="Tabs Lite Pro benefit: Bluetooth page turner and foot pedal support">Bluetooth page turner and foot pedal support</string>
     <string name="plus_benefit_support" translation_description="Tabs Lite Pro benefit: support requests are answered first">Priority support</string>
     <string name="plus_benefit_tuner" translation_description="Tabs Lite Pro benefit: extra features in the instrument tuner">Alternate and custom tunings, more instruments, and pitch calibration in the tuner</string>
@@ -459,6 +503,24 @@
     <string name="plus_purchase_failed_web" translation_description="Shown on the Tabs Lite Pro screen after buying the subscription through Google Play failed">Couldn\'t buy Pro through Google Play? You can buy it on tabslite.com instead. Sign in there with this account and Pro works here too.</string>
     <string name="plus_action_buy_on_web" translation_description="Button that opens the Tabs Lite website to buy Tabs Lite Pro there">Buy Pro on tabslite.com</string>
     <string name="plus_finish_setup" translation_description="Shown right after buying Tabs Lite Pro, before the user has signed in">This device has a Pro subscription. Sign in to finish setting it up. Your account keeps Pro on all your devices.</string>
+    <string name="tv_sign_in_title" translation_description="Heading on a TV, above the code that signs it in">Sign in on this TV</string>
+    <string name="tv_sign_in_instructions" translation_description="Shown on a TV. %1$s is the website address tabslite.com/tv, where the user enters the code shown below">Scan the code with your phone, or go to %1$s on a phone or computer and enter:</string>
+    <string name="tv_sign_in_waiting" translation_description="Shown on a TV under the code, until the user approves it on their phone">Waiting for you to approve this TV…</string>
+    <string name="tv_sign_in_getting_code" translation_description="Shown on a TV while it gets a code to sign in with">Getting a code…</string>
+    <string name="tv_sign_in_offline" translation_description="Shown on a TV when it can\'t get a code to sign in with, usually because there\'s no internet. It tries again by itself.">Can\'t get a code right now. Check the TV\'s internet connection; trying again…</string>
+    <string name="tv_sign_in_paused" translation_description="Shown on a TV after the codes it showed ran out without being used">The code expired.</string>
+    <string name="tv_sign_in_new_code" translation_description="Button on a TV that shows a new code to sign in with">Get a new code</string>
+    <string name="tv_sign_in_qr_description" translation_description="Accessibility description of the QR code on a TV">QR code that opens tabslite.com to sign in on this TV</string>
+    <string name="tv_approve_title" translation_description="Title of the screen, on a phone, that signs a TV in to the user\'s account">Sign in on a TV</string>
+    <string name="tv_approve_code_label" translation_description="Label of the field for the 8 letter code a TV shows">Code on the TV</string>
+    <string name="tv_approve_warning" translation_description="Warns the user before they sign a TV in to their account. The code is in the field above it.">Only continue if this code is on your own TV right now. If someone sent you this code or a link with it, don\'t continue: they\'d get into your account.</string>
+    <string name="tv_approve_account" translation_description="Shown on a phone before signing a TV in. %1$s is the email address of the user\'s account">The TV will be signed in as %1$s.</string>
+    <string name="tv_approve_action" translation_description="Button on a phone that signs the TV in to the user\'s account">Sign in on the TV</string>
+    <string name="tv_approve_sign_in_first" translation_description="Shown on a phone that isn\'t signed in, when the user wants to sign a TV in">Sign in on this phone first, then come back to approve the TV.</string>
+    <string name="tv_approve_done" translation_description="Shown on a phone once a TV was signed in">Done. Your TV signs in within a few seconds.</string>
+    <string name="tv_approve_wrong_code" translation_description="Error shown on a phone when no TV is waiting with the code the user entered">No TV is waiting with this code. Check it against the TV; codes expire after 10 minutes.</string>
+    <string name="tv_approve_already" translation_description="Shown on a phone when the TV\'s code was approved a moment ago">This code was already approved. Your TV should sign in within a few seconds.</string>
+    <string name="tv_approve_failed" translation_description="Error shown on a phone when a TV couldn\'t be signed in, for example without internet">Couldn\'t sign in on the TV. Check your connection and try again.</string>
     <string name="account_action_sign_in_google" translation_description="Button to sign in with a Google account">Sign in with Google</string>
     <string name="account_email_label" translation_description="Label of the email address field on the sign-in screen">Email</string>
     <string name="account_action_send_email_link" translation_description="Button that emails a passwordless sign-in link to the address the user entered">Email me a sign-in link</string>
@@ -638,9 +700,9 @@
 
     <string name="menu_action_send_feedback" translation_description="Main menu item that opens a form for sending feedback to the developers">Send feedback</string>
     <string name="menu_description_send_feedback" translation_description="Small text under Send feedback in the main menu">Report a bug or suggest an idea</string>
-    <string name="tab_action_report_problem" translation_description="Item in the tab screen's three-dot menu that opens the feedback form about this tab">Report a problem</string>
+    <string name="tab_action_report_problem" translation_description="Item in the tab screen's three-dot menu that opens the feedback form about this tab">Send feedback</string>
     <string name="feedback_title" translation_description="Title of the feedback form">Send feedback</string>
-    <string name="feedback_title_tab" translation_description="Title of the feedback form when it's opened from a tab, to report a problem with that tab">Report a problem with this tab</string>
+    <string name="feedback_title_tab" translation_description="Title of the feedback form when it's opened from a tab, to report a problem with that tab">Send feedback about this tab</string>
     <string name="feedback_description" translation_description="Text under the feedback form's title">Tell us what went wrong or what you\'d like to see.</string>
     <string name="feedback_hint_message" translation_description="Label of the feedback form's main text field">What happened?</string>
     <string name="feedback_hint_email" translation_description="Label of the feedback form's optional email field">Email (optional)</string>
@@ -652,6 +714,12 @@
     <string name="feedback_error_empty" translation_description="Error under the feedback form's text field when the user tries to send without writing anything">Write your feedback first</string>
     <string name="feedback_action_cancel" translation_description="Button that closes the feedback form without sending">Cancel</string>
     <string name="feedback_action_send" translation_description="Button that sends the feedback">Send</string>
+    <string name="message_feedback_failed" translation_description="Message shown when sending feedback failed">Sorry, your feedback couldn\'t be sent</string>
+    <string name="feedback_priority_support" translation_description="Small line in the feedback form shown to Tabs Lite Pro subscribers, after a small Pro badge, saying their feedback is answered first">Your feedback gets priority support</string>
+    <string name="feedback_discard_title" translation_description="Title of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form">Discard your feedback?</string>
+    <string name="feedback_discard_message" translation_description="Text of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form">What you wrote won\'t be sent.</string>
+    <string name="feedback_discard_confirm" translation_description="Button that closes the feedback form and throws away what the user wrote">Discard</string>
+    <string name="feedback_discard_keep" translation_description="Button that goes back to writing the feedback">Keep writing</string>
     <string name="message_feedback_sent" translation_description="Message shown after the user sent feedback">Thanks, your feedback was sent</string>
 
     <string name="shortcut_group_tab" translation_description="Heading in Android's keyboard shortcuts list (Meta+/) above the shortcuts that work while a tab is open">Tab</string>

@@ -24,7 +24,7 @@ enum class ChordQuality(val suffix: String, val fallback: ChordQuality?, val com
     SIX("6", MAJOR, ChordCommonness.UNCOMMON),
     MINOR_SIX("m6", MINOR, ChordCommonness.RARE),
     ADD9("add9", MAJOR, ChordCommonness.COMMON),
-    SEVEN_SUS4("7sus4", DOM7, ChordCommonness.UNCOMMON),
+    SEVEN_SUS4("7sus4", SUS4, ChordCommonness.UNCOMMON),
     MIN_MAJ7("m(maj7)", MINOR, ChordCommonness.RARE),
     DIM7("dim7", DIM, ChordCommonness.UNCOMMON),
     HALF_DIM("m7b5", MIN7, ChordCommonness.UNCOMMON),
@@ -47,7 +47,8 @@ data class ChordProfile(
         val ORIGINAL = ChordProfile(ChordQuality.entries.toSet(), keepBass = true, keepExtras = true, removeRepeats = false)
 
         private val MAJORS_AND_MINORS = setOf(ChordQuality.MAJOR, ChordQuality.MINOR)
-        private val UP_TO_SEVENTHS = MAJORS_AND_MINORS + setOf(ChordQuality.DOM7, ChordQuality.MIN7, ChordQuality.SUS4)
+        private val UP_TO_SEVENTHS = MAJORS_AND_MINORS +
+            setOf(ChordQuality.DOM7, ChordQuality.MIN7, ChordQuality.SUS4, ChordQuality.SEVEN_SUS4)
 
         /**
          * What each level of the simplify slider keeps: majors only, then minors too, then 7, m7
@@ -91,8 +92,11 @@ data class ChordCustomization(
     val removed: Set<ChordQuality> = emptySet(),
     /** Whether to keep slash bass notes, or null to do what the slider level does */
     val keepBass: Boolean? = null,
-    /** Whether to keep a chord that's the same as the one before it, which is removed by default */
-    val keepRepeats: Boolean = false,
+    /**
+     * Whether to keep a chord that's the same as the one before it, or null to do what the slider
+     * level does (only every chord as written keeps them)
+     */
+    val keepRepeats: Boolean? = null,
     /**
      * Whether to keep extensions like G9, or null to do what the slider level does (only every
      * chord as written keeps them). Set when changes to every chord move the slider down, so
@@ -104,8 +108,8 @@ data class ChordCustomization(
         val kept = base.kept + added - removed + ChordQuality.MAJOR
         val keepBass = keepBass ?: base.keepBass
         val keepExtras = keepExtras ?: base.keepExtras
-        val simplifies = kept != base.kept || keepBass != base.keepBass || keepExtras != base.keepExtras || base.removeRepeats
-        return base.copy(kept = kept, keepBass = keepBass, keepExtras = keepExtras, removeRepeats = simplifies && !keepRepeats)
+        val removeRepeats = keepRepeats?.not() ?: base.removeRepeats
+        return base.copy(kept = kept, keepBass = keepBass, keepExtras = keepExtras, removeRepeats = removeRepeats)
     }
 
     /** Whether these change what slider [level] keeps, so it's shown as custom */
@@ -121,7 +125,7 @@ data class ChordCustomization(
      * the same chords. The slider moves to the highest level whose chords and bass notes are all
      * still kept, and the changes become what's kept on top of it: adding minor chords to majors
      * only moves it up to majors and minors with no changes left, and taking minor chords away
-     * moves it back down. Kept repeated chords stay as they are.
+     * moves it back down. Whether repeated chords are kept stays as it was.
      */
     fun normalize(level: Int): Pair<Int, ChordCustomization> {
         val profile = applyTo(ChordProfile.forLevel(level))
@@ -135,7 +139,7 @@ data class ChordCustomization(
         return newLevel to ChordCustomization(
             added = profile.kept - base.kept,
             keepBass = profile.keepBass.takeIf { it != base.keepBass },
-            keepRepeats = keepRepeats,
+            keepRepeats = (!profile.removeRepeats).takeIf { profile.removeRepeats != base.removeRepeats },
             keepExtras = if (exact) null else profile.keepExtras.takeIf { it != base.keepExtras },
         )
     }

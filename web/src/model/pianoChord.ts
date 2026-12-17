@@ -22,8 +22,17 @@ export function allKeys(v: PianoVoicing): number[] {
   return v.bassKey === null ? v.keys : [v.bassKey, ...v.keys];
 }
 
-/** Voicings for a chord name like Am7, G/B or F#m7b5 (root position first), or null if not understood. */
-export function pianoVoicings(chordName: string): PianoVoicing[] | null {
+export interface ChordNotes {
+  /** The root's semitone above C */
+  root: number;
+  /** The bass note of a slash chord, or null */
+  bass: number | null;
+  /** The chord's notes in semitones above its root, starting with 0 for the root */
+  intervals: number[];
+}
+
+/** The notes of a chord name like Am7, G/B or F#m7b5, or null if not understood. */
+export function chordNotes(chordName: string): ChordNotes | null {
   const name = chordName.trim().replace('6/9', '69');
   const slash = name.indexOf('/');
   const chordPart = slash >= 0 ? name.slice(0, slash) : name;
@@ -39,9 +48,17 @@ export function pianoVoicings(chordName: string): PianoVoicing[] | null {
   if (!root) return null;
   const intervals = parseIntervals(chordPart.slice(root[1]));
   if (!intervals) return null;
+  return { root: root[0], bass, intervals };
+}
+
+/** Voicings for a chord name (root position first), or null if not understood. */
+export function pianoVoicings(chordName: string): PianoVoicing[] | null {
+  const notes = chordNotes(chordName);
+  if (!notes) return null;
+  const { root, bass, intervals } = notes;
 
   const chordOffset = bass !== null ? 12 : 0;
-  const rootPosition = intervals.map((i) => i + root[0] + chordOffset).sort((a, b) => a - b);
+  const rootPosition = intervals.map((i) => i + root + chordOffset).sort((a, b) => a - b);
   const inversionCount = rootPosition.length <= MAX_NOTES_FOR_INVERSIONS ? rootPosition.length : 1;
 
   const voicings: PianoVoicing[] = [];
@@ -205,7 +222,7 @@ function parseIntervals(rawSuffix: string): number[] | null {
       if (n === 5) fifth = flat ? 6 : 8;
       else if (n === 9) extras.push(flat ? 13 : 15);
       else if (n === 11) extras.push(flat ? 16 : 18);
-      else if (n === 13) extras.push(flat ? 20 : 21);
+      else if (n === 13) extras.push(flat ? 20 : 22);
       else if (n === null) {
         if (!flat) fifth = 8;
         else return null;

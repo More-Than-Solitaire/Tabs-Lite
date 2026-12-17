@@ -44,6 +44,7 @@ function PlusBenefits() {
       <ul class="benefits">
         <li>Favorites and playlists synced across your devices</li>
         <li>Share playlists with a link, and share private tabs and playlists with people you invite</li>
+        <li>In the app, show tabs on your TV with your phone as the remote</li>
         <li>Bluetooth page turner and foot pedal support</li>
         <li>Alternate and custom tunings, more instruments, and pitch calibration in the tuner</li>
         <li>Chord diagrams for tenor banjo and in alternate tunings</li>

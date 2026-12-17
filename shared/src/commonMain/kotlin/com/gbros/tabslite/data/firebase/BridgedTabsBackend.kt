@@ -28,10 +28,10 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 
 /**
- * [TabsBackend] over [FirestoreBridge] and [FunctionsBridge]: the iOS app's backend. It sends the
- * same Firestore queries and writes as the Android app's `BackendConnection` (keep the two in step,
- * since the backend's rules compatibility test replays every client's calls), and gets search,
- * suggestions and Popular from ultimate-guitar.com through [UltimateGuitarApi], as Android does.
+ * [TabsBackend] over [FirestoreBridge] and [FunctionsBridge]: the full edition's backend. Android and iOS
+ * implement the bridges over their Firebase SDKs, so both send the same Firestore queries and writes
+ * (the backend's rules compatibility test replays every client's calls), and get search,
+ * suggestions and Popular from ultimate-guitar.com through [UltimateGuitarApi].
  *
  * @param signedInUid the signed in account's uid, or null if nobody is signed in (Firebase Auth's
  * current user)
@@ -162,6 +162,22 @@ class BridgedTabsBackend(
         AppLog.v(TAG, "Set own tab $tabId to ${status.serverName}")
     }
 
+    override suspend fun deleteOwnTab(tabId: String) {
+        signedInUidForSubmitting()
+        firestoreCall {
+            // the rules for these need the tab to exist, so they go first; ten at a time, to stay
+            // under the rules' limit on document reads
+            val children = listOf(tabAccess(tabId), "$TABS/$tabId/${SharingRules.INVITES_COLLECTION}").flatMap { collection ->
+                firestore.get(FirestoreQuery(collection, null), serverOnly = true).documents.map { "$collection/${it.id}" }
+            }
+            for (chunk in children.chunked(DELETE_BATCH_SIZE)) {
+                firestore.batch(*chunk.map { FirestoreWrite.Delete(it) }.toTypedArray())
+            }
+            firestore.batch(FirestoreWrite.Delete("$TABS/$tabId"))
+        }
+        AppLog.v(TAG, "Deleted own tab $tabId")
+    }
+
     //#endregion
 
     //#region chords
@@ -176,7 +192,9 @@ class BridgedTabsBackend(
         val fetched = mutableSetOf<String>() // chords whose query succeeded, found or not
         val documents = chordIds.distinct().chunked(FIRESTORE_MAX_IN_VALUES).flatMap { chunk ->
             try {
-                firestore.get(FirestoreQuery(collection, FirestoreFilter.InArray("chord", chunk))).documents.also { fetched += chunk }
+                // only the server: offline, Firestore's (usually empty) cache would look like it has no such chords
+                val query = FirestoreQuery(collection, FirestoreFilter.InArray("chord", chunk), limit = chunk.size)
+                firestore.get(query, serverOnly = true).documents.also { fetched += chunk }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -542,6 +560,9 @@ class BridgedTabsBackend(
 
         /** Firestore rejects 'in' queries with more than 30 comparison values */
         const val FIRESTORE_MAX_IN_VALUES = 30
+
+        /** How many documents under a tab one batch deletes: firestore.rules reads the tab for each */
+        const val DELETE_BATCH_SIZE = 10
 
         /** The statuses of tabs anyone can read */
         val PUBLIC_STATUSES = listOf(Tab.STATUS_APPROVED, Tab.STATUS_PENDING)

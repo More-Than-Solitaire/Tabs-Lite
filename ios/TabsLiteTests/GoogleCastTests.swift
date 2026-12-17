@@ -1,0 +1,116 @@
+import GoogleCast
+import Shared
+import SharedStubs
+import XCTest
+@testable import TabsLite
+
+final class GoogleCastTests: XCTestCase {
+    /// The SDK calls these by their Objective-C names, and they're all optional: one the SDK doesn't know would
+    /// compile and never be called
+    func testTheBridgeHasTheMethodsTheSdkCalls() throws {
+        let bridge = GoogleCastBridge()
+        for name in [
+            "sessionManager:willStartSession:",
+            "sessionManager:didStartSession:",
+            "sessionManager:didFailToStartSession:withError:",
+            "sessionManager:didEndSession:withError:",
+            "sessionManager:didSuspendSession:withReason:",
+            "sessionManager:didResumeSession:",
+        ] {
+            let selector = NSSelectorFromString(name)
+            XCTAssertTrue(bridge.responds(to: selector), name)
+            // and that's a method of the SDK's listener
+            let method = protocol_getMethodDescription(GCKSessionManagerListener.self, selector, false, true)
+            XCTAssertNotNil(method.name, name)
+        }
+    }
+
+    func testIosLetsTheAppFindTvs() throws {
+        let services = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "NSBonjourServices") as? [String])
+        XCTAssertEqual(services, ["_googlecast._tcp", "_\(GoogleCastSetup.applicationID)._googlecast._tcp"])
+        XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "NSLocalNetworkUsageDescription"))
+    }
+
+    func testTheRemoteShowsWhatTheTvSays() {
+        let tv = Shared.CastTvMessageState(
+            tabId: "1", title: "Wonderwall", transpose: 3, simplify: true, autoscroll: true, progress: 0.5,
+            fontSizeSp: 20, autoscrollSpeed: KotlinFloat(float: 0.25), useFlats: KotlinBoolean(bool: true), chords: ["Em7", "G"]
+        )
+        let remote = SharedStubs.TabRemoteUiState(Shared.TabRemoteUiState(tvName: "Den", tv: tv, reconnecting: false, problem: .castTabNotShown))
+        XCTAssertEqual(remote.tvName, "Den")
+        XCTAssertEqual(remote.shownTabId, "1")
+        XCTAssertEqual(remote.transpose, 3)
+        XCTAssertTrue(remote.isSimplified && remote.isAutoscrolling)
+        XCTAssertEqual(remote.progress, 0.5)
+        XCTAssertEqual(remote.autoscrollSpeed, 0.25)
+        XCTAssertEqual(remote.useFlats, true)
+        XCTAssertEqual(remote.hasChords, true)
+        XCTAssertTrue(remote.isReady)
+        XCTAssertEqual(remote.problem, .messageCastTabNotShown)
+    }
+
+    func testTheBarShowsWhatsOnTheTvAwayFromTheRemote() {
+        let shared = SharedStubs.CastBarUiState(Shared.CastBarUiState(
+            visible: true, tvName: "Den", title: "Wonderwall", reconnecting: false, tabId: "1", entryId: KotlinInt(int: 7)
+        ))
+        XCTAssertTrue(shared.isVisible)
+        XCTAssertEqual(shared.title, "Wonderwall")
+        XCTAssertEqual(shared.entryId, 7)
+
+        let store = castingStore()
+        store.tvTabId = "sample-greensleeves"
+        let bar = FakeCastBarViewModel(store: store)
+        XCTAssertEqual(bar.state.title, "Greensleeves")
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        tab.onScreenShown()
+        XCTAssertFalse(bar.state.isVisible)
+        tab.onScreenHidden()
+        XCTAssertTrue(bar.state.isVisible)
+    }
+
+    func testTheRemoteNamesTheSongOnTheTv() {
+        let store = castingStore()
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        XCTAssertEqual(tab.state.castTitle, "Amazing Grace")
+        XCTAssertNil(tab.state.castRemoteOnOtherTab)
+
+        // somebody picks another tab on the TV
+        store.tvTabId = "sample-greensleeves"
+        XCTAssertEqual(tab.state.castTitle, "Greensleeves")
+        XCTAssertEqual(tab.state.castRemoteOnOtherTab?.shownTabId, "sample-greensleeves")
+
+        store.castingTo = nil
+        XCTAssertNil(tab.state.castRemoteOnOtherTab)
+    }
+
+    func testTheRemoteNamesThePhonesSongUntilTheTvSaysWhatItShows() {
+        var state = FakeTabViewModel(store: castingStore(), tabId: "sample-amazing-grace").state
+        state.castRemote = SharedStubs.TabRemoteUiState(tvName: "Den")
+        XCTAssertEqual(state.castTitle, "Amazing Grace")
+        XCTAssertNil(state.castRemoteOnOtherTab)
+    }
+
+    func testTheSliderStaysUnderTheFingerWhileTheTvReports() {
+        var position = RemoteSliderPosition()
+        XCTAssertEqual(position.shown(tvValue: 0.2), 0.2)
+
+        position.draggingChanged(true)
+        position.move(to: 0.5)
+        position.tvValueChanged()
+        XCTAssertEqual(position.shown(tvValue: 0.4), 0.5)
+
+        // let go: it stays there until the TV says something new
+        position.draggingChanged(false)
+        XCTAssertEqual(position.held, 0.5)
+        XCTAssertEqual(position.shown(tvValue: 0.4), 0.5)
+        position.tvValueChanged()
+        XCTAssertEqual(position.shown(tvValue: 0.6), 0.6)
+    }
+
+    private func castingStore() -> FakeStore {
+        let store = FakeStore()
+        store.isPlus = true
+        store.castingTo = "Den"
+        return store
+    }
+}

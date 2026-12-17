@@ -1,16 +1,16 @@
 package com.gbros.tabslite.ui.search
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,16 +31,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.key
+import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
 import com.gbros.tabslite.utilities.SearchShortcut
 import com.gbros.tabslite.utilities.handleShortcut
 import com.gbros.tabslite.utilities.isSearchShortcut
 import com.gbros.tabslite.utilities.modifiers
+import com.gbros.tabslite.utilities.tvFieldKeys
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,7 +56,6 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.ui.common.NotificationAccessDialog
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
@@ -58,8 +66,6 @@ class TabsSearchBarState(
     val query: String,
     val suggestions: SearchSuggestionsUiState = SearchSuggestionsUiState(),
     val onQueryChange: (newQuery: String) -> Unit = {},
-    val onTurnOnNowPlaying: () -> Unit = {},
-    val onDismissNowPlayingBanner: () -> Unit = {},
 )
 
 /**
@@ -75,8 +81,6 @@ fun rememberTabsSearchBarState(viewModel: TabSearchBarViewModel, queryRevision: 
         query = query,
         suggestions = suggestions,
         onQueryChange = { query = it; viewModel.onQueryChange(it) },
-        onTurnOnNowPlaying = viewModel::onTurnOnNowPlaying,
-        onDismissNowPlayingBanner = viewModel::onDismissNowPlayingBanner,
     )
 }
 
@@ -96,7 +100,6 @@ fun TabsSearchBar(
 ) {
     val query = state.query
     val suggestions = state.suggestions
-    var askForAccess by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     val inputFocusRequester = remember { FocusRequester() }
 
@@ -119,56 +122,76 @@ fun TabsSearchBar(
         }
     }
 
+    // on a TV the text can't have focus until the user opens the search bar (see TvSearchButton)
+    val isTv = LocalIsTv.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var opening by remember { mutableStateOf(false) }
+    val tvButton = remember { FocusRequester() }
+    val canFocusText = !isTv || expanded || opening
+    if (isTv) {
+        LaunchedEffect(opening) { if (opening) inputFocusRequester.requestFocus() }
+        var wasExpanded by remember { mutableStateOf(false) }
+        LaunchedEffect(expanded) {
+            if (!expanded && wasExpanded) {
+                // closed with Back: to the button that opened it, rather than the first one on the screen
+                opening = false
+                repeat(2) { withFrameNanos { } }  // once the button is back
+                tvButton.requestFocus()
+            }
+            wasExpanded = expanded
+        }
+    }
+
     SearchBar(
         modifier = modifier,
         expanded = expanded,
         onExpandedChange = { expanded = it },
         windowInsets = WindowInsets.safeDrawing,
         inputField = {
-            SearchBarDefaults.InputField(
-                modifier = Modifier.focusRequester(inputFocusRequester),
-                query = query,
-                onQueryChange = state.onQueryChange,
-                onSearch = { q ->
-                    if (q.isNotBlank()) {
-                        UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.TYPED)
-                        onSearch(q)
-                    }
-                },
-                expanded = expanded,
-                onExpandedChange = { expanded = it },
-                placeholder = {
-                    Text(text = stringResource(id = R.string.app_action_search))
-                },
-                leadingIcon = leadingIcon,
-                trailingIcon = {
-                    IconButton(onClick = {
-                        state.onQueryChange("")
-                        inputFocusRequester.requestFocus()
-                    }) {
-                        if (query.isNotEmpty()) {
-                            Icon(Icons.Filled.Clear, stringResource(R.string.generic_action_clear))
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = stringResource(id = R.string.app_action_description_search)
-                            )
+            Box(propagateMinConstraints = true) {
+                SearchBarDefaults.InputField(
+                    modifier = Modifier
+                        .tvFieldKeys { keyboard?.show() }
+                        .focusProperties { canFocus = canFocusText }
+                        .focusRequester(inputFocusRequester),
+                    query = query,
+                    onQueryChange = state.onQueryChange,
+                    onSearch = { q ->
+                        if (q.isNotBlank()) {
+                            UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.TYPED)
+                            onSearch(q)
+                        }
+                    },
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                    placeholder = {
+                        Text(text = stringResource(id = R.string.app_action_search))
+                    },
+                    leadingIcon = { Box(modifier = Modifier.focusProperties { canFocus = !isTv }) { leadingIcon() } },
+                    trailingIcon = {
+                        IconButton(
+                            onClick = {
+                                state.onQueryChange("")
+                                inputFocusRequester.requestFocus()
+                            },
+                            modifier = Modifier.focusProperties { canFocus = canFocusText },
+                        ) {
+                            if (query.isNotEmpty()) {
+                                Icon(Icons.Filled.Clear, stringResource(R.string.generic_action_clear))
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = stringResource(id = R.string.app_action_description_search)
+                                )
+                            }
                         }
                     }
-                }
-            )
+                )
+                if (!canFocusText) TvSearchButton(tvButton) { opening = true }
+            }
         },
         content = {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
-                items(items = suggestions.nowPlaying) { nowPlayingSuggestion ->
-                    NowPlayingSuggestion(
-                        suggestionText = nowPlayingSuggestion,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.NOW_PLAYING)
-                        onSearch(nowPlayingSuggestion)
-                    }
-                }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (query.isNotBlank()) {
                     items(items = suggestions.tabs) { suggestedTab ->
                         SuggestedTab(
@@ -201,25 +224,27 @@ fun TabsSearchBar(
                     }
                 }
             }
-            if (suggestions.offerNowPlaying) {
-                NowPlayingBanner(
-                    onTurnOn = { if (suggestions.nowPlayingNeedsAccess) askForAccess = true else state.onTurnOnNowPlaying() },
-                    onDismiss = state.onDismissNowPlayingBanner,
-                    // just above the keyboard, or the navigation bar while the keyboard is closed. The search bar
-                    // marks those insets as used without padding its content for them, so read their raw size
-                    modifier = Modifier.padding(bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()),
-                )
-            }
-            if (askForAccess) {
-                NotificationAccessDialog(
-                    onContinue = {
-                        askForAccess = false
-                        state.onTurnOnNowPlaying()
-                    },
-                    onDismiss = { askForAccess = false },
-                )
-            }
         }
+    )
+}
+
+/**
+ * On a TV, a button over the closed search bar that opens it. The text field would open the bar
+ * and the on-screen keyboard as soon as it has focus, which on the way to another button isn't wanted,
+ * so it can't have focus until this is pressed. Nor can the bar's icons, which the text field keeps the
+ * D-pad from leaving: the remote has its own Back button, and the home screen's Settings opens the same
+ * dialog as its icon.
+ */
+@Composable
+private fun BoxScope.TvSearchButton(focusRequester: FocusRequester, onClick: () -> Unit) {
+    val description = stringResource(R.string.app_action_search)
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .clip(CircleShape)
+            .focusRequester(focusRequester)
+            .clickable(interactionSource = null, indication = ripple(), role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
     )
 }
 
@@ -232,8 +257,6 @@ fun TabsSearchBarPreview() {
                 suggestions = SearchSuggestionsUiState(
                     tabs = listOf(TabSuggestion(Tab("0"), entryId = null, playlistId = null)),
                     searches = listOf("suggestion1", "suggestion 2"),
-                    nowPlaying = listOf("Test query song"),
-                    offerNowPlaying = true,
                 ),
             ),
             onSearch = {},

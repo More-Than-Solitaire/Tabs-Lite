@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Fakes of the backends and platform services (ultimate-guitar.com and Firestore, the account
-// server, Play, the microphone, a music app), for tests in :shared and in :app. They stand in for
+// server, Play, the microphone), for tests in :shared and in :app. They stand in for
 // the platform interfaces :shared defines, so they're multiplatform too.
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -11,8 +11,8 @@ plugins {
 kotlin {
     android {
         namespace = "com.gbros.tabslite.testing"
-        compileSdk = 37
-        minSdk = 24
+        compileSdk = libs.versions.compileSdk.get().toInt()
+        minSdk = libs.versions.minSdk.get().toInt()
 
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_21)

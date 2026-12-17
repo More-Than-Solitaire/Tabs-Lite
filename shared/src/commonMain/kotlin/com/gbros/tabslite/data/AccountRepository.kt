@@ -5,12 +5,14 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.kotlincrypto.hash.sha2.SHA256
 import kotlin.coroutines.cancellation.CancellationException
@@ -50,7 +52,25 @@ class AccountRepository(
     val proAvailable: Boolean get() = accountsAvailable
 
     private var initialized = false
-    private val attemptedPurchaseTokens = mutableSetOf<String>()
+
+    /**
+     * The purchases already being linked or linked, so each is tried once. Purchase updates and
+     * the linking work reach it from different threads, so it only changes with atomic updates.
+     */
+    private val attemptedPurchaseTokens = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Record that [token] is being linked
+     *
+     * @return false if it already was
+     */
+    private fun markAttempted(token: String): Boolean {
+        while (true) {
+            val current = attemptedPurchaseTokens.value
+            if (token in current) return false
+            if (attemptedPurchaseTokens.compareAndSet(current, current + token)) return true
+        }
+    }
 
     /**
      * The Pro entitlement stored by the backend for the signed in account
@@ -243,8 +263,7 @@ class AccountRepository(
                 if (user != null && purchase != null && !plus && loaded) purchase else null
             }.collect { purchase ->
                 // wait for the entitlement to load so already-linked accounts aren't re-linked on every start
-                if (purchase != null && purchase.purchaseToken !in attemptedPurchaseTokens) {
-                    attemptedPurchaseTokens.add(purchase.purchaseToken)
+                if (purchase != null && markAttempted(purchase.purchaseToken)) {
                     linkPurchase(purchase)
                 }
             }
@@ -431,6 +450,34 @@ class AccountRepository(
     }
 
     /**
+     * Sign in on this TV with a code the user approves on another device. Collect it while the code is on
+     * screen; see [TvSignInState] for what it goes through.
+     */
+    fun tvSignIn(): Flow<TvSignInState> = tvSignIn(functions, auth)
+
+    /**
+     * Sign the TV that shows [code] in to this account
+     */
+    suspend fun approveTvSignIn(code: String): TvApproval = try {
+        functions.approveTvSignIn(TvSignIn.normalizeCode(code))
+        TvApproval.Approved
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: AccountFunctions.FunctionException) {
+        when (ex.code) {
+            AccountFunctions.FunctionException.NOT_FOUND, AccountFunctions.FunctionException.INVALID_ARGUMENT -> TvApproval.WrongCode
+            AccountFunctions.FunctionException.FAILED_PRECONDITION -> TvApproval.AlreadyApproved
+            else -> {
+                AppLog.w(TAG, "Couldn't approve a TV's code (${ex.code})", ex)
+                TvApproval.Failed
+            }
+        }
+    } catch (ex: Exception) {
+        ErrorReports.unexpected(TAG, "Couldn't approve a TV's code", ex, "account.approve_tv")
+        TvApproval.Failed
+    }
+
+    /**
      * Ask the backend to verify this device's store purchase and grant Pro to the signed in account
      */
     private suspend fun linkPurchase(purchase: ProPurchases.Purchase) {
@@ -453,14 +500,14 @@ class AccountRepository(
                 LinkState.BelongsToAnotherAccount
             } else {
                 ErrorReports.unexpected(TAG, "Couldn't link the ${purchase.store} purchase: ${ex.code}", reported, "pro.link_purchase", ErrorReports.tags("code" to ex.code))
-                attemptedPurchaseTokens.remove(purchaseToken)
+                attemptedPurchaseTokens.update { it - purchaseToken }
                 LinkState.Failed(ex.message)
             }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Couldn't link the ${purchase.store} purchase", ex, "pro.link_purchase")
-            attemptedPurchaseTokens.remove(purchaseToken)
+            attemptedPurchaseTokens.update { it - purchaseToken }
             _linkState.value = LinkState.Failed(ex.message)
         }
     }
@@ -492,7 +539,7 @@ class AccountRepository(
         val purchase = purchases.purchase.value ?: return
         if (currentUser.value == null) return
         scope.launch {
-            attemptedPurchaseTokens.add(purchase.purchaseToken)
+            markAttempted(purchase.purchaseToken)
             linkPurchase(purchase)
         }
     }
@@ -502,7 +549,7 @@ class AccountRepository(
      */
     suspend fun signOut() {
         auth.signOut()
-        attemptedPurchaseTokens.clear()
+        attemptedPurchaseTokens.value = emptySet()
         _linkState.value = LinkState.Idle
         try {
             googleSignIn.clearCredentials()

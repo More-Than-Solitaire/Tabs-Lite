@@ -41,6 +41,10 @@ object UsageMetrics {
         VERSION("version"),
         /** a tab the user just created or edited */
         CREATED("created"),
+        /** opened on a TV by a phone remote (Cast) */
+        REMOTE("remote"),
+        /** back to the remote from the bar that says what the TV shows */
+        CAST_BAR("cast_bar"),
         /** a tabslite.com link, or anywhere else */
         LINK("link");
 
@@ -443,8 +447,6 @@ object UsageMetrics {
         TYPED("typed"),
         /** picked a suggested search */
         SUGGESTION("suggestion"),
-        /** picked the song another app is playing */
-        NOW_PLAYING("now_playing"),
     }
 
     /**
@@ -592,7 +594,7 @@ object UsageMetrics {
     /**
      * A sign-in attempt finished
      *
-     * @param method "google" or "email_link"
+     * @param method "google", "apple", "email_link" or "tv_code" (a code shown on a TV, approved on another device)
      */
     fun signInFinished(method: String, outcome: Outcome) {
         count("account.sign_in", null, outcomeAttributes(outcome) + ("method" to method))
@@ -624,6 +626,21 @@ object UsageMetrics {
      */
     fun playlistImportFinished(outcome: Outcome) {
         count("playlist.import", null, outcomeAttributes(outcome))
+    }
+
+    /**
+     * A phone started casting to a TV running Tabs Lite, or failed to
+     */
+    fun castSessionStarted(outcome: Outcome) {
+        count("cast.session", null, outcomeAttributes(outcome))
+    }
+
+    /**
+     * A phone asked the TV it's casting to for a tab: it opened it, it didn't (error), or the tab
+     * couldn't be shown there (unavailable)
+     */
+    fun castTabOpened(outcome: Outcome) {
+        count("cast.tab", null, outcomeAttributes(outcome))
     }
 
     /**

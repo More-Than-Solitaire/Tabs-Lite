@@ -21,6 +21,8 @@ struct CreateTabContentScreen: View {
     @State private var showingPreview = false
     @State private var pickingChord = false
     @State private var reviewing = false
+    /// Asked when leaving with changes (`CreateTabContentScreen.kt`'s `DiscardChangesDialog`)
+    @State private var askToDiscard = false
     @State private var pickingSong = false
     /// The problem the review sheet's Fix was tapped for, fixed once the review sheet has closed
     @State private var fixAfterReview: SubmitProblem?
@@ -86,7 +88,21 @@ struct CreateTabContentScreen: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        // with unsaved changes the back button asks first (also turning off the swipe back, which would skip the question)
+        .navigationBarBackButtonHidden(state.hasUnsavedChanges)
+        .confirmationDialog(L.s("title_discard_tab_changes"), isPresented: $askToDiscard, titleVisibility: .visible) {
+            Button(L.s("action_discard_tab_changes"), role: .destructive) { router.pop() }
+            Button(L.s("action_keep_editing"), role: .cancel) {}
+        } message: {
+            Text(L.s("message_discard_tab_changes"))
+        }
         .toolbar {
+            if state.hasUnsavedChanges {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { askToDiscard = true } label: { Image(systemName: "chevron.backward") }
+                        .accessibilityLabel(L.s("generic_action_close"))
+                }
+            }
             ToolbarItem(placement: .topBarLeading) {
                 Button { withAnimation { detailsExpanded.toggle() } } label: {
                     Label(L.s("ios_tab_details"), systemImage: detailsExpanded ? "chevron.up.circle" : "info.circle")
@@ -227,7 +243,12 @@ struct CreateTabContentScreen: View {
                 }
             }
         }
-        .frame(maxHeight: 330)
+        .frame(maxHeight: Self.detailsHeight)
+    }
+
+    /// Enough for every field of a tab's details with a one-line description. iOS 26's rows are taller.
+    private static var detailsHeight: CGFloat {
+        if #available(iOS 26.0, *) { 375 } else { 330 }
     }
 
     /// The song a new tab is for, which opens the song picker (the song chip in `TabDetailChips`)
@@ -275,8 +296,6 @@ struct ChordPickerSheet: View {
     let onPick: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    private static let roots = ["C", "D", "E", "F", "G", "A", "B"]
-    private static let kinds = ["", "m", "7", "m7", "maj7", "sus4"]
 
     var body: some View {
         NavigationStack {
@@ -303,8 +322,8 @@ struct ChordPickerSheet: View {
                 }
                 Section {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6)) {
-                        ForEach(Self.kinds, id: \.self) { kind in
-                            ForEach(Self.roots, id: \.self) { root in
+                        ForEach(CommonChords.kinds, id: \.self) { kind in
+                            ForEach(CommonChords.roots, id: \.self) { root in
                                 Button(root + kind) {
                                     name = root + kind
                                     pick()

@@ -16,10 +16,19 @@ fun UriHandler.tryOpenUri(uri: String) {
     try {
         openUri(uri)
     } catch (ex: IllegalArgumentException) {
-        AppLog.w(TAG, "No app can open '$uri'", ex)
+        AppLog.w(TAG, "No app can open a '${uri.uriScheme()}' link", ex)
     } catch (ex: SecurityException) {
-        AppLog.w(TAG, "Not allowed to open '$uri'", ex)
+        AppLog.w(TAG, "Not allowed to open a '${uri.uriScheme()}' link", ex)
     }
+}
+
+/**
+ * The scheme of this URI (`mailto`, `https`), the only part that's safe to log: the rest can hold
+ * private values, such as the account ID in the feedback email's link
+ */
+internal fun String.uriScheme(): String {
+    val scheme = substringBefore(':', missingDelimiterValue = "")
+    return if (scheme.isNotEmpty() && scheme.all { it.isLetterOrDigit() || it in "+-." }) scheme else "unknown"
 }
 
 /**
@@ -56,9 +65,31 @@ fun Context.openWebPage(url: String) {
     try {
         startActivity(intent)
     } catch (ex: ActivityNotFoundException) {
-        AppLog.w(TAG, "No browser can open '$url'", ex)
+        AppLog.w(TAG, "No browser can open a '${url.uriScheme()}' link", ex)
     } catch (ex: SecurityException) {
-        AppLog.w(TAG, "Not allowed to open '$url'", ex)
+        AppLog.w(TAG, "Not allowed to open a '${url.uriScheme()}' link", ex)
+    }
+}
+
+/**
+ * Open the file at [uri] (a content URI this app can read) as [mimeType] in another app, letting
+ * that app read it
+ *
+ * @return whether there was an app to open it
+ */
+fun Context.viewFile(uri: String, mimeType: String): Boolean {
+    val intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri.toUri(), mimeType)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    return try {
+        startActivity(intent)
+        true
+    } catch (ex: ActivityNotFoundException) {
+        AppLog.w(TAG, "No app can open a $mimeType file", ex)
+        false
+    } catch (ex: SecurityException) {
+        AppLog.w(TAG, "Not allowed to open a $mimeType file", ex)
+        false
     }
 }
 

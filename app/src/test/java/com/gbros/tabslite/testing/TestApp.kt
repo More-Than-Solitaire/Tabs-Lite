@@ -19,7 +19,6 @@ import com.gbros.tabslite.data.NoAccountFunctions
 import com.gbros.tabslite.data.NoEntitlements
 import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
-import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
@@ -41,6 +40,8 @@ import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.playlist.SharedPlaylistViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
+import com.gbros.tabslite.data.cast.CastRepository
+import com.gbros.tabslite.data.cast.NoCastTransport
 import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.UserFeedback
@@ -118,15 +119,27 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     val remotePlaylists = FakeRemotePlaylistStore()
 
     /**
-     * Another app playing music on the device
+     * The TV app on the other end of the Cast link, and the phone's repository for it. Only
+     * connected by a test that casts, and only in the editions that can cast.
      */
-    val musicApp = FakeMusicApp()
+    val castTransport = FakeCastTransport("Living room TV")
+    val cast: CastRepository by lazy {
+        CastRepository(if (edition == Edition.FULL) castTransport else NoCastTransport, TestScope(dispatcher), seekIntervalMs = 0)
+    }
 
     /**
      * The feedback the user sent from the app, oldest first
      */
     val sentFeedback = mutableListOf<UserFeedback>()
-    private val feedback = FeedbackSender { sent, _ -> sentFeedback.add(sent) }
+
+    /**
+     * Whether sending feedback fails, as when the reporting service can't be reached
+     */
+    var feedbackFails = false
+    private val feedback = FeedbackSender { sent, _ ->
+        if (feedbackFails) return@FeedbackSender false
+        sentFeedback.add(sent)
+    }
 
     /**
      * The files on the device the user can import from and export to
@@ -158,9 +171,9 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     private lateinit var database: AppDatabase
     private val dataAccess: DataAccess get() = database.dataAccess()
     private lateinit var tabs: TabRepository
-    private lateinit var account: AccountRepository
+    lateinit var account: AccountRepository
+        private set
     private lateinit var playlists: PlaylistRepository
-    private lateinit var nowPlaying: NowPlayingRepository
     private lateinit var tabCache: TabCacheCleaner
     private lateinit var usage: UsageReporter
 
@@ -287,28 +300,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
-     * The user gives Tabs Lite notification access in the system settings (which lets it see what
-     * [musicApp] plays), then comes back to the app
-     */
-    fun grantNotificationAccess() {
-        musicApp.setAccess(true)
-        bringToForeground()
-    }
-
-    /**
-     * The user takes notification access away from Tabs Lite in the system settings, then comes back
-     */
-    fun revokeNotificationAccess() {
-        musicApp.setAccess(false)
-        bringToForeground()
-    }
-
-    /**
      * The user comes back to the app, e.g. turns the screen back on
      */
     fun bringToForeground() {
         playlists.retryMissingTabDownloads()
-        nowPlaying.refreshAccess()
         settle()
     }
 
@@ -369,7 +364,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), nowPlaying = nowPlaying, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents))
         return TestHomeScreen(viewModel, documents).also(::open)
     }
 
@@ -381,9 +376,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /**
      * Every song by the artist with [artistId], as from an artist's name on a tab
      */
-    fun newArtistSongs(artistId: String): TestSearchScreen = newSearchScreen(query = "", artistId = artistId)
+    fun newArtistSongs(artistId: String, artistName: String = ""): TestSearchScreen =
+        newSearchScreen(query = "", artistId = artistId, artistName = artistName)
 
-    private fun newSearchScreen(query: String, artistId: String?): TestSearchScreen {
+    private fun newSearchScreen(query: String, artistId: String?, artistName: String = ""): TestSearchScreen {
         val viewModel = keep(
             SearchViewModel(
                 query = query,
@@ -391,8 +387,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 letUserChooseTypes = true,
                 tabs = tabs,
                 settings = SettingsRepository(dataAccess),
-                nowPlaying = nowPlaying,
                 account = account,
+                artistName = artistName,
             )
         )
         return TestSearchScreen(viewModel).also(::open)
@@ -402,7 +398,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open a playlist, as from the Playlists tab
      */
     fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
-        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account))
+        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account, feedback = feedback, ioDispatcher = dispatcher))
         return TestPlaylistScreen(viewModel).also(::open)
     }
 
@@ -448,7 +444,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * [type] first if it has any
      */
     fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
-        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, nowPlaying = nowPlaying, initialType = type))
+        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, initialType = type))
         return TestSongVersionScreen(viewModel).also(::open)
     }
 
@@ -464,7 +460,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the advanced settings screen, as from the settings dialog
      */
     fun newAdvancedSettings(): TestAdvancedSettingsScreen {
-        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess), account, nowPlaying))
+        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess), account))
         return TestAdvancedSettingsScreen(viewModel).also(::open)
     }
 
@@ -475,7 +471,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * or from a file the user picked to import, which [importFile] reads
      */
     fun newCreateTab(songId: String? = null, startingTabId: String? = null, importFile: (suspend () -> String)? = null, songQuery: String? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile, initialSongQuery = songQuery, savedState = savedState, ioDispatcher = dispatcher))
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, feedback, importFile = importFile, initialSongQuery = songQuery, savedState = savedState, ioDispatcher = dispatcher))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
@@ -484,7 +480,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Edit tab, Suggest a fix (or from a file the user picked to import, which [importFile] reads)
      */
     fun newSuggestFix(songId: String, tabId: String, importFile: (suspend () -> String)? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, importFile = importFile, savedState = savedState, ioDispatcher = dispatcher))
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, importFile = importFile, savedState = savedState, ioDispatcher = dispatcher))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
@@ -493,7 +489,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * from the tab screen's Edit tab, Edit your tab
      */
     fun newEditOwnTab(songId: String, tabId: String): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, editOwn = true, ioDispatcher = dispatcher))
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, editOwn = true, ioDispatcher = dispatcher))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
@@ -540,9 +536,14 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 documents = documents,
                 pdfWriter = pdfWriter,
                 openedFrom = from,
+                cast = cast,
             )
         )
-        return TestTabScreen(viewModel, documents).also(::open)
+        return TestTabScreen(viewModel, documents).also {
+            open(it)
+            it.comeToFront()
+            settle()
+        }
     }
 
     private fun open(screen: OpenScreen) {
@@ -658,7 +659,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             )
         }
         account.start()
-        // the tab servers see whoever is signed in, as BackendConnection does. Without accounts the
+        // the tab servers see whoever is signed in, as the full edition's backend does. Without accounts the
         // app never signs in, so they always see a signed-out reader.
         if (edition.accountsAvailable) {
             TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }
@@ -672,7 +673,6 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         remotePlaylists.isEntitled = accountServer::hasPro
         playlists = PlaylistRepository(database, backend, account, remotePlaylists, TestScope(dispatcher), clock)
         playlists.startAccountWork()
-        nowPlaying = NowPlayingRepository(SettingsRepository(dataAccess), account, musicApp)
         tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })
 
         usage = UsageReporter(

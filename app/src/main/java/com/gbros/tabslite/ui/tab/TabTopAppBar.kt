@@ -2,10 +2,12 @@ package com.gbros.tabslite.ui.tab
 
 import android.app.Activity.RESULT_OK
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -40,6 +43,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +60,34 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.AddToPlaylistDialog
+import com.gbros.tabslite.utilities.LocalIsTv
+
+/**
+ * Shares a link to the tab with another app
+ *
+ * @param onShareClick Replaces sharing [shareUrl], e.g. for a private tab, which is shared with people instead
+ */
+@Composable
+internal fun ShareTabButton(title: String, shareUrl: String, onShareClick: (() -> Unit)? = null) {
+    val context = LocalContext.current
+    IconButton(onClick = onShareClick ?: { context.shareTabLink(title, shareUrl) }) {
+        Icon(
+            imageVector = Icons.Default.Share,
+            contentDescription = stringResource(R.string.generic_action_share),
+        )
+    }
+}
+
+/** Let the user pick an app to send a tab's link with */
+internal fun Context.shareTabLink(title: String, shareUrl: String) {
+    val sendIntent = Intent().apply {
+        action = Intent.ACTION_SEND
+        putExtra(Intent.EXTRA_TEXT, shareUrl)
+        putExtra(Intent.EXTRA_TITLE, title)
+        type = "text/plain"
+    }
+    startActivity(Intent.createChooser(sendIntent, null))
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +103,14 @@ fun TabTopAppBar(isFavorite: Boolean,
                  selectPlaylistConfirmButtonEnabled: Boolean,
                  chordsPinned: Boolean,
                  onNavigateBack: () -> Unit,
+                 /**
+                  * The Cast button, when the tab can be shown on a TV
+                  */
+                 castButton: (@Composable () -> Unit)? = null,
+                 /**
+                  * Whether the tab can go in Favorites: not one a phone sent to this TV, which isn't stored
+                  */
+                 canFavorite: Boolean = true,
                  onReloadClick: () -> Unit,
                  onAddToPlaylist: () -> Unit,
                  onCreatePlaylist: (title: String, description: String) -> Unit,
@@ -101,6 +145,11 @@ fun TabTopAppBar(isFavorite: Boolean,
                  useFlats: Boolean = false,
                  onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
                  /**
+                  * Whether tabs are shown in a monospace font, and what switches it
+                  */
+                 monospace: Boolean = false,
+                 onMonospaceToggled: (monospace: Boolean) -> Unit = {},
+                 /**
                   * Opens the feedback form, to report a problem with this tab
                   */
                  onReportProblemClick: () -> Unit = {},
@@ -110,6 +159,8 @@ fun TabTopAppBar(isFavorite: Boolean,
                  navigationIcon: (@Composable () -> Unit)? = null,
 ) {
     val currentContext = LocalContext.current
+    // a TV has no apps to share with or files to pick, and the editor needs a touchscreen
+    val isTv = LocalIsTv.current
 
     // remember whether three-dot menu is shown currently
     var showMenu by remember { mutableStateOf(false) }
@@ -152,6 +203,8 @@ fun TabTopAppBar(isFavorite: Boolean,
             }
         },
         actions = {
+            castButton?.invoke()
+
             IconButton(onClick = {onChordsPinnedToggled(!chordsPinned)}) {
                 Icon(
                     imageVector = if (chordsPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
@@ -159,138 +212,143 @@ fun TabTopAppBar(isFavorite: Boolean,
                 )
             }
             
-            IconButton(onClick = onFavoriteButtonClick) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = stringResource(R.string.tab_favorite_button_accessibility_text),
-                    tint = Color(4294925653)
-                )
-            }
-
-            IconButton(onClick = onShareClick ?: {
-                val sendIntent: Intent = Intent().apply {
-                    action = Intent.ACTION_SEND
-                    putExtra(Intent.EXTRA_TEXT, shareUrl)
-                    putExtra(Intent.EXTRA_TITLE, title)
-                    type = "text/plain"
+            if (canFavorite) {
+                IconButton(onClick = onFavoriteButtonClick) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = stringResource(R.string.tab_favorite_button_accessibility_text),
+                        tint = Color(4294925653)
+                    )
                 }
-                val shareIntent = Intent.createChooser(sendIntent, null)
-                currentContext.startActivity(shareIntent)
-            }) {
-                Icon(
-                    imageVector = Icons.Default.Share,
-                    contentDescription = stringResource(R.string.generic_action_share),
-                )
             }
 
-            IconButton(onClick = { showMenu = !showMenu }) {
-                Icon(Icons.Default.MoreVert, stringResource(R.string.generic_action_more))
+            if (!isTv) {
+                ShareTabButton(title = title, shareUrl = shareUrl, onShareClick = onShareClick)
             }
 
-            DropdownMenu(
-                expanded = showMenu,
-                onDismissRequest = { showMenu = false }
-            ) {
-                DropdownMenuItem(
-                    text = {
-                        Row {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = stringResource(R.string.title_add_to_playlist_dialog),
-                            )
-                            Text(text = stringResource(R.string.title_add_to_playlist_dialog), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                        }
-                    },
-                    onClick = {
-                        showMenu = false
-                        showAddToPlaylistDialog = true
-                    }
-                )
-                if (showNote) {
+            // the menu lines up with what it's in: without this that's the whole row of buttons, not this one
+            Box {
+                IconButton(onClick = { showMenu = !showMenu }) {
+                    Icon(Icons.Default.MoreVert, stringResource(R.string.generic_action_more))
+                }
+
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
                     DropdownMenuItem(
                         text = {
-                            val noteLabel = stringResource(
-                                when {
-                                    !canEditNote -> R.string.tab_sign_in_to_add_note
-                                    hasNote -> R.string.tab_edit_note
-                                    else -> R.string.tab_add_note
-                                }
-                            )
                             Row {
-                                Icon(imageVector = Icons.AutoMirrored.Filled.Notes, contentDescription = null)
-                                Text(text = noteLabel, modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = stringResource(R.string.title_add_to_playlist_dialog),
+                                )
+                                Text(text = stringResource(R.string.title_add_to_playlist_dialog), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
                             }
                         },
                         onClick = {
                             showMenu = false
-                            onNoteClick()
+                            showAddToPlaylistDialog = true
                         }
                     )
-                }
-                if (showUseFlats) {
-                    UseFlatsMenuItem(
-                        useFlats = useFlats,
+                    if (showNote) {
+                        DropdownMenuItem(
+                            text = {
+                                val noteLabel = stringResource(
+                                    when {
+                                        !canEditNote -> R.string.tab_sign_in_to_add_note
+                                        hasNote -> R.string.tab_edit_note
+                                        else -> R.string.tab_add_note
+                                    }
+                                )
+                                Row {
+                                    Icon(imageVector = Icons.AutoMirrored.Filled.Notes, contentDescription = null)
+                                    Text(text = noteLabel, modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                                }
+                            },
+                            onClick = {
+                                showMenu = false
+                                onNoteClick()
+                            }
+                        )
+                    }
+                    if (showUseFlats) {
+                        UseFlatsMenuItem(
+                            useFlats = useFlats,
+                            onClick = {
+                                showMenu = false
+                                onUseFlatsToggled(!useFlats)
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.tab_use_monospace), modifier = Modifier.padding(top = 2.dp)) },
+                        // the whole item toggles it, so the switch itself takes no clicks
+                        trailingIcon = { Switch(checked = monospace, onCheckedChange = null) },
+                        onClick = { onMonospaceToggled(!monospace) },
+                        modifier = Modifier.semantics {
+                            role = Role.Switch
+                            toggleableState = ToggleableState(monospace)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Row {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = stringResource(R.string.generic_action_reload),
+                                )
+                                Text(text = stringResource(R.string.generic_action_reload), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                            }
+                        },
                         onClick = {
                             showMenu = false
-                            onUseFlatsToggled(!useFlats)
+                            onReloadClick()
+                        }
+                    )
+                    if (!isTv) {
+                        DropdownMenuItem(
+                            text = {
+                                Row {
+                                    Icon(imageVector = Icons.Default.ImportExport, contentDescription = null)
+                                    Text(text = stringResource(R.string.action_import_export), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                                }
+                            },
+                            onClick = {
+                                showMenu = false
+                                showImportExportDialog = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Row {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = stringResource(R.string.action_edit_tab),
+                                    )
+                                    Text(text = stringResource(R.string.action_edit_tab), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                                }
+                            },
+                            onClick = {
+                                showMenu = false
+                                // navigate to tab edit screen
+                                onEditTabClick()
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = {
+                            Row {
+                                Icon(imageVector = Icons.Default.Flag, contentDescription = null)
+                                Text(text = stringResource(R.string.tab_action_report_problem), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                            }
+                        },
+                        onClick = {
+                            showMenu = false
+                            onReportProblemClick()
                         }
                     )
                 }
-                DropdownMenuItem(
-                    text = {
-                        Row {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = stringResource(R.string.generic_action_reload),
-                            )
-                            Text(text = stringResource(R.string.generic_action_reload), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                        }
-                    },
-                    onClick = {
-                        showMenu = false
-                        onReloadClick()
-                    }
-                )
-                DropdownMenuItem(
-                    text = {
-                        Row {
-                            Icon(imageVector = Icons.Default.ImportExport, contentDescription = null)
-                            Text(text = stringResource(R.string.action_import_export), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                        }
-                    },
-                    onClick = {
-                        showMenu = false
-                        showImportExportDialog = true
-                    }
-                )
-                DropdownMenuItem(
-                    text = {
-                        Row {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = stringResource(R.string.action_edit_tab),
-                            )
-                            Text(text = stringResource(R.string.action_edit_tab), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                        }
-                    },
-                    onClick = {
-                        showMenu = false
-                        // navigate to tab edit screen
-                        onEditTabClick()
-                    }
-                )
-                DropdownMenuItem(
-                    text = {
-                        Row {
-                            Icon(imageVector = Icons.Default.Flag, contentDescription = null)
-                            Text(text = stringResource(R.string.tab_action_report_problem), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                        }
-                    },
-                    onClick = {
-                        showMenu = false
-                        onReportProblemClick()
-                    }
-                )
             }
         }
     )

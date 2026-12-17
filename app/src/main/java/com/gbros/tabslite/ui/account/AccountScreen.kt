@@ -1,8 +1,6 @@
 package com.gbros.tabslite.ui.account
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -77,6 +75,8 @@ import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.platform.ActivityUiHost
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.findActivity
+import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.ui.common.ErrorCard
@@ -108,6 +108,14 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
         val state by viewModel.state.collectAsStateWithLifecycle()
         AccountScreen(
             state = state,
+            // typing on a TV is slow, so it shows a code to approve on a phone instead
+            tvSignIn = if (LocalIsTv.current) {
+                {
+                    // only collected here, as it asks the backend for as long as it is
+                    val tvSignIn by viewModel.tvSignIn.collectAsStateWithLifecycle()
+                    TvSignInCard(state = tvSignIn, onNewCode = viewModel::onNewTvCode)
+                }
+            } else null,
             isGoogleSignInAvailable = account.isGoogleSignInAvailable,
             onNavigateBack = onNavigateBack,
             onSubscribe = { context.findActivity()?.let { viewModel.subscribe(ActivityUiHost(it)) } },
@@ -138,7 +146,9 @@ fun AccountScreen(
     onRetryLink: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
-    onDismissError: () -> Unit
+    onDismissError: () -> Unit,
+    /** On a TV, what it shows to sign in, in place of the other ways to */
+    tvSignIn: (@Composable () -> Unit)? = null,
 ) {
     // on a short window (a phone in landscape) the keyboard leaves room for the email field or the
     // top bar, not both with the button: hide the bar while typing. Back closes the keyboard first.
@@ -187,6 +197,9 @@ fun AccountScreen(
                     onSignOut = onSignOut,
                     onDeleteAccount = onDeleteAccount
                 )
+            } else if (tvSignIn != null) {
+                tvSignIn()
+                PlusBenefits()
             } else {
                 SignedOutContent(
                     state = state,
@@ -211,6 +224,7 @@ private fun PlusBenefits() {
             listOf(
                 R.string.plus_benefit_sync,
                 R.string.plus_benefit_share,
+                R.string.plus_benefit_cast,
                 R.string.plus_benefit_pedal,
                 R.string.plus_benefit_tuner,
                 R.string.plus_benefit_chord_tunings,
@@ -514,15 +528,6 @@ private fun SignedInContent(
  */
 private fun proSupportEmailUri(context: Context): String =
     supportEmailUri(context, subject = "[Pro] Tabs Lite support", accountReference = context.appContainer.account.currentUser.value?.uid?.take(8) ?: "")
-
-/**
- * Find the activity hosting a composable, which Play Billing needs to show its purchase sheet
- */
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 @Composable @Preview
 private fun AccountScreenSignedOutPreview() {

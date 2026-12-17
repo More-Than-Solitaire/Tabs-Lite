@@ -17,11 +17,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -63,13 +65,17 @@ import com.gbros.tabslite.utilities.openWebPage
  * screen when it opens, which the user can choose not to send. Only open it on screens that don't
  * show personal data (see `SentryScreens.isPrivate` in the full flavor).
  *
- * @param title what the form is for, e.g. "Send feedback" or "Report a problem with this tab"
+ * @param title what the form is for, e.g. "Send feedback" or "Send feedback about this tab"
+ * @param defaultEmail the signed in account's email address, which the email field starts with, or null
+ * @param isPro whether the account has Tabs Lite Pro, whose feedback is answered first
  * @param onSend the user sent [message], with [email] if they gave one and [screenshot] if they kept it
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedbackSheet(
     title: String,
+    defaultEmail: String? = null,
+    isPro: Boolean = false,
     onSend: (message: String, email: String?, screenshot: Screenshot?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -79,11 +85,26 @@ fun FeedbackSheet(
     LaunchedEffect(view) { screenshot = captureScreenshot(view) }
 
     var message by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf(defaultEmail.orEmpty()) }
     var includeScreenshot by rememberSaveable { mutableStateOf(true) }
     var showEmptyError by rememberSaveable { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    // closing with something written asks first: Back, a tap outside, a swipe down and Cancel
+    var askToDiscard by rememberSaveable { mutableStateOf(false) }
+    val requestClose = { if (message.isNotBlank()) askToDiscard = true else onDismiss() }
+    if (askToDiscard) {
+        DiscardFeedbackDialog(onDiscard = onDismiss, onKeepWriting = { askToDiscard = false })
+    }
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { target ->
+            if (target == SheetValue.Hidden && message.isNotBlank() && !askToDiscard) {
+                askToDiscard = true
+                false
+            } else true
+        }
+    )
+    ModalBottomSheet(onDismissRequest = requestClose, sheetState = sheetState) {
         // its email field isn't sent in error reports' screenshots
         MarkPrivateWhileShown()
         FeedbackForm(
@@ -93,6 +114,7 @@ fun FeedbackSheet(
             screenshot = screenshot,
             includeScreenshot = includeScreenshot,
             showEmptyError = showEmptyError,
+            isPro = isPro,
             onMessageChange = {
                 message = it
                 showEmptyError = false
@@ -106,9 +128,23 @@ fun FeedbackSheet(
                     onSend(message.trim(), email.trim().ifEmpty { null }, screenshot?.takeIf { includeScreenshot }?.let(::BitmapScreenshot))
                 }
             },
-            onCancel = onDismiss,
+            onCancel = requestClose,
         )
     }
+}
+
+/**
+ * Asks whether to throw away the feedback that was written, when the form is closed
+ */
+@Composable
+private fun DiscardFeedbackDialog(onDiscard: () -> Unit, onKeepWriting: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeepWriting,
+        title = { Text(stringResource(R.string.feedback_discard_title)) },
+        text = { Text(stringResource(R.string.feedback_discard_message)) },
+        confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.feedback_discard_confirm)) } },
+        dismissButton = { TextButton(onClick = onKeepWriting) { Text(stringResource(R.string.feedback_discard_keep)) } },
+    )
 }
 
 /**
@@ -125,6 +161,7 @@ private fun FeedbackForm(
     screenshot: Bitmap?,
     includeScreenshot: Boolean,
     showEmptyError: Boolean,
+    isPro: Boolean,
     onMessageChange: (String) -> Unit,
     onEmailChange: (String) -> Unit,
     onIncludeScreenshotChange: (Boolean) -> Unit,
@@ -199,6 +236,16 @@ private fun FeedbackForm(
                 Switch(checked = includeScreenshot, onCheckedChange = null)
             }
         }
+        if (isPro) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProBadge(isPlus = true)
+                Text(
+                    text = stringResource(R.string.feedback_priority_support),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.feedback_disclosure),
@@ -233,6 +280,7 @@ private fun FeedbackFormPreview(showEmptyError: Boolean = false) {
                 screenshot = createBitmap(108, 240),
                 includeScreenshot = true,
                 showEmptyError = showEmptyError,
+                isPro = !showEmptyError,
                 onMessageChange = {},
                 onEmailChange = {},
                 onIncludeScreenshotChange = {},

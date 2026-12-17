@@ -71,6 +71,24 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
     }
 }
 
+// MARK: - Cast bar
+
+final class CastBarAdapter: CastBarViewModeling {
+    private let lifetime: ViewModelLifetime
+    private(set) var state: SharedStubs.CastBarUiState
+    @ObservationIgnored private var collector: StateCollector?
+
+    init(_ kotlin: Shared.CastBarViewModel) {
+        lifetime = ViewModelLifetime(viewModel: kotlin)
+        state = SharedStubs.CastBarUiState(kotlin.state.value)
+        collector = StateCollector(kotlin.state) { [weak self] value in
+            self?.state = SharedStubs.CastBarUiState(value)
+        }
+    }
+
+    deinit { lifetime.clear() }
+}
+
 // MARK: - Home
 
 @Observable
@@ -94,9 +112,7 @@ final class HomeAdapter: HomeViewModeling {
     deinit { lifetime.clear() }
 
     func onStorageFullTryAgain() { kotlin.onStorageFullTryAgain() }
-    func setAppTheme(theme: SharedStubs.ThemeSelection) { kotlin.setAppTheme(theme: theme.sameCase(in: Shared.ThemeSelection.self)) }
     func setTextStyle(style: SharedStubs.FontStyle) { kotlin.setTextStyle(style: style.sameCase(in: Shared.FontStyle.self)) }
-    func setAutoscrollMode(mode: SharedStubs.AutoscrollMode) { kotlin.setAutoscrollMode(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
     func sortFavorites(sortBy: SharedStubs.SortBy) { kotlin.sortFavorites(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
     func sortPopular(sortBy: SharedStubs.SortBy) { kotlin.sortPopular(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
     func sortPlaylists(sortBy: SharedStubs.PlaylistsSortBy) { kotlin.sortPlaylists(sortBy: sortBy.sameCase(in: Shared.PlaylistsSortBy.self)) }
@@ -196,7 +212,17 @@ final class TabAdapter: TabViewModeling {
     func onAutoscrollSliderValueChange(newValue: Double) { kotlin.onAutoscrollSliderValueChange(newValue: Float(newValue)) }
     func onAutoscrollSliderValueChangeFinished() { kotlin.onAutoscrollSliderValueChangeFinished() }
     func onAutoscrollButtonClick() { kotlin.onAutoscrollButtonClick() }
+    func onScreenShown() { kotlin.onScreenShown() }
     func onScreenHidden() { kotlin.onScreenHidden() }
+    func onCastStop() { kotlin.onCastStop() }
+    func onCastRetry() { kotlin.onCastRetry() }
+    func onCastAutoscroll(running: Bool) { kotlin.onCastAutoscroll(running: running) }
+    func onCastAutoscrollSpeed(speed: Double) { kotlin.onCastAutoscrollSpeed(speed: Float(speed)) }
+    func onCastScrollPage(forward: Bool) { kotlin.onCastScrollPage(forward: forward) }
+    func onCastSeek(percent: Double) { kotlin.onCastSeek(percent: Float(percent)) }
+    func onCastTranspose(halfSteps: Int) { kotlin.onCastTranspose(halfSteps: Int32(halfSteps)) }
+    func onCastSimplify(enabled: Bool) { kotlin.onCastSimplify(enabled: enabled) }
+    func onCastZoom(bigger: Bool) { kotlin.onCastZoom(bigger: bigger) }
     func onAutoscrollModeChange(mode: SharedStubs.AutoscrollMode) { kotlin.onAutoscrollModeChange(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
     func onMicrophonePermissionResult(granted: Bool) { kotlin.onMicrophonePermissionResult(granted: granted) }
     func startListening() { kotlin.startListening() }
@@ -215,6 +241,7 @@ final class TabAdapter: TabViewModeling {
     func onUseFlatsToggled(useFlats: Bool, from: SharedStubs.UseFlatsToggleLocation) { kotlin.onUseFlatsToggled(useFlats: useFlats, from: from.kotlin) }
     func onChordNotationChange(notation: SharedStubs.ChordNotation) { kotlin.onChordNotationChange(notation: notation.sameCase(in: Shared.ChordNotation.self)) }
     func onChordsPinnedToggled(pinChords: Bool) { kotlin.onChordsPinnedToggled(pinChords: pinChords) }
+    func onPinnedChordColumnsChange(columns: Int) { kotlin.onPinnedChordColumnsChange(columns: Int32(columns)) }
     func onSimplifyOpened() { kotlin.onSimplifyOpened() }
     func onSimplifyLevelChange(level: Int) { kotlin.onSimplifyLevelChange(level: Int32(level)) }
     func onSimplifyCustomizeToggled(customize: Bool) { kotlin.onSimplifyCustomizeToggled(customize: customize) }

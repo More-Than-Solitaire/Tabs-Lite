@@ -7,9 +7,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +57,7 @@ fun PlaylistHeader(
     onDescriptionChange: (description: String) -> Unit,
     onNavigateBack: () -> Unit,
     onDeletePlaylist: () -> Unit,
+    onSendFeedback: () -> Unit = {},
     onSharePlaylist: (() -> Unit)? = null,
     isShared: Boolean = false,
     isSharedWithPeople: Boolean = false,
@@ -94,8 +99,21 @@ fun PlaylistHeader(
                         }
                     }
                 }
-                IconButton(onClick = onDeletePlaylist) {
-                    Icon(Icons.Default.Delete, stringResource(R.string.generic_action_delete))
+                var menuShowing by remember { mutableStateOf(false) }
+                IconButton(onClick = { menuShowing = true }) {
+                    Icon(Icons.Default.MoreVert, stringResource(R.string.playlist_menu_more))
+                }
+                DropdownMenu(expanded = menuShowing, onDismissRequest = { menuShowing = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.generic_action_delete)) },
+                        leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                        onClick = { menuShowing = false; onDeletePlaylist() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.menu_action_send_feedback)) },
+                        leadingIcon = { Icon(Icons.Default.Feedback, contentDescription = null) },
+                        onClick = { menuShowing = false; onSendFeedback() },
+                    )
                 }
             }
         )

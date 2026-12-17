@@ -2,9 +2,12 @@ package com.gbros.tabslite.ui.common
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
@@ -31,6 +34,14 @@ val ListMaxWidth = 720.dp
  */
 fun Modifier.readableWidth(maxWidth: Dp = FormMaxWidth): Modifier =
     this.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = maxWidth).fillMaxWidth()
+
+/**
+ * Content padding that lets a list scroll under the navigation bar while its last item still ends
+ * above it, with [extra] space around the list
+ */
+@Composable
+fun navigationBarPadding(extra: Dp = 0.dp): PaddingValues =
+    PaddingValues(start = extra, top = extra, end = extra, bottom = extra + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
 
 /**
  * Gives [content] the content padding that centers a scrolling list at most [maxWidth] wide: the

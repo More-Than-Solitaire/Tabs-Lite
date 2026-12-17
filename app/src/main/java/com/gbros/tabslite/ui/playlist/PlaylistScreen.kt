@@ -13,8 +13,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.supportEmailUri
+import com.gbros.tabslite.utilities.Screenshot
+import com.gbros.tabslite.utilities.tryOpenUri
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -61,7 +67,7 @@ fun NavGraphBuilder.playlistScreen(
         val playlistId = navBackStackEntry.toRoute<PlaylistRoute>().playlistId
         val context = LocalContext.current
         val app = context.appContainer
-        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.account) }
+        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         // sent from here, with the current activity, once the ViewModel made the link
         LaunchedEffect(state.linkToSend) {
@@ -78,6 +84,7 @@ fun NavGraphBuilder.playlistScreen(
                 onRemoveEntry = viewModel::entryRemoved,
                 onDeletePlaylist = viewModel::playlistDeleted,
                 onUserMessageShown = viewModel::onUserMessageShown,
+                onSendFeedback = viewModel::sendFeedback,
             )
         }
         val sharingActions = remember(viewModel) {
@@ -125,6 +132,7 @@ class PlaylistActions(
     val onRemoveEntry: (entry: PlaylistEntry) -> Unit = {},
     val onDeletePlaylist: () -> Unit = {},
     val onUserMessageShown: () -> Unit = {},
+    val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
 )
 
 /**
@@ -152,6 +160,8 @@ fun PlaylistScreen(
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
+    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val shareError = state.shareError
@@ -165,6 +175,14 @@ fun PlaylistScreen(
                 onDescriptionChange = actions.onDescriptionChange,
                 onNavigateBack = onNavigateBack,
                 onDeletePlaylist = { showDeleteConfirmation = true },
+                onSendFeedback = {
+                    focusManager.clearFocus()  // saves an edited title or description first
+                    if (state.sendsFeedbackByEmail) {
+                        uriHandler.tryOpenUri(supportEmailUri(context, subject = "Tabs Lite feedback"))
+                    } else {
+                        showFeedbackSheet = true
+                    }
+                },
                 // playlists can't be shared without accounts
                 onSharePlaylist = if (state.canShare) {
                     {
@@ -227,6 +245,17 @@ fun PlaylistScreen(
             onRemoveMember = sharingActions.onRemoveMember,
             onGetPro = { showShareDialog = false; onNavigateToAccount() },
             onDismiss = { showShareDialog = false },
+        )
+    }
+
+    if (showFeedbackSheet) {
+        FeedbackSheet(
+            title = stringResource(R.string.feedback_title),
+            onSend = { message, email, screenshot ->
+                showFeedbackSheet = false
+                actions.onSendFeedback(message, email, screenshot)
+            },
+            onDismiss = { showFeedbackSheet = false }
         )
     }
 

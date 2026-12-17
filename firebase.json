@@ -4,6 +4,7 @@
     "ignore": ["firebase.json", "**/node_modules/**"],
     "rewrites": [
       { "source": "/api/**", "run": { "serviceId": "publicapi", "region": "us-central1" } },
+      { "source": "/cast", "destination": "/cast.html" },
       { "source": "**", "destination": "/index.html" }
     ],
     "headers": [

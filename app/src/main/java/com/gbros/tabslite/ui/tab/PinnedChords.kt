@@ -3,8 +3,12 @@ package com.gbros.tabslite.ui.tab
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -15,8 +19,10 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,26 +31,48 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gbros.tabslite.R
 import com.gbros.tabslite.data.chord.ChordMarker
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -52,6 +80,8 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.LocalIsTv
+import kotlin.math.roundToInt
 
 /**
  * Displays a pinned list of all chords used in the tab with chord diagrams.
@@ -116,9 +146,12 @@ fun PinnedChords(
 
 /**
  * The chords used in the tab, down the side of the screen in landscape, where a pinned row would
- * take height away from the tab, in the order the song plays them. Up to [maxColumns] chords across
- * (two on a tablet), but only as many as it takes to fit them all on the screen; if they still
- * don't fit, it scrolls. It leaves room at the bottom for the autoscroll button.
+ * take height away from the tab, in the order the song plays them. If they don't fit, it scrolls. It
+ * leaves [bottomClearance] at the bottom, for the autoscroll button.
+ *
+ * It's [chosenColumns] chords across, if the user chose that by dragging the handle on its edge, as
+ * far as that fits in [maxWidth]. Until then it's up to [maxColumns] (two on a tablet), but only as
+ * many as it takes to fit them all on the screen.
  */
 @Composable
 fun ChordRail(
@@ -128,72 +161,203 @@ fun ChordRail(
     pianoChords: List<PianoChordVoicing> = emptyList(),
     notation: ChordNotation = ChordNotation.English,
     maxColumns: Int = 1,
+    chosenColumns: Int? = null,
+    maxWidth: Dp = Dp.Infinity,
+    bottomClearance: Dp = RAIL_BOTTOM_CLEARANCE,
+    onColumnsChange: (Int) -> Unit = {},
     onChordClick: (String) -> Unit = {}
 ) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
+    val endPadding = 8.dp + insets.calculateEndPadding(LocalLayoutDirection.current)
+    val piano = instrument == Instrument.Piano
+    val chordWidth = if (piano) PIANO_CHORD_WIDTH else CHORD_DIAGRAM_WIDTH
+    val widest = TabPageLayout.widestChordRail(
+        availableWidth = (maxWidth - RAIL_START_PADDING - endPadding).value,
+        chordWidth = chordWidth.value,
+        gap = RAIL_GAP.value,
+        chordCount = if (piano) pianoChords.size else chords.size,
+    )
+    // the width while the handle is dragged, kept until the saved one catches up
+    var draggedColumns by remember(chosenColumns) { mutableStateOf<Int?>(null) }
+    // how many columns are on screen, which the layout picks until the user does
+    var shownColumns by remember { mutableIntStateOf(1) }
     val topPadding = insets.calculateTopPadding() + 8.dp
-    // clear of the autoscroll button, which is drawn over the bottom of the rail
-    val bottomPadding = insets.calculateBottomPadding() + RAIL_BOTTOM_CLEARANCE
-    Row(modifier = modifier.fillMaxHeight()) {
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-        ) {
-            val availableHeight = maxHeight - topPadding - bottomPadding
-            Column(
+    val bottomPadding = insets.calculateBottomPadding() + bottomClearance
+    Box(modifier = modifier.fillMaxHeight()) {
+        Row(modifier = Modifier.fillMaxHeight()) {
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            BoxWithConstraints(
                 modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        start = 8.dp,
-                        end = 8.dp + insets.calculateEndPadding(LocalLayoutDirection.current),
-                        top = topPadding,
-                        bottom = bottomPadding,
-                    ),
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
             ) {
-                ChordRailGrid(maxColumns = maxColumns, availableHeight = availableHeight) {
-                    if (instrument == Instrument.Piano) {
-                        pianoChords.forEach { voicing ->
-                            PianoChordChip(
-                                voicing = voicing,
-                                title = notation.display(voicing.chordId),
-                                onClick = { onChordClick(voicing.chordId) }
-                            )
-                        }
-                    } else {
-                        chords.forEach { chord ->
-                            ChordDiagramChip(
-                                chord = chord,
-                                title = notation.display(chord.chordId),
-                                onClick = { onChordClick(chord.chordId) }
-                            )
+                val availableHeight = maxHeight - topPadding - bottomPadding
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            start = RAIL_START_PADDING,
+                            end = endPadding,
+                            top = topPadding,
+                            bottom = bottomPadding,
+                        ),
+                ) {
+                    ChordRailGrid(
+                        columns = (draggedColumns ?: chosenColumns)?.coerceIn(1, widest),
+                        maxColumns = maxColumns,
+                        availableHeight = availableHeight,
+                        onLaidOut = { shownColumns = it },
+                    ) {
+                        if (piano) {
+                            pianoChords.forEach { voicing ->
+                                PianoChordChip(
+                                    voicing = voicing,
+                                    title = notation.display(voicing.chordId),
+                                    onClick = { onChordClick(voicing.chordId) }
+                                )
+                            }
+                        } else {
+                            chords.forEach { chord ->
+                                ChordDiagramChip(
+                                    chord = chord,
+                                    title = notation.display(chord.chordId),
+                                    onClick = { onChordClick(chord.chordId) }
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+        // a TV has no touch screen to drag it on
+        if (widest > 1 && !LocalIsTv.current) {
+            ChordRailHandle(
+                columns = shownColumns,
+                widest = widest,
+                columnWidth = chordWidth + RAIL_GAP,
+                onDrag = { draggedColumns = it },
+                onColumnsChange = onColumnsChange,
+                // centered on the divider
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = -HANDLE_TOUCH_WIDTH / 2),
+            )
+        }
     }
 }
 
 /**
- * Lays chords out in one column, or in rows of up to [maxColumns] (in order, across then down)
- * when one column would be taller than [availableHeight]
+ * The handle on the edge of [ChordRail], which makes it wider or narrower by whole chords as it's
+ * dragged. [onDrag] gets the width during a drag (null if it ends where it started), and
+ * [onColumnsChange] the one the user chose.
  */
 @Composable
-private fun ChordRailGrid(maxColumns: Int, availableHeight: Dp, content: @Composable () -> Unit) {
+private fun ChordRailHandle(
+    columns: Int,
+    widest: Int,
+    columnWidth: Dp,
+    onDrag: (Int?) -> Unit,
+    onColumnsChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val currentColumns by rememberUpdatedState(columns)
+    val currentWidest by rememberUpdatedState(widest)
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnColumnsChange by rememberUpdatedState(onColumnsChange)
+    val haptics = LocalHapticFeedback.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val interactionSource = remember { MutableInteractionSource() }
+    // the handle moves with the edge as it's dragged, so the drag is measured in the window
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val label = stringResource(R.string.pinned_chords_width_description)
+    val width = pluralStringResource(R.plurals.pinned_chords_width_value, columns, columns)
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(width = HANDLE_TOUCH_WIDTH, height = HANDLE_TOUCH_HEIGHT)
+            .onGloballyPositioned { coordinates = it }
+            .pointerInput(columnWidth, rtl) {
+                fun windowX(position: Offset): Float = coordinates?.takeIf { it.isAttached }?.localToWindow(position)?.x ?: position.x
+                var startX = 0f
+                var startColumns = 1
+                var dragged = 1
+                var press: DragInteraction.Start? = null
+                fun finish() {
+                    press?.let { interactionSource.tryEmit(DragInteraction.Stop(it)) }
+                    press = null
+                    if (dragged != startColumns) currentOnColumnsChange(dragged) else currentOnDrag(null)
+                }
+                detectHorizontalDragGestures(
+                    onDragStart = { position ->
+                        startX = windowX(position)
+                        startColumns = currentColumns
+                        dragged = startColumns
+                        press = DragInteraction.Start().also { interactionSource.tryEmit(it) }
+                    },
+                    onDragEnd = ::finish,
+                    onDragCancel = {
+                        dragged = startColumns
+                        finish()
+                    },
+                ) { change, _ ->
+                    change.consume()
+                    val right = windowX(change.position) - startX
+                    val snapped = TabPageLayout.draggedChordRailColumns(
+                        startColumns = startColumns,
+                        // the rail is at the end of the screen, so it grows towards the start
+                        distance = if (rtl) right else -right,
+                        columnWidth = columnWidth.toPx(),
+                        widest = currentWidest,
+                    )
+                    if (snapped != dragged) {
+                        dragged = snapped
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        currentOnDrag(snapped)
+                    }
+                }
+            }
+            .semantics {
+                contentDescription = label
+                stateDescription = width
+                progressBarRangeInfo = ProgressBarRangeInfo(columns.toFloat(), 1f..widest.toFloat(), steps = (widest - 2).coerceAtLeast(0))
+                setProgress { target ->
+                    val chosen = target.roundToInt().coerceIn(1, widest)
+                    if (chosen != columns) onColumnsChange(chosen)
+                    chosen != columns
+                }
+            },
+    ) {
+        VerticalDragHandle(interactionSource = interactionSource)
+    }
+}
+
+/**
+ * Lays chords out in rows of [columns] (in order, across then down), or if that's null, in one
+ * column, or rows of up to [maxColumns] when one column would be taller than [availableHeight].
+ * [onLaidOut] gets how many columns there are.
+ */
+@Composable
+private fun ChordRailGrid(
+    columns: Int?,
+    maxColumns: Int,
+    availableHeight: Dp,
+    onLaidOut: (columns: Int) -> Unit,
+    content: @Composable () -> Unit,
+) {
     Layout(content = content) { measurables, _ ->
         val gap = RAIL_GAP.roundToPx()
         val placeables = measurables.map { it.measure(Constraints()) }
-        val columns = TabPageLayout.chordRailColumns(
+        val columnCount = columns ?: TabPageLayout.chordRailColumns(
             maxColumns = maxColumns,
             oneColumnHeight = placeables.sumOf { it.height } + gap * (placeables.size - 1).coerceAtLeast(0),
             availableHeight = availableHeight.roundToPx(),
         )
+        onLaidOut(columnCount)
         val cellWidth = placeables.maxOfOrNull { it.width } ?: 0
-        val rows = placeables.chunked(columns)
+        val rows = placeables.chunked(columnCount)
         val rowHeights = rows.map { row -> row.maxOf { it.height } }
-        val width = cellWidth * columns + gap * (columns - 1)
+        val width = cellWidth * columnCount + gap * (columnCount - 1)
         val height = rowHeights.sum() + gap * (rows.size - 1).coerceAtLeast(0)
         layout(width, height) {
             var y = 0
@@ -211,6 +375,21 @@ private fun ChordRailGrid(maxColumns: Int, availableHeight: Dp, content: @Compos
  * The space between chords in [ChordRail]
  */
 private val RAIL_GAP = 8.dp
+
+/**
+ * The space between the edge of [ChordRail] and its chords
+ */
+private val RAIL_START_PADDING = 8.dp
+
+private val CHORD_DIAGRAM_WIDTH = 90.dp
+private val PIANO_CHORD_WIDTH = 114.dp
+
+/**
+ * The part of [ChordRail]'s edge that can be dragged. It reaches over the tab and the edge of the
+ * chords, so it's only as big as a finger needs.
+ */
+private val HANDLE_TOUCH_WIDTH = 32.dp
+private val HANDLE_TOUCH_HEIGHT = 72.dp
 
 /**
  * Room left below the last chord in [ChordRail], so it can scroll clear of the autoscroll button
@@ -286,7 +465,7 @@ private fun PianoChordChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-    ChordCard(title = title, width = 114.dp, onClick = onClick, modifier = modifier) {
+    ChordCard(title = title, width = PIANO_CHORD_WIDTH, onClick = onClick, modifier = modifier) {
         PianoKeyboard(
             voicing = voicing,
             modifier = Modifier
@@ -306,7 +485,7 @@ private fun ChordDiagramChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-    ChordCard(title = title, width = 90.dp, onClick = onClick, modifier = modifier) {
+    ChordCard(title = title, width = CHORD_DIAGRAM_WIDTH, onClick = onClick, modifier = modifier) {
         ChordDiagram(
             variation = chord,
             modifier = Modifier

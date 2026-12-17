@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
@@ -29,7 +27,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +85,7 @@ import com.gbros.tabslite.ui.search.rememberTabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
+import com.gbros.tabslite.utilities.hasMicrophone
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -131,7 +129,7 @@ fun NavGraphBuilder.homeScreen(
                 override fun isFull() = isStorageFull(appContext)
                 override fun restartApp() = restartApp(appContext)
             }
-            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.nowPlaying, storage = storage, feedback = app.feedback, documents = app.documents)
+            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, storage = storage, feedback = app.feedback, documents = app.documents)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         LaunchedEffect(viewModel) {
@@ -144,6 +142,7 @@ fun NavGraphBuilder.homeScreen(
                 onSortFavorites = viewModel::sortFavorites,
                 onSortPopular = viewModel::sortPopular,
                 onSortPlaylists = viewModel::sortPlaylists,
+                onSearchPlaylists = viewModel::searchPlaylists,
                 onCreatePlaylist = viewModel::createPlaylist,
                 onExportPlaylists = viewModel::exportPlaylists,
                 onImportPlaylists = viewModel::importPlaylists,
@@ -163,13 +162,6 @@ fun NavGraphBuilder.homeScreen(
                 onAddToPlaylist = viewModel::addSelectedSongsToPlaylist,
             )
         }
-        val settingsActions = remember(viewModel) {
-            MenuSettingsActions(
-                onThemeChange = viewModel::setAppTheme,
-                onFontStyleChange = viewModel::setTextStyle,
-                onAutoscrollModeChange = viewModel::setAutoscrollMode,
-            )
-        }
         val searchBar = rememberTabsSearchBarState(viewModel.tabSearchBarViewModel)
         // the list pane beside a tab has room for the navigation rail too
         TabListDetail(tabPane, listWidth = LIST_PANE_WIDTH + NAVIGATION_RAIL_WIDTH) { openTab ->
@@ -178,7 +170,6 @@ fun NavGraphBuilder.homeScreen(
                 searchBar = searchBar,
                 actions = actions,
                 selectionActions = selectionActions,
-                settingsActions = settingsActions,
                 navigation = HomeNavigation(
                     toSearch = onNavigateToSearch,
                     toTab = { id, source -> openTab(TabTarget.Tab(id, source)) { onNavigateToTab(id, source) } },
@@ -196,12 +187,12 @@ fun NavGraphBuilder.homeScreen(
 
 /**
  * What the home screen tells its [HomeViewModel], apart from picking songs ([SongSelectionActions])
- * and the menu's settings ([MenuSettingsActions])
  */
 class HomeActions(
     val onSortFavorites: (SortBy) -> Unit = {},
     val onSortPopular: (SortBy) -> Unit = {},
     val onSortPlaylists: (PlaylistsSortBy) -> Unit = {},
+    val onSearchPlaylists: (query: String) -> Unit = {},
     val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
     val onExportPlaylists: (destinationFile: String) -> Unit = {},
     val onImportPlaylists: (sourceFile: String) -> Unit = {},
@@ -235,44 +226,42 @@ fun HomeScreen(
     searchBar: TabsSearchBarState,
     actions: HomeActions,
     selectionActions: SongSelectionActions,
-    settingsActions: MenuSettingsActions,
     navigation: HomeNavigation,
 ) {
     // kept when the layout changes with the window
     var currentPage by rememberSaveable { mutableStateOf(HomePage.Favorites) }
     var showMenu by remember { mutableStateOf(false) }
     val windowSize = currentWindowSize()
+    // the tuner listens to the instrument, so it's hidden without a microphone
+    val context = LocalContext.current
+    val hasMicrophone = remember(context) { context.hasMicrophone() }
+    val onNavigateToTuner = navigation.toTuner.takeIf { hasMicrophone }
 
     HomeMenu(
         visible = showMenu,
         onDismiss = { showMenu = false },
         state = state,
         actions = actions,
-        settingsActions = settingsActions,
         navigation = navigation,
+        onNavigateToTuner = onNavigateToTuner,
     )
 
-    // without accounts, tabs are written on the website, from the menu
-    val showCreateTab = state.createTabOnWebUrl == null && !state.selection.isSelecting
     val searchBarContent: @Composable ColumnScope.() -> Unit = {
         HomeSearchBar(state, searchBar, selectionActions, navigation, actions.onStorageFullTryAgain, onOpenMenu = { showMenu = true })
     }
     val sortByDropdown: @Composable (HomePage) -> Unit = { page -> HomeSortByDropdown(page, state, actions) }
-    val pageContent: @Composable (HomePage, Boolean) -> Unit = { page, floatingCreateTab ->
-        HomePageContent(page, state, actions, selectionActions, navigation, showCreateTabButton = floatingCreateTab && showCreateTab)
-    }
+    val pageContent: @Composable (HomePage) -> Unit = { page -> HomePageContent(page, state, actions, selectionActions, navigation) }
 
     if (windowSize.isLarge) {
         HomeTabletLayout(
             currentPage = currentPage,
             onPageSelected = { currentPage = it },
             onPageViewed = actions.onPageViewed,
-            onNavigateToTuner = navigation.toTuner,
+            onNavigateToTuner = onNavigateToTuner,
             onOpenMenu = { showMenu = true },
-            onCreateTab = if (showCreateTab) ({ navigation.toCreateTab(null) }) else null,
             searchBar = searchBarContent,
             sortByDropdown = sortByDropdown,
-            pageContent = { page -> pageContent(page, false) },
+            pageContent = pageContent,
         )
     } else {
         HomePhoneLayout(
@@ -284,7 +273,7 @@ fun HomeScreen(
             },
             searchBar = searchBarContent,
             sortByDropdown = sortByDropdown,
-            pageContent = { page -> pageContent(page, true) },
+            pageContent = pageContent,
         )
     }
 
@@ -361,8 +350,6 @@ private fun HomeSortByDropdown(page: HomePage, state: HomeUiState, actions: Home
 
 /**
  * A page's list
- *
- * @param showCreateTabButton Whether Favorites has the floating button that starts a new tab
  */
 @Composable
 private fun HomePageContent(
@@ -371,29 +358,17 @@ private fun HomePageContent(
     actions: HomeActions,
     selectionActions: SongSelectionActions,
     navigation: HomeNavigation,
-    showCreateTabButton: Boolean,
 ) {
     when (page) {
-        // tabs the user writes are saved in Favorites, so it's where a new one starts
-        HomePage.Favorites -> Box(modifier = Modifier.fillMaxSize()) {
-            SongListView(
-                songs = state.favorites.songs,
-                isLoading = state.favorites.isLoading,
-                emptyListText = stringResource(R.string.empty_favorites),
-                onNavigateToTab = { navigation.toTab(it, TabSource.FAVORITES) },
-                selectedEntryIds = state.selection.selectedEntryIds,
-                onToggleSelected = selectionActions.onToggleSong,
-            )
-            if (showCreateTabButton) {
-                CreateTabButton(
-                    onClick = { navigation.toCreateTab(null) },
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                )
-            }
-        }
+        // where the tabs the user writes are saved
+        HomePage.Favorites -> SongListView(
+            songs = state.favorites.songs,
+            isLoading = state.favorites.isLoading,
+            emptyListText = stringResource(R.string.empty_favorites),
+            onNavigateToTab = { navigation.toTab(it, TabSource.FAVORITES) },
+            selectedEntryIds = state.selection.selectedEntryIds,
+            onToggleSelected = selectionActions.onToggleSong,
+        )
 
         HomePage.Popular -> SongListView(
             songs = state.popular.songs,
@@ -408,16 +383,12 @@ private fun HomePageContent(
             playlists = state.playlists,
             sharedSyncIds = state.sharedPlaylistSyncIds,
             sharedWithPeopleSyncIds = state.playlistsSharedWithPeople,
+            playlistCount = state.playlistCount,
+            query = state.playlistQuery,
+            onQueryChange = actions.onSearchPlaylists,
             onCreatePlaylist = actions.onCreatePlaylist,
             onNavigateToPlaylist = navigation.toPlaylist
         )
-    }
-}
-
-@Composable
-private fun CreateTabButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    FloatingActionButton(onClick = onClick, modifier = modifier) {
-        Icon(imageVector = Icons.Default.Edit, contentDescription = stringResource(id = R.string.title_create_tab))
     }
 }
 
@@ -430,16 +401,15 @@ private fun horizontalSafeDrawingInsets() = WindowInsets(
 /**
  * Home on a tablet: a navigation rail beside the page, with search at the top of it
  *
- * @param onCreateTab Starts a new tab, from a button at the top of the rail; null to leave it out
+ * @param onNavigateToTuner Opens the tuner, or null to hide it on a device without a microphone
  */
 @Composable
 private fun HomeTabletLayout(
     currentPage: HomePage,
     onPageSelected: (HomePage) -> Unit,
     onPageViewed: (HomePage) -> Unit,
-    onNavigateToTuner: () -> Unit,
+    onNavigateToTuner: (() -> Unit)?,
     onOpenMenu: () -> Unit,
-    onCreateTab: (() -> Unit)?,
     searchBar: @Composable ColumnScope.() -> Unit,
     sortByDropdown: @Composable (HomePage) -> Unit,
     pageContent: @Composable (HomePage) -> Unit,
@@ -450,7 +420,6 @@ private fun HomeTabletLayout(
             onPageSelected = onPageSelected,
             onNavigateToTuner = onNavigateToTuner,
             onOpenSettings = onOpenMenu,
-            header = onCreateTab?.let { { CreateTabButton(onClick = it) } },
         )
         Column(
             modifier = Modifier
@@ -603,12 +572,10 @@ private fun HomePage.navigationItem() = when (this) {
 private fun HomeNavigationRail(
     currentPage: HomePage,
     onPageSelected: (HomePage) -> Unit,
-    onNavigateToTuner: () -> Unit,
+    onNavigateToTuner: (() -> Unit)?,
     onOpenSettings: () -> Unit,
-    header: (@Composable ColumnScope.() -> Unit)?,
 ) {
     NavigationRail(
-        header = header,
         containerColor = Color.Unspecified,
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical),
     ) {
@@ -624,12 +591,14 @@ private fun HomeNavigationRail(
             )
         }
         Spacer(Modifier.weight(1f))
-        NavigationRailItem(
-            selected = false,
-            onClick = onNavigateToTuner,
-            icon = { Icon(Icons.Default.GraphicEq, contentDescription = null) },
-            label = { Text(stringResource(id = R.string.tuner_title)) },
-        )
+        if (onNavigateToTuner != null) {
+            NavigationRailItem(
+                selected = false,
+                onClick = onNavigateToTuner,
+                icon = { Icon(Icons.Default.GraphicEq, contentDescription = null) },
+                label = { Text(stringResource(id = R.string.tuner_title)) },
+            )
+        }
         NavigationRailItem(
             selected = false,
             onClick = onOpenSettings,
@@ -652,7 +621,6 @@ private fun HomeScreenPreview() {
             searchBar = TabsSearchBarState(query = ""),
             actions = HomeActions(),
             selectionActions = SongSelectionActions(),
-            settingsActions = MenuSettingsActions(),
             navigation = HomeNavigation(),
         )
     }

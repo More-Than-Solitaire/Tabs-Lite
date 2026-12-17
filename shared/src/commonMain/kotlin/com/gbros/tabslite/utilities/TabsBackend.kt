@@ -33,8 +33,8 @@ enum class OwnTabStatus(val serverName: String) {
 
 /**
  * Everything the app fetches from or sends to the network. Each edition and platform has its
- * implementation (Android's `BackendConnection`,
- * [com.gbros.tabslite.data.firebase.BridgedTabsBackend] on iOS and
+ * implementation ([com.gbros.tabslite.data.firebase.BridgedTabsBackend] in the full edition on Android
+ * and iOS, and
  * [com.gbros.tabslite.data.proxy.ProxyTabsBackend] in the foss edition); tests use an in-memory
  * fake.
  *
@@ -101,8 +101,9 @@ interface TabsBackend {
     /**
      * Fingerings for each of [chordIds] in [tuning].
      *
-     * @param tabId the tab the chords are on, if any, so reports of missing shapes name it
-     * @return Map from chord name to its fingerings. Chords that couldn't be fetched are left out.
+     * @param tabId the tab the chords are on, if any, so reports of failed fetches name it
+     * @return Map from chord name to its fingerings, empty for a chord the server has none of.
+     * Chords that couldn't be fetched are left out.
      */
     suspend fun fetchChordVariations(chordIds: List<String>, tuning: ChordTuning, tabId: String? = null): Map<String, List<ChordVariation>>
 
@@ -146,6 +147,15 @@ interface TabsBackend {
      * @throws IllegalStateException if nobody is signed in
      */
     suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus)
+
+    /**
+     * Delete the signed-in user's own private tab from the server, with its invites and access
+     * records. Only a private tab can be deleted, not one waiting for review.
+     *
+     * @throws IllegalStateException if nobody is signed in
+     * @throws AccessDeniedException if the server refuses
+     */
+    suspend fun deleteOwnTab(tabId: String)
 
     /**
      * @return The ID of the artist named [artistName]

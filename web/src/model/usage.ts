@@ -33,6 +33,7 @@ export function settingsAttributes(p: Preferences): Attributes {
     'setting.chord_notation': p.chordNotation,
     'setting.use_flats': p.useFlats,
     'setting.pin_chords': p.pinChords,
+    'setting.pinned_chord_columns': p.pinnedChordColumns?.toString() ?? 'auto',
     'setting.page_turner_mode': p.pageTurnerMode,
     'setting.chord_simplify_level': p.simplifyLevel,
     'setting.chord_simplify_custom': p.simplifyCustom,
@@ -91,6 +92,7 @@ export function tabSource(previousScreen: string | null, playlistId: string | nu
       return 'favorites';
     case '/playlist/:id':
       return 'playlist';
+    case '/create':
     case '/create/tab':
       return 'created';
     default:

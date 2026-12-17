@@ -1,0 +1,7 @@
+Tabs Lite 5: now on tablets, with private tabs you can share, and a more reliable app.
+- Tablet layouts: the tab beside your song list, a navigation rail, pinned chords down the side
+- Private tabs: create them, and invite people to a tab or playlist
+- Playlist sync no longer makes duplicates when you switch accounts
+- Simpler chord simplifying, a baritone guitar in the tuner, and a better PDF export
+- Send feedback or report a problem from the app
+- Many crash and loading fixes

@@ -15,8 +15,9 @@ export function defaultFontSize(phoneDefault: number, width: number, height: num
 }
 
 /**
- * The most chord diagrams wide the pinned chords' rail at the right of the tab can be: none in
- * portrait (they're a row above the tab), two on landscape tablets, one on landscape phones.
+ * The most chord diagrams wide the pinned chords' rail at the right of the tab can be until the
+ * user chooses its width: none in portrait (they're a row above the tab), two on landscape tablets,
+ * one on landscape phones.
  */
 export function chordRailWidth(width: number, height: number): 0 | 1 | 2 {
   if (width <= height) return 0;
@@ -24,12 +25,29 @@ export function chordRailWidth(width: number, height: number): 0 | 1 | 2 {
 }
 
 /**
- * How many chord diagrams wide the rail is: one if the chords fit in one column of `oneColumnHeight`
+ * How many chord diagrams wide the rail is until the user chooses its width: one if the chords fit in one column of `oneColumnHeight`
  * in `availableHeight`, or else up to `maxColumns`, so a tablet shows them all without scrolling
  * where it can. Same rule as the app's `TabPageLayout.chordRailColumns`.
  */
 export function chordRailColumns(maxColumns: number, oneColumnHeight: number, availableHeight: number): number {
   return oneColumnHeight > availableHeight ? Math.max(1, maxColumns) : 1;
+}
+
+/**
+ * The most chord diagrams wide the user can make the rail: as many as fit in `availableWidth` (each
+ * `chordWidth` wide, `gap` apart), but no more than the tab's `chordCount`, and at least one.
+ */
+export function widestChordRail(availableWidth: number, chordWidth: number, gap: number, chordCount: number): number {
+  return Math.max(1, Math.min(chordCount, Math.floor((availableWidth + gap) / (chordWidth + gap))));
+}
+
+/**
+ * How many chord diagrams wide the rail becomes when its edge is dragged `distance` outwards
+ * (negative makes it narrower) from `startColumns`: the nearest whole number of chords, each
+ * `columnWidth` including the space between them, up to `widest`.
+ */
+export function draggedChordRailColumns(startColumns: number, distance: number, columnWidth: number, widest: number): number {
+  return Math.max(1, Math.min(widest, Math.round(startColumns + distance / columnWidth)));
 }
 
 /** Whether the viewport is a tablet's, for the styles that follow the rules above. */

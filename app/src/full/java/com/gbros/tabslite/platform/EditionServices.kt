@@ -8,16 +8,26 @@ import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.EntitlementSource
+import com.gbros.tabslite.data.cast.CastReceiverTransport
+import com.gbros.tabslite.data.cast.CastTransport
+import com.gbros.tabslite.data.cast.NoCastReceiverTransport
+import com.gbros.tabslite.data.cast.NoCastTransport
+import com.gbros.tabslite.utilities.isTelevision
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.gbros.tabslite.data.GoogleSignIn
+import com.gbros.tabslite.data.firebase.BridgedRemotePlaylistStore
+import com.gbros.tabslite.data.firebase.BridgedTabsBackend
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
-import com.gbros.tabslite.utilities.BackendConnection
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.SentryFeedback
 import com.gbros.tabslite.utilities.SentryScreens
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import io.sentry.Sentry
 import io.sentry.SentryLogLevel
 import io.sentry.android.core.SentryAndroid
@@ -31,7 +41,11 @@ import kotlinx.coroutines.CoroutineScope
 object EditionServices {
     val edition = Edition.FULL
 
-    val backend: TabsBackend get() = BackendConnection
+    // the shared Kotlin code builds the queries; these run them with the Firebase SDK
+    private val firestore = FirebaseFirestoreBridge()
+    private val functions = FirebaseFunctionsBridge()
+
+    val backend: TabsBackend by lazy { BridgedTabsBackend(firestore, functions, signedInUid = { Firebase.auth.currentUser?.uid }) }
 
     fun auth(context: Context): AccountAuth = FirebaseAccountAuth(context)
 
@@ -41,30 +55,49 @@ object EditionServices {
 
     fun accountFunctions(): AccountFunctions = FirebaseAccountFunctions()
 
-    fun purchases(context: Context, scope: CoroutineScope): ProPurchases = PlayBillingPurchases(context.applicationContext, scope)
+    fun purchases(context: Context, scope: CoroutineScope): ProPurchases = PlayBillingPurchases(context, scope)
 
-    fun remotePlaylists(): RemotePlaylistStore = FirestoreRemotePlaylistStore()
+    fun remotePlaylists(): RemotePlaylistStore = BridgedRemotePlaylistStore(firestore)
+
+    /**
+     * The phone's link to a TV running Tabs Lite (Google Cast). A TV has none: it's the other end.
+     */
+    fun castTransport(context: Context): CastTransport =
+        if (context.isTelevision()) NoCastTransport else GoogleCastTransport(context)
+
+    /**
+     * The TV app's link to a phone remote. A phone has none.
+     */
+    fun castReceiverTransport(context: Context): CastReceiverTransport =
+        if (context.isTelevision()) GoogleCastReceiverTransport(context) else NoCastReceiverTransport
+
+    /**
+     * The Cast button, which lists the TVs and starts a session
+     */
+    @Composable
+    fun CastButton(modifier: Modifier = Modifier) = CastMediaRouteButton(modifier)
 
     /**
      * Feedback goes to Sentry's User Feedback
      */
-    fun feedback(context: Context): FeedbackSender = SentryFeedback
+    fun feedback(): FeedbackSender = SentryFeedback
 
     /**
      * Keep the backend's cache in memory instead of on the device's storage, which is full. Called
      * before anything uses Firestore.
      */
-    fun keepCacheInMemory() = BackendConnection.keepCacheInMemory()
+    fun keepCacheInMemory() = firestore.keepCacheInMemory()
 
     /**
      * Start Sentry, and send error reports, metrics and StrictMode violations to it
      */
     fun initDiagnostics(app: Application) {
-        initSentry(app)
+        val debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        initSentry(app, debuggable)
         ErrorReports.reporter = SentryErrorReporter
         UsageMetrics.sink = SentryMetricsSink(app)
         // after Sentry has started, which reads its settings and cache from the disk
-        StrictModeWatcher.start(app, debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
+        StrictModeWatcher.start(app, debuggable)
     }
 
     /**
@@ -84,11 +117,10 @@ object EditionServices {
      * Starts Sentry (its automatic start is off in the manifest, which still supplies the DSN and
      * environment) with the filters that keep issues about bugs and keep personal data out.
      */
-    private fun initSentry(app: Application) {
+    private fun initSentry(app: Application, debuggable: Boolean) {
         SentryAndroid.init(app) { options ->
             // enough to see slow screens and startup; errors and metrics aren't sampled. Debug
             // builds keep every trace, so performance work on a phone shows up right away.
-            val debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
             options.tracesSampleRate = if (debuggable) 1.0 else 0.2
             options.isEnableTimeToFullDisplayTracing = true
 

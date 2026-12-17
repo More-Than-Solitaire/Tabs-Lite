@@ -18,16 +18,22 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
@@ -66,25 +72,31 @@ fun TabNote(note: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
  */
 @Composable
 fun NoteDialog(note: String?, onSave: (text: String) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf(note.orEmpty()) }
+    // the cursor starts at the end, to add to the note
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(note.orEmpty(), TextRange(note.orEmpty().length))) }
+    val focusRequester = remember { FocusRequester() }
 
     AlertDialog(
         icon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = null) },
         title = { Text(stringResource(R.string.tab_note_title)) },
         text = {
+            // ready to type, with the keyboard open
+            LaunchedEffect(Unit) { focusRequester.requestFocus() }
             OutlinedTextField(
                 value = text,
-                onValueChange = { text = it.take(TabRepository.MAX_NOTE_LENGTH) },
+                onValueChange = { text = if (it.text.length <= TabRepository.MAX_NOTE_LENGTH) it else it.copy(text = it.text.take(TabRepository.MAX_NOTE_LENGTH)) },
                 placeholder = { Text(stringResource(R.string.tab_note_hint)) },
                 minLines = 3,
                 maxLines = 8,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
             )
         },
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = { onSave(text) }) {
+            TextButton(onClick = { onSave(text.text) }) {
                 Text(stringResource(R.string.generic_action_save))
             }
         },

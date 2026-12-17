@@ -104,8 +104,9 @@ final class SentryMetricsSink: NSObject, Shared.MetricsSink {
 
 final class SentryFeedbackSender: NSObject, Shared.FeedbackSender {
     /// iOS can't take a screenshot of the app for feedback, so `screenshot` is always nil
-    func send(feedback: Shared.UserFeedback, screenshot: (any Shared.Screenshot)?) {
-        guard SentrySetup.isEnabled else { return }
+    func send(feedback: Shared.UserFeedback, screenshot: (any Shared.Screenshot)?) -> Bool {
+        // without Sentry started nothing is sent, which the user is told
+        guard SentrySetup.isEnabled else { return false }
         let email = feedback.email?.trimmingCharacters(in: .whitespacesAndNewlines)
         let hasEmail = !(email ?? "").isEmpty
         // Sentry Cocoa can't capture feedback with a scope of its own (Android passes one), so the tags go on the
@@ -130,5 +131,6 @@ final class SentryFeedbackSender: NSObject, Shared.FeedbackSender {
             }
         }
         UsageMetrics.shared.feedbackSent(hasScreenshot: false, hasEmail: hasEmail, outcome: .success)
+        return true
     }
 }

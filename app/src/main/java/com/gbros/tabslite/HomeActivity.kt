@@ -9,13 +9,25 @@ import android.view.KeyboardShortcutGroup
 import android.view.Menu
 import android.view.ViewGroup
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.gbros.tabslite.data.TvSignIn
+import com.gbros.tabslite.utilities.LocalIsTv
+import com.gbros.tabslite.utilities.openWebPage
+import com.gbros.tabslite.utilities.focusRing
+import com.gbros.tabslite.utilities.isTelevision
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -32,13 +44,16 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class HomeActivity : ComponentActivity() {
+class HomeActivity : FragmentActivity() {
     /**
      * Links that open the app while it's running, for the navigation graph to handle
      */
     private val newIntents = MutableSharedFlow<Intent>(extraBufferCapacity = 1)
 
     private companion object {
+        /** How much bigger text is on a TV than the user's setting */
+        const val TV_FONT_SCALE = 1.25f
+
         /**
          * The app theme setting last shown, so a recreated activity (after rotating, or a theme change) draws
          * its first frame without waiting for the setting to load again; null until it's first loaded
@@ -63,7 +78,9 @@ class HomeActivity : ComponentActivity() {
         // reopened from Recents
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
             handleEmailSignInLink(intent)
+            openOnWebsiteWithoutAccounts(intent)
         }
+        val isTv = isTelevision()
         val appTheme = appContainer.settings.observe { settings -> settings.appTheme }
 
         val composeView = ComposeView(this).apply {
@@ -84,13 +101,25 @@ class HomeActivity : ComponentActivity() {
                     )
                     onDispose { }
                 }
-                AppTheme(theme = theme) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(color = MaterialTheme.colorScheme.background)
-                    ) {
-                        TabsLiteNavGraph(newIntents)
+                // on a TV, read from across the room: text is a quarter bigger than the user's setting
+                val density = LocalDensity.current
+                val screenDensity = remember(density, isTv) {
+                    if (isTv) Density(density.density, density.fontScale * TV_FONT_SCALE) else density
+                }
+                CompositionLocalProvider(LocalIsTv provides isTv, LocalDensity provides screenDensity) {
+                    AppTheme(theme = theme, strongFocus = isTv) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(color = MaterialTheme.colorScheme.background)
+                                // a TV may cut off the edges of the picture
+                                .then(if (isTv) Modifier.padding(horizontal = 24.dp, vertical = 14.dp).focusRing(MaterialTheme.colorScheme.primary) else Modifier)
+                        ) {
+                            // text straight on the background, which would be black in the dark theme too
+                            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+                                TabsLiteNavGraph(newIntents)
+                            }
+                        }
                     }
                 }
             }
@@ -99,11 +128,11 @@ class HomeActivity : ComponentActivity() {
         // wrap the content so Bluetooth page turner presses can be intercepted before Android's
         // touch mode handling swallows the first one. Its focus also stops Android 8.1 and older
         // from focusing (and so opening) the search bar by itself; see HardwareKeyInterceptingLayout
-        val rootLayout = HardwareKeyInterceptingLayout(this).apply {
+        val rootLayout = HardwareKeyInterceptingLayout(this, holdsFocus = !isTv).apply {
             addView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         setContentView(rootLayout)
-        rootLayout.requestFocus()
+        if (isTv) composeView.requestFocus() else rootLayout.requestFocus()
     }
 
     /**
@@ -123,7 +152,17 @@ class HomeActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleEmailSignInLink(intent)
+        openOnWebsiteWithoutAccounts(intent)
         newIntents.tryEmit(intent)
+    }
+
+    /**
+     * The app opens every tabslite.com link, but an edition without accounts can't sign a TV in: send
+     * the link the TV shows on to the website, which can
+     */
+    private fun openOnWebsiteWithoutAccounts(intent: Intent) {
+        val link = intent.dataString ?: return
+        if (!appContainer.edition.accountsAvailable && TvSignIn.isApproveLink(link)) openWebPage(link)
     }
 
     /**

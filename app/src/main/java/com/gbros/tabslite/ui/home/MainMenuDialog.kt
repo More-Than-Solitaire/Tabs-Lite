@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -25,30 +24,19 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,7 +46,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -67,34 +54,18 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.currentWindowSize
-import com.gbros.tabslite.data.AutoscrollMode
-import com.gbros.tabslite.data.FontStyle
-import com.gbros.tabslite.data.ThemeSelection
+import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AppLinks
 import com.gbros.tabslite.utilities.tryOpenUri
 
 /**
- * The settings the main menu changes itself, without opening another screen
- */
-class MenuSettingsActions(
-    val onThemeChange: (ThemeSelection) -> Unit = {},
-    val onFontStyleChange: (FontStyle) -> Unit = {},
-    val onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
-)
-
-/**
  * The app's main menu, opened from the app icon in the home screen's search bar. Creating and
- * importing tabs come first, then the tuner, backups, and the settings people change most; the rest
- * are in Advanced settings.
+ * importing tabs come first, then the tuner, Send feedback and Advanced settings, and backups.
  */
 @Composable
 fun MainMenuDialog(
     modifier: Modifier = Modifier,
-    selectedTheme: ThemeSelection,
-    selectedFontStyle: FontStyle,
-    selectedAutoscrollMode: AutoscrollMode,
-    settingsActions: MenuSettingsActions,
     onDismissRequest: () -> Unit,
     /**
      * Opens the account screen (Tabs Lite Pro), or null to hide it, in an edition without accounts
@@ -113,10 +84,13 @@ fun MainMenuDialog(
     onImportTabClicked: (() -> Unit)?,
     onExportPlaylistsClicked: () -> Unit,
     onImportPlaylistsClicked: () -> Unit,
-    onNavigateToTuner: () -> Unit,
+    /** Opens the tuner, or null to hide it on a device without a microphone */
+    onNavigateToTuner: (() -> Unit)?,
     onNavigateToAdvancedSettings: () -> Unit,
     onSendFeedbackClicked: () -> Unit,
 ) {
+    // a TV has no files to pick, no browser for the links, and creating a tab needs a touchscreen
+    val isTv = LocalIsTv.current
     val windowSize = currentWindowSize()
     // two columns where the window is wider than it's tall, at most 840dp wide on a tablet
     val isWide = windowSize.isWide
@@ -136,63 +110,57 @@ fun MainMenuDialog(
                 Column(modifier = Modifier.heightIn(max = dialogMaxHeight)) {
                     MenuHeader(isWide = isWide, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount, showLeaveReview = showLeaveReview)
 
-                    // creating and importing tabs, the tuner, and backups
-                    val actions: List<MenuSectionContent> = listOf(
-                        { shape ->
+                    // creating and importing tabs, the tuner, feedback and settings
+                    val actions: List<MenuSectionContent> = buildList {
+                        if (!isTv) add { shape ->
                             MenuSection(shape = shape) {
                                 CreateImportButtons(onCreateTabClicked = onCreateTabClicked, onImportTabClicked = onImportTabClicked)
                             }
-                        },
-                        { shape ->
+                        }
+                        add { shape ->
                             MenuSection(shape = shape) {
+                                if (onNavigateToTuner != null) {
+                                    MenuRow(
+                                        icon = Icons.Default.GraphicEq,
+                                        title = stringResource(id = R.string.tuner_title),
+                                        onClick = onNavigateToTuner,
+                                        showChevron = true
+                                    )
+                                }
+                                // near the top, so it shows without scrolling
                                 MenuRow(
-                                    icon = Icons.Default.GraphicEq,
-                                    title = stringResource(id = R.string.tuner_title),
-                                    onClick = onNavigateToTuner,
+                                    icon = Icons.Default.Feedback,
+                                    title = stringResource(id = R.string.menu_action_send_feedback),
+                                    description = stringResource(id = R.string.menu_description_send_feedback),
+                                    onClick = onSendFeedbackClicked
+                                )
+                                MenuRow(
+                                    icon = Icons.Default.Settings,
+                                    title = stringResource(id = R.string.advanced_settings_title),
+                                    onClick = onNavigateToAdvancedSettings,
                                     showChevron = true
                                 )
                             }
-                        },
-                        { shape ->
-                            MenuSection(shape = shape, title = stringResource(id = R.string.menu_section_backup)) {
-                                MenuRow(
-                                    icon = ImageVector.vectorResource(id = R.drawable.ic_download),
-                                    title = stringResource(id = R.string.app_action_import_playlists),
-                                    description = stringResource(id = R.string.menu_description_import_playlists),
-                                    onClick = onImportPlaylistsClicked
-                                )
-                                MenuRow(
-                                    icon = ImageVector.vectorResource(id = R.drawable.ic_upload),
-                                    title = stringResource(id = R.string.app_action_export_playlists),
-                                    onClick = onExportPlaylistsClicked
-                                )
-                            }
-                        },
-                    )
-                    val settings: MenuSectionContent = { shape ->
-                        MenuSection(shape = shape, title = stringResource(id = R.string.menu_section_settings)) {
-                            SettingsRows(
-                                selectedTheme = selectedTheme,
-                                selectedFontStyle = selectedFontStyle,
-                                selectedAutoscrollMode = selectedAutoscrollMode,
-                                actions = settingsActions,
-                                onNavigateToAdvancedSettings = onNavigateToAdvancedSettings
-                            )
                         }
                     }
-                    val feedback: MenuSectionContent = { shape ->
-                        MenuSection(shape = shape) {
+                    val backups: MenuSectionContent = { shape ->
+                        MenuSection(shape = shape, title = stringResource(id = R.string.menu_section_backup)) {
                             MenuRow(
-                                icon = Icons.Default.Feedback,
-                                title = stringResource(id = R.string.menu_action_send_feedback),
-                                description = stringResource(id = R.string.menu_description_send_feedback),
-                                onClick = onSendFeedbackClicked
+                                icon = ImageVector.vectorResource(id = R.drawable.ic_download),
+                                title = stringResource(id = R.string.app_action_import_playlists),
+                                description = stringResource(id = R.string.menu_description_import_playlists),
+                                onClick = onImportPlaylistsClicked
+                            )
+                            MenuRow(
+                                icon = ImageVector.vectorResource(id = R.drawable.ic_upload),
+                                title = stringResource(id = R.string.app_action_export_playlists),
+                                onClick = onExportPlaylistsClicked
                             )
                         }
                     }
 
                     if (isWide) {
-                        // two columns, so the actions and the settings both fit with little scrolling
+                        // two columns, so the actions and the backups both fit with little scrolling
                         Row(
                             modifier = Modifier
                                 .weight(1f, fill = false)
@@ -205,14 +173,15 @@ fun MainMenuDialog(
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                MenuSectionGroup(actions + feedback)
+                                MenuSectionGroup(actions)
                             }
-                            Column(
+                            // a TV has no backups, so the actions fill the width
+                            if (!isTv) Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .verticalScroll(rememberScrollState())
                             ) {
-                                MenuSectionGroup(listOf(settings))
+                                MenuSectionGroup(listOf(backups))
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -224,7 +193,7 @@ fun MainMenuDialog(
                                 .padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            MenuSectionGroup(actions + settings + feedback)
+                            MenuSectionGroup(if (isTv) actions else actions + backups)
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -301,7 +270,8 @@ private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigate
 }
 
 /**
- * The Pro, Leave a review and Donate buttons, for the row they're called from
+ * The Pro, Leave a review and Donate buttons, for the row they're called from. A TV only has Pro, as
+ * it has no browser for the links.
  */
 @Composable
 private fun ProReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
@@ -312,6 +282,7 @@ private fun ProReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeave
             Text(text = stringResource(id = R.string.plus_title))
         }
     }
+    if (LocalIsTv.current) return
     if (showLeaveReview) {
         TextButton(onClick = { uriHandler.tryOpenUri(AppLinks.playStoreListing(context.packageName)) }) {
             Text(text = stringResource(id = R.string.app_action_leave_review))
@@ -405,123 +376,6 @@ private fun MenuRow(icon: ImageVector?, title: String, onClick: () -> Unit, desc
 }
 
 @Composable
-private fun SettingsRows(
-    selectedTheme: ThemeSelection,
-    selectedFontStyle: FontStyle,
-    selectedAutoscrollMode: AutoscrollMode,
-    actions: MenuSettingsActions,
-    onNavigateToAdvancedSettings: () -> Unit,
-) {
-    // the options are listed in the order the menu shows them, which isn't the enums' own
-    DropdownSetting(
-        label = stringResource(R.string.theme_selection_title),
-        selected = selectedTheme,
-        options = listOf(ThemeSelection.System, ThemeSelection.ForceLight, ThemeSelection.ForceDark),
-        optionLabel = { theme ->
-            stringResource(
-                id = when (theme) {
-                    ThemeSelection.System -> R.string.theme_selection_system
-                    ThemeSelection.ForceLight -> R.string.theme_selection_light
-                    ThemeSelection.ForceDark -> R.string.theme_selection_dark
-                }
-            )
-        },
-        onSelect = actions.onThemeChange
-    )
-    DropdownSetting(
-        label = stringResource(R.string.font_style_selection_title),
-        selected = selectedFontStyle,
-        options = listOf(FontStyle.Modern, FontStyle.Mono),
-        optionLabel = { style ->
-            stringResource(
-                id = when (style) {
-                    FontStyle.Modern -> R.string.font_style_selection_modern
-                    FontStyle.Mono -> R.string.font_style_selection_mono
-                }
-            )
-        },
-        onSelect = actions.onFontStyleChange
-    )
-    // Smart Scroll: autoscroll follows the chords being played instead of a set speed
-    val smartScroll = selectedAutoscrollMode == AutoscrollMode.FollowChords
-    ListItem(
-        headlineContent = { Text(text = stringResource(R.string.smart_scroll_title)) },
-        supportingContent = { Text(text = stringResource(R.string.smart_scroll_description)) },
-        trailingContent = {
-            Switch(
-                checked = smartScroll,
-                onCheckedChange = null
-            )
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.toggleable(
-            value = smartScroll,
-            role = Role.Switch,
-            onValueChange = { on -> actions.onAutoscrollModeChange(if (on) AutoscrollMode.FollowChords else AutoscrollMode.Timed) }
-        )
-    )
-    // settings most people won't need to change, including the page turner
-    MenuRow(
-        icon = null,
-        title = stringResource(R.string.advanced_settings_title),
-        onClick = onNavigateToAdvancedSettings,
-        showChevron = true
-    )
-}
-
-/**
- * A setting chosen from a dropdown, with its label beside it
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> DropdownSetting(
-    label: String,
-    selected: T,
-    options: List<T>,
-    optionLabel: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
-            .fillMaxWidth()
-    ) {
-        // the label wraps rather than squeezing the dropdown
-        Text(modifier = Modifier.weight(1f), text = label)
-        var expanded by remember { mutableStateOf(false) }
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = !expanded },
-            modifier = Modifier
-                .width(200.dp)
-                .padding(start = 8.dp)
-        ) {
-            TextField(
-                value = optionLabel(selected),
-                onValueChange = {},
-                readOnly = true,
-                singleLine = true,
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-            )
-            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                options.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(optionLabel(option)) },
-                        onClick = {
-                            onSelect(option)
-                            expanded = false
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun AboutCredit() {
     Text(
         text = stringResource(id = R.string.app_about),
@@ -538,10 +392,6 @@ private fun AboutCredit() {
 private fun MainMenuDialogPreview() {
     AppTheme {
         MainMenuDialog(
-            selectedTheme = ThemeSelection.System,
-            selectedFontStyle = FontStyle.Modern,
-            selectedAutoscrollMode = AutoscrollMode.Timed,
-            settingsActions = MenuSettingsActions(),
             onDismissRequest = {},
             onNavigateToAccount = {},
             onCreateTabClicked = {},
@@ -559,10 +409,6 @@ private fun MainMenuDialogPreview() {
 private fun MainMenuDialogWithoutAccountsPreview() {
     AppTheme {
         MainMenuDialog(
-            selectedTheme = ThemeSelection.System,
-            selectedFontStyle = FontStyle.Modern,
-            selectedAutoscrollMode = AutoscrollMode.Timed,
-            settingsActions = MenuSettingsActions(),
             onDismissRequest = {},
             onNavigateToAccount = null,
             showLeaveReview = false,

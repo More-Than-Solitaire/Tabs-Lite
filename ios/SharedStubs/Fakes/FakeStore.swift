@@ -19,6 +19,7 @@ public struct FakeSettings: Hashable {
     public var chordTuning: ChordTuning? = ChordTuning.standard(.guitar)
     public var useFlats = false
     public var pinChords = false
+    public var pinnedChordColumns: Int?
     public var chordSimplifyLevel = 4
     public var chordSimplifyCustom = false
     public var chordCustomization = ChordCustomization()
@@ -40,6 +41,12 @@ public final class FakeStore {
     public var settings = FakeSettings()
     /// Whether the signed in account has Tabs Lite Pro. Off by default; the app's `-pro` launch argument turns it on.
     public var isPlus = false
+    /// The TV the fakes pretend to be connected to, for screenshots of the remote (`-casting`)
+    public var castingTo: String? = nil
+    /// The tab that TV shows, if it isn't the one open on the phone (`-tvTab`)
+    public var tvTabId: String? = nil
+    /// The tab screens in front, each a remote while casting
+    var tabScreens: Set<ObjectIdentifier> = []
     /// Whether the edition has accounts (`Edition.accountsAvailable`); the `TabsLiteFoss` target turns it off,
     /// so its screens on the fakes look as they do on the shared code
     public var accountsAvailable = true

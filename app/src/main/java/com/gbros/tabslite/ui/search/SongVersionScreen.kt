@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -46,6 +46,7 @@ import com.gbros.tabslite.ui.common.TabPane
 import com.gbros.tabslite.ui.common.TabTarget
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.ui.common.CenteredListWidth
+import com.gbros.tabslite.ui.common.navigationBarPadding
 import com.gbros.tabslite.ui.common.label
 import kotlinx.serialization.Serializable
 
@@ -73,7 +74,7 @@ fun NavGraphBuilder.songVersionScreen(
         val route = navBackStackEntry.toRoute<SongVersionRoute>()
         val app = LocalContext.current.appContainer
         val viewModel = viewModel {
-            SongVersionViewModel(route.songId, app.tabs, app.account, app.nowPlaying, TabType.entries.firstOrNull { it.name == route.type })
+            SongVersionViewModel(route.songId, app.tabs, app.account, TabType.entries.firstOrNull { it.name == route.type })
         }
         SongVersionDestination(
             viewModel = viewModel,
@@ -165,7 +166,7 @@ fun SongVersionScreen(
             }
         }
 
-        CenteredListWidth { sides ->
+        CenteredListWidth(contentPadding = navigationBarPadding()) { sides ->
             LazyColumn(contentPadding = sides) {
                 items(state.versions, key = { it.tabId }) { version ->
                     SongVersionListItem(version = version) {
@@ -213,10 +214,11 @@ private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
             Row(
                 horizontalArrangement = Arrangement.End,
                 modifier = Modifier
-                    .width(48.dp)
+                    .widthIn(min = 48.dp)
             ) {
                 Text(
                     text = version.votes.toString(),
+                    maxLines = 1,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .padding(top = 1.dp)

@@ -3,11 +3,13 @@ package com.gbros.tabslite.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
-import com.gbros.tabslite.data.NowPlayingRepository
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
+import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -18,6 +20,13 @@ import kotlinx.coroutines.launch
  * What the advanced settings screen shows
  */
 data class AdvancedSettingsUiState(
+    val appTheme: ThemeSelection = Settings().appTheme,
+
+    /**
+     * Whether autoscroll scrolls at a set speed or follows the chords being played (Smart Scroll)
+     */
+    val autoscrollMode: AutoscrollMode = Settings().autoscrollMode,
+
     /**
      * How opaque the autoscroll button is while autoscroll runs, from 0 to 1. A Tabs Lite Pro
      * setting, so it's the default without Pro.
@@ -42,21 +51,10 @@ data class AdvancedSettingsUiState(
     val isPlus: Boolean = false,
 
     /**
-     * Whether Pro features are shown at all. Without Pro in this edition, the autoscroll, page
-     * turner and Now Playing settings are hidden rather than locked.
+     * Whether Pro features are shown at all. Without Pro in this edition, the autoscroll and
+     * page turner settings are hidden rather than locked.
      */
     val proAvailable: Boolean = true,
-
-    /**
-     * Whether the search bar suggests the song another app is playing. Always false without Tabs
-     * Lite Pro or notification access, so it's only shown as on while it actually works.
-     */
-    val suggestNowPlaying: Boolean = false,
-
-    /**
-     * Whether the app has the notification access it needs to see what's playing
-     */
-    val nowPlayingAccess: Boolean = false,
 
     /**
      * How chord and note names are shown
@@ -64,8 +62,8 @@ data class AdvancedSettingsUiState(
     val chordNotation: ChordNotation = Settings().chordNotation,
 ) {
     /**
-     * Whether the Pro settings (autoscroll button opacity, hiding the system bars, page turner and
-     * Now Playing) are shown, locked or not
+     * Whether the Pro settings (autoscroll button opacity, hiding the system bars and page turner)
+     * are shown, locked or not
      */
     val showProSettings: Boolean get() = proAvailable
 }
@@ -76,10 +74,11 @@ data class AdvancedSettingsUiState(
 class AdvancedSettingsViewModel(
     private val settings: SettingsRepository,
     private val account: AccountRepository,
-    private val nowPlaying: NowPlayingRepository,
 ) : ViewModel() {
-    val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus, nowPlaying.hasAccess) { settings, isPlus, nowPlayingAccess ->
+    val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus) { settings, isPlus ->
         AdvancedSettingsUiState(
+            appTheme = settings.appTheme,
+            autoscrollMode = settings.autoscrollMode,
             // Tabs Lite Pro settings, shown as the defaults without Pro
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
@@ -87,11 +86,21 @@ class AdvancedSettingsViewModel(
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             isPlus = isPlus,
             proAvailable = account.proAvailable,
-            suggestNowPlaying = settings.suggestNowPlaying && isPlus && nowPlayingAccess,
-            nowPlayingAccess = nowPlayingAccess,
             chordNotation = settings.chordNotation,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable))
+
+    fun setAppTheme(theme: ThemeSelection) {
+        viewModelScope.launch { settings.setAppTheme(theme) }
+    }
+
+    /**
+     * Set whether autoscroll scrolls at a set speed or follows the chords being played
+     */
+    fun setAutoscrollMode(mode: AutoscrollMode) {
+        viewModelScope.launch { settings.setAutoscrollMode(mode) }
+        UsageMetrics.tabAutoscrollModeChanged(mode)
+    }
 
     /**
      * Set how opaque the autoscroll button is while autoscrolling, a Tabs Lite Pro setting
@@ -119,20 +128,7 @@ class AdvancedSettingsViewModel(
         viewModelScope.launch { settings.setPageTurnerMode(mode) }
     }
 
-    /**
-     * Suggest the song another app is playing in the search bar. Without notification access the
-     * screen also sends the user to the system settings to give it.
-     */
-    fun setSuggestNowPlaying(enabled: Boolean) {
-        viewModelScope.launch { nowPlaying.setSuggestNowPlaying(enabled) }
-    }
-
     fun setChordNotation(notation: ChordNotation) {
         viewModelScope.launch { settings.setChordNotation(notation) }
     }
-
-    /**
-     * Check notification access again, e.g. on coming back from the system settings
-     */
-    fun refreshNowPlayingAccess() = nowPlaying.refreshAccess()
 }

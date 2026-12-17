@@ -14,7 +14,6 @@ import com.gbros.tabslite.data.PlaylistRepository.NetworkState
 import com.gbros.tabslite.data.copySavedData
 import com.gbros.tabslite.data.getInstance
 import com.gbros.tabslite.data.inMemory
-import com.gbros.tabslite.data.media.MediaSessionNowPlayingSource
 import com.gbros.tabslite.platform.AndroidTabPdfWriter
 import com.gbros.tabslite.platform.AudioTrackOutput
 import com.gbros.tabslite.platform.ContentResolverDocumentFiles
@@ -54,10 +53,11 @@ class AndroidAppContainer private constructor(
     accountFunctions = EditionServices.accountFunctions(),
     purchases = { scope -> EditionServices.purchases(context, scope) },
     remotePlaylists = EditionServices.remotePlaylists(),
-    nowPlayingSource = MediaSessionNowPlayingSource(context),
+    castTransport = EditionServices.castTransport(context),
+    castReceiverTransport = EditionServices.castReceiverTransport(context),
     documents = ContentResolverDocumentFiles(context.contentResolver),
     tabPdfWriter = AndroidTabPdfWriter,
-    feedback = EditionServices.feedback(context),
+    feedback = EditionServices.feedback(),
     newAudioInput = { MicrophoneAudioInput(context) },
     newAudioOutput = { AudioTrackOutput() },
     compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") },

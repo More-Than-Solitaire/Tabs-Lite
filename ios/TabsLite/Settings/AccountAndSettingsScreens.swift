@@ -3,8 +3,7 @@ import CryptoKit
 import SharedStubs
 import SwiftUI
 
-/// Advanced settings (`AdvancedSettingsScreen.kt`). Android's Now Playing suggestion is left out: iOS doesn't
-/// let apps see what other apps are playing.
+/// Advanced settings (`AdvancedSettingsScreen.kt`).
 struct AdvancedSettingsScreen: View {
     let viewModel: any AdvancedSettingsViewModeling
     @Environment(Router.self) private var router
@@ -13,6 +12,20 @@ struct AdvancedSettingsScreen: View {
 
     var body: some View {
         Form {
+            Section {
+                Picker(L.s("theme_selection_title"), selection: Binding(get: { state.appTheme }, set: { viewModel.setAppTheme(theme: $0) })) {
+                    ForEach(ThemeSelection.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Picker(selection: Binding(get: { state.autoscrollMode }, set: { viewModel.setAutoscrollMode(mode: $0) })) {
+                    ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(L.s("autoscroll_mode_selection_title"))
+                        Text(state.autoscrollMode.detail).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+
             // Pro settings: without Pro they're disabled at their defaults, and a button gets Pro. An
             // edition without Pro leaves them out.
             if state.showProSettings {
@@ -154,7 +167,7 @@ struct AccountScreen: View {
                         Text(L.s("account_plus_inactive")).font(.subheadline).foregroundStyle(.secondary)
                     }
                     Text(L.s("plus_intro")).font(.subheadline)
-                    ForEach(["plus_benefit_sync", "plus_benefit_share", "plus_benefit_pedal", "plus_benefit_tuner", "plus_benefit_chord_tunings", "plus_benefit_simplify", "plus_benefit_support"], id: \.self) { key in
+                    ForEach(["plus_benefit_sync", "plus_benefit_share", "plus_benefit_cast", "plus_benefit_pedal", "plus_benefit_tuner", "plus_benefit_chord_tunings", "plus_benefit_simplify", "plus_benefit_support"], id: \.self) { key in
                         Label(L.s(key), systemImage: "checkmark.circle.fill")
                             .font(.subheadline)
                             .labelStyle(BenefitLabelStyle())

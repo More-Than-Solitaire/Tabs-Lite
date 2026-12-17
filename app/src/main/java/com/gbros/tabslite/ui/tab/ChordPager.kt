@@ -2,12 +2,29 @@ package com.gbros.tabslite.ui.tab
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RichTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,35 +40,84 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.ui.theme.AppTheme
+import kotlinx.coroutines.launch
 
 /**
  * The chord title above a pager of chord diagrams, shared by the fret and piano chord pagers
+ *
+ * @param info Shown when the info icon beside the title is tapped; there's no icon without it
+ * @param note Shown under the title
  */
 @Composable
 private fun TitledChordPager(
     title: String,
     pageCount: Int,
     modifier: Modifier = Modifier,
+    info: String? = null,
+    note: String? = null,
     page: @Composable (page: Int) -> Unit,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = title,
-            fontSize = MaterialTheme.typography.headlineLarge.fontSize,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier
-                .fillMaxWidth(),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                fontSize = MaterialTheme.typography.headlineLarge.fontSize,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (info != null) InfoTooltipButton(info)
+        }
+
+        if (note != null) {
+            Text(
+                text = note,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+            )
+        }
 
         HorizontalIndicatorPager(
             modifier = modifier,
             pageCount = pageCount
         ) { pageIndex ->
             page(pageIndex)
+        }
+    }
+}
+
+/**
+ * An info icon that shows [text] in a tooltip when it's tapped, until something else is
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InfoTooltipButton(text: String) {
+    val tooltip = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
+    // the tooltip may go up to the edge of the window, under the navigation buttons in landscape
+    val navigationBars = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal).asPaddingValues()
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { RichTooltip(modifier = Modifier.padding(navigationBars).padding(horizontal = 8.dp)) { Text(text) } },
+        state = tooltip,
+    ) {
+        IconButton(onClick = { scope.launch { tooltip.show() } }) {
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = stringResource(R.string.chord_missing_info_description),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -100,13 +166,21 @@ fun PianoChordPager(
     }
 }
 
+/**
+ * Pager of fret diagrams for one chord
+ *
+ * @param info Shown when the info icon beside the title is tapped, e.g. that these are a simpler chord's shapes
+ * @param note Shown under the title, e.g. that there are no shapes
+ */
 @Composable
 fun ChordPager(
     title: String,
     modifier: Modifier = Modifier,
-    chordVariations: List<ChordVariation>
+    chordVariations: List<ChordVariation>,
+    info: String? = null,
+    note: String? = null,
 ) {
-    TitledChordPager(title = title, pageCount = chordVariations.size, modifier = modifier) { page ->
+    TitledChordPager(title = title, pageCount = chordVariations.size, modifier = modifier, info = info, note = note) { page ->
         ChordDiagram(
             variation = chordVariations[page],
             modifier = Modifier

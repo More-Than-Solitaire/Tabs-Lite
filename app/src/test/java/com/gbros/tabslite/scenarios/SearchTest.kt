@@ -157,6 +157,15 @@ class SearchTest {
     }
 
     @Test
+    fun anArtistsSongsShowTheArtistNameInTheSearchBar() = app.scenario {
+        val oasis = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+
+        val screen = newArtistSongs(oasis.artistId, oasis.artistName)
+
+        assertEquals("Oasis", screen.searchBar.query)
+    }
+
+    @Test
     fun anArtistsSongsLeaveOutOtherSongsWithNoName() = app.scenario {
         val oasis = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         backend.addTab(songName = "", artistName = "Someone Else")

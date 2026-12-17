@@ -20,6 +20,15 @@ struct LaunchArguments {
     /// `-pro`: start with a Tabs Lite Pro account instead of a free one
     var pro: Bool { has("-pro") }
 
+    /// `-casting`: the fakes are connected to a TV, so a tab opens as its remote (with `-pro`)
+    var casting: Bool { has("-casting") }
+
+    /// `-pinChords`: the fakes start with the chords pinned
+    var pinChords: Bool { has("-pinChords") }
+
+    /// `-tvTab <tab ID>`: with `-casting`, the TV shows this tab instead of the one open on the phone
+    var tvTab: String? { value(after: "-tvTab") }
+
     /// `-tab <name>`: start on this tab of the tab bar (an `AppTab`)
     var tab: AppTab? { value(after: "-tab").flatMap(AppTab.init(rawValue:)) }
 

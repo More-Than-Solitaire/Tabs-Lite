@@ -211,7 +211,7 @@ struct PlaylistsScreen: View {
     }
 }
 
-/// The settings and app menu (Android's `AboutDialog`): appearance, autoscroll, backups, creating tabs,
+/// The settings and app menu (Android's `MainMenuDialog`): the font, backups, creating tabs,
 /// the account, advanced settings and feedback
 struct SettingsScreen: View {
     let viewModel: any HomeViewModeling
@@ -243,19 +243,8 @@ struct SettingsScreen: View {
             }
 
             Section(L.s("menu_section_settings")) {
-                Picker(L.s("theme_selection_title"), selection: Binding(get: { state.appTheme }, set: { viewModel.setAppTheme(theme: $0) })) {
-                    ForEach(ThemeSelection.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
                 Picker(L.s("font_style_selection_title"), selection: Binding(get: { state.fontStyle }, set: { viewModel.setTextStyle(style: $0) })) {
                     ForEach(FontStyle.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                Picker(selection: Binding(get: { state.autoscrollMode }, set: { viewModel.setAutoscrollMode(mode: $0) })) {
-                    ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
-                } label: {
-                    VStack(alignment: .leading) {
-                        Text(L.s("autoscroll_mode_selection_title"))
-                        Text(state.autoscrollMode.detail).font(.caption).foregroundStyle(.secondary)
-                    }
                 }
                 NavigationLink(value: Route.advancedSettings) {
                     Label(L.s("advanced_settings_title"), systemImage: "slider.horizontal.3")

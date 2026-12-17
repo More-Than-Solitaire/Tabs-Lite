@@ -235,6 +235,7 @@ interface DataAccess {
                     when :destNxt then :src
                     else prev_entry_id
                     END)
+            WHERE entry_id IN (:src, :srcPrv, :srcNxt, :destPrv, :destNxt)
             """)
     suspend fun relinkMovedEntry(srcPrv: Int?, srcNxt: Int?, src: Int, destPrv: Int?, destNxt: Int?)
 
@@ -281,6 +282,24 @@ interface DataAccess {
 
     @Query("SELECT entry_id FROM playlist_entry WHERE playlist_id = :playlistId AND tab_id = :tabId")
     suspend fun getEntryIdsOfTab(playlistId: Int, tabId: String): List<Int>
+
+    @Query("SELECT entry_id FROM playlist_entry WHERE tab_id = :tabId")
+    suspend fun getEntryIdsOfTabInAllPlaylists(tabId: String): List<Int>
+
+    @Query("DELETE FROM tabs WHERE id = :tabId")
+    suspend fun deleteTabRow(tabId: String)
+
+    /**
+     * Forget the tab with [tabId] here: remove it from every playlist (Favorites included), linking
+     * the neighbours of each entry to each other, and delete the stored tab
+     */
+    @Transaction
+    suspend fun deleteTab(tabId: String) {
+        for (entryId in getEntryIdsOfTabInAllPlaylists(tabId)) {
+            unlinkAndDelete(getEntryById(entryId) ?: continue)
+        }
+        deleteTabRow(tabId)
+    }
 
     /**
      * Link [entry]'s neighbours to each other and delete it. [entry] must have its current links.

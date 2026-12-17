@@ -32,14 +32,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tab.editor.CommonChords
 import com.gbros.tabslite.data.tab.editor.sanitizeChordName
 import com.gbros.tabslite.ui.theme.AppTheme
-
-private val COMMON_CHORDS: List<String> = run {
-    val roots = listOf("C", "D", "E", "F", "G", "A", "B", "Bb", "Eb", "F#", "C#", "Ab")
-    val qualities = listOf("", "m", "7", "m7", "maj7", "sus2", "sus4", "add9", "dim", "aug")
-    qualities.flatMap { quality -> roots.map { root -> root + quality } }
-}
 
 private const val MAX_SUGGESTIONS = 18
 
@@ -60,7 +55,7 @@ fun ChordPickerDialog(
     val focusRequester = remember { FocusRequester() }
     val cleanChord = sanitizeChordName(chord.text)
     val suggestions = remember(chord.text, usedChords) {
-        (usedChords + COMMON_CHORDS).distinct()
+        (usedChords + CommonChords.ALL).distinct()
             .filter { it.startsWith(chord.text.trim(), ignoreCase = true) }
             .take(MAX_SUGGESTIONS)
     }

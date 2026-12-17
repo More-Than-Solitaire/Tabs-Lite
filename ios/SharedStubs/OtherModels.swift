@@ -97,6 +97,10 @@ public struct TunerReading: Hashable, Sendable {
         self.stringIndex = stringIndex
         self.inTune = inTune
     }
+
+    /// `TunerReading.almostInTune`; `KotlinMirrorAgreementTests` checks the threshold against Kotlin's
+    public static let almostInTuneCents = 5.0
+    public var almostInTune: Bool { !inTune && abs(cents) <= Self.almostInTuneCents }
 }
 
 /// A sample of `TuningPresets` for the fakes, each instrument's standard tuning first. The app lists Kotlin's
@@ -189,13 +193,17 @@ public enum TabFileFormat: String, CaseIterable, Hashable, Sendable {
 /// value is the Android string's name, which is also its key in `Localizable.xcstrings`.
 public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageAccessRemoveFailed = "message_access_remove_failed"
+    case messageCastAppMissing = "message_cast_app_missing"
+    case messageCastFailed = "message_cast_failed"
+    case messageCastTabNotShown = "message_cast_tab_not_shown"
+    case messageCastTabTooLong = "message_cast_tab_too_long"
     case messageChordFollowMicrophoneError = "message_chord_follow_microphone_error"
     case messageChordFollowNeedsMicrophone = "message_chord_follow_needs_microphone"
-    /// Not one of Kotlin's: the fakes show it for a chord the sample data has no shape for
     case messageChordLoadFailed = "message_chord_load_failed"
     case messageErrorCreatingSong = "message_error_creating_song"
     case messageExportFailed = "message_export_failed"
     case messageExportSuccess = "message_export_success"
+    case messageFeedbackFailed = "message_feedback_failed"
     case messageFeedbackSent = "message_feedback_sent"
     case messageFixFailed = "message_fix_failed"
     case messageImportFailed = "message_import_failed"
@@ -238,11 +246,14 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageTabCreationFailed = "message_tab_creation_failed"
     case messageTabCreationFailedMissingArguments = "message_tab_creation_failed_missing_arguments"
     case messageTabJoinToOpen = "message_tab_join_to_open"
+    case messageTabDeleteFailed = "message_tab_delete_failed"
     case messageTabLoadFromPlaylistUnexpectedError = "message_tab_load_from_playlist_unexpected_error"
     case messageTabLoadNoInternet = "message_tab_load_no_internet"
     case messageTabLoadUnexpectedError = "message_tab_load_unexpected_error"
     case messageTabNotFound = "message_tab_not_found"
+    case messageTabNotOnTv = "message_tab_not_on_tv"
     case messageTabPlaylistEntryNotFound = "message_tab_playlist_entry_not_found"
+    case messageTabReloaded = "message_tab_reloaded"
     case messageTabSaveFailed = "message_tab_save_failed"
     case messageTabStatusChangeFailed = "message_tab_status_change_failed"
     case messageTabUnavailableForLegalReasons = "message_tab_unavailable_for_legal_reasons"

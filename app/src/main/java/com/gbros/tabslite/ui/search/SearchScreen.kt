@@ -61,6 +61,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.CenteredListWidth
+import com.gbros.tabslite.ui.common.navigationBarPadding
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.ListMaxWidth
 import com.gbros.tabslite.ui.common.readableWidth
@@ -78,14 +79,14 @@ data class SearchRoute(val query: String)
  * Every song by an artist, from an artist name on a tab
  */
 @Serializable
-data class ArtistSongsRoute(val artistId: String)
+data class ArtistSongsRoute(val artistId: String, val artistName: String = "")
 
 fun NavController.navigateToSearch(query: String) {
     navigate(SearchRoute(query))
 }
 
-fun NavController.navigateToArtistSongs(artistId: String) {
-    navigate(ArtistSongsRoute(artistId))
+fun NavController.navigateToArtistSongs(artistId: String, artistName: String) {
+    navigate(ArtistSongsRoute(artistId, artistName))
 }
 
 /**
@@ -130,6 +131,7 @@ fun NavGraphBuilder.artistSongsScreen(
     composable<ArtistSongsRoute> { navBackStackEntry ->
         SearchDestination(
             artistId = navBackStackEntry.toRoute<ArtistSongsRoute>().artistId,
+            artistName = navBackStackEntry.toRoute<ArtistSongsRoute>().artistName,
             onNavigateToSongId = onNavigateToSongId,
             onNavigateToSearch = onNavigateToSearch,
             onNavigateBack = onNavigateBack,
@@ -147,6 +149,7 @@ fun NavGraphBuilder.artistSongsScreen(
 private fun SearchDestination(
     query: String = "",
     artistId: String? = null,
+    artistName: String = "",
     letUserChooseTypes: Boolean = true,
     onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
     onNavigateToSearch: (String) -> Unit,
@@ -157,7 +160,7 @@ private fun SearchDestination(
     tabPane: TabPane?,
 ) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel { SearchViewModel(query, artistId, letUserChooseTypes, app.tabs, app.settings, app.nowPlaying, app.account) }
+    val viewModel = viewModel { SearchViewModel(query, artistId, letUserChooseTypes, app.tabs, app.settings, app.account, artistName) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBar = rememberTabsSearchBarState(viewModel.tabSearchBarViewModel)
 
@@ -240,7 +243,7 @@ fun SearchScreen(
                 }
             }
         } else {
-            CenteredListWidth { sides ->
+            CenteredListWidth(contentPadding = navigationBarPadding()) { sides ->
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), state = lazyColumnState, contentPadding = sides) {
                     items(items = state.results, key = { it.song.songId }) { result ->
                         SearchResultCard(result) {

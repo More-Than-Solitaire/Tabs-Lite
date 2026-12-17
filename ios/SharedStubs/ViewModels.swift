@@ -18,9 +18,7 @@ public protocol HomeViewModeling: AnyObject, Observable {
     var tabSearchBarViewModel: any TabSearchBarViewModeling { get }
 
     func onStorageFullTryAgain()
-    func setAppTheme(theme: ThemeSelection)
     func setTextStyle(style: FontStyle)
-    func setAutoscrollMode(mode: AutoscrollMode)
     func sortFavorites(sortBy: SortBy)
     func sortPopular(sortBy: SortBy)
     func sortPlaylists(sortBy: PlaylistsSortBy)
@@ -55,6 +53,11 @@ public protocol SongVersionViewModeling: AnyObject, Observable {
     func onTypeSelected(type: TabType)
 }
 
+/// `ui.cast.CastBarViewModel`
+public protocol CastBarViewModeling: AnyObject, Observable {
+    var state: CastBarUiState { get }
+}
+
 /// `ui.tab.TabViewModel`, shared by `TabRoute` and `PlaylistEntryRoute`
 public protocol TabViewModeling: AnyObject, Observable {
     var state: TabUiState { get }
@@ -71,7 +74,19 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onAutoscrollSliderValueChange(newValue: Double)
     func onAutoscrollSliderValueChangeFinished()
     func onAutoscrollButtonClick()
+    /// The screen is the one the user looks at, until `onScreenHidden`: only that one shows its tab on a TV
+    func onScreenShown()
     func onScreenHidden()
+    // the remote, while connected to a TV
+    func onCastStop()
+    func onCastRetry()
+    func onCastAutoscroll(running: Bool)
+    func onCastAutoscrollSpeed(speed: Double)
+    func onCastScrollPage(forward: Bool)
+    func onCastSeek(percent: Double)
+    func onCastTranspose(halfSteps: Int)
+    func onCastSimplify(enabled: Bool)
+    func onCastZoom(bigger: Bool)
     func onAutoscrollModeChange(mode: AutoscrollMode)
     func onMicrophonePermissionResult(granted: Bool)
     /// Follow the chords through the microphone (only once its permission is granted); restarts if it's listening
@@ -91,6 +106,7 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation)
     func onChordNotationChange(notation: ChordNotation)
     func onChordsPinnedToggled(pinChords: Bool)
+    func onPinnedChordColumnsChange(columns: Int)
     func onSimplifyOpened()
     func onSimplifyLevelChange(level: Int)
     func onSimplifyCustomizeToggled(customize: Bool)
@@ -238,6 +254,8 @@ public protocol TuningPickerViewModeling: AnyObject, Observable {
 /// `ui.settings.AdvancedSettingsViewModel`
 public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
     var state: AdvancedSettingsUiState { get }
+    func setAppTheme(theme: ThemeSelection)
+    func setAutoscrollMode(mode: AutoscrollMode)
     func setAutoscrollButtonOpacity(opacity: Double)
     func setAutoscrollHideSystemBars(hide: Bool)
     func setPageTurnerMode(mode: PageTurnerMode)
@@ -285,6 +303,8 @@ public protocol ViewModelFactory: AnyObject {
     func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling
     /// The share sheet of the private tab `tabId`
     func tabSharing(tabId: String) -> any TabSharingViewModeling
+    /// The bar shown while casting
+    func castBar() -> any CastBarViewModeling
 }
 
 extension ViewModelFactory {

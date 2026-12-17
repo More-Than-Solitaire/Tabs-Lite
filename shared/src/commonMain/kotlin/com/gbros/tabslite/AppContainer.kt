@@ -8,11 +8,16 @@ import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
+import com.gbros.tabslite.data.cast.CastRepository
+import com.gbros.tabslite.data.cast.CastReceiver
+import com.gbros.tabslite.data.cast.CastReceiverTransport
+import com.gbros.tabslite.data.cast.CastTransport
+import com.gbros.tabslite.data.cast.NoCastReceiverTransport
+import com.gbros.tabslite.data.cast.NoCastTransport
 import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.GoogleSignIn
-import com.gbros.tabslite.data.NowPlayingRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.ProPurchases
@@ -20,7 +25,6 @@ import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.UsageReporter
-import com.gbros.tabslite.data.media.NowPlayingSource
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.ui.tab.TabPdfWriter
 import com.gbros.tabslite.utilities.DocumentFiles
@@ -35,6 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.concurrent.atomics.AtomicBoolean
 
@@ -70,7 +75,6 @@ open class AppContainer(
     accountFunctions: AccountFunctions,
     purchases: (CoroutineScope) -> ProPurchases,
     remotePlaylists: RemotePlaylistStore,
-    nowPlayingSource: NowPlayingSource,
     val documents: DocumentFiles,
     val tabPdfWriter: TabPdfWriter,
     val feedback: FeedbackSender,
@@ -78,6 +82,8 @@ open class AppContainer(
     private val newAudioOutput: () -> AudioOutput,
     private val compactDatabase: () -> Unit,
     val storageFull: Boolean = false,
+    private val castTransport: CastTransport = NoCastTransport,
+    castReceiverTransport: CastReceiverTransport = NoCastReceiverTransport,
 ) {
     private val dataAccess: DataAccess get() = database.dataAccess()
 
@@ -126,7 +132,11 @@ open class AppContainer(
 
     val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, appScope) }
 
-    val nowPlaying: NowPlayingRepository by lazy { NowPlayingRepository(settings, account, nowPlayingSource) }
+    /** The phone as a remote for the TV app; casting only happens with a real [CastTransport] */
+    val cast: CastRepository by lazy { CastRepository(castTransport, appScope) }
+
+    /** The TV app as that remote controls it; commands only arrive with a real [CastReceiverTransport] */
+    val castReceiver: CastReceiver by lazy { CastReceiver(castReceiverTransport, appScope) }
 
     /**
      * Reports once a day that the app was used, with the user's settings, and once a month how
@@ -191,6 +201,10 @@ open class AppContainer(
     protected open fun startWork() {
         account.start()
         playlists.start(sync = !storageFull)
+        appScope.launch {
+            account.isPlus.first { it }
+            castTransport.start()
+        }
 
         appScope.launch {
             // these writes are the first database access on startup, so they're where a full or
@@ -206,14 +220,12 @@ open class AppContainer(
 
     /**
      * Called when the app comes to the foreground. Downloads that failed while it was in the
-     * background (where the system may block its network access) are tried again, and notification
-     * access is checked again, since the user may have changed it in the system settings. The day's
-     * use is reported, if the app stayed open since another day.
+     * background (where the system may block its network access) are tried again. The day's use is
+     * reported, if the app stayed open since another day.
      */
     open fun onAppForeground() {
         if (!isBackgroundWorkStarted) return
         playlists.retryMissingTabDownloads()
-        nowPlaying.refreshAccess()
         reportUsage()
     }
 

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Tabs Lite on TV</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { display: flex; align-items: center; justify-content: center; background: #121212; color: #e6e1e5; font: 32px/1.4 system-ui, sans-serif; text-align: center; }
+  </style>
+</head>
+<body>
+  <!--
+    The Cast receiver registered for Tabs Lite (application ID 57B97574). Tabs Lite's Android TV app
+    is the real receiver (Cast Connect), which a phone's Cast session launches; the TV app, not
+    this page, loads and draws the tab. This page only runs on a Cast device that doesn't have the
+    TV app installed, and tells the person what to do. It tells the phone too, in the app's own
+    messages (CastTvMessage.NotInstalled in CastMessages.kt).
+  -->
+  <p>To show tabs here, install Tabs Lite from Google Play on this TV, then cast again.<br>It needs an Android TV or Google TV.</p>
+  <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+  <script>
+    var context = cast.framework.CastReceiverContext.getInstance();
+    var namespace = 'urn:x-cast:com.gbros.tabslite';
+    // the phone asks for a tab as soon as it's connected
+    context.addCustomMessageListener(namespace, function (event) {
+      context.sendCustomMessage(namespace, event.senderId, { v: 1, message: { type: 'NotInstalled' } });
+    });
+    context.start({ customNamespaces: { [namespace]: cast.framework.system.MessageType.JSON } });
+  </script>
+</body>
+</html>

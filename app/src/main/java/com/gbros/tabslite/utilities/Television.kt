@@ -1,0 +1,194 @@
+package com.gbros.tabslite.utilities
+
+import android.app.UiModeManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.view.View
+import android.view.ViewTreeObserver
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusEventModifierNode
+import androidx.compose.ui.focus.FocusState
+import androidx.compose.ui.focus.FocusTargetModifierNode
+import androidx.compose.ui.focus.Focusability
+import androidx.compose.ui.focus.getFocusedRect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.KeyInputModifierNode
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.findNearestAncestor
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.requireView
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.dp
+
+/**
+ * Whether the app is running on a TV (Android TV, Google TV), where it's used from across a room
+ * with a remote: a D-pad, no touch, bigger text.
+ */
+fun Context.isTelevision(): Boolean =
+    getSystemService(UiModeManager::class.java)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+
+/** Whether the device has a microphone, which most TVs don't: without one there's no tuner, and no following the chords */
+fun Context.hasMicrophone(): Boolean = packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
+
+/**
+ * Whether the screens are being shown on a TV. Provided by `HomeActivity`; false elsewhere,
+ * including in previews and tests unless they provide it.
+ */
+val LocalIsTv = compositionLocalOf { false }
+
+
+/**
+ * Draw a ring around whichever control inside this has focus, so it can be seen from across a room
+ * which one the TV remote is on. Put it on the whole screen; dialogs are windows of their own, which
+ * it doesn't reach (they have the theme's stronger focus tint).
+ */
+fun Modifier.focusRing(color: Color): Modifier = this then FocusRingElement(color)
+
+private data class FocusRingElement(private val color: Color) : ModifierNodeElement<FocusRingNode>() {
+    override fun create() = FocusRingNode(color)
+
+    override fun update(node: FocusRingNode) {
+        node.color = color
+        node.invalidateDraw()
+    }
+}
+
+private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNode, KeyInputModifierNode, TraversableNode {
+    override val traverseKey: Any = FocusRingNode
+
+    /** Whether what has focus is marked with [noFocusRing] */
+    var hidden = false
+        set(value) {
+            field = value
+            invalidateDraw()
+        }
+
+    // never takes focus itself; it's here to ask where the focus inside it is
+    private val focusTarget = delegate(FocusTargetModifierNode(Focusability.Never))
+    private var bounds: Rect? = null
+
+    // Compose doesn't report when the focused control changes or moves (as it scrolls), so look where it
+    // is before each frame that's drawn
+    private val beforeDraw = ViewTreeObserver.OnPreDrawListener {
+        val focused = focusTarget.getFocusedRect()
+        if (focused != bounds) {
+            bounds = focused
+            invalidateDraw()
+        }
+        true
+    }
+    private var observedView: View? = null
+
+    override fun onAttach() {
+        observedView = requireView().also { it.viewTreeObserver.addOnPreDrawListener(beforeDraw) }
+    }
+
+    override fun onDetach() {
+        observedView?.viewTreeObserver?.removeOnPreDrawListener(beforeDraw)
+        observedView = null
+        bounds = null
+    }
+
+    // a key on the remote may move the focus without anything else drawing a frame
+    override fun onPreKeyEvent(event: KeyEvent): Boolean {
+        observedView?.postInvalidateOnAnimation()
+        return false
+    }
+
+    override fun onKeyEvent(event: KeyEvent): Boolean = false
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        if (hidden) return
+        val bounds = bounds?.takeUnless { it.isEmpty } ?: return
+        val width = 3.dp.toPx()
+        // inside the control's edge, so it isn't cut off at the edge of the screen
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(bounds.left + width / 2, bounds.top + width / 2),
+            size = Size(bounds.width - width, bounds.height - width),
+            cornerRadius = CornerRadius(minOf(bounds.height / 2, 20.dp.toPx())),
+            style = Stroke(width),
+        )
+    }
+
+    companion object
+}
+
+/**
+ * Don't draw the [focusRing] while the focus target after this has focus itself. For an area that takes focus so
+ * the remote can scroll it, where a ring around the whole area says nothing. The controls inside it still get one.
+ */
+fun Modifier.noFocusRing(): Modifier = this then NoFocusRingElement
+
+private data object NoFocusRingElement : ModifierNodeElement<NoFocusRingNode>() {
+    override fun create() = NoFocusRingNode()
+
+    override fun update(node: NoFocusRingNode) {}
+}
+
+private class NoFocusRingNode : Modifier.Node(), FocusEventModifierNode {
+    private var hiddenRing: FocusRingNode? = null
+
+    override fun onFocusEvent(focusState: FocusState) {
+        if (focusState.isFocused) {
+            hiddenRing = (findNearestAncestor(FocusRingNode) as? FocusRingNode)?.also { it.hidden = true }
+        } else {
+            showRing()
+        }
+    }
+
+    override fun onDetach() = showRing()
+
+    private fun showRing() {
+        hiddenRing?.hidden = false
+        hiddenRing = null
+    }
+}
+
+/**
+ * Make a text field, or the read-only one a dropdown opens from, work with a TV remote. A text field keeps
+ * the D-pad to itself, to move its cursor, so the remote may not be able to leave it; here the D-pad moves
+ * on to the next control. While the on-screen keyboard is open it has the remote, so this doesn't affect
+ * typing. Elsewhere than on a TV this changes nothing.
+ *
+ * @param onSelect What Select does: opens the dropdown, or shows the keyboard again
+ */
+@Composable
+fun Modifier.tvFieldKeys(onSelect: () -> Unit): Modifier {
+    if (!LocalIsTv.current) return this
+    val focusManager = LocalFocusManager.current
+    return onPreviewKeyEvent { event ->
+        val direction = when (event.key) {
+            Key.DirectionUp -> FocusDirection.Up
+            Key.DirectionDown -> FocusDirection.Down
+            Key.DirectionLeft -> FocusDirection.Left
+            Key.DirectionRight -> FocusDirection.Right
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> null
+            else -> return@onPreviewKeyEvent false
+        }
+        if (event.type == KeyEventType.KeyDown) {
+            if (direction != null) focusManager.moveFocus(direction) else if (event.nativeKeyEvent.repeatCount == 0) onSelect()
+        }
+        true
+    }
+}
