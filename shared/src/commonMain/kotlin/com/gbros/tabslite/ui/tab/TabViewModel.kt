@@ -389,6 +389,11 @@ data class TabUiState(
     val loadingState: LoadingState = LoadingState.Loading,
 
     /**
+     * Whether the tab shown is being downloaded again because the user asked
+     */
+    val isReloading: Boolean = false,
+
+    /**
      * The tab, once it's stored (its content may still be downloading)
      */
     val tab: Tab? = null,
@@ -658,6 +663,9 @@ class TabViewModel(
         val listening: Boolean = false,
         val followState: ChordFollowState? = null,
         val changingStatus: Boolean = false,
+
+        /** Whether the shown tab is being downloaded again because the user asked */
+        val reloading: Boolean = false,
         val deleted: Boolean = false,
 
         /**
@@ -1013,6 +1021,7 @@ class TabViewModel(
         tabPart.state.copy(
             // content means the tab loaded, even if a reload is in progress or failed
             loadingState = if (tabPart.state.content.isNotEmpty()) LoadingState.Success else screen.loadingState,
+            isReloading = screen.reloading,
             transpose = shownTranspose(screen.localTranspose, tabPart.savedTranspose),
             isFavorite = screen.localFavorite ?: tabPart.state.isFavorite,
             myRating = screen.myRating,
@@ -1085,8 +1094,11 @@ class TabViewModel(
      */
     private data class LoadResult(val loadingState: LoadingState, val outcome: UsageMetrics.Outcome)
 
-    private fun load(forceReload: Boolean = false) {
-        screen.update { it.copy(loadingState = LoadingState.Loading) }
+    /**
+     * @param showResult Whether to show that the tab is loading over its content, and how it went
+     */
+    private fun load(forceReload: Boolean = false, showResult: Boolean = false) {
+        screen.update { it.copy(loadingState = LoadingState.Loading, reloading = showResult) }
         viewModelScope.launch(ioDispatcher) {
             val started = TimeSource.Monotonic.markNow()
             val result = try {
@@ -1102,8 +1114,14 @@ class TabViewModel(
                 openReported = true
                 UsageMetrics.tabOpened(opened, result.outcome, openedTabType)
             }
-            screen.update { it.copy(loadingState = result.loadingState) }
+            val message = if (showResult) reloadMessage(result.loadingState) else null
+            screen.update { it.copy(loadingState = result.loadingState, reloading = false, userMessage = message ?: it.userMessage) }
         }
+    }
+
+    private fun reloadMessage(result: LoadingState): UserMessage = when (result) {
+        is LoadingState.Error -> UserMessage(result.message, listOf(result.errorDetails), isError = true)
+        else -> UserMessage(Message.TabReloaded)
     }
 
     /**
@@ -1300,7 +1318,8 @@ class TabViewModel(
                 }
                 documents.write(exportFile, bytes)
                 UsageMetrics.exportFinished("tab", format.name.lowercase(), UsageMetrics.Outcome.SUCCESS)
-                UserMessage(if (isPdf) Message.PdfExportSuccess else Message.ExportSuccess)
+                val file = UserMessage.SavedFile(exportFile, if (isPdf) format.mimeType else UserMessage.SavedFile.TEXT)
+                UserMessage(if (isPdf) Message.PdfExportSuccess else Message.ExportSuccess, file = file)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -1378,11 +1397,19 @@ class TabViewModel(
     }
 
     /**
-     * Re-download the tab (the user pulled to refresh, or tapped reload after an error)
+     * Re-download the tab (the user tapped Reload in its menu, or after an error). If the tab is
+     * already shown, [TabUiState.isReloading] is set meanwhile and a message says how it went;
+     * otherwise the loading state shows it. Taps while it's reloading are ignored.
      */
     fun onReload() {
-        load(forceReload = true)
+        if (screen.value.reloading) return
+        load(forceReload = true, showResult = state.value.content.isNotEmpty())
     }
+
+    /**
+     * Re-download the tab because the user joined or left it, so it shows what they can read now
+     */
+    fun onAccessChanged() = load(forceReload = true)
 
     /**
      * Show the shapes of [chord] in the chord sheet
@@ -1857,19 +1884,27 @@ class TabViewModel(
     }
 
     /**
-     * The simplify chords sheet was opened. If the slider is at every chord as written and the user
-     * hasn't customized it, chords are simplified to majors and minors (level 1) straight away, so
+     * The simplify chords sheet was opened. Customize is turned off if the user's changes amount to
+     * exactly one of the slider's levels, so the sheet opens on that level. If the slider is then at
+     * every chord as written, chords are simplified to majors and minors (level 1) straight away, so
      * tapping Simplify simplifies. Otherwise the user's choice stays. (It doesn't check Pro, which
      * may not have loaded yet, so customized chords are never reset.)
      */
     fun onSimplifyOpened() {
         viewModelScope.launch {
-            if (state.value.chords.simplify.active) return@launch
+            // on a TV, how a phone simplifies chords stays until it's changed here
+            if (screen.value.phoneSimplify != null && state.value.chords.simplify.active) return@launch
             takeOverPhoneSimplify()
             val current = settings.current()
-            if (current.chordSimplifyLevel == ChordProfile.ORIGINAL_LEVEL && !current.chordSimplifyCustom) {
-                settings.setChordSimplifyLevel(SIMPLIFY_START_LEVEL)
+            var level = current.chordSimplifyLevel
+            if (current.chordSimplifyCustom) {
+                val (customLevel, customization) = current.chordCustomization.normalize(level)
+                if (customization.changes(customLevel)) return@launch
+                level = customLevel
+                settings.setChordSimplify(level, ChordCustomization())
+                settings.setChordSimplifyCustom(false)
             }
+            if (level == ChordProfile.ORIGINAL_LEVEL) settings.setChordSimplifyLevel(SIMPLIFY_START_LEVEL)
         }
     }
 

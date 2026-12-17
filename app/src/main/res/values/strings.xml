@@ -107,6 +107,7 @@
     <string name="generic_action_share">Share</string>
     <string name="generic_action_more">More</string>
     <string name="generic_action_reload">Reload</string>
+    <string name="generic_action_view" translation_description="Button on the short confirmation shown after exporting a file, which opens the file">View</string>
     <string name="generic_action_menu">Menu</string>
     <string name="generic_action_copy">Copy</string>
     <string name="generic_action_export_to_pdf">Export to PDF</string>
@@ -173,6 +174,8 @@
     <string name="message_tab_unavailable_for_legal_reasons" translation_description="Error message shown when a tab can't be downloaded, usually because it was taken down (e.g. a copyright takedown). It may still appear in search results and in the user's playlists, but the tab itself is not available. Other versions of the same song may still work.">This tab isn\'t available. It may have been taken down at the copyright holder\'s request. Try another version of this song.</string>
     <string name="message_playlist_import_export_unexpected_error" translation_description="Error message shown when an import or export operation failed">Unexpected error importing/exporting playlists. Please report this to the developer.</string>
     <string name="message_pdf_export_success" translation_description="Short confirmation shown after a tab was successfully exported to a PDF file">Exported to PDF</string>
+    <string name="message_tab_reloaded" translation_description="Short confirmation shown after the user tapped Reload and the tab was downloaded again">Tab reloaded</string>
+    <string name="message_no_app_for_file" translation_description="Shown when the user taps View after exporting a file, but no installed app can open that kind of file">No app on this device can open this file</string>
     <string name="message_pdf_export_failed" translation_description="Error message shown when exporting a tab to a PDF file failed">Couldn\'t export to PDF. Please try again.</string>
     <string name="message_chord_follow_needs_microphone" translation_description="Message shown when the user chose to have autoscroll follow the chords they play but did not allow microphone access">To follow the chords you play, allow Tabs Lite to use the microphone.</string>
     <string name="chord_follow_permission_title" translation_description="Title of the popup explaining why following the chords you play needs the microphone, shown before asking Android for it again">Allow microphone access</string>
@@ -707,7 +710,7 @@
     <string name="feedback_action_cancel" translation_description="Button that closes the feedback form without sending">Cancel</string>
     <string name="feedback_action_send" translation_description="Button that sends the feedback">Send</string>
     <string name="message_feedback_failed" translation_description="Message shown when sending feedback failed">Sorry, your feedback couldn\'t be sent</string>
-    <string name="feedback_priority_support" translation_description="Small line in the feedback form shown to Tabs Lite Pro subscribers, saying their feedback is answered first">Pro: your feedback gets priority support</string>
+    <string name="feedback_priority_support" translation_description="Small line in the feedback form shown to Tabs Lite Pro subscribers, after a small Pro badge, saying their feedback is answered first">Your feedback gets priority support</string>
     <string name="feedback_discard_title" translation_description="Title of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form">Discard your feedback?</string>
     <string name="feedback_discard_message" translation_description="Text of the dialog that asks whether to throw away the feedback the user wrote, when they close the feedback form">What you wrote won\'t be sent.</string>
     <string name="feedback_discard_confirm" translation_description="Button that closes the feedback form and throws away what the user wrote">Discard</string>

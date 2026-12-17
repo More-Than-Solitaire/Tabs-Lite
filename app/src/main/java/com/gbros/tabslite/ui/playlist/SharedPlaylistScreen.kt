@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +47,7 @@ import androidx.navigation.toRoute
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.sync.SharedPlaylist
+import com.gbros.tabslite.ui.common.navigationBarPadding
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.TabListDetail
 import com.gbros.tabslite.ui.common.TabPane
@@ -217,7 +217,7 @@ private fun LoadedPlaylist(
 ) {
     val playlist = loaded.playlist
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = navigationBarPadding(extra = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (playlist.description.isNotBlank()) {

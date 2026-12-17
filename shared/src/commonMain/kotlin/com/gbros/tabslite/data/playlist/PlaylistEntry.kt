@@ -66,7 +66,8 @@ data class PlaylistEntry(
         val COLUMNS = listOf("entry_id", "playlist_id", "tab_id", "next_entry_id", "prev_entry_id", "date_added", "transpose")
 
         /**
-         * Order [items] by following their entries' links from the first entry.
+         * Order [items] by following their entries' links from the first entry. Both links of each
+         * entry must match that order: moving and removing entries relies on the previous links too.
          *
          * @throws BrokenLinkedListException if the links don't form one list, with a best-effort order
          */
@@ -85,7 +86,9 @@ data class PlaylistEntry(
                 if (nextId != null && nextId in usedIds) {
                     val errorMessage = "Error!  Playlist ${entry.playlistId} linked list is broken: circular reference"
                     ErrorReports.problem(TAG, errorMessage, "playlist.linked_list.circular")
-                    throw BrokenLinkedListException(errorMessage, items.map { entryOf(it).entryId })
+                    // keep the order up to where it went back, then the entries it never reached
+                    val remaining = items.map { entryOf(it).entryId }.filter { it !in usedIds }
+                    throw BrokenLinkedListException(errorMessage, sorted.map { entryOf(it).entryId } + remaining)
                 }
                 current = itemsById[nextId]
             }
@@ -103,6 +106,18 @@ data class PlaylistEntry(
                 ErrorReports.problem(TAG, errorString, "playlist.linked_list.broken")
                 sorted.addAll(remaining)
                 throw BrokenLinkedListException(errorString, sorted.map { entryOf(it).entryId })
+            }
+
+            val mislinked = sorted.indices.firstOrNull { index ->
+                val entry = entryOf(sorted[index])
+                entry.prevEntryId != sorted.getOrNull(index - 1)?.let { entryOf(it).entryId } ||
+                    entry.nextEntryId != sorted.getOrNull(index + 1)?.let { entryOf(it).entryId }
+            }
+            if (mislinked != null) {
+                val e = entryOf(sorted[mislinked])
+                val errorMessage = "Error! Playlist ${e.playlistId} linked list is broken: entry ${e.entryId} (next ${e.nextEntryId}, previous ${e.prevEntryId}) doesn't link back to its neighbours"
+                ErrorReports.problem(TAG, errorMessage, "playlist.linked_list.mislinked")
+                throw BrokenLinkedListException(errorMessage, sorted.map { entryOf(it).entryId })
             }
 
             return sorted

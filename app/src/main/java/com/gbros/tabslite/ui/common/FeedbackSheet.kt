@@ -238,11 +238,14 @@ private fun FeedbackForm(
             }
         }
         if (isPro) {
-            Text(
-                text = stringResource(R.string.feedback_priority_support),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProBadge(isPlus = true)
+                Text(
+                    text = stringResource(R.string.feedback_priority_support),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(

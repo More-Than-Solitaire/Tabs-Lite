@@ -19,10 +19,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.ui.common.ClearFocusWhenKeyboardCloses
 import com.gbros.tabslite.ui.common.CreatePlaylistDialog
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.PlaylistList
@@ -59,6 +62,9 @@ fun PlaylistListView(
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             if (playlistCount > 0 || searchText.isNotEmpty()) {
+                // closing the keyboard is done searching: the field lets go of focus and keeps filtering
+                var searchFocused by remember { mutableStateOf(false) }
+                ClearFocusWhenKeyboardCloses(focused = searchFocused)
                 OutlinedTextField(
                     value = searchText,
                     onValueChange = { searchText = it; onQueryChange(it) },
@@ -75,7 +81,8 @@ fun PlaylistListView(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .onFocusChanged { searchFocused = it.isFocused },
                 )
             }
 
