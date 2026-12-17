@@ -3192,6 +3192,18 @@
         }
       }
     },
+    "instrument_title_bass": {
+      "comment": "A regular 4-string bass guitar, in the menu of instruments chord diagrams can be shown for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bass"
+          }
+        }
+      }
+    },
     "instrument_title_guitar": {
       "extractionState": "manual",
       "localizations": {

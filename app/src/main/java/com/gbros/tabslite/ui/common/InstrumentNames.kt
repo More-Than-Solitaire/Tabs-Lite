@@ -12,6 +12,7 @@ val Instrument.nameRes: Int
     get() = when (this) {
         Instrument.Guitar -> R.string.instrument_title_guitar
         Instrument.SevenStringGuitar -> R.string.instrument_title_guitar_7
+        Instrument.Bass -> R.string.instrument_title_bass
         Instrument.Ukulele -> R.string.instrument_title_ukulele
         Instrument.Banjo -> R.string.instrument_title_banjo
         Instrument.TenorBanjo -> R.string.instrument_title_tenor_banjo

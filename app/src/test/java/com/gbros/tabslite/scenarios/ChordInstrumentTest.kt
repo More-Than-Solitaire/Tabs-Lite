@@ -17,6 +17,7 @@ class ChordInstrumentTest {
 
     private val guitar = ChordTuning.standard(Instrument.Guitar)!!
     private val dadgad = ChordTuning.find(Instrument.Guitar, "D A D G A D")!!
+    private val bass = ChordTuning.standard(Instrument.Bass)!!
     private val banjo = ChordTuning.standard(Instrument.Banjo)!!
     private val tenorBanjo = ChordTuning.standard(Instrument.TenorBanjo)!!
     private val sevenString = ChordTuning.standard(Instrument.SevenStringGuitar)!!
@@ -57,6 +58,26 @@ class ChordInstrumentTest {
         assertEquals(banjo, chords.tuning)
         assertEquals(listOf("G D G B D"), chords.pinnedVariations.map { it.tuning })
         assertEquals(5, chords.pinnedVariations.single().openChordMarkers.size)
+    }
+
+    @Test
+    fun bassShowsFourStringShapesWithoutPro() = app.scenario {
+        addGChords()
+        // string 1 (G) first, so the low E is last
+        backend.addChord("C", listOf(0, 2, 3, -1), bass)
+        val tab = newTabScreen(backend.addTab(songName = "Stand By Me", content = "{ch:C}Some lyrics").tabId)
+
+        tab.chooseInstrument(Instrument.Bass)
+        settle()
+
+        val chords = tab.state.shown().chords
+        assertEquals(Instrument.Bass, chords.instrument)
+        assertEquals(bass, chords.tuning)
+        val shape = chords.pinnedVariations.single()
+        assertEquals("E A D G", shape.tuning)
+        assertEquals(listOf(2 to 2, 3 to 3), shape.noteChordMarkers.map { it.string to it.fret }.sortedBy { it.first })
+        assertEquals(listOf(1), shape.openChordMarkers.map { it.string })
+        assertEquals(listOf(4), shape.mutedChordMarkers.map { it.string })
     }
 
     @Test

@@ -4,7 +4,7 @@
  */
 
 /** Instruments whose chord shapes come from Firestore (`chordVariations/{firestoreId}/{tuning}`). */
-export type StringInstrument = 'guitar' | 'ukulele' | 'banjo' | 'tenorBanjo';
+export type StringInstrument = 'guitar' | 'bass' | 'ukulele' | 'banjo' | 'tenorBanjo';
 /** Piano voicings are computed from the chord name instead. */
 export type ChordInstrument = StringInstrument | 'piano';
 
@@ -25,6 +25,7 @@ export interface InstrumentInfo {
 
 export const INSTRUMENTS: InstrumentInfo[] = [
   { id: 'guitar', label: 'Guitar', pro: false },
+  { id: 'bass', label: 'Bass', pro: false },
   { id: 'ukulele', label: 'Ukulele', pro: false },
   { id: 'banjo', label: 'Banjo', pro: false },
   { id: 'tenorBanjo', label: 'Tenor banjo', pro: true },
@@ -34,6 +35,7 @@ export const INSTRUMENTS: InstrumentInfo[] = [
 /** The instrument document under `chordVariations`. */
 export const FIRESTORE_IDS: Record<StringInstrument, string> = {
   guitar: 'guitar',
+  bass: 'bass',
   ukulele: 'ukulele',
   banjo: 'banjo',
   tenorBanjo: 'tenor banjo',
@@ -62,6 +64,7 @@ export const TUNINGS: Record<StringInstrument, ChordTuning[]> = {
     pro('B F# B E G# C#', 'Drop B'),
     pro('Bb F Bb Eb G C', 'Drop Bb'),
   ],
+  bass: [free('E A D G', 'Standard'), pro('D A D G', 'Drop D'), pro('Eb Ab Db Gb', 'Half step down'), pro('C G C F', 'Drop C')],
   ukulele: [free('G C E A', 'Standard'), pro('D G B E', 'Baritone')],
   banjo: [free('G D G B D', 'Open G')],
   tenorBanjo: [free('C G D A', 'Standard')],

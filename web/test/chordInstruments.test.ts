@@ -4,10 +4,11 @@ import { chordKey } from '../src/data/chords';
 
 // Same checks as the app's ChordTuningTest.
 describe('chord instruments and tunings', () => {
-  const strings = { guitar: 6, ukulele: 4, banjo: 5, tenorBanjo: 4 } as const;
+  const strings = { guitar: 6, bass: 4, ukulele: 4, banjo: 5, tenorBanjo: 4 } as const;
 
   it('starts each instrument with its free standard tuning, and the rest need Pro', () => {
     expect(standardTuning('guitar').notes).toBe('E A D G B E');
+    expect(standardTuning('bass').notes).toBe('E A D G');
     expect(standardTuning('ukulele').notes).toBe('G C E A');
     expect(standardTuning('banjo').notes).toBe('G D G B D');
     expect(standardTuning('tenorBanjo').notes).toBe('C G D A');
@@ -28,6 +29,8 @@ describe('chord instruments and tunings', () => {
     expect(INSTRUMENTS.filter((i) => i.pro).map((i) => i.id)).toEqual(['tenorBanjo']);
     expect(isAvailable('tenorBanjo', standardTuning('tenorBanjo'), false)).toBe(false);
     expect(isAvailable('banjo', standardTuning('banjo'), false)).toBe(true);
+    expect(isAvailable('bass', standardTuning('bass'), false)).toBe(true);
+    expect(isAvailable('bass', TUNINGS.bass[1], false)).toBe(false);
     expect(isAvailable('guitar', TUNINGS.guitar[3], false)).toBe(false);
     expect(isAvailable('guitar', TUNINGS.guitar[3], true)).toBe(true);
   });
@@ -55,6 +58,7 @@ describe('chord instruments and tunings', () => {
   it('keeps the saved-shape key from before tunings for standard tuning', () => {
     expect(chordKey('G', 'guitar')).toBe('guitar:G');
     expect(chordKey('G', 'guitar', 'E A D G B E')).toBe('guitar:G');
+    expect(chordKey('G', 'bass', 'D A D G')).toBe('bass:D A D G:G');
     expect(chordKey('G', 'guitar', 'D A D G A D')).toBe('guitar:D A D G A D:G');
   });
 });

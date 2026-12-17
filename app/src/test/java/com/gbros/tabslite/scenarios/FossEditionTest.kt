@@ -64,7 +64,7 @@ class FossEditionTest {
 
         val chords = newTabScreen(tab.tabId).state.shown().chords
 
-        assertEquals(listOf(Instrument.Guitar, Instrument.Ukulele, Instrument.Banjo), chords.instrumentOptions.take(3))
+        assertEquals(listOf(Instrument.Guitar, Instrument.Bass, Instrument.Ukulele, Instrument.Banjo), chords.instrumentOptions.take(4))
         assertFalse(Instrument.SevenStringGuitar in chords.instrumentOptions)
         assertTrue(chords.instrumentOptions.none { it.isPlus })
         assertEquals(listOf("E A D G B E"), chords.tuningOptions.map(ChordTuning::notes))
