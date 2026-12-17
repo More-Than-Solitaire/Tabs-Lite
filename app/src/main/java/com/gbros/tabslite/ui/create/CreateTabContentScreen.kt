@@ -202,25 +202,29 @@ fun CreateTabContentScreen(
     KeepScreenOn()
 
     // leaving would lose what the user changed, so ask first
-    var askToDiscard by rememberSaveable { mutableStateOf(false) }
-    val leave = { if (state.hasUnsavedChanges) askToDiscard = true else navigateBack() }
-    BackHandler(enabled = state.hasUnsavedChanges) { askToDiscard = true }
+    var askToSaveDraft by rememberSaveable { mutableStateOf(false) }
+    var askToDiscardDraft by rememberSaveable { mutableStateOf(false) }
+    val leave = { if (state.hasUnsavedChanges) askToSaveDraft = true else navigateBack() }
+    BackHandler(enabled = state.hasUnsavedChanges) { askToSaveDraft = true }
     // declared after, so it goes first: Back closes the preview before leaving
     BackHandler(enabled = showPreview) { showPreview = false }
-    if (askToDiscard) {
-        DiscardChangesDialog(
+    val discardAndLeave = {
+        askToSaveDraft = false
+        askToDiscardDraft = false
+        actions.discardDraft()
+        navigateBack()
+    }
+    if (askToSaveDraft) {
+        SaveDraftDialog(
             onSaveDraft = {
-                askToDiscard = false
+                askToSaveDraft = false
                 actions.saveDraft()
             },
-            onDiscard = {
-                askToDiscard = false
-                actions.discardDraft()
-                navigateBack()
-            },
-            onKeepEditing = { askToDiscard = false },
+            onDiscard = discardAndLeave,
+            onKeepEditing = { askToSaveDraft = false },
         )
     }
+    if (askToDiscardDraft) DiscardDraftDialog(onDiscard = discardAndLeave, onKeepEditing = { askToDiscardDraft = false })
     LaunchedEffect(state.draftSaved) { if (state.draftSaved) navigateBack() }
 
     // success dialog
@@ -348,7 +352,7 @@ fun CreateTabContentScreen(
         if (state.isSavedDraft) {
             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                 InfoCard(stringResource(id = R.string.message_saved_draft)) {
-                    TextButton(onClick = { askToDiscard = true }) {
+                    TextButton(onClick = { askToDiscardDraft = true }) {
                         Text(stringResource(id = R.string.action_discard_tab_changes))
                     }
                 }
@@ -472,10 +476,32 @@ fun CreateTabContentScreen(
 }
 
 /**
+ * Asks before throwing away the draft the user saved earlier
+ */
+@Composable
+private fun DiscardDraftDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        title = { Text(stringResource(id = R.string.title_discard_tab_changes)) },
+        text = { Text(stringResource(id = R.string.message_discard_tab_changes)) },
+        confirmButton = {
+            TextButton(onClick = onDiscard) {
+                Text(stringResource(id = R.string.action_discard_tab_changes))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeepEditing) {
+                Text(stringResource(id = R.string.action_keep_editing))
+            }
+        },
+    )
+}
+
+/**
  * Asks before leaving the screen would lose what the user changed, offering to save it as a draft
  */
 @Composable
-private fun DiscardChangesDialog(onSaveDraft: () -> Unit, onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+private fun SaveDraftDialog(onSaveDraft: () -> Unit, onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepEditing,
         title = { Text(stringResource(id = R.string.title_save_tab_draft)) },
@@ -500,9 +526,9 @@ private fun DiscardChangesDialog(onSaveDraft: () -> Unit, onDiscard: () -> Unit,
 
 @Preview
 @Composable
-private fun DiscardChangesDialogPreview() {
+private fun SaveDraftDialogPreview() {
     AppTheme {
-        DiscardChangesDialog(onSaveDraft = {}, onDiscard = {}, onKeepEditing = {})
+        SaveDraftDialog(onSaveDraft = {}, onDiscard = {}, onKeepEditing = {})
     }
 }
 
