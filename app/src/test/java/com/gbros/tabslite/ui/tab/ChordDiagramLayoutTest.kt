@@ -64,6 +64,16 @@ class ChordDiagramLayoutTest {
     }
 
     @Test
+    fun fourStringsStayInsideAPinnedChord() {
+        val layout = chordDiagramLayout(210f, 262.5f, 4, 3, labelBand = 47f, sideBand = 27f, showBottomLabels = false)
+        assertEquals(4, layout.stringX.size)
+        assertTrue(layout.fretLabelX - 27f / 2 >= -0.01f)
+        assertTrue(layout.fretLabelX + 27f / 2 <= layout.stringX.first() - layout.noteDiameter / 2 + 0.01f)
+        assertTrue(layout.stringX.last() + layout.noteDiameter / 2 <= 210f - 27f + 0.01f)
+        assertTrue(layout.noteDiameter < layout.stringX[1] - layout.stringX[0])
+    }
+
+    @Test
     fun sevenStringsInAPinnedChordDoNotOverlapTheFretNumbers() {
         val layout = chordDiagramLayout(210f, 262.5f, 7, 3, labelBand = 47f, sideBand = 27f, showBottomLabels = false)
         assertTrue(layout.fretLabelX - 27f / 2 >= -0.01f)

@@ -62,6 +62,17 @@ describe('toDiagram', () => {
     ]);
   });
 
+  it('draws bass shapes on four strings, low E leftmost', () => {
+    const d = toDiagram({ id: 'bass:C:x-3-2-0', frets: [0, 2, 3, -1], fingers: [0, 1, 2, 0], barres: [] });
+    expect(d.strings).toBe(4);
+    expect(d.muted).toEqual([0]);
+    expect(d.open).toEqual([3]);
+    expect(d.dots).toEqual([
+      { string: 1, fret: 3, finger: 2 },
+      { string: 2, fret: 2, finger: 1 },
+    ]);
+  });
+
   it('draws tenor banjo shapes on four strings', () => {
     const d = toDiagram({ id: 'tenor banjo:G:0-0-0-2', frets: [2, 0, 0, 0], fingers: [1, 0, 0, 0], barres: [] });
     expect(d.strings).toBe(4);

@@ -13,6 +13,9 @@ enum class Instrument(val firestoreId: String?, val isPlus: Boolean) {
     /** 7-string guitar, with a low B below the guitar's six strings */
     SevenStringGuitar("7-string guitar", isPlus = true),
 
+    /** 4-string bass guitar */
+    Bass("bass", isPlus = false),
+
     Ukulele("ukulele", isPlus = false),
 
     /** 5-string banjo */

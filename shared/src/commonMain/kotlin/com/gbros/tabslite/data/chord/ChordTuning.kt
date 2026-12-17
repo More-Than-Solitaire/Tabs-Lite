@@ -64,6 +64,12 @@ data class ChordTuning(
                 ChordTuning(Instrument.SevenStringGuitar, "C E A D G B E", isPlus = true, TuningName.LowC),
                 ChordTuning(Instrument.SevenStringGuitar, "D G B D G B D", isPlus = true, TuningName.RussianOpenG),
             ),
+            Instrument.Bass to listOf(
+                ChordTuning(Instrument.Bass, "E A D G", isPlus = false, TuningName.Standard),
+                ChordTuning(Instrument.Bass, "D A D G", isPlus = true, TuningName.DropD),
+                ChordTuning(Instrument.Bass, "Eb Ab Db Gb", isPlus = true, TuningName.HalfStepDown),
+                ChordTuning(Instrument.Bass, "C G C F", isPlus = true, TuningName.DropC),
+            ),
             Instrument.Ukulele to listOf(
                 ChordTuning(Instrument.Ukulele, "G C E A", isPlus = false, TuningName.Standard),
                 ChordTuning(Instrument.Ukulele, "D G B E", isPlus = true, TuningName.Baritone),

@@ -10,6 +10,7 @@ class ChordTuningTest {
     private val stringCounts = mapOf(
         Instrument.Guitar to 6,
         Instrument.SevenStringGuitar to 7,
+        Instrument.Bass to 4,
         Instrument.Ukulele to 4,
         Instrument.Banjo to 5,
         Instrument.TenorBanjo to 4,
@@ -18,6 +19,7 @@ class ChordTuningTest {
     @Test
     fun everyStringedInstrumentStartsWithItsFreeStandardTuning() {
         assertEquals("E A D G B E", ChordTuning.standard(Instrument.Guitar)?.notes)
+        assertEquals("E A D G", ChordTuning.standard(Instrument.Bass)?.notes)
         assertEquals("G C E A", ChordTuning.standard(Instrument.Ukulele)?.notes)
         assertEquals("G D G B D", ChordTuning.standard(Instrument.Banjo)?.notes)
         assertEquals("C G D A", ChordTuning.standard(Instrument.TenorBanjo)?.notes)
@@ -53,6 +55,7 @@ class ChordTuningTest {
         assertEquals(listOf("e", "B", "G", "D", "A", "E", "B"), ChordTuning.standard(Instrument.SevenStringGuitar)?.stringLabels)
         assertEquals(listOf("D", "B", "G", "D", "g"), ChordTuning.standard(Instrument.Banjo)?.stringLabels)
         assertEquals(listOf("A", "D", "G", "C"), ChordTuning.standard(Instrument.TenorBanjo)?.stringLabels)
+        assertEquals(listOf("G", "D", "A", "E"), ChordTuning.standard(Instrument.Bass)?.stringLabels)
         assertEquals(listOf("A", "E", "C", "G"), ChordTuning.standard(Instrument.Ukulele)?.stringLabels)
         assertEquals(listOf("d", "A", "G", "D", "A", "D"), ChordTuning.find(Instrument.Guitar, "D A D G A D")?.stringLabels)
         assertEquals(listOf("e", "B", "G", "D", "A", "E", "C"), ChordTuning.find(Instrument.SevenStringGuitar, "C E A D G B E")?.stringLabels)
@@ -70,6 +73,8 @@ class ChordTuningTest {
         assertTrue(dadgad.isAvailable(isPlus = true))
 
         assertTrue(ChordTuning.standard(Instrument.Banjo)!!.isAvailable(isPlus = false))
+        assertTrue(ChordTuning.standard(Instrument.Bass)!!.isAvailable(isPlus = false))
+        assertFalse(ChordTuning.find(Instrument.Bass, "D A D G")!!.isAvailable(isPlus = false))
     }
 
     @Test

@@ -76,7 +76,7 @@ app and the backend rules (see the backend README's data model):
 |---|---|---|
 | Firestore `tabs` (read) | Yes | Same rules as the app: queries must filter `status` to `approved`/`pending`. Tested over REST with the existing project key. |
 | Firestore `songs` (read) | Yes | Unfiltered reads allowed. Prefix range on `song_name` works with the automatic single-field index. |
-| Firestore `chordVariations/{guitar,ukulele,banjo,tenor banjo}/{tuning}` | Yes | Same docs the app uses for chord diagrams. |
+| Firestore `chordVariations/{guitar,bass,ukulele,banjo,tenor banjo}/{tuning}` | Yes | Same docs the app uses for chord diagrams. |
 | UG `/api/v1/tab/suggestion` | Yes | Plain GET, returns `Access-Control-Allow-Origin: *`. |
 | UG `/tab/search`, `/tab/explore` (top tabs), `/common/hello` | **No** | They need the `x-ug-client-id` / `x-ug-api-key` headers. Custom headers trigger a CORS preflight and UG answers `OPTIONS` with 405/406. Browsers also can't set the `User-Agent` they check. |
 
@@ -233,7 +233,7 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
    in `web/.env`, and preview channels deploy with
    `npx firebase-tools hosting:channel:deploy <name> --expires 7d`.
 1. Tab view with parser, transpose and chord diagrams, plus unit tests. *Done:* wrapping lyric
-   lines, transpose and sharps/flats, chord diagrams (guitar, ukulele, banjo, tenor banjo), text size, autoscroll with
+   lines, transpose and sharps/flats, chord diagrams (guitar, bass, ukulele, banjo, tenor banjo), text size, autoscroll with
    wake lock, print layout, per-tab settings in localStorage and the Android open-in-app banner.
 2. Song version list and search. *Done:* home page with a search box and Popular songs
    (`songs` by `total_votes`), `/search?q=` and `/song/:songId`, plus "Other versions" and artist
