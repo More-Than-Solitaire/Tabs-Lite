@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
@@ -7,25 +8,28 @@ import { OfflineError } from '../model/errors';
 import { canEditDirectly } from '../model/sharing';
 import { PENDING } from '../model/tab';
 import {
+  ALLOWED_TUNINGS,
   DIFFICULTIES,
   MAX_CAPO,
   MAX_DESCRIPTION_LENGTH,
   MAX_SUMMARY_LENGTH,
-  STANDARD_TUNING,
+  PROBLEM_TEXT,
+  submitProblems,
   TUNINGS,
   tuningFromString,
-  validateNewTab,
-  validateOwnTabEdit,
-  validateTabFix,
   type Difficulty,
   type NewTabFields,
   type SongInfo,
+  type SubmitProblem,
 } from '../model/newTab';
 import { chordChoice } from '../model/chordInstruments';
+import { contentToMarkup } from '../model/editorContent';
+import { addedStaff, documentEditorState, insertTablature, startEditing, type DocumentEditorState } from '../model/documentEditor';
 import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
 import { parseTabContent } from '../model/tabContent';
-import { emptyDocument, usedChords, type EditorMode, type TabDocument } from '../model/tabDocument';
+import { type EditorMode } from '../model/tabDocument';
+import { draftKey, sameDraft, type TabDraft } from '../model/tabDraft';
 import {
   MAX_TAB_FILE_BYTES,
   readTabFile,
@@ -35,16 +39,18 @@ import {
   type ImportedTab,
   type TabFileSong,
 } from '../model/tabFile';
-import { insertChordTag, parseMarkup, serializeMarkup } from '../model/tabMarkup';
+import { insertChordTag, parseMarkup } from '../model/tabMarkup';
+import { usedChords } from '../model/tabDocument';
 import { guardNavigation, navigate } from '../router';
 import { updateLibrary } from '../store/library';
 import { usePreferences } from '../store/settings';
+import { deleteSavedDraft, keepWorkingDraft, savedDraft, saveDraft, workingDraft } from '../store/tabDrafts';
 import { ChordDialog } from './components/ChordDialog';
+import { ChordPicker, DocumentEditor } from './components/DocumentEditor';
 import { Modal } from './components/Modal';
 import { SignInToSubmit } from './components/SignInToSubmit';
 import { TabContentBlocks } from './components/TabContentBlocks';
 import { useTitle } from './components/useTitle';
-import { ChordPicker, VisualTabEditor } from './components/VisualTabEditor';
 import { songUrl, tabUrl } from './routes';
 import { SongPicker } from './SongPicker';
 import { capitalize } from './text';
@@ -56,11 +62,28 @@ import { capitalize } from './text';
  */
 type Mode = 'new' | 'version' | 'fix' | 'edit';
 
-const MODE_TEXT: Record<Mode, { title: string; heading: string; submit: string; failed: string }> = {
-  new: { title: 'Create tab', heading: 'Create tab', submit: 'Save tab', failed: 'Couldn’t create tab.' },
-  version: { title: 'Create tab', heading: 'New version', submit: 'Save tab', failed: 'Couldn’t create tab.' },
-  fix: { title: 'Suggest a fix', heading: 'Suggest a fix', submit: 'Submit fix', failed: 'Couldn’t submit your fix.' },
-  edit: { title: 'Edit tab', heading: 'Edit tab', submit: 'Save changes', failed: 'Couldn’t save your changes.' },
+const MODE_TEXT: Record<Mode, { title: string; failed: string }> = {
+  new: { title: 'Create tab', failed: 'Couldn’t create tab.' },
+  version: { title: 'New version', failed: 'Couldn’t create tab.' },
+  fix: { title: 'Suggest a fix', failed: 'Couldn’t submit your fix.' },
+  edit: { title: 'Edit tab', failed: 'Couldn’t save your changes.' },
+};
+
+/** A detail of the tab that opens in a dialog of its own, from its chip above the editor (the app's `TabDetail`) */
+type Detail = 'song' | 'summary' | 'difficulty' | 'tuning' | 'capo' | 'description';
+
+/** Where to go to fix a problem: a detail's dialog, or the editor itself (null) */
+const PROBLEM_DETAIL: Record<SubmitProblem, Detail | null> = {
+  noSong: 'song',
+  songNotLoaded: null,
+  tabNotLoaded: null,
+  noContent: null,
+  noDifficulty: 'difficulty',
+  noTuning: 'tuning',
+  capoOutOfRange: 'capo',
+  descriptionTooLong: 'description',
+  summaryTooLong: 'summary',
+  nothingChanged: null,
 };
 
 type SongState = { kind: 'none' } | { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'loaded'; song: SongInfo };
@@ -79,13 +102,6 @@ interface ImportedSong {
 
 type Submission = { kind: 'idle' } | { kind: 'submitting' } | { kind: 'error'; message: string } | { kind: 'done'; tabId: string };
 
-/** The markup string is the source of truth; the visual editor's document writes back to it on every edit. */
-interface Editor {
-  mode: EditorMode;
-  content: string;
-  document: TabDocument;
-}
-
 /** Everything about a tab but its content, which the editor holds */
 type Details = Omit<NewTabFields, 'content'>;
 
@@ -93,12 +109,17 @@ const toDifficulty = (value: string): Difficulty | '' => ((DIFFICULTIES as reado
 
 const toCapo = (capo: number) => Math.min(MAX_CAPO, Math.max(0, Math.trunc(capo)));
 
+const capoText = (capo: number) => (capo === 0 ? 'none' : String(capo));
+
+const tuningLabel = (tuning: string) => TUNINGS.find((t) => t.value === tuning)?.label ?? tuning;
+
 /**
  * Write a new tab, for `songId` or a song picked in the editor (the song picker starts with
  * `songQuery`, describing a new song by that name if `newSong`), or a new version of `songId`
  * starting from `fromTabId`; suggest a fix to `fixTabId`; or edit your own private or pending tab
- * `editTabId` (the app's Create Tab Content screen). Only a new tab's song can be changed: a new song
- * and artist are added along with the tab, when it's submitted.
+ * `editTabId` (the app's Create Tab Content screen). The tab's details are chips above the editor,
+ * and a review lists anything still missing before submitting. Leaving with changes offers to save
+ * them as a draft on this browser, which opens the next time the page opens for the same thing.
  */
 export function CreateTabPage({
   songId,
@@ -123,40 +144,117 @@ export function CreateTabPage({
   const text = MODE_TEXT[mode];
   const account = useAccount(true);
   const uid = account.user?.uid;
+  const key = draftKey({ songId, fromTabId, fixTabId, editTabId });
+
+  /** What this browser has kept for the page: what was being written before a reload, or else the draft the user saved */
+  const [restored] = useState(() => {
+    const working = workingDraft(key);
+    if (working) return working;
+    const saved = savedDraft(key);
+    return saved ? { draft: saved, isSavedDraft: true } : null;
+  });
+  const start = restored?.draft;
+
   const [songState, setSongState] = useState<SongState>(songId ? { kind: 'loading' } : { kind: 'none' });
   /** A new tab's song, picked in the editor */
-  const [picked, setPickedState] = useState<PickedSong>(NO_SONG);
+  const [picked, setPickedState] = useState<PickedSong>(start?.picked ?? NO_SONG);
   /** The picked song as it is now, for submitting, which updates it as the new song is added */
-  const pickedRef = useRef<PickedSong>(NO_SONG);
+  const pickedRef = useRef<PickedSong>(picked);
   const setPicked = (song: PickedSong) => {
     pickedRef.current = song;
     setPickedState(song);
   };
-  const [editor, setEditor] = useState<Editor>({ mode: 'visual', content: '', document: emptyDocument() });
-  const [details, setDetails] = useState<Details>({ versionDescription: '', difficulty: '', tuning: STANDARD_TUNING, capo: 0 });
+  const [editorMode, setEditorModeState] = useState<EditorMode>(start?.editorMode ?? 'visual');
+  /** The content's markup, which the visual editor's document writes back to on every edit */
+  const [markup, setMarkupState] = useState(start?.fields.content ?? '');
+  const [doc, setDocState] = useState<DocumentEditorState>(() => documentEditorState(start?.fields.content ?? ''));
+  const docRef = useRef(doc);
+  const [details, setDetails] = useState<Details>(() => {
+    const { content: _, ...fields } = start?.fields ?? { content: '', versionDescription: '', difficulty: '', tuning: '', capo: 0 };
+    return fields;
+  });
+  /** When fixing a tab: what was changed, for the moderators */
+  const [summary, setSummary] = useState(start?.summary ?? '');
+  /** New tabs start private; their author can submit them for review later */
+  const [keepPrivate, setKeepPrivate] = useState(start?.keepPrivate ?? true);
   const [prefillError, setPrefillError] = useState('');
   const [submission, setSubmission] = useState<Submission>({ kind: 'idle' });
-  /** When fixing a tab: what was changed, for the moderators */
-  const [summary, setSummary] = useState('');
   /** When fixing or editing a tab: the tab as it is, to tell whether anything was changed */
   const [original, setOriginal] = useState<NewTabFields | null>(null);
   /** When fixing a tab: the user's earlier fix is still waiting for review, and was filled in instead */
   const [hasPendingFix, setHasPendingFix] = useState(false);
   /** When editing your own tab: the tab as it is */
   const [ownTab, setOwnTab] = useState<Tab | null>(null);
-  /** New tabs start private; their author can submit them for review later */
-  const [keepPrivate, setKeepPrivate] = useState(true);
+  /** The page is carrying on from the draft the user saved */
+  const [isSavedDraft, setIsSavedDraft] = useState(restored?.isSavedDraft ?? false);
+  /** The fields as the page filled them in, before the user changed anything (the app's baseline) */
+  const [baseline, setBaseline] = useState<TabDraft | null>(null);
+  /** The fields as they are in the draft the user saved, which leaving doesn't lose */
+  const [saved, setSaved] = useState<TabDraft | null>(restored?.isSavedDraft ? restored.draft : null);
   /** The content and capo the page was filled in with (from the tab, or the last file imported), to tell whether the user changed them */
-  const startedWith = useRef({ content: '', capo: 0 });
+  const startedWith = useRef({ content: start?.fields.content ?? '', capo: start?.fields.capo ?? 0 });
   const fileInput = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState('');
   /** A file read while the editor has the user's changes, waiting for them to say it may replace them */
   const [pendingImport, setPendingImport] = useState<FileImport | null>(null);
   const [importedSong, setImportedSong] = useState<ImportedSong | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
+  // opened from a search for a song to write a tab of: pick it first
+  const [openDetail, setOpenDetail] = useState<Detail | null>(canChangeSong && !songId && !start && (songQuery !== '' || newSong) ? 'song' : null);
+  /** Why the tuning dialog opened without the user asking: to add tablature once there's a tuning, or tablature was typed */
+  const [tuningRequest, setTuningRequest] = useState<'insertTablature' | 'tablature' | null>(null);
+  const [showReview, setShowReview] = useState(false);
+  /** Leaving with changes: goes where the user was going, once they say what to do with the changes */
+  const [leaving, setLeaving] = useState<{ leave: () => void } | null>(null);
+  const [askToDiscardDraft, setAskToDiscardDraft] = useState(false);
+  const [draftError, setDraftError] = useState('');
+  const [songPickerQuery, setSongPickerQuery] = useState(songQuery);
 
   useTitle(text.title);
 
-  const setContent = (content: string) => setEditor((e) => ({ ...e, content, document: parseMarkup(content) }));
+  const fieldsNow = (): TabDraft => ({ fields: { content: markup, ...details }, summary, picked, keepPrivate, editorMode });
+  const snapshot = fieldsNow();
+
+  const setDoc = (next: DocumentEditorState) => {
+    docRef.current = next;
+    setDocState(next);
+  };
+
+  /** Replace the content, showing it in both editors */
+  const setContent = (content: string) => {
+    setMarkupState(content);
+    setDoc(startEditing(docRef.current, content));
+  };
+
+  /** A change made in the visual editor, with the tuning as it is now (just chosen, if `tuning` is given) */
+  const changeDoc = (update: (state: DocumentEditorState) => DocumentEditorState, tuning = details.tuning) => {
+    const before = docRef.current;
+    const next = update(before);
+    if (next === before) return;
+    setDoc(next);
+    if (next.content !== before.content) setMarkupState(contentToMarkup(next.content));
+    // tablature needs a tuning, to name its strings
+    if (addedStaff(before, next) && !ALLOWED_TUNINGS.includes(tuning)) {
+      setTuningRequest('tablature');
+      setOpenDetail('tuning');
+    }
+  };
+
+  const setEditorMode = (next: EditorMode) => {
+    // switching to the visual editor reads the markup again, which may have been edited by hand
+    if (next === 'visual' && editorMode !== 'visual') setDoc(startEditing(docRef.current, markup));
+    setEditorModeState(next);
+  };
+
+  /** Fill in the page from a tab (or the fields of a fix waiting for review), which counts as no change */
+  const fillIn = (fields: NewTabFields, fixSummary = '') => {
+    setContent(fields.content);
+    startedWith.current = { content: fields.content, capo: fields.capo };
+    const { content: _, ...rest } = fields;
+    setDetails(rest);
+    setSummary(fixSummary);
+    setBaseline({ fields, summary: fixSummary, picked: pickedRef.current, keepPrivate, editorMode });
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -165,7 +263,12 @@ export function CreateTabPage({
         (song) => {
           if (cancelled) return;
           setSongState(song ? { kind: 'loaded', song } : { kind: 'notFound' });
-          if (song && canChangeSong) setPicked({ kind: 'existing', songId, songName: song.songName, artistName: song.artistName });
+          if (song && canChangeSong && pickedRef.current.kind === 'none') {
+            const linked: PickedSong = { kind: 'existing', songId, songName: song.songName, artistName: song.artistName };
+            setPicked(linked);
+            // the song in the link isn't a change the user made
+            setBaseline((b) => (b ? { ...b, picked: linked } : b));
+          }
         },
         (e) => {
           reportError(e, 'create_tab.song_details');
@@ -173,7 +276,8 @@ export function CreateTabPage({
         },
       );
     }
-    if (mode === 'version' && fromTabId) {
+    // a draft already has what the tab started from, and maybe changes to it
+    if (mode === 'version' && fromTabId && !restored) {
       fetchTab(fromTabId).then(
         (tab) => {
           if (cancelled) return;
@@ -181,9 +285,7 @@ export function CreateTabPage({
             setPrefillError('That tab wasn’t found.');
             return;
           }
-          setContent(tab.content);
-          startedWith.current = { content: tab.content, capo: toCapo(tab.capo) };
-          setDetails((d) => ({ ...d, capo: toCapo(tab.capo), tuning: tuningFromString(tab.tuning) ?? STANDARD_TUNING }));
+          fillIn({ content: tab.content, versionDescription: '', difficulty: '', tuning: tuningFromString(tab.tuning) ?? '', capo: toCapo(tab.capo) });
         },
         (e) => {
           reportError(e, 'create_tab.load_source');
@@ -195,6 +297,14 @@ export function CreateTabPage({
       cancelled = true;
     };
   }, [songId, fromTabId, mode]);
+
+  // Nothing is filled in for a new tab, and a restored draft's baseline is what the page would have
+  // started with, which only a fix or an edit loads.
+  useEffect(() => {
+    if (mode === 'new' || (mode === 'version' && restored)) {
+      setBaseline({ fields: { content: '', versionDescription: '', difficulty: '', tuning: '', capo: 0 }, summary: '', picked: NO_SONG, keepPrivate, editorMode });
+    }
+  }, []);
 
   // A fix starts from the user's earlier fix if it's still waiting for review, or else from the tab.
   // It runs once per source tab: signing in or out afterwards must not replace what was typed. It
@@ -230,18 +340,15 @@ export function CreateTabPage({
           tuning: tuningFromString(tab.tuning) ?? tab.tuning,
           capo: toCapo(tab.capo),
         };
-        const start = pending ?? tabFields;
         setOriginal(tabFields);
         setHasPendingFix(!!pending);
-        setContent(start.content);
-        startedWith.current = { content: start.content, capo: start.capo };
-        setDetails({
-          versionDescription: start.versionDescription,
-          difficulty: start.difficulty,
-          tuning: start.tuning || STANDARD_TUNING,
-          capo: start.capo,
-        });
-        setSummary(pending?.summary ?? '');
+        const startFrom = pending ?? tabFields;
+        if (restored) {
+          // carry on from the draft, compared with the tab as it would have been filled in
+          setBaseline({ fields: startFrom, summary: pending?.summary ?? '', picked: NO_SONG, keepPrivate, editorMode });
+        } else {
+          fillIn({ ...startFrom, tuning: startFrom.tuning || '' }, pending?.summary ?? '');
+        }
         prefilled.current = prefillKey;
       },
       (e) => {
@@ -254,66 +361,90 @@ export function CreateTabPage({
     };
   }, [baseTabId, mode, account.ready, uid]);
 
-  // Warn before leaving the page (reload, close, a link, Back) with unsaved work.
-  /** Set as soon as a submission succeeds, before the page re-renders, so leaving after it isn't questioned */
-  const submitted = useRef(false);
-  const dirty = editor.content !== '' && editor.content !== original?.content && submission.kind !== 'done';
+  /** Set as soon as the page may be left without asking (submitted, or the draft saved or discarded), before it re-renders */
+  const mayLeave = useRef(false);
+  const changed = baseline ? !sameDraft(snapshot, baseline) : /\S/.test(markup);
+  const unsaved = changed && !(saved && sameDraft(snapshot, saved)) && submission.kind !== 'done';
+  const unsavedRef = useRef(unsaved);
+  unsavedRef.current = unsaved;
+
+  // Keep what's written in this browser tab as it changes, so a reload carries on from it.
   useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    if (mayLeave.current) return;
+    keepWorkingDraft(key, changed && submission.kind !== 'done' ? { draft: snapshot, isSavedDraft } : null);
+  }, [key, markup, details, summary, picked, keepPrivate, editorMode, changed, isSavedDraft, submission.kind]);
+
+  // Ask before leaving the page (a link, Back) with changes, offering to save them as a draft; the
+  // browser asks before reloading or closing it.
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (unsavedRef.current && !mayLeave.current) e.preventDefault();
+    };
     window.addEventListener('beforeunload', warn);
-    const removeGuard = guardNavigation(() => submitted.current || window.confirm('Discard this tab? What you wrote hasn’t been submitted.'));
+    const removeGuard = guardNavigation((leave) => {
+      if (mayLeave.current || !unsavedRef.current) return true;
+      setLeaving({ leave });
+      return false;
+    });
     return () => {
       window.removeEventListener('beforeunload', warn);
       removeGuard();
     };
-  }, [dirty]);
+  }, []);
+
+  /** Leave the page without asking, forgetting what was being written in it */
+  const leaveWith = (leave: () => void) => {
+    mayLeave.current = true;
+    keepWorkingDraft(key, null);
+    leave();
+  };
+
+  const goBack = () => {
+    if (history.length > 1) history.back();
+    else navigate('/', true);
+  };
+
+  const saveDraftAndLeave = (leave: () => void) => {
+    try {
+      saveDraft(key, snapshot);
+    } catch (e) {
+      reportError(e, 'create_tab.save_draft');
+      setDraftError(`Couldn’t save the draft. ${(e as Error)?.message ?? String(e)}`);
+      setLeaving(null);
+      return;
+    }
+    leaveWith(leave);
+  };
+
+  const discardAndLeave = (leave: () => void) => {
+    deleteSavedDraft(key);
+    leaveWith(leave);
+  };
 
   const song = canChangeSong ? pickedSongNames(picked) : songState.kind === 'loaded' ? songState.song : null;
-  const fields: NewTabFields = { content: editor.content, ...details };
+  const fields: NewTabFields = { content: markup, ...details };
+  const problems = submitProblems(
+    mode === 'fix' || mode === 'edit'
+      ? { fields, summary, original: original && (mode === 'fix' || ownTab) ? original : null }
+      : { fields, summary: '', song: song ?? (songId && songState.kind !== 'notFound' ? { songName: '', artistName: '' } : null) },
+  );
 
-  /** Why the tab can't be submitted yet, or null if it can */
-  const findProblem = (): string | null => {
-    // once loading the tab has failed (its error is shown above), it's no longer "loading"
-    const notLoaded = prefillError ? 'The tab couldn’t be loaded.' : 'Loading the tab…';
-    if (!uid) return 'Sign in to submit.';
-    switch (mode) {
-      case 'edit':
-        return original && ownTab ? validateOwnTabEdit(fields, original) : notLoaded;
-      case 'fix':
-        return original ? validateTabFix({ ...fields, summary }, original) : notLoaded;
-      case 'new':
-      case 'version':
-        return validateNewTab(fields, song);
+  /** Add a staff of tablature at the cursor, asking for the tuning first if there's none */
+  const addTablature = () => {
+    if (!ALLOWED_TUNINGS.includes(details.tuning)) {
+      setTuningRequest('insertTablature');
+      setOpenDetail('tuning');
+      return;
     }
-  };
-  const problem = findProblem();
-
-  const hint = (): string => {
-    switch (mode) {
-      case 'edit':
-        return ownTab?.status === PENDING
-          ? 'Your tab is waiting for review. Moderators will review it as it is when they get to it.'
-          : 'Only you and the people you share it with can see this tab.';
-      case 'fix':
-        return 'Fixes are reviewed by moderators. Once yours is approved, it replaces this tab.';
-      case 'new':
-      case 'version':
-        return keepPrivate
-          ? 'Only you can see a private tab, until you share it or submit it for review. It will be added to your Favorites so you can find it.'
-          : 'New tabs are reviewed before they appear in search. Yours will be added to your Favorites so you can find it in the meantime.';
-    }
+    changeDoc((s) => insertTablature(s, details.tuning));
   };
 
-  const editDocument = (edit: (d: TabDocument) => TabDocument) =>
-    setEditor((e) => {
-      const document = edit(e.document);
-      return { ...e, document, content: serializeMarkup(document) };
-    });
-
-  const setEditorMode = (editorMode: EditorMode) =>
-    // switching to the visual editor re-reads the markup, which may have been edited by hand
-    setEditor((e) => (editorMode === 'visual' && e.mode !== 'visual' ? { ...e, mode: editorMode, document: parseMarkup(e.content) } : { ...e, mode: editorMode }));
+  const chooseTuning = (tuning: string) => {
+    setDetails((d) => ({ ...d, tuning }));
+    setOpenDetail(null);
+    if (tuningRequest === 'insertTablature') changeDoc((s) => insertTablature(s, tuning), tuning);
+    setTuningRequest(null);
+  };
 
   /**
    * Fill in the content and capo from a file (the app's `prefillImport`): the capo only if the user
@@ -326,7 +457,11 @@ export function CreateTabPage({
       imported.capo !== null && imported.capo >= 0 && imported.capo <= MAX_CAPO && details.capo === startedWith.current.capo ? imported.capo : details.capo;
     setDetails((d) => ({ ...d, capo }));
     startedWith.current = { content: imported.content, capo };
-    if (canChangeSong && picked.kind === 'none' && fileSong) setImportedSong((s) => ({ song: fileSong, revision: (s?.revision ?? 0) + 1 }));
+    if (canChangeSong && picked.kind === 'none' && fileSong) {
+      setImportedSong((s) => ({ song: fileSong, revision: (s?.revision ?? 0) + 1 }));
+      setSongPickerQuery(fileSong.title);
+      setOpenDetail('song');
+    }
     setImportError('');
   };
 
@@ -340,8 +475,8 @@ export function CreateTabPage({
         return;
       }
       const read: FileImport = { imported: readTabFile(fileText), song: songOfTabFile(fileText) };
-      const changed = /\S/.test(editor.content) && editor.content !== startedWith.current.content;
-      if (changed) setPendingImport(read);
+      const edited = /\S/.test(markup) && markup !== startedWith.current.content;
+      if (edited) setPendingImport(read);
       else applyImport(read);
     } catch (e) {
       // the file the user picked isn't a tab, or couldn't be read: theirs to fix, so not reported
@@ -350,19 +485,21 @@ export function CreateTabPage({
   };
 
   const submit = async () => {
-    if (problem || submission.kind === 'submitting') return;
+    if (problems.length > 0 || !uid || submission.kind === 'submitting') return;
     setSubmission({ kind: 'submitting' });
     let addingSong = false;
     try {
       if (mode === 'edit' && ownTab) {
         await updateOwnTab(ownTab, fields);
-        submitted.current = true;
+        deleteSavedDraft(key);
+        leaveWith(() => navigate(tabUrl(ownTab.id), true));
         setSubmission({ kind: 'done', tabId: ownTab.id });
-        navigate(tabUrl(ownTab.id), true);
         return;
       }
       if (baseTabId) {
         await submitTabFix(baseTabId, { ...fields, summary });
+        deleteSavedDraft(key);
+        mayLeave.current = true;
         setSubmission({ kind: 'done', tabId: baseTabId });
         return;
       }
@@ -383,6 +520,8 @@ export function CreateTabPage({
       const tab = await createTab(tabSongId, fields, keepPrivate);
       // Private and pending tabs don't show up in search, so keep the new one in Favorites.
       updateLibrary((lib) => (isFavorite(lib, tab.id) ? lib : toggleFavorite(lib, tab.id, 0)));
+      deleteSavedDraft(key);
+      mayLeave.current = true;
       setSubmission({ kind: 'done', tabId: tab.id });
     } catch (e) {
       reportError(e, addingSong ? 'create_tab.add_song' : 'create_tab.submit');
@@ -390,6 +529,13 @@ export function CreateTabPage({
       setSubmission({ kind: 'error', message: addingSong ? `Couldn’t add the new song. ${message}` : message });
     }
   };
+
+  useEffect(() => {
+    if (submission.kind === 'done') {
+      setShowReview(false);
+      keepWorkingDraft(key, null);
+    }
+  }, [submission.kind]);
 
   if (songState.kind === 'loading') return <p class="status">Loading…</p>;
   if (!canChangeSong) {
@@ -399,129 +545,160 @@ export function CreateTabPage({
       return <p class="status error">Couldn’t load this song. Check your connection and try again.</p>;
   }
 
+  const reviewButton = (
+    <button type="button" class="primary review-button" onClick={() => setShowReview(true)}>
+      {mode === 'edit' ? 'Review and save' : 'Review and submit'}
+    </button>
+  );
+
   return (
     <section class="create-tab">
-      <header class="tab-header">
-        <h1>{text.heading}</h1>
-        {!canChangeSong && song && (
-          <p class="artist">
-            <SongLink name={song.songName} songId={songId} /> by {song.artistName}
-          </p>
-        )}
+      <header class="create-header">
+        <div class="create-title">
+          <h1>{song?.songName || text.title}</h1>
+          {song?.songName && (
+            <p class="artist">
+              {song.artistName} · {text.title}
+            </p>
+          )}
+        </div>
+        <button type="button" aria-pressed={showPreview} onClick={() => setShowPreview((p) => !p)}>
+          {showPreview ? 'Edit' : 'Preview'}
+        </button>
       </header>
 
       {prefillError && <p class="status error">Couldn’t prefill the tab. {prefillError}</p>}
-      {account.ready && !uid && <SignInToSubmit />}
-      {hasPendingFix && (
-        <p class="notice">You already suggested a fix to this tab, and it’s waiting for review. It’s filled in below; submitting again replaces it.</p>
+      {hasPendingFix && <p class="notice">You already suggested a fix to this tab, and it’s waiting for review. It’s filled in below; submitting again replaces it.</p>}
+      {isSavedDraft && (
+        <div class="notice notice-action">
+          <span>You’re carrying on from your saved draft.</span>
+          <button type="button" class="link-button" onClick={() => setAskToDiscardDraft(true)}>
+            Discard
+          </button>
+        </div>
+      )}
+      {draftError && <p class="status error">{draftError}</p>}
+
+      <div class="detail-chips" role="toolbar" aria-label="Tab details">
+        {canChangeSong && (
+          <DetailChip needsAttention={picked.kind === 'none'} onClick={() => setOpenDetail('song')}>
+            {song ? `♪ ${song.songName}` : 'Pick song'}
+          </DetailChip>
+        )}
+        {mode === 'fix' && <DetailChip onClick={() => setOpenDetail('summary')}>{summary.trim() ? 'What did you change?' : 'Describe your fix'}</DetailChip>}
+        <DetailChip needsAttention={!details.difficulty} onClick={() => setOpenDetail('difficulty')}>
+          {details.difficulty ? capitalize(details.difficulty) : 'Set difficulty'}
+        </DetailChip>
+        <DetailChip needsAttention={!ALLOWED_TUNINGS.includes(details.tuning)} onClick={() => setOpenDetail('tuning')}>
+          {details.tuning ? tuningLabel(details.tuning) : 'Set tuning'}
+        </DetailChip>
+        <DetailChip onClick={() => setOpenDetail('capo')}>Capo: {capoText(details.capo)}</DetailChip>
+        <DetailChip onClick={() => setOpenDetail('description')}>{details.versionDescription.trim() ? 'Description' : 'Add description'}</DetailChip>
+        <button type="button" class="detail-chip" aria-pressed={editorMode === 'markup'} onClick={() => setEditorMode(editorMode === 'markup' ? 'visual' : 'markup')}>
+          {'</>'} Markup
+        </button>
+        <button
+          type="button"
+          class="detail-chip"
+          title="Reads ChordPro, Ultimate Guitar ([ch] and [tab] tags) and plain text files with chords above the lyrics. PDFs, images and Guitar Pro files can’t be imported."
+          onClick={() => fileInput.current?.click()}
+        >
+          Import file…
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept={TAB_FILE_ACCEPT}
+          hidden
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0];
+            // so picking the same file again imports it again
+            e.currentTarget.value = '';
+            if (file) void importFile(file);
+          }}
+        />
+      </div>
+      {importError && <p class="status error">{importError}</p>}
+
+      <div class="create-editor">
+        {showPreview ? (
+          <>
+            <Preview content={markup} />
+            <div class="editor-footer">
+              <span />
+              {reviewButton}
+            </div>
+          </>
+        ) : editorMode === 'visual' ? (
+          <DocumentEditor state={doc} onChange={changeDoc} onInsertTablature={addTablature} footerEnd={reviewButton} />
+        ) : (
+          <MarkupEditor content={markup} onChange={setMarkupState} footerEnd={reviewButton} />
+        )}
+      </div>
+
+      {openDetail === 'song' && (
+        <Modal title="Song" onClose={() => setOpenDetail(null)}>
+          <SongDialogContent
+            loadFailure={songState.kind === 'notFound' || songState.kind === 'error' ? songState.kind : null}
+            picked={picked}
+            query={songPickerQuery}
+            onQueryChange={setSongPickerQuery}
+            newSong={newSong && picked.kind === 'none' && !importedSong}
+            imported={importedSong}
+            onPick={(next) => {
+              setPicked(next);
+              setOpenDetail(null);
+            }}
+            onCancel={() => setOpenDetail(null)}
+          />
+        </Modal>
+      )}
+      {openDetail && openDetail !== 'song' && (
+        <DetailDialog
+          detail={openDetail}
+          details={details}
+          summary={summary}
+          onDetailsChange={(change) => setDetails((d) => ({ ...d, ...change }))}
+          onSummaryChange={setSummary}
+          onTuning={chooseTuning}
+          onClose={() => {
+            setOpenDetail(null);
+            setTuningRequest(null);
+          }}
+        />
       )}
 
-      {/* Not a <form>: the chord pickers are forms, and their submit events would bubble up to it. */}
-      <div>
-        <fieldset class="card stack">
-          <legend>Details</legend>
-          {canChangeSong && (
-            <SongField
-              // a song from the link that couldn't be loaded is picked again
-              loadFailure={songState.kind === 'notFound' || songState.kind === 'error' ? songState.kind : null}
-              startOpen={songState.kind !== 'loaded'}
-              picked={picked}
-              onPick={setPicked}
-              songQuery={songQuery}
-              newSong={newSong}
-              imported={importedSong}
-            />
-          )}
-          {mode === 'fix' && (
-            <label>
-              What did you change?
-              <textarea
-                rows={2}
-                value={summary}
-                maxLength={MAX_SUMMARY_LENGTH}
-                placeholder="Optional. Helps moderators review your fix."
-                onInput={(e) => setSummary(e.currentTarget.value)}
-              />
-            </label>
-          )}
-          <DetailsFields details={details} onChange={(change) => setDetails((d) => ({ ...d, ...change }))} />
-        </fieldset>
-
-        <fieldset class="card">
-          <legend>Content</legend>
-          <div class="editor-toolbar">
-            <div class="segmented" role="group" aria-label="Editor">
-              <button type="button" aria-pressed={editor.mode === 'visual'} onClick={() => setEditorMode('visual')}>
-                Visual
-              </button>
-              <button type="button" aria-pressed={editor.mode === 'markup'} onClick={() => setEditorMode('markup')}>
-                Markup
-              </button>
-            </div>
-            <button type="button" onClick={() => fileInput.current?.click()}>
-              Import from a file…
-            </button>
-            <input
-              ref={fileInput}
-              type="file"
-              accept={TAB_FILE_ACCEPT}
-              hidden
-              onChange={(e) => {
-                const file = e.currentTarget.files?.[0];
-                // so picking the same file again imports it again
-                e.currentTarget.value = '';
-                if (file) void importFile(file);
-              }}
-            />
-          </div>
-          <p class="hint">
-            Import reads ChordPro, Ultimate Guitar ([ch] and [tab] tags) and plain text files with chords above the lyrics. PDFs,
-            images and Guitar Pro files can’t be imported.
-          </p>
-          {importError && <p class="status error">{importError}</p>}
-          {editor.mode === 'visual' ? (
-            <VisualTabEditor document={editor.document} onEdit={editDocument} />
-          ) : (
-            <MarkupEditor content={editor.content} onChange={(content) => setEditor((e) => ({ ...e, content }))} />
-          )}
-        </fieldset>
-
-        <section class="card">
-          <h2>Preview</h2>
-          <Preview content={editor.content} />
-        </section>
-
-        {creating && (
-          <label class="inline">
-            <input type="checkbox" checked={keepPrivate} onChange={(e) => setKeepPrivate(e.currentTarget.checked)} /> Keep private
-          </label>
-        )}
-        <p class="hint">
-          {hint()} {picked.kind === 'new' && 'New song: it’s added along with your tab, and shows in search once it’s reviewed. '}
-          Only submit tabs you wrote or have the right to share. <a href="/dmca">Copyright policy</a>
-        </p>
-        {submission.kind === 'error' && (
-          <p class="status error">
-            {text.failed} {submission.message}
-          </p>
-        )}
-        <div class="actions">
-          <button
-            type="button"
-            class="primary"
-            disabled={!!problem || submission.kind === 'submitting' || submission.kind === 'done'}
-            onClick={submit}
-          >
-            {submission.kind === 'submitting' ? 'Saving…' : text.submit}
-          </button>
-          {problem && <span class="status">{problem}</span>}
-        </div>
-      </div>
+      {showReview && (
+        <ReviewDialog
+          mode={mode}
+          song={song}
+          songIsNew={picked.kind === 'new'}
+          problems={problems}
+          details={details}
+          keepPrivate={keepPrivate}
+          onKeepPrivateChange={creating ? setKeepPrivate : undefined}
+          hint={reviewHint(mode, ownTab)}
+          signedIn={!!uid}
+          signInReady={account.ready}
+          submission={submission}
+          failed={text.failed}
+          onFix={(problem) => {
+            setShowReview(false);
+            setShowPreview(false);
+            setOpenDetail(PROBLEM_DETAIL[problem]);
+          }}
+          onSubmit={submit}
+          onClose={() => setShowReview(false)}
+        />
+      )}
 
       {pendingImport && (
         <Modal title="Replace the tab?" onClose={() => setPendingImport(null)}>
           <p>The file’s tab replaces what’s in the editor now.</p>
           <div class="actions">
+            <button type="button" onClick={() => setPendingImport(null)}>
+              Cancel
+            </button>
             <button
               type="button"
               class="primary"
@@ -532,8 +709,43 @@ export function CreateTabPage({
             >
               Replace
             </button>
-            <button type="button" onClick={() => setPendingImport(null)}>
-              Cancel
+          </div>
+        </Modal>
+      )}
+      {leaving && (
+        <Modal title="Save as a draft?" onClose={() => setLeaving(null)}>
+          <p>A draft stays on this browser, and opens the next time you come back to write this tab.</p>
+          <div class="actions">
+            <button type="button" class="danger" onClick={() => discardAndLeave(leaving.leave)}>
+              Discard
+            </button>
+            <button type="button" onClick={() => setLeaving(null)}>
+              Keep editing
+            </button>
+            <button type="button" class="primary" onClick={() => saveDraftAndLeave(leaving.leave)}>
+              Save draft
+            </button>
+          </div>
+        </Modal>
+      )}
+      {askToDiscardDraft && (
+        <Modal title="Discard changes?" onClose={() => setAskToDiscardDraft(false)}>
+          <p>What you’ve written in this tab will be lost.</p>
+          <div class="actions">
+            <button type="button" onClick={() => setAskToDiscardDraft(false)}>
+              Keep editing
+            </button>
+            <button
+              type="button"
+              class="primary"
+              onClick={() => {
+                setAskToDiscardDraft(false);
+                setIsSavedDraft(false);
+                setSaved(null);
+                discardAndLeave(goBack);
+              }}
+            >
+              Discard
             </button>
           </div>
         </Modal>
@@ -544,154 +756,322 @@ export function CreateTabPage({
   );
 }
 
+function reviewHint(mode: Mode, ownTab: Tab | null): string {
+  switch (mode) {
+    case 'edit':
+      return ownTab?.status === PENDING
+        ? 'Your tab is waiting for review. Moderators will review it as it is when they get to it.'
+        : 'Only you and the people you share it with can see this tab.';
+    case 'fix':
+      return 'Fixes are reviewed by moderators. Once yours is approved, it replaces this tab.';
+    case 'new':
+    case 'version':
+      return 'It will be added to your Favorites so you can find it.';
+  }
+}
+
+/** A chip for a detail of the tab, marked while it has to be set before submitting */
+function DetailChip({ needsAttention = false, onClick, children }: { needsAttention?: boolean; onClick: () => void; children: ComponentChildren }) {
+  return (
+    <button type="button" class={`detail-chip${needsAttention ? ' needs-attention' : ''}`} onClick={onClick}>
+      {needsAttention && <span aria-hidden="true">⚠ </span>}
+      {children}
+    </button>
+  );
+}
+
+const DETAIL_TEXT: Record<Exclude<Detail, 'song'>, { title: string; hint: string }> = {
+  difficulty: { title: 'Difficulty', hint: 'How hard this version is to play, so players can find one at their level.' },
+  tuning: { title: 'Tuning', hint: 'How the strings are tuned for this version, from the lowest string to the highest.' },
+  capo: { title: 'Capo', hint: 'The fret the capo goes on. Write the chord shapes you play with the capo on.' },
+  description: { title: 'Description', hint: 'Optional. Background on the song and notes on this version. Keep these out of the tab content.' },
+  summary: { title: 'What did you change?', hint: 'Optional. Helps moderators review your fix.' },
+};
+
+/** The dialog for changing one detail of the tab (the app's `TabDetailSheet`) */
+function DetailDialog({
+  detail,
+  details,
+  summary,
+  onDetailsChange,
+  onSummaryChange,
+  onTuning,
+  onClose,
+}: {
+  detail: Exclude<Detail, 'song'>;
+  details: Details;
+  summary: string;
+  onDetailsChange: (change: Partial<Details>) => void;
+  onSummaryChange: (summary: string) => void;
+  onTuning: (tuning: string) => void;
+  onClose: () => void;
+}) {
+  const { title, hint } = DETAIL_TEXT[detail];
+  const { tuning, capo } = details;
+  // a tuning the rules accept but the list doesn't (from an existing tab) stays selectable
+  const tunings = !tuning || TUNINGS.some((t) => t.value === tuning) ? TUNINGS : [...TUNINGS, { value: tuning, label: tuning }];
+  const done = (
+    <div class="actions">
+      <button type="button" class="primary" onClick={onClose}>
+        Done
+      </button>
+    </div>
+  );
+  return (
+    <Modal title={title} onClose={onClose}>
+      <p class="hint">{hint}</p>
+      {detail === 'difficulty' && (
+        <Choices
+          options={DIFFICULTIES.map((d) => ({ value: d, label: capitalize(d) }))}
+          selected={details.difficulty}
+          onSelect={(difficulty) => {
+            onDetailsChange({ difficulty: difficulty as Difficulty });
+            onClose();
+          }}
+        />
+      )}
+      {detail === 'tuning' && (
+        <Choices options={tunings.map((t) => ({ value: t.value, label: t.label, supporting: t.label === t.value ? undefined : t.value }))} selected={tuning} onSelect={onTuning} />
+      )}
+      {detail === 'capo' && (
+        <>
+          <div class="capo-stepper">
+            <button type="button" aria-label="Lower the capo" disabled={capo <= 0} onClick={() => onDetailsChange({ capo: toCapo(capo - 1) })}>
+              −
+            </button>
+            <output aria-live="polite">{capo === 0 ? 'No capo' : `Fret ${capo}`}</output>
+            <button type="button" aria-label="Raise the capo" disabled={capo >= MAX_CAPO} onClick={() => onDetailsChange({ capo: toCapo(capo + 1) })}>
+              +
+            </button>
+          </div>
+          {done}
+        </>
+      )}
+      {detail === 'description' && (
+        <>
+          <textarea
+            class="detail-text"
+            rows={5}
+            value={details.versionDescription}
+            maxLength={MAX_DESCRIPTION_LENGTH}
+            aria-label="Description"
+            autoFocus
+            onInput={(e) => onDetailsChange({ versionDescription: e.currentTarget.value })}
+          />
+          {done}
+        </>
+      )}
+      {detail === 'summary' && (
+        <>
+          <textarea
+            class="detail-text"
+            rows={3}
+            value={summary}
+            maxLength={MAX_SUMMARY_LENGTH}
+            aria-label="What did you change?"
+            autoFocus
+            onInput={(e) => onSummaryChange(e.currentTarget.value)}
+          />
+          {done}
+        </>
+      )}
+    </Modal>
+  );
+}
+
+/** One of a few options, picked by clicking it */
+function Choices({ options, selected, onSelect }: { options: { value: string; label: string; supporting?: string }[]; selected: string; onSelect: (value: string) => void }) {
+  return (
+    <div class="choices" role="radiogroup">
+      {options.map((option) => (
+        <button key={option.value} type="button" role="radio" aria-checked={option.value === selected} onClick={() => onSelect(option.value)}>
+          <span class="choice-label">{option.label}</span>
+          {option.supporting && <span class="hint">{option.supporting}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Shown before submitting (the app's `ReviewTabSheet`): what's still missing, with a way to fix each,
+ * the tab's details, and the submit button
+ */
+function ReviewDialog({
+  mode,
+  song,
+  songIsNew,
+  problems,
+  details,
+  keepPrivate,
+  onKeepPrivateChange,
+  hint,
+  signedIn,
+  signInReady,
+  submission,
+  failed,
+  onFix,
+  onSubmit,
+  onClose,
+}: {
+  mode: Mode;
+  song: { songName: string; artistName: string } | null;
+  songIsNew: boolean;
+  problems: SubmitProblem[];
+  details: Details;
+  keepPrivate: boolean;
+  /** Set for a new tab, which can be kept private */
+  onKeepPrivateChange?: (keepPrivate: boolean) => void;
+  hint: string;
+  signedIn: boolean;
+  signInReady: boolean;
+  submission: Submission;
+  failed: string;
+  onFix: (problem: SubmitProblem) => void;
+  onSubmit: () => void;
+  onClose: () => void;
+}) {
+  const submitting = submission.kind === 'submitting';
+  const submitText = mode === 'fix' ? 'Submit fix' : mode === 'edit' ? 'Save changes' : keepPrivate ? 'Save private tab' : 'Save tab';
+  return (
+    <Modal title="Ready to submit?" onClose={onClose} class="review-dialog">
+      {song?.songName && (
+        <p class="artist">
+          {song.songName} · {song.artistName}
+          {songIsNew && <span class="hint review-note">New song: it’s added along with your tab, and shows in search once it’s reviewed.</span>}
+        </p>
+      )}
+      <ul class="review-problems">
+        {problems.length === 0 && (
+          <li class="ready">
+            <span aria-hidden="true">✓</span> Everything’s filled in.
+          </li>
+        )}
+        {problems.map((problem) => (
+          <li key={problem} class="problem">
+            <span aria-hidden="true">⚠</span>
+            <span class="problem-text">{PROBLEM_TEXT[problem]}</span>
+            {problem !== 'songNotLoaded' && problem !== 'tabNotLoaded' && (
+              <button type="button" class="link-button" onClick={() => onFix(problem)}>
+                Fix
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <dl class="review-details">
+        {details.difficulty && (
+          <>
+            <dt>Difficulty</dt>
+            <dd>{capitalize(details.difficulty)}</dd>
+          </>
+        )}
+        {details.tuning && (
+          <>
+            <dt>Tuning</dt>
+            <dd>{tuningLabel(details.tuning) === details.tuning ? details.tuning : `${tuningLabel(details.tuning)} (${details.tuning})`}</dd>
+          </>
+        )}
+        <dt>Capo</dt>
+        <dd>{capoText(details.capo)}</dd>
+      </dl>
+      {details.versionDescription.trim() && <p class="hint review-description">{details.versionDescription}</p>}
+      {onKeepPrivateChange && (
+        <label class="switch-row">
+          <span>
+            <strong>🔒 Keep private</strong>
+            <span class="hint">{keepPrivate ? 'Only you can see this tab. You can submit it for review later.' : 'Moderators review it, then everyone can find it in search.'}</span>
+          </span>
+          <input type="checkbox" role="switch" checked={keepPrivate} onChange={(e) => onKeepPrivateChange(e.currentTarget.checked)} />
+        </label>
+      )}
+      <p class="hint">
+        {hint} Only submit tabs you wrote or have the right to share. <a href="/dmca">Copyright policy</a>
+      </p>
+      {submission.kind === 'error' && (
+        <p class="status error">
+          {failed} {submission.message}
+        </p>
+      )}
+      {signInReady && !signedIn ? (
+        <SignInToSubmit />
+      ) : (
+        <div class="actions">
+          <button type="button" class="primary" disabled={problems.length > 0 || !signedIn || submitting || submission.kind === 'done'} onClick={onSubmit}>
+            {submitting ? 'Saving…' : submitText}
+          </button>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 /** A song's name, linking to the song for the accounts that have song pages (Pro). */
 function SongLink({ name, songId }: { name: string; songId: string | undefined }) {
   const { isPlus } = useAccount();
   return isPlus && songId ? <a href={songUrl(songId)}>{name}</a> : <>{name}</>;
 }
 
-/** The song a new tab is for: the picked one with a button to change it, or the picker. */
-function SongField({
+/** Picking the song a new tab is for, in its dialog (the app's `SongPickerSheet`) */
+function SongDialogContent({
   loadFailure,
-  startOpen,
   picked,
-  onPick,
-  songQuery,
+  query,
+  onQueryChange,
   newSong,
   imported,
+  onPick,
+  onCancel,
 }: {
   /** Why the song the page was opened for isn't picked, if it was opened for one */
   loadFailure: 'notFound' | 'error' | null;
-  startOpen: boolean;
   picked: PickedSong;
-  onPick: (song: PickedSong) => void;
-  /** What the picker starts out searching for, or (if `newSong`) the name of the new song it starts out describing */
-  songQuery: string;
+  query: string;
+  onQueryChange: (query: string) => void;
+  /** Open on the new song's fields, named after `query` */
   newSong: boolean;
-  /** The song an imported file names: the picker opens searching for it, and picks it if it's the one song found */
+  /** The song an imported file names: the picker searches for it, and picks it if it's the one song found */
   imported: ImportedSong | null;
+  onPick: (song: PickedSong) => void;
+  onCancel: () => void;
 }) {
-  const [open, setOpen] = useState(startOpen);
-  const [query, setQuery] = useState(songQuery);
-  /** The picker opens on the new song's fields (from a `/create/song` link) only the first time */
-  const [startNewSong, setStartNewSong] = useState(newSong);
   /** The imported file's song, until the first search for it has found songs */
-  const lookingFor = useRef<TabFileSong | null>(null);
+  const lookingFor = useRef<TabFileSong | null>(imported?.song ?? null);
   const song = pickedSongNames(picked);
-
-  useEffect(() => {
-    if (!imported) return;
-    lookingFor.current = imported.song;
-    setQuery(imported.song.title);
-    setStartNewSong(false);
-    setOpen(true);
-  }, [imported?.revision]);
-
-  const pick = (next: PickedSong) => {
-    onPick(next);
-    setOpen(false);
-    setStartNewSong(false);
-  };
   return (
     <div class="song-field">
-      <span class="field-label">Song</span>
       {loadFailure === 'notFound' && !song && <p class="status">That song wasn’t found. Pick the song this is a tab of.</p>}
       {loadFailure === 'error' && !song && <p class="status error">Couldn’t load the song. Pick it again, or check your connection.</p>}
-      {open ? (
-        <SongPicker
-          // a new picker for each imported file, so its new song's fields start from the file's
-          key={imported?.revision ?? 0}
-          picked={picked}
-          query={query}
-          onQueryChange={setQuery}
-          startNewSong={startNewSong}
-          newSongName={imported?.song.title}
-          newSongArtist={imported?.song.artist ?? ''}
-          onFound={(songs) => {
-            const fileSong = lookingFor.current;
-            lookingFor.current = null;
-            const match = fileSong && picked.kind === 'none' ? importedSongMatch(fileSong, songs) : null;
-            if (match) pick({ kind: 'existing', songId: match.id, songName: match.songName, artistName: match.artistName });
-          }}
-          onPick={pick}
-          onCancel={song ? () => setOpen(false) : undefined}
-        />
-      ) : (
-        <div class="picked-song">
-          {song ? (
-            <span>
-              <strong>
-                <SongLink name={song.songName} songId={picked.kind === 'existing' ? picked.songId : undefined} />
-              </strong>{' '}
-              by {song.artistName}
-              {picked.kind === 'new' && <span class="chip">New song</span>}
-            </span>
-          ) : (
-            <span class="status">No song picked yet</span>
-          )}
-          <button type="button" onClick={() => setOpen(true)}>
-            {song ? 'Change' : 'Pick song'}
-          </button>
-        </div>
+      {song && (
+        <p class="picked-song">
+          <span>
+            <strong>
+              <SongLink name={song.songName} songId={picked.kind === 'existing' ? picked.songId : undefined} />
+            </strong>{' '}
+            by {song.artistName}
+            {picked.kind === 'new' && <span class="chip">New song</span>}
+          </span>
+        </p>
       )}
+      <SongPicker
+        // a new picker for each imported file, so its new song's fields start from the file's
+        key={imported?.revision ?? 0}
+        picked={picked}
+        query={query}
+        onQueryChange={onQueryChange}
+        startNewSong={newSong}
+        newSongName={imported?.song.title}
+        newSongArtist={imported?.song.artist ?? ''}
+        onFound={(songs) => {
+          const fileSong = lookingFor.current;
+          lookingFor.current = null;
+          const match = fileSong && picked.kind === 'none' ? importedSongMatch(fileSong, songs) : null;
+          if (match) onPick({ kind: 'existing', songId: match.id, songName: match.songName, artistName: match.artistName });
+        }}
+        onPick={onPick}
+        onCancel={onCancel}
+      />
     </div>
-  );
-}
-
-/** The description, difficulty, tuning and capo of a tab. */
-function DetailsFields({ details, onChange }: { details: Details; onChange: (change: Partial<Details>) => void }) {
-  const { tuning } = details;
-  // Tunings the rules accept but the picker doesn't list (prefilled from an existing tab) stay selectable.
-  const tuningOptions = TUNINGS.some((t) => t.value === tuning) ? TUNINGS : [...TUNINGS, { value: tuning, label: tuning }];
-  return (
-    <>
-      <label>
-        Description
-        <textarea
-          rows={3}
-          value={details.versionDescription}
-          maxLength={MAX_DESCRIPTION_LENGTH}
-          placeholder="Optional. Background on the song and notes on this version. Keep these out of the tab content."
-          onInput={(e) => onChange({ versionDescription: e.currentTarget.value })}
-        />
-      </label>
-      <div class="field-row">
-        <label>
-          Difficulty
-          <select required value={details.difficulty} onChange={(e) => onChange({ difficulty: e.currentTarget.value as Difficulty | '' })}>
-            <option value="" disabled>
-              Choose…
-            </option>
-            {DIFFICULTIES.map((d) => (
-              <option key={d} value={d}>
-                {capitalize(d)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Tuning
-          <select value={tuning} onChange={(e) => onChange({ tuning: e.currentTarget.value })}>
-            {tuningOptions.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label === t.value ? t.label : `${t.label} (${t.value})`}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Capo
-          <input
-            type="number"
-            min={0}
-            max={MAX_CAPO}
-            step={1}
-            value={details.capo}
-            onInput={(e) => onChange({ capo: Number.parseInt(e.currentTarget.value, 10) || 0 })}
-          />
-        </label>
-      </div>
-    </>
   );
 }
 
@@ -734,7 +1114,7 @@ function TabCreatedDialog({ tabId, isPrivate }: { tabId: string; isPrivate: bool
 }
 
 /** Raw markup editing with a chord inserter (the app's Markup mode). */
-function MarkupEditor({ content, onChange }: { content: string; onChange: (content: string) => void }) {
+function MarkupEditor({ content, onChange, footerEnd }: { content: string; onChange: (content: string) => void; footerEnd: ComponentChildren }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [picking, setPicking] = useState(false);
   const selection = useRef({ start: content.length, end: content.length });
@@ -757,7 +1137,7 @@ function MarkupEditor({ content, onChange }: { content: string; onChange: (conte
   };
 
   return (
-    <div class="stack">
+    <div class="stack markup-editor">
       <p class="hint">
         Put a chord before the character it belongs to with <code>{'{ch:Am}'}</code>. Inside <code>[tab]…[/tab]</code>, chords
         are drawn above the lyrics; outside, they're shown inline.
@@ -777,10 +1157,13 @@ function MarkupEditor({ content, onChange }: { content: string; onChange: (conte
         onKeyUp={remember}
         onClick={remember}
       />
-      <div class="actions">
-        <button type="button" onClick={() => setPicking(true)}>
-          Insert chord
-        </button>
+      <div class="editor-footer">
+        <div class="chord-bar">
+          <button type="button" onClick={() => setPicking(true)}>
+            + Chord
+          </button>
+        </div>
+        {footerEnd}
       </div>
       {picking && (
         <ChordPicker

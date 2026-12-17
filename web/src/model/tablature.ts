@@ -43,6 +43,15 @@ interface TabLine {
   chords: { at: number; tag: string }[];
 }
 
+/**
+ * Whether `line` is one string of a stave: an optional string name, then only tab characters with at
+ * least two dashes. The tab editor edits these lines as a grid. Stricter than `isTablatureLine`
+ * (tabMarkup.ts), which only decides what's kept aligned.
+ */
+export function isStaffLine(line: string): boolean {
+  return parseLine(line) !== null;
+}
+
 function parseLine(line: string): TabLine | null {
   let text = line;
   let lead = '';

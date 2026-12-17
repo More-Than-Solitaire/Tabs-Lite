@@ -106,32 +106,80 @@ export interface NewTabFields {
   capo: number;
 }
 
-/** Why a tab can't be submitted yet, or null if it can (`CreateTabViewModel.dataValidated`). */
-export function validateNewTab(fields: NewTabFields, song: Pick<SongInfo, 'songName' | 'artistName'> | null): string | null {
-  if (!song) return 'Pick the song this is a tab of.';
-  if (!song.songName) return 'The song is missing.';
-  if (!song.artistName) return 'The song has no artist.';
-  return validateFields(fields);
+/** Whether two tabs' fields are the same, to tell whether a fix or an edit changed anything */
+export function sameFields(a: NewTabFields, b: NewTabFields): boolean {
+  return a.content === b.content && a.versionDescription === b.versionDescription && a.difficulty === b.difficulty && a.tuning === b.tuning && a.capo === b.capo;
 }
 
-/** Why these fields can't be saved yet, whatever they're for (a new tab, an edit or a fix), or null if they can. */
-function validateFields(fields: NewTabFields): string | null {
-  if (!fields.difficulty) return 'Choose a difficulty.';
-  if (!ALLOWED_TUNINGS.includes(fields.tuning)) return 'Choose a tuning.';
-  if (!Number.isInteger(fields.capo) || fields.capo < 0 || fields.capo > MAX_CAPO) return `Capo must be between 0 and ${MAX_CAPO}.`;
-  if (fields.versionDescription.length > MAX_DESCRIPTION_LENGTH) return `The version description is over ${MAX_DESCRIPTION_LENGTH} characters.`;
-  if (!fields.content) return 'The tab is empty.';
-  return null;
+/** A tuning's strings, lowest first (`TabTuning.strings`) */
+export function tuningStrings(tuning: string): string[] {
+  return tuning.trim().split(/\s+/).filter(Boolean);
 }
 
-function sameFields(a: NewTabFields, b: NewTabFields): boolean {
-  return (
-    a.content === b.content &&
-    a.versionDescription === b.versionDescription &&
-    a.difficulty === b.difficulty &&
-    a.tuning === b.tuning &&
-    a.capo === b.capo
-  );
+/**
+ * Something that stops a tab from being submitted, which the review lists (the app's `SubmitProblem`),
+ * in the order it lists them
+ */
+export type SubmitProblem =
+  /** A new tab, and no song has been picked for it yet */
+  | 'noSong'
+  /** The song's name and artist haven't loaded, or the song wasn't found */
+  | 'songNotLoaded'
+  /** A fix or an edit, and the tab it's of hasn't loaded */
+  | 'tabNotLoaded'
+  | 'noContent'
+  | 'noDifficulty'
+  /** No tuning the rules allow has been chosen */
+  | 'noTuning'
+  | 'capoOutOfRange'
+  | 'descriptionTooLong'
+  | 'summaryTooLong'
+  /** Suggesting a fix or editing the user's own tab, but nothing differs from the tab */
+  | 'nothingChanged';
+
+export const PROBLEM_TEXT: Record<SubmitProblem, string> = {
+  noSong: 'Pick the song this is a tab of',
+  songNotLoaded: 'The song’s details haven’t loaded. Check your connection.',
+  tabNotLoaded: 'The tab hasn’t loaded. Check your connection.',
+  noContent: 'Write the tab’s chords and lyrics',
+  noDifficulty: 'Choose a difficulty',
+  noTuning: 'Choose a tuning',
+  capoOutOfRange: `The capo must be between fret 0 and ${MAX_CAPO}`,
+  descriptionTooLong: 'Shorten the description',
+  summaryTooLong: 'Shorten what you changed',
+  nothingChanged: 'Change something in the tab to suggest a fix',
+};
+
+/** What a tab is checked against before it's submitted */
+export interface SubmitCheck {
+  fields: NewTabFields;
+  /** What a fix says was changed; empty for anything else */
+  summary: string;
+  /**
+   * The song a new tab is for: null while none is picked, its names empty while they haven't loaded.
+   * A fix or an edit is sent without the song, so leave this out for them.
+   */
+  song?: Pick<SongInfo, 'songName' | 'artistName'> | null;
+  /** For a fix or an edit: the tab as it is, or null while it hasn't loaded */
+  original?: NewTabFields | null;
+}
+
+/** What stops a tab from being submitted (`CreateTabViewModel.problemsOf`), in the order the review lists it */
+export function submitProblems({ fields, summary, song, original }: SubmitCheck): SubmitProblem[] {
+  const changesExistingTab = original !== undefined;
+  const problems: SubmitProblem[] = [];
+  if (changesExistingTab) {
+    if (!original) problems.push('tabNotLoaded');
+  } else if (!song) problems.push('noSong');
+  else if (!song.songName || !song.artistName) problems.push('songNotLoaded');
+  if (!/\S/.test(fields.content)) problems.push('noContent');
+  if (!fields.difficulty) problems.push('noDifficulty');
+  if (!ALLOWED_TUNINGS.includes(fields.tuning)) problems.push('noTuning');
+  if (!Number.isInteger(fields.capo) || fields.capo < 0 || fields.capo > MAX_CAPO) problems.push('capoOutOfRange');
+  if (fields.versionDescription.length > MAX_DESCRIPTION_LENGTH) problems.push('descriptionTooLong');
+  if (summary.length > MAX_SUMMARY_LENGTH) problems.push('summaryTooLong');
+  if (original && sameFields(fields, original)) problems.push('nothingChanged');
+  return problems;
 }
 
 /**
@@ -186,11 +234,6 @@ export function ownTabUpdate(fields: NewTabFields) {
   };
 }
 
-/** Why an edit to the author's own tab can't be saved yet, or null if it can. */
-export function validateOwnTabEdit(fields: NewTabFields, original: NewTabFields): string | null {
-  return validateFields(fields) ?? (sameFields(fields, original) ? 'Nothing has changed.' : null);
-}
-
 /** The `songs/{id}` document for a new song, submitted by the signed-in user `uid`. */
 export function newSongDocument(id: string, songName: string, artistId: string, artistName: string, songGenre: string, uid: string) {
   return {
@@ -214,17 +257,6 @@ export function newArtistDocument(id: string, artistName: string, uid: string) {
 /** A suggested fix to a tab: the fields it can change, plus what the user says they changed. */
 export interface TabFixFields extends NewTabFields {
   summary: string;
-}
-
-/**
- * Why a fix can't be submitted yet, or null if it can. `original` is the tab as it is; a fix has to
- * change something.
- */
-export function validateTabFix(fields: TabFixFields, original: NewTabFields): string | null {
-  const problem = validateFields(fields);
-  if (problem) return problem;
-  if (fields.summary.length > MAX_SUMMARY_LENGTH) return `What you changed is over ${MAX_SUMMARY_LENGTH} characters.`;
-  return sameFields(fields, original) ? 'Change something to suggest a fix.' : null;
 }
 
 /**

@@ -1,0 +1,730 @@
+import type { ComponentChildren } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import {
+  addChordAtCursor,
+  addSectionHeader,
+  closeFretPad,
+  deleteStaff,
+  editStaffAsText,
+  fretPadKey,
+  sectionTextChanged,
+  staffCellTapped,
+  staffCursorIn,
+  type DocumentEditorState,
+  type FretPadKey,
+} from '../../model/documentEditor';
+import {
+  addChordAt,
+  contentChords,
+  moveChordBy,
+  moveChordTo,
+  offsetIn,
+  removeChordAt,
+  renameChordAt,
+  sectionIndexOf,
+  textOf,
+  type DocPosition,
+  type EditorContent,
+  type EditorSection,
+} from '../../model/editorContent';
+import { chordColumns, chordSuggestions, sanitizeChordName } from '../../model/tabDocument';
+import { STAFF_SYMBOLS } from '../../model/tabStaff';
+import { Modal } from './Modal';
+
+/** Section headings the Section menu offers, as in the app */
+const SECTIONS = ['Intro', 'Verse', 'Pre-Chorus', 'Chorus', 'Bridge', 'Solo', 'Outro'];
+
+/** How tall each line of text is, as a multiple of the font size (`--doc-line` in style.css): the room above the letters holds the chords */
+const LINE_HEIGHT_EM = 2.8;
+
+/** Where a line's letters start below the top of the line, in ems: below the room for the chord */
+const LETTERS_TOP_EM = (LINE_HEIGHT_EM - 1.2) / 2;
+
+/** How far a chord has to be dragged before it moves rather than opening its menu, in pixels */
+const DRAG_SLOP_PX = 4;
+
+type Update = (update: (state: DocumentEditorState) => DocumentEditorState) => void;
+
+type ChordRequest =
+  | { kind: 'add'; position: DocPosition }
+  | { kind: 'addAtCursor' }
+  | { kind: 'menu'; line: number; index: number }
+  | { kind: 'rename'; line: number; index: number; current: string };
+
+/**
+ * The visual tab editor (the app's `DocumentEditor`): the content as one document to write in, with
+ * chords drawn above the text and tablature in staves of its own, and a bar under it of chords and
+ * sections to insert at the cursor. `footerEnd` goes at the end of that bar.
+ */
+export function DocumentEditor({
+  state,
+  onChange,
+  onInsertTablature,
+  footerEnd,
+}: {
+  state: DocumentEditorState;
+  onChange: Update;
+  /** Add a staff of tablature at the cursor, once there's a tuning to name its strings */
+  onInsertTablature: () => void;
+  footerEnd?: ComponentChildren;
+}) {
+  const { content } = state;
+  const [chordRequest, setChordRequest] = useState<ChordRequest | null>(null);
+  const fields = useRef(new Map<number, HTMLElement>());
+  const used = contentChords(content);
+  const cursorSection = state.selection ? sectionIndexOf(content, state.selection.start) : null;
+
+  // The cursor takes the focus when the editor moves it (a new section, a staff typed as text).
+  useLayoutEffect(() => {
+    if (state.focusRequest === 0 || !state.selection || cursorSection === null) return;
+    const field = fields.current.get(cursorSection);
+    if (!field) return;
+    field.focus();
+    if (field instanceof HTMLTextAreaElement) {
+      const section = content.sections[cursorSection];
+      const start = offsetIn(content, section, state.selection.start);
+      const end = offsetIn(content, section, state.selection.end);
+      field.setSelectionRange(start, end);
+    }
+  }, [state.focusRequest]);
+
+  const setField = (index: number) => (el: HTMLElement | null) => {
+    if (el) fields.current.set(index, el);
+    else fields.current.delete(index);
+  };
+
+  return (
+    <div class="document-editor">
+      <p class="hint">
+        Click above a word to add a chord. Drag a chord to move it, or click it to change or delete it. Click tablature to write frets with your
+        keyboard or the fret pad.
+      </p>
+      <div class="doc-sections">
+        {content.sections.map((section, index) => {
+          const holdsCursor = cursorSection === index;
+          if (section.kind === 'text') {
+            return (
+              <ChordTextSection
+                key={`${index}:${section.start}`}
+                content={content}
+                section={section}
+                sectionIndex={index}
+                showPlaceholder={content.sections.length === 1}
+                fieldRef={setField(index)}
+                onChange={onChange}
+                onChordRequest={setChordRequest}
+              />
+            );
+          }
+          if (state.staffAsText && holdsCursor) {
+            return <StaffTextSection key={`${index}:${section.start}`} content={content} section={section} sectionIndex={index} fieldRef={setField(index)} onChange={onChange} />;
+          }
+          return (
+            <StaffGrid
+              key={`${index}:${section.start}`}
+              lines={content.lines.slice(section.start, section.end).map(({ line }) => line.text)}
+              cursor={staffCursorIn(state, index)}
+              fieldRef={setField(index)}
+              onCellTapped={(line, column) => onChange((s) => staffCellTapped(s, index, line, column))}
+              onKey={(key) => onChange((s) => fretPadKey(s, key, Date.now()))}
+              onClose={() => onChange(closeFretPad)}
+              onEditAsText={() => onChange((s) => editStaffAsText(s, index))}
+              onDelete={() => onChange((s) => deleteStaff(s, index))}
+            />
+          );
+        })}
+      </div>
+
+      <div class="editor-footer">
+        {state.fretPadOpen ? (
+          <FretPad onKey={(key) => onChange((s) => fretPadKey(s, key, Date.now()))} onDone={() => onChange(closeFretPad)} />
+        ) : (
+          <ChordBar
+            used={used}
+            onInsertChord={(chord) => onChange((s) => addChordAtCursor(s, chord))}
+            onNewChord={() => setChordRequest({ kind: 'addAtCursor' })}
+            onInsertSection={(name) => onChange((s) => addSectionHeader(s, name))}
+            onInsertTablature={onInsertTablature}
+          />
+        )}
+        {footerEnd}
+      </div>
+
+      {(chordRequest?.kind === 'add' || chordRequest?.kind === 'addAtCursor') && (
+        <ChordPicker
+          title="Add chord"
+          initial=""
+          used={used}
+          onConfirm={(name) => {
+            const request = chordRequest;
+            onChange((s) =>
+              request.kind === 'add' ? { ...s, content: addChordAt(s.content, request.position.line, request.position.column, name) } : addChordAtCursor(s, name),
+            );
+            setChordRequest(null);
+          }}
+          onClose={() => setChordRequest(null)}
+        />
+      )}
+      {chordRequest?.kind === 'rename' && (
+        <ChordPicker
+          title="Change chord"
+          initial={chordRequest.current}
+          used={used}
+          onConfirm={(name) => {
+            onChange((s) => ({ ...s, content: renameChordAt(s.content, chordRequest.line, chordRequest.index, name) }));
+            setChordRequest(null);
+          }}
+          onClose={() => setChordRequest(null)}
+        />
+      )}
+      {chordRequest?.kind === 'menu' && (
+        <ChordMenu
+          content={content}
+          line={chordRequest.line}
+          index={chordRequest.index}
+          onChange={onChange}
+          onRename={(current) => setChordRequest({ ...chordRequest, kind: 'rename', current })}
+          onClose={() => setChordRequest(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** A chord drawn above the text: the `index`th chord of document `line`, drawn `row` lines into the section at `column` */
+interface ChordMark {
+  line: number;
+  index: number;
+  name: string;
+  row: number;
+  column: number;
+}
+
+function chordMarks(content: EditorContent, section: EditorSection): ChordMark[] {
+  const marks: ChordMark[] = [];
+  for (let line = section.start; line < section.end; line++) {
+    const editorLine = content.lines[line].line;
+    if (editorLine.kind !== 'chord') continue;
+    // crowded chords are drawn a space apart, as the tab view does; only the drawing moves
+    const columns = chordColumns(editorLine.chords);
+    editorLine.chords.forEach((chord, index) => marks.push({ line, index, name: chord.name, row: line - section.start, column: columns[index] }));
+  }
+  return marks;
+}
+
+/** The size of a character and a line of a section's textarea, and where its text starts, to turn a pointer into a place in the text */
+interface Metrics {
+  left: number;
+  top: number;
+  charWidth: number;
+  lineHeight: number;
+  fontSize: number;
+}
+
+function measure(textarea: HTMLTextAreaElement, probe: HTMLElement | null): Metrics {
+  const style = getComputedStyle(textarea);
+  const rect = textarea.getBoundingClientRect();
+  const fontSize = parseFloat(style.fontSize) || 16;
+  const lineHeight = parseFloat(style.lineHeight) || fontSize * LINE_HEIGHT_EM;
+  const charWidth = probe ? probe.getBoundingClientRect().width / PROBE.length : fontSize * 0.6;
+  return {
+    left: rect.left + textarea.clientLeft + parseFloat(style.paddingLeft),
+    top: rect.top + textarea.clientTop + parseFloat(style.paddingTop),
+    charWidth: charWidth || fontSize * 0.6,
+    lineHeight,
+    fontSize,
+  };
+}
+
+/** Text whose width, divided by its length, is the width of one character of the editor's font */
+const PROBE = '0000000000';
+
+/**
+ * A section of text in a textarea, with its chords drawn in the room above each line. Clicking in that
+ * room above a letter adds a chord there; clicking a chord opens its menu, and dragging it moves it
+ * above another letter of the section.
+ */
+function ChordTextSection({
+  content,
+  section,
+  sectionIndex,
+  showPlaceholder,
+  fieldRef,
+  onChange,
+  onChordRequest,
+}: {
+  content: EditorContent;
+  section: EditorSection;
+  sectionIndex: number;
+  showPlaceholder: boolean;
+  fieldRef: (el: HTMLElement | null) => void;
+  onChange: Update;
+  onChordRequest: (request: ChordRequest) => void;
+}) {
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const probe = useRef<HTMLSpanElement>(null);
+  const [drag, setDrag] = useState<{ mark: number; dx: number; dy: number; target: DocPosition | null } | null>(null);
+  const text = textOf(content, section);
+  const texts = text.split('\n');
+  const marks = chordMarks(content, section);
+  const widest = Math.max(0, ...texts.map((t) => t.length), ...marks.map((m) => m.column + m.name.length));
+
+  /** The row and column of the section under a pointer, and whether it's in the room above the letters */
+  const placeAt = (clientX: number, clientY: number, metrics: Metrics) => {
+    const y = clientY - metrics.top;
+    const row = Math.floor(y / metrics.lineHeight);
+    const column = Math.max(0, Math.floor((clientX - metrics.left) / metrics.charWidth));
+    const inChordRoom = y - row * metrics.lineHeight < LETTERS_TOP_EM * metrics.fontSize;
+    return { row, column, inChordRoom };
+  };
+
+  const report = (el: HTMLTextAreaElement) => onChange((s) => sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd));
+
+  // Only report the cursor when it moved, so clicks and arrow keys don't re-render for nothing.
+  const reportCursor = (el: HTMLTextAreaElement) =>
+    onChange((s) => {
+      const selection = s.selection;
+      const start = selection ? offsetIn(s.content, section, selection.start) : -1;
+      const end = selection ? offsetIn(s.content, section, selection.end) : -1;
+      const same = selection && sectionIndexOf(s.content, selection.start) === sectionIndex && start === Math.min(el.selectionStart, el.selectionEnd) && end === Math.max(el.selectionStart, el.selectionEnd);
+      return same && !s.fretPadOpen ? s : sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd);
+    });
+
+  const startDrag = (e: PointerEvent, markIndex: number) => {
+    if (e.button !== 0 || !textarea.current) return;
+    const button = e.currentTarget as HTMLElement;
+    button.setPointerCapture(e.pointerId);
+    const metrics = measure(textarea.current, probe.current);
+    const mark = marks[markIndex];
+    // where the chord's left edge is, relative to the pointer: a chord goes above the letter at its left edge
+    const rect = button.getBoundingClientRect();
+    const grabX = e.clientX - rect.left - metrics.charWidth / 2;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let moved = false;
+    let target: DocPosition | null = null;
+
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) < DRAG_SLOP_PX) return;
+      moved = true;
+      // the chord sits above the letters, so it's dropped above the line under its bottom edge
+      const place = placeAt(ev.clientX - grabX, ev.clientY + metrics.lineHeight * 0.4, metrics);
+      const row = Math.min(Math.max(place.row, 0), texts.length - 1);
+      target = { line: section.start + row, column: place.column };
+      setDrag({ mark: markIndex, dx, dy, target });
+    };
+    const end = (ev: PointerEvent) => {
+      button.removeEventListener('pointermove', move);
+      button.removeEventListener('pointerup', end);
+      button.removeEventListener('pointercancel', end);
+      setDrag(null);
+      if (ev.type === 'pointercancel') return;
+      if (!moved) onChordRequest({ kind: 'menu', line: mark.line, index: mark.index });
+      else if (target) {
+        const to = target;
+        onChange((s) => ({ ...s, content: moveChordTo(s.content, mark.line, mark.index, to) }));
+      }
+    };
+    button.addEventListener('pointermove', move);
+    button.addEventListener('pointerup', end);
+    button.addEventListener('pointercancel', end);
+  };
+
+  const dropTarget = drag?.target;
+  return (
+    <div class="doc-section">
+      <div class="doc-text" style={{ width: `calc(${widest + 2}ch + 0.5rem)` }}>
+        <span ref={probe} class="ch-probe" aria-hidden="true">
+          {PROBE}
+        </span>
+        <textarea
+          ref={(el) => {
+            textarea.current = el;
+            fieldRef(el);
+          }}
+          class="doc-input"
+          value={text}
+          rows={texts.length}
+          style={{ height: `${texts.length * LINE_HEIGHT_EM}em` }}
+          wrap="off"
+          spellcheck
+          aria-label="Tab content"
+          placeholder={showPlaceholder ? 'Type lyrics or text' : undefined}
+          onInput={(e) => report(e.currentTarget)}
+          onSelect={(e) => reportCursor(e.currentTarget)}
+          onKeyUp={(e) => reportCursor(e.currentTarget)}
+          onFocus={(e) => reportCursor(e.currentTarget)}
+          onMouseDown={(e) => {
+            if (e.button !== 0) return;
+            const place = placeAt(e.clientX, e.clientY, measure(e.currentTarget, probe.current));
+            if (!place.inChordRoom || place.row < 0 || place.row >= texts.length) return;
+            // a click above the letters adds a chord rather than moving the cursor
+            e.preventDefault();
+            onChordRequest({ kind: 'add', position: { line: section.start + place.row, column: place.column } });
+          }}
+          onMouseMove={(e) => {
+            const place = placeAt(e.clientX, e.clientY, measure(e.currentTarget, probe.current));
+            e.currentTarget.style.cursor = place.inChordRoom && place.row >= 0 && place.row < texts.length ? 'copy' : '';
+          }}
+        />
+        {dropTarget && <span class="doc-drop" style={{ left: `${dropTarget.column}ch`, top: `${(dropTarget.line - section.start) * LINE_HEIGHT_EM}em` }} />}
+        {marks.map((mark, i) => (
+          <span
+            key={`${mark.line}:${mark.index}`}
+            class={`doc-chord${drag?.mark === i ? ' dragging' : ''}`}
+            style={{
+              left: `${mark.column}ch`,
+              top: `${mark.row * LINE_HEIGHT_EM + LETTERS_TOP_EM}em`,
+              transform: drag?.mark === i ? `translate(${drag.dx}px, calc(${drag.dy}px - 100%))` : undefined,
+            }}
+          >
+            <button type="button" class="chord" aria-label={`Chord ${mark.name}`} onPointerDown={(e) => startDrag(e, i)} onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onChordRequest({ kind: 'menu', line: mark.line, index: mark.index });
+              }
+            }}>
+              {mark.name}
+            </button>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A staff of tablature typed as text: monospace lines that keep their alignment */
+function StaffTextSection({
+  content,
+  section,
+  sectionIndex,
+  fieldRef,
+  onChange,
+}: {
+  content: EditorContent;
+  section: EditorSection;
+  sectionIndex: number;
+  fieldRef: (el: HTMLElement | null) => void;
+  onChange: Update;
+}) {
+  const text = textOf(content, section);
+  const rows = Math.max(1, text.split('\n').length);
+  const report = (el: HTMLTextAreaElement) => onChange((s) => sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd));
+  return (
+    <div class="doc-staff">
+      <textarea ref={fieldRef} class="staff-input" value={text} rows={rows} wrap="off" spellcheck={false} aria-label="Tablature" onInput={(e) => report(e.currentTarget)} onSelect={(e) => report(e.currentTarget)} />
+    </div>
+  );
+}
+
+/** Keys that write in a staff while it has the focus */
+function keyOf(e: KeyboardEvent): FretPadKey | 'close' | null {
+  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (/^[0-9]$/.test(e.key)) return { kind: 'digit', digit: Number(e.key) };
+  if (e.key === '|') return { kind: 'bar' };
+  if (e.key.length === 1 && STAFF_SYMBOLS.includes(e.key)) return { kind: 'symbol', symbol: e.key };
+  switch (e.key) {
+    case 'ArrowLeft':
+      return { kind: 'left' };
+    case 'ArrowRight':
+      return { kind: 'right' };
+    case 'ArrowUp':
+      return { kind: 'up' };
+    case 'ArrowDown':
+      return { kind: 'down' };
+    case 'Backspace':
+    case 'Delete':
+    case '-':
+      return { kind: 'clear' };
+    case 'Insert':
+      return { kind: 'insertColumn' };
+    case 'Escape':
+      return 'close';
+    default:
+      return null;
+  }
+}
+
+/**
+ * A staff of tablature shown as a grid (the app's `TabStaffGrid`): clicking a cell puts the cursor
+ * there for the fret pad and the keyboard. Lines keep their alignment and scroll sideways.
+ */
+function StaffGrid({
+  lines,
+  cursor,
+  fieldRef,
+  onCellTapped,
+  onKey,
+  onClose,
+  onEditAsText,
+  onDelete,
+}: {
+  lines: string[];
+  cursor: { line: number; column: number } | null;
+  fieldRef: (el: HTMLElement | null) => void;
+  onCellTapped: (line: number, column: number) => void;
+  onKey: (key: FretPadKey) => void;
+  onClose: () => void;
+  onEditAsText: () => void;
+  onDelete: () => void;
+}) {
+  const grid = useRef<HTMLDivElement>(null);
+  const cell = useRef<HTMLSpanElement>(null);
+  const probe = useRef<HTMLSpanElement>(null);
+  const text = lines[cursor?.line ?? -1] ?? '';
+  // a two-digit fret is one note: highlight both digits
+  const wide = !!cursor && /[0-9]/.test(text[cursor.column] ?? '') && /[0-9]/.test(text[cursor.column + 1] ?? '');
+
+  // keep the cursor in view as it moves along the staff
+  useEffect(() => cell.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), [cursor?.line, cursor?.column]);
+
+  return (
+    <div class="doc-staff">
+      <div
+        ref={(el) => {
+          grid.current = el;
+          fieldRef(el);
+        }}
+        class="staff-grid"
+        tabIndex={0}
+        role="group"
+        aria-label={cursor ? `Tablature, string ${cursor.line + 1}, column ${cursor.column + 1}` : 'Tablature: click a note to write in it'}
+        onMouseDown={(e) => {
+          const el = grid.current;
+          if (!el || e.button !== 0) return;
+          const rect = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          const charWidth = (probe.current?.getBoundingClientRect().width ?? 0) / PROBE.length || 9.6;
+          const lineHeight = parseFloat(style.lineHeight) || 24;
+          const x = e.clientX - rect.left - parseFloat(style.paddingLeft) + el.scrollLeft;
+          const y = e.clientY - rect.top - parseFloat(style.paddingTop);
+          const line = Math.floor(y / lineHeight);
+          if (line < 0 || line >= lines.length) return;
+          onCellTapped(line, Math.floor(x / charWidth));
+        }}
+        onKeyDown={(e) => {
+          if (!cursor) return;
+          const key = keyOf(e);
+          if (!key) return;
+          e.preventDefault();
+          if (key === 'close') onClose();
+          else onKey(key);
+        }}
+      >
+        <span ref={probe} class="ch-probe" aria-hidden="true">
+          {PROBE}
+        </span>
+        {cursor && (
+          <span ref={cell} class="staff-cursor" style={{ left: `${cursor.column}ch`, top: `${cursor.line * 1.5}em`, width: wide ? '2ch' : '1ch' }} />
+        )}
+        <pre>{lines.join('\n')}</pre>
+      </div>
+      <div class="staff-actions">
+        <button type="button" class="icon-button" onClick={onEditAsText} title="Edit as text">
+          Edit as text
+        </button>
+        <button type="button" class="icon-button danger" onClick={onDelete} title="Delete tablature" aria-label="Delete tablature">
+          ✕
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Keeps the focus where it is (the text, or the staff), so a bar button doesn't move the cursor */
+const keepFocus = (e: MouseEvent) => e.preventDefault();
+
+/**
+ * The bar under the editor (the app's `EditorChordBar`): a section heading, the chords already in the
+ * tab, a new chord, or a staff of tablature, each added at the cursor
+ */
+function ChordBar({
+  used,
+  onInsertChord,
+  onNewChord,
+  onInsertSection,
+  onInsertTablature,
+}: {
+  used: string[];
+  onInsertChord: (chord: string) => void;
+  onNewChord: () => void;
+  onInsertSection: (name: string) => void;
+  onInsertTablature: () => void;
+}) {
+  return (
+    <div class="chord-bar" role="toolbar" aria-label="Add to the tab">
+      <select
+        aria-label="Add a section"
+        value=""
+        onChange={(e) => {
+          const name = e.currentTarget.value;
+          e.currentTarget.value = '';
+          if (name) onInsertSection(name);
+        }}
+      >
+        <option value="">+ Section</option>
+        {SECTIONS.map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+      </select>
+      {used.map((chord) => (
+        <button key={chord} type="button" class="chord-chip" title={`Add ${chord} at the cursor`} onMouseDown={keepFocus} onClick={() => onInsertChord(chord)}>
+          {chord}
+        </button>
+      ))}
+      <button type="button" onMouseDown={keepFocus} onClick={onNewChord}>
+        + Chord
+      </button>
+      <button type="button" onMouseDown={keepFocus} onClick={onInsertTablature}>
+        + Tablature
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Keys for writing tablature (the app's `FretPad`), shown instead of the chord bar while a staff has the
+ * cursor: frets, techniques, moving the cursor, and adding or removing columns. The keyboard works too.
+ */
+function FretPad({ onKey, onDone }: { onKey: (key: FretPadKey) => void; onDone: () => void }) {
+  const key = (label: string, value: FretPadKey, description?: string) => (
+    <button key={label} type="button" aria-label={description} title={description} onMouseDown={keepFocus} onClick={() => onKey(value)}>
+      {label}
+    </button>
+  );
+  return (
+    <div class="fret-pad" role="toolbar" aria-label="Fret pad">
+      <div class="fret-pad-head">
+        <span class="hint">Press two digits quickly for frets 10 and up. Type with your keyboard, or use the keys here.</span>
+        <button type="button" onMouseDown={keepFocus} onClick={onDone}>
+          Done
+        </button>
+      </div>
+      <div class="fret-pad-row">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((digit) => key(String(digit), { kind: 'digit', digit }))}</div>
+      <div class="fret-pad-row">
+        {[...STAFF_SYMBOLS].map((symbol) => key(symbol, { kind: 'symbol', symbol }))}
+        {key('|', { kind: 'bar' }, 'Bar line')}
+      </div>
+      <div class="fret-pad-row">
+        {key('←', { kind: 'left' }, 'Previous column')}
+        {key('↑', { kind: 'up' }, 'String above')}
+        {key('↓', { kind: 'down' }, 'String below')}
+        {key('→', { kind: 'right' }, 'Next column')}
+        {key('+', { kind: 'insertColumn' }, 'Insert column')}
+        {key('−', { kind: 'deleteColumn' }, 'Delete column')}
+        {key('⌫', { kind: 'clear' }, 'Clear note')}
+      </div>
+    </div>
+  );
+}
+
+/** Change, move or delete one chord */
+function ChordMenu({
+  content,
+  line,
+  index,
+  onChange,
+  onRename,
+  onClose,
+}: {
+  content: EditorContent;
+  line: number;
+  index: number;
+  onChange: Update;
+  onRename: (current: string) => void;
+  onClose: () => void;
+}) {
+  const editorLine = content.lines[line]?.line;
+  const chord = editorLine?.kind === 'chord' ? editorLine.chords[index] : undefined;
+  useEffect(() => {
+    if (!chord) onClose();
+  }, [chord]);
+  if (!chord) return null;
+  // moving pushes the chords in the way along, so this one keeps its place in the line's order
+  const move = (delta: number) => onChange((s) => ({ ...s, content: moveChordBy(s.content, line, index, delta) }));
+  return (
+    <Modal title={`Chord ${chord.name}`} onClose={onClose}>
+      <div class="actions">
+        <button type="button" disabled={chord.offset === 0} onClick={() => move(-1)}>
+          ← Move left
+        </button>
+        <button type="button" onClick={() => move(1)}>
+          Move right →
+        </button>
+      </div>
+      <div class="actions">
+        <button type="button" onClick={() => onRename(chord.name)}>
+          Change chord
+        </button>
+        <button
+          type="button"
+          class="danger"
+          onClick={() => {
+            onChange((s) => ({ ...s, content: removeChordAt(s.content, line, index) }));
+            onClose();
+          }}
+        >
+          Delete chord
+        </button>
+        <button type="button" class="primary" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** A chord name field with suggestions (the app's `ChordPickerDialog`) */
+export function ChordPicker({
+  title,
+  initial,
+  used,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  initial: string;
+  used: string[];
+  onConfirm: (name: string) => void;
+  onClose: () => void;
+}) {
+  const [chord, setChord] = useState(initial);
+  const input = useRef<HTMLInputElement>(null);
+  const clean = sanitizeChordName(chord);
+  useEffect(() => input.current?.select(), []);
+  return (
+    <Modal title={title} onClose={onClose}>
+      <form
+        class="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (clean) onConfirm(clean);
+        }}
+      >
+        <label>
+          Chord
+          <input ref={input} type="text" value={chord} autoFocus autoComplete="off" spellcheck={false} onInput={(e) => setChord(e.currentTarget.value)} />
+        </label>
+        <div class="chord-suggestions">
+          {chordSuggestions(chord, used).map((s) => (
+            <button key={s} type="button" onClick={() => onConfirm(s)}>
+              {s}
+            </button>
+          ))}
+        </div>
+        <div class="actions">
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" class="primary" disabled={!clean}>
+            OK
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addChordAtCursor,
+  addedStaff,
+  addSectionHeader,
+  deleteStaff,
+  documentEditorState,
+  editStaffAsText,
+  fretPadKey,
+  insertTablature,
+  sectionTextChanged,
+  staffCellTapped,
+  staffCursorIn,
+  TWO_DIGIT_WINDOW_MS,
+} from '../src/model/documentEditor';
+import { contentToMarkup, textOf } from '../src/model/editorContent';
+import { STANDARD_TUNING } from '../src/model/newTab';
+import { draftKey, parseDraft, sameDraft, type TabDraft } from '../src/model/tabDraft';
+
+// The visual editor's parts of the app's CreateTabViewModel, as CreateTabTest checks them.
+
+const staffText = (state: ReturnType<typeof documentEditorState>, index: number) => textOf(state.content, state.content.sections[index]);
+
+describe('document editor', () => {
+  it('takes in typing, keeping the cursor where the text field has it', () => {
+    const state = sectionTextChanged(documentEditorState(''), 0, 'Hello\nworld', 8, 8);
+    expect(contentToMarkup(state.content)).toBe('[tab]Hello[/tab]\n[tab]world[/tab]');
+    expect(state.selection).toEqual({ start: { line: 1, column: 2 }, end: { line: 1, column: 2 } });
+  });
+
+  it('puts a chord at the cursor, or at the end before the cursor has been placed', () => {
+    const typed = sectionTextChanged(documentEditorState(''), 0, 'Hello world', 6, 6);
+    expect(contentToMarkup(addChordAtCursor(typed, 'G').content)).toBe('[tab]Hello {ch:G}world[/tab]');
+    expect(contentToMarkup(addChordAtCursor(documentEditorState('[tab]Hi[/tab]'), 'C').content)).toBe('[tab]Hi{ch:C}[/tab]');
+  });
+
+  it('starts a section at the cursor, moving the cursor into it', () => {
+    const typed = sectionTextChanged(documentEditorState(''), 0, 'Intro words', 0, 0);
+    const state = addSectionHeader(typed, 'Chorus');
+    expect(contentToMarkup(state.content)).toBe('[tab]Intro words[/tab]\n[tab][Chorus][/tab]');
+    expect(state.selection?.start).toEqual({ line: 2, column: 0 });
+    expect(state.focusRequest).toBe(typed.focusRequest + 1);
+  });
+
+  it('adds an empty staff named after the tuning, with the fret pad on its first cell', () => {
+    const state = insertTablature(documentEditorState('[tab]Words[/tab]'), STANDARD_TUNING);
+    expect(staffText(state, 1).split('\n').map((line) => line.slice(0, 3))).toEqual(['e|-', 'B|-', 'G|-', 'D|-', 'A|-', 'E|-']);
+    expect(state.fretPadOpen).toBe(true);
+    expect(staffCursorIn(state, 1)).toEqual({ line: 0, column: 2 });
+    expect(addedStaff(documentEditorState('[tab]Words[/tab]'), state)).toBe(true);
+  });
+
+  it('writes frets with the fret pad, two digits pressed quickly making one fret', () => {
+    let state = insertTablature(documentEditorState(''), STANDARD_TUNING);
+    const staff = state.content.sections.findIndex((s) => s.kind === 'staff');
+    state = fretPadKey(state, { kind: 'digit', digit: 3 }, 0);
+    state = fretPadKey(state, { kind: 'right' }, 10);
+    state = fretPadKey(state, { kind: 'digit', digit: 1 }, 20);
+    state = fretPadKey(state, { kind: 'digit', digit: 2 }, 30);
+    expect(staffText(state, staff).split('\n')[0].startsWith('e|312')).toBe(true);
+    // too slow: the second digit replaces the first
+    state = fretPadKey(state, { kind: 'down' }, 40);
+    state = fretPadKey(state, { kind: 'digit', digit: 1 }, 50);
+    state = fretPadKey(state, { kind: 'digit', digit: 5 }, 50 + TWO_DIGIT_WINDOW_MS);
+    expect(staffText(state, staff).split('\n')[1].startsWith('B|-5-')).toBe(true);
+  });
+
+  it('opens the fret pad on a clicked cell, and shows a staff as text to type in', () => {
+    const tabbed = insertTablature(documentEditorState('[tab]Words[/tab]'), STANDARD_TUNING);
+    const closed = { ...tabbed, fretPadOpen: false };
+    const tapped = staffCellTapped(closed, 1, 2, 5);
+    expect(tapped.fretPadOpen).toBe(true);
+    expect(staffCursorIn(tapped, 1)).toEqual({ line: 2, column: 5 });
+    const asText = editStaffAsText(tapped, 1);
+    expect(asText.staffAsText).toBe(true);
+    expect(asText.fretPadOpen).toBe(false);
+  });
+
+  it('deletes a staff', () => {
+    const tabbed = insertTablature(documentEditorState('[tab]Words[/tab]'), STANDARD_TUNING);
+    expect(contentToMarkup(deleteStaff(tabbed, 1).content)).toBe('[tab]Words[/tab]');
+  });
+
+  it('moves the cursor into the staff a typed line of tablature becomes', () => {
+    const state = sectionTextChanged(documentEditorState(''), 0, 'Words\ne|--3--|', 14, 14);
+    expect(state.content.sections.map((s) => s.kind)).toEqual(['text', 'staff', 'text']);
+    expect(state.staffAsText).toBe(true);
+    expect(state.focusRequest).toBe(1);
+  });
+});
+
+describe('tab drafts', () => {
+  const draft: TabDraft = {
+    fields: { content: '[tab]hi[/tab]', versionDescription: '', difficulty: 'novice', tuning: STANDARD_TUNING, capo: 0 },
+    summary: '',
+    picked: { kind: 'existing', songId: 's1', songName: 'Song', artistName: 'Artist' },
+    keepPrivate: false,
+    editorMode: 'markup',
+  };
+
+  it('are kept under what the page is open for', () => {
+    expect(draftKey({})).toBe('new');
+    expect(draftKey({ songId: 's1' })).toBe('new:s1');
+    expect(draftKey({ songId: 's1', fromTabId: 't1' })).toBe('version:t1');
+    expect(draftKey({ songId: 's1', fixTabId: 't1' })).toBe('fix:t1');
+    expect(draftKey({ songId: 's1', editTabId: 't1' })).toBe('own:t1');
+  });
+
+  it('read back what was stored, and nothing that isn’t a draft', () => {
+    expect(parseDraft(JSON.parse(JSON.stringify(draft)))).toEqual(draft);
+    expect(parseDraft(null)).toBeNull();
+    expect(parseDraft({ fields: { content: 1 } })).toBeNull();
+    expect(parseDraft({ ...draft, fields: { ...draft.fields, difficulty: 'impossible' } })).toBeNull();
+    expect(parseDraft({ fields: draft.fields })).toEqual({ ...draft, picked: { kind: 'none' }, keepPrivate: true, editorMode: 'visual' });
+  });
+
+  it('are the same whatever editor or privacy they were left with', () => {
+    expect(sameDraft(draft, { ...draft, keepPrivate: true, editorMode: 'visual' })).toBe(true);
+    expect(sameDraft(draft, { ...draft, summary: 'x' })).toBe(false);
+    expect(sameDraft(draft, { ...draft, fields: { ...draft.fields, capo: 1 } })).toBe(false);
+    expect(sameDraft(draft, { ...draft, picked: { kind: 'none' } })).toBe(false);
+  });
+});

@@ -2,28 +2,35 @@ import { useEffect, useState } from 'preact/hooks';
 
 /** Client-side navigation with the History API; Hosting rewrites every path to index.html. */
 export function navigate(url: string, replace = false) {
-  if (!guardAllows()) return;
+  if (!guardAllows(() => go(url, replace))) return;
+  go(url, replace);
+}
+
+function go(url: string, replace: boolean) {
   if (replace) history.replaceState(null, '', url);
   else history.pushState(null, '', url);
   window.dispatchEvent(new Event('locationchange'));
   if (!replace) window.scrollTo(0, 0);
 }
 
-let guard: (() => boolean) | null = null;
+let guard: ((leave: () => void) => boolean) | null = null;
+/** Set while leaving after the guard first declined, so going Back again isn't questioned */
+let leavingPast = false;
 /** The URL of the page the user is on, to go back to when they decline to leave it with Back */
 let settledHref = location.href;
 
 /** Whether the page may be left now: true unless a guard is set and the user declines */
-function guardAllows(): boolean {
-  return !guard || guard();
+function guardAllows(leave: () => void): boolean {
+  return !guard || guard(leave);
 }
 
 /**
  * Asks `confirmLeave` before in-app navigation (links, `navigate`) and Back/Forward leave the
- * current page; it returns false to stay. Returns a function that removes the guard. (Reloading
- * and closing the tab are for `beforeunload`.)
+ * current page; it returns false to stay. It's given `leave`, which goes where the user was going
+ * without asking again, for when it asks in a dialog of its own and the user then decides to leave.
+ * Returns a function that removes the guard. (Reloading and closing the tab are for `beforeunload`.)
  */
-export function guardNavigation(confirmLeave: () => boolean): () => void {
+export function guardNavigation(confirmLeave: (leave: () => void) => boolean): () => void {
   guard = confirmLeave;
   return () => {
     if (guard === confirmLeave) guard = null;
@@ -33,7 +40,14 @@ export function guardNavigation(confirmLeave: () => boolean): () => void {
 // Registered before any useLocation listener, so a declined Back is undone before pages see it.
 window.addEventListener('popstate', () => {
   if (location.href === settledHref) return;
-  if (guardAllows()) settledHref = location.href;
+  const allowed =
+    leavingPast ||
+    guardAllows(() => {
+      leavingPast = true;
+      history.back();
+    });
+  leavingPast = false;
+  if (allowed) settledHref = location.href;
   else history.pushState(null, '', settledHref);
 });
 window.addEventListener('locationchange', () => {
