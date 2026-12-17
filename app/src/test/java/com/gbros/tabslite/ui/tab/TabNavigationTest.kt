@@ -1,0 +1,109 @@
+package com.gbros.tabslite.ui.tab
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.gbros.tabslite.ui.home.HomeRoute
+import com.gbros.tabslite.ui.playlist.PlaylistRoute
+import com.gbros.tabslite.ui.playlist.navigateToPlaylist
+import com.gbros.tabslite.ui.search.ArtistSongsRoute
+import com.gbros.tabslite.ui.search.SearchRoute
+import com.gbros.tabslite.ui.search.navigateToArtistSongs
+import com.gbros.tabslite.ui.search.navigateToSearch
+import com.gbros.tabslite.utilities.UsageMetrics.TabSource
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Opening a playlist song or another version replaces only the screen showing a tab, so Back
+ * still returns to everything opened before it
+ */
+@RunWith(RobolectricTestRunner::class)
+class TabNavigationTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private lateinit var nav: NavHostController
+
+    private fun start() {
+        compose.setContent {
+            nav = rememberNavController()
+            NavHost(nav, startDestination = HomeRoute) {
+                composable<HomeRoute> { }
+                composable<PlaylistRoute> { }
+                composable<SearchRoute> { }
+                composable<ArtistSongsRoute> { }
+                composable<TabRoute> { }
+                composable<PlaylistEntryRoute> { }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun go(navigate: NavHostController.() -> Unit) {
+        compose.runOnIdle { nav.navigate() }
+        compose.waitForIdle()
+    }
+
+    /** The screens Back goes through, from the current one down */
+    private fun backStack(): List<String> = nav.currentBackStack.value.mapNotNull { entry ->
+        val destination = entry.destination
+        when {
+            destination.hasRoute<HomeRoute>() -> "home"
+            destination.hasRoute<PlaylistRoute>() -> "playlist"
+            destination.hasRoute<SearchRoute>() -> "search"
+            destination.hasRoute<ArtistSongsRoute>() -> "artist"
+            destination.hasRoute<TabRoute>() -> "tab"
+            destination.hasRoute<PlaylistEntryRoute>() -> "entry"
+            else -> null
+        }
+    }.reversed()
+
+    @Test
+    fun aPlaylistSongOpenedFromSearchKeepsTheScreensOpenedSinceTheLastOne() {
+        start()
+        go { navigateToPlaylist(1) }
+        go { navigateToPlaylistEntry(10, TabSource.PLAYLIST) }
+        go { navigateToArtistSongs("a1", "Oasis") }
+        go { navigateToSearch("wonderwall") }
+        go { navigateToPlaylistEntry(11, TabSource.SEARCH) }
+
+        assertEquals(listOf("entry", "search", "artist", "entry", "playlist", "home"), backStack())
+    }
+
+    @Test
+    fun movingThroughAPlaylistReplacesTheSongShown() {
+        start()
+        go { navigateToPlaylist(1) }
+        go { navigateToPlaylistEntry(10, TabSource.PLAYLIST) }
+        go { navigateToPlaylistEntry(11, TabSource.PLAYLIST_NAVIGATION) }
+        go { navigateToPlaylistEntry(12, TabSource.PLAYLIST_NAVIGATION) }
+
+        assertEquals(listOf("entry", "playlist", "home"), backStack())
+        assertEquals(12, nav.currentBackStackEntry!!.toRoute<PlaylistEntryRoute>().entryId)
+    }
+
+    @Test
+    fun anotherVersionKeepsTheScreensOpenedSinceTheLastTab() {
+        start()
+        go { navigateToTab("t1", TabSource.SEARCH) }
+        go { navigateToArtistSongs("a1", "Oasis") }
+        go { navigateToPlaylist(1) }
+        go { navigateToPlaylistEntry(10, TabSource.PLAYLIST) }
+        // another version of the playlist's song: Back returns to the playlist entry
+        go { swapToTab("t2") }
+        assertEquals(listOf("tab", "entry", "playlist", "artist", "tab", "home"), backStack())
+
+        // and another again replaces only that version
+        go { swapToTab("t3") }
+        assertEquals(listOf("tab", "entry", "playlist", "artist", "tab", "home"), backStack())
+        assertEquals("t3", nav.currentBackStackEntry!!.toRoute<TabRoute>().tabId)
+    }
+}
