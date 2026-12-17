@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore/lite';
+import { connectFirestoreEmulator, getFirestore, setLogLevel } from 'firebase/firestore/lite';
 
 const apiKey = import.meta.env.VITE_FIREBASE_API_KEY;
 if (!apiKey) {
@@ -21,6 +21,12 @@ export const app = initializeApp({
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'tabslite.firebaseapp.com',
   appId: import.meta.env.VITE_FIREBASE_APP_ID || undefined,
 });
+
+/*
+ * Its warnings quote the failed request, with the account's ID in it, and warnings are sent to Sentry.
+ * Whatever asked for it gets the error anyway.
+ */
+setLogLevel('error');
 
 /** Firestore Lite: plain REST reads, no realtime listeners or offline cache. */
 export const db = getFirestore(app);

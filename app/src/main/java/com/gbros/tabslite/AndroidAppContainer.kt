@@ -73,12 +73,13 @@ class AndroidAppContainer private constructor(
         if (storageFull) AppDatabase.inMemory(context) else AppDatabase.getInstance(context),
     )
 
+    /** Whether the copy of the saved data has started, so it's only made once */
+    private val copyStarted = AtomicBoolean(false)
+
     /**
      * If [storageFull], the saved data is copied into the in-memory database first, and Firestore
      * keeps its cache in memory instead of on the full disk.
      */
-    private val copyStarted = AtomicBoolean(false)
-
     override fun startBackgroundWork() {
         if (!storageFull) {
             super.startBackgroundWork()

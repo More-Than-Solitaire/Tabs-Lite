@@ -1,0 +1,129 @@
+package com.gbros.tabslite.ui.home
+
+import com.gbros.tabslite.utilities.launchFilePicker
+import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.supportEmailUri
+import com.gbros.tabslite.utilities.openWebPage
+import com.gbros.tabslite.utilities.tryOpenUri
+
+private const val BACKUP_MIME_TYPE = "application/json"
+private const val BACKUP_FILE_NAME = "tabslite_backup.json"
+
+/** ChordPro files rarely have a MIME type the file picker knows, so any file can be picked */
+private val TAB_FILE_MIME_TYPES = arrayOf("*/*")
+
+/**
+ * Picks where to save a backup, among places a file can be written to
+ */
+private class CreateBackupFile : ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE) {
+    override fun createIntent(context: Context, input: String): Intent =
+        super.createIntent(context, input).addCategory(Intent.CATEGORY_OPENABLE)
+}
+
+/**
+ * The home screen's main menu while [visible], and what its rows open from the home screen itself:
+ * the file pickers for backups and for importing a tab, and the feedback form. Every row closes
+ * the menu.
+ */
+@Composable
+fun HomeMenu(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    state: HomeUiState,
+    actions: HomeActions,
+    navigation: HomeNavigation,
+    /** Opens the tuner, or null to hide it on a device without a microphone */
+    onNavigateToTuner: (() -> Unit)?,
+) {
+    val context = LocalContext.current
+    val exportPlaylistsPicker = rememberLauncherForActivityResult(remember { CreateBackupFile() }) { destination ->
+        destination?.let { actions.onExportPlaylists(it.toString()) }  // null when the user cancelled
+    }
+    val importPlaylistsPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { file ->
+        file?.let { actions.onImportPlaylists(it.toString()) }
+    }
+    // the user picks the tab's song next, then the file fills in the editor
+    val importTabPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
+        file?.let { navigation.toCreateTab(it.toString()) }
+    }
+
+    // before the file picker, Import tab says which files it reads, until the user asks not to be told again
+    var showImportTabFormats by rememberSaveable { mutableStateOf(false) }
+    if (showImportTabFormats) {
+        ImportTabFormatsDialog(
+            onContinue = {
+                showImportTabFormats = false
+                importTabPicker.launchFilePicker(context, TAB_FILE_MIME_TYPES)
+            },
+            onDontShowAgain = {
+                showImportTabFormats = false
+                actions.onDismissImportTabFormats()
+                importTabPicker.launchFilePicker(context, TAB_FILE_MIME_TYPES)
+            },
+            onDismiss = { showImportTabFormats = false },
+        )
+    }
+
+    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    if (showFeedbackSheet) {
+        FeedbackSheet(
+            title = stringResource(R.string.feedback_title),
+            defaultEmail = state.accountEmail,
+            isPro = state.isPlus,
+            onSend = { message, email, screenshot ->
+                showFeedbackSheet = false
+                actions.onSendFeedback(message, email, screenshot)
+            },
+            onDismiss = { showFeedbackSheet = false }
+        )
+    }
+
+    if (!visible) return
+
+    val uriHandler = LocalUriHandler.current
+    fun closingMenu(action: () -> Unit): () -> Unit = {
+        onDismiss()
+        action()
+    }
+    MainMenuDialog(
+        onDismissRequest = onDismiss,
+        // without accounts, tabs are created on the website
+        onCreateTabClicked = closingMenu {
+            val onWeb = state.createTabOnWebUrl
+            if (onWeb == null) navigation.toCreateTab(null) else context.openWebPage(onWeb)
+        },
+        onImportTabClicked = if (state.showImportTab) {
+            closingMenu {
+                if (state.showImportTabFormats) showImportTabFormats = true else importTabPicker.launchFilePicker(context, TAB_FILE_MIME_TYPES)
+            }
+        } else null,
+        onNavigateToAccount = if (state.showAccount) closingMenu(navigation.toAccount) else null,
+        showLeaveReview = state.showLeaveReview,
+        onExportPlaylistsClicked = closingMenu { exportPlaylistsPicker.launchFilePicker(context, BACKUP_FILE_NAME) },
+        onImportPlaylistsClicked = closingMenu { importPlaylistsPicker.launchFilePicker(context, BACKUP_MIME_TYPE) },
+        onNavigateToTuner = onNavigateToTuner?.let { closingMenu(it) },
+        onNavigateToAdvancedSettings = closingMenu(navigation.toAdvancedSettings),
+        // without accounts, feedback is an email
+        onSendFeedbackClicked = closingMenu {
+            if (!state.sendsFeedbackByEmail) {
+                showFeedbackSheet = true
+            } else {
+                uriHandler.tryOpenUri(supportEmailUri(context, subject = "Tabs Lite feedback"))
+            }
+        }
+    )
+}

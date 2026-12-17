@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.chord.Instrument
 import kotlinx.coroutines.flow.first
@@ -180,6 +181,9 @@ class MigrationTest {
         // all in standard tuning
         assertEquals(listOf("Am-1"), dataAccess.observeChordVariations("Am", Instrument.Guitar, "E A D G B E").first().map { it.varId })
         assertEquals("true", dataAccess.getPreferenceValue("useFlats"))
+        // and unfinished tabs can be saved
+        dataAccess.saveTabDraft(TabDraft("new", "{}"))
+        assertEquals("{}", dataAccess.getTabDraft("new"))
     }
 
     @Test

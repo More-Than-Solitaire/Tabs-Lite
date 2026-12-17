@@ -1,4 +1,5 @@
 /** The site's own URLs that carry parameters: each is built and read here, so the two can't drift apart. */
+import { normalizeTranspose } from '../model/chord';
 import { navigate } from '../router';
 
 export const tabUrl = (tabId: string) => `/tab/${encodeURIComponent(tabId)}`;
@@ -20,6 +21,19 @@ export function parsePlaylistContext(url: URL): PlaylistContext | undefined {
   const playlistId = url.searchParams.get('playlist');
   const index = Number(url.searchParams.get('i'));
   return playlistId && Number.isInteger(index) && index >= 0 ? { playlistId, index } : undefined;
+}
+
+const TRANSPOSE_PARAM = 'transpose';
+
+/** A tab opened from a playlist someone shared, in the key they play it in: `/tab/<id>?transpose=<half steps>`. */
+export function sharedTabUrl(tabId: string, transpose: number): string {
+  return `${tabUrl(tabId)}?${new URLSearchParams({ [TRANSPOSE_PARAM]: String(transpose) })}`;
+}
+
+/** The half steps a link opens its tab in, or undefined to use the ones saved for the tab. */
+export function transposeParam(url: URL): number | undefined {
+  const value = url.searchParams.get(TRANSPOSE_PARAM);
+  return value && /^-?\d{1,2}$/.test(value) ? normalizeTranspose(Number(value)) : undefined;
 }
 
 const INVITE_PARAM = 'invite';

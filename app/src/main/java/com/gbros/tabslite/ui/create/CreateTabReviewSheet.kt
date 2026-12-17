@@ -39,7 +39,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.ui.tab.capoText
 import com.gbros.tabslite.ui.theme.AppTheme
-import com.gbros.tabslite.utilities.COPYRIGHT_POLICY_URL
+import com.gbros.tabslite.utilities.AppLinks
 import com.gbros.tabslite.utilities.openWebPage
 
 /**
@@ -222,7 +222,7 @@ private fun RightsNotice() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
-        TextButton(onClick = { context.openWebPage(COPYRIGHT_POLICY_URL) }) {
+        TextButton(onClick = { context.openWebPage(AppLinks.COPYRIGHT_POLICY) }) {
             Text(text = stringResource(id = R.string.create_tab_copyright_policy), style = MaterialTheme.typography.bodySmall)
         }
     }

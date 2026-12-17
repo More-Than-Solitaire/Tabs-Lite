@@ -3,9 +3,11 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
+  limit,
   query,
   serverTimestamp,
   setDoc,
@@ -15,13 +17,14 @@ import {
   writeBatch,
   type DocumentData,
   type DocumentReference,
+  type QueryConstraint,
 } from 'firebase/firestore/lite';
-import { fetchTabs, normalizeTabId, refreshTab, type Tab } from '../data/tabs';
+import { fetchTabs, normalizeTabId, refreshTab, refreshTabs, type Tab } from '../data/tabs';
 import { db } from '../firebase';
 import { isDeniedOrMissing } from '../model/errors';
 import { FAVORITES_ID, getPlaylist, type Playlist } from '../model/playlists';
 import { contentOf } from '../model/playlistSync';
-import { isPlaylistId, namesOf, playlistDocument, PLAYLISTS, VISIBILITY_LINK, VISIBILITY_PRIVATE, type Names } from '../model/remotePlaylists';
+import { isPlaylistId, MAX_PLAYLISTS, namesOf, playlistDocument, PLAYLISTS, VISIBILITY_LINK, VISIBILITY_PRIVATE, type Names } from '../model/remotePlaylists';
 import { shareLink } from '../model/sharedPlaylist';
 import {
   accessDocument,
@@ -31,6 +34,7 @@ import {
   isAuthor,
   isPrivate,
   isSharedWithPeople,
+  MAX_SHARED_WITH,
   newInvite,
   newSecret,
   normalizeName,
@@ -95,6 +99,16 @@ function rememberInvite(playlistId: string, until: number, now = Date.now()) {
   }
 }
 
+/** Forgets that a playlist has invites, once they're cancelled. */
+function forgetInvites(playlistId: string) {
+  const { [playlistId]: _, ...others } = invitedPlaylists();
+  try {
+    localStorage.setItem(INVITED_KEY, JSON.stringify(others));
+  } catch {
+    // storage disabled: nothing was remembered
+  }
+}
+
 let shares = new Map<string, PlaylistShare>();
 let loadedFor: string | null = null;
 const listeners = new Set<(s: Map<string, PlaylistShare>) => void>();
@@ -105,12 +119,20 @@ function setShares(next: Map<string, PlaylistShare>) {
 }
 
 export function startSharing() {
+  let current: string | null = null;
+  let requested = false;
   const onAccount = (account: AccountState) => {
     const uid = account.user?.uid ?? null;
-    if (uid === loadedFor) return;
-    loadedFor = null;
-    setShares(new Map());
-    if (uid) void refreshShares().catch((e) => console.warn("Couldn't load shared playlists", e));
+    if (uid !== current) {
+      current = uid;
+      requested = false;
+      loadedFor = null;
+      setShares(new Map());
+    }
+    // with Pro, playlist sync reads the same documents and calls `updateShares`
+    if (!uid || requested || !account.plusKnown || account.isPlus) return;
+    requested = true;
+    void refreshShares().catch((e) => console.warn("Couldn't load shared playlists", e));
   };
   subscribeAccount(onAccount);
   // subscribers aren't told the state as it is now
@@ -155,7 +177,7 @@ export async function updateShares(uid: string, docs: Map<string, DocumentData>)
 export async function refreshShares(): Promise<Map<string, PlaylistShare>> {
   const uid = getAccount().user?.uid;
   if (!uid) return new Map();
-  const snapshot = await getDocs(query(collection(db, PLAYLISTS), where('ownerUid', '==', uid)));
+  const snapshot = await getDocs(query(collection(db, PLAYLISTS), where('ownerUid', '==', uid), limit(MAX_PLAYLISTS)));
   if (getAccount().user?.uid !== uid) return new Map();
   return setSharesFrom(
     uid,
@@ -298,6 +320,32 @@ async function createInvite(target: DocumentReference, uid: string): Promise<{ s
   const invite = newInvite(uid, Date.now());
   await setDoc(doc(target, 'invites', secret), { by: invite.by, expiresAt: Timestamp.fromMillis(invite.expiresAt) });
   return { secret, expiresAt: invite.expiresAt };
+}
+
+const inviteTarget = (what: InviteTarget, id: string) => doc(db, what === 'tab' ? 'tabs' : PLAYLISTS, id);
+const liveInvites = () => where('expiresAt', '>', Timestamp.now());
+
+/** Whether the author's tab or the owner's playlist `id` has invite links that still work. */
+export async function hasLiveInvites(what: InviteTarget, id: string): Promise<boolean> {
+  return !(await getDocs(query(collection(inviteTarget(what, id), 'invites'), liveInvites(), limit(1)))).empty;
+}
+
+/** The most invites read at once while cancelling them. */
+const INVITES_PER_QUERY = 100;
+
+/** Deletes the invites to `target` that match `filter`, so their links stop working. */
+async function cancelInvites(target: DocumentReference, filter: QueryConstraint): Promise<void> {
+  for (;;) {
+    const found = await getDocs(query(collection(target, 'invites'), filter, limit(INVITES_PER_QUERY)));
+    await Promise.all(found.docs.map((d) => deleteDoc(d.ref)));
+    if (found.size < INVITES_PER_QUERY) return;
+  }
+}
+
+/** Cancels every invite link to the author's tab or the owner's playlist `id`, whoever made it. People who joined stay. */
+export async function cancelInviteLinks(what: InviteTarget, id: string): Promise<void> {
+  await cancelInvites(inviteTarget(what, id), liveInvites());
+  if (what === 'playlist') forgetInvites(id);
 }
 
 /**
@@ -470,7 +518,7 @@ export async function leaveTab(tab: Tab): Promise<void> {
 
 /** Who a private tab is shared with, for its author: everyone in `readers` but them, with their names. */
 export async function tabAccessList(tab: Tab): Promise<Access[]> {
-  const snapshot = await getDocs(collection(db, 'tabs', tab.id, 'access'));
+  const snapshot = await getDocs(query(collection(db, 'tabs', tab.id, 'access'), limit(MAX_SHARED_WITH)));
   const fresh = (await refreshTab(tab.id)) ?? tab;
   return peopleWithAccess(
     fresh.readers,
@@ -484,14 +532,18 @@ export async function playlistAccessList(playlistId: string): Promise<Access[]> 
   const uid = getAccount().user?.uid ?? '';
   const [playlist, access] = await Promise.all([
     getDoc(doc(db, PLAYLISTS, playlistId)),
-    getDocs(collection(db, PLAYLISTS, playlistId, 'access')),
+    getDocs(query(collection(db, PLAYLISTS, playlistId, 'access'), limit(MAX_SHARED_WITH))),
   ]);
   const members = playlist.exists() ? uidsOf(playlist.data().members) : [];
   return peopleWithAccess(members, access.docs.map((d) => parseAccess(d.id, d.data())), uid);
 }
 
-/** Removes one person from the author's private tab: off `readers`, and their access document deleted. */
+/**
+ * Removes one person from the author's private tab: off `readers`, and their access document deleted.
+ * Invites they made to it are cancelled, so they can't use one to come back.
+ */
 export async function removeTabReader(tab: Tab, readerUid: string): Promise<void> {
+  await cancelInvites(doc(db, 'tabs', tab.id), where('by', '==', readerUid));
   const batch = writeBatch(db);
   batch.update(doc(db, 'tabs', tab.id), { readers: arrayRemove(readerUid), updated_at: serverTimestamp() });
   batch.delete(doc(db, 'tabs', tab.id, 'access', readerUid));
@@ -512,9 +564,12 @@ export async function removePlaylistMember(playlistId: string, memberUid: string
   await batch.commit();
 
   const playlist = getPlaylist(getLibrary(), playlistId);
-  const tabs = await fetchTabs(playlist?.entries.map((e) => e.tabId) ?? []);
+  const saved = await fetchTabs(playlist?.entries.map((e) => e.tabId) ?? []);
+  const own = [...saved.values()].filter((tab) => isAuthor(tab, uid)).map((tab) => tab.id);
+  // who can read them now, not when they were saved here, since people join the tabs from their own devices
+  const tabs = await refreshTabs(own);
   for (const tab of tabs.values()) {
-    if (!isPrivate(tab) || !isAuthor(tab, uid) || !tab.readers.includes(memberUid)) continue;
+    if (!isPrivate(tab) || !tab.readers.includes(memberUid)) continue;
     const access = await getDoc(doc(db, 'tabs', tab.id, 'access', memberUid));
     if (!cameThroughPlaylist(access.exists() ? parseAccess(memberUid, access.data()) : null, playlistId)) continue;
     await removeTabReader(tab, memberUid);

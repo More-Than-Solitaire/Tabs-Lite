@@ -1,6 +1,6 @@
 package com.gbros.tabslite.ui.common
 
-import com.gbros.tabslite.ui.playlist.MaterialSwipeToDismiss
+import com.gbros.tabslite.ui.playlist.SwipeToRemove
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.Text
@@ -63,10 +63,10 @@ class RotationStateTest {
     fun aSwipedAwaySongStillAsksWhetherToRemoveIt() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
-            AppTheme { MaterialSwipeToDismiss(onRemove = {}, enable = true, content = { Text("Wonderwall", Modifier.fillMaxWidth()) }) }
+            AppTheme { SwipeToRemove(onRemove = {}, enabled = true, content = { Text("Wonderwall", Modifier.fillMaxWidth()) }) }
         }
         compose.onNodeWithText("Wonderwall").performTouchInput { swipeLeft() }
-        val title = compose.activity.getString(R.string.remove_playlist_entry_dialog_title)
+        val title = compose.activity.getString(R.string.playlist_entry_remove_confirm_title)
         compose.onNodeWithText(title).assertIsDisplayed()
 
         restoration.emulateSavedInstanceStateRestore()

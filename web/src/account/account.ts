@@ -29,6 +29,8 @@ export interface AccountState {
   isPlus: boolean;
   /** False while a signed-in account's Pro entitlement is first loading, so `isPlus` isn't final yet */
   plusKnown: boolean;
+  /** Set while Firebase Auth couldn't be downloaded, so someone may be signed in though `user` is null */
+  restoreFailed?: boolean;
 }
 
 /** Where emailed sign-in links continue to. Must be an authorized domain in Firebase Auth. */
@@ -36,10 +38,16 @@ const SIGN_IN_PATH = '/sign-in/';
 const PENDING_EMAIL_KEY = 'tabslite:pendingSignInEmail';
 /** Set while signed in, so the next visit loads Auth right away to restore the session. */
 const SIGNED_IN_HINT_KEY = 'tabslite:signedIn';
+/** How soon restoring the session is tried again when Auth couldn't be downloaded (then on `online` and focus). */
+const RESTORE_RETRY_MS = 5000;
+/** The signed-in account's last known Pro entitlement, so Pro works until it expires when it can't be loaded (offline). */
+const ENTITLEMENT_KEY = 'tabslite:entitlement';
 
 let state: AccountState = { ready: false, user: null, entitlement: null, isPlus: false, plusKnown: false };
 const listeners = new Set<(s: AccountState) => void>();
 let authPromise: Promise<Auth> | null = null;
+/** Whether the entitlement couldn't be loaded the last time, so it's tried again on `online` and focus */
+let entitlementFailed = false;
 
 function setState(change: Partial<AccountState>) {
   state = { ...state, ...change };
@@ -74,7 +82,7 @@ export function subscribeAccount(listener: (s: AccountState) => void): () => voi
 export function useAccount(load = false): AccountState {
   const [s, set] = useState(state);
   useEffect(() => {
-    if (load) loadAuth();
+    if (load) loadAuth().catch(() => {});
     set(state);
     return subscribeAccount(set);
   }, [load]);
@@ -83,13 +91,20 @@ export function useAccount(load = false): AccountState {
 
 /** Start restoring a saved session if this browser has signed in before. */
 export function initAccount() {
+  const restore = () => loadAuth().catch(() => {});
+  const retry = () => {
+    if (state.restoreFailed) void restore();
+    else if (entitlementFailed) void refreshEntitlement();
+  };
+  window.addEventListener('online', retry);
+  window.addEventListener('focus', retry);
   let hint = false;
   try {
     hint = localStorage.getItem(SIGNED_IN_HINT_KEY) === '1';
   } catch {
     // storage disabled
   }
-  if (hint || isEmailSignInUrl(location.href)) loadAuth();
+  if (hint || isEmailSignInUrl(location.href)) void loadAuth().catch(() => setTimeout(restore, RESTORE_RETRY_MS));
   else setState({ ready: true, plusKnown: true });
 }
 
@@ -100,6 +115,12 @@ export function loadAuth(): Promise<Auth> {
       if (useEmulators) connectAuthEmulator(auth, `http://${EMULATOR.host}:${EMULATOR.authPort}`, { disableWarnings: true });
       onAuthStateChanged(auth, (user) => onUser(user));
       return auth;
+    });
+    authPromise.catch((e) => {
+      console.warn("Couldn't load Firebase Auth", e);
+      authPromise = null; // so the next call tries again
+      // don't keep pages waiting for the session: they go on signed out until it's restored
+      if (!state.ready) setState({ ready: true, plusKnown: true, restoreFailed: true });
     });
   }
   return authPromise;
@@ -113,16 +134,18 @@ async function onUser(user: User | null) {
     // storage disabled
   }
   if (!user) {
-    setState({ ready: true, user: null, entitlement: null, isPlus: false, plusKnown: true });
+    entitlementFailed = false;
+    saveEntitlement(null);
+    setState({ ready: true, restoreFailed: false, user: null, entitlement: null, isPlus: false, plusKnown: true });
     return;
   }
   // a token refresh for the same account keeps what's known; a new account waits for its entitlement
   const plusKnown = state.user?.uid === user.uid && state.plusKnown;
-  setState({ ready: true, plusKnown, user: { uid: user.uid, email: user.email, displayName: user.displayName } });
+  setState({ ready: true, restoreFailed: false, plusKnown, user: { uid: user.uid, email: user.email, displayName: user.displayName } });
   await refreshEntitlement();
 }
 
-/** Reloads the Pro entitlement, e.g. after a purchase or when the page regains focus. */
+/** Reloads the Pro entitlement, e.g. after a purchase. If it can't be loaded, the last known one still applies. */
 export async function refreshEntitlement(): Promise<void> {
   const uid = state.user?.uid;
   if (!uid) return;
@@ -130,10 +153,37 @@ export async function refreshEntitlement(): Promise<void> {
     const snapshot = await getDoc(doc(db, 'entitlements', uid));
     if (state.user?.uid !== uid) return;
     const entitlement = snapshot.exists() ? parseEntitlement(snapshot.data()) : null;
+    entitlementFailed = false;
+    saveEntitlement(entitlement && { uid, ...entitlement });
     setState({ entitlement, isPlus: isCurrent(entitlement), plusKnown: true });
   } catch (e) {
     console.warn("Couldn't load the Pro entitlement", e);
-    if (state.user?.uid === uid) setState({ plusKnown: true });
+    if (state.user?.uid !== uid) return;
+    entitlementFailed = true;
+    // until `plusKnown`, the state may still be another account's
+    const entitlement = savedEntitlement(uid) ?? (state.plusKnown ? state.entitlement : null);
+    setState({ entitlement, isPlus: isCurrent(entitlement), plusKnown: true });
+  }
+}
+
+function saveEntitlement(entitlement: (Entitlement & { uid: string }) | null) {
+  try {
+    if (entitlement) localStorage.setItem(ENTITLEMENT_KEY, JSON.stringify(entitlement));
+    else localStorage.removeItem(ENTITLEMENT_KEY);
+  } catch {
+    // storage full or disabled: Pro needs a connection when the page loads
+  }
+}
+
+/** The entitlement last loaded for `uid` in this browser, if any. */
+function savedEntitlement(uid: string): Entitlement | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ENTITLEMENT_KEY) ?? 'null') as (Entitlement & { uid: string }) | null;
+    if (saved?.uid !== uid) return null;
+    const { uid: _, ...entitlement } = saved;
+    return { ...entitlement, expiresAt: entitlement.expiresAt && new Date(entitlement.expiresAt) };
+  } catch {
+    return null;
   }
 }
 

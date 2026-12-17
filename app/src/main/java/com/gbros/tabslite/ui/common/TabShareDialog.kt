@@ -48,8 +48,8 @@ fun TabShareDialogHost(
     onLeft: () -> Unit,
     onNavigateToAccount: () -> Unit,
 ) {
-    val app = LocalContext.current.appContainer
     val context = LocalContext.current
+    val app = context.appContainer
     val viewModel = viewModel(key = "share-$tabId") { TabSharingViewModel(tabId, app.tabs, app.playlists, app.account) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 

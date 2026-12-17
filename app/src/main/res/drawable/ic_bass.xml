@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A bass guitar: a body with a long upper horn, a long neck, and four tuners on one side of the headstock -->
+<vector
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- the body, with two pickups cut out of it -->
+    <path
+        android:fillColor="#000"
+        android:fillType="evenOdd"
+        android:pathData="M 9.95,13.20 C 9.35,13.25 8.92,12.60 9.46,11.62 C 9.90,10.85 10.55,9.87 9.85,9.38 C 8.86,8.73 7.50,10.31 7.01,11.78 C 6.63,12.82 5.75,13.15 4.61,13.53 C 2.05,14.56 1.66,17.56 4.23,20.13 C 6.90,22.80 9.90,22.20 10.72,19.64 C 11.05,18.55 11.37,17.78 12.30,17.40 C 13.66,16.91 14.48,15.76 13.88,15.16 C 13.34,14.62 12.41,15.22 11.86,15.33 C 11.26,15.38 11.05,14.95 11.15,14.40 Z M 7.50,14.02 L 10.34,16.85 L 9.46,17.73 L 6.63,14.89 Z M 5.43,16.09 L 8.26,18.93 L 7.39,19.80 L 4.55,16.96 Z" />
+    <!-- the neck -->
+    <path
+        android:fillColor="#000"
+        android:pathData="M 17.81,5.35 L 19.01,6.55 L 10.83,14.73 L 9.63,13.53 Z" />
+    <!-- the headstock -->
+    <path
+        android:fillColor="#000"
+        android:pathData="M 17.59,5.56 L 17.75,4.75 L 20.54,1.96 L 22.34,3.11 L 19.45,6.44 L 18.79,6.76 Z" />
+    <!-- the four tuners, all on one side -->
+    <path
+        android:fillColor="#000"
+        android:pathData="M 19.66,1.20 L 20.54,2.07 L 20.10,2.51 L 19.23,1.64 Z M 18.90,1.96 L 19.77,2.84 L 19.34,3.27 L 18.46,2.40 Z M 18.14,2.73 L 19.01,3.60 L 18.57,4.04 L 17.70,3.16 Z M 17.37,3.49 L 18.25,4.36 L 17.81,4.80 L 16.94,3.93 Z" />
+</vector>

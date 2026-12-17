@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FAVORITES_ID } from '../src/model/playlists';
 import {
+  changedSince,
   contentHash,
   contentOf,
   decide,
@@ -133,6 +134,14 @@ describe('decide', () => {
       dateCreated: 100,
       merged: content(['b', 'c', 'a']),
     });
+  });
+});
+
+describe('changedSince', () => {
+  it('finds playlists edited, added or deleted since the sync was planned', () => {
+    const planned = [local(content(['a']), 'same'), local(content(['a']), 'edited'), local(content(['a']), 'deleted')];
+    const now = [local(content(['a']), 'same'), local(content(['a', 'b']), 'edited'), local(content([]), 'added')];
+    expect([...changedSince(planned, now)].sort()).toEqual(['added', 'deleted', 'edited']);
   });
 });
 

@@ -232,6 +232,28 @@ class EditorContentTest {
     }
 
     @Test
+    fun aChordDraggedOntoAnotherPushesItAlong() {
+        var content = content("abcdefg", "hijk")
+        for ((column, name) in listOf(1 to "A", 2 to "B", 3 to "C", 6 to "D")) content = content.addChord(0, column, name)
+        // back along its line
+        content = content.moveChordTo(0, 3, DocPosition(0, 1))
+        assertEquals(listOf(PlacedChord(1, "D"), PlacedChord(2, "A"), PlacedChord(3, "B"), PlacedChord(4, "C")), content.chordLine(0).chords)
+        // and to another line, past the end of its text
+        content = content.moveChordTo(0, 0, DocPosition(1, 9))
+        assertEquals(listOf(PlacedChord(2, "A"), PlacedChord(3, "B"), PlacedChord(4, "C")), content.chordLine(0).chords)
+        assertEquals(listOf(PlacedChord(9, "D")), content.chordLine(1).chords)
+        assertEquals(listOf("abcdefg", "hijk"), content.lines.map { it.line.text })
+    }
+
+    @Test
+    fun aChordDraggedNowhereStaysWhereItIs() {
+        val content = content("abc").addChord(0, 1, "G")
+        assertEquals(content, content.moveChordTo(0, 0, DocPosition(0, 1)))
+        assertEquals(content, content.moveChordTo(0, 0, DocPosition(5, 0)))
+        assertEquals(content, content.moveChordTo(0, 3, DocPosition(0, 0)))
+    }
+
+    @Test
     fun aHeadingOnAnEmptyLineReplacesIt() {
         val (edited, cursor) = content("one", "", "two").insertSectionHeader(1, "Chorus")
         assertEquals(listOf("one", "[Chorus]", "", "two"), edited.lines.map { it.line.text })

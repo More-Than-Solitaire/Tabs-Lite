@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -55,6 +56,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.AppLinks
 import com.gbros.tabslite.utilities.tryOpenUri
 
 /**
@@ -62,7 +64,7 @@ import com.gbros.tabslite.utilities.tryOpenUri
  * importing tabs come first, then the tuner, Send feedback and Advanced settings, and backups.
  */
 @Composable
-fun AboutDialog(
+fun MainMenuDialog(
     modifier: Modifier = Modifier,
     onDismissRequest: () -> Unit,
     /**
@@ -109,37 +111,39 @@ fun AboutDialog(
                     MenuHeader(isWide = isWide, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount, showLeaveReview = showLeaveReview)
 
                     // creating and importing tabs, the tuner, feedback and settings
-                    val actions = @Composable { shapeOf: @Composable (Int) -> Shape ->
-                        if (!isTv) {
-                            MenuSection(shape = shapeOf(0)) {
+                    val actions: List<MenuSectionContent> = buildList {
+                        if (!isTv) add { shape ->
+                            MenuSection(shape = shape) {
                                 CreateImportButtons(onCreateTabClicked = onCreateTabClicked, onImportTabClicked = onImportTabClicked)
                             }
                         }
-                        MenuSection(shape = if (isTv) MaterialTheme.shapes.extraLarge else shapeOf(1)) {
-                            if (onNavigateToTuner != null) {
+                        add { shape ->
+                            MenuSection(shape = shape) {
+                                if (onNavigateToTuner != null) {
+                                    MenuRow(
+                                        icon = Icons.Default.GraphicEq,
+                                        title = stringResource(id = R.string.tuner_title),
+                                        onClick = onNavigateToTuner,
+                                        showChevron = true
+                                    )
+                                }
+                                // near the top, so it shows without scrolling
                                 MenuRow(
-                                    icon = Icons.Default.GraphicEq,
-                                    title = stringResource(id = R.string.tuner_title),
-                                    onClick = onNavigateToTuner,
+                                    icon = Icons.Default.Feedback,
+                                    title = stringResource(id = R.string.menu_action_send_feedback),
+                                    description = stringResource(id = R.string.menu_description_send_feedback),
+                                    onClick = onSendFeedbackClicked
+                                )
+                                MenuRow(
+                                    icon = Icons.Default.Settings,
+                                    title = stringResource(id = R.string.advanced_settings_title),
+                                    onClick = onNavigateToAdvancedSettings,
                                     showChevron = true
                                 )
                             }
-                            // near the top, so it shows without scrolling
-                            MenuRow(
-                                icon = Icons.Default.Feedback,
-                                title = stringResource(id = R.string.menu_action_send_feedback),
-                                description = stringResource(id = R.string.menu_description_send_feedback),
-                                onClick = onSendFeedbackClicked
-                            )
-                            MenuRow(
-                                icon = Icons.Default.Settings,
-                                title = stringResource(id = R.string.advanced_settings_title),
-                                onClick = onNavigateToAdvancedSettings,
-                                showChevron = true
-                            )
                         }
                     }
-                    val backups = @Composable { shape: Shape ->
+                    val backups: MenuSectionContent = { shape ->
                         MenuSection(shape = shape, title = stringResource(id = R.string.menu_section_backup)) {
                             MenuRow(
                                 icon = ImageVector.vectorResource(id = R.drawable.ic_download),
@@ -154,6 +158,7 @@ fun AboutDialog(
                             )
                         }
                     }
+
                     if (isWide) {
                         // two columns, so the actions and the backups both fit with little scrolling
                         Row(
@@ -168,7 +173,7 @@ fun AboutDialog(
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                actions { index -> groupedShape(index, count = 2) }
+                                MenuSectionGroup(actions)
                             }
                             // a TV has no backups, so the actions fill the width
                             if (!isTv) Column(
@@ -176,7 +181,7 @@ fun AboutDialog(
                                     .weight(1f)
                                     .verticalScroll(rememberScrollState())
                             ) {
-                                backups(MaterialTheme.shapes.extraLarge)
+                                MenuSectionGroup(listOf(backups))
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -188,10 +193,15 @@ fun AboutDialog(
                                 .padding(horizontal = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            actions { index -> groupedShape(index, count = 3) }
-                            if (!isTv) backups(groupedShape(2, count = 3))
+                            MenuSectionGroup(if (isTv) actions else actions + backups)
                         }
-                        ReviewDonateButtons(onNavigateToAccount, showLeaveReview)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            ProReviewDonateButtons(onNavigateToAccount, showLeaveReview)
+                        }
                     }
 
                     AboutCredit()
@@ -201,26 +211,32 @@ fun AboutDialog(
     }
 }
 
+/** A card of the menu, drawn with the shape its place in a group of cards gives it */
+private typealias MenuSectionContent = @Composable (shape: Shape) -> Unit
+
 /**
- * The shape of the card at [index] of [count] cards stacked as one group: round on the outside
- * corners of the group, nearly square where the cards meet
+ * Cards stacked as one group: round on the outside corners of the group, nearly square where the
+ * cards meet. Emits them into the column it's called from.
  */
 @Composable
-private fun groupedShape(index: Int, count: Int): Shape {
+private fun MenuSectionGroup(sections: List<MenuSectionContent>) {
     val outer = MaterialTheme.shapes.extraLarge
     val inner = MaterialTheme.shapes.extraSmall
-    return when {
-        count == 1 -> outer
-        index == 0 -> outer.copy(bottomStart = inner.bottomStart, bottomEnd = inner.bottomEnd)
-        index == count - 1 -> outer.copy(topStart = inner.topStart, topEnd = inner.topEnd)
-        else -> inner
+    sections.forEachIndexed { index, section ->
+        section(
+            when {
+                sections.size == 1 -> outer
+                index == 0 -> outer.copy(bottomStart = inner.bottomStart, bottomEnd = inner.bottomEnd)
+                index == sections.lastIndex -> outer.copy(topStart = inner.topStart, topEnd = inner.topEnd)
+                else -> inner
+            }
+        )
     }
 }
 
 @Composable
 private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
     if (isWide) {
-        val uriHandler = LocalUriHandler.current
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -236,22 +252,8 @@ private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigate
                 modifier = Modifier.padding(start = 8.dp)
             )
             Spacer(modifier = Modifier.weight(1f))
-            // the Pro, Review and Donate buttons, which sit under the menu in portrait
-            if (onNavigateToAccount != null) {
-                TextButton(onClick = onNavigateToAccount) {
-                    Text(text = stringResource(id = R.string.plus_title))
-                }
-            }
-            if (!LocalIsTv.current) {
-                if (showLeaveReview) {
-                    TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
-                        Text(text = stringResource(id = R.string.app_action_leave_review))
-                    }
-                }
-                TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
-                    Text(text = stringResource(id = R.string.app_action_donate))
-                }
-            }
+            // these sit under the menu in portrait
+            ProReviewDonateButtons(onNavigateToAccount, showLeaveReview)
         }
     } else {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -264,6 +266,30 @@ private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigate
                 modifier = Modifier.align(Alignment.Center)
             )
         }
+    }
+}
+
+/**
+ * The Pro, Leave a review and Donate buttons, for the row they're called from. A TV only has Pro, as
+ * it has no browser for the links.
+ */
+@Composable
+private fun ProReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    if (onNavigateToAccount != null) {
+        TextButton(onClick = onNavigateToAccount) {
+            Text(text = stringResource(id = R.string.plus_title))
+        }
+    }
+    if (LocalIsTv.current) return
+    if (showLeaveReview) {
+        TextButton(onClick = { uriHandler.tryOpenUri(AppLinks.playStoreListing(context.packageName)) }) {
+            Text(text = stringResource(id = R.string.app_action_leave_review))
+        }
+    }
+    TextButton(onClick = { uriHandler.tryOpenUri(AppLinks.DONATE) }) {
+        Text(text = stringResource(id = R.string.app_action_donate))
     }
 }
 
@@ -362,34 +388,10 @@ private fun AboutCredit() {
     )
 }
 
-@Composable
-private fun ReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        val uriHandler = LocalUriHandler.current
-        if (onNavigateToAccount != null) {
-            TextButton(onClick = onNavigateToAccount) {
-                Text(text = stringResource(id = R.string.plus_title))
-            }
-        }
-        if (showLeaveReview) {
-            TextButton(onClick = { uriHandler.tryOpenUri("https://play.google.com/store/apps/details?id=com.gbros.tabslite") }) {
-                Text(text = stringResource(id = R.string.app_action_leave_review))
-            }
-        }
-        TextButton(onClick = { uriHandler.tryOpenUri("https://github.com/sponsors/More-Than-Solitaire") }) {
-            Text(text = stringResource(id = R.string.app_action_donate))
-        }
-    }
-}
-
 @Composable @Preview
-private fun AboutDialogPreview() {
+private fun MainMenuDialogPreview() {
     AppTheme {
-        AboutDialog(
+        MainMenuDialog(
             onDismissRequest = {},
             onNavigateToAccount = {},
             onCreateTabClicked = {},
@@ -404,9 +406,9 @@ private fun AboutDialogPreview() {
 }
 
 @Composable @Preview
-private fun AboutDialogWithoutAccountsPreview() {
+private fun MainMenuDialogWithoutAccountsPreview() {
     AppTheme {
-        AboutDialog(
+        MainMenuDialog(
             onDismissRequest = {},
             onNavigateToAccount = null,
             showLeaveReview = false,

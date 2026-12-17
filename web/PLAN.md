@@ -76,7 +76,7 @@ app and the backend rules (see the backend README's data model):
 |---|---|---|
 | Firestore `tabs` (read) | Yes | Same rules as the app: queries must filter `status` to `approved`/`pending`. Tested over REST with the existing project key. |
 | Firestore `songs` (read) | Yes | Unfiltered reads allowed. Prefix range on `song_name` works with the automatic single-field index. |
-| Firestore `chordVariations/{guitar,ukulele,banjo,tenor banjo}/{tuning}` | Yes | Same docs the app uses for chord diagrams. |
+| Firestore `chordVariations/{guitar,bass,ukulele,banjo,tenor banjo}/{tuning}` | Yes | Same docs the app uses for chord diagrams. |
 | UG `/api/v1/tab/suggestion` | Yes | Plain GET, returns `Access-Control-Allow-Origin: *`. |
 | UG `/tab/search`, `/tab/explore` (top tabs), `/common/hello` | **No** | They need the `x-ug-client-id` / `x-ug-api-key` headers. Custom headers trigger a CORS preflight and UG answers `OPTIONS` with 405/406. Browsers also can't set the `User-Agent` they check. |
 
@@ -138,8 +138,9 @@ Search gaps to keep in mind:
 
 - **Vite + TypeScript + Preact** (with `@preact/signals`, which maps well onto the app's
   LiveData view-state pattern). The bundle is small and it builds to plain static files.
-- **`firebase/firestore/lite`**: REST-based, much smaller than full Firestore. Realtime
-  listeners aren't needed.
+- **`firebase/firestore/lite`**: REST-based, much smaller than full Firestore. Only
+  playlist sync needs realtime listeners, so accounts that sync download the full SDK on demand
+  (`src/data/livePlaylists.ts`).
 - **`idb-keyval`** for local playlists, settings and a tab cache.
 - **`@sentry/browser`** in a new Sentry project (e.g. `tabslite-web`), errors + tracing + logs.
 - Tests: **Vitest** for the ported pure logic (content parser, transposer, chord SVG model,
@@ -233,7 +234,7 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
    in `web/.env`, and preview channels deploy with
    `npx firebase-tools hosting:channel:deploy <name> --expires 7d`.
 1. Tab view with parser, transpose and chord diagrams, plus unit tests. *Done:* wrapping lyric
-   lines, transpose and sharps/flats, chord diagrams (guitar, ukulele, banjo, tenor banjo), text size, autoscroll with
+   lines, transpose and sharps/flats, chord diagrams (guitar, bass, ukulele, banjo, tenor banjo), text size, autoscroll with
    wake lock, print layout, per-tab settings in localStorage and the Android open-in-app banner.
 2. Song version list and search. *Done:* home page with a search box and Popular songs
    (`songs` by `total_votes`), `/search?q=` and `/song/:songId`, plus "Other versions" and artist
@@ -262,8 +263,8 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
    which also hands app-requested links to the app by intent or QR code, like `docs/sign-in.md`),
    Pro status from `entitlements/{uid}`, sign out, delete account (backend `deleteAccount`), and
    playlist sync for Pro accounts using the app's `PlaylistSync` logic (ported with its tests,
-   same SHA-256 content hashes). Firestore Lite has no listeners, so sync runs on load, after
-   local edits, on focus and every minute. Page-turner keys are Pro-only, as in the app. Before
+   same SHA-256 content hashes). Sync listens to the account's playlists with the full
+   Firestore SDK (loaded on demand), and runs when they change and after local edits. Page-turner keys are Pro-only, as in the app. Before
    it works in production, the browser API key needs the Identity Toolkit and Token Service APIs
    added (it's limited to Firestore now), and any new Hosting domain must be an authorized domain
    in Firebase Auth.

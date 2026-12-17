@@ -1,4 +1,4 @@
-package com.gbros.tabslite.ui.common
+package com.gbros.tabslite.ui.playlist
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -13,30 +13,23 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/**
+ * Asks before deleting something that can't be brought back
+ */
 @Composable
-fun RemovePlaylistEntryConfirmationDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun ConfirmDeleteDialog(title: String, text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
-        icon = {
-            Icon(Icons.Default.Delete, contentDescription = null)
-        },
-        title = {
-            Text(text = stringResource(R.string.remove_playlist_entry_dialog_title))
-        },
-        text = {
-            Text(text = stringResource(R.string.remove_playlist_entry_dialog_message))
-        },
+        icon = { Icon(Icons.Default.Delete, contentDescription = null) },
+        title = { Text(text = title) },
+        text = { Text(text = text) },
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-            ) {
+            TextButton(onClick = onConfirm) {
                 Text(stringResource(R.string.generic_action_delete), color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = onDismiss
-            ) {
+            TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.generic_action_cancel))
             }
         }
@@ -44,8 +37,13 @@ fun RemovePlaylistEntryConfirmationDialog(onConfirm: () -> Unit, onDismiss: () -
 }
 
 @Composable @Preview
-private fun RemovePlaylistEntryConfirmationDialogPreview() {
+private fun ConfirmDeleteDialogPreview() {
     AppTheme {
-        RemovePlaylistEntryConfirmationDialog({}, {})
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.playlist_delete_confirm_title),
+            text = stringResource(R.string.playlist_delete_confirm_message),
+            onConfirm = {},
+            onDismiss = {},
+        )
     }
 }

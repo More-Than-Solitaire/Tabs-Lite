@@ -43,13 +43,14 @@ public enum ChordMarker {
 
 /// `Instrument`: what chord shapes are shown for
 public enum Instrument: String, CaseIterable, Hashable, Sendable {
-    case guitar, sevenStringGuitar, ukulele, banjo, tenorBanjo, piano
+    case guitar, sevenStringGuitar, bass, ukulele, banjo, tenorBanjo, piano
 
     /// The Android string resource name of the instrument's title
     public var nameKey: String {
         switch self {
         case .guitar: "instrument_title_guitar"
         case .sevenStringGuitar: "instrument_title_guitar_7"
+        case .bass: "instrument_title_bass"
         case .ukulele: "instrument_title_ukulele"
         case .banjo: "instrument_title_banjo"
         case .tenorBanjo: "instrument_title_tenor_banjo"
@@ -141,6 +142,13 @@ public struct ChordTuning: Hashable, Sendable {
                 ChordTuning(instrument: .guitar, notes: "D G D G B D", isPlus: true, nameKey: "tuner_tuning_open_g"),
             ]
         case .sevenStringGuitar: [ChordTuning(instrument: .sevenStringGuitar, notes: "B E A D G B E", isPlus: false, nameKey: "tuner_tuning_standard")]
+        case .bass:
+            [
+                ChordTuning(instrument: .bass, notes: "E A D G", isPlus: false, nameKey: "tuner_tuning_standard"),
+                ChordTuning(instrument: .bass, notes: "D A D G", isPlus: true, nameKey: "tuner_tuning_drop_d"),
+                ChordTuning(instrument: .bass, notes: "Eb Ab Db Gb", isPlus: true, nameKey: "tuner_tuning_half_step_down"),
+                ChordTuning(instrument: .bass, notes: "C G C F", isPlus: true, nameKey: "tuner_tuning_drop_c"),
+            ]
         case .ukulele: [ChordTuning(instrument: .ukulele, notes: "G C E A", isPlus: false, nameKey: "tuner_tuning_standard")]
         case .banjo: [ChordTuning(instrument: .banjo, notes: "G D G B D", isPlus: false, nameKey: "tuner_tuning_open_g")]
         case .tenorBanjo: [ChordTuning(instrument: .tenorBanjo, notes: "C G D A", isPlus: false, nameKey: "tuner_tuning_standard")]

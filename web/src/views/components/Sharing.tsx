@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
-import { inviteToTab, leaveTab, removeTabReader, ShareError, tabAccessList } from '../../account/sharing';
+import { cancelInviteLinks, hasLiveInvites, inviteToTab, leaveTab, removeTabReader, ShareError, tabAccessList } from '../../account/sharing';
 import type { Tab } from '../../data/tabs';
 import { INVITE_LIFETIME_MS, isAuthor, type Access, type InviteTarget } from '../../model/sharing';
 import { reportError } from '../../sentry';
@@ -141,21 +141,163 @@ export function InviteLink({ title, create, what }: { title: string; create: () 
   );
 }
 
+/**
+ * Asks before removing someone. If invite links still work, they could use one to come back, so
+ * removing them also cancels those links or (with Pro) replaces them with a new one, shown here.
+ */
+function RemovePersonDialog({
+  person,
+  what,
+  id,
+  title,
+  remove,
+  invite,
+  onRemoved,
+  onLinksCancelled,
+  onClose,
+}: {
+  person: Access;
+  what: InviteTarget;
+  /** The tab's or playlist's ID */
+  id: string;
+  title: string;
+  remove: (uid: string) => Promise<void>;
+  /** Makes a new invite link */
+  invite: () => Promise<string>;
+  onRemoved: () => void;
+  onLinksCancelled: () => void;
+  onClose: () => void;
+}) {
+  const { isPlus } = useAccount();
+  const name = person.name || 'this person';
+  /** Whether there are invite links that still work, or null until that's known */
+  const [hasLinks, setHasLinks] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [removed, setRemoved] = useState(false);
+  const [newLink, setNewLink] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    hasLiveInvites(what, id).then(setHasLinks, (e) => {
+      reportError(e, 'access.check_invites');
+      setError("Couldn't check for invite links. Check your connection, then close this and try again.");
+    });
+  }, []);
+
+  const run = async (makeNewLink: boolean) => {
+    setBusy(true);
+    setError('');
+    let isRemoved = removed;
+    try {
+      if (!isRemoved) {
+        // the links first: if removing fails after this, they can't come back once it's tried again
+        if (hasLinks) {
+          await cancelInviteLinks(what, id);
+          onLinksCancelled();
+        }
+        await remove(person.uid);
+        isRemoved = true;
+        setRemoved(true);
+        onRemoved();
+      }
+      if (makeNewLink) setNewLink(await invite());
+      else onClose();
+    } catch (e) {
+      if (!(e instanceof ShareError)) reportError(e, 'access.remove');
+      setError(isRemoved ? (e instanceof ShareError ? e.message : "Couldn't create the link. Try again.") : "Couldn't remove them. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (removed) {
+    return (
+      <Modal title={`Removed ${name}`} onClose={onClose}>
+        <div class="stack">
+          <p>The old invite links don't work any more.{newLink && ' Send this one only to the people you still want to invite.'}</p>
+          {newLink ? (
+            <CopyableLink link={newLink} title={title} label="New invite link" error={error} onError={setError}>
+              <button type="button" onClick={onClose}>
+                Done
+              </button>
+            </CopyableLink>
+          ) : (
+            <>
+              {error && <p class="status error">{error}</p>}
+              <div class="actions">
+                <button type="button" onClick={onClose}>
+                  Close
+                </button>
+                <button type="button" class="primary" disabled={busy} onClick={() => void run(true)}>
+                  {busy ? 'Creating…' : 'Create invite link'}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal title={`Remove ${name}?`} onClose={onClose}>
+      <div class="stack">
+        <p>They won't be able to open this {what} any more.</p>
+        {person.playlist && <p>They got this tab through a playlist. Remove them from the playlist too, or they can open it from there again.</p>}
+        {hasLinks && (
+          <p>
+            Invite links you shared still work, so they could use one to come back. Removing them cancels those links for everyone who hasn't
+            joined yet{isPlus ? ', and you can make a new one to send instead' : ''}.
+          </p>
+        )}
+        {hasLinks === null && !error && <p class="status">Checking for invite links…</p>}
+        {error && <p class="status error">{error}</p>}
+        <div class="actions">
+          <button type="button" disabled={busy} onClick={onClose}>
+            Go back
+          </button>
+          {hasLinks && isPlus && (
+            <button type="button" disabled={busy} onClick={() => void run(true)}>
+              Remove and make a new link
+            </button>
+          )}
+          {hasLinks !== null && (
+            <button type="button" class="danger" disabled={busy} onClick={() => void run(false)}>
+              {busy ? 'Removing…' : hasLinks ? 'Remove and cancel links' : 'Remove'}
+            </button>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 /** The people something is shared with, by the names they chose, each with a Remove button. */
 export function PeopleWithAccess({
   load,
   remove,
+  invite,
   what,
+  id,
+  title,
   onChange,
+  onLinksCancelled,
 }: {
   load: () => Promise<Access[]>;
   remove: (uid: string) => Promise<void>;
+  /** Makes a new invite link, to replace the ones cancelled when someone is removed */
+  invite: () => Promise<string>;
   what: InviteTarget;
+  /** The tab's or playlist's ID */
+  id: string;
+  title: string;
   onChange?: (people: Access[]) => void;
+  /** Called when removing someone cancelled the invite links */
+  onLinksCancelled: () => void;
 }) {
   const [people, setPeople] = useState<Access[] | null>(null);
   const [error, setError] = useState('');
-  const [removing, setRemoving] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<Access | null>(null);
 
   const reload = () =>
     load().then(
@@ -173,21 +315,6 @@ export function PeopleWithAccess({
     void reload();
   }, []);
 
-  const removePerson = async (person: Access) => {
-    if (!confirm(`Remove ${person.name || 'this person'}? They won't be able to open this ${what} any more.`)) return;
-    setRemoving(person.uid);
-    setError('');
-    try {
-      await remove(person.uid);
-      await reload();
-    } catch (e) {
-      reportError(e, 'access.remove');
-      setError("Couldn't remove them. Check your connection and try again.");
-    } finally {
-      setRemoving(null);
-    }
-  };
-
   return (
     <div class="stack">
       <h3>People with access</h3>
@@ -202,12 +329,25 @@ export function PeopleWithAccess({
                 <span class="name">{person.name || 'Someone'}</span>
                 {person.playlist && <span class="hint"> · through a playlist</span>}
               </span>
-              <button type="button" class="danger" disabled={removing !== null} onClick={() => void removePerson(person)}>
-                {removing === person.uid ? 'Removing…' : 'Remove'}
+              <button type="button" class="danger" onClick={() => setRemoving(person)}>
+                Remove
               </button>
             </li>
           ))}
         </ul>
+      )}
+      {removing && (
+        <RemovePersonDialog
+          person={removing}
+          what={what}
+          id={id}
+          title={title}
+          remove={remove}
+          invite={invite}
+          onRemoved={() => void reload()}
+          onLinksCancelled={onLinksCancelled}
+          onClose={() => setRemoving(null)}
+        />
       )}
     </div>
   );
@@ -223,6 +363,8 @@ export function TabShareDialog({ tab, onClose, onChange }: { tab: Tab; onClose: 
   const author = isAuthor(tab, uid);
   const title = `${tab.songName} by ${tab.artistName}`;
   const [error, setError] = useState('');
+  /** How often the invite links were cancelled, so a cancelled link isn't still shown */
+  const [cancelled, setCancelled] = useState(0);
 
   const leave = async () => {
     if (!confirm("Remove this tab from what's shared with you? You'll need a new invite to open it again.")) return;
@@ -239,10 +381,14 @@ export function TabShareDialog({ tab, onClose, onChange }: { tab: Tab; onClose: 
   return (
     <Modal title="Share private tab" onClose={onClose}>
       <div class="stack">
-        <InviteLink title={title} what="tab" create={() => inviteToTab(tab)} />
+        <InviteLink key={cancelled} title={title} what="tab" create={() => inviteToTab(tab)} />
         {author ? (
           <PeopleWithAccess
             what="tab"
+            id={tab.id}
+            title={title}
+            invite={() => inviteToTab(tab)}
+            onLinksCancelled={() => setCancelled((n) => n + 1)}
             load={() => tabAccessList(tab)}
             remove={(reader) => removeTabReader(tab, reader)}
             onChange={(people) => onChange({ ...tab, readers: [tab.contributorUid, ...people.map((p) => p.uid)] })}

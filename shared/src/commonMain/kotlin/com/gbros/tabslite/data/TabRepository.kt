@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.NotFoundException
@@ -233,6 +234,22 @@ class TabRepository(
         backend.saveMyNote(tabId, note ?: "")
         return note
     }
+
+    //#endregion
+
+    //#region drafts
+
+    /**
+     * The unfinished tab the user saved on this device for [editor] (see [TabDraft.editor]), if any
+     */
+    suspend fun draft(editor: String): String? = dataAccess.getTabDraft(editor)
+
+    /**
+     * Keep [draft] for [editor], replacing the one it had
+     */
+    suspend fun saveDraft(editor: String, draft: String) = dataAccess.saveTabDraft(TabDraft(editor, draft))
+
+    suspend fun deleteDraft(editor: String) = dataAccess.deleteTabDraft(editor)
 
     //#endregion
 
@@ -471,7 +488,7 @@ class TabRepository(
      *
      * @return the new song's ID
      */
-    suspend fun createSong(song: SongRequestType): String = backend.createSong(song)
+    suspend fun createSong(song: SongRequestType): String = withWriteTimeout { backend.createSong(song) }
 
     /**
      * The song's name and artist, or null if there's no song with that ID
@@ -488,21 +505,24 @@ class TabRepository(
     /**
      * @return the new artist's ID
      */
-    suspend fun createArtist(artistName: String): String = backend.createArtist(artistName)
+    suspend fun createArtist(artistName: String): String = withWriteTimeout { backend.createArtist(artistName) }
 
     /**
      * Create a new tab as the signed-in user, private or submitted for review, and store it
      *
      * @param [isPrivate] keep it to the user instead of submitting it for review
      * @return the stored tab
+     * @throws TabsBackend.NoInternetException if the server didn't answer in time. It may still get the tab later,
+     * so to try again, send the tab with the ID [tab] was given, which doesn't add it twice.
      */
-    suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab = backend.createTab(tab, isPrivate).also { dataAccess.upsert(it) }
+    suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab =
+        withWriteTimeout { backend.createTab(tab, isPrivate) }.also { dataAccess.upsert(it) }
 
     /**
      * Change the signed-in user's own private or pending tab in place, and store the change
      */
     suspend fun updateOwnTab(update: TabEditRequestType) {
-        backend.updateOwnTab(update)
+        withWriteTimeout { backend.updateOwnTab(update) }
         val stored = dataAccess.getTabInstance(update.tab_id)
         dataAccess.upsert(
             stored.copy(
@@ -520,7 +540,7 @@ class TabRepository(
      * it's waiting for review, and store the change
      */
     suspend fun setOwnTabStatus(tab: Tab, status: OwnTabStatus) {
-        backend.setOwnTabStatus(tab.tabId, status)
+        withWriteTimeout { backend.setOwnTabStatus(tab.tabId, status) }
         val readers = if (status == OwnTabStatus.Private) (tab.readers + tab.contributorUserId).distinct() else tab.readers
         dataAccess.upsert(dataAccess.getTabInstance(tab.tabId).copy(status = status.serverName, readers = readers))
     }
@@ -627,7 +647,7 @@ class TabRepository(
     /**
      * Submit a suggested fix to a tab for review. Once a moderator approves it, it replaces the tab's content.
      */
-    suspend fun submitEdit(edit: TabEditRequestType) = backend.submitTabEdit(edit)
+    suspend fun submitEdit(edit: TabEditRequestType) = withWriteTimeout { backend.submitTabEdit(edit) }
 
     /**
      * The signed in user's suggested fix to the tab with [tabId] that's still waiting for review, if any

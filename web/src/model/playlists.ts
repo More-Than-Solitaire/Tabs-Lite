@@ -3,9 +3,10 @@
  * (`PlaylistFileExportType` / `SelfContainedPlaylist` in the Android app). Pure functions only, so
  * they're unit tested directly.
  */
+import type { SortBy } from '../store/settings';
 import { isObject } from './parse';
 import { sha256Hex } from './sha256';
-import { UG_ID_PREFIX } from './tab';
+import { UG_ID_PREFIX, type Tab } from './tab';
 
 /** The sync ID the app uses for Favorites on every device (`PlaylistSync.FAVORITES_SYNC_ID`). */
 export const FAVORITES_ID = 'favorites';
@@ -67,6 +68,19 @@ export function upgradePlaylistId(id: string): string {
 
 export function isFavorite(library: PlaylistLibrary, tabId: string): boolean {
   return library.favorites.entries.some((e) => e.tabId === tabId);
+}
+
+/**
+ * The order a playlist's entries are shown and played in, as their indexes: Favorites are sorted like
+ * the app's Favorites tab (by name with the names in `tabs`), and other playlists keep their own order.
+ */
+export function displayOrder(playlist: Playlist, sortBy: SortBy, tabs: Map<string, Pick<Tab, 'songName' | 'artistName'>> | null): number[] {
+  const { entries } = playlist;
+  const order = entries.map((_, i) => i);
+  if (playlist.id !== FAVORITES_ID) return order;
+  if (sortBy === 'dateAdded') return order.sort((a, b) => entries[b].dateAdded - entries[a].dateAdded);
+  const name = (i: number) => tabs?.get(entries[i].tabId)?.[sortBy] ?? '';
+  return order.sort((a, b) => name(a).localeCompare(name(b)));
 }
 
 // ---- Library edits (return new objects; callers save them) ----

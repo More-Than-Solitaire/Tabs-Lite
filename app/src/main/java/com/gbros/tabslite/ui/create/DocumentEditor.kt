@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.create
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -43,17 +44,22 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -76,6 +82,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.editor.ChordLine
 import com.gbros.tabslite.data.tab.editor.DocPosition
@@ -137,7 +144,7 @@ fun DocumentEditor(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             Text(
-                text = stringResource(id = R.string.message_visual_editor_hint),
+                text = stringResource(id = R.string.message_visual_editor_hint_drag),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp)
@@ -186,6 +193,7 @@ fun DocumentEditor(
                             onAddChord = { chordPicker = ChordPickerRequest.Add(it) },
                             onChangeChord = { line, chordIndex, name -> chordPicker = ChordPickerRequest.Rename(line, chordIndex, name) },
                             onMoveChord = actions::moveChord,
+                            onDropChord = actions::moveChordTo,
                             onDeleteChord = actions::removeChord,
                             onFocused = actions::closeFretPad,
                         )
@@ -266,7 +274,7 @@ private fun chordMarks(content: EditorContent, section: EditorSection): List<Cho
 
 /**
  * A section of text, with its chords drawn in the room above each line. Tapping in that room above a letter adds a
- * chord there; tapping a chord opens its menu.
+ * chord there; tapping a chord opens its menu, and dragging it moves it above another letter of the section.
  */
 @Composable
 private fun ChordTextField(
@@ -281,12 +289,16 @@ private fun ChordTextField(
     onAddChord: (DocPosition) -> Unit,
     onChangeChord: (line: Int, chordIndex: Int, name: String) -> Unit,
     onMoveChord: (line: Int, chordIndex: Int, delta: Int) -> Unit,
+    onDropChord: (line: Int, chordIndex: Int, to: DocPosition) -> Unit,
     onDeleteChord: (line: Int, chordIndex: Int) -> Unit,
     onFocused: () -> Unit,
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    // where the chords were last drawn, so a tap on one isn't taken as a tap to add a chord
-    val chordBounds = remember { mutableListOf<Rect>() }
+    // where each of the marks was last drawn, so a tap on one isn't taken as a tap to add a chord
+    val chordBounds = remember { mutableMapOf<Int, Rect>() }
+    // while a chord is dragged: the letter it would go above
+    var dropTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val dropColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
     val fieldStyle = textStyle.copy(
         lineHeight = LINE_HEIGHT_EM.em,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None),
@@ -303,14 +315,24 @@ private fun ChordTextField(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val textLayout = layout ?: return@awaitEachGesture
-                    if (chordBounds.any { it.inflate(8.dp.toPx()).contains(down.position) }) return@awaitEachGesture
+                    if (chordBounds.values.any { it.inflate(8.dp.toPx()).contains(down.position) }) return@awaitEachGesture
                     val target = chordTarget(textLayout, currentText, down.position, fontSizePx, charWidthPx) ?: return@awaitEachGesture
                     val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
                     if ((up.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
                     // a tap above the letters adds a chord rather than moving the cursor
                     up.consume()
-                    currentOnAddChord(EditorContent.positionIn(currentText, section.start, target.first).let { it.copy(column = it.column + target.second) })
+                    currentOnAddChord(positionOf(currentText, section.start, target))
                 }
+            }
+            .drawBehind {
+                val textLayout = layout ?: return@drawBehind
+                val (offset, extraColumns) = dropTarget ?: return@drawBehind
+                val (visualLine, x) = chordPlace(textLayout, offset, extraColumns, charWidthPx)
+                drawRect(
+                    color = dropColor,
+                    topLeft = Offset(x, textLayout.getLineBaseline(visualLine) - fontSizePx),
+                    size = Size(charWidthPx, fontSizePx * 1.25f),
+                )
             }
     ) {
         BasicTextField(
@@ -340,9 +362,22 @@ private fun ChordTextField(
         Layout(
             modifier = Modifier.matchParentSize(),
             content = {
-                marks.forEach { mark ->
+                marks.forEachIndexed { index, mark ->
+                    // where the chord would go if it were dropped after being dragged by [dragged]
+                    fun targetOf(dragged: Offset): Pair<Int, Int>? {
+                        val textLayout = layout ?: return null
+                        val bounds = chordBounds[index] ?: return null
+                        // a chord's left edge is at the letter it's above
+                        val corner = Offset(bounds.left + charWidthPx / 2, bounds.center.y) + dragged
+                        return dropTarget(textLayout, currentText, corner, charWidthPx)
+                    }
                     ChordMenuButton(
                         name = mark.name,
+                        onDrag = { dragged -> dropTarget = dragged?.let(::targetOf) },
+                        onDrop = { dragged ->
+                            dropTarget = null
+                            targetOf(dragged)?.let { onDropChord(mark.line, mark.chordIndex, positionOf(currentText, section.start, it)) }
+                        },
                         onChange = { onChangeChord(mark.line, mark.chordIndex, mark.name) },
                         onMoveLeft = { onMoveChord(mark.line, mark.chordIndex, -1) },
                         onMoveRight = { onMoveChord(mark.line, mark.chordIndex, 1) },
@@ -359,7 +394,7 @@ private fun ChordTextField(
                 val gap = 4.dp.roundToPx()
                 val lastRight = mutableMapOf<Int, Int>()
                 marks.indices
-                    .map { i -> i to chordPlace(textLayout, marks[i], charWidthPx) }
+                    .map { i -> i to chordPlace(textLayout, marks[i].anchor, marks[i].extraColumns, charWidthPx) }
                     .sortedWith(compareBy({ it.second.first }, { it.second.second }))
                     .forEach { (i, place) ->
                         val (visualLine, x) = place
@@ -371,19 +406,25 @@ private fun ChordTextField(
                             .toInt()
                             .coerceAtLeast(textLayout.getLineTop(visualLine).toInt())
                         placeable.placeRelative(left, top)
-                        chordBounds += Rect(left.toFloat(), top.toFloat(), (left + placeable.width).toFloat(), (top + placeable.height).toFloat())
+                        chordBounds[i] = Rect(left.toFloat(), top.toFloat(), (left + placeable.width).toFloat(), (top + placeable.height).toFloat())
                     }
             }
         }
     }
 }
 
-/** The visual line a chord is drawn above, and how far from the left */
-private fun chordPlace(layout: TextLayoutResult, mark: ChordMark, charWidthPx: Float): Pair<Int, Float> {
-    val anchor = mark.anchor.coerceIn(0, layout.layoutInput.text.length)
+/**
+ * The visual line a chord above character [offset] (or [extraColumns] past it) is drawn above, and how far from the left
+ */
+private fun chordPlace(layout: TextLayoutResult, offset: Int, extraColumns: Int, charWidthPx: Float): Pair<Int, Float> {
+    val anchor = offset.coerceIn(0, layout.layoutInput.text.length)
     val visualLine = layout.getLineForOffset(anchor)
-    return visualLine to layout.getHorizontalPosition(anchor, usePrimaryDirection = true) + mark.extraColumns * charWidthPx
+    return visualLine to layout.getHorizontalPosition(anchor, usePrimaryDirection = true) + extraColumns * charWidthPx
 }
+
+/** The place in the document of [target], a character of [text] (which starts at [firstLine]) and how many columns past it */
+private fun positionOf(text: String, firstLine: Int, target: Pair<Int, Int>): DocPosition =
+    EditorContent.positionIn(text, firstLine, target.first).let { it.copy(column = it.column + target.second) }
 
 /**
  * Where a tap at [position] would put a chord: the offset of the character under it in [text], and how many
@@ -392,20 +433,34 @@ private fun chordPlace(layout: TextLayoutResult, mark: ChordMark, charWidthPx: F
 private fun chordTarget(layout: TextLayoutResult, text: String, position: Offset, fontSizePx: Float, charWidthPx: Float): Pair<Int, Int>? {
     if (position.y < 0 || position.y > layout.size.height) return null
     val visualLine = layout.getLineForVerticalPosition(position.y)
-    val baseline = layout.getLineBaseline(visualLine)
-    if (position.y > baseline - fontSizePx * 0.9f) return null
+    if (position.y > layout.getLineBaseline(visualLine) - fontSizePx * 0.9f) return null
+    return columnAt(layout, text, visualLine, position.x, charWidthPx)
+}
 
+/**
+ * Where a chord dropped at [position] goes, as [chordTarget] gives it: above the nearest line of text
+ */
+private fun dropTarget(layout: TextLayoutResult, text: String, position: Offset, charWidthPx: Float): Pair<Int, Int> {
+    val visualLine = layout.getLineForVerticalPosition(position.y.coerceIn(0f, (layout.size.height - 1f).coerceAtLeast(0f)))
+    return columnAt(layout, text, visualLine, position.x.coerceAtLeast(0f), charWidthPx)
+}
+
+/**
+ * The offset in [text] of the character [x] pixels along [visualLine], and how many characters past the end of its
+ * line that is
+ */
+private fun columnAt(layout: TextLayoutResult, text: String, visualLine: Int, x: Float, charWidthPx: Float): Pair<Int, Int> {
     val lineEnd = layout.getLineEnd(visualLine, visibleEnd = true)
     val lineRight = layout.getHorizontalPosition(lineEnd, usePrimaryDirection = true)
-    if (position.x > lineRight) {
-        // past the end of the text: keep the column the tap was in
-        val extra = ((position.x - lineRight) / charWidthPx).toInt()
+    if (x > lineRight) {
+        // past the end of the text: keep the column it's in
+        val extra = ((x - lineRight) / charWidthPx).toInt()
         val endsLogicalLine = lineEnd >= text.length || text[lineEnd] == '\n'
         return if (endsLogicalLine) lineEnd to extra else lineEnd to 0
     }
-    var offset = layout.getOffsetForPosition(Offset(position.x, baseline - 1))
-    // the offset is the nearest boundary between letters; the chord goes above the letter that was tapped
-    if (offset > layout.getLineStart(visualLine) && layout.getHorizontalPosition(offset, usePrimaryDirection = true) > position.x) offset--
+    var offset = layout.getOffsetForPosition(Offset(x, layout.getLineBaseline(visualLine) - 1))
+    // the offset is the nearest boundary between letters; the chord goes above the letter at [x]
+    if (offset > layout.getLineStart(visualLine) && layout.getHorizontalPosition(offset, usePrimaryDirection = true) > x) offset--
     return offset to 0
 }
 
@@ -453,18 +508,55 @@ private fun StaffField(
 }
 
 /**
- * A chord above the text, with a menu to change, move or delete it
+ * A chord above the text, with a menu to change, move or delete it, which can also be dragged. [onDrag] is called with
+ * how far it has been dragged so far (null if the drag was cancelled), and [onDrop] when it's let go.
  */
 @Composable
 private fun ChordMenuButton(
     name: String,
+    onDrag: (dragged: Offset?) -> Unit,
+    onDrop: (dragged: Offset) -> Unit,
     onChange: () -> Unit,
     onMoveLeft: () -> Unit,
     onMoveRight: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    Box {
+    var dragged by remember { mutableStateOf<Offset?>(null) }
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnDrop by rememberUpdatedState(onDrop)
+    val haptics = LocalHapticFeedback.current
+    Box(
+        modifier = Modifier
+            .zIndex(if (dragged != null) 1f else 0f)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        dragged = Offset.Zero
+                    },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        dragged = (dragged ?: Offset.Zero) + amount
+                        currentOnDrag(dragged)
+                    },
+                    onDragEnd = {
+                        val by = dragged
+                        dragged = null
+                        if (by != null) currentOnDrop(by)
+                    },
+                    onDragCancel = {
+                        dragged = null
+                        currentOnDrag(null)
+                    },
+                )
+            }
+            // inside the gesture, so the drag is measured from somewhere that doesn't move with it
+            .graphicsLayer {
+                translationX = dragged?.x ?: 0f
+                translationY = dragged?.y ?: 0f
+            }
+    ) {
         ChordButton(text = name, fontSizeSp = EDITOR_FONT_SIZE_SP, onClick = { menuExpanded = true })
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(
@@ -563,6 +655,7 @@ private fun DocumentEditorPreview() {
                 override fun addChordAtCursor(name: String) {}
                 override fun renameChord(line: Int, chordIndex: Int, name: String) {}
                 override fun moveChord(line: Int, chordIndex: Int, delta: Int) {}
+                override fun moveChordTo(line: Int, chordIndex: Int, to: DocPosition) {}
                 override fun removeChord(line: Int, chordIndex: Int) {}
                 override fun insertSectionHeader(name: String) {}
                 override fun insertTablature() {}

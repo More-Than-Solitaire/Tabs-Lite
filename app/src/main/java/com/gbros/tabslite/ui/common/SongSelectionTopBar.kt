@@ -23,15 +23,32 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
+ * What a screen whose songs can be picked (see [SongSelection]) does with them, passed through the
+ * screen as one value
+ */
+class SongSelectionActions(
+    /** Pick or unpick the song in a playlist entry */
+    val onToggleSong: (entryId: Int) -> Unit = {},
+    /** Stop picking songs */
+    val onClear: () -> Unit = {},
+    /** Choose the playlist the picked songs will be added to */
+    val onChooseTarget: (Playlist) -> Unit = {},
+    /** Create a playlist and choose it for the picked songs */
+    val onCreateTarget: (title: String, description: String) -> Unit = { _, _ -> },
+    /** Add the picked songs to the chosen playlist */
+    val onAddToPlaylist: () -> Unit = {},
+)
+
+/**
  * The bar shown over the top of a song list while songs are picked: how many are picked, a button
- * to stop picking, and a button to add them to a playlist ([SongSelectionAddDialog]). The back button
- * also stops picking.
+ * to stop picking, and a button to add them to a playlist, which opens [SongSelectionAddDialog]. The
+ * back button also stops picking.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongSelectionTopBar(
     selection: SongSelectionUiState,
-    onClear: () -> Unit,
+    actions: SongSelectionActions,
     onAddToPlaylistClick: () -> Unit,
     modifier: Modifier = Modifier,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
@@ -41,7 +58,7 @@ fun SongSelectionTopBar(
         windowInsets = windowInsets,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         navigationIcon = {
-            IconButton(onClick = onClear) {
+            IconButton(onClick = actions.onClear) {
                 Icon(Icons.Default.Close, stringResource(R.string.song_selection_action_clear))
             }
         },
@@ -56,7 +73,7 @@ fun SongSelectionTopBar(
         },
     )
 
-    BackHandler(onBack = onClear)
+    BackHandler(onBack = actions.onClear)
 }
 
 /**
@@ -64,22 +81,16 @@ fun SongSelectionTopBar(
  * layout changes, so rotating keeps it and what was typed in it.
  */
 @Composable
-fun SongSelectionAddDialog(
-    selection: SongSelectionUiState,
-    onChooseTarget: (Playlist) -> Unit,
-    onCreateTarget: (title: String, description: String) -> Unit,
-    onAddToPlaylist: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+fun SongSelectionAddDialog(selection: SongSelectionUiState, actions: SongSelectionActions, onDismiss: () -> Unit) {
     AddToPlaylistDialog(
         playlists = selection.playlists,
         selectedPlaylistDropdownText = selection.targetPlaylist?.title,
-        onSelectionChange = onChooseTarget,
+        onSelectionChange = actions.onChooseTarget,
         confirmButtonEnabled = selection.targetPlaylist != null,
-        onCreatePlaylist = onCreateTarget,
+        onCreatePlaylist = actions.onCreateTarget,
         onConfirm = {
             onDismiss()
-            onAddToPlaylist()
+            actions.onAddToPlaylist()
         },
         onDismiss = onDismiss,
     )
@@ -90,7 +101,7 @@ private fun SongSelectionTopBarPreview() {
     AppTheme {
         SongSelectionTopBar(
             selection = SongSelectionUiState(selectedEntryIds = setOf(1, 2, 3)),
-            onClear = {},
+            actions = SongSelectionActions(),
             onAddToPlaylistClick = {},
         )
     }

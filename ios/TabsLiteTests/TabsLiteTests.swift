@@ -150,6 +150,7 @@ final class ChordTests: XCTestCase {
         XCTAssertEqual(ChordTuning.standard(.guitar)?.stringLabels, ["e", "B", "G", "D", "A", "E"])
         XCTAssertEqual(ChordTuning.standard(.ukulele)?.stringLabels, ["A", "E", "C", "G"])
         XCTAssertEqual(ChordTuning.standard(.tenorBanjo)?.stringLabels, ["A", "D", "G", "C"])
+        XCTAssertEqual(ChordTuning.standard(.bass)?.stringLabels, ["G", "D", "A", "E"])
     }
 
     /// As `ChordTuning.stringLabels` in Kotlin: the 5-string banjo's highest string is its short 5th, not string 1

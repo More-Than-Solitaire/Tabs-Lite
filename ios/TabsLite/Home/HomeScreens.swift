@@ -211,7 +211,7 @@ struct PlaylistsScreen: View {
     }
 }
 
-/// The settings and app menu (Android's `AboutDialog`): the font, backups, creating tabs,
+/// The settings and app menu (Android's `MainMenuDialog`): the font, backups, creating tabs,
 /// the account, advanced settings and feedback
 struct SettingsScreen: View {
     let viewModel: any HomeViewModeling

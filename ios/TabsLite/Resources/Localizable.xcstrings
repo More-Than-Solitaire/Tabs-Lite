@@ -912,6 +912,18 @@
         }
       }
     },
+    "action_save_tab_draft": {
+      "comment": "Button in the dialog shown when leaving the create-tab editor, which keeps what was written as a draft and leaves",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save draft"
+          }
+        }
+      }
+    },
     "action_set_difficulty": {
       "comment": "Button in the create-tab editor, shown while the tab has no difficulty yet, that opens the difficulty choices",
       "extractionState": "manual",
@@ -3193,6 +3205,18 @@
         }
       }
     },
+    "instrument_title_bass": {
+      "comment": "A regular 4-string bass guitar, in the menu of instruments chord diagrams can be shown for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bass"
+          }
+        }
+      }
+    },
     "instrument_title_guitar": {
       "extractionState": "manual",
       "localizations": {
@@ -4679,6 +4703,30 @@
         }
       }
     },
+    "message_save_tab_draft": {
+      "comment": "Text of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A draft stays on this device, and opens the next time you come back to write this tab."
+          }
+        }
+      }
+    },
+    "message_saved_draft": {
+      "comment": "Shown above the create-tab editor when it opened with the draft the user saved earlier. Beside it is a button to discard the draft.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're carrying on from your saved draft."
+          }
+        }
+      }
+    },
     "message_search_no_internet": {
       "comment": "Error message shown when a search is attempted with no internet connection",
       "extractionState": "manual",
@@ -5075,6 +5123,18 @@
         }
       }
     },
+    "message_visual_editor_hint_drag": {
+      "comment": "Hint shown above the visual tab editor explaining how to add and move chords",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap above a word to add a chord. Drag a chord to move it, or tap it to change or delete it."
+          }
+        }
+      }
+    },
     "page_turner_selection_autoscroll": {
       "comment": "Page turner option: pressing forward starts or pauses autoscroll. This is the default option.",
       "extractionState": "manual",
@@ -5315,6 +5375,30 @@
         }
       }
     },
+    "playlist_delete_confirm_message": {
+      "comment": "Text of the dialog that asks whether to delete a playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting a playlist cannot be undone."
+          }
+        }
+      }
+    },
+    "playlist_delete_confirm_title": {
+      "comment": "Title of the dialog that asks whether to delete a playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete playlist?"
+          }
+        }
+      }
+    },
     "playlist_empty_description": {
       "comment": "The description shown on the playlist screen for an empty playlist with no songs added",
       "extractionState": "manual",
@@ -5327,14 +5411,26 @@
         }
       }
     },
-    "playlist_list_empty": {
-      "comment": "Shown on the Playlists tab when the user has no playlists yet",
+    "playlist_entry_remove_confirm_message": {
+      "comment": "Text of the dialog that asks whether to remove a song from a playlist",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create your first playlist by clicking the + button here, or find a song to start and then select the three dot menu at the top right of the screen"
+            "value": "You'll have to go find the song again if you want to add it back to the playlist."
+          }
+        }
+      }
+    },
+    "playlist_entry_remove_confirm_title": {
+      "comment": "Title of the dialog that asks whether to remove a song from a playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from playlist?"
           }
         }
       }
@@ -5491,6 +5587,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove from playlist"
+          }
+        }
+      }
+    },
+    "playlists_action_create_description": {
+      "comment": "Accessibility text for the button on the home screen's Playlists page that creates a playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create Playlist"
+          }
+        }
+      }
+    },
+    "playlists_empty_description": {
+      "comment": "Shown on the home screen's Playlists page while the user has no playlists",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create your first playlist by clicking the + button here, or find a song to start and then select the three dot menu at the top right of the screen"
           }
         }
       }
@@ -5827,30 +5947,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shorten what you changed"
-          }
-        }
-      }
-    },
-    "remove_playlist_entry_dialog_message": {
-      "comment": "Text of the dialog confirming that a song should be removed from a playlist",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You'll have to go find the song again if you want to add it back to the playlist."
-          }
-        }
-      }
-    },
-    "remove_playlist_entry_dialog_title": {
-      "comment": "Title of the dialog confirming that a song should be removed from a playlist",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove from playlist?"
           }
         }
       }
@@ -7589,6 +7685,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ready to submit?"
+          }
+        }
+      }
+    },
+    "title_save_tab_draft": {
+      "comment": "Title of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved, which offers to keep them as a draft",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as a draft?"
           }
         }
       }

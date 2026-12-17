@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 23,
-    "identityHash": "fc0a512f78ee18450dd5934d3ff87a2d",
+    "identityHash": "b09938dac95a6afba4ec22a201edf139",
     "entities": [
       {
         "tableName": "tabs",
@@ -444,7 +444,7 @@
       },
       {
         "tableName": "sync_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sync_id` TEXT NOT NULL, `last_synced_hash` TEXT NOT NULL, `last_synced_content` TEXT, `is_unconfirmed` INTEGER NOT NULL DEFAULT 0, `confirmed_hash` TEXT, `confirmed_content` TEXT, PRIMARY KEY(`sync_id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sync_id` TEXT NOT NULL, `last_synced_hash` TEXT NOT NULL, `last_synced_content` TEXT, PRIMARY KEY(`sync_id`))",
         "fields": [
           {
             "fieldPath": "syncId",
@@ -461,23 +461,6 @@
           {
             "fieldPath": "lastSyncedContent",
             "columnName": "last_synced_content",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "isUnconfirmed",
-            "columnName": "is_unconfirmed",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "0"
-          },
-          {
-            "fieldPath": "confirmedHash",
-            "columnName": "confirmed_hash",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "confirmedContent",
-            "columnName": "confirmed_content",
             "affinity": "TEXT"
           }
         ],
@@ -527,11 +510,35 @@
             "sync_id"
           ]
         }
+      },
+      {
+        "tableName": "tab_draft",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`editor` TEXT NOT NULL, `draft` TEXT NOT NULL, PRIMARY KEY(`editor`))",
+        "fields": [
+          {
+            "fieldPath": "editor",
+            "columnName": "editor",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "draft",
+            "columnName": "draft",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "editor"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fc0a512f78ee18450dd5934d3ff87a2d')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b09938dac95a6afba4ec22a201edf139')"
     ]
   }
 }

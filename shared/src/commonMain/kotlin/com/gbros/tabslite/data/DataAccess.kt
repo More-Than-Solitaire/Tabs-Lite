@@ -26,6 +26,7 @@ import com.gbros.tabslite.data.sync.RemotePlaylists
 import com.gbros.tabslite.data.sync.SavedSyncState
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabName
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabWithTranspose
@@ -375,6 +376,19 @@ interface DataAccess {
 
     @Query("UPDATE playlist_entry SET transpose = :transpose WHERE entry_id = :entryId")
     suspend fun updateEntryTransposition(entryId: Int, transpose: Int)
+
+    //#endregion
+
+    //#region tab draft table
+
+    @Query("SELECT draft FROM tab_draft WHERE editor = :editor")
+    suspend fun getTabDraft(editor: String): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveTabDraft(draft: TabDraft)
+
+    @Query("DELETE FROM tab_draft WHERE editor = :editor")
+    suspend fun deleteTabDraft(editor: String)
 
     //#endregion
 

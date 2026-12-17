@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
 import { createTab, fetchMyTabFix, fetchSongInfo, songWriter, submitTabFix, updateOwnTab } from '../data/create';
-import { fetchTab, type Tab } from '../data/tabs';
+import { fetchTab, refreshTab, type Tab } from '../data/tabs';
+import { OfflineError } from '../model/errors';
 import { canEditDirectly } from '../model/sharing';
 import { PENDING } from '../model/tab';
 import {
@@ -174,7 +175,12 @@ export function CreateTabPage({
     const prefillKey = `${mode}:${baseTabId}`;
     if (!baseTabId || !account.ready || prefilled.current === prefillKey) return;
     let cancelled = false;
-    Promise.all([fetchTab(baseTabId), mode === 'fix' ? fetchMyTabFix(baseTabId).catch(() => null) : null]).then(
+    // as it is on the server: starting from an older saved copy would undo changes made since
+    const current = refreshTab(baseTabId).catch((e) => {
+      if (e instanceof OfflineError) return fetchTab(baseTabId);
+      throw e;
+    });
+    Promise.all([current, mode === 'fix' ? fetchMyTabFix(baseTabId).catch(() => null) : null]).then(
       ([tab, pending]) => {
         if (cancelled) return;
         if (!tab) {

@@ -96,14 +96,14 @@ class CreateDraftTest {
 
         // the arrow asks
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithText("Discard changes?").assertIsDisplayed()
+        compose.onNodeWithText("Save as a draft?").assertIsDisplayed()
         compose.onNodeWithText("Keep editing").performClick()
         assertEquals(0, navigatedBack)
-        assertEquals(0, compose.onAllNodesWithText("Discard changes?").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Save as a draft?").fetchSemanticsNodes().size)
 
         // so does the system Back
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithText("Discard changes?").assertIsDisplayed()
+        compose.onNodeWithText("Save as a draft?").assertIsDisplayed()
         compose.onNodeWithText("Discard").performClick()
         assertEquals(1, navigatedBack)
 
@@ -114,7 +114,79 @@ class CreateDraftTest {
         assertEquals(2, navigatedBack)
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
-        assertEquals(0, compose.onAllNodesWithText("Discard changes?").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Save as a draft?").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun aSavedDraftOpensTheNextTime() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Intro]\n{ch:Em7} {ch:G}", capo = 2)
+        val screen = newCreateTab(wonderwall.songId)
+        screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.capoUpdated(2)
+        screen.saveDraft()
+        assertTrue(screen.state.shown().draftSaved)
+        assertFalse(screen.state.shown().hasUnsavedChanges)
+        close(screen)
+
+        // only for what it was saved for
+        assertEquals("", newCreateTab().also { it.state.shown() }.content)
+        assertEquals("[Intro]\n{ch:Em7} {ch:G}", newSuggestFix(wonderwall.songId, wonderwall.tabId).also { it.state.shown() }.content)
+
+        val reopened = newCreateTab(wonderwall.songId)
+        val shown = reopened.state.shown()
+        assertTrue(shown.isSavedDraft)
+        assertFalse(shown.draftSaved)
+        assertEquals("[Verse]\n{ch:Em7}Today is gonna be the day", reopened.content)
+        assertEquals(TabDifficulty.novice, shown.difficulty)
+        assertEquals(2, shown.capo)
+        assertEquals("Wonderwall", shown.songName)
+        // leaving it as it was saved loses nothing
+        assertFalse(shown.hasUnsavedChanges)
+        reopened.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day that")
+        assertTrue(reopened.state.shown().hasUnsavedChanges)
+
+        // it's finished with once the tab is submitted
+        reopened.tuningUpdated(TabTuning.Standard)
+        reopened.submitTab()
+        assertEquals(LoadingState.Success, reopened.state.shown().submissionStatus)
+        val next = newCreateTab(wonderwall.songId)
+        assertFalse(next.state.shown().isSavedDraft)
+        assertEquals("", next.content)
+    }
+
+    @Test
+    fun aDiscardedDraftIsForgotten() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Verse]\n{ch:Em7}Today is gona be the day", difficulty = "novice")
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        screen.saveDraft()
+        screen.state.shown()
+        close(screen)
+
+        val reopened = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        assertTrue(reopened.state.shown().isSavedDraft)
+        assertTrue(reopened.state.shown().canSubmit)
+        reopened.discardDraft()
+        settle()
+        close(reopened)
+
+        val fresh = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        assertFalse(fresh.state.shown().isSavedDraft)
+        assertEquals("[Verse]\n{ch:Em7}Today is gona be the day", fresh.content)
+    }
+
+    @Test
+    fun anImportedFileReplacesASavedDraft() = app.scenario {
+        val screen = newCreateTab()
+        screen.typeContent("Something from last week")
+        screen.saveDraft()
+        screen.state.shown()
+
+        val imported = newCreateTab(importFile = { "[Em7]Today is gonna be the day" })
+        assertFalse(imported.state.shown().isSavedDraft)
+        assertEquals("{ch:Em7}Today is gonna be the day", imported.content.removePrefix("[tab]").removeSuffix("[/tab]"))
     }
 
     @Test
