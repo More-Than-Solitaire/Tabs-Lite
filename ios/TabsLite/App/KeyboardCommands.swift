@@ -3,7 +3,20 @@ import SwiftUI
 /// What the tab screen showing can do from the keyboard (`TabKeyboardShortcuts.kt`). An action is nil when it
 /// does nothing there: transposing a tab without chords, or moving through a playlist without Tabs Lite Pro
 /// (which it goes with, as the page turner does) or past its ends.
-struct TabCommands {
+///
+/// Compared by `id`, since closures can't be: without it every update of the tab screen counts as new commands
+/// and rebuilds the app's menus, which could go on without end and freeze the app. So anything the closures use that
+/// can change belongs in `ID`.
+struct TabCommands: Equatable {
+    /// What the commands act on, and which of them do something
+    struct ID: Equatable {
+        var viewModel: ObjectIdentifier
+        var canTranspose: Bool
+        var nextEntryId: Int?
+        var previousEntryId: Int?
+    }
+
+    let id: ID
     var biggerText: () -> Void
     var smallerText: () -> Void
     var transposeUp: (() -> Void)?
@@ -11,6 +24,8 @@ struct TabCommands {
     var toggleAutoscroll: () -> Void
     var nextSong: (() -> Void)?
     var previousSong: (() -> Void)?
+
+    static func == (a: TabCommands, b: TabCommands) -> Bool { a.id == b.id }
 }
 
 private struct TabCommandsKey: FocusedValueKey {

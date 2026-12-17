@@ -243,7 +243,12 @@ struct CreateTabContentScreen: View {
                 }
             }
         }
-        .frame(maxHeight: 330)
+        .frame(maxHeight: Self.detailsHeight)
+    }
+
+    /// Enough for every field of a tab's details with a one-line description. iOS 26's rows are taller.
+    private static var detailsHeight: CGFloat {
+        if #available(iOS 26.0, *) { 375 } else { 330 }
     }
 
     /// The song a new tab is for, which opens the song picker (the song chip in `TabDetailChips`)

@@ -80,7 +80,14 @@ final class MainFlowsUITests: XCTestCase {
         expectation(for: NSPredicate(format: "value == %@", "3 chords wide"), evaluatedWith: handle)
         waitForExpectations(timeout: Self.wait)
         keepScreenshot("pinned-chords-landscape-wide")
-        app.swipeUp()
+
+        // the tab still scrolls beside them. Dragged on the tab itself: `swipeUp()` did nothing on iOS 26,
+        // where the tab bar floats over the middle of the screen.
+        let description = text(containing: "Simple open chords")
+        let top = description.frame.minY
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)))
+        XCTAssertLessThan(description.frame.minY, top - 50, "the tab didn't scroll")
         keepScreenshot("pinned-chords-landscape-scrolled")
     }
 
