@@ -912,6 +912,18 @@
         }
       }
     },
+    "action_save_tab_draft": {
+      "comment": "Button in the dialog shown when leaving the create-tab editor, which keeps what was written as a draft and leaves",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save draft"
+          }
+        }
+      }
+    },
     "action_set_difficulty": {
       "comment": "Button in the create-tab editor, shown while the tab has no difficulty yet, that opens the difficulty choices",
       "extractionState": "manual",
@@ -4654,6 +4666,30 @@
         }
       }
     },
+    "message_save_tab_draft": {
+      "comment": "Text of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A draft stays on this device, and opens the next time you come back to write this tab."
+          }
+        }
+      }
+    },
+    "message_saved_draft": {
+      "comment": "Shown above the create-tab editor when it opened with the draft the user saved earlier. Beside it is a button to discard the draft.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're carrying on from your saved draft."
+          }
+        }
+      }
+    },
     "message_search_no_internet": {
       "comment": "Error message shown when a search is attempted with no internet connection",
       "extractionState": "manual",
@@ -7540,6 +7576,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ready to submit?"
+          }
+        }
+      }
+    },
+    "title_save_tab_draft": {
+      "comment": "Title of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved, which offers to keep them as a draft",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as a draft?"
           }
         }
       }

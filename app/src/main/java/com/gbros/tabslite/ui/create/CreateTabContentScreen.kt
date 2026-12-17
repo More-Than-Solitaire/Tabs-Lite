@@ -209,13 +209,19 @@ fun CreateTabContentScreen(
     BackHandler(enabled = showPreview) { showPreview = false }
     if (askToDiscard) {
         DiscardChangesDialog(
+            onSaveDraft = {
+                askToDiscard = false
+                actions.saveDraft()
+            },
             onDiscard = {
                 askToDiscard = false
+                actions.discardDraft()
                 navigateBack()
             },
             onKeepEditing = { askToDiscard = false },
         )
     }
+    LaunchedEffect(state.draftSaved) { if (state.draftSaved) navigateBack() }
 
     // success dialog
     var successDialogSuppressed by rememberSaveable { mutableStateOf(false) }
@@ -339,6 +345,16 @@ fun CreateTabContentScreen(
             }
         }
 
+        if (state.isSavedDraft) {
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                InfoCard(stringResource(id = R.string.message_saved_draft)) {
+                    TextButton(onClick = { askToDiscard = true }) {
+                        Text(stringResource(id = R.string.action_discard_tab_changes))
+                    }
+                }
+            }
+        }
+
         TabDetailChips(
             isFix = isFix,
             difficulty = state.difficulty,
@@ -456,22 +472,27 @@ fun CreateTabContentScreen(
 }
 
 /**
- * Asks before leaving the screen would lose what the user changed
+ * Asks before leaving the screen would lose what the user changed, offering to save it as a draft
  */
 @Composable
-private fun DiscardChangesDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+private fun DiscardChangesDialog(onSaveDraft: () -> Unit, onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepEditing,
-        title = { Text(stringResource(id = R.string.title_discard_tab_changes)) },
-        text = { Text(stringResource(id = R.string.message_discard_tab_changes)) },
+        title = { Text(stringResource(id = R.string.title_save_tab_draft)) },
+        text = { Text(stringResource(id = R.string.message_save_tab_draft)) },
         confirmButton = {
-            TextButton(onClick = onDiscard) {
-                Text(stringResource(id = R.string.action_discard_tab_changes))
+            TextButton(onClick = onSaveDraft) {
+                Text(stringResource(id = R.string.action_save_tab_draft))
             }
         },
         dismissButton = {
-            TextButton(onClick = onKeepEditing) {
-                Text(stringResource(id = R.string.action_keep_editing))
+            Row {
+                TextButton(onClick = onKeepEditing) {
+                    Text(stringResource(id = R.string.action_keep_editing))
+                }
+                TextButton(onClick = onDiscard) {
+                    Text(stringResource(id = R.string.action_discard_tab_changes))
+                }
             }
         },
     )
@@ -481,7 +502,7 @@ private fun DiscardChangesDialog(onDiscard: () -> Unit, onKeepEditing: () -> Uni
 @Composable
 private fun DiscardChangesDialogPreview() {
     AppTheme {
-        DiscardChangesDialog(onDiscard = {}, onKeepEditing = {})
+        DiscardChangesDialog(onSaveDraft = {}, onDiscard = {}, onKeepEditing = {})
     }
 }
 

@@ -40,6 +40,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -229,6 +230,16 @@ data class CreateTabUiState(
     val hasUnsavedChanges: Boolean = false,
 
     /**
+     * What's written carries on from a draft the user saved earlier, which the screen offers to discard
+     */
+    val isSavedDraft: Boolean = false,
+
+    /**
+     * The draft was just saved, so the screen closes
+     */
+    val draftSaved: Boolean = false,
+
+    /**
      * The signed in account's email address, which the feedback form starts with, or null
      */
     val accountEmail: String? = null,
@@ -320,6 +331,16 @@ interface CreateTabActions : IDocumentEditorActions {
     fun retrySongDetails()
 
     fun submitTab()
+
+    /**
+     * Keep what's written on this device, for the next time the screen is opened for the same thing
+     */
+    fun saveDraft()
+
+    /**
+     * Forget what's written as the screen closes, and the draft it was saved in, if any
+     */
+    fun discardDraft()
 }
 
 /**
@@ -433,6 +454,8 @@ class CreateTabViewModel(
         val hasPendingFix: Boolean,
         val submitted: Boolean,
         val createdTabId: String?,
+        /** [Form.isSavedDraft] */
+        val isSavedDraft: Boolean = false,
     )
 
     private data class Form(
@@ -463,6 +486,13 @@ class CreateTabViewModel(
         val hasPendingFix: Boolean = false,
         val keepPrivate: Boolean = true,
         val songLoadFailed: Boolean = false,
+        val isSavedDraft: Boolean = false,
+        val draftSaved: Boolean = false,
+
+        /**
+         * The fields as they are in the draft the user saved, which leaving doesn't lose
+         */
+        val saved: Snapshot? = null,
     )
 
     private val form = MutableStateFlow(Form(songId = selectedSongId))
@@ -591,7 +621,10 @@ class CreateTabViewModel(
             summary = details.summary,
             detailsRevision = details.revision,
             editor = editorState,
-            hasUnsavedChanges = form.submissionStatus !is LoadingState.Success && snapshotOf(form, markup, details) != baseline,
+            hasUnsavedChanges = form.submissionStatus !is LoadingState.Success &&
+                snapshotOf(form, markup, details).let { it != baseline && it != form.saved },
+            isSavedDraft = form.isSavedDraft,
+            draftSaved = form.draftSaved,
             songLoadFailed = form.songLoadFailed,
             accountEmail = accountPart.user?.email,
             isPlus = accountPart.isPlus,
@@ -1067,6 +1100,7 @@ class CreateTabViewModel(
                 // search shows neither private nor pending tabs, so Favorites is where the user finds it again
                 playlists.edit { addToFavorites(completedTab.tabId, 0) }
                 form.update { it.copy(createdTabId = completedTab.tabId, submissionStatus = LoadingState.Success) }
+                deleteSavedDraft()
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -1141,6 +1175,7 @@ class CreateTabViewModel(
             try {
                 if (editOwn) tabs.updateOwnTab(changes) else tabs.submitEdit(changes)
                 form.update { it.copy(submissionStatus = LoadingState.Success) }
+                deleteSavedDraft()
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -1329,7 +1364,67 @@ class CreateTabViewModel(
             hasPendingFix = form.hasPendingFix,
             submitted = form.submissionStatus is LoadingState.Success,
             createdTabId = form.createdTabId,
+            isSavedDraft = form.isSavedDraft,
         )
+    }
+
+    /**
+     * What the screen is open for, which a saved draft is kept under
+     */
+    private val draftEditor: String = when (mode) {
+        CreateTabMode.NewTab -> if (selectedSongId == null) "new" else "new:$selectedSongId"
+        CreateTabMode.NewVersion -> "version:$startingContentTabId"
+        CreateTabMode.SuggestFix -> "fix:$editTabId"
+        CreateTabMode.EditOwn -> "own:$editTabId"
+    }
+
+    override fun saveDraft() {
+        val draft = draftOf(form.value, markup.value, details.value, baseline.value).copy(isSavedDraft = true)
+        viewModelScope.launch {
+            try {
+                tabs.saveDraft(draftEditor, draftJson.encodeToString(Draft.serializer(), draft))
+                form.update { it.copy(isSavedDraft = true, draftSaved = true, saved = draft.editing) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't save the draft of a tab", ex, "create_tab.save_draft")
+                feedbackMessage.value = UserMessage(Message.TabSaveFailed, listOf(""), isError = true)
+            }
+        }
+    }
+
+    override fun discardDraft() {
+        // the screen is closing, which would cancel it
+        viewModelScope.launch { withContext(NonCancellable) { deleteSavedDraft() } }
+    }
+
+    private suspend fun deleteSavedDraft() {
+        try {
+            tabs.deleteDraft(draftEditor)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            ErrorReports.unexpected(TAG, "Couldn't delete the draft of a tab", ex, "create_tab.delete_draft")
+        }
+    }
+
+    /**
+     * Carry on from the draft the user saved for this, if any
+     *
+     * @return whether there was one
+     */
+    private suspend fun restoreSavedDraft(): Boolean {
+        val draft = try {
+            tabs.draft(draftEditor)?.let { draftJson.decodeFromString(Draft.serializer(), it) }
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            ErrorReports.unexpected(TAG, "Couldn't read the saved draft of a tab", ex, "create_tab.read_draft")
+            null
+        } ?: return false
+        restore(draft)
+        form.update { it.copy(saved = draft.editing) }
+        return true
     }
 
     /**
@@ -1354,6 +1449,7 @@ class CreateTabViewModel(
             original = draft.original?.copy(content = draft.originalContent ?: baselineContent),
             hasPendingFix = draft.hasPendingFix,
             keepPrivate = draft.keepPrivate,
+            isSavedDraft = draft.isSavedDraft,
         )
         markup.value = Markup(editing.content, TextSelection(0), revision = 1)
         details.value = Details(editing.versionDescription, editing.summary, revision = 1)
@@ -1395,19 +1491,19 @@ class CreateTabViewModel(
         if (draft != null) restore(draft)
 
         viewModelScope.launch {
-            // the draft already has the tab and the file, and maybe changes to them
-            if (draft == null) prefill(importFile)
+            // the draft already has the tab and the file, and maybe changes to them. A file picked to import is
+            // what the user wants now, rather than what they saved earlier.
+            if (draft == null && (importFile != null || !restoreSavedDraft())) {
+                initialSongQuery?.takeIf { selectedSongId == null && it.isNotBlank() }?.let { query ->
+                    picker.update { it.copy(query = query, newSongName = query, revision = it.revision + 1) }
+                    searchSongs(query, wait = false)
+                }
+                prefill(importFile)
+            }
             saveDraftAsItChanges()
         }
 
-        if (selectedSongId == null) {
-            if (draft == null) initialSongQuery?.takeIf { it.isNotBlank() }?.let { query ->
-                picker.update { it.copy(query = query, newSongName = query, revision = it.revision + 1) }
-                searchSongs(query, wait = false)
-            }
-        } else if (form.value.songName.isEmpty() || form.value.artistName.isEmpty()) {
-            loadSongDetails()
-        }
+        if (selectedSongId != null && (form.value.songName.isEmpty() || form.value.artistName.isEmpty())) loadSongDetails()
     }
 
     companion object {

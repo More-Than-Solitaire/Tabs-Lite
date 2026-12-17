@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.NotFoundException
@@ -209,6 +210,22 @@ class TabRepository(
         backend.saveMyNote(tabId, note ?: "")
         return note
     }
+
+    //#endregion
+
+    //#region drafts
+
+    /**
+     * The unfinished tab the user saved on this device for [editor] (see [TabDraft.editor]), if any
+     */
+    suspend fun draft(editor: String): String? = dataAccess.getTabDraft(editor)
+
+    /**
+     * Keep [draft] for [editor], replacing the one it had
+     */
+    suspend fun saveDraft(editor: String, draft: String) = dataAccess.saveTabDraft(TabDraft(editor, draft))
+
+    suspend fun deleteDraft(editor: String) = dataAccess.deleteTabDraft(editor)
 
     //#endregion
 
