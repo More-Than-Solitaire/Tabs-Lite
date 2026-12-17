@@ -62,6 +62,9 @@ interface AuthBridge {
     fun signOut()
 }
 
+/** Firebase Auth's codes for a sign-in link that has expired, and for one that's used or broken, as the iOS bridge names them */
+private val LINK_UNUSABLE_CODES = setOf("AUTH_17029", "AUTH_17030")
+
 /**
  * [AccountAuth] over [AuthBridge]
  */
@@ -88,7 +91,11 @@ class BridgedAccountAuth(private val bridge: AuthBridge) : AccountAuth {
 
     override fun isSignInWithEmailLink(link: String): Boolean = bridge.isSignInWithEmailLink(link)
 
-    override suspend fun signInWithEmailLink(email: String, link: String) = await { bridge.signInWithEmailLink(email, link, it) }
+    override suspend fun signInWithEmailLink(email: String, link: String) = try {
+        await { bridge.signInWithEmailLink(email, link, it) }
+    } catch (ex: FirebaseBridgeException) {
+        throw if (ex.code in LINK_UNUSABLE_CODES) AccountAuth.LinkUnusableException(ex.message, ex) else ex
+    }
 
     override fun signOut() = bridge.signOut()
 

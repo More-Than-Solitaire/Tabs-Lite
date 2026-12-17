@@ -6,7 +6,7 @@
  *   attached to the next character and drawn above the line.
  * - `{ch:X}` outside `[tab]` blocks is an inline chord, drawn in place (intros, interludes).
  */
-import { BLANK_LINE, nextChord, TAB_BLOCK } from './markup';
+import { BLANK_LINE, nextChord, TAB_BLOCK, trimTabBlock } from './markup';
 
 /** A piece of an inline line: plain text, a link or a chord drawn in place. */
 export type InlinePart =
@@ -65,7 +65,7 @@ export function parseTabContent(content: string): ParsedTab {
   for (const match of content.matchAll(TAB_BLOCK)) {
     addOutsideText(content.substring(lastIndex, match.index));
 
-    const inside = match[1].trim();
+    const inside = trimTabBlock(match[1]);
     if (inside) {
       blocks.push(tabBlock(inside, chords, blankLineBefore && blocks.length > 0));
       blankLineBefore = false;

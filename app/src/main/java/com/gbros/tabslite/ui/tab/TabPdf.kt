@@ -147,6 +147,31 @@ internal fun monospaceChunks(lines: List<PdfLine>, columnsPerChunk: Int): List<L
     }
 }
 
+/**
+ * Split a line of lyrics that's too wide for the page into pieces that fit, at the spaces between
+ * words (or inside a word too long for a line of its own). Each chord goes with the character it's
+ * attached to.
+ *
+ * @param widthOf how wide a piece is drawn, with its chords
+ */
+internal fun wrapLine(line: PdfLine, availableWidth: Float, widthOf: (PdfLine) -> Float): List<PdfLine> {
+    val pieces = mutableListOf<PdfLine>()
+    var from = 0
+    fun piece(to: Int): PdfLine = PdfLine(
+        text = line.text.substring(from, to),
+        // the last piece also has the chords past the end of the text
+        chords = line.chords.filter { it.start >= from && (it.start < to || to == line.text.length) }.map { it.copy(start = it.start - from, end = it.end - from) },
+    )
+    fun splitsAChord(at: Int) = line.chords.any { it.start < at && at < it.end }
+    while (widthOf(piece(line.text.length)) > availableWidth) {
+        val fitting = (from + 1 until line.text.length).filter { !splitsAChord(it) }.takeWhile { widthOf(piece(it)) <= availableWidth }
+        val to = fitting.lastOrNull { line.text[it - 1].isWhitespace() && !line.text[it].isWhitespace() } ?: fitting.lastOrNull() ?: break
+        pieces += piece(to)
+        from = to
+    }
+    return pieces + piece(line.text.length)
+}
+
 private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, notation: ChordNotation) {
     val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create() // A4 page size
 
@@ -175,7 +200,11 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
         color = android.graphics.Color.BLACK // Explicitly set text color
     }
     val titleX = pageInfo.pageWidth / 2f // center the title on the page
-    canvas.drawText(title, titleX, topMargin, titlePaint)
+    var titleY = topMargin
+    wrapLine(PdfLine(title, emptyList()), availableWidth) { titlePaint.measureText(it.text.trimEnd()) }.forEachIndexed { index, line ->
+        if (index > 0) titleY += titlePaint.fontSpacing
+        canvas.drawText(line.text.trimEnd(), titleX, titleY, titlePaint)
+    }
 
     // setup paints for content
     val contentPaint = Paint().apply {
@@ -200,7 +229,7 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
 
     // the baseline of the last line drawn. The first line of content goes where it would after a line of chords and
     // lyrics, with some room after the title
-    var currentY = topMargin + titlePaint.fontSpacing * 2 - contentPaint.fontSpacing * 2
+    var currentY = titleY + titlePaint.fontSpacing * 2 - contentPaint.fontSpacing * 2
 
     /** Move down [advance] to the next line's baseline, starting a new page if it doesn't fit */
     fun nextLine(advance: Float) {
@@ -236,7 +265,7 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
                 }
             }
         } else {
-            for (line in lines) {
+            for (line in lines.flatMap { line -> wrapLine(line, availableWidth) { drawLine(null, it, 0f, 0f, contentPaint, chordTextPaint, notation) } }) {
                 nextLine(contentPaint.fontSpacing * 2) // double spaced, with room for chords above the text
                 drawLine(canvas, line, leftMargin, currentY, contentPaint, chordTextPaint, notation)
             }
@@ -272,19 +301,23 @@ private fun drawMonospaceLine(
  * Draw a line of lyrics with its baseline at [y], each chord above the character it's attached to. A chord that
  * would run into the one before it is moved right, along with the rest of the line, so each chord stays above its
  * character.
+ *
+ * @param canvas null to only measure the line
+ * @return where the line ends, chords included
  */
 private fun drawLine(
-    canvas: android.graphics.Canvas,
+    canvas: android.graphics.Canvas?,
     line: PdfLine,
     x: Float,
     y: Float,
     contentPaint: Paint,
     chordTextPaint: Paint,
     notation: ChordNotation,
-) {
+): Float {
     val text = line.text
     var currentX = x
     var lastCharIndexInLine = 0
+    var chordsEnd = x
     var lastChordRightEdge = 0f // right edge of the last chord drawn above this line, so chords don't overlap
     for (annotation in line.chords) {
         // a chord attached to the line break is at the end of the line, with no character under it
@@ -294,7 +327,7 @@ private fun drawLine(
         // Draw text before this annotation
         if (annotationStartInLine > lastCharIndexInLine) {
             val textBefore = text.substring(lastCharIndexInLine, annotationStartInLine)
-            canvas.drawText(textBefore, currentX, y, contentPaint)
+            canvas?.drawText(textBefore, currentX, y, contentPaint)
             currentX += contentPaint.measureText(textBefore)
         }
 
@@ -306,15 +339,16 @@ private fun drawLine(
             // Push a chord right if it would overlap the previous one, and move the rest of the lyrics with it
             // so the chord stays above the character it belongs to
             currentX = maxOf(currentX, lastChordRightEdge)
-            canvas.drawText(chordText, currentX, y - contentPaint.textSize, chordTextPaint)
+            canvas?.drawText(chordText, currentX, y - contentPaint.textSize, chordTextPaint)
+            chordsEnd = currentX + chordTextPaint.measureText(chordText)
             lastChordRightEdge = currentX + chordTextPaint.measureText("$chordText ")
 
             // Draw the annotated character(s) itself
-            canvas.drawText(annotatedChar, currentX, y, contentPaint)
+            canvas?.drawText(annotatedChar, currentX, y, contentPaint)
             currentX += contentPaint.measureText(annotatedChar)
         } else {
             // An inline chord's text is its name, hidden under the chord: draw the chord in its place
-            canvas.drawText(chordText, currentX, y, chordTextPaint)
+            canvas?.drawText(chordText, currentX, y, chordTextPaint)
             currentX += chordTextPaint.measureText(chordText)
         }
 
@@ -323,6 +357,9 @@ private fun drawLine(
 
     // Draw any remaining text after the last annotation
     if (lastCharIndexInLine < text.length) {
-        canvas.drawText(text.substring(lastCharIndexInLine), currentX, y, contentPaint)
+        val rest = text.substring(lastCharIndexInLine)
+        canvas?.drawText(rest, currentX, y, contentPaint)
+        currentX += contentPaint.measureText(rest.trimEnd())
     }
+    return maxOf(currentX, chordsEnd)
 }

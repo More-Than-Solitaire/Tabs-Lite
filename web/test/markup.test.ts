@@ -4,6 +4,15 @@ import { parseTabContent } from '../src/model/tabContent';
 import { parseLine, parseMarkup, serializeMarkup } from '../src/model/tabMarkup';
 
 describe('markup tokens', () => {
+  it('keeps the indent of the first of several lines in a tab block', () => {
+    const content = '[tab]   PM---|\ne|--0---|[/tab]';
+    const [block] = parseTabContent(content).blocks;
+    expect(block.tab && block.lines.map((line) => line.text)).toEqual(['   PM---|', 'e|--0---|']);
+    expect(serializeMarkup(parseMarkup(content))).toBe(content);
+    // a line on its own has nothing to line up with
+    expect(serializeMarkup(parseMarkup('[tab]\n   one \n[/tab]'))).toBe('[tab]one[/tab]');
+  });
+
   it('finds chord tags one after another', () => {
     const line = '{ch:Am}la {ch:G/B}la';
     expect(nextChord(line, 0)).toEqual({ start: 0, end: 7, chord: 'Am' });

@@ -124,4 +124,11 @@ class ChordTransposeTest {
         assertEquals("Bb", up("C", -14, flats = true))
         assertEquals("B", up("Cb", 12))
     }
+
+    @Test
+    fun chordsWrittenWithSharpAndFlatSignsAreTransposed() {
+        assertEquals("Gm", up("F♯m", 1))
+        assertEquals("E", up("E♭", 1))
+        assertEquals("Ab/C", up("G♭/B♭", 2, flats = true))
+    }
 }

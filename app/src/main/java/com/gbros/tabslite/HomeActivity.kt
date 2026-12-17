@@ -40,15 +40,19 @@ import com.gbros.tabslite.ui.theme.useDarkTheme
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
 import com.gbros.tabslite.utilities.KeyboardShortcutHelp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class HomeActivity : FragmentActivity() {
     /**
-     * Links that open the app while it's running, for the navigation graph to handle
+     * Links that open the app while it's running, for the navigation graph to handle. A channel, so
+     * they wait for the graph: after Android stopped the process in the background, the link arrives
+     * before anything is composed.
      */
-    private val newIntents = MutableSharedFlow<Intent>(extraBufferCapacity = 1)
+    private val newIntents = Channel<Intent>(Channel.BUFFERED)
+    private val newIntentsFlow = newIntents.receiveAsFlow()
 
     private companion object {
         /** How much bigger text is on a TV than the user's setting */
@@ -117,7 +121,7 @@ class HomeActivity : FragmentActivity() {
                         ) {
                             // text straight on the background, which would be black in the dark theme too
                             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-                                TabsLiteNavGraph(newIntents)
+                                TabsLiteNavGraph(newIntentsFlow)
                             }
                         }
                     }
@@ -153,7 +157,7 @@ class HomeActivity : FragmentActivity() {
         super.onNewIntent(intent)
         handleEmailSignInLink(intent)
         openOnWebsiteWithoutAccounts(intent)
-        newIntents.tryEmit(intent)
+        newIntents.trySend(intent)
     }
 
     /**

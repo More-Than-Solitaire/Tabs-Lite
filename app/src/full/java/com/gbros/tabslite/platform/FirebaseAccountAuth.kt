@@ -5,6 +5,7 @@ import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountUser
 import com.google.firebase.Firebase
 import com.google.firebase.auth.ActionCodeSettings
+import com.google.firebase.auth.FirebaseAuthActionCodeException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
@@ -46,7 +47,11 @@ class FirebaseAccountAuth(context: Context) : AccountAuth {
     override fun isSignInWithEmailLink(link: String): Boolean = auth.isSignInWithEmailLink(link)
 
     override suspend fun signInWithEmailLink(email: String, link: String) {
-        auth.signInWithEmailLink(email, link).await()
+        try {
+            auth.signInWithEmailLink(email, link).await()
+        } catch (ex: FirebaseAuthActionCodeException) {
+            throw AccountAuth.LinkUnusableException(ex.localizedMessage, ex)
+        }
     }
 
     override fun signOut() = auth.signOut()

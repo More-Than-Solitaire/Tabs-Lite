@@ -105,6 +105,11 @@ describe('displayChord', () => {
     expect(displayChord('B', 'solfege')).toBe('Si');
   });
 
+  it('transposes chords written with sharp and flat signs', () => {
+    expect(transposeChord('F♯m', 1, false)).toBe('Gm');
+    expect(transposeChord('E♭', 1, false)).toBe('E');
+  });
+
   it('converts both the chord and the bass note of a slash chord', () => {
     expect(displayChord('G/B', 'german')).toBe('G/H');
     expect(displayChord('Bb/D', 'german')).toBe('B/D');

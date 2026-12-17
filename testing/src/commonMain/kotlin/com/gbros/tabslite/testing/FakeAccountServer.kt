@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.TvSignInCode
 import com.gbros.tabslite.data.TvSignInPoll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +33,9 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
      * The accounts that have been deleted
      */
     val deletedAccounts = mutableSetOf<String>()
+
+    /** Whether email sign-in links have expired */
+    var linksExpired = false
 
     //#region what happens on the server
 
@@ -105,6 +109,7 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
     override fun isSignInWithEmailLink(link: String): Boolean = link.startsWith(EMAIL_LINK_PREFIX)
 
     override suspend fun signInWithEmailLink(email: String, link: String) {
+        if (linksExpired) throw AccountAuth.LinkUnusableException("The link has expired")
         require(link == EMAIL_LINK_PREFIX + email) { "The email address doesn't match the sign-in link" }
         signedIn.value = AccountUser(uid = "email-$email", email = email)
     }
@@ -144,7 +149,8 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
 
     override suspend fun deleteAccount() {
         val uid = signedIn.value?.uid ?: throw AccountFunctions.FunctionException("UNAUTHENTICATED", "Sign in first")
-        deletedAccounts += uid
+        deletedAccounts += uid  // at once; the answer takes a moment
+        delay(1_000)
         entitlements.value -= uid
     }
 

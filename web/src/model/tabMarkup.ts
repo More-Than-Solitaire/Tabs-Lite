@@ -4,13 +4,14 @@
  * Markup format (as read by `parseTabContent`):
  * - `{ch:NAME}` marks a chord. Inside a `[tab]...[/tab]` block it is drawn above the character
  *   that follows it; outside one it is drawn inline.
- * - Text between blocks is trimmed before rendering, as is the text inside each `[tab]` block. A
+ * - Text between blocks is trimmed before rendering, as is the text inside each `[tab]` block (one
+ *   of several lines keeps the spaces its first line starts with). A
  *   blank line between two blocks is shown as a gap, which the editor keeps as an empty line.
  *
  * `serializeMarkup` of a parsed document renders the same as the original content (line endings
  * are normalized to `\n`).
  */
-import { BLANK_LINE, CHORD_START, chordTag, nextChord, TAB_BLOCK, TAB_END, TAB_START } from './markup';
+import { BLANK_LINE, CHORD_START, chordTag, nextChord, TAB_BLOCK, TAB_END, TAB_START, trimTabBlock } from './markup';
 import { chordLine, emptyDocument, isBlankLine, rawLine, type EditorBlock, type EditorLine, type PlacedChord, type TabDocument } from './tabDocument';
 
 /** Lines that look like guitar tablature, e.g. `e|-----0---|` or `|--3--5--|`. */
@@ -24,7 +25,7 @@ export function parseMarkup(content: string): TabDocument {
   // headings); it's kept as an empty line at the start of the next block.
   let blankLineBefore = false;
   const addSegment = (segment: string, inTab: boolean) => {
-    const trimmed = segment.trim();
+    const trimmed = inTab ? trimTabBlock(segment) : segment.trim();
     if (!trimmed) {
       blankLineBefore ||= BLANK_LINE.test(segment);
       return;

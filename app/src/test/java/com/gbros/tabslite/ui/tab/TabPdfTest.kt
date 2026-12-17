@@ -103,4 +103,26 @@ class TabPdfTest {
         assertEquals(listOf("G"), chunks[2][0].chords.map { it.chord })
         assertEquals(0, chunks[2][0].chords.single().start)
     }
+
+    /** A line's width if every character, chord names aside, is 1 wide */
+    private fun wrapped(content: String, width: Int) =
+        wrapLine(linesOf(content).single(), width.toFloat()) { it.text.trimEnd().length.toFloat() }
+
+    @Test
+    fun aLongLineIsWrappedBetweenWordsWithItsChords() {
+        val pieces = wrapped("[tab]{ch:C}Hello darkness my {ch:G}old friend{ch:Am}[/tab]", width = 12)
+
+        assertEquals(listOf("Hello ", "darkness my ", "old friend "), pieces.map { it.text })
+        assertEquals(listOf(listOf("C" to 0), emptyList(), listOf("G" to 0, "Am" to 10)), pieces.map { piece -> piece.chords.map { it.chord to it.start } })
+    }
+
+    @Test
+    fun aWordTooLongForALineIsCut() {
+        assertEquals(listOf("aaaa", "aaaa", "aa"), wrapped("[tab]aaaaaaaaaa[/tab]", width = 4).map { it.text })
+    }
+
+    @Test
+    fun aLineThatFitsIsntWrapped() {
+        assertEquals(listOf("Hello darkness"), wrapped("[tab]Hello darkness[/tab]", width = 14).map { it.text })
+    }
 }

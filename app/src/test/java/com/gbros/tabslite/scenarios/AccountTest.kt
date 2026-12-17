@@ -235,4 +235,19 @@ class AccountTest {
         assertFalse(state.isPlus)
         assertEquals(AccountRepository.LinkState.BelongsToAnotherAccount, state.linkState)
     }
+
+    @Test
+    fun leavingWhileTheAccountIsDeletedStillSignsOut() = app.scenario {
+        signIn("player")
+        val screen = newAccountScreen()
+        screen.state.shown()
+
+        screen.deleteAccount()
+        dispatcher.scheduler.runCurrent()
+        assertTrue("player" in accountServer.deletedAccounts)
+        close(screen)
+        settle()
+
+        assertFalse(newAccountScreen().state.shown().isSignedIn)
+    }
 }

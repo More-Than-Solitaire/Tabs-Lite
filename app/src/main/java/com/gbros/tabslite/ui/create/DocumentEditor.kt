@@ -39,6 +39,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -169,7 +172,8 @@ fun DocumentEditor(
                     LaunchedEffect(state.focusRequest, showsField) {
                         if (state.focusRequest > 0 && holdsSelection && showsField && !state.fretPadOpen) focusRequester.requestFocus()
                     }
-                    when (section.kind) {
+                    // left to right whatever the phone's language, as the tab screen shows it
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { when (section.kind) {
                         EditorSection.Kind.Text -> ChordTextField(
                             content = content,
                             section = section,
@@ -203,7 +207,7 @@ fun DocumentEditor(
                                 onDelete = { actions.deleteStaff(index) },
                             )
                         }
-                    }
+                    } }
                 }
             }
         }

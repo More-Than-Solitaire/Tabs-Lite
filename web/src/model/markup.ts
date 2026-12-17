@@ -19,6 +19,16 @@ export const BLANK_LINE = /\n[ \t\r]*\n/;
 /** A chord tag with a name; group 1 is the name. */
 export const CHORD_TAG = /\{ch:([^}]+?)\}/g;
 
+/**
+ * The content of a `[tab]` block without blank lines or spaces around it. Several lines are kept
+ * lined up with each other, so the first then keeps the spaces it starts with.
+ */
+export function trimTabBlock(raw: string): string {
+  const text = raw.trim();
+  if (!text.includes('\n')) return text;
+  return raw.substring(raw.lastIndexOf('\n', raw.indexOf(text)) + 1).trimEnd();
+}
+
 export function chordTag(name: string): string {
   return CHORD_START + name + CHORD_END;
 }

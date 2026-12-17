@@ -16,9 +16,9 @@ function splitRoot(part: string): { semitone: number; rest: string } | null {
   const natural = part.charAt(0) === 'H' ? NATURALS.B : NATURALS[part.charAt(0).toUpperCase()];
   if (natural === undefined) return null;
   const accidental = part.charAt(1);
-  if (accidental === '#') return { semitone: (natural + 1) % 12, rest: part.substring(2) };
+  if (accidental === '#' || accidental === '♯') return { semitone: (natural + 1) % 12, rest: part.substring(2) };
   // Lowercase 'b' only: a capital B after the root would be a different chord
-  if (accidental === 'b') return { semitone: (natural + 11) % 12, rest: part.substring(2) };
+  if (accidental === 'b' || accidental === '♭') return { semitone: (natural + 11) % 12, rest: part.substring(2) };
   return { semitone: natural, rest: part.substring(1) };
 }
 
