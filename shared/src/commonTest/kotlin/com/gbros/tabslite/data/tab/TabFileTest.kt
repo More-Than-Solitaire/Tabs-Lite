@@ -202,6 +202,80 @@ class TabFileTest {
     }
 
     @Test
+    fun plainTextImportKeepsAStaffInOneTabBlock() {
+        val staff = "e|---0---2---|\nB|---1---3---|\nG|---0---2---|\nD|---2---0---|\nA|---3---x---|\nE|-----------|"
+        assertEquals("[tab]$staff[/tab]", TabFile.read(staff).content)
+    }
+
+    @Test
+    fun plainTextImportDoesNotReadStringNamesAsChords() {
+        // Open D, with the names padded to line up with F# as the app writes them
+        val openD = "e |---0---2---|\nB |---0---2---|\nA |---0---2---|\nF#|---0---2---|\nD |---0---2---|\nD |---0---2---|"
+        assertEquals("[tab]$openD[/tab]", TabFile.read(openD).content)
+        val dropD = "e|---0---|\nB|---0---|\nG|---0---|\nD|---0---|\nA|---0---|\nD|---0---|"
+        assertEquals("[tab]$dropD[/tab]", TabFile.read(dropD).content)
+        val spaced = "G |--3--| x2\nD |--2--| x2"
+        assertEquals("[tab]$spaced[/tab]", TabFile.read(spaced).content)
+    }
+
+    @Test
+    fun plainTextImportKeepsTechniquesAndTextAfterAStaff() {
+        val staff = "e|--5h7p5--|\nB|--5/7\\5--|\nG|--7b9r7--|\nD|--3--| x2"
+        assertEquals("[tab]$staff[/tab]", TabFile.read(staff).content)
+    }
+
+    @Test
+    fun plainTextImportKeepsStavesSeparatedByABlankLineTogether() {
+        val plain = "Intro\n  e|--0--|\n  B|--1--|\n\n  e|--3--|\n  B|--0--|\n\nThen sing"
+        val expected = "Intro\n[tab]  e|--0--|\n  B|--1--|\n\n  e|--3--|\n  B|--0--|[/tab]\n\nThen sing"
+        assertEquals(expected, TabFile.read(plain).content)
+        // the first line keeps its indent, lined up with the rest
+        assertEquals(expected, canonical(expected))
+    }
+
+    @Test
+    fun plainTextImportPutsChordsAboveAStaffInItsFirstLine() {
+        val plain = "   Am      G\ne|--0-----3--|\nB|--1-----0--|"
+        assertEquals("[tab]e|-{ch:Am}-0-----3{ch:G}--|\nB|--1-----0--|[/tab]", TabFile.read(plain).content)
+    }
+
+    @Test
+    fun plainTextImportTellsChordsOverLyricsFromAStaffBelowThem() {
+        val plain = "   C       G\nHello darkness\ne|--0--|\nB|--1--|"
+        val expected = "[tab]Hel{ch:C}lo darkn{ch:G}ess[/tab]\n[tab]e|--0--|\nB|--1--|[/tab]"
+        assertEquals(expected, TabFile.read(plain).content)
+    }
+
+    @Test
+    fun plainTextImportKeepsChordChartsAsChords() {
+        assertEquals("[tab]{ch:C}  x32010[/tab]\n[tab]{ch:G}  320003[/tab]", TabFile.read("C  x32010\nG  320003").content)
+    }
+
+    @Test
+    fun plainTextExportOfStavesImportsTheSame() {
+        val content = """
+            [Intro]
+            [tab]e |---0---2---|
+            B |---0---2---|
+            A |---0---2---|
+            F#|---0---2---|
+            D |---0---2---|
+            D |---0---2---|
+
+            e |---3---5---|
+            B |---3---5---|
+            A |---3---5---|
+            F#|---3---5---|
+            D |---3---5---|
+            D |---3---5---|[/tab]
+
+            [tab]{ch:D}Even if the {ch:A}sun refused to shine[/tab]
+        """.trimIndent()
+        val imported = TabFile.read(TabFile.write(TabFileFormat.PlainText, content, "Song", "Artist", 0))
+        assertEquals(canonical(content), canonical(imported.content))
+    }
+
+    @Test
     fun appMarkupIsImportedAsItIs() {
         assertEquals("[tab]{ch:G}Hi[/tab]", TabFile.read(Char(0xFEFF) + "[tab]{ch:G}Hi[/tab]\r\n").content)
     }

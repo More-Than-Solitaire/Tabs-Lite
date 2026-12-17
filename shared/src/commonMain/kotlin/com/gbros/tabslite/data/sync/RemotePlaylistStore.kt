@@ -44,15 +44,17 @@ interface RemotePlaylistStore {
     suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String
 
     /**
-     * Merge [fields] into the playlist [id] without waiting for the server: the write is applied
-     * locally right away and sent when the device is online, which can be much later.
+     * Merge [fields] into the playlist [id] in a transaction, if [unchanged] accepts the document as
+     * the server has it then. Waits for the server's answer; unlike other writes it isn't queued
+     * while offline, but fails.
      *
-     * Neither callback is called if the app is closed before the server answers.
-     *
-     * @param onAccepted Called once the server has saved the write
-     * @param onRejected Called if the server refuses the write, which is then rolled back
+     * @param unchanged Given the document's fields on the server (null if there's no such
+     * document), whether to write. May be called more than once, on any thread.
+     * @return Whether it was written: false if [unchanged] refused
+     * @throws com.gbros.tabslite.utilities.AccessDeniedException if the server refuses the write
+     * @throws com.gbros.tabslite.utilities.TabsBackend.NoInternetException if the server can't be reached
      */
-    fun merge(id: String, fields: Map<String, Any>, onAccepted: () -> Unit, onRejected: (Exception) -> Unit)
+    suspend fun mergeIfUnchanged(id: String, fields: Map<String, Any>, unchanged: (current: Map<String, Any?>?) -> Boolean): Boolean
 
     /**
      * Merge [fields] into the playlist [id], waiting for the server to accept it

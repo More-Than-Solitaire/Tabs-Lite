@@ -7,11 +7,15 @@ import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.sync.PlaylistSync
+import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.chord.Instrument
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.io.File
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -198,5 +202,40 @@ class MigrationTest {
 
         assertEquals(true, dataAccess.getTabInstance("7567-1").hasUnknownDetails)
         assertEquals("[tab]Am[/tab]", dataAccess.getTabInstance("7567-1").content)
+    }
+
+    /**
+     * The tables of [version], as Room exported its schema to `shared/schemas`
+     */
+    private fun SQLiteDatabase.createTablesFromSchema(version: Int) {
+        val schema = listOf("../shared/schemas", "shared/schemas")
+            .map { File(it, "com.gbros.tabslite.data.AppDatabase/$version.json") }
+            .first { it.exists() }
+        val entities = JSONObject(schema.readText()).getJSONObject("database").getJSONArray("entities")
+        for (i in 0 until entities.length()) {
+            val entity = entities.getJSONObject(i)
+            val table = entity.getString("tableName")
+            execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+            val indices = entity.optJSONArray("indices") ?: continue
+            for (j in 0 until indices.length()) execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+        }
+    }
+
+    @Test
+    fun syncStatesTheAccountHadntConfirmedGoBackToWhatItLastAccepted() = runBlocking {
+        saved(24) {
+            createTablesFromSchema(24)
+            execSQL("INSERT INTO sync_state VALUES ('confirmed', 'h1', 'c1', 0, NULL, NULL)")
+            execSQL("INSERT INTO sync_state VALUES ('sent-after-h0', 'h1', 'c1', 1, 'h0', 'c0')")
+            execSQL("INSERT INTO sync_state VALUES ('sent-first', 'h1', 'c1', 1, NULL, NULL)")
+        }
+
+        val dataAccess = open().dataAccess()
+
+        assertEquals(
+            listOf(SyncState("confirmed", "h1", "c1"), SyncState("sent-after-h0", "h0", "c0")),
+            dataAccess.getSyncStates().sortedBy { it.syncId },
+        )
+        assertNull(dataAccess.getSyncState("sent-first"))
     }
 }
