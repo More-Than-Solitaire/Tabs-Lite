@@ -22,10 +22,19 @@ import {
   type SongInfo,
 } from '../model/newTab';
 import { chordChoice } from '../model/chordInstruments';
-import { NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
+import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
 import { parseTabContent } from '../model/tabContent';
 import { emptyDocument, usedChords, type EditorMode, type TabDocument } from '../model/tabDocument';
+import {
+  MAX_TAB_FILE_BYTES,
+  readTabFile,
+  songOfTabFile,
+  TAB_FILE_ACCEPT,
+  tabFileProblem,
+  type ImportedTab,
+  type TabFileSong,
+} from '../model/tabFile';
 import { insertChordTag, parseMarkup, serializeMarkup } from '../model/tabMarkup';
 import { guardNavigation, navigate } from '../router';
 import { updateLibrary } from '../store/library';
@@ -55,6 +64,18 @@ const MODE_TEXT: Record<Mode, { title: string; heading: string; submit: string; 
 };
 
 type SongState = { kind: 'none' } | { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'loaded'; song: SongInfo };
+
+/** A tab file read, and the song it names (a ChordPro title and artist) */
+interface FileImport {
+  imported: ImportedTab;
+  song: TabFileSong | null;
+}
+
+/** The song an imported file names, for the song picker; `revision` goes up with each import */
+interface ImportedSong {
+  song: TabFileSong;
+  revision: number;
+}
 
 type Submission = { kind: 'idle' } | { kind: 'submitting' } | { kind: 'error'; message: string } | { kind: 'done'; tabId: string };
 
@@ -125,6 +146,13 @@ export function CreateTabPage({
   const [ownTab, setOwnTab] = useState<Tab | null>(null);
   /** New tabs start private; their author can submit them for review later */
   const [keepPrivate, setKeepPrivate] = useState(true);
+  /** The content and capo the page was filled in with (from the tab, or the last file imported), to tell whether the user changed them */
+  const startedWith = useRef({ content: '', capo: 0 });
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [importError, setImportError] = useState('');
+  /** A file read while the editor has the user's changes, waiting for them to say it may replace them */
+  const [pendingImport, setPendingImport] = useState<FileImport | null>(null);
+  const [importedSong, setImportedSong] = useState<ImportedSong | null>(null);
 
   useTitle(text.title);
 
@@ -154,6 +182,7 @@ export function CreateTabPage({
             return;
           }
           setContent(tab.content);
+          startedWith.current = { content: tab.content, capo: toCapo(tab.capo) };
           setDetails((d) => ({ ...d, capo: toCapo(tab.capo), tuning: tuningFromString(tab.tuning) ?? STANDARD_TUNING }));
         },
         (e) => {
@@ -205,6 +234,7 @@ export function CreateTabPage({
         setOriginal(tabFields);
         setHasPendingFix(!!pending);
         setContent(start.content);
+        startedWith.current = { content: start.content, capo: start.capo };
         setDetails({
           versionDescription: start.versionDescription,
           difficulty: start.difficulty,
@@ -284,6 +314,40 @@ export function CreateTabPage({
   const setEditorMode = (editorMode: EditorMode) =>
     // switching to the visual editor re-reads the markup, which may have been edited by hand
     setEditor((e) => (editorMode === 'visual' && e.mode !== 'visual' ? { ...e, mode: editorMode, document: parseMarkup(e.content) } : { ...e, mode: editorMode }));
+
+  /**
+   * Fill in the content and capo from a file (the app's `prefillImport`): the capo only if the user
+   * hasn't changed it, and the song picker from the song the file names, for a new tab with no song
+   * picked yet
+   */
+  const applyImport = ({ imported, song: fileSong }: FileImport) => {
+    setContent(imported.content);
+    const capo =
+      imported.capo !== null && imported.capo >= 0 && imported.capo <= MAX_CAPO && details.capo === startedWith.current.capo ? imported.capo : details.capo;
+    setDetails((d) => ({ ...d, capo }));
+    startedWith.current = { content: imported.content, capo };
+    if (canChangeSong && picked.kind === 'none' && fileSong) setImportedSong((s) => ({ song: fileSong, revision: (s?.revision ?? 0) + 1 }));
+    setImportError('');
+  };
+
+  const importFile = async (file: File) => {
+    setImportError('');
+    try {
+      const fileText = file.size > MAX_TAB_FILE_BYTES ? '' : await file.text();
+      const fileProblem = tabFileProblem(file.size, fileText);
+      if (fileProblem) {
+        setImportError(fileProblem);
+        return;
+      }
+      const read: FileImport = { imported: readTabFile(fileText), song: songOfTabFile(fileText) };
+      const changed = /\S/.test(editor.content) && editor.content !== startedWith.current.content;
+      if (changed) setPendingImport(read);
+      else applyImport(read);
+    } catch (e) {
+      // the file the user picked isn't a tab, or couldn't be read: theirs to fix, so not reported
+      setImportError(`Couldn’t import the file. ${(e as Error)?.message ?? String(e)}`);
+    }
+  };
 
   const submit = async () => {
     if (problem || submission.kind === 'submitting') return;
@@ -365,6 +429,7 @@ export function CreateTabPage({
               onPick={setPicked}
               songQuery={songQuery}
               newSong={newSong}
+              imported={importedSong}
             />
           )}
           {mode === 'fix' && (
@@ -384,14 +449,36 @@ export function CreateTabPage({
 
         <fieldset class="card">
           <legend>Content</legend>
-          <div class="segmented" role="group" aria-label="Editor">
-            <button type="button" aria-pressed={editor.mode === 'visual'} onClick={() => setEditorMode('visual')}>
-              Visual
+          <div class="editor-toolbar">
+            <div class="segmented" role="group" aria-label="Editor">
+              <button type="button" aria-pressed={editor.mode === 'visual'} onClick={() => setEditorMode('visual')}>
+                Visual
+              </button>
+              <button type="button" aria-pressed={editor.mode === 'markup'} onClick={() => setEditorMode('markup')}>
+                Markup
+              </button>
+            </div>
+            <button type="button" onClick={() => fileInput.current?.click()}>
+              Import from a file…
             </button>
-            <button type="button" aria-pressed={editor.mode === 'markup'} onClick={() => setEditorMode('markup')}>
-              Markup
-            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept={TAB_FILE_ACCEPT}
+              hidden
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0];
+                // so picking the same file again imports it again
+                e.currentTarget.value = '';
+                if (file) void importFile(file);
+              }}
+            />
           </div>
+          <p class="hint">
+            Import reads ChordPro, Ultimate Guitar ([ch] and [tab] tags) and plain text files with chords above the lyrics. PDFs,
+            images and Guitar Pro files can’t be imported.
+          </p>
+          {importError && <p class="status error">{importError}</p>}
           {editor.mode === 'visual' ? (
             <VisualTabEditor document={editor.document} onEdit={editDocument} />
           ) : (
@@ -431,6 +518,26 @@ export function CreateTabPage({
         </div>
       </div>
 
+      {pendingImport && (
+        <Modal title="Replace the tab?" onClose={() => setPendingImport(null)}>
+          <p>The file’s tab replaces what’s in the editor now.</p>
+          <div class="actions">
+            <button
+              type="button"
+              class="primary"
+              onClick={() => {
+                applyImport(pendingImport);
+                setPendingImport(null);
+              }}
+            >
+              Replace
+            </button>
+            <button type="button" onClick={() => setPendingImport(null)}>
+              Cancel
+            </button>
+          </div>
+        </Modal>
+      )}
       {submission.kind === 'done' && mode === 'fix' && <FixSubmittedDialog tabId={submission.tabId} />}
       {submission.kind === 'done' && creating && <TabCreatedDialog tabId={submission.tabId} isPrivate={keepPrivate} />}
     </section>
@@ -451,6 +558,7 @@ function SongField({
   onPick,
   songQuery,
   newSong,
+  imported,
 }: {
   /** Why the song the page was opened for isn't picked, if it was opened for one */
   loadFailure: 'notFound' | 'error' | null;
@@ -460,12 +568,30 @@ function SongField({
   /** What the picker starts out searching for, or (if `newSong`) the name of the new song it starts out describing */
   songQuery: string;
   newSong: boolean;
+  /** The song an imported file names: the picker opens searching for it, and picks it if it's the one song found */
+  imported: ImportedSong | null;
 }) {
   const [open, setOpen] = useState(startOpen);
   const [query, setQuery] = useState(songQuery);
   /** The picker opens on the new song's fields (from a `/create/song` link) only the first time */
   const [startNewSong, setStartNewSong] = useState(newSong);
+  /** The imported file's song, until the first search for it has found songs */
+  const lookingFor = useRef<TabFileSong | null>(null);
   const song = pickedSongNames(picked);
+
+  useEffect(() => {
+    if (!imported) return;
+    lookingFor.current = imported.song;
+    setQuery(imported.song.title);
+    setStartNewSong(false);
+    setOpen(true);
+  }, [imported?.revision]);
+
+  const pick = (next: PickedSong) => {
+    onPick(next);
+    setOpen(false);
+    setStartNewSong(false);
+  };
   return (
     <div class="song-field">
       <span class="field-label">Song</span>
@@ -473,15 +599,21 @@ function SongField({
       {loadFailure === 'error' && !song && <p class="status error">Couldn’t load the song. Pick it again, or check your connection.</p>}
       {open ? (
         <SongPicker
+          // a new picker for each imported file, so its new song's fields start from the file's
+          key={imported?.revision ?? 0}
           picked={picked}
           query={query}
           onQueryChange={setQuery}
           startNewSong={startNewSong}
-          onPick={(next) => {
-            onPick(next);
-            setOpen(false);
-            setStartNewSong(false);
+          newSongName={imported?.song.title}
+          newSongArtist={imported?.song.artist ?? ''}
+          onFound={(songs) => {
+            const fileSong = lookingFor.current;
+            lookingFor.current = null;
+            const match = fileSong && picked.kind === 'none' ? importedSongMatch(fileSong, songs) : null;
+            if (match) pick({ kind: 'existing', songId: match.id, songName: match.songName, artistName: match.artistName });
           }}
+          onPick={pick}
           onCancel={song ? () => setOpen(false) : undefined}
         />
       ) : (

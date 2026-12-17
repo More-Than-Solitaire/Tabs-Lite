@@ -26,6 +26,9 @@ export function SongPicker({
   query,
   onQueryChange,
   startNewSong = false,
+  newSongName,
+  newSongArtist = '',
+  onFound,
   onPick,
   onCancel,
 }: {
@@ -35,6 +38,11 @@ export function SongPicker({
   onQueryChange: (query: string) => void;
   /** Open with the new song's fields showing, its name taken from `query` */
   startNewSong?: boolean;
+  /** What the new song's fields start with (an imported file's title and artist), instead of `query` and nothing */
+  newSongName?: string;
+  newSongArtist?: string;
+  /** The songs a search found */
+  onFound?: (songs: Song[]) => void;
   onPick: (song: PickedSong) => void;
   /** Close without changing the song; only offered once one is picked */
   onCancel?: () => void;
@@ -42,8 +50,8 @@ export function SongPicker({
   const [search, setSearch] = useState<SearchState>({ kind: 'idle' });
   const pickedNew = picked.kind === 'new' ? picked.song : null;
   const [adding, setAdding] = useState(startNewSong || !!pickedNew);
-  const [songName, setSongName] = useState(pickedNew?.songName ?? query.trim());
-  const [artistName, setArtistName] = useState(pickedNew?.artistName ?? '');
+  const [songName, setSongName] = useState(pickedNew?.songName ?? newSongName ?? query.trim());
+  const [artistName, setArtistName] = useState(pickedNew?.artistName ?? newSongArtist);
   const [genre, setGenre] = useState(pickedNew?.genre ?? '');
   const [artist, setArtist] = useState<{ match: ArtistMatch; id: string | null }>({ match: 'unknown', id: null });
   /** The first search and lookup run at once: they're for what the picker opened with, not typing */
@@ -62,7 +70,11 @@ export function SongPicker({
     const timer = setTimeout(
       () =>
         searchSongs(query.trim()).then(
-          (songs) => !cancelled && setSearch({ kind: 'loaded', songs }),
+          (songs) => {
+            if (cancelled) return;
+            setSearch({ kind: 'loaded', songs });
+            onFound?.(songs);
+          },
           (e) => {
             reportError(e, 'create_tab.song_search');
             if (!cancelled) setSearch({ kind: 'error' });

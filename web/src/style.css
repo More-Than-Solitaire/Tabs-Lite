@@ -2078,8 +2078,15 @@ fieldset.card legend {
   padding: 0 0.25rem;
 }
 
-.create-tab fieldset.card > .segmented {
-  margin-bottom: 0.75rem;
+.create-tab .editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.create-tab .editor-toolbar + .hint {
+  margin: 0.5rem 0 0.75rem;
 }
 
 .field-row {

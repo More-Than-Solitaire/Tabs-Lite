@@ -132,7 +132,9 @@ Search gaps to keep in mind:
   Done: `/create` (the editor, with the song picked in it) and `/create/tab` write pending artists,
   songs and tabs the same way the app does, under the existing rules (no App Check yet). A new
   song and artist are only written along with the tab, on submit. `/create/song?name=` (linked
-  from the app's foss edition) opens the editor describing that new song.
+  from the app's foss edition) opens the editor describing that new song. The editor's "Import
+  from a file" reads ChordPro, Ultimate Guitar and plain-text tab files like the app's Import tab
+  (`model/tabFile.ts`, a port of `TabFile.kt`), filling in the capo and, for a new tab, the song.
 
 ## Tech stack
 
