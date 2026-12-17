@@ -57,6 +57,11 @@ export async function refreshTab(tabId: string): Promise<Tab | null> {
   return (await download([id])).get(id) ?? null;
 }
 
+/** Like [refreshTab], for several tabs at once. Tabs this account can't read are left out. */
+export function refreshTabs(tabIds: string[]): Promise<Map<string, Tab>> {
+  return download([...new Set(tabIds.map(normalizeTabId))]);
+}
+
 /** The most disjunctions Firestore allows in a query: the IDs asked for × the status branches. */
 const MAX_DISJUNCTIONS = 30;
 const MAX_IDS_PER_QUERY = Math.floor(MAX_DISJUNCTIONS / READABLE_STATUSES.length);
@@ -141,7 +146,7 @@ function queryPublic(ids: string[]): Promise<Tab[]> {
     chunked(ids, MAX_IDS_PER_QUERY).map((chunk) =>
       chunk.length === 1
         ? query(tabsCollection(), where('status', 'in', READABLE_STATUSES), where('id', '==', chunk[0]), limit(1))
-        : query(tabsCollection(), where('status', 'in', READABLE_STATUSES), where('id', 'in', chunk)),
+        : query(tabsCollection(), where('status', 'in', READABLE_STATUSES), where('id', 'in', chunk), limit(chunk.length)),
     ),
   );
 }
@@ -160,6 +165,7 @@ async function queryAsAccount(ids: string[], uid: string): Promise<Tab[]> {
               chunk.length === 1 ? where('id', '==', chunk[0]) : where('id', 'in', chunk),
               or(where('status', 'in', READABLE_STATUSES), and(where('status', '==', PRIVATE), where('readers', 'array-contains', uid))),
             ),
+            limit(chunk.length),
           ),
         ),
       );
@@ -183,7 +189,7 @@ async function queryAsAccount(ids: string[], uid: string): Promise<Tab[]> {
 async function queryRestricted(ids: string[], filters: QueryConstraint[], what: string): Promise<Tab[]> {
   if (ids.length === 0) return [];
   try {
-    return await runQueries(chunked(ids, MAX_IDS_PER_SINGLE_STATUS_QUERY).map((chunk) => query(tabsCollection(), ...filters, where('id', 'in', chunk))));
+    return await runQueries(chunked(ids, MAX_IDS_PER_SINGLE_STATUS_QUERY).map((chunk) => query(tabsCollection(), ...filters, where('id', 'in', chunk), limit(chunk.length))));
   } catch (e) {
     if (!navigator.onLine) throw e;
     console.warn(`Couldn't check for your ${what} tabs`, e);
@@ -196,7 +202,8 @@ async function queryRestricted(ids: string[], filters: QueryConstraint[], what: 
  * author took away this account's access (or deleted the tab), so they don't stay readable here.
  */
 async function forgetUnreadable(ids: string[]) {
-  if (ids.length === 0) return;
+  // without the session, the server doesn't return the account's private tabs
+  if (ids.length === 0 || getAccount().restoreFailed) return;
   const saved = await getSavedTabs(ids);
   const gone = ids.filter((id) => RESTRICTED_STATUSES.includes(tabCache.get(id)?.status ?? saved.get(id)?.tab.status ?? ''));
   gone.forEach((id) => tabCache.delete(id));
@@ -212,7 +219,7 @@ const SAVED_FOR_KEY = 'tabslite:offlineTabsUid';
  */
 export function startPrivateTabCleanup() {
   const check = (account: AccountState) => {
-    if (!account.ready) return;
+    if (!account.ready || account.restoreFailed) return;
     const uid = account.user?.uid ?? '';
     let previous: string | null = null;
     try {

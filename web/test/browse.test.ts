@@ -13,7 +13,17 @@ describe('browse', () => {
       { start: 'Z', end: '[' },
       { start: 'z', end: '{' },
     ]);
-    expect(letterRanges('#')).toEqual([{ start: '', end: 'A' }]);
+  });
+
+  it('puts every name that starts with no letter from A to Z under #', () => {
+    const inRanges = (letter: string, n: string) => letterRanges(letter).some(({ start, end }) => n >= start && n < end);
+    for (const n of ['99 Luftballons', '(Intro)', '[Untitled]', 'École', 'élan', 'Øyeblikk', 'Кино', '愛']) expect(inRanges('#', n), n).toBe(true);
+    for (const n of ['Abba', 'zz top', 'Zebra']) expect(inRanges('#', n), n).toBe(false);
+  });
+
+  it("keeps Firestore's order for accented names", () => {
+    const names = ['Éa', 'Óa', 'éa'];
+    expect(takeMerged([{ buffer: names, done: true }, { buffer: ['1'], done: true }], name).shown).toEqual(['1', ...names]);
   });
 
   it('upper-cases only the first character of the key', () => {

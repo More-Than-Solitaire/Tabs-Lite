@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chordLine, rawLine, type EditorLine, type LineAddress, type TabDocument } from '../src/model/tabDocument';
-import { appendLine, insertSection, moveChordBy, splitLineAt } from '../src/model/tabEditing';
+import { appendLine, insertSection, moveChordBy, pasteLines, splitLineAt } from '../src/model/tabEditing';
 
 const doc = (...lines: EditorLine[]): TabDocument => ({ blocks: [{ inTab: true, lines }] });
 
@@ -13,6 +13,23 @@ const chordNames = (d: TabDocument, address: LineAddress) => {
 };
 
 describe('tabEditing', () => {
+  it('pastes several lines into a line, over the selection', () => {
+    const d = doc(chordLine('Hello old world', [{ offset: 10, name: 'G' }]), chordLine('end'));
+    const [pasted, address, cursor] = pasteLines(d, { block: 0, line: 0 }, 6, 9, '[tab]new\r\n{ch:Am}big\r\ne|--3--|\r\nlast[/tab]\r\n')!;
+    expect(pasted.blocks[0].lines).toEqual([
+      chordLine('Hello new'),
+      chordLine('big', [{ offset: 0, name: 'Am' }]),
+      rawLine('e|--3--|'),
+      chordLine('last world', [{ offset: 5, name: 'G' }]),
+      chordLine('end'),
+    ]);
+    expect([address, cursor]).toEqual([{ block: 0, line: 3 }, 4]);
+  });
+
+  it('leaves pasting a single line to the text field', () => {
+    expect(pasteLines(doc(chordLine('')), { block: 0, line: 0 }, 0, 0, 'one line\n')).toBeNull();
+  });
+
   it('returns the second half of a split line', () => {
     const [split, focus] = splitLineAt(doc(chordLine('hello world'), chordLine('next')), { block: 0, line: 0 }, 6);
     expect(focus).toEqual({ block: 0, line: 1 });

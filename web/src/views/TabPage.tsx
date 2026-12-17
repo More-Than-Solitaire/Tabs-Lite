@@ -4,7 +4,7 @@ import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } 
 import { fetchMyRating, rateTab } from '../data/ratings';
 import { fetchMyNote, saveMyNote } from '../data/notes';
 import { MAX_NOTE_LENGTH, normalizeNote } from '../model/note';
-import { cacheTab, fetchTab, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
+import { cacheTab, fetchTab, fetchTabs, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
 import { InviteError, joinTab } from '../account/sharing';
 import { setOwnTabStatus } from '../data/create';
 import { OfflineError } from '../model/errors';
@@ -32,14 +32,14 @@ import { isApplePlatform, tabShortcut, TYPING_SELECTOR } from '../model/shortcut
 import { ratingSummary } from '../model/rating';
 import { ratingChange, votesBucket } from '../model/usage';
 import { tabOpenContext } from '../usage';
-import { FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist, type Playlist } from '../model/playlists';
+import { displayOrder, FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist, type Playlist } from '../model/playlists';
 import { useAccount, whenAccountReady } from '../account/account';
 import { artistUrl } from '../data/songs';
 import { updateLibrary, useLibrary } from '../store/library';
 import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
-import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type TabSettings } from '../store/settings';
+import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type SortBy, type TabSettings } from '../store/settings';
 import { chordChoice } from '../model/chordInstruments';
 import { ChordDialog } from './components/ChordDialog';
 import { ChordStrip } from './components/ChordStrip';
@@ -59,7 +59,18 @@ type State =
   | { kind: 'loaded'; tab: Tab };
 
 
-export function TabPage({ tabId, context, invite }: { tabId: string; context?: PlaylistContext; invite?: string }) {
+export function TabPage({
+  tabId,
+  context,
+  linkTranspose,
+  invite,
+}: {
+  tabId: string;
+  context?: PlaylistContext;
+  /** The half steps the link opens the tab in, from a playlist someone shared */
+  linkTranspose?: number;
+  invite?: string;
+}) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const { user } = useAccount();
   const uid = user?.uid ?? null;
@@ -150,6 +161,7 @@ export function TabPage({ tabId, context, invite }: { tabId: string; context?: P
           key={state.tab.id}
           tab={state.tab}
           context={context}
+          linkTranspose={linkTranspose}
           onTabChange={(tab) => setState(tab ? { kind: 'loaded', tab } : { kind: 'notFound' })}
         />
       );
@@ -164,17 +176,30 @@ const MAX_SPEED = 10;
 /** Autoscroll speed slider value → pixels per second (gentle at the low end). */
 const pixelsPerSecond = (speed: number) => 4 * 1.4 ** speed;
 
-/** The link to entry `index` of a playlist, or null past either of its ends. */
-function playlistEntryUrl(playlist: Playlist, playlistId: string, index: number): string | null {
+/** The link to the entry at `position` in the `order` a playlist is played in, or null past either of its ends. */
+function playlistEntryUrl(playlist: Playlist, playlistId: string, order: number[], position: number): string | null {
+  const index = order[position];
   const entry = playlist.entries[index];
   return entry ? playlistTabUrl(entry.tabId, { playlistId, index }) : null;
 }
 
-function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistContext; onTabChange: (tab: Tab | null) => void }) {
+function TabView({
+  tab,
+  context,
+  linkTranspose,
+  onTabChange,
+}: {
+  tab: Tab;
+  context?: PlaylistContext;
+  linkTranspose?: number;
+  onTabChange: (tab: Tab | null) => void;
+}) {
   const { isPlus, user } = useAccount();
   const uid = user?.uid ?? null;
   const library = useLibrary();
   const [settings, setSettings] = useState<TabSettings>(() => loadTabSettings(tab.id));
+  /** The transpose from the link, which isn't saved as the tab's own */
+  const [sharedTranspose, setSharedTranspose] = useState(linkTranspose);
   const [prefs, updatePrefs] = usePreferences();
   const [openChord, setOpenChord] = useState<string | null>(null);
   const [scrolling, setScrolling] = useState(false);
@@ -192,12 +217,16 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
   // Opened from a playlist: the entry's transpose applies, like the app's playlist entries.
   const playlist = context ? getPlaylist(library, context.playlistId) : undefined;
   const entry = context && playlist?.entries[context.index]?.tabId === tab.id ? playlist.entries[context.index] : undefined;
-  const transpose = entry ? entry.transpose : settings.transpose;
+  const order = usePlaylistOrder(playlist, prefs.favoritesSort);
+  const position = order && entry && context ? order.indexOf(context.index) : -1;
+  const transpose = entry ? entry.transpose : (sharedTranspose ?? settings.transpose);
   const setTranspose = (change: (current: number) => number) => {
     if (entry && context) {
       updateLibrary((lib) =>
         updatePlaylist(lib, context.playlistId, (p) => setEntryTranspose(p, context.index, normalizeTranspose(change(p.entries[context.index]?.transpose ?? 0)))),
       );
+    } else if (sharedTranspose !== undefined) {
+      setSharedTranspose((t) => normalizeTranspose(change(t ?? 0)));
     } else {
       updateSettings((s) => ({ transpose: normalizeTranspose(change(s.transpose)) }));
     }
@@ -225,7 +254,7 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
   // Page turner and foot pedal support is a Pro feature, like in the app.
   usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', fontSize, toggleScrolling);
   // Moving through the playlist from the keyboard goes with the page turner as a Pro feature; the links are for everyone.
-  const playlistShortcut = (step: number) => (isPlus && playlist && entry && context ? playlistEntryUrl(playlist, context.playlistId, context.index + step) : null);
+  const playlistShortcut = (step: number) => (isPlus && playlist && order && context && position >= 0 ? playlistEntryUrl(playlist, context.playlistId, order, position + step) : null);
   useTabShortcuts({
     textBigger: () => changeFontSize(1),
     textSmaller: () => changeFontSize(-1),
@@ -306,7 +335,7 @@ function TabView({ tab, context, onTabChange }: { tab: Tab; context?: PlaylistCo
       {/* after the content, so a tab is rated once it's been seen; private tabs can't be rated */}
       {!isPrivate(tab) && <TabRating tab={tab} />}
 
-      {playlist && entry && context && <PlaylistNavigation playlist={playlist} playlistId={context.playlistId} index={context.index} />}
+      {playlist && order && context && position >= 0 && <PlaylistNavigation playlist={playlist} playlistId={context.playlistId} order={order} position={position} />}
 
       {simplifying && <SimplifyChordsDialog prefs={prefs} isPlus={isPlus} onChange={updatePrefs} onClose={() => setSimplifying(false)} />}
 
@@ -707,6 +736,8 @@ function TabNote({ tabId }: { tabId: string }) {
     } catch (e) {
       console.warn("Couldn't save the note", e);
       setNote(previous);
+      // back to the editor with what was written, unless it was being deleted or they're already writing again
+      if (normalizeNote(text) !== null) setDraft((current) => current ?? text);
       setError("Couldn't save your note. Please try again.");
     }
   };
@@ -738,13 +769,20 @@ function TabNote({ tabId }: { tabId: string }) {
           onInput={(e) => setDraft(e.currentTarget.value)}
           autoFocus
         />
+        {error && <p class="status error">{error}</p>}
         <div class="actions">
           {note !== null && (
             <button type="button" onClick={() => void save('')}>
               Delete
             </button>
           )}
-          <button type="button" onClick={() => setDraft(null)}>
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(null);
+              setError('');
+            }}
+          >
             Cancel
           </button>
           <button type="submit" class="primary">
@@ -774,10 +812,32 @@ function TabNote({ tabId }: { tabId: string }) {
   );
 }
 
+/** The order `playlist` is played in (`displayOrder`), or null until the names Favorites are sorted by are loaded. */
+function usePlaylistOrder(playlist: Playlist | undefined, sortBy: SortBy): number[] | null {
+  const byName = playlist?.id === FAVORITES_ID && sortBy !== 'dateAdded';
+  const ids = byName ? playlist.entries.map((e) => e.tabId).join(',') : '';
+  const [tabs, setTabs] = useState<Map<string, Tab> | null>(null);
+  useEffect(() => {
+    if (!ids) return;
+    let cancelled = false;
+    fetchTabs(ids.split(',')).then(
+      (result) => !cancelled && setTabs(result),
+      (e: unknown) => {
+        console.warn("Couldn't load the names of your favorites", e);
+        if (!cancelled) setTabs(new Map());
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [ids]);
+  return useMemo(() => (playlist && (!byName || tabs) ? displayOrder(playlist, sortBy, tabs) : null), [playlist, sortBy, byName, tabs]);
+}
+
 /** Previous/next links through the playlist the tab was opened from. */
-function PlaylistNavigation({ playlist, playlistId, index }: { playlist: Playlist; playlistId: string; index: number }) {
-  const previous = playlistEntryUrl(playlist, playlistId, index - 1);
-  const next = playlistEntryUrl(playlist, playlistId, index + 1);
+function PlaylistNavigation({ playlist, playlistId, order, position }: { playlist: Playlist; playlistId: string; order: number[]; position: number }) {
+  const previous = playlistEntryUrl(playlist, playlistId, order, position - 1);
+  const next = playlistEntryUrl(playlist, playlistId, order, position + 1);
   const name = playlistId === FAVORITES_ID ? 'Favorites' : playlist.title || 'Playlist';
   return (
     <nav class="playlist-nav" aria-label="Playlist">
@@ -789,7 +849,7 @@ function PlaylistNavigation({ playlist, playlistId, index }: { playlist: Playlis
         <span />
       )}
       <a href={playlistUrl(playlistId)}>
-        {name} · {index + 1} of {playlist.entries.length}
+        {name} · {position + 1} of {playlist.entries.length}
       </a>
       {next ? (
         <a class="button" href={next} rel="next">

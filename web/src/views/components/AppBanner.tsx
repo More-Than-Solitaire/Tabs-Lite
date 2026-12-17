@@ -6,7 +6,7 @@ const DISMISSED_KEY = 'tabslite:appBannerDismissed';
 
 /** On Android, offers to open this page in the app. The home page makes its own offer, so not there. */
 export function AppBanner() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [dismissed, setDismissed] = useState(() => {
     try {
       return localStorage.getItem(DISMISSED_KEY) === '1';
@@ -29,7 +29,7 @@ export function AppBanner() {
   return (
     <aside class="app-banner">
       <span>Tabs Lite is also an Android app.</span>
-      <a class="button" href={openInAppUrl(location.pathname)}>
+      <a class="button" href={openInAppUrl(pathname + search)}>
         Open in app
       </a>
       <button type="button" class="icon-button" aria-label="Dismiss" onClick={dismiss}>

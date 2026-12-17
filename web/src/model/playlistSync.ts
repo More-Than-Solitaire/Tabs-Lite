@@ -89,6 +89,18 @@ export function plan(
     });
 }
 
+/** The playlists whose content changed here between `planned` and `now`, e.g. while a sync was waiting for the network. */
+export function changedSince(planned: LocalPlaylist[], now: LocalPlaylist[]): Set<string> {
+  const before = new Map(planned.map((p) => [p.syncId, contentHash(p.content)]));
+  const after = new Map(now.map((p) => [p.syncId, contentHash(p.content)]));
+  return new Set([...before.keys(), ...after.keys()].filter((id) => before.get(id) !== after.get(id)));
+}
+
+/** Whether an action changes the playlist here. */
+export function changesLocal(action: Action): boolean {
+  return action.kind === 'applyRemote' || action.kind === 'merge' || action.kind === 'deleteLocal';
+}
+
 /** The content hash an action writes to the account (`DELETION` for a tombstone), or null. */
 export function writtenHash(action: Action): string | null {
   switch (action.kind) {

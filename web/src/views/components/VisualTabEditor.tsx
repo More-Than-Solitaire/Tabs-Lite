@@ -20,7 +20,7 @@ import {
   type LineRef,
   type TabDocument,
 } from '../../model/tabDocument';
-import { appendLine, insertSection, moveChordBy, splitLineAt } from '../../model/tabEditing';
+import { appendLine, insertSection, moveChordBy, pasteLines, splitLineAt } from '../../model/tabEditing';
 import { parseLine, serializeLine } from '../../model/tabMarkup';
 import { Modal } from './Modal';
 
@@ -110,6 +110,18 @@ export function VisualTabEditor({ document, onEdit }: { document: TabDocument; o
     }
   };
 
+  // a text field would join pasted lines into one
+  const onPaste = (ref: LineRef, e: ClipboardEvent) => {
+    const input = e.currentTarget as HTMLInputElement;
+    const start = input.selectionStart ?? input.value.length;
+    const pasted = pasteLines(document, ref.address, start, input.selectionEnd ?? start, e.clipboardData?.getData('text/plain') ?? '');
+    if (!pasted) return;
+    e.preventDefault();
+    const [edited, focus, cursor] = pasted;
+    onEdit(() => edited);
+    focusLine(focus, cursor);
+  };
+
   // a document always has a line (`emptyDocument`), so there is a last one
   const addSection = (name: string) => {
     const after = lines.find((l) => sameAddress(l.address, focusedLine))?.address ?? lines[lines.length - 1].address;
@@ -178,6 +190,7 @@ export function VisualTabEditor({ document, onEdit }: { document: TabDocument; o
                     onEdit((d) => editLineText(d, address, text));
                   }}
                   onKeyDown={(e) => onKeyDown(ref, index, e)}
+                  onPaste={(e) => onPaste(ref, e)}
                 />
               </div>
               <button type="button" class="icon-button" aria-label={`Delete line ${index + 1}`} title="Delete line" onClick={() => onEdit((d) => deleteLine(d, address))}>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 
 /** Client-side navigation with the History API; Hosting rewrites every path to index.html. */
 export function navigate(url: string, replace = false) {
+  if (!guardAllows()) return;
   if (replace) history.replaceState(null, '', url);
   else history.pushState(null, '', url);
   window.dispatchEvent(new Event('locationchange'));

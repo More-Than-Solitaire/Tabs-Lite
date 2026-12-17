@@ -138,8 +138,9 @@ Search gaps to keep in mind:
 
 - **Vite + TypeScript + Preact** (with `@preact/signals`, which maps well onto the app's
   LiveData view-state pattern). The bundle is small and it builds to plain static files.
-- **`firebase/firestore/lite`**: REST-based, much smaller than full Firestore. Realtime
-  listeners aren't needed.
+- **`firebase/firestore/lite`**: REST-based, much smaller than full Firestore. Only
+  playlist sync needs realtime listeners, so accounts that sync download the full SDK on demand
+  (`src/data/livePlaylists.ts`).
 - **`idb-keyval`** for local playlists, settings and a tab cache.
 - **`@sentry/browser`** in a new Sentry project (e.g. `tabslite-web`), errors + tracing + logs.
 - Tests: **Vitest** for the ported pure logic (content parser, transposer, chord SVG model,
@@ -262,8 +263,8 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
    which also hands app-requested links to the app by intent or QR code, like `docs/sign-in.md`),
    Pro status from `entitlements/{uid}`, sign out, delete account (backend `deleteAccount`), and
    playlist sync for Pro accounts using the app's `PlaylistSync` logic (ported with its tests,
-   same SHA-256 content hashes). Firestore Lite has no listeners, so sync runs on load, after
-   local edits, on focus and every minute. Page-turner keys are Pro-only, as in the app. Before
+   same SHA-256 content hashes). Sync listens to the account's playlists with the full
+   Firestore SDK (loaded on demand), and runs when they change and after local edits. Page-turner keys are Pro-only, as in the app. Before
    it works in production, the browser API key needs the Identity Toolkit and Token Service APIs
    added (it's limited to Firestore now), and any new Hosting domain must be an authorized domain
    in Firebase Auth.
