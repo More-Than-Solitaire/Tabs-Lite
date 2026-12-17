@@ -128,6 +128,14 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
         for ((_, rollBack) in answers.asReversed()) rollBack()
     }
 
+    /**
+     * The server answers the writes it refused while the app is closed: they're rolled back, but
+     * nothing is left to be told ([merge]'s `onRejected`)
+     */
+    fun answerRefusedWritesWhileClosed() {
+        for ((_, rollBack) in takeUnanswered().asReversed()) rollBack()
+    }
+
     @Synchronized
     private fun takeUnanswered(): List<Pair<() -> Unit, () -> Unit>> = unanswered.toList().also { unanswered.clear() }
 
@@ -156,8 +164,11 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
     override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String = favoritesLock.withLock { favoritesIds.getOrPut(uid, newId) }
 
     @Synchronized
-    override fun merge(id: String, fields: Map<String, Any>, onRejected: (Exception) -> Unit) {
-        if (!refuseWrites) return write(id, fields)
+    override fun merge(id: String, fields: Map<String, Any>, onAccepted: () -> Unit, onRejected: (Exception) -> Unit) {
+        if (!refuseWrites) {
+            write(id, fields)
+            return onAccepted()
+        }
         val before = documents.value[id]
         write(id, fields)
         val rollBack = { documents.value = if (before == null) documents.value - id else documents.value + (id to before) }

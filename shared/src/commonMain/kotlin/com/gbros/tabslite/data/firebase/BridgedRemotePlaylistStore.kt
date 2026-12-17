@@ -50,13 +50,13 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
             }
         }
 
-    override fun merge(id: String, fields: Map<String, Any>, onRejected: (Exception) -> Unit) {
+    override fun merge(id: String, fields: Map<String, Any>, onAccepted: () -> Unit, onRejected: (Exception) -> Unit) {
         firestore.setDocument(
             playlist(id),
             fields.withServerUpdateTime(),
             merge = true,
             object : FirestoreWriteCallback {
-                override fun onDone() = Unit
+                override fun onDone() = onAccepted()
 
                 override fun onError(error: FirebaseBridgeError) = onRejected(FirebaseBridgeException(error.code, error.message))
             },

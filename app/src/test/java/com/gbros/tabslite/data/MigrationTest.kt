@@ -181,4 +181,18 @@ class MigrationTest {
         assertEquals(listOf("Am-1"), dataAccess.observeChordVariations("Am", Instrument.Guitar, "E A D G B E").first().map { it.varId })
         assertEquals("true", dataAccess.getPreferenceValue("useFlats"))
     }
+
+    @Test
+    fun downloadedTabsForgetTheWrongTuningAndDifficulty() = runBlocking {
+        saved(17) {
+            createVersion17Tables()
+            execSQL("INSERT INTO tabs (id, song_name, recommended, content) VALUES ('7567-1', 'Downloaded', '[]', '[tab]Am[/tab]')")
+            execSQL("INSERT INTO tabs (id, song_name, recommended, content) VALUES ('7567-2', 'Search result', '[]', '')")
+        }
+
+        val dataAccess = open().dataAccess()
+
+        assertEquals(true, dataAccess.getTabInstance("7567-1").hasUnknownDetails)
+        assertEquals("[tab]Am[/tab]", dataAccess.getTabInstance("7567-1").content)
+    }
 }

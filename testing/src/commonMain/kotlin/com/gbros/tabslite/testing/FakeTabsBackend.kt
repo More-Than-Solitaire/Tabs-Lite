@@ -181,6 +181,13 @@ class FakeTabsBackend : TabsBackend {
     fun tab(tabId: String): Tab? = tabs[tabId]
 
     /**
+     * The tab's content changes on the server, as when someone's suggested fix is approved
+     */
+    fun replaceContent(tabId: String, content: String) {
+        tabs[tabId] = tabs.getValue(tabId).copy(content = content)
+    }
+
+    /**
      * Take a tab down, as at a copyright holder's request: search still lists it, but its content
      * can't be downloaded any more.
      */

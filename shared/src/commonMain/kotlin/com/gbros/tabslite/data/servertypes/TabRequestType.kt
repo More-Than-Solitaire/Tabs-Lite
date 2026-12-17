@@ -117,6 +117,10 @@ class TabRequestType(
         status = status,
         tabAccessType = tab_access_type,
         tonalityName = tonality_name,
+        isTabMl = is_tab_ml,
+        difficulty = difficulty,
+        // never blank, which marks a stored tab whose details aren't known (Tab.hasUnknownDetails)
+        tuning = tuning.ifBlank { TabTuning.Standard.notes },
         capo = capo,
         contributorUserId = contributor.user_id,
         contributorUserName = contributor.username,

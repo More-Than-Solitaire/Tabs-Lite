@@ -47,9 +47,12 @@ interface RemotePlaylistStore {
      * Merge [fields] into the playlist [id] without waiting for the server: the write is applied
      * locally right away and sent when the device is online, which can be much later.
      *
+     * Neither callback is called if the app is closed before the server answers.
+     *
+     * @param onAccepted Called once the server has saved the write
      * @param onRejected Called if the server refuses the write, which is then rolled back
      */
-    fun merge(id: String, fields: Map<String, Any>, onRejected: (Exception) -> Unit)
+    fun merge(id: String, fields: Map<String, Any>, onAccepted: () -> Unit, onRejected: (Exception) -> Unit)
 
     /**
      * Merge [fields] into the playlist [id], waiting for the server to accept it

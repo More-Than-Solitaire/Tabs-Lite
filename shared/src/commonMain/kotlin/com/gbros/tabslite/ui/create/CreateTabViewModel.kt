@@ -1244,7 +1244,7 @@ class CreateTabViewModel(
     private suspend fun prefill(importFile: (suspend () -> String)?) {
         try {
             if (editTabId != null) {
-                prefillFix(tabs.load(editTabId))
+                prefillFix(tabs.loadLatest(editTabId))
             } else if (startingContentTabId != null) {
                 val startingTab = tabs.load(startingContentTabId)
                 fillIn(

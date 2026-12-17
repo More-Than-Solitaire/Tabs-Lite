@@ -248,4 +248,44 @@ class PlaylistSyncTest {
         signIn("someone-else")
         assertEquals(SharedPlaylistUiState.Status.NotFound, newSharedPlaylist(playlist.syncId).state.shown().status)
     }
+
+    @Test
+    fun anEditTheAccountRefusedWhileTheAppWasClosedIsSentAgain() = app.scenario {
+        val (creep, wonderwall, hallelujah) = listOf("Creep", "Wonderwall", "Hallelujah").map { backend.addTab(songName = it, artistName = "Artist") }
+        for (tab in listOf(creep, wonderwall, hallelujah)) newTabScreen(tab.tabId).state.shown()  // downloaded here
+        signInWithPro("pro-user")
+        remotePlaylists.createOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId))
+        val gig = newHome().state.shown().playlists.single()
+
+        remotePlaylists.refuseWrites = true
+        newPlaylistScreen(gig.playlistId).apply {
+            state.shown()
+            remove(1)  // Wonderwall
+        }
+        settle()
+        restartPlaylistSync(whileClosed = {
+            remotePlaylists.answerRefusedWritesWhileClosed()
+            remotePlaylists.refuseWrites = false
+            remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId, hallelujah.tabId))
+        })
+
+        assertEquals(listOf("Creep", "Hallelujah"), newPlaylistScreen(gig.playlistId).state.shown().songs.map { it.tab.songName })
+        assertEquals(listOf(creep.tabId, hallelujah.tabId), remotePlaylists.tabIdsIn("pro-user", "Gig"))
+    }
+
+    @Test
+    fun anEditTheAccountAcceptedStaysInSyncAfterARestart() = app.scenario {
+        val (creep, wonderwall) = listOf("Creep", "Wonderwall").map { backend.addTab(songName = it, artistName = "Artist") }
+        for (tab in listOf(creep, wonderwall)) newTabScreen(tab.tabId).state.shown()  // downloaded here
+        signInWithPro("pro-user")
+        remotePlaylists.createOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId))
+        val gig = newHome().state.shown().playlists.single()
+        newTabScreen(wonderwall.tabId).addToPlaylist(gig)
+        settle()
+
+        // the other device takes out the song added here, which isn't an edit to undo
+        restartPlaylistSync(whileClosed = { remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId)) })
+
+        assertEquals(listOf("Creep"), newPlaylistScreen(gig.playlistId).state.shown().songs.map { it.tab.songName })
+    }
 }

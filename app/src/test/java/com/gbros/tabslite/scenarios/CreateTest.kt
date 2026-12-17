@@ -391,4 +391,17 @@ class CreateTest {
         val empty = newCreateTab(wonderwall.songId, importFile = { "\n\n" })
         assertTrue(empty.state.shown().submissionStatus is LoadingState.Error)
     }
+
+    @Test
+    fun aFixStartsFromTheTabAsItIsNow() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "{ch:Em7}Today is gona", difficulty = "intermediate")
+        newTabScreen(wonderwall.tabId).state.shown()  // downloaded here
+        backend.replaceContent(wonderwall.tabId, "{ch:Em7}Today is gonna be")  // someone else's fix is approved
+
+        assertEquals("{ch:Em7}Today is gonna be", newSuggestFix(wonderwall.songId, wonderwall.tabId).also { it.state.shown() }.content)
+
+        disconnect()
+        assertEquals("{ch:Em7}Today is gonna be", newSuggestFix(wonderwall.songId, wonderwall.tabId).also { it.state.shown() }.content)
+    }
 }

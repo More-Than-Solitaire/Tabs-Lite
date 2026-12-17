@@ -76,6 +76,13 @@ data class Tab(
     val isSharedWithOthers: Boolean get() = readers.size > 1
 
     /**
+     * Whether this downloaded tab's tuning and difficulty aren't known: versions up to 5.0.0 stored
+     * every tab as novice and in standard tuning, whatever it was, so the database migration cleared
+     * them. They're known again once the tab is downloaded again ([com.gbros.tabslite.data.TabRepository.load]).
+     */
+    val hasUnknownDetails: Boolean get() = tuning.isBlank()
+
+    /**
      * Whether the user with [uid] wrote this tab
      */
     fun isWrittenBy(uid: String?): Boolean = uid != null && contributorUserId == uid

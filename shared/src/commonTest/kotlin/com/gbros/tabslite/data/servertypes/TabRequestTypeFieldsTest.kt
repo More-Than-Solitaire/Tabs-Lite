@@ -106,4 +106,18 @@ class TabRequestTypeFieldsTest {
         assertTrue(tab.isSharedWithOthers)
         assertEquals(listOf("p-1"), tab.sharedVia)
     }
+
+    @Test
+    fun aDownloadedTabKeepsItsTuningAndDifficulty() {
+        val tab = TabRequestTypeFields.tab(mapOf("id" to "tab-1", "tuning" to "D A D G B E", "difficulty" to "advanced", "is_tab_ml" to true)).toTab()
+
+        assertEquals("D A D G B E", tab.tuning)
+        assertEquals("advanced", tab.difficulty)
+        assertTrue(tab.isTabMl)
+    }
+
+    @Test
+    fun aDownloadedTabWithoutATuningIsInStandardTuning() {
+        assertEquals("E A D G B E", TabRequestTypeFields.tab(mapOf("id" to "tab-1", "tuning" to "")).toTab().tuning)
+    }
 }
