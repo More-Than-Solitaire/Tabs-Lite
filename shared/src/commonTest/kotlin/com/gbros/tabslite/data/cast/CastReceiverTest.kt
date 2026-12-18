@@ -12,7 +12,9 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Tests of [CastReceiver] */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -160,5 +162,25 @@ class CastReceiverTest {
             assertNull(reports.tags[CastRepository.SESSION_TAG])
             assertNull(receiver.sessionId)
         }
+    }
+
+    @Test
+    fun aPhoneIsCastingWhileConnectedUntilItSaysStop() = runTest {
+        val receiver = receiver()
+        advanceUntilIdle()
+        assertFalse(receiver.phoneConnected.value)
+        transport.phoneConnects()
+        advanceUntilIdle()
+        assertTrue(receiver.phoneConnected.value)
+        transport.phoneSends(CastCommand.Stop)
+        advanceUntilIdle()
+        assertFalse(receiver.phoneConnected.value)
+        transport.phoneSends(CastCommand.OpenTab("5"))
+        advanceUntilIdle()
+        assertTrue(receiver.phoneConnected.value)
+        // the phone went away without saying stop
+        transport.phoneDisconnects()
+        advanceUntilIdle()
+        assertFalse(receiver.phoneConnected.value)
     }
 }

@@ -25,6 +25,12 @@ class TvRemoteKeysTest {
     /** How many times focus went to the buttons below the tab */
     private var wentToEnd = 0
 
+    /** How many times focus went to Back */
+    private var wentToBack = 0
+
+    /** How many times focus went to the buttons at the end of the top bar */
+    private var wentToActions = 0
+
     /** Handles a press of [keyCode] in a 1000 px tall viewport with 10 px lines; returns whether it was consumed */
     private fun press(keyCode: Int, atTop: Boolean = false, atEnd: Boolean = false, onControl: Boolean = false, action: Int = AndroidKeyEvent.ACTION_DOWN, repeat: Int = 0): Boolean =
         handleTvRemoteKeyEvent(
@@ -38,6 +44,8 @@ class TvRemoteKeysTest {
             scrollBy = { scrolls += it },
             goToTopControls = { wentToTop++ },
             goToEndControls = { wentToEnd++ },
+            goToBack = { wentToBack++ },
+            goToTopActions = { wentToActions++ },
         )
 
     @Test
@@ -48,9 +56,18 @@ class TvRemoteKeysTest {
     }
 
     @Test
-    fun rightScrollsAPage() {
+    fun leftGoesToBackAndRightToTheTopBarsOtherButtons() {
+        assertTrue(press(AndroidKeyEvent.KEYCODE_DPAD_LEFT))
         assertTrue(press(AndroidKeyEvent.KEYCODE_DPAD_RIGHT))
-        assertEquals(listOf(900f), scrolls)
+        assertEquals(1 to 1, wentToBack to wentToActions)
+        assertTrue(scrolls.isEmpty())
+    }
+
+    @Test
+    fun pageAndChannelKeysScrollAPage() {
+        assertTrue(press(AndroidKeyEvent.KEYCODE_PAGE_DOWN))
+        assertTrue(press(AndroidKeyEvent.KEYCODE_CHANNEL_UP))
+        assertEquals(listOf(900f, -900f), scrolls)
     }
 
     @Test

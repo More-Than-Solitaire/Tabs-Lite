@@ -16,6 +16,7 @@ fun TabUiState.toCastState(progress: Float, position: Float? = null): CastTvMess
     fontSizeSp = fontSizeSp,
     useFlats = chords.useFlats,
     chords = chordNames.takeIf { content.isNotEmpty() },
+    simplifyLevel = chords.simplify.level.takeIf { chords.simplify.active },
     position = position,
 )
 

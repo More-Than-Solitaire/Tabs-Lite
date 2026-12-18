@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
 
@@ -24,6 +28,9 @@ interface CastReceiverTransport {
     /** Also when a phone restarts a session */
     val senderConnected: Flow<Unit>
 
+    /** Whether any phone is connected now, including one that left without saying stop */
+    val anySenderConnected: Flow<Boolean>
+
     /** Sends [message] to the phone */
     suspend fun send(message: String)
 }
@@ -32,6 +39,7 @@ interface CastReceiverTransport {
 object NoCastReceiverTransport : CastReceiverTransport {
     override val incomingCommands: Flow<String> = emptyFlow()
     override val senderConnected: Flow<Unit> = emptyFlow()
+    override val anySenderConnected: Flow<Boolean> = flowOf(false)
     override suspend fun send(message: String) = Unit
 }
 
@@ -66,6 +74,16 @@ class CastReceiver(
         _pendingOpen.compareAndSet(open, null)
     }
 
+    /** Whether the phone said stop, since it last opened a tab or connected */
+    private val stopped = MutableStateFlow(false)
+
+    /**
+     * Whether a phone is casting to this TV: connected, and it hasn't said stop. The TV then leaves to the phone's
+     * remote what it shows there, like rating the tab.
+     */
+    val phoneConnected: StateFlow<Boolean> = combine(transport.anySenderConnected, stopped) { connected, stopped -> connected && !stopped }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
     /** What the TV shows now, as last published; null before any screen has said */
     private val latest = MutableStateFlow<CastTvMessage.State?>(null)
 
@@ -75,8 +93,13 @@ class CastReceiver(
                 when (val command = CastProtocol.decodeCommand(text)) {
                     null, CastCommand.Unknown -> Unit
                     else -> {
-                        if (command is CastCommand.OpenTab) _pendingOpen.value = command
-                        else if (command == CastCommand.Stop) _pendingOpen.value = null
+                        if (command is CastCommand.OpenTab) {
+                            _pendingOpen.value = command
+                            stopped.value = false
+                        } else if (command == CastCommand.Stop) {
+                            _pendingOpen.value = null
+                            stopped.value = true
+                        }
                         tagSession(command)
                         _commands.emit(command)
                         // a tab that's already shown changes nothing, so say so: the phone may have missed it
@@ -89,6 +112,7 @@ class CastReceiver(
         }
         scope.launch {
             transport.senderConnected.collect {
+                stopped.value = false
                 // with no tab open this says so, so the phone needn't wait to find out
                 transport.send(CastProtocol.encode(latest.value ?: CastTvMessage.State()))
             }

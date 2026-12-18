@@ -18,6 +18,7 @@ import com.gbros.tabslite.data.cast.CastReceiver
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -29,6 +30,8 @@ class TvRemote(
     val commands: Flow<CastCommand>,
     /** Called with how far through the tab the screen is scrolled, 0 to 1, and its content position ([contentPosition]) */
     val onScroll: (progress: Float, position: Float?) -> Unit,
+    /** Whether a phone is casting to this TV now, so its remote shows what the TV leaves out (rating the tab) */
+    val phoneConnected: StateFlow<Boolean> = MutableStateFlow(false),
 )
 
 /** How long the TV takes to scroll where the phone asked: short, so the phone's paging feels immediate */
@@ -149,5 +152,5 @@ internal fun rememberTvRemote(receiver: CastReceiver, tabId: String?, viewModel:
     }
     DisposableEffect(screen) { onDispose { screen.close() } }
 
-    return remember(receiver) { TvRemote(receiver.commands, onScroll = { progress, position -> scroll.value = progress to position }) }
+    return remember(receiver) { TvRemote(receiver.commands, onScroll = { progress, position -> scroll.value = progress to position }, phoneConnected = receiver.phoneConnected) }
 }

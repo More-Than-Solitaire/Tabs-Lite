@@ -141,6 +141,8 @@ sealed interface CastTvMessage {
          * or from a TV app that doesn't say
          */
         val chords: List<String>? = null,
+        /** How far chords are simplified (as in [CastCommand.Simplify]) while [simplify]; null otherwise, or from a TV app that doesn't say */
+        val simplifyLevel: Int? = null,
         /** Where the top of the TV's view is in the tab's content, as from [com.gbros.tabslite.ui.tab.contentPosition]; null from a TV app that doesn't say */
         val position: Float? = null,
     ) : CastTvMessage

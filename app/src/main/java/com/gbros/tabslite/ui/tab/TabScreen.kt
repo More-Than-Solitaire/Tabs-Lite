@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -33,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -131,11 +134,13 @@ import com.gbros.tabslite.ui.common.JoinWithInvite
 import com.gbros.tabslite.ui.common.TabShareDialogHost
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.common.FeedbackSheet
+import com.gbros.tabslite.ui.common.AddToPlaylistDialog
 import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.platform.EditionServices
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -151,6 +156,8 @@ private const val LINE_HEIGHT_FACTOR = 1.5f
 /** How much of the tab a TV keeps laid out beyond what it shows: a screen ahead, and half one behind */
 @OptIn(ExperimentalFoundationApi::class)
 private val TV_CACHE_WINDOW = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f)
+/** How many columns of pinned chords a TV shows until the user picks */
+private const val TV_CHORD_COLUMNS = 2
 
 /** Room to leave at the end of controls below the tab so the autoscroll button's column (56dp wide, 16dp in) never covers them */
 private val AUTOSCROLL_BUTTON_CLEARANCE = 96.dp
@@ -492,6 +499,7 @@ private fun TabDestination(
                     onPage = viewModel::onCastScrollPage,
                     onTranspose = viewModel::onCastTranspose,
                     onSimplify = viewModel::onCastSimplify,
+                    onSimplifyLevel = viewModel::onCastSimplifyLevel,
                     onZoom = viewModel::onCastZoom,
                     onSpeed = viewModel::onCastAutoscrollSpeed,
                     onRetry = viewModel::onCastRetry,
@@ -691,6 +699,23 @@ fun TabScreen(
             .focusGroup()
     } else Modifier
     if (isTv) LaunchedEffect(Unit) { readingFocus.requestFocus() }
+    // on a TV the top bar's buttons are a press to the side of the tab, and the rest is in a settings panel
+    val tvBackFocus = remember { FocusRequester() }
+    val tvActionsFocus = remember { FocusRequester() }
+    var showTvSettings by rememberSaveable { mutableStateOf(false) }
+    var showTvAddToPlaylist by rememberSaveable { mutableStateOf(false) }
+    val noPhone = remember { MutableStateFlow(false) }
+    val phoneCasting by (tvRemote?.phoneConnected ?: noPhone).collectAsState()
+    // a TV has the rating in its settings panel, and leaves it to the remote while a phone casts to it
+    val showRating = state.showRating && !isTv
+    val showTvRating = state.showRating && !phoneCasting
+    val onReportProblem = {
+        if (!state.reportsProblemsByEmail) {
+            showFeedbackSheet = true
+        } else {
+            uriHandler.tryOpenUri(supportEmailUri(context, subject = "Problem with a tab", about = tab?.let { "Tab: ${TabLink.link(it.tabId)}" }))
+        }
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().then(tvFocus)) {
     val smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp.toFloat()
@@ -784,9 +809,13 @@ fun TabScreen(
                 lineHeightPx = lineHeightPx,
                 onToggleAutoscroll = onAutoscrollButtonClick,
                 scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } },
-                goToTopControls = { topControlsFocus.requestFocus() },
-                // the controls at the end that take focus are the playlist's
-                goToEndControls = { if (state.playlist != null && state.loadingState is LoadingState.Success) endControlsFocus.requestFocus() },
+                goToTopControls = { tvBackFocus.requestFocus() },
+                // the controls at the end that take focus are the rating and the playlist's
+                goToEndControls = {
+                    if ((state.playlist != null || showRating) && state.loadingState is LoadingState.Success) endControlsFocus.requestFocus()
+                },
+                goToBack = { tvBackFocus.requestFocus() },
+                goToTopActions = { tvActionsFocus.requestFocus() },
             )
         }
     }
@@ -863,7 +892,8 @@ fun TabScreen(
     )
     {
         item {
-            Box(modifier = Modifier.focusRequester(topControlsFocus).focusGroup()) { TabTopAppBar(
+            if (isTv) Spacer(Modifier.height(TV_TOP_BAR_HEIGHT))
+            else Box(modifier = Modifier.focusRequester(topControlsFocus).focusGroup()) { TabTopAppBar(
                 title = titleBuilder.toString(),
                 allPlaylists = state.addToPlaylist.playlists,
                 selectedPlaylistTitle = state.addToPlaylist.selected?.title,
@@ -914,13 +944,7 @@ fun TabScreen(
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
                 monospace = state.fontStyle == FontStyle.Mono,
                 onMonospaceToggled = { onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
-                onReportProblemClick = {
-                    if (!state.reportsProblemsByEmail) {
-                        showFeedbackSheet = true
-                    } else {
-                        uriHandler.tryOpenUri(supportEmailUri(context, subject = "Problem with a tab", about = tab?.let { "Tab: ${TabLink.link(it.tabId)}" }))
-                    }
-                },
+                onReportProblemClick = onReportProblem,
                 showImport = state.showImport,
                 showNote = state.showNote,
             ) }
@@ -935,7 +959,8 @@ fun TabScreen(
                     .fillMaxWidth()
                     .padding(bottom = 4.dp)
             )
-            if (playlist != null) {
+            // on a TV these are in the settings panel, so the remote's presses go to the tab
+            if (playlist != null && !isTv) {
                 TabPlaylistNavigation(
                     title = playlist.title,
                     nextSongButtonEnabled = playlist.nextEntryId != null,
@@ -945,7 +970,7 @@ fun TabScreen(
                 )
             }
 
-            if (tab != null) {
+            if (tab != null && !isTv) {
                 TabStatusRow(
                     status = tab.status,
                     isOwnTab = state.isOwnTab,
@@ -975,10 +1000,13 @@ fun TabScreen(
                 belowVersions = if (hasChords) {
                     { modifier -> SimplifyChordsButton(state = state.chords.simplify, onClick = { openSimplifySheet() }, modifier = modifier) }
                 } else null,
+                showVersions = !isTv,
             )
 
             val note = state.myNote
-            if (state.canEditNote && state.noteState == NoteState.Failed) {
+            if (isTv) {
+                // notes need a keyboard, so the TV leaves them to the phone
+            } else if (state.canEditNote && state.noteState == NoteState.Failed) {
                 // not "no note": one may be there, which a new note would replace
                 NoteLoadFailed(onRetry = onRetryNote, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
             } else if (note != null && state.canEditNote) {
@@ -989,7 +1017,7 @@ fun TabScreen(
                 )
             }
 
-            if (hasChords) {
+            if (hasChords && !isTv) {
                 TabTransposeSection(
                     currentTransposition = state.transpose,
                     onTransposeResetClick = onTransposeResetClick,
@@ -1032,31 +1060,33 @@ fun TabScreen(
                 }
             }
             item {
-                // rate the tab once you've seen all of it. Private tabs aren't rated, and nothing is
-                // rated without accounts.
-                if (state.showRating) {
-                    TabRating(
-                        myRating = state.myRating,
-                        canRate = state.canRate,
-                        onRate = onRate,
-                        onSignInToRate = onSignInToRate,
-                        // beside the autoscroll button, never under it, even while its slider and
-                        // mode toggle stretch the button's column up the screen
-                        modifier = Modifier.padding(top = 32.dp, end = AUTOSCROLL_BUTTON_CLEARANCE)
-                    )
-                }
-                Spacer(modifier = Modifier.padding(vertical = 24.dp))
-                if (playlist != null) {
-                    TabPlaylistNavigation(
-                        modifier = Modifier.padding(end = AUTOSCROLL_BUTTON_CLEARANCE).focusRequester(endControlsFocus).focusGroup(),
-                        title = playlist.title,
-                        nextSongButtonEnabled = playlist.nextEntryId != null,
-                        previousSongButtonEnabled = playlist.previousEntryId != null,
-                        onNextSongClick = onPlaylistNextSongClick,
-                        onPreviousSongClick = onPlaylistPreviousSongClick,
-                    )
-                } else {
-                    Spacer(Modifier.padding(vertical = 16.dp))
+                Column(Modifier.focusRequester(endControlsFocus).focusGroup()) {
+                    // rate the tab once you've seen all of it. Private tabs aren't rated, and nothing is
+                    // rated without accounts.
+                    if (showRating) {
+                        TabRating(
+                            myRating = state.myRating,
+                            canRate = state.canRate,
+                            onRate = onRate,
+                            onSignInToRate = onSignInToRate,
+                            // beside the autoscroll button, never under it, even while its slider and
+                            // mode toggle stretch the button's column up the screen
+                            modifier = Modifier.padding(top = 32.dp, end = AUTOSCROLL_BUTTON_CLEARANCE)
+                        )
+                    }
+                    Spacer(modifier = Modifier.padding(vertical = 24.dp))
+                    if (playlist != null) {
+                        TabPlaylistNavigation(
+                            modifier = Modifier.padding(end = AUTOSCROLL_BUTTON_CLEARANCE),
+                            title = playlist.title,
+                            nextSongButtonEnabled = playlist.nextEntryId != null,
+                            previousSongButtonEnabled = playlist.previousEntryId != null,
+                            onNextSongClick = onPlaylistNextSongClick,
+                            onPreviousSongClick = onPlaylistPreviousSongClick,
+                        )
+                    } else {
+                        Spacer(Modifier.padding(vertical = 16.dp))
+                    }
                 }
 
                 Spacer(
@@ -1101,13 +1131,108 @@ fun TabScreen(
             pianoChords = state.chords.pinnedPianoChords,
             instrument = state.chords.instrument,
             notation = state.chords.chordNotation,
-            maxColumns = TabPageLayout.maxChordRailColumns(smallestScreenWidthDp),
-            chosenColumns = state.chords.pinnedColumns,
+            // below the TV's top bar, which would cover the first chord when it slides in
+            modifier = if (isTv) Modifier.padding(top = TV_TOP_BAR_HEIGHT) else Modifier,
+            // a TV has room for two columns, and the chords are readable from across the room
+            maxColumns = if (isTv) maxOf(TV_CHORD_COLUMNS, TabPageLayout.maxChordRailColumns(smallestScreenWidthDp)) else TabPageLayout.maxChordRailColumns(smallestScreenWidthDp),
+            chosenColumns = state.chords.pinnedColumns ?: if (isTv) TV_CHORD_COLUMNS else null,
             maxWidth = maxChordRailWidth,
             onColumnsChange = onPinnedChordColumnsChange,
             onChordClick = onTextClick
         )
     }
+    }
+
+    if (isTv) {
+        TvTabTopBar(
+            title = titleBuilder.toString(),
+            atTop = !scrollState.canScrollBackward,
+            readingFocus = readingFocus,
+            backFocus = tvBackFocus,
+            actionsFocus = tvActionsFocus,
+            showPin = hasChords,
+            chordsPinned = chordsPinned,
+            onChordsPinnedToggled = { onChordsPinnedToggled(it, landscape) },
+            canFavorite = !state.isCopyFromPhone,
+            isFavorite = state.isFavorite,
+            onFavoriteClick = onFavoriteButtonClick,
+            onSettingsClick = { showTvSettings = true },
+            onNavigateBack = onNavigateBack,
+            navigationIcon = navigationIcon,
+        )
+    }
+    if (showTvSettings) {
+        TvTabSettingsPanel(
+            state = state,
+            actions = TvTabSettingsActions(
+                onTransposeUp = onTransposeUpClick,
+                onTransposeDown = onTransposeDownClick,
+                onZoom = { bigger ->
+                    onZoom(if (bigger) KEYBOARD_ZOOM_FACTOR else 1 / KEYBOARD_ZOOM_FACTOR)
+                    onZoomFinished()
+                },
+                onSpeed = {
+                    onAutoscrollSliderValueChange(it)
+                    onAutoscrollSliderValueChangeFinished()
+                },
+                // the panel closes for the sheets and dialogs it opens, so Back from them goes to the tab
+                onSimplify = {
+                    showTvSettings = false
+                    openSimplifySheet()
+                },
+                onUseFlats = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
+                onMonospace = { onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
+                onPreviousSong = {
+                    showTvSettings = false
+                    onPlaylistPreviousSongClick()
+                },
+                onNextSong = {
+                    showTvSettings = false
+                    onPlaylistNextSongClick()
+                },
+                onVersion = {
+                    showTvSettings = false
+                    onNavigateToTabByTabId(it)
+                },
+                onAddToPlaylist = {
+                    showTvSettings = false
+                    showTvAddToPlaylist = true
+                },
+                onReload = {
+                    showTvSettings = false
+                    onReload()
+                },
+                onReportProblem = {
+                    showTvSettings = false
+                    onReportProblem()
+                },
+                onRate = onRate,
+                onSignInToRate = {
+                    showTvSettings = false
+                    onSignInToRate()
+                },
+                onArtist = {
+                    showTvSettings = false
+                    if (!artistId.isNullOrEmpty()) onArtistClicked(artistId, artistName)
+                },
+            ),
+            onDismiss = { showTvSettings = false },
+            showRating = showTvRating,
+        )
+    }
+    if (showTvAddToPlaylist) {
+        AddToPlaylistDialog(
+            playlists = state.addToPlaylist.playlists,
+            selectedPlaylistDropdownText = state.addToPlaylist.selected?.title,
+            onSelectionChange = onAddPlaylistDialogPlaylistSelected,
+            confirmButtonEnabled = state.addToPlaylist.selected != null,
+            onConfirm = {
+                showTvAddToPlaylist = false
+                onAddToPlaylist()
+            },
+            onCreatePlaylist = onCreatePlaylist,
+            onDismiss = { showTvAddToPlaylist = false },
+        )
     }
 
     if (showSimplifySheet) {

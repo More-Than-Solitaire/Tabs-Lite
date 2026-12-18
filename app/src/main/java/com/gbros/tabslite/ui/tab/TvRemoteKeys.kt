@@ -17,7 +17,8 @@ private val PLAY_KEYS = setOf(Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause)
 
 /**
  * Handles a TV remote key on the tab screen, true if consumed: Up/Down scroll lines (or at [atTop]/[atEnd] go to the
- * buttons), Left/Right a page, Select and Play toggle autoscroll; only Play while [onControl].
+ * buttons), Left goes to Back and Right to the buttons at the other end of the top bar, Page Up/Down and Channel
+ * Up/Down scroll a page, Select and Play toggle autoscroll; only Play while [onControl].
  */
 internal fun handleTvRemoteKeyEvent(
     event: KeyEvent,
@@ -30,6 +31,8 @@ internal fun handleTvRemoteKeyEvent(
     scrollBy: (Float) -> Unit,
     goToTopControls: () -> Unit,
     goToEndControls: () -> Unit,
+    goToBack: () -> Unit,
+    goToTopActions: () -> Unit,
 ): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
     // a held key repeats: it scrolls on, but doesn't run into the buttons or flicker autoscroll on and off
@@ -42,8 +45,11 @@ internal fun handleTvRemoteKeyEvent(
     when (event.key) {
         Key.DirectionDown -> if (atEnd) { if (firstPress) goToEndControls() } else scrollBy(LINES_PER_PRESS * lineHeightPx)
         Key.DirectionUp -> if (atTop) { if (firstPress) goToTopControls() } else scrollBy(-LINES_PER_PRESS * lineHeightPx)
-        Key.DirectionRight, Key.PageDown, Key.ChannelDown -> scrollBy(viewportHeightPx * PAGE_FRACTION)
-        Key.DirectionLeft, Key.PageUp, Key.ChannelUp -> scrollBy(-viewportHeightPx * PAGE_FRACTION)
+        // the buttons are where a TV app's are, a press to the side of what's read; Down scrolls on when held
+        Key.DirectionLeft -> if (firstPress) goToBack()
+        Key.DirectionRight -> if (firstPress) goToTopActions()
+        Key.PageDown, Key.ChannelDown -> scrollBy(viewportHeightPx * PAGE_FRACTION)
+        Key.PageUp, Key.ChannelUp -> scrollBy(-viewportHeightPx * PAGE_FRACTION)
         Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (firstPress) onToggleAutoscroll()
         else -> return false
     }

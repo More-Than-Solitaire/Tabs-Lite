@@ -7,10 +7,13 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.gbros.tabslite.data.cast.CastProtocol
 import com.gbros.tabslite.data.cast.CastReceiverTransport
 import com.google.android.gms.cast.tv.CastReceiverContext
+import com.google.android.gms.cast.tv.SenderDisconnectedEventInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
 /**
@@ -26,6 +29,10 @@ class GoogleCastReceiverTransport(context: Context) : CastReceiverTransport {
     private val _senderConnected = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     override val senderConnected: Flow<Unit> = _senderConnected.asSharedFlow()
 
+    /** Backs [anySenderConnected] */
+    private val _anySenderConnected = MutableStateFlow(false)
+    override val anySenderConnected: Flow<Boolean> = _anySenderConnected.asStateFlow()
+
     /** Cast Connect's receiver, running while the app is in the foreground */
     private val receiver: CastReceiverContext
 
@@ -35,7 +42,14 @@ class GoogleCastReceiverTransport(context: Context) : CastReceiverTransport {
         receiver.setMessageReceivedListener(CastProtocol.NAMESPACE) { _, _, text -> _incoming.tryEmit(text) }
         receiver.registerEventCallback(object : CastReceiverContext.EventCallback() {
             override fun onSenderConnected(senderInfo: com.google.android.gms.cast.tv.SenderInfo) {
+                _anySenderConnected.value = true
                 _senderConnected.tryEmit(Unit)
+            }
+
+            override fun onSenderDisconnected(eventInfo: SenderDisconnectedEventInfo) {
+                // the list may still have the phone that's leaving
+                val leaving = eventInfo.senderInfo.senderId
+                _anySenderConnected.value = receiver.senders.any { it.senderId != leaving }
             }
         })
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {

@@ -37,6 +37,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -56,6 +58,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -92,6 +95,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.cast.CastTvMessage
+import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.tab.TabTuning
@@ -124,6 +128,8 @@ class TabRemoteActions(
     val onSpeed: (Float) -> Unit,
     /** Try again to show the tab on the TV */
     val onRetry: () -> Unit,
+    /** Simplify the TV's chords to this level, where the last level shows them as written */
+    val onSimplifyLevel: (level: Int) -> Unit = {},
 )
 
 /** How much of the bottom of the tab the collapsed remote covers, above the navigation bar: its handle, bar and progress line */
@@ -533,12 +539,7 @@ private fun ViewControls(state: TabUiState, remote: TabRemoteUiState, actions: T
     }
     if (tv?.chords?.isNotEmpty() ?: state.hasChords) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            FilterChip(
-                selected = tv?.simplify == true,
-                onClick = { actions.onSimplify(tv?.simplify != true) },
-                enabled = remote.ready,
-                label = { Text(stringResource(R.string.tab_simplify)) },
-            )
+            SimplifyChip(tv, enabled = remote.ready, actions = actions)
             val useFlats = tv?.useFlats ?: state.chords.useFlats
             FilterChip(
                 selected = useFlats,
@@ -546,6 +547,44 @@ private fun ViewControls(state: TabUiState, remote: TabRemoteUiState, actions: T
                 enabled = remote.ready,
                 label = { Text(stringResource(R.string.tab_use_flats)) },
             )
+        }
+    }
+}
+
+/**
+ * Whether and how far the TV simplifies chords, with a menu of the levels. A TV app that doesn't say its level gets
+ * the plain on/off switch.
+ */
+@Composable
+private fun SimplifyChip(tv: CastTvMessage.State?, enabled: Boolean, actions: TabRemoteActions) {
+    val simplified = tv?.simplify == true
+    val level = tv?.simplifyLevel
+    // an older TV app only says whether it simplifies, so the menu couldn't show which level is on
+    if (tv != null && simplified && level == null) {
+        FilterChip(selected = true, onClick = { actions.onSimplify(false) }, enabled = enabled, label = { Text(stringResource(R.string.tab_simplify)) })
+        return
+    }
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = simplified,
+            onClick = { expanded = true },
+            enabled = enabled,
+            label = { Text(stringResource(if (simplified && level != null) simplifyShortLabel(level) else R.string.tab_simplify)) },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (option in 0..ChordProfile.ORIGINAL_LEVEL) {
+                val chosen = if (option == ChordProfile.ORIGINAL_LEVEL) !simplified else simplified && option == level
+                DropdownMenuItem(
+                    text = { Text(stringResource(simplifyLevelName(option))) },
+                    leadingIcon = { if (chosen) Icon(Icons.Default.Check, contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        actions.onSimplifyLevel(option)
+                    },
+                )
+            }
         }
     }
 }
