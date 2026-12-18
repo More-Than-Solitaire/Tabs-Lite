@@ -242,7 +242,9 @@ final class TabAdapter: TabViewModeling {
     func onTuningSelected(tuning: SharedStubs.ChordTuning) { kotlin.onTuningSelected(tuning: tuning.kotlin) }
     func onUseFlatsToggled(useFlats: Bool, from: SharedStubs.UseFlatsToggleLocation) { kotlin.onUseFlatsToggled(useFlats: useFlats, from: from.kotlin) }
     func onChordNotationChange(notation: SharedStubs.ChordNotation) { kotlin.onChordNotationChange(notation: notation.sameCase(in: Shared.ChordNotation.self)) }
-    func onChordsPinnedToggled(pinChords: Bool) { kotlin.onChordsPinnedToggled(pinChords: pinChords) }
+    func onChordsPinnedToggled(pinChords: Bool, landscape: Bool) {
+        kotlin.onChordsPinnedToggled(pinChords: pinChords, landscape: landscape)
+    }
     func onPinnedChordColumnsChange(columns: Int) { kotlin.onPinnedChordColumnsChange(columns: Int32(columns)) }
     func onSimplifyOpened() { kotlin.onSimplifyOpened() }
     func onSimplifyLevelChange(level: Int) { kotlin.onSimplifyLevelChange(level: Int32(level)) }

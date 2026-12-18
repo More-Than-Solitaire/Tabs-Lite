@@ -236,9 +236,15 @@ data class TabChordsUiState(
     val proAvailable: Boolean = true,
 
     /**
-     * Whether the user wants chord diagrams pinned to the top (tabs without chords show none anyway)
+     * Whether the user wants chord diagrams pinned to the top in portrait (tabs without chords show
+     * none anyway)
      */
-    val pinned: Boolean = Settings().pinChords,
+    val pinnedInPortrait: Boolean = Settings().pinChords,
+
+    /**
+     * Whether the user wants chord diagrams pinned down the side in landscape
+     */
+    val pinnedInLandscape: Boolean = Settings().pinChordsInLandscape,
 
     /**
      * How many chords wide the user made the pinned chords in landscape, or null for as many as it
@@ -267,6 +273,12 @@ data class TabChordsUiState(
      * The tunings the chord sheet offers for [instrument], with Pro ones left out as for [instrumentOptions]
      */
     val tuningOptions: List<ChordTuning> get() = ChordTuning.forInstrument(instrument).filter { proAvailable || !it.isPlus }
+
+    /**
+     * Whether the user wants the chords pinned in a [landscape] window ([TabPageLayout.isLandscape])
+     * or a portrait one
+     */
+    fun isPinned(landscape: Boolean): Boolean = if (landscape) pinnedInLandscape else pinnedInPortrait
 }
 
 /**
@@ -931,7 +943,8 @@ class TabViewModel(
             proAvailable = account.proAvailable,
             useFlats = settings.useFlats,
             chordNotation = settings.chordNotation,
-            pinned = settings.pinChords,
+            pinnedInPortrait = settings.pinChords,
+            pinnedInLandscape = settings.pinChordsInLandscape,
             pinnedColumns = settings.pinnedChordColumns,
             simplify = simplifyUiState(settings, isPlus, phoneSimplify),
         )
@@ -1983,8 +1996,14 @@ class TabViewModel(
         viewModelScope.launch { settings.setFontStyle(style) }
     }
 
-    fun onChordsPinnedToggled(pinChords: Boolean) {
-        viewModelScope.launch { settings.setPinChords(pinChords) }
+    /**
+     * Pin or unpin the chords in the orientation the screen is in ([landscape] or portrait), in this
+     * tab and in other tabs. Each orientation remembers its own choice.
+     */
+    fun onChordsPinnedToggled(pinChords: Boolean, landscape: Boolean) {
+        viewModelScope.launch {
+            if (landscape) settings.setPinChordsInLandscape(pinChords) else settings.setPinChords(pinChords)
+        }
     }
 
     /**
@@ -2394,7 +2413,7 @@ class TabViewModel(
                     content = command.markup,
                 )
             }
-            is CastCommand.PinChords -> onChordsPinnedToggled(command.chords.isNotEmpty())
+            is CastCommand.PinChords -> onChordsPinnedToggled(command.chords.isNotEmpty(), landscape = true)  // a TV is landscape
             else -> Unit
         }
     }

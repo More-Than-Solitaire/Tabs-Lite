@@ -14,13 +14,18 @@ export function defaultFontSize(phoneDefault: number, width: number, height: num
   return Math.min(width, height) >= TABLET_MIN_SIZE ? Math.round(phoneDefault * TABLET_TEXT_SCALE) : phoneDefault;
 }
 
+/** Whether the viewport is landscape, which remembers whether chords are pinned apart from portrait. Same rule as the app. */
+export function isLandscape(width: number, height: number): boolean {
+  return width > height;
+}
+
 /**
  * The most chord diagrams wide the pinned chords' rail at the right of the tab can be until the
  * user chooses its width: none in portrait (they're a row above the tab), two on landscape tablets,
  * one on landscape phones.
  */
 export function chordRailWidth(width: number, height: number): 0 | 1 | 2 {
-  if (width <= height) return 0;
+  if (!isLandscape(width, height)) return 0;
   return Math.min(width, height) >= TABLET_MIN_SIZE ? 2 : 1;
 }
 

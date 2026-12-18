@@ -40,7 +40,7 @@ class TabRemoteTest {
                         tab = tab,
                         chords = TabChordsUiState(
                             instrument = Instrument.Piano,
-                            pinned = true,
+                            pinnedInPortrait = true,
                             pinnedPianoChords = listOf("G", "C").mapNotNull { PianoChord.voicings(it)?.firstOrNull() },
                         ),
                         playlist = TabPlaylistUiState(title = "Campfire", nextEntryId = 2),
@@ -50,7 +50,7 @@ class TabRemoteTest {
                         onStop = {}, onPlayPause = {}, onPage = {}, onSeek = {}, onTranspose = {}, onSimplify = {},
                         onUseFlats = { asked += "flats $it" },
                         onZoom = {}, onSpeed = {}, onRetry = {},
-                        onPinChords = { asked += "pin $it" },
+                        onPinChords = { pin, landscape -> asked += "pin $pin" + if (landscape) " in landscape" else "" },
                     ),
                     onNavigateBack = {},
                     onChordClick = { asked += "chord $it" },

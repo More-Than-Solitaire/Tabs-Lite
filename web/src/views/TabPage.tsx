@@ -44,7 +44,7 @@ import { chordChoice } from '../model/chordInstruments';
 import { ChordDialog } from './components/ChordDialog';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
-import { chordRailWidth, defaultFontSize, isTablet, TAB_LINE_HEIGHT } from '../model/tabLayout';
+import { chordRailWidth, defaultFontSize, isLandscape, isTablet, TAB_LINE_HEIGHT } from '../model/tabLayout';
 import { TabDescription } from './components/TabDescription';
 import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
@@ -246,7 +246,10 @@ function TabView({
   const fontSize = settings.fontSize ?? defaultFontSize(DEFAULT_FONT_SIZE, viewport.width, viewport.height);
   const changeFontSize = (delta: number) =>
     updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, Math.max(MIN_FONT, (s.fontSize ?? fontSize) + delta)) }));
-  const railWidth = prefs.pinChords && hasChords ? chordRailWidth(viewport.width, viewport.height) : 0;
+  // portrait and landscape each remember whether the chords are pinned
+  const landscape = isLandscape(viewport.width, viewport.height);
+  const pinned = landscape ? prefs.pinChordsLandscape : prefs.pinChords;
+  const railWidth = pinned && hasChords ? chordRailWidth(viewport.width, viewport.height) : 0;
   const toolbar = useRef<HTMLDivElement>(null);
   const stickyHeight = useHeight(toolbar);
 
@@ -270,12 +273,12 @@ function TabView({
     choice: chordChoice(prefs, isPlus),
     useFlats: prefs.useFlats,
     notation: prefs.chordNotation,
-    pinned: prefs.pinChords,
-    onPinnedChange: (pinChords: boolean) => updatePrefs({ pinChords }),
+    pinned,
+    onPinnedChange: (pin: boolean) => updatePrefs(landscape ? { pinChordsLandscape: pin } : { pinChords: pin }),
     onChord: setOpenChord,
   };
   // in the side rail, pinned chords stick on their own, beside the tab
-  const pinnedAbove = prefs.pinChords && hasChords && railWidth === 0;
+  const pinnedAbove = pinned && hasChords && railWidth === 0;
 
   const content = (
     <>
