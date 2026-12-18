@@ -35,7 +35,7 @@ class CastRepository(
         .map {
             when (it) {
                 CastConnection.Disconnected -> CastUiState.Idle
-                CastConnection.Connecting -> CastUiState.Connecting
+                is CastConnection.Connecting -> CastUiState.Connecting(it.tvName)
                 is CastConnection.Connected -> CastUiState.Connected(it.tvName)
                 is CastConnection.Reconnecting -> CastUiState.Reconnecting(it.tvName)
                 is CastConnection.Failed -> CastUiState.Error(it.message)

@@ -81,6 +81,28 @@ class CastToTvTest {
     }
 
     @Test
+    fun theRemoteOpensWhileTheTvAppIsStillOpening() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        castTransport.holdNextConnect = true
+        connectToTv()
+
+        // right after picking the TV, rather than once its app has opened a few seconds later
+        val remote = tab.state.shown().cast.remote
+        assertEquals("Living room TV", remote?.tvName)
+        assertTrue(remote?.connecting == true)
+        assertFalse(remote?.ready == true)
+        // nothing can reach the TV before its app has opened
+        assertEquals(emptyList<CastCommand>(), castTransport.commands)
+
+        castTransport.tvAppOpens()
+        settle()
+        assertFalse(tab.state.shown().cast.remote?.connecting == true)
+        assertEquals(tabId, castTransport.commands.filterIsInstance<CastCommand.OpenTab>().first().tabId)
+    }
+
+    @Test
     fun theRemoteSendsWhatYouDoToTheTv() = app.scenario {
         val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
         signInWithPro("pro-user")
@@ -493,6 +515,19 @@ class CastToTvTest {
     }
 
     @Test
+    fun theBarSaysItsConnectingAwayFromTheRemote() = app.scenario {
+        signInWithPro("pro-user")
+        val bar = CastBarViewModel(cast)
+        castTransport.holdNextConnect = true
+        connectToTv()
+        assertEquals(CastBarUiState(visible = true, tvName = "Living room TV", connecting = true), bar.state.shown())
+
+        castTransport.tvAppOpens()
+        settle()
+        assertFalse(bar.state.shown().connecting)
+    }
+
+    @Test
     fun theBarGoesBackToThePlaylistTheTabWasOpenedFrom() = app.scenario {
         val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
         signInWithPro("pro-user")
@@ -523,6 +558,7 @@ class CastToTvTest {
         castTransport.failNextConnectWith = "timeout"
         connectToTv()
         assertEquals(Message.CastFailed, tab.state.shown().userMessage?.message)
+        assertNull(tab.state.shown().cast.remote)
     }
 
     @Test

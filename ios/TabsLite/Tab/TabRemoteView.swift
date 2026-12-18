@@ -54,9 +54,10 @@ struct TabRemoteView: View {
     /// Why the TV doesn't show the tab; one that took longer than expected may still have opened it
     private var problem: MessageKey? { remote.shownTabId != nil && remote.shownTabId == state.tab?.tabId ? nil : remote.problem }
 
-    private var isWaiting: Bool { remote.isReconnecting || (remote.shownTabId == nil && problem == nil) }
+    private var isWaiting: Bool { remote.isConnecting || remote.isReconnecting || (remote.shownTabId == nil && problem == nil) }
 
     private var statusText: String {
+        if remote.isConnecting { return L.s("tab_remote_connecting", remote.tvName) }
         if remote.isReconnecting { return L.s("tab_remote_reconnecting", remote.tvName) }
         if let problem { return L.s(problem.rawValue) }
         return isWaiting ? L.s("tab_remote_waiting") : L.s("tab_remote_casting_to", remote.tvName)

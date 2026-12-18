@@ -369,12 +369,14 @@ data class TabCastUiState(
 /**
  * The TV this phone controls, and what it shows ([tv] is null until it has said anything)
  *
+ * @param connecting The session is still starting, while the TV app opens, so nothing can be sent yet
  * @param reconnecting The link to the TV dropped and may come back by itself
  * @param problem Why the TV doesn't show the tab, once waiting for it has been given up
  */
 data class TabRemoteUiState(
     val tvName: String,
     val tv: CastTvMessage.State? = null,
+    val connecting: Boolean = false,
     val reconnecting: Boolean = false,
     val problem: Message? = null,
 ) {
@@ -1091,6 +1093,8 @@ class TabViewModel(
     } else {
         combine(cast.uiState, cast.tvState, castProblem) { ui, tv, problem ->
             when (ui) {
+                // the remote opens at once, rather than after the seconds the TV app takes to open
+                is CastUiState.Connecting -> TabRemoteUiState(ui.tvName, connecting = true)
                 is CastUiState.Connected -> TabRemoteUiState(ui.tvName, tv, problem = problem)
                 is CastUiState.Reconnecting -> TabRemoteUiState(ui.tvName, tv, reconnecting = true)
                 else -> null
@@ -2099,8 +2103,8 @@ class TabViewModel(
             }
             viewModelScope.launch {
                 // the remote replaces this tab, so nothing here could stop it scrolling, or listening for chords
-                cast.uiState.map { it is CastUiState.Connected }.distinctUntilChanged().collect { connected ->
-                    if (connected) screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
+                cast.uiState.map { it is CastUiState.Connecting || it is CastUiState.Connected }.distinctUntilChanged().collect { casting ->
+                    if (casting) screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
                 }
             }
             viewModelScope.launch { screenShown.collect { cast.tabScreenShown(this@TabViewModel, it) } }

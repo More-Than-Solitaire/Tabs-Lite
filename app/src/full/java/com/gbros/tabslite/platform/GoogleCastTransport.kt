@@ -50,13 +50,14 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
 
     private val listener = object : SessionManagerListener<CastSession> {
         override fun onSessionStarting(session: CastSession) {
-            _connection.value = CastConnection.Connecting
+            // the TV app is launched next, which can take a few seconds after the Cast button stops animating
+            _connection.value = CastConnection.Connecting(session.startingTvName)
         }
 
         override fun onSessionStarted(session: CastSession, sessionId: String) = attach(session)
         override fun onSessionResuming(session: CastSession, sessionId: String) {
             // also how a suspended session comes back, which is still reconnecting
-            _connection.update { it as? CastConnection.Reconnecting ?: CastConnection.Connecting }
+            _connection.update { it as? CastConnection.Reconnecting ?: CastConnection.Connecting(session.startingTvName) }
         }
 
         override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) = attach(session)
@@ -96,6 +97,10 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
 
     private val CastSession.tvName: String get() = castDevice?.friendlyName ?: "TV"
 
+    /** Before the session has started its device may not be known yet, but the route picked in the Cast dialog is */
+    private val CastSession.startingTvName: String
+        get() = castDevice?.friendlyName ?: MediaRouter.getInstance(context).selectedRoute.name.takeIf { it.isNotBlank() } ?: "TV"
+
     private fun detach(ended: CastSession) {
         if (session === ended) {
             try {
@@ -118,7 +123,7 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
         if (route == null) {
             _connection.value = CastConnection.Failed("TV not found")
         } else {
-            _connection.value = CastConnection.Connecting
+            _connection.value = CastConnection.Connecting(route.name)
             route.select()
         }
     }

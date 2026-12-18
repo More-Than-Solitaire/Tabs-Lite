@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.stateIn
  *
  * @param visible Whether this phone is casting and no remote is in front
  * @param title The song on the TV, or null while it has none yet or the link is down
+ * @param connecting The session is still starting, while the TV app opens
  * @param tabId The tab a tap opens the remote of, or null if there's none yet
  * @param entryId The playlist entry to open it from, so the remote has the next song
  */
@@ -21,6 +22,7 @@ data class CastBarUiState(
     val visible: Boolean = false,
     val tvName: String = "",
     val title: String? = null,
+    val connecting: Boolean = false,
     val reconnecting: Boolean = false,
     val tabId: String? = null,
     val entryId: Int? = null,
@@ -30,6 +32,7 @@ data class CastBarUiState(
 class CastBarViewModel(private val cast: CastRepository) : ViewModel() {
     val state: StateFlow<CastBarUiState> = combine(cast.uiState, cast.tvState, cast.tabScreens) { ui, tv, tabScreens ->
         val tvName = when (ui) {
+            is CastUiState.Connecting -> ui.tvName
             is CastUiState.Connected -> ui.tvName
             is CastUiState.Reconnecting -> ui.tvName
             else -> null
@@ -41,6 +44,7 @@ class CastBarViewModel(private val cast: CastRepository) : ViewModel() {
             visible = true,
             tvName = tvName,
             title = tv?.title,
+            connecting = ui is CastUiState.Connecting,
             reconnecting = ui is CastUiState.Reconnecting,
             tabId = tabId,
             entryId = cast.requestedEntryId.takeIf { tabId == cast.requestedTabId },

@@ -356,6 +356,7 @@
     <string name="tab_transpose">Transpose: %d</string>
     <string name="cast_bar_open" translation_description="Accessibility description of what tapping the bar at the bottom of the screen does while casting to a TV: it opens the phone\'s remote for the tab on the TV">Open the remote</string>
     <string name="tab_remote_casting_to" translation_description="Shown on the tab screen while the phone controls a TV that's showing the tab. %1$s is the TV's name">Showing on %1$s</string>
+    <string name="tab_remote_connecting" translation_description="Shown on the phone's remote right after picking a TV to cast to, while the TV app opens on it. %1$s is the TV's name">Connecting to %1$s…</string>
     <string name="tab_remote_waiting" translation_description="Shown while the phone waits for the TV to open the tab it asked for">Opening the tab on the TV…</string>
     <string name="tab_remote_reconnecting" translation_description="Shown on the phone's remote while the connection to the TV is lost and may come back. %1$s is the TV's name">Reconnecting to %1$s…</string>
     <string name="tab_remote_retry" translation_description="Button on the phone's remote that asks the TV again to open the tab">Try again</string>
