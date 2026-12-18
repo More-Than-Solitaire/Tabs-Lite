@@ -40,14 +40,8 @@ import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * Joins a private tab or playlist opened from an invite link: a sheet over its screen asking the
- * user to sign in, then for the name its owner sees. Goes away once the user can open it.
- *
- * @param onJoined Called once the user can open it: they joined, or already had access
- * @param onNavigateToAccount Opens the account screen to sign in
- * @param visible Whether the sheet is open; the user can close it and open it again from the
- * screen (its Join button)
- * @param onDismiss Called when the user closes the sheet
+ * Sheet over an invite link's private tab or playlist that asks the user to sign in, then for the name its owner sees;
+ * shown while [visible] until they can open it (joined or already had access), when [onJoined] is called.
  */
 @Composable
 fun JoinWithInvite(
@@ -82,6 +76,7 @@ fun JoinWithInvite(
     }
 }
 
+/** The join sheet for [state], over the current screen */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JoinSheet(
@@ -99,6 +94,7 @@ fun JoinSheet(
     }
 }
 
+/** The join sheet's text, then a sign-in button, a spinner while checking, or the name field and Join button */
 @Composable
 private fun JoinSheetContent(
     state: JoinUiState,
@@ -159,6 +155,7 @@ private fun JoinSheetContent(
     }
 }
 
+/** Preview of the join sheet signed in, with a name filled in */
 @Composable @Preview(showBackground = true)
 private fun JoinSheetPreview() {
     AppTheme {
@@ -166,6 +163,7 @@ private fun JoinSheetPreview() {
     }
 }
 
+/** Preview of the join sheet signed out */
 @Composable @Preview(showBackground = true)
 private fun JoinSheetSignedOutPreview() {
     AppTheme {
@@ -173,6 +171,7 @@ private fun JoinSheetSignedOutPreview() {
     }
 }
 
+/** Preview of the join sheet after an expired invite */
 @Composable @Preview(showBackground = true)
 private fun JoinSheetExpiredPreview() {
     AppTheme {

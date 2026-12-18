@@ -31,26 +31,26 @@ import kotlin.math.min
 
 /** Which white key (0-6) each semitone of an octave falls on or just after */
 private val WHITE_KEY_INDEX = intArrayOf(0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6)
+/** Whether each semitone of an octave, from C, is a black key */
 private val IS_BLACK_KEY = booleanArrayOf(false, true, false, true, false, false, true, false, true, false, true, false)
 
 /** White key height as a multiple of its width */
 private const val WHITE_KEY_ASPECT = 4f
+/** Black key width as a fraction of a white key's */
 private const val BLACK_KEY_WIDTH_RATIO = 0.6f
+/** Black key height as a fraction of a white key's */
 private const val BLACK_KEY_HEIGHT_RATIO = 0.62f
 
-// keys keep their real-life colors in both light and dark themes
+/** Color of an unpressed white key, the same in light and dark themes, like a real one */
 private val WHITE_KEY_COLOR = Color(0xFFFAFAFA)
+/** Color of an unpressed black key, the same in light and dark themes */
 private val BLACK_KEY_COLOR = Color(0xFF212121)
+/** Color of every key's outline */
 private val KEY_OUTLINE_COLOR = Color(0xFF424242)
 
 /**
- * Draws a piano keyboard with the keys of [voicing] highlighted. The keyboard always starts on a C
- * and shows at least two octaves, more if the voicing needs them. It's scaled to fit the space it's
- * given and centered in it.
- *
- * @param showNoteNames Whether to label the pressed keys with their note names
- * @param useFlats Whether note names use flats (Bb) or sharps (A#)
- * @param notation How note names are written
+ * A piano keyboard from C, of at least two octaves, with [voicing]'s keys (and a slash chord's bass key in another color)
+ * highlighted and, if [showNoteNames], labelled; scaled to fit and centred.
  */
 @Composable
 fun PianoKeyboard(
@@ -151,8 +151,7 @@ fun PianoKeyboard(
     }
 }
 
-//region preview
-
+/** Preview of every voicing of Am7. */
 @Preview
 @Composable
 private fun PianoKeyboardPreview() {
@@ -174,6 +173,7 @@ private fun PianoKeyboardPreview() {
     }
 }
 
+/** Preview of D/F#, with its bass key. */
 @Preview
 @Composable
 private fun PianoKeyboardSlashChordPreview() {
@@ -190,6 +190,7 @@ private fun PianoKeyboardSlashChordPreview() {
     }
 }
 
+/** Preview of a small keyboard without note names. */
 @Preview
 @Composable
 private fun PianoKeyboardSmallPreview() {
@@ -204,5 +205,3 @@ private fun PianoKeyboardSmallPreview() {
         }
     }
 }
-
-//endregion

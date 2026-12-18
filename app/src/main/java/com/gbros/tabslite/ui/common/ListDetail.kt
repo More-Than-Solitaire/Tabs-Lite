@@ -56,27 +56,24 @@ import kotlinx.serialization.json.Json
  */
 @Serializable
 sealed interface TabTarget {
+    /** A tab by its ID, with where it was opened from */
     @Serializable
     data class Tab(val tabId: String, val source: TabSource) : TabTarget
 
+    /** A playlist entry, with where it was opened from if known */
     @Serializable
     data class PlaylistEntry(val entryId: Int, val source: TabSource?) : TabTarget
 }
 
-/**
- * What the tab pane of a [TabListDetail] can do besides showing its tab
- *
- * @param listShown Whether the list is shown beside the tab (false when the user hid it to play,
- * or the window is too narrow for both)
- * @param onToggleList Hides or shows the list beside the tab; null when the window is too narrow
- * for both, where Back returns to the list instead
- * @param onOpen Shows another tab in the pane, e.g. the next one in a playlist or another version
- * @param onClose Goes back to the list, when the window is too narrow for both
- */
+/** What the tab pane of a [TabListDetail] can do besides showing its tab */
 class TabPaneControls(
+    /** Whether the list is shown beside the tab */
     val listShown: Boolean,
+    /** Hides or shows the list beside the tab; null when the tab can't be shown beside the list */
     val onToggleList: (() -> Unit)?,
+    /** Shows another tab in the pane, e.g. the next one in a playlist or another version */
     val onOpen: (TabTarget) -> Unit,
+    /** Closes the tab and shows the list again */
     val onClose: () -> Unit,
 )
 
@@ -85,13 +82,14 @@ class TabPaneControls(
  * screen, so list screens don't reference it.
  */
 fun interface TabPane {
+    /** The pane's content showing [target] */
     @Composable
     fun Content(target: TabTarget, controls: TabPaneControls)
 }
 
 /**
- * The [SavedStateHandle] for a ViewModel being created, kept when the app's process is stopped; or, for a tab in a
- * [TabListDetail]'s pane, whose ViewModel store keeps no saved state, one that isn't kept
+ * The [SavedStateHandle] for a ViewModel being created, kept when the process is stopped; or, for a tab
+ * in a [TabListDetail]'s pane, whose ViewModel store keeps no saved state, one that isn't kept
  */
 fun CreationExtras.savedStateHandleIfKept(): SavedStateHandle =
     if (this[SAVED_STATE_REGISTRY_OWNER_KEY] != null && this[VIEW_MODEL_STORE_OWNER_KEY] != null) createSavedStateHandle() else SavedStateHandle()
@@ -100,14 +98,8 @@ fun CreationExtras.savedStateHandleIfKept(): SavedStateHandle =
 val LIST_PANE_WIDTH = 360.dp
 
 /**
- * A list of songs that shows the tab the user picks beside it instead of navigating to it, on a
- * wide window (expanded width, and taller than a phone in landscape). The tab has a control to hide
- * the list while playing. On narrower windows it's just the [list], which navigates.
- *
- * @param tabPane Shows the picked tab; null to always navigate
- * @param listWidth How wide the list is beside the tab
- * @param list The list screen, given a function that opens a tab: in the pane beside it if the
- * window is wide enough, otherwise by calling the navigation passed with it
+ * A song list that shows the picked tab beside it on a wide window (two panes, at least medium height, not a TV)
+ * instead of navigating; [list] gets a function that does either, and a null [tabPane] always navigates.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -117,7 +109,6 @@ fun TabListDetail(
     list: @Composable (openTab: (target: TabTarget, navigate: () -> Unit) -> Unit) -> Unit,
 ) {
     var selected by rememberSaveable(stateSaver = TabTargetSaver) { mutableStateOf<TabTarget?>(null) }
-    // the user hid the list to play
     var listHidden by rememberSaveable { mutableStateOf(false) }
 
     val adaptiveInfo = currentWindowAdaptiveInfo()
@@ -135,9 +126,8 @@ fun TabListDetail(
         list(openTab)
         return
     }
-    // A window too narrow for two panes (a phone) shows just the list, which navigates. It's still
-    // shown through the scaffold, so it stays at the same place in the composition when the window
-    // gets wide enough for both, as when a tablet is rotated, and what it saved is restored.
+    // A narrow window shows just the list, but still through the scaffold, so it stays at the same place in the
+    // composition when the window gets wide enough for both (a tablet rotated) and what it saved is restored.
 
     val showBoth = wide && !listHidden
     val value = calculateThreePaneScaffoldValue(
@@ -209,6 +199,7 @@ fun TabListDetail(
     )
 }
 
+/** Placeholder in the tab pane before a tab is picked */
 @Composable
 private fun NoTabPicked() {
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -223,8 +214,9 @@ private fun NoTabPicked() {
     }
 }
 
-/** Test tags of the two panes, for tests */
+/** Test tag of the list pane */
 const val LIST_PANE_TAG = "list_pane"
+/** Test tag of the tab pane */
 const val TAB_PANE_TAG = "tab_pane"
 
 /**
@@ -232,9 +224,12 @@ const val TAB_PANE_TAG = "tab_pane"
  * survive configuration changes) and cleared when another tab replaces it
  */
 private class PaneViewModelStores : ViewModel() {
+    /** The tab whose ViewModels [store] holds */
     private var target: TabTarget? = null
+    /** The ViewModels of the tab shown, or null before one is */
     private var store: ViewModelStore? = null
 
+    /** An owner of [target]'s ViewModel store, clearing the previous tab's when [target] changes */
     fun ownerFor(target: TabTarget): ViewModelStoreOwner {
         val current = store
         val kept = if (current != null && this.target == target) {
@@ -256,6 +251,7 @@ private class PaneViewModelStores : ViewModel() {
     }
 }
 
+/** Saves the picked [TabTarget] as JSON */
 private val TabTargetSaver = Saver<TabTarget?, String>(
     save = { target -> target?.let { Json.encodeToString(it) } },
     restore = { Json.decodeFromString<TabTarget>(it) },

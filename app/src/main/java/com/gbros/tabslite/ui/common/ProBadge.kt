@@ -50,6 +50,7 @@ fun ProBadge(isPlus: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
+/** Preview of [ProBadge] with and without Pro */
 @Composable @Preview
 private fun ProBadgePreview() {
     AppTheme {

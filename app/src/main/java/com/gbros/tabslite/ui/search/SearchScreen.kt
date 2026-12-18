@@ -69,29 +69,25 @@ import com.gbros.tabslite.ui.common.label
 import kotlinx.serialization.Serializable
 
 
-/**
- * Search results for a query, as typed in a search bar
- */
+/** Search results for a query, as typed in a search bar */
 @Serializable
 data class SearchRoute(val query: String)
 
-/**
- * Every song by an artist, from an artist name on a tab
- */
+/** Every song by an artist, from an artist name on a tab */
 @Serializable
 data class ArtistSongsRoute(val artistId: String, val artistName: String = "")
 
+/** Opens the search results for [query] */
 fun NavController.navigateToSearch(query: String) {
     navigate(SearchRoute(query))
 }
 
+/** Opens every song by the artist with [artistId] */
 fun NavController.navigateToArtistSongs(artistId: String, artistName: String) {
     navigate(ArtistSongsRoute(artistId, artistName))
 }
 
-/**
- * Search by title (the normal search)
- */
+/** Registers the search results' destination: search by title (the normal search) */
 fun NavGraphBuilder.searchScreen(
     onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
     onNavigateToSearch: (String) -> Unit,
@@ -116,9 +112,7 @@ fun NavGraphBuilder.searchScreen(
     }
 }
 
-/**
- * Every song by an artist
- */
+/** Registers the destination with every song by an artist */
 fun NavGraphBuilder.artistSongsScreen(
     onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
     onNavigateToSearch: (String) -> Unit,
@@ -142,9 +136,7 @@ fun NavGraphBuilder.artistSongsScreen(
     }
 }
 
-/**
- * Connects a [SearchViewModel] to the [SearchScreen], for each of the routes above
- */
+/** Connects a [SearchViewModel] to the [SearchScreen], for each of the routes above */
 @Composable
 private fun SearchDestination(
     query: String = "",
@@ -181,6 +173,7 @@ private fun SearchDestination(
     }
 }
 
+/** Song search results, with the search bar, type filter and paging as the list scrolls to the end */
 @Composable
 fun SearchScreen(
     state: SearchUiState,
@@ -295,9 +288,7 @@ fun SearchScreen(
     }
 }
 
-/**
- * A message in the middle of the screen, in place of the results
- */
+/** A message in the middle of the screen, in place of the results */
 @Composable
 private fun CenteredMessage(content: @Composable () -> Unit) {
     Box(
@@ -310,9 +301,7 @@ private fun CenteredMessage(content: @Composable () -> Unit) {
     }
 }
 
-/**
- * Why a page of results couldn't be loaded, with a button to try again
- */
+/** Why a page of results couldn't be loaded, with a button to try again */
 @Composable
 private fun SearchErrorCard(error: LoadingState.Error, onRetry: () -> Unit) {
     ErrorCard(text = stringResource(error.message.stringRes())) {
@@ -322,9 +311,7 @@ private fun SearchErrorCard(error: LoadingState.Error, onRetry: () -> Unit) {
     }
 }
 
-/**
- * Offers to write a tab for the song that was searched for, for when it isn't among the results
- */
+/** Offers to write a tab for the song that was searched for, for when it isn't among the results */
 @Composable
 private fun WriteTabRow(query: String, onClick: () -> Unit) {
     Column(
@@ -343,9 +330,7 @@ private fun WriteTabRow(query: String, onClick: () -> Unit) {
     }
 }
 
-/**
- * Chips that pick which kinds of tab the results include
- */
+/** Chips that pick which kinds of tab the results include */
 @Composable
 private fun TabTypeFilter(selectedTypes: Set<TabType>, onTypeToggled: (TabType) -> Unit) {
     Row(
@@ -369,16 +354,17 @@ private fun TabTypeFilter(selectedTypes: Set<TabType>, onTypeToggled: (TabType) 
     }
 }
 
-//#region preview
-
+/** A tab for the previews' results */
 private val tabForPreview = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
 
+/** Three songs' search results, for the previews */
 private val resultsForPreview = listOf(
     SongSearchResult(tabForPreview, mapOf(TabType.Chords to 6, TabType.Tabs to 3)),
     SongSearchResult(tabForPreview.copy(tabId = "2", songId = "1", artistName = "Other Band"), mapOf(TabType.Chords to 2)),
     SongSearchResult(tabForPreview.copy(tabId = "3", songId = "2", artistName = "Third Band"), mapOf(TabType.Tabs to 1)),
 )
 
+/** Preview of [SearchScreen] with results */
 @Composable
 @PhoneAndTabletPreviews
 private fun SearchScreenPreview() {
@@ -401,6 +387,7 @@ private fun SearchScreenPreview() {
     }
 }
 
+/** Preview of [SearchScreen] after a page of results failed to load */
 @Composable
 @Preview
 private fun SearchScreenPreviewError() {
@@ -418,5 +405,3 @@ private fun SearchScreenPreviewError() {
         )
     }
 }
-
-//#endregion

@@ -23,6 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TabTextTapTest {
+    /** Shows the tab content */
     @get:Rule
     val compose = createComposeRule()
 

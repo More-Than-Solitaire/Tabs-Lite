@@ -73,21 +73,18 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.serialization.Serializable
 
 /**
- * The tuner's instrument and tuning picker
- *
- * @param instrument The name of the [TunerInstrument] whose tunings are shown first, or null to
- * start on the list of instruments
+ * The tuner's instrument and tuning picker, starting on the tunings of the [TunerInstrument] named [instrument], or
+ * on the list of instruments if it's null
  */
 @Serializable
 data class TuningPickerRoute(val instrument: String? = null)
 
-/**
- * Open the tuning picker on [instrument]'s tunings (Back goes to the list of instruments)
- */
+/** Opens the tuning picker on [instrument]'s tunings (on a narrow screen, Back goes to the list of instruments) */
 fun NavController.navigateToTuningPicker(instrument: TunerInstrument) {
     navigate(TuningPickerRoute(instrument.name))
 }
 
+/** Registers the tuning picker's destination, which goes back once a tuning is picked or saved */
 fun NavGraphBuilder.tuningPickerScreen(
     onNavigateBack: () -> Unit,
     onNavigateToAccount: () -> Unit,
@@ -117,20 +114,14 @@ fun NavGraphBuilder.tuningPickerScreen(
     }
 }
 
-/**
- * The display name of a tuning: its custom name, or its built-in name
- */
+/** The display name of a tuning: its custom name, or its built-in name (empty if it has neither) */
 @Composable
 fun tuningName(tuning: Tuning): String = tuning.customName ?: tuning.name?.let { stringResource(it.nameRes) }.orEmpty()
 
-/**
- * The tuning's notes, e.g. "E A D G B E"
- */
+/** The tuning's notes, e.g. "E A D G B E" */
 fun tuningNotes(tuning: Tuning, useFlats: Boolean, notation: ChordNotation = ChordNotation.English): String = tuning.strings.joinToString(" ") { Note.name(it, useFlats, notation) }
 
-/**
- * The headings the list of instruments is grouped under
- */
+/** The headings the list of instruments is grouped under */
 private enum class InstrumentGroup(@param:StringRes val nameRes: Int) {
     Guitars(R.string.tuner_group_guitars),
     Basses(R.string.tuner_group_basses),
@@ -138,6 +129,7 @@ private enum class InstrumentGroup(@param:StringRes val nameRes: Int) {
     Orchestral(R.string.tuner_group_orchestral),
 }
 
+/** The heading this instrument is listed under */
 private val TunerInstrument.group: InstrumentGroup
     get() = when (this) {
         TunerInstrument.Guitar, TunerInstrument.BaritoneGuitar, TunerInstrument.Guitar7, TunerInstrument.Guitar12 -> InstrumentGroup.Guitars
@@ -146,22 +138,16 @@ private val TunerInstrument.group: InstrumentGroup
         TunerInstrument.Violin, TunerInstrument.Viola, TunerInstrument.Cello -> InstrumentGroup.Orchestral
     }
 
-/**
- * Guitars (6-string, baritone, then by string count), then the rest in the order they're declared
- */
+/** Guitars (6-string, baritone, then by string count), then the rest in the order they're declared */
 private val instrumentOrder: List<TunerInstrument> = listOf(TunerInstrument.Guitar, TunerInstrument.BaritoneGuitar, TunerInstrument.Guitar7, TunerInstrument.Guitar12) +
     TunerInstrument.entries.filter { it.group != InstrumentGroup.Guitars }
 
-/**
- * Below this width the instruments and tunings are separate pages; at or above it they're side
- * by side
- */
+/** Below this width the instruments and tunings are separate pages; at or above it they're side by side */
 private val TWO_PANE_MIN_WIDTH = 600.dp
 
 /**
- * Picks the tuner's instrument and tuning: a list of instruments, then the chosen instrument's
- * tunings (side by side on wide screens). Pro-only options are shown with a lock and open the Pro
- * screen when tapped by someone without Pro.
+ * Picks the tuner's instrument and tuning: a list of instruments, then the chosen instrument's tunings (side by
+ * side on wide screens). Without Pro, Pro options show a lock, and Pro tunings open the Pro screen when tapped.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -186,7 +172,6 @@ fun TuningPickerScreen(
         val tuningsPage = shownInstrument?.takeIf { !twoPane }
         val onTunings = tuningsPage != null
 
-        // Back from an instrument's tunings returns to the list of instruments
         BackHandler(enabled = onTunings, onBack = onShowInstrumentList)
 
         val tunings = @Composable { instrument: TunerInstrument, modifier: Modifier ->
@@ -270,10 +255,8 @@ fun TuningPickerScreen(
 }
 
 /**
- * Every instrument, grouped under headings. The one the tuner is set to shows its tuning.
- *
- * @param highlighted The instrument whose tunings are shown beside the list, if any
- * @param showChevrons Whether rows show that they open another page
+ * Every instrument, grouped under headings, with the tuner's current one showing its tuning. [highlighted] is the
+ * instrument whose tunings are shown beside the list, if any; [showChevrons] marks rows as opening another page.
  */
 @Composable
 private fun InstrumentList(
@@ -326,9 +309,7 @@ private fun InstrumentList(
     }
 }
 
-/**
- * The built-in and custom tunings for [instrument], and a button to create a custom one
- */
+/** The built-in and custom tunings for [instrument], and a button to create a custom one */
 @Composable
 private fun TuningList(
     instrument: TunerInstrument,
@@ -407,12 +388,14 @@ private fun TuningList(
     }
 }
 
+/** Adds space at the end of the list for the navigation bar */
 private fun LazyListScope.bottomInsetSpacer() {
     item(key = "bottom_inset") {
         Spacer(Modifier.padding(PaddingValues(bottom = 16.dp)).windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
 
+/** A heading in the instrument or tuning list */
 @Composable
 private fun SectionHeading(text: String) {
     Text(
@@ -423,6 +406,7 @@ private fun SectionHeading(text: String) {
     )
 }
 
+/** A check if [isSelected], else a lock if [isLocked], else a blank space of the same size */
 @Composable
 private fun SelectionIcon(isSelected: Boolean, isLocked: Boolean) {
     when {
@@ -432,6 +416,7 @@ private fun SelectionIcon(isSelected: Boolean, isLocked: Boolean) {
     }
 }
 
+/** A tuning's name and notes, with a check if selected or a lock if locked, and optional [trailing] buttons */
 @Composable
 private fun TuningRow(
     tuning: Tuning,
@@ -451,13 +436,13 @@ private fun TuningRow(
     )
 }
 
-//#region previews
-
+/** A picker state with a Guitar tuning selected and one custom tuning, for the previews */
 private val previewState = TuningPickerUiState(
     selected = TuningPresets.forInstrument(TunerInstrument.Guitar)[1],
     customTunings = listOf(Tuning("custom_1", TunerInstrument.Guitar, listOf(40, 45, 50, 55, 59, 62), isPlus = true, customName = "Double drop D")),
 )
 
+/** [TuningPickerScreen] with [state], for the previews */
 @Composable
 private fun TuningPickerForPreview(state: TuningPickerUiState) {
     AppTheme {
@@ -474,16 +459,17 @@ private fun TuningPickerForPreview(state: TuningPickerUiState) {
     }
 }
 
+/** Preview of the list of instruments */
 @Preview
 @Composable
 private fun TuningPickerInstrumentsPreview() = TuningPickerForPreview(previewState)
 
+/** Preview of Guitar's tunings */
 @Preview
 @Composable
 private fun TuningPickerTuningsPreview() = TuningPickerForPreview(previewState.copy(instrument = TunerInstrument.Guitar))
 
+/** Preview of the instruments and tunings side by side, in the dark theme */
 @Preview(widthDp = 800, heightDp = 400, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun TuningPickerTwoPanePreview() = TuningPickerForPreview(previewState.copy(instrument = TunerInstrument.Guitar))
-
-//#endregion

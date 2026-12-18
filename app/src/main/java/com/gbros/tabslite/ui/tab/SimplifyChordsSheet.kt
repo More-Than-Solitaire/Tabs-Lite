@@ -45,20 +45,25 @@ import com.gbros.tabslite.ui.common.styledStringResource
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.roundToInt
 
-/**
- * What the user can do in the simplify chords sheet
- */
+/** What the user can do in the simplify chords sheet */
 data class SimplifyChordsActions(
     /** The sheet was opened from the Simplify button or the chord settings menu */
     val onOpened: () -> Unit = {},
+    /** The slider was let go on a different level */
     val onLevelChange: (level: Int) -> Unit = {},
+    /** The Customize switch was flipped */
     val onCustomizeToggled: (customize: Boolean) -> Unit = {},
+    /** A kind of chord other than major was tapped, to keep it or not */
     val onQualityToggled: (quality: ChordQuality, keep: Boolean) -> Unit = { _, _ -> },
+    /** The keep bass notes checkbox was toggled */
     val onKeepBassToggled: (keep: Boolean) -> Unit = {},
+    /** The keep repeated chords checkbox was toggled */
     val onKeepRepeatsToggled: (keep: Boolean) -> Unit = {},
+    /** The user asked to get Tabs Lite Pro to customize */
     val onNavigateToAccount: () -> Unit = {},
 )
 
+/** The name of simplify [level]. */
 @StringRes
 private fun levelName(level: Int): Int = when (level) {
     0 -> R.string.simplify_level_0
@@ -68,6 +73,7 @@ private fun levelName(level: Int): Int = when (level) {
     else -> R.string.simplify_level_4
 }
 
+/** What simplify [level] keeps. */
 @StringRes
 private fun levelDescription(level: Int): Int = when (level) {
     0 -> R.string.simplify_level_0_description
@@ -77,10 +83,7 @@ private fun levelDescription(level: Int): Int = when (level) {
     else -> R.string.simplify_level_4_description
 }
 
-/**
- * The button under the version picker that opens the simplify sheet: "Simplify" while chords are
- * shown as written, otherwise a couple of words saying how they're simplified
- */
+/** The button that opens the simplify sheet: "Simplify" while chords are as written, otherwise how they're simplified */
 @Composable
 fun SimplifyChordsButton(state: SimplifyChordsUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     if (!state.active) {
@@ -94,9 +97,7 @@ fun SimplifyChordsButton(state: SimplifyChordsUiState, onClick: () -> Unit, modi
     }
 }
 
-/**
- * A couple of words saying how chords are simplified, for while they are
- */
+/** A couple of words saying how chords are simplified, for while they are */
 fun SimplifyChordsUiState.shortLabelResId(): Int = when {
     isCustom -> R.string.simplify_custom
     level == 0 -> R.string.simplify_short_0
@@ -105,10 +106,7 @@ fun SimplifyChordsUiState.shortLabelResId(): Int = when {
     else -> R.string.simplify_short_3
 }
 
-/**
- * Pick how far chords are simplified: a slider from Beginner to Advanced, and (with Tabs Lite Pro)
- * exactly which kinds of chord to keep
- */
+/** A sheet to pick how far chords are simplified, from Beginner to Advanced, and (with Pro) which kinds of chord to keep */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SimplifyChordsSheet(state: SimplifyChordsUiState, actions: SimplifyChordsActions, onDismiss: () -> Unit) {
@@ -118,6 +116,7 @@ fun SimplifyChordsSheet(state: SimplifyChordsUiState, actions: SimplifyChordsAct
     }
 }
 
+/** The simplify sheet's content: the level slider and, if [SimplifyChordsUiState.showCustomize], the Customize section. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: SimplifyChordsActions) {
@@ -197,6 +196,7 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
     }
 }
 
+/** A checkbox with its [label], for a customize option. */
 @Composable
 private fun CheckboxRow(@StringRes label: Int, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -205,6 +205,7 @@ private fun CheckboxRow(@StringRes label: Int, checked: Boolean, enabled: Boolea
     }
 }
 
+/** Preview of the sheet at level 1. */
 @Composable @Preview(showBackground = true)
 private fun SimplifyChordsPreview() {
     AppTheme {
@@ -212,6 +213,7 @@ private fun SimplifyChordsPreview() {
     }
 }
 
+/** Preview of the sheet customized, with Pro. */
 @Composable @Preview(showBackground = true)
 private fun SimplifyChordsCustomPreview() {
     AppTheme {
@@ -222,6 +224,7 @@ private fun SimplifyChordsCustomPreview() {
     }
 }
 
+/** Preview of the Customize section locked without Pro. */
 @Composable @Preview(showBackground = true)
 private fun SimplifyChordsLockedPreview() {
     AppTheme {

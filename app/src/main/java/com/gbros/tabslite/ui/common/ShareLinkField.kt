@@ -58,9 +58,7 @@ fun ShareLinkField(link: String, modifier: Modifier = Modifier) {
     )
 }
 
-/**
- * Open the system share sheet to send an invite or shared link
- */
+/** Open the system share sheet to send an invite or shared link */
 fun sendLink(context: Context, link: String, title: String) {
     val sendIntent = Intent().apply {
         action = Intent.ACTION_SEND
@@ -71,6 +69,7 @@ fun sendLink(context: Context, link: String, title: String) {
     context.startActivity(Intent.createChooser(sendIntent, null))
 }
 
+/** Preview of [ShareLinkField] with a long link */
 @Composable @Preview
 private fun ShareLinkFieldPreview() {
     AppTheme {

@@ -19,6 +19,7 @@ import org.robolectric.shadows.ShadowAudioRecord
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Two [MicrophoneAudioInput]s recording one after the other, under Robolectric's [ShadowAudioRecord] */
 @RunWith(RobolectricTestRunner::class)
 class MicrophoneAudioInputTest {
     /**
@@ -31,6 +32,7 @@ class MicrophoneAudioInputTest {
      */
     private val overlapped = AtomicBoolean(false)
 
+    /** Removes the fake audio source after each test */
     @After
     fun tearDown() = ShadowAudioRecord.clearSource()
 
@@ -67,8 +69,11 @@ class MicrophoneAudioInputTest {
     }
 
     private companion object {
+        /** The window size, in samples, the test listens with */
         const val WINDOW = 4096
+        /** How many new samples there are between windows */
         const val HOP = 1024
+        /** How long each fake read blocks, in milliseconds */
         const val READ_MS = 50L
     }
 }

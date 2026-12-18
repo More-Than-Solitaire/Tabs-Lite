@@ -26,9 +26,11 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class ChordWrapTest {
+    /** Shows the tab content */
     @get:Rule
     val compose = createComposeRule()
 
+    /** A line of lyrics with chords, which the tests add more chords after */
     private val line = "{ch:G}Next year all our troubles will be out of {ch:B7}sight"
 
     /** The top of each chord's button, by name */

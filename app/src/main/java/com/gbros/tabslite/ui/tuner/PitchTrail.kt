@@ -18,20 +18,14 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.abs
 import kotlin.math.sin
 
-/**
- * How many cents either side of center the trail shows
- */
+/** How many cents either side of center the trail shows */
 private const val TRAIL_RANGE_CENTS = 50f
+/** How many cents either side of center the shaded in-tune band covers */
 private const val IN_TUNE_BAND_CENTS = 5f
 
 /**
- * A vertical history of pitch readings. The newest reading is at the top and older readings scroll
- * down, so the line shows whether the pitch is drifting or steady. Center is on pitch; left is flat,
- * right is sharp. Readings beyond ±50 cents are pinned to the edges.
- *
- * @param trail Cents readings, oldest first; null entries are silence
- * @param capacity How many readings fit in the height of the trail
- * @param topInset Space at the top (e.g. behind the note bubble) where the newest reading is drawn
+ * A vertical history of [trail]'s cents readings (oldest first, null for no reading), newest at the top: center is
+ * on pitch, left flat, right sharp, pinned at ±50 cents. [capacity] readings fit under the top [topInset] pixels.
  */
 @Composable
 fun PitchTrail(
@@ -51,7 +45,6 @@ fun PitchTrail(
         val step = usableHeight / capacity
         fun xFor(cents: Float) = centerX + (cents.coerceIn(-TRAIL_RANGE_CENTS, TRAIL_RANGE_CENTS) / TRAIL_RANGE_CENTS) * halfWidth
 
-        // in tune band and grid lines every 10 cents
         val bandHalf = halfWidth * IN_TUNE_BAND_CENTS / TRAIL_RANGE_CENTS
         drawRect(bandColor, topLeft = Offset(centerX - bandHalf, 0f), size = Size(bandHalf * 2, size.height))
         for (c in -40..40 step 10) {
@@ -61,7 +54,6 @@ fun PitchTrail(
         }
         drawLine(InTuneColor, Offset(centerX, 0f), Offset(centerX, size.height), strokeWidth = 2.dp.toPx())
 
-        // trail: newest at the top, segments colored by how far off they are
         val strokeWidth = 3.dp.toPx()
         var previous: Offset? = null
         var path = Path()
@@ -98,6 +90,7 @@ fun PitchTrail(
     }
 }
 
+/** Preview of [PitchTrail] with a gap */
 @Preview(widthDp = 300, heightDp = 400)
 @Composable
 private fun PitchTrailPreview() {

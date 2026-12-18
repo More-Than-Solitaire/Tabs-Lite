@@ -7,8 +7,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Creating, searching, reordering, renaming and deleting playlists. */
 @RunWith(RobolectricTestRunner::class)
 class PlaylistsTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
@@ -26,6 +28,7 @@ class PlaylistsTest {
         return playlist.playlistId
     }
 
+    /** The song names the playlist screen shows for [playlistId], in order. */
     private fun TestApp.songsIn(playlistId: Int) = newPlaylistScreen(playlistId).state.shown().songs.map { it.tab.songName }
 
     @Test

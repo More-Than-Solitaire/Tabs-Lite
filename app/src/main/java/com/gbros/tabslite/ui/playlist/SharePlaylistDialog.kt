@@ -29,11 +29,8 @@ import com.gbros.tabslite.ui.common.ShareLinkField
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * Shares a playlist with a link anyone can open, or with people the user invites (a 7-day invite
- * link), and lists who it's shared with, with a button to remove each. A playlist can be shared
- * one way at a time.
- *
- * @param state The playlist screen's state: its link, members, invite link and people
+ * Shares the playlist in [state] with a link anyone can open, or with people the user invites (a 7-day invite link),
+ * one way at a time, and lists who it's shared with, with a button to remove each
  */
 @Composable
 fun SharePlaylistDialog(
@@ -100,6 +97,7 @@ fun SharePlaylistDialog(
     )
 }
 
+/** Preview of [SharePlaylistDialog] for a playlist shared with a link */
 @Composable @Preview
 private fun SharePlaylistDialogLinkPreview() {
     AppTheme {
@@ -107,6 +105,7 @@ private fun SharePlaylistDialogLinkPreview() {
     }
 }
 
+/** Preview of [SharePlaylistDialog] for a playlist shared with two people */
 @Composable @Preview
 private fun SharePlaylistDialogPeoplePreview() {
     AppTheme {

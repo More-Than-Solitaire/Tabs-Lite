@@ -15,13 +15,14 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+/** Where the tab screen's top bar opens its menu */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w384dp-h832dp-mdpi")
 class TabTopAppBarTest {
+    /** Shows the top bar */
     @get:Rule
     val compose = createComposeRule()
 
-    /** With a Cast button the row of buttons is wide enough for the menu to fit at its left end, away from the edge */
     @Test
     fun theMenuOpensUnderItsButtonWhenThereIsACastButton() {
         compose.setContent {
@@ -53,5 +54,6 @@ class TabTopAppBarTest {
         assertEquals(button.fetchSemanticsNode().rightOnScreen(), menuItem.rightOnScreen(), 8f)
     }
 
+    /** The x of this node's right edge on the screen, in pixels */
     private fun SemanticsNode.rightOnScreen() = positionOnScreen.x + size.width
 }

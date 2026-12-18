@@ -58,18 +58,12 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabText
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * The smallest fraction of the user's font size that a monospace block is shrunk to in order to fit
- * the screen width. Wider blocks scroll horizontally instead.
- */
+/** The smallest fraction of the user's font size a monospace block shrinks to to fit the width; wider ones scroll */
 private const val MIN_MONOSPACE_SCALE = 0.6f
 
 /**
- * Displays a single TabContentBlock with chords positioned above the text. Always laid out left to
- * right, whatever the phone's language: tablature and chords read that way, and the chords' places
- * are measured from the left.
- *
- * @param onTextTap Called with the character tapped, when the tap isn't on a chord. Null to leave taps alone.
+ * One [block] of the tab with its chords placed over the text, always left to right, since the chords' places are measured
+ * from the left. [onTextTap] gets the character tapped off a chord (null leaves taps alone).
  */
 @Composable
 fun TabContentBlockView(
@@ -87,6 +81,7 @@ fun TabContentBlockView(
     BlockView(modifier.fillMaxWidth(), block, fontSizeSp, fontStyle, notation, highlightedChordOffset, onHighlightedChordPositioned, onTextTap, onChordClick)
 }
 
+/** [TabContentBlockView]'s content: a [MonospaceBlockView], or text that wraps with its chords. */
 @Composable
 private fun BlockView(
     modifier: Modifier,
@@ -113,7 +108,6 @@ private fun BlockView(
         return
     }
 
-    // only Android 8+ supports variable weight fonts
     val selectedContentFontFamily = remember(fontStyle) { if (fontStyle == FontStyle.Mono) Font(R.font.roboto_mono_regular).toFontFamily() else null }
     val selectedChordFontFamily = remember(fontStyle) { if (fontStyle == FontStyle.Mono) Font(R.font.roboto_mono_bold).toFontFamily() else null }
 
@@ -128,7 +122,7 @@ private fun BlockView(
                 fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),
                 fontFamily = selectedContentFontFamily,
                 color = MaterialTheme.colorScheme.onSurface,
-                lineHeight = if (block.tab) 2.8.em else 1.5.em, // double spaced for tabs, normal for non-tab content
+                lineHeight = if (block.tab) 2.8.em else 1.5.em,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None),
                 baselineShift = if (block.tab) BaselineShift(.15f) else BaselineShift(0f)
             ),
@@ -147,10 +141,8 @@ private fun BlockView(
 }
 
 /**
- * Displays a block that must keep its alignment (see [TabContentBlock.monospace]), such as tablature or a
- * chord chart: always monospace, single-spaced unless it has chords, and shrunk (down to
- * [MIN_MONOSPACE_SCALE] of the user's font size) to fit the screen width rather than wrapping. Blocks
- * that are still too wide scroll horizontally.
+ * A block that must keep its alignment ([TabContentBlock.monospace]): monospace, single-spaced unless it has chords,
+ * and shrunk (to [MIN_MONOSPACE_SCALE] at most) to fit the width rather than wrapping, then scrolling.
  */
 @Composable
 private fun MonospaceBlockView(
@@ -221,9 +213,7 @@ private fun MonospaceBlockView(
     }
 }
 
-/**
- * Text with a clickable chord button placed over each character annotated with a chord
- */
+/** Text with a clickable chord button placed over each character annotated with a chord */
 @Composable
 private fun ChordAnnotatedText(
     modifier: Modifier = Modifier,
@@ -287,11 +277,11 @@ private fun ChordAnnotatedText(
     }
 }
 
-/**
- * Text as drawn, and where the tab text's characters are in it ([ChordSpaceBreaks] adds breaks)
- */
+/** Text as drawn, and where the tab text's characters are in it ([ChordSpaceBreaks] adds breaks) */
 private class ShownChordText(
+    /** The text to draw */
     val text: AnnotatedString,
+    /** The breaks added to the tab text, or null if [text] has none */
     private val breaks: ChordSpaceBreaks? = null,
 ) {
     /** Where the character at [index] of the tab text is drawn */
@@ -302,10 +292,8 @@ private class ShownChordText(
 }
 
 /**
- * The text to draw, with spaces widened where a chord would otherwise run into the next one (see [roomForChords]),
- * so words are never split, and chords over a space able to wrap without the word before them
- * ([ChordSpaceBreaks]). Chords in the same word are still moved apart by [placeChords]. Only for single lines
- * that wrap: tablature and chord charts keep their columns.
+ * The text to draw, with spaces widened where a chord would run into the next ([roomForChords]) and breaks at spaces
+ * under chords ([ChordSpaceBreaks]); text of more than one line is left as it is.
  */
 private fun TabText.toShownTextWithRoomForChords(
     measurer: TextMeasurer,
@@ -354,6 +342,7 @@ private fun AnnotatedString.withBreaks(breaks: ChordSpaceBreaks): AnnotatedStrin
     }
 }
 
+/** Places the text (the first of [measurables]) and a chord button at each of [chordAnnotations]' characters (above it, or on its line if inline). */
 private fun MeasureScope.placeChordButtons(
     chordAnnotations: List<ChordSpan>,
     shown: (index: Int) -> Int,
@@ -368,8 +357,7 @@ private fun MeasureScope.placeChordButtons(
         basicTextPlaceable.placeRelative(0, 0)
 
         textLayoutResult.value?.let { layoutResult ->
-            val chordButtons = chordAnnotations.indices.map { i -> measurables[i + 1].measure(Constraints()) } // Unconstrained button size
-            // the annotation tells us which chord goes above this place in the text
+            val chordButtons = chordAnnotations.indices.map { i -> measurables[i + 1].measure(Constraints()) }
             val boundingBoxes = chordAnnotations.map { layoutResult.getBoundingBox(shown(it.start)) }
             val slots = chordAnnotations.indices.map { i ->
                 ChordSlot(
@@ -394,6 +382,7 @@ private fun MeasureScope.placeChordButtons(
     }
 }
 
+/** Preview of lyrics with chords. */
 @Preview(showBackground = true)
 @Composable
 private fun TabContentBlockViewTabPreview() {
@@ -414,6 +403,7 @@ private fun TabContentBlockViewTabPreview() {
         )
     }
 }
+/** Preview of a line of chords in a mono font. */
 @Preview(showBackground = true)
 @Composable
 private fun TabContentBlockViewNonTabPreview() {
@@ -439,6 +429,7 @@ private fun TabContentBlockViewNonTabPreview() {
     }
 }
 
+/** Preview of tablature shrunk to fit a narrow screen. */
 @Preview(showBackground = true, widthDp = 320)
 @Composable
 private fun TabContentBlockViewMonospacePreview() {

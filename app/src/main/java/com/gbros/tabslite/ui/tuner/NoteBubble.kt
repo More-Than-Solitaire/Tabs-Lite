@@ -29,8 +29,8 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.roundToInt
 
 /**
- * The detected note in a circle, with how many cents off it is. The outline goes from red to
- * green as the note gets closer to pitch.
+ * The detected note in a circle, with how many cents off it is (a check once in tune), or a dash if [reading] is
+ * null. The outline goes from the error color to green as the note gets closer to pitch.
  */
 @Composable
 fun NoteBubble(
@@ -80,9 +80,7 @@ fun NoteBubble(
     }
 }
 
-/**
- * Format a cents offset like "+4¢" or "−12¢", clamped to ±99 so it always fits
- */
+/** Formats a cents offset like "+4¢" or "−12¢", clamped to ±99 so it always fits */
 fun formatCents(cents: Double): String {
     val rounded = cents.roundToInt().coerceIn(-99, 99)
     return when {
@@ -92,6 +90,7 @@ fun formatCents(cents: Double): String {
     }
 }
 
+/** Preview of [NoteBubble] out of tune, in tune and with no reading */
 @Preview
 @Composable
 private fun NoteBubblePreview() {

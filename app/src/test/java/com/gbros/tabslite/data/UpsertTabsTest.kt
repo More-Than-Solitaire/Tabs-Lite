@@ -17,10 +17,12 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class UpsertTabsTest {
+    /** An in-memory database for each test */
     private val database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java)
         .allowMainThreadQueries()
         .build()
 
+    /** Closes the database after each test */
     @After
     fun close() = database.close()
 

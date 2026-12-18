@@ -36,11 +36,8 @@ import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * One button per string. Tap to tune that string (manual mode), long-press to hear its reference
- * tone. Wraps onto two rows for instruments with lots of strings.
- *
- * @param activeIndex The string being tuned (selected in manual mode, detected in auto mode)
- * @param tunedStrings Strings that have reached pitch
+ * One button per string (wrapping onto two rows past 7 strings), highlighting [activeIndex] (the string being
+ * tuned) and marking [tunedStrings]. Tapping calls [onStringClick], a long press [onStringLongClick].
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -112,6 +109,7 @@ fun StringChips(
     }
 }
 
+/** Preview of [StringChips] for a 6-string guitar */
 @Preview
 @Composable
 private fun StringChipsPreview() {
@@ -130,6 +128,7 @@ private fun StringChipsPreview() {
     }
 }
 
+/** Preview of [StringChips] for a 12-string guitar, on two rows */
 @Preview
 @Composable
 private fun StringChips12Preview() {

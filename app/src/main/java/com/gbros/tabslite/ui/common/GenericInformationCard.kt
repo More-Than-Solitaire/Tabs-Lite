@@ -18,15 +18,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** Card with [icon], [text] and an optional [action], in [colors] */
 @Composable
 fun GenericInformationCard(
     text: String,
     colors: CardColors,
     icon: ImageVector,
     iconContentDescription: String? = null,
-    /**
-     * A button at the end of the card, e.g. to act on what it says
-     */
+    /** A button at the end of the card, e.g. to act on what it says */
     action: (@Composable () -> Unit)? = null,
 ) {
     Card(
@@ -50,6 +49,7 @@ fun GenericInformationCard(
     }
 }
 
+/** Preview of [GenericInformationCard] */
 @Composable
 @Preview
 private fun GenericInformationCardPreview() {

@@ -22,9 +22,8 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * Asks whether the user wants to fix this tab (replacing it once approved) or write a new version
- * of the song starting from it. On the user's own private or pending tab, [onEditOwn] changes it in
- * place instead of suggesting a fix. Importing a file asks the same, with its own [title].
+ * Asks whether to suggest a fix to this tab (or, if [onEditOwn] isn't null, edit the user's own tab in place) or
+ * write a new version of the song from it.
  */
 @Composable
 fun EditTabChoiceDialog(
@@ -32,9 +31,7 @@ fun EditTabChoiceDialog(
     onSuggestFix: () -> Unit,
     onAddNewVersion: () -> Unit,
     onDismiss: () -> Unit,
-    /**
-     * Change the user's own private or pending tab in place, or null if this isn't one
-     */
+    /** Change the user's own private or pending tab in place, or null if this isn't one */
     onEditOwn: (() -> Unit)? = null,
 ) {
     AlertDialog(
@@ -73,6 +70,7 @@ fun EditTabChoiceDialog(
     )
 }
 
+/** One choice in an edit or import dialog, calling [onClick] when tapped. */
 @Composable
 internal fun EditTabChoice(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
     ListItem(
@@ -84,6 +82,7 @@ internal fun EditTabChoice(icon: ImageVector, title: String, description: String
     )
 }
 
+/** Preview of the dialog for someone else's tab. */
 @Composable @Preview
 private fun EditTabChoiceDialogPreview() {
     AppTheme {
@@ -91,6 +90,7 @@ private fun EditTabChoiceDialogPreview() {
     }
 }
 
+/** Preview of the dialog for the user's own tab. */
 @Composable @Preview
 private fun EditOwnTabChoiceDialogPreview() {
     AppTheme {

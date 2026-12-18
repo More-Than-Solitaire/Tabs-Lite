@@ -20,6 +20,7 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class PlaylistEntryTabTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
@@ -40,6 +41,7 @@ class PlaylistEntryTabTest {
     /** The entry IDs of the songs in the playlist with [playlistId], in order */
     private fun TestApp.entriesIn(playlistId: Int): List<Int> = newPlaylistScreen(playlistId).state.shown().songs.map { it.entry.entryId }
 
+    /** The song names the playlist screen shows for [playlistId], in order. */
     private fun TestApp.songsIn(playlistId: Int): List<String> = newPlaylistScreen(playlistId).state.shown().songs.map { it.tab.songName }
 
     /** Check that [screen] shows the song named [song], with its content, and no error */
@@ -49,8 +51,6 @@ class PlaylistEntryTabTest {
         assertTrue("the tab's content is shown", shown.content.isNotEmpty())
         assertEquals(LoadingState.Success, shown.loadingState)
     }
-
-    //#region playlist navigation
 
     @Test
     fun nextAndPreviousGoThroughAPlaylist() = app.scenario {
@@ -184,10 +184,6 @@ class PlaylistEntryTabTest {
         }
     }
 
-    //#endregion
-
-    //#region the entry going while its tab is open
-
     @Test
     fun unfavoritingATabOpenedFromFavoritesKeepsItShown() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
@@ -307,6 +303,4 @@ class PlaylistEntryTabTest {
         assertEquals(true, screen.state.shown().isFavorite)
         assertEquals(Playlist.FAVORITES_PLAYLIST_ID, newHome().state.shown().favorites.songs.single().entry.playlistId)
     }
-
-    //#endregion
 }

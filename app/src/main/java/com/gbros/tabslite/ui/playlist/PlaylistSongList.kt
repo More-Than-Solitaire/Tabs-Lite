@@ -52,31 +52,22 @@ import com.gbros.tabslite.ui.common.songCardColors
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-/**
- * The songs of a playlist, which can be dragged into another order and swiped away
- */
+/** The songs of a playlist, which can be dragged into another order and swiped away */
 @Composable
 fun PlaylistSongList(
     songs: List<PlaylistTab>,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
-    /**
-     * Move the song in the entry with `entryId` to just after (if `after`) or before the one in
-     * `targetEntryId`, once a drag ends
-     */
+    /** Move the song in the entry with `entryId` to just after (if `after`) or before the one in `targetEntryId` */
     onReorder: (entryId: Int, targetEntryId: Int, after: Boolean) -> Unit,
     onRemove: (tabToRemove: PlaylistTab) -> Unit,
-    /**
-     * The playlist entries of the songs picked to add to another playlist (see [SongSelection])
-     */
+    /** The playlist entries of the songs picked to add to another playlist (see [SongSelection]) */
     selectedEntryIds: Set<Int> = emptySet(),
     /**
      * Pick or unpick a song. A long press picks a song; while any are picked, a tap picks or
      * unpicks instead of opening the song, and songs can't be swiped away.
      */
     onToggleSelected: (entryId: Int) -> Unit = {},
-    /**
-     * Whether the playlist hasn't been read yet, so nothing is shown rather than the empty playlist card
-     */
+    /** Whether the playlist hasn't been read yet, so nothing is shown rather than the empty playlist card */
     isLoading: Boolean = false,
 ) {
     // Only the order is kept here, for drag-to-reorder: each row reads its tab from [songs], so a
@@ -145,8 +136,8 @@ fun PlaylistSongList(
                 contentPadding = padding,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // key by entry ID, not the entry itself: lazy list keys are kept in saved instance state, and
-                // the entry includes the full tab content, which overflows the binder limit for big playlists
+                // key by entry ID, not the song itself: lazy list keys are kept in saved instance state, and
+                // the song includes the full tab content, which overflows the binder limit for big playlists
                 itemsIndexed(shownSongs, key = { _, song -> song.entry.entryId }) { index, song ->
                     val entryId = song.entry.entryId
                     ReorderableItem(reorderableLazyListState, key = entryId) { isDragging ->
@@ -190,12 +181,8 @@ fun PlaylistSongList(
 }
 
 /**
- * The handle a song is dragged by. Tapping it opens a menu to move or remove the song, for those who
- * can't drag or swipe: with a screen reader, a keyboard or a TV's remote.
- *
- * @param previousEntryId the entry above the song's, or null if it's first
- * @param nextEntryId the entry below the song's, or null if it's last
- * @param onMove move the song to just after (if `after`) or before the one in `targetEntryId`
+ * The handle a song is dragged by. Tapping it opens a menu to move the song next to [previousEntryId] or
+ * [nextEntryId] (null at either end) or remove it, for those who can't drag or swipe.
  */
 @Composable
 private fun SongHandle(
@@ -235,12 +222,8 @@ private fun SongHandle(
 }
 
 /**
- * A song's card in a playlist, with the handle it's dragged by
- *
- * @param selecting Whether songs are being picked: a check mark then replaces the drag handle, and
- * songs can't be reordered
- * @param interactionSource Shared by the card and the handle, so pressing either shows on the card
- * @param handle The song's [SongHandle]
+ * A song's card in a playlist, with its [handle], which a check mark replaces while [selecting]. [interactionSource]
+ * is shared by the card and the handle, so pressing either shows on the card.
  */
 @Composable
 private fun PlaylistSongRow(
@@ -281,10 +264,7 @@ private fun PlaylistSongRow(
     }
 }
 
-/**
- * These entry IDs with [entryId] moved to just after [targetEntryId] if [after], otherwise to just
- * before it. Unchanged if either isn't there.
- */
+/** These entry IDs with [entryId] moved to just after [targetEntryId] if [after], else just before it; unchanged if either isn't there */
 private fun List<Int>.moved(entryId: Int, targetEntryId: Int, after: Boolean): List<Int> {
     if (entryId == targetEntryId || entryId !in this || targetEntryId !in this) return this
     val others = this - entryId
@@ -293,9 +273,8 @@ private fun List<Int>.moved(entryId: Int, targetEntryId: Int, after: Boolean): L
 }
 
 /**
- * Where the song in the entry with [entryId] was dropped in [entryIds]: the entry it's now just after,
- * or the one it's just before if it's first (`after` is false). Null if it isn't there or is the
- * only song.
+ * Where the song in the entry with [entryId] was dropped in [entryIds]: the entry it's now just after, or the one
+ * it's just before if it's first (`after` is false). Null if it isn't there or is the only song.
  */
 private fun dropTarget(entryIds: List<Int>, entryId: Int): Pair<Int, Boolean>? {
     val index = entryIds.indexOf(entryId)
@@ -306,6 +285,7 @@ private fun dropTarget(entryIds: List<Int>, entryId: Int): Pair<Int, Boolean>? {
     }
 }
 
+/** Preview of [PlaylistSongList] with 20 songs */
 @Composable @Preview
 private fun PlaylistSongListPreview() {
     AppTheme {
@@ -313,6 +293,7 @@ private fun PlaylistSongListPreview() {
     }
 }
 
+/** Preview of [PlaylistSongList] for an empty playlist */
 @Composable @Preview
 private fun EmptyPlaylistSongListPreview() {
     AppTheme {
@@ -325,6 +306,7 @@ private fun EmptyPlaylistSongListPreview() {
     }
 }
 
+/** [size] songs of a made-up playlist, linked in order, for previews */
 internal fun playlistSongsForPreview(size: Int): List<PlaylistTab> = List(size) { id ->
     PlaylistTab(
         tab = Tab(tabId = (id * 20).toString(), songId = "12", songName = "Song $id", artistName = "Artist name", versionsCount = 4, type = "Chords", part = "part", version = 2, tonalityName = "D", versionDescription = "version desc"),

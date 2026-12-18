@@ -13,6 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** A rating star with its left half in [filledColor] and its right half in [emptyColor] */
 @Composable
 fun HalfStarIcon(filledColor: Color = MaterialTheme.colorScheme.primary, emptyColor: Color = MaterialTheme.colorScheme.background) {
     Row(
@@ -32,6 +33,7 @@ fun HalfStarIcon(filledColor: Color = MaterialTheme.colorScheme.primary, emptyCo
     }
 }
 
+/** Preview of [HalfStarIcon] */
 @Composable @Preview
 private fun HalfStarIconPreview() {
     AppTheme {

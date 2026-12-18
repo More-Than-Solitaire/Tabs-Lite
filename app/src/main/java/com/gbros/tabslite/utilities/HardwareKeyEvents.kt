@@ -10,25 +10,19 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.key.KeyEvent
 
 /**
- * Routes hardware key presses (e.g. from a Bluetooth page turner, foot pedal or keyboard) to the
- * screen that's showing, before Compose's focus system sees them.
- *
- * Compose only delivers key events to the focused element, and the first arrow key press on a
- * touch screen moves focus to the first button on the screen instead of reaching the content.
- * [HardwareKeyInterceptingLayout] forwards every key event here first so screens can handle them
- * regardless of focus.
+ * Routes hardware key presses (page turners, foot pedals, keyboards) to the screen that's showing, whatever
+ * has focus: Compose only delivers them to the focused element. [HardwareKeyInterceptingLayout] sends them here.
  */
 object HardwareKeyEvents {
+    /** A screen's key handler; [onKeyEvent] returns true to consume an event */
     internal class Handler(val onKeyEvent: (KeyEvent) -> Boolean)
 
     /** Only the main thread registers handlers and dispatches keys */
     private var handlers = emptyList<Handler>()
 
     /**
-     * Offer a key event to the registered handlers, most recently registered first. None is while a
-     * text field has focus ([typing]), so they never take a key the user meant to type.
-     *
-     * @return true if a handler consumed the event
+     * Offers [event] to the handlers, most recently registered first, and returns true if one consumed it.
+     * None is offered it while [typing] in a text field, so they never take a key the user meant to type.
      */
     fun dispatch(event: android.view.KeyEvent, typing: Boolean = false): Boolean {
         if (typing) return false
@@ -36,39 +30,23 @@ object HardwareKeyEvents {
         return handlers.reversed().any { handler -> handler.onKeyEvent(composeEvent) }
     }
 
+    /** Offers keys to [handler], before the handlers registered earlier */
     internal fun register(handler: Handler) {
         handlers += handler
     }
 
+    /** Stops offering keys to [handler] */
     internal fun unregister(handler: Handler) {
         handlers -= handler
     }
 }
 
 /**
- * Root container for the app's content that offers key events to [HardwareKeyEvents] as early as
- * possible.
- *
- * When the screen was last touched, Android uses the first arrow / page / space / enter key press
- * only to leave touch mode and consumes it before the activity sees it. Pre-IME dispatch runs before
- * that step, so intercepting here means the first page turner press isn't lost.
- *
- * Pre-IME events only reach views in the focus chain, and in touch mode nothing else holds view
- * focus, so this layout is focusable in touch mode. Compose takes focus from it whenever it needs
- * to (e.g. for a text field), and this layout is still its parent, so events keep flowing through.
- *
- * Holding focus here also keeps the search bar from opening by itself on Android 8.1 and older
- * (#170). Those versions give focus to the first focusable view when the window opens and whenever
- * a view clears its focus, and Compose passes focus it receives that way on to its first focusable
- * composable, which is the search field (and focusing it expands the search bar). Because this
- * layout is focusable in touch mode and takes focus before its children, it gets that focus and
- * keeps it. Check on an API 26/27 emulator before changing how this layout takes focus.
- *
- * @param holdsFocus False on a TV, which has no touch mode: its remote moves focus between the
- * buttons, so the content must have it, or the D-pad does nothing. Keys still come through here,
- * since this layout is the content's parent.
+ * Root layout that offers keys to [HardwareKeyEvents] before the first press is used up leaving touch mode. With
+ * [holdsFocus] (false on a TV, where the content needs focus) it stops Android 8.1 and older opening search (#170).
  */
 class HardwareKeyInterceptingLayout(context: Context, holdsFocus: Boolean = true) : FrameLayout(context) {
+    /** Tells whether a text field is taking typed text */
     private val inputMethodManager = context.getSystemService(InputMethodManager::class.java)
 
     init {
@@ -83,10 +61,8 @@ class HardwareKeyInterceptingLayout(context: Context, holdsFocus: Boolean = true
 }
 
 /**
- * Handle hardware key presses (keyboard shortcuts, page turners, a TV's remote) while this composable
- * is on screen, except while a text field has focus.
- *
- * @param onKeyEvent Return true to consume the event
+ * Handles hardware key presses (keyboard shortcuts, page turners, a TV's remote) while this is on screen,
+ * except while a text field has focus; [onKeyEvent] returns true to consume one.
  */
 @Composable
 fun OnKeyboardShortcut(onKeyEvent: (KeyEvent) -> Boolean) {

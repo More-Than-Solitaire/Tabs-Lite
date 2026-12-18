@@ -7,10 +7,8 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.core.net.toUri
 
 /**
- * Open a URI, logging instead of crashing if the device can't open it. This happens when no app
- * can handle the link (AndroidUriHandler wraps ActivityNotFoundException in an
- * IllegalArgumentException), or when the default handler for the link is an activity that isn't
- * exported (SecurityException).
+ * Opens [uri], logging instead of crashing when no app can (AndroidUriHandler throws IllegalArgumentException)
+ * or the app isn't allowed to (SecurityException)
  */
 fun UriHandler.tryOpenUri(uri: String) {
     try {
@@ -23,8 +21,8 @@ fun UriHandler.tryOpenUri(uri: String) {
 }
 
 /**
- * The scheme of this URI (`mailto`, `https`), the only part that's safe to log: the rest can hold
- * private values, such as the account ID in the feedback email's link
+ * The scheme of this URI (`mailto`, `https`), or "unknown"; the only part that's safe to log, since the rest
+ * can hold private values, such as the account reference in the support email's link
  */
 internal fun String.uriScheme(): String {
     val scheme = substringBefore(':', missingDelimiterValue = "")
@@ -35,12 +33,14 @@ internal fun String.uriScheme(): String {
  * The web pages the app links to
  */
 object AppLinks {
-    /** How to report copyright infringement (DMCA notices), and the rules for submitting tabs */
+    /** The copyright policy: how to report copyright infringement (DMCA notices) */
     const val COPYRIGHT_POLICY = "https://tabslite.com/dmca"
+    /** The privacy policy */
     const val PRIVACY_POLICY = "https://tabslite.com/privacy"
 
     /** The website's account page, where Pro can be bought with the same account */
     const val WEB_ACCOUNT = "https://tabslite.com/account"
+    /** The page for donating (GitHub Sponsors) */
     const val DONATE = "https://github.com/sponsors/More-Than-Solitaire"
 
     /** The app's page on Google Play, where reviews are left */
@@ -52,10 +52,8 @@ object AppLinks {
 }
 
 /**
- * Open one of tabslite.com's own pages (the privacy policy, the copyright policy, the web account
- * page) in a browser. The app claims every tabslite.com link, so [tryOpenUri] would open the app
- * again where those links are verified. The selector, a plain `https:` link with no host, only
- * matches browsers, and the browser it picks is then given the real address.
+ * Opens one of tabslite.com's pages in a browser: the app claims tabslite.com links, so [tryOpenUri] could open
+ * the app again. The selector (`https:` with no host) only matches browsers.
  */
 fun Context.openWebPage(url: String) {
     val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
@@ -72,10 +70,8 @@ fun Context.openWebPage(url: String) {
 }
 
 /**
- * Open the file at [uri] (a content URI this app can read) as [mimeType] in another app, letting
- * that app read it
- *
- * @return whether there was an app to open it
+ * Opens the file at [uri] (a content URI this app can read) as [mimeType] in another app, letting it read the
+ * file; false if no app could open it or it wasn't allowed
  */
 fun Context.viewFile(uri: String, mimeType: String): Boolean {
     val intent = Intent(Intent.ACTION_VIEW)

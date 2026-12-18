@@ -17,6 +17,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.ceil
 import kotlin.math.floor
 
+/** Five stars showing [rating] out of 5: a fraction of .8 or more fills a star, under .25 leaves it empty, else half */
 @Composable
 fun RatingIcon(rating: Double){
     var filledStars = floor(rating).toInt()
@@ -24,7 +25,6 @@ fun RatingIcon(rating: Double){
     var halfStar = false
     val remainder = rating.rem(1)
 
-    // round to the nearest half star
     if (remainder > 0) {
         if (remainder >= .8) filledStars++
         else if (remainder < .25) unfilledStars++
@@ -53,6 +53,7 @@ fun RatingIcon(rating: Double){
     }
 }
 
+/** Preview of [RatingIcon] for ratings from 5 to 0 */
 @Composable @Preview
 private fun RatingIconPreview(){
     AppTheme {

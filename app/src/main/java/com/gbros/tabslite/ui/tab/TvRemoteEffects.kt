@@ -19,20 +19,15 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/**
- * How the tab screen on a TV is controlled by a phone: the scrolling commands to carry out (the rest
- * go to the [TabViewModel]), and where to report how far the tab is scrolled
- */
+/** How the tab screen on a TV is controlled by a phone */
 class TvRemote(
+    /** The phone's commands; [TvRemoteEffects] carries out the scrolling ones */
     val commands: Flow<CastCommand>,
+    /** Called with how far through the tab the screen is scrolled, 0 to 1 */
     val onScrollProgress: (Float) -> Unit,
 )
 
-/**
- * Scroll [scrollState] as the phone asks, and report how far through the tab it is
- *
- * @param lineHeightPx The height of a line of the tab, for the commands that scroll by lines
- */
+/** Scrolls [scrollState] as the phone asks ([lineHeightPx] per line), and reports how far through the tab it is */
 @Composable
 internal fun TvRemoteEffects(remote: TvRemote, scrollState: LazyListState, lineHeightPx: Float) {
     val lineHeight by rememberUpdatedState(lineHeightPx)
@@ -67,11 +62,8 @@ internal fun TvRemoteEffects(remote: TvRemote, scrollState: LazyListState, lineH
 }
 
 /**
- * Let the phone control [viewModel]'s tab on this TV: pass it the commands, apply the settings of the
- * tab it opened, and tell it what the screen shows. Pass the result to the [TabScreen] for the
- * scrolling.
- *
- * @param tabId The tab the screen was opened for, whether or not it loads
+ * Lets the phone control [viewModel]'s tab on this TV ([tabId], whether or not it loads) and tells it what the screen
+ * shows; pass the result to the [TabScreen] for the scrolling.
  */
 @Composable
 internal fun rememberTvRemote(receiver: CastReceiver, tabId: String?, viewModel: TabViewModel, state: TabUiState): TvRemote {
@@ -89,7 +81,7 @@ internal fun rememberTvRemote(receiver: CastReceiver, tabId: String?, viewModel:
         }
     }
 
-    // a tab this TV can't load (a private one, say) may come from the phone, each time it asks for it
+    // a tab this TV can't load may come from the phone, each time it asks for it
     val phoneMayHaveTab = loadedTabId == null && state.loadingState.phoneMayHaveTab()
     LaunchedEffect(receiver, tabId, phoneMayHaveTab) {
         if (phoneMayHaveTab && tabId != null) {

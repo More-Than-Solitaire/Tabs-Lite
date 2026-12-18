@@ -9,11 +9,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/**
- * The anonymous usage metrics the app records (what Sentry receives on Android)
- */
+/** The anonymous usage metrics the app records (which the full edition on Android sends to Sentry). */
 @RunWith(RobolectricTestRunner::class)
 class UsageMetricsTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 

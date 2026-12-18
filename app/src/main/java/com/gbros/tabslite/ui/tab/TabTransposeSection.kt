@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** How many half steps the tab is transposed by, with buttons to reset it and transpose down or up. */
 @Composable
 fun TabTransposeSection(currentTransposition: Int, onTransposeResetClick: () -> Unit, onTransposeDownClick: () -> Unit, onTransposeUpClick: () -> Unit) {
     Row(
@@ -47,7 +48,7 @@ fun TabTransposeSection(currentTransposition: Int, onTransposeResetClick: () -> 
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(vertical = 12.dp)
         )
-        IconButton(  // reset transpose
+        IconButton(
             onClick = onTransposeResetClick,
             modifier = Modifier
         ) {
@@ -55,14 +56,14 @@ fun TabTransposeSection(currentTransposition: Int, onTransposeResetClick: () -> 
                 tint = MaterialTheme.colorScheme.primary)
         }
         Spacer(modifier = Modifier.weight(1f))
-        Button(  // transpose down
+        Button(
             onClick = onTransposeDownClick,
             Modifier.padding(horizontal = 8.dp)
         ) {
             Icon(imageVector = ImageVector.vectorResource(id = R.drawable.ic_remove),
                 contentDescription = stringResource(R.string.tab_transpose_down))
         }
-        Button(  // transpose up
+        Button(
             onClick = onTransposeUpClick,
             Modifier.padding(horizontal = 8.dp)
         ) {
@@ -71,6 +72,7 @@ fun TabTransposeSection(currentTransposition: Int, onTransposeResetClick: () -> 
     }
 }
 
+/** Preview of the section untransposed. */
 @Composable @Preview
 private fun TabTransposeSectionPreview() {
     AppTheme {

@@ -6,7 +6,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** How a tab's text is split into lines, laid out and wrapped for a PDF */
 class TabPdfTest {
+    /** The PDF lines of [content]'s single block */
     private fun linesOf(content: String) = TabContent(content).contentBlocks.single().content.pdfLines()
 
     @Test
@@ -104,7 +106,7 @@ class TabPdfTest {
         assertEquals(0, chunks[2][0].chords.single().start)
     }
 
-    /** A line's width if every character, chord names aside, is 1 wide */
+    /** The pieces of [content]'s single line wrapped to [width], measuring each character of the text but trailing spaces (chords aside) as 1 wide */
     private fun wrapped(content: String, width: Int) =
         wrapLine(linesOf(content).single(), width.toFloat()) { it.text.trimEnd().length.toFloat() }
 

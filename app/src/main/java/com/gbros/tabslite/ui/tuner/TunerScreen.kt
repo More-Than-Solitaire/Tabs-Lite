@@ -94,38 +94,30 @@ import com.gbros.tabslite.utilities.recordMicrophonePermissionAsked
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-/**
- * The instrument tuner
- */
+/** The instrument tuner's route */
 @Serializable
 data object TunerRoute
 
+/** Opens the tuner */
 fun NavController.navigateToTuner() {
     navigate(TunerRoute)
 }
 
-/**
- * Whether the tuner can use the microphone
- */
+/** Whether the tuner can use the microphone */
 enum class MicrophonePermission {
     Granted,
 
-    /**
-     * Not granted, and Android will show its dialog: the user hasn't refused, or only dismissed it
-     */
+    /** Not granted, and Android will show its dialog: the user hasn't refused, or only dismissed it */
     NotRequested,
 
-    /**
-     * Refused once; Android will ask once more
-     */
+    /** Refused once; Android will ask once more */
     Denied,
 
-    /**
-     * Refused twice, so Android won't ask again; can only be granted from the app's settings page
-     */
+    /** Refused twice, so Android won't ask again; can only be granted from the app's settings page */
     PermanentlyDenied,
 }
 
+/** Whether the app has the microphone permission now, and if not, how it can still be asked for */
 private fun Context.microphonePermission(): MicrophonePermission =
     if (hasMicrophonePermission()) {
         MicrophonePermission.Granted
@@ -137,6 +129,7 @@ private fun Context.microphonePermission(): MicrophonePermission =
         }
     }
 
+/** Registers the tuner's destination, which listens to the microphone while it's resumed */
 fun NavGraphBuilder.tunerScreen(
     onNavigateBack: () -> Unit,
     onNavigateToAccount: () -> Unit,
@@ -199,10 +192,7 @@ fun NavGraphBuilder.tunerScreen(
     }
 }
 
-/**
- * The instrument tuner: a scrolling pitch trail with the detected note above a row of string
- * buttons
- */
+/** The instrument tuner: a scrolling pitch trail with the detected note, above or beside the string buttons */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TunerScreen(
@@ -235,7 +225,6 @@ fun TunerScreen(
 
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
-    // vibrate when a string reaches pitch
     val haptics = LocalHapticFeedback.current
     // strings tuned before this was shown (the screen was rotated, or returned to) don't count
     var previousTunedCount by remember { mutableIntStateOf(tunedStrings.size) }
@@ -353,6 +342,7 @@ fun TunerScreen(
     }
 }
 
+/** The pitch trail with the note bubble at its top, where the newest reading is drawn */
 @Composable
 private fun TrailWithBubble(reading: TunerReading?, trail: List<Float?>, useFlats: Boolean, notation: ChordNotation, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier = modifier) {
@@ -380,6 +370,7 @@ private fun TrailWithBubble(reading: TunerReading?, trail: List<Float?>, useFlat
     }
 }
 
+/** What to do next (tune up, down, in tune…) and the frequency heard; screen readers hear the note and how far off it is */
 @Composable
 private fun StatusLine(reading: TunerReading?, allTuned: Boolean, useFlats: Boolean, notation: ChordNotation) {
     val status = when {
@@ -393,7 +384,6 @@ private fun StatusLine(reading: TunerReading?, allTuned: Boolean, useFlats: Bool
     val locale = LocalLocale.current.platformLocale
     val hz = reading?.let { stringResource(R.string.tuner_hz, String.format(locale, "%.1f", it.hz)) }
 
-    // screen reader announcement, updated at most once a second
     val currentAnnouncement by rememberUpdatedState(reading?.let { announcement(it, useFlats, notation) } ?: status)
     var announcement by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
@@ -421,6 +411,7 @@ private fun StatusLine(reading: TunerReading?, allTuned: Boolean, useFlats: Bool
     }
 }
 
+/** What a screen reader says for [reading]: the note, and how many cents sharp or flat it is */
 @Composable
 private fun announcement(reading: TunerReading, useFlats: Boolean, notation: ChordNotation): String {
     val note = Note.nameWithOctave(reading.targetMidi, useFlats, notation)
@@ -432,6 +423,7 @@ private fun announcement(reading: TunerReading, useFlats: Boolean, notation: Cho
     }
 }
 
+/** Shown instead of the trail without the microphone: asks for the permission, or offers to retry after an error */
 @Composable
 private fun MicrophoneCard(
     permission: MicrophonePermission,
@@ -467,14 +459,14 @@ private fun MicrophoneCard(
     }
 }
 
+/** The string resource of this mode's name */
 private fun TunerMode.labelRes(): Int = when (this) {
     TunerMode.Auto -> R.string.tuner_mode_auto
     TunerMode.Manual -> R.string.tuner_mode_manual
     TunerMode.Chromatic -> R.string.tuner_mode_chromatic
 }
 
-//#region previews
-
+/** A tuner state with a reading and a trail, for the previews */
 private fun tunerStateForPreview() = TunerUiState(
     reading = TunerReading(110.3, 45, 4.2, 1, inTune = false),
     trail = List(140) { i -> 30f * kotlin.math.sin(i / 10f) * (1f - i / 140f) + 4f },
@@ -482,6 +474,7 @@ private fun tunerStateForPreview() = TunerUiState(
     a4Hz = 440.0,
 )
 
+/** [TunerScreen] with [tunerStateForPreview], for the previews */
 @Composable
 private fun TunerScreenForPreview(permission: MicrophonePermission, microphoneError: Boolean = false) {
     AppTheme {
@@ -505,20 +498,22 @@ private fun TunerScreenForPreview(permission: MicrophonePermission, microphoneEr
     }
 }
 
+/** Preview of the tuner listening */
 @Preview(widthDp = 380, heightDp = 780)
 @Composable
 private fun TunerScreenPreview() = TunerScreenForPreview(MicrophonePermission.Granted)
 
+/** Preview of the tuner asking for the microphone permission */
 @Preview(widthDp = 380, heightDp = 780)
 @Composable
 private fun TunerScreenPermissionPreview() = TunerScreenForPreview(MicrophonePermission.NotRequested)
 
+/** Preview of the tuner after a microphone error */
 @Preview(widthDp = 380, heightDp = 780)
 @Composable
 private fun TunerScreenMicrophoneErrorPreview() = TunerScreenForPreview(MicrophonePermission.Granted, microphoneError = true)
 
+/** Preview of the tuner in landscape */
 @Preview(widthDp = 800, heightDp = 380)
 @Composable
 private fun TunerScreenLandscapePreview() = TunerScreenForPreview(MicrophonePermission.Granted)
-
-//#endregion

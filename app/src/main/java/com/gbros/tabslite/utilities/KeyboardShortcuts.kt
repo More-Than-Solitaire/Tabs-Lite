@@ -25,9 +25,13 @@ import kotlinx.coroutines.flow.asStateFlow
  * The modifier keys held with a key, for matching keyboard shortcuts without a [KeyEvent]
  */
 internal data class KeyModifiers(
+    /** Ctrl is held */
     val ctrl: Boolean = false,
+    /** Alt is held */
     val alt: Boolean = false,
+    /** Shift is held */
     val shift: Boolean = false,
+    /** Meta is held */
     val meta: Boolean = false,
 ) {
     /** Only Ctrl (and maybe Shift) is held */
@@ -40,10 +44,12 @@ internal data class KeyModifiers(
     val any: Boolean get() = ctrl || alt || meta
 
     companion object {
+        /** No modifier keys held */
         val None = KeyModifiers()
     }
 }
 
+/** The modifier keys held with this key */
 internal val KeyEvent.modifiers: KeyModifiers
     get() = KeyModifiers(ctrl = isCtrlPressed, alt = isAltPressed, shift = isShiftPressed, meta = isMetaPressed)
 
@@ -57,10 +63,8 @@ internal fun isSearchShortcut(key: Key, modifiers: KeyModifiers): Boolean =
     key == SEARCH_SHORTCUT_KEY && modifiers.ctrlOnly && !modifiers.shift
 
 /**
- * Handle [event] as [shortcut] if it matches: act on key down, and consume the key up too so it
- * isn't handled elsewhere.
- *
- * @return true if the event was a press or release of a matching shortcut
+ * Handles [event] as [shortcut] if it's not null: [act] on key down, and consume the key up too so it isn't
+ * handled elsewhere. Returns what [act] returns on key down, true for any other event, and false if [shortcut] is null.
  */
 internal inline fun <T : Any> handleShortcut(event: KeyEvent, shortcut: T?, act: (T) -> Boolean): Boolean {
     if (shortcut == null) return false
@@ -72,13 +76,17 @@ internal inline fun <T : Any> handleShortcut(event: KeyEvent, shortcut: T?, act:
  * and its search bar opens once it's shown
  */
 object SearchShortcut {
+    /** Whether the search bar should open */
     private val _requested = MutableStateFlow(false)
+    /** Whether the search bar should open, until [consume] */
     val requested: StateFlow<Boolean> = _requested.asStateFlow()
 
+    /** Asks the search bar to open */
     fun request() {
         _requested.value = true
     }
 
+    /** Marks the request handled */
     fun consume() {
         _requested.value = false
     }
@@ -98,6 +106,7 @@ data class ShortcutHelpGroup(@param:StringRes val title: Int, val shortcuts: Lis
  * The shortcuts the screens showing now offer, for Android's keyboard shortcuts helper (Meta+/)
  */
 object KeyboardShortcutHelp {
+    /** The app-wide shortcuts */
     private val app = ShortcutHelpGroup(
         title = R.string.app_name,
         shortcuts = listOf(
@@ -118,10 +127,12 @@ object KeyboardShortcutHelp {
         )
     }
 
+    /** Lists [group] after those already listed */
     internal fun add(group: ShortcutHelpGroup) {
         screenGroups += group
     }
 
+    /** Stops listing [group] */
     internal fun remove(group: ShortcutHelpGroup) {
         screenGroups -= group
     }

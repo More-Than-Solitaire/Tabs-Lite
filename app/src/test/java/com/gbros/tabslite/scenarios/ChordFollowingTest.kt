@@ -9,11 +9,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Autoscroll that follows the chords heard through the microphone instead of a timer. */
 @RunWith(RobolectricTestRunner::class)
 class ChordFollowingTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Tab content with four chords, enough for autoscroll to follow. */
     private val chordTab = "[Verse]\n[tab]{ch:C}Hey there {ch:G}Delilah[/tab]\n[tab]{ch:Am}What's it {ch:F}like[/tab]"
 
     @Test

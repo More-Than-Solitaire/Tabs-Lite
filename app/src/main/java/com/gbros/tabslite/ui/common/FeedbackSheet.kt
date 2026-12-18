@@ -61,14 +61,8 @@ import com.gbros.tabslite.utilities.captureScreenshot
 import com.gbros.tabslite.utilities.openWebPage
 
 /**
- * The Send feedback form, as a bottom sheet over the current screen. It takes a screenshot of that
- * screen when it opens, which the user can choose not to send. Only open it on screens that don't
- * show personal data (see `SentryScreens.isPrivate` in the full flavor).
- *
- * @param title what the form is for, e.g. "Send feedback" or "Send feedback about this tab"
- * @param defaultEmail the signed in account's email address, which the email field starts with, or null
- * @param isPro whether the account has Tabs Lite Pro, whose feedback is answered first
- * @param onSend the user sent [message], with [email] if they gave one and [screenshot] if they kept it
+ * The Send feedback form as a bottom sheet. It screenshots the screen behind it on opening, which the
+ * user can choose not to send, so only open it on screens without personal data (`SentryScreens.isPrivate`).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +73,7 @@ fun FeedbackSheet(
     onSend: (message: String, email: String?, screenshot: Screenshot?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // the screen behind the sheet: the sheet, and the menu it was opened from, are windows of their own
+    // the screen behind: the sheet is a window of its own, so it isn't in the screenshot
     val view = LocalView.current
     var screenshot by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(view) { screenshot = captureScreenshot(view) }
@@ -89,7 +83,6 @@ fun FeedbackSheet(
     var includeScreenshot by rememberSaveable { mutableStateOf(true) }
     var showEmptyError by rememberSaveable { mutableStateOf(false) }
 
-    // closing with something written asks first: Back, a tap outside, a swipe down and Cancel
     var askToDiscard by rememberSaveable { mutableStateOf(false) }
     val requestClose = { if (message.isNotBlank()) askToDiscard = true else onDismiss() }
     if (askToDiscard) {
@@ -133,9 +126,7 @@ fun FeedbackSheet(
     }
 }
 
-/**
- * Asks whether to throw away the feedback that was written, when the form is closed
- */
+/** Asks whether to throw away the written feedback when the form is closed */
 @Composable
 private fun DiscardFeedbackDialog(onDiscard: () -> Unit, onKeepWriting: () -> Unit) {
     AlertDialog(
@@ -148,10 +139,8 @@ private fun DiscardFeedbackDialog(onDiscard: () -> Unit, onKeepWriting: () -> Un
 }
 
 /**
- * The feedback form's fields and buttons
- *
- * @param screenshot the screenshot that can be sent, or null if there isn't one (the switch is hidden)
- * @param showEmptyError whether the user tried to send without writing anything
+ * The feedback form's fields and buttons; the screenshot switch is hidden when [screenshot] is null
+ * and [showEmptyError] marks an attempt to send without writing anything.
  */
 @Composable
 private fun FeedbackForm(
@@ -269,6 +258,7 @@ private fun FeedbackForm(
     }
 }
 
+/** The feedback form in a theme, showing the empty-message error when [showEmptyError] */
 @Composable
 private fun FeedbackFormPreview(showEmptyError: Boolean = false) {
     AppTheme {
@@ -291,18 +281,22 @@ private fun FeedbackFormPreview(showEmptyError: Boolean = false) {
     }
 }
 
+/** Preview of the feedback form in light mode */
 @Preview
 @Composable
 private fun FeedbackFormLightPreview() = FeedbackFormPreview()
 
+/** Preview of the feedback form in dark mode */
 @Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun FeedbackFormDarkPreview() = FeedbackFormPreview()
 
+/** Preview of the feedback form at a landscape size */
 @Preview(widthDp = 800, heightDp = 360)
 @Composable
 private fun FeedbackFormLandscapePreview() = FeedbackFormPreview()
 
+/** Preview of the feedback form after trying to send nothing */
 @Preview
 @Composable
 private fun FeedbackFormEmptyErrorPreview() = FeedbackFormPreview(showEmptyError = true)

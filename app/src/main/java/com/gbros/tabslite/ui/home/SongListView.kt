@@ -33,9 +33,7 @@ import com.gbros.tabslite.ui.common.SongListItem
 import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * A page of songs on the home screen (Favorites or Popular)
- */
+/** A page of songs on the home screen (Favorites or Popular) */
 @Composable
 fun SongListView(
     modifier: Modifier = Modifier,
@@ -43,18 +41,14 @@ fun SongListView(
     onNavigateToTab: (tabId: String) -> Unit,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(4.dp),
     emptyListText: String = stringResource(id = R.string.message_empty_list),
-    /**
-     * The playlist entries of the songs picked to add to a playlist (see [SongSelection])
-     */
+    /** The playlist entries of the songs picked to add to a playlist (see [SongSelection]) */
     selectedEntryIds: Set<Int> = emptySet(),
     /**
      * Pick or unpick a song, or null if songs can't be picked from this list. A long press picks a
      * song; while any are picked, a tap picks or unpicks instead of opening the song.
      */
     onToggleSelected: ((entryId: Int) -> Unit)? = null,
-    /**
-     * Whether the songs haven't been read yet, so nothing is shown rather than [emptyListText]
-     */
+    /** Whether the songs haven't been read yet, so nothing is shown rather than [emptyListText] */
     isLoading: Boolean = false,
 ){
     Column {
@@ -107,6 +101,7 @@ fun SongListView(
     }
 }
 
+/** Preview of [SongListView] */
 @Composable @Preview
 private fun SongListViewPreview(){
     val tab = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")

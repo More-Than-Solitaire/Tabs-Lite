@@ -7,9 +7,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Material's window size classes, from the size of the window the app is drawn in (not the
- * screen, so split screen and freeform windows count), for choosing a layout: compact is a phone,
- * medium and expanded a tablet, a foldable opened or a large window.
+ * Material's window size classes, from the size of the app's window (not the screen, so split screen counts):
+ * compact is a phone, medium and expanded a tablet, a foldable opened or a large window.
  */
 enum class SizeClass { Compact, Medium, Expanded }
 

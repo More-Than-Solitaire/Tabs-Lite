@@ -36,6 +36,7 @@ import com.gbros.tabslite.data.tab.editor.CommonChords
 import com.gbros.tabslite.data.tab.editor.sanitizeChordName
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** The most chords suggested at once */
 private const val MAX_SUGGESTIONS = 18
 
 /**
@@ -101,6 +102,7 @@ fun ChordPickerDialog(
     )
 }
 
+/** Preview of [ChordPickerDialog] */
 @Preview
 @Composable
 private fun ChordPickerDialogPreview() {

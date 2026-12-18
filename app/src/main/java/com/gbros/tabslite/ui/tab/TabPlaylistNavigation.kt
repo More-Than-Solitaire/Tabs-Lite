@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** The playlist's [title] with buttons to go to the previous and next songs in it. */
 @Composable
 fun TabPlaylistNavigation(modifier: Modifier = Modifier, title: String, nextSongButtonEnabled: Boolean, previousSongButtonEnabled: Boolean, onNextSongClick: () -> Unit, onPreviousSongClick: () -> Unit) {
     Row(modifier = modifier) {
@@ -52,6 +53,7 @@ fun TabPlaylistNavigation(modifier: Modifier = Modifier, title: String, nextSong
     }
 }
 
+/** Preview of the first song of a playlist. */
 @Composable @Preview
 private fun TabPlaylistNavigationPreview() {
     AppTheme {

@@ -3,7 +3,9 @@ package com.gbros.tabslite.ui.tab
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** How far [AutoscrollPacer] scrolls each frame */
 class AutoscrollPacerTest {
+    /** [ms] milliseconds in nanoseconds, the frame times [AutoscrollPacer.pixelsFor] takes */
     private fun ms(ms: Double) = (ms * 1_000_000).toLong()
 
     /** Total pixels scrolled over [durationMs] of frames [frameMs] apart */

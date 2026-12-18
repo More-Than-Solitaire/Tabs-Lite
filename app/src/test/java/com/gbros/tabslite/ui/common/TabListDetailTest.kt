@@ -27,11 +27,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * A list of songs with the tab beside it on a wide window ([TabListDetail]), and unchanged on
- * phones: picking a song there navigates to the tab screen, as before.
+ * A list of songs with the tab beside it on a wide window ([TabListDetail]); on narrower windows,
+ * picking a song navigates to the tab screen
  */
 @RunWith(RobolectricTestRunner::class)
 class TabListDetailTest {
+    /** Shows the list in an activity, at the window size each test's qualifiers give */
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     /** The tabs the list navigated to (on a window too narrow for both) */
@@ -40,6 +41,7 @@ class TabListDetailTest {
     /** The tabs whose ViewModel was cleared */
     private val cleared = mutableListOf<TabTarget>()
 
+    /** Stands in for the tab screen's ViewModel, reporting to [onCleared] when it's cleared */
     @Suppress("unused") // a SavedStateHandle as the tab screen's ViewModel takes, which a pane's store can't save
     private class PaneTabViewModel(val target: TabTarget, val onCleared: (TabTarget) -> Unit, val savedState: SavedStateHandle) : ViewModel() {
         override fun onCleared() = onCleared(target)
@@ -58,11 +60,13 @@ class TabListDetailTest {
         }
     }
 
+    /** How the pane names this tab or playlist entry */
     private fun TabTarget.name() = when (this) {
         is TabTarget.Tab -> "tab $tabId"
         is TabTarget.PlaylistEntry -> "entry $entryId"
     }
 
+    /** Favorites with three songs, each opened with [openTab], whose navigation adds it to [navigatedTo] */
     @Composable
     private fun SongList(openTab: (TabTarget, () -> Unit) -> Unit) {
         Column {
@@ -74,6 +78,7 @@ class TabListDetailTest {
         }
     }
 
+    /** Shows [SongList] with [tabPane] beside it where the window is wide enough */
     private fun showList() {
         compose.setContent {
             TabListDetail(tabPane) { openTab -> SongList(openTab) }

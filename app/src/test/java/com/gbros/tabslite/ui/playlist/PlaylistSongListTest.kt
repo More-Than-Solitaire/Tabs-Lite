@@ -19,11 +19,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** [PlaylistSongList] showing changes to its songs, and moving and removing them */
 @RunWith(RobolectricTestRunner::class)
 class PlaylistSongListTest {
+    /** Shows the list */
     @get:Rule
     val compose = createComposeRule()
 
+    /** A one-song playlist entry for a song named [songName] */
     private fun playlistTab(songName: String) = PlaylistTab(
         tab = Tab(tabId = "1", songId = "1", songName = songName, artistName = "Artist", type = "Chords"),
         entry = PlaylistEntry(entryId = 1, playlistId = 1, tabId = "1", nextEntryId = null, prevEntryId = null, dateAdded = 0, transpose = 0),
@@ -45,6 +48,7 @@ class PlaylistSongListTest {
         compose.onNodeWithText("New name").assertIsDisplayed()
     }
 
+    /** A linked playlist of songs named [names], in order, each entry's ID the code of its name's first letter */
     private fun playlistOf(vararg names: String) = names.mapIndexed { index, name ->
         // the same song always has the same entry, whatever its place
         val entryId = name.first().code
@@ -54,6 +58,7 @@ class PlaylistSongListTest {
         )
     }
 
+    /** Asserts the songs named [names] are shown from top to bottom in that order */
     private fun assertShownInOrder(vararg names: String) {
         val tops = names.map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertEquals(tops.sorted(), tops)

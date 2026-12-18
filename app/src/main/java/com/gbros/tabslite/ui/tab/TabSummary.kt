@@ -49,22 +49,19 @@ import com.gbros.tabslite.ui.common.ProportionallyFilledStar
 import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 
+/** The tab's difficulty, tuning (each left out if blank), capo and key, beside a dropdown of the song's versions. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabSummary(
     difficulty: String,
     tuning: String,
-    /**
-     * The capo fret, or 0 for no capo
-     */
+    /** The capo fret, or 0 for no capo */
     capo: Int,
     key: String,
     version: Int,
     songVersions: List<Tab>,
     onNavigateToTabById: (String) -> Unit,
-    /**
-     * Shown under the version dropdown, as wide as it (the simplify chords button), or null for nothing
-     */
+    /** Shown under the version dropdown, as wide as it (the simplify chords button), or null for nothing */
     belowVersions: (@Composable (Modifier) -> Unit)? = null,
 ) {
     var versionDropdownExpanded by remember { mutableStateOf(false) }
@@ -114,7 +111,6 @@ fun TabSummary(
             Column(modifier = Modifier
                 .width(200.dp)
                 .padding(start = 8.dp)) {
-                // versions dropdown to switch versions of this song
                 ExposedDropdownMenuBox(
                     expanded = versionDropdownExpanded,
                     onExpandedChange = { versionDropdownExpanded = !versionDropdownExpanded },
@@ -171,6 +167,7 @@ fun TabSummary(
     }
 }
 
+/** [number] in the locale's short form (like 12K), rounded down to whole thousands from 1000. */
 fun roundToThousands(number: Int): String {
     val formatter = CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT)
 
@@ -178,6 +175,7 @@ fun roundToThousands(number: Int): String {
     return formatter.format((number / 1000) * 1000)
 }
 
+/** Preview of a summary with private and pending versions. */
 @Composable @Preview
 private fun TabSummaryPreview() {
     val tab = Tab(
@@ -200,9 +198,7 @@ private fun TabSummaryPreview() {
     }
 }
 
-/**
- * The capo position as text, with an ordinal number (e.g. "2nd Fret")
- */
+/** The capo position as text, with an ordinal number (e.g. "2nd Fret") */
 @Composable
 internal fun capoText(capo: Int): String {
     val capoNumber = capo.toString()
