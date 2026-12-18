@@ -5,6 +5,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RewriteQueriesToDropUnusedColumns
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -125,15 +126,22 @@ interface DataAccess {
 
     /**
      * Get top 7 downloaded tabs whose id, title, or artist matches the provided query, with the
-     * playlist entry each is in, if any
+     * playlist entry each is in, if any. Only one version of each song is shown (the user can open
+     * another from it): the one in the most recently created playlist (user playlists, then
+     * Favorites, then Popular), or else the most popular. Songs are ranked the same way.
+     *
+     * SQLite takes a row's other columns from the row with the maximum when a query has a single
+     * `MAX()`, which picks each song's version (window functions need a newer SQLite than Android
+     * 7 has). The rank is dropped from what's returned.
      */
-    @Query("SELECT * FROM (" +
-            "SELECT tabs.*, playlist_entry.entry_id, playlist_entry.playlist_id FROM tabs " +
+    @RewriteQueriesToDropUnusedColumns
+    @Query("SELECT tabs.*, playlist_entry.entry_id, playlist_entry.playlist_id, " +
+            // playlist IDs first (a tab in no playlist last), then votes
+            "MAX(COALESCE(playlist.id, -3) * 1000000000 + tabs.votes) AS song_rank FROM tabs " +
             "LEFT JOIN playlist_entry ON tabs.id = playlist_entry.tab_id " +
             "LEFT JOIN playlist ON playlist_entry.playlist_id = playlist.id " +
-            "WHERE content != '' AND (tabs.id = :query OR song_name LIKE '%' || :query || '%' OR artist_name LIKE '%' || :query || '%')" +
-            "ORDER BY playlist.id DESC, tabs.votes DESC" + // start with the most recently created user playlists, then sort by popularity so for recent songs the one that shows up is the most popular
-            ") as q GROUP BY song_id LIMIT 7") // only show one version of each song; user can navigate to a different version if they want
+            "WHERE content != '' AND (tabs.id = :query OR song_name LIKE '%' || :query || '%' OR artist_name LIKE '%' || :query || '%') " +
+            "GROUP BY song_id ORDER BY song_rank DESC LIMIT 7")
     fun findMatchingSongs(query: String): Flow<List<TabSuggestion>>
 
     //#endregion

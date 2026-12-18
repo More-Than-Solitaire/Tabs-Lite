@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.common
 import com.gbros.tabslite.data.sync.ShareProblem
 import com.gbros.tabslite.data.sync.SharingException
 import com.gbros.tabslite.data.sync.SharingProblem
+import com.gbros.tabslite.data.sync.WriteQueuedException
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TabsBackend
@@ -24,6 +25,10 @@ internal fun sharingFailureMessage(ex: Exception, logTag: String, logMessage: St
             SharingProblem.InviteExpired -> Message.InviteExpired
             SharingProblem.InviteNotWorking -> Message.InviteNotWorking
         }
+    }
+    ex is WriteQueuedException -> {
+        AppLog.i(logTag, "$logMessage yet: it's sent once the device is back online")
+        Message.SharingQueued
     }
     ex is TabsBackend.NoInternetException || ErrorReports.isExpected(ex) -> {
         AppLog.i(logTag, "$logMessage: offline", ex)

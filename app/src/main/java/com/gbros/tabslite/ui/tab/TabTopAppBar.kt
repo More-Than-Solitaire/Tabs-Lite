@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.material3.IconToggleButton
 import com.gbros.tabslite.utilities.launchFilePicker
 import android.app.Activity.RESULT_OK
 import android.content.ClipData
@@ -211,10 +212,11 @@ fun TabTopAppBar(isFavorite: Boolean,
         actions = {
             castButton?.invoke()
 
-            IconButton(onClick = {onChordsPinnedToggled(!chordsPinned)}) {
+            // a toggle, so a screen reader says whether the chords are pinned
+            IconToggleButton(checked = chordsPinned, onCheckedChange = onChordsPinnedToggled) {
                 Icon(
                     imageVector = if (chordsPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                    contentDescription = "Pin chords",
+                    contentDescription = stringResource(R.string.tab_pin_chords),
                 )
             }
             

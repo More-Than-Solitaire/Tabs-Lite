@@ -2,6 +2,7 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.playlist.SharedPlaylistUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -95,6 +96,35 @@ class PlaylistSyncTest {
         assertEquals(listOf("Campfire"), newHome().state.shown().playlists.map { it.title })
         // and the deletion isn't sent again until something changes
         assertEquals(1, remotePlaylists.refusedWrites)
+    }
+
+    @Test
+    fun aSnapshotFromBeforeAnUploadDoesntUndoItHere() = app.scenario {
+        val creep = backend.addTab(songName = "Creep", artistName = "Radiohead")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        for (tab in listOf(creep, wonderwall)) newTabScreen(tab.tabId).state.shown()  // downloaded here
+        signInWithPro("pro-user")
+        remotePlaylists.createOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId))
+        val gig = newHome().state.shown().playlists.single()
+
+        // the account accepts this device's writes, but the listener hasn't been sent them yet
+        remotePlaylists.holdSnapshots()
+        val screen = newPlaylistScreen(gig.playlistId)
+        screen.state.shown()
+        screen.remove(1)  // Wonderwall
+        settle()
+        assertEquals(listOf(creep.tabId), remotePlaylists.tabIdsIn("pro-user", "Gig"))
+        // something else changes here, so the sync plans again from the listener's last snapshot
+        newHome().createPlaylist("Road trip")
+        settle()
+
+        assertEquals(listOf("Creep"), screen.state.shown().songs.map { it.tab.songName })
+        remotePlaylists.releaseSnapshots()
+        settle()
+        assertEquals(listOf("Creep"), screen.state.shown().songs.map { it.tab.songName })
+        assertEquals(listOf(creep.tabId), remotePlaylists.tabIdsIn("pro-user", "Gig"))
+        assertEquals(setOf("Gig", "Road trip"), remotePlaylists.playlistTitles("pro-user"))
+        assertEquals(0, remotePlaylists.conflicts)
     }
 
     @Test
@@ -363,6 +393,50 @@ class PlaylistSyncTest {
         assertNull(screen.state.shown().shareLink)
         signIn("someone-else")
         assertEquals(SharedPlaylistUiState.Status.NotFound, newSharedPlaylist(playlist.syncId).state.shown().status)
+    }
+
+    @Test
+    fun unsharingOfflineSaysItFinishesOnceBackOnlineAndDoes() = app.scenario {
+        signInWithPro("pro-user")
+        newHome().createPlaylist("Road trip")
+        val playlist = newHome().state.shown().playlists.single { it.title == "Road trip" }
+        val screen = newPlaylistScreen(playlist.playlistId)
+        screen.state.shown()
+        screen.share()
+        settle()
+
+        // Firestore keeps the write until it's back online, and it can't be taken back
+        remotePlaylists.online.value = false
+        screen.stopSharing()
+        val shown = screen.state.shown()
+        assertNull(shown.shareError)
+        assertEquals(Message.SharingQueued, shown.userMessage?.message)
+        assertNull(shown.shareLink)
+
+        remotePlaylists.online.value = true
+        settle()
+
+        assertNull(screen.state.shown().shareLink)
+        signIn("someone-else")
+        assertEquals(SharedPlaylistUiState.Status.NotFound, newSharedPlaylist(playlist.syncId).state.shown().status)
+    }
+
+    @Test
+    fun sharingOfflineFailsBeforeAnythingIsSent() = app.scenario {
+        signInWithPro("pro-user")
+        newHome().createPlaylist("Road trip")
+        val playlist = newHome().state.shown().playlists.single { it.title == "Road trip" }
+        val screen = newPlaylistScreen(playlist.playlistId)
+        screen.state.shown()
+
+        remotePlaylists.online.value = false
+        screen.share()
+
+        assertEquals(Message.PlaylistShareFailed, screen.state.shown().shareError)
+        assertNull(screen.state.shown().shareLink)
+        remotePlaylists.online.value = true
+        settle()
+        assertNull(screen.state.shown().shareLink)
     }
 
     @Test

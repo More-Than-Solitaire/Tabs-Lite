@@ -51,7 +51,7 @@ fun TabTransposeSection(currentTransposition: Int, onTransposeResetClick: () -> 
             onClick = onTransposeResetClick,
             modifier = Modifier
         ) {
-            Icon(imageVector = Icons.Default.Clear, contentDescription = "Reset Transposition",
+            Icon(imageVector = Icons.Default.Clear, contentDescription = stringResource(R.string.tab_transpose_reset),
                 tint = MaterialTheme.colorScheme.primary)
         }
         Spacer(modifier = Modifier.weight(1f))
@@ -60,13 +60,13 @@ fun TabTransposeSection(currentTransposition: Int, onTransposeResetClick: () -> 
             Modifier.padding(horizontal = 8.dp)
         ) {
             Icon(imageVector = ImageVector.vectorResource(id = R.drawable.ic_remove),
-                contentDescription = "Transpose down")
+                contentDescription = stringResource(R.string.tab_transpose_down))
         }
         Button(  // transpose up
             onClick = onTransposeUpClick,
             Modifier.padding(horizontal = 8.dp)
         ) {
-            Icon(imageVector = Icons.Default.Add, contentDescription = "Transpose up")
+            Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.tab_transpose_up))
         }
     }
 }

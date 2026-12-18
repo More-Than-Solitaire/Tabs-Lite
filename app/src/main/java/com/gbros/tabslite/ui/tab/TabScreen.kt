@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
@@ -416,6 +417,8 @@ private fun TabDestination(
     val uriHandler = LocalUriHandler.current
     val safeUriHandler = remember(uriHandler) { SafeUriHandler(uriHandler) }
     val remote = state.cast.remote
+    // kept while the tab is cast, when the phone shows the remote instead, so it's back where it was
+    val tabScrollState = rememberLazyListState()
     if (remote != null) {
         val remoteActions = remember(viewModel) {
             TabRemoteActions(
@@ -465,6 +468,7 @@ private fun TabDestination(
     } else CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
         TabScreen(
             state = state,
+            scrollState = tabScrollState,
             onNavigateBack = onNavigateBack,
             onNavigateToTabByTabId = onNavigateToTabVersionById,
             onArtistClicked = onNavigateToArtistIdSongList,
@@ -549,6 +553,9 @@ private fun TabDestination(
 
 //#endregion
 
+/** The song (1) and artist (2) placeholders in R.string.tab_title_song_by_artist */
+private val TITLE_PLACEHOLDER = Regex("%([12])\\\$s")
+
 @Composable
 fun TabScreen(
     state: TabUiState,
@@ -601,6 +608,8 @@ fun TabScreen(
     onEditOwnClick: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
     onSubmitForReview: () -> Unit = {},
     onCancelReview: () -> Unit = {},
+    /** How far the tab is scrolled, which the caller keeps when the screen is left for a while (casting) */
+    scrollState: LazyListState = rememberLazyListState(),
     onDeleteTab: () -> Unit = {},
     /**
      * Opens the share dialog of a private tab, which shares it with people rather than with its link
@@ -644,30 +653,39 @@ fun TabScreen(
     val context = LocalContext.current
     // a file the user picked to import, while they choose whether it's a fix or a new version
     var importUri by rememberSaveable { mutableStateOf<String?>(null) }
-    // handle autoscroll
-    val scrollState = rememberLazyListState()
     val tab = state.tab
     // create clickable title
     val songName = tab?.songName ?: "..."
     val artistName = tab?.artistName ?: "..."
     val artistId = tab?.artistId
-    val titleBuilder = remember(songName, artistName, artistId) {
+    // "%1$s by %2$s", in the user's language, with the artist's name a link
+    val titleTemplate = stringResource(R.string.tab_title_song_by_artist)
+    val titleBuilder = remember(songName, artistName, artistId, titleTemplate) {
         buildAnnotatedString {
-            append(songName)
-            append(" by ")
-            // make the artist name clickable
-            withLink(
-                link = LinkAnnotation.Clickable(
-                    tag = "artistId",
-                    linkInteractionListener = LinkInteractionListener {
-                        AppLog.d(TAG, "artist $artistId ($artistName) clicked")
-                        if (!artistId.isNullOrEmpty()) {
-                            onArtistClicked(artistId, artistName)
+            var start = 0
+            for (placeholder in TITLE_PLACEHOLDER.findAll(titleTemplate)) {
+                append(titleTemplate.substring(start, placeholder.range.first))
+                start = placeholder.range.last + 1
+                if (placeholder.groupValues[1] == "1") {
+                    append(songName)
+                    continue
+                }
+                // make the artist name clickable
+                withLink(
+                    link = LinkAnnotation.Clickable(
+                        tag = "artistId",
+                        linkInteractionListener = LinkInteractionListener {
+                            AppLog.d(TAG, "artist $artistId ($artistName) clicked")
+                            if (!artistId.isNullOrEmpty()) {
+                                onArtistClicked(artistId, artistName)
+                            }
                         }
-                    }
-                )) {
-                append(artistName)
+                    )
+                ) {
+                    append(artistName)
+                }
             }
+            append(titleTemplate.substring(start))
         }
     }
     val playlist = state.playlist
@@ -720,8 +738,11 @@ fun TabScreen(
     var startedAtContent by rememberSaveable { mutableStateOf(false) }
     if (startAtContent && !startedAtContent && state.content.isNotEmpty()) {
         LaunchedEffect(Unit) {
-            // the pinned chords stick to the top, and would cover the first lines
-            scrollState.scrollToItem(stickyHeaderItemIndex ?: firstBlockItemIndex)
+            // the pinned chords stick to the top, and would cover the first lines. Unless the user
+            // has scrolled already, before casting the tab and coming back from it.
+            if (scrollState.firstVisibleItemIndex == 0 && scrollState.firstVisibleItemScrollOffset == 0) {
+                scrollState.scrollToItem(stickyHeaderItemIndex ?: firstBlockItemIndex)
+            }
             startedAtContent = true
         }
     }

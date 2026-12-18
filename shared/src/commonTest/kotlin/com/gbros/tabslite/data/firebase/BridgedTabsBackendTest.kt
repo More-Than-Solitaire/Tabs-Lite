@@ -238,13 +238,56 @@ class BridgedTabsBackendTest {
         }
     }
 
+    private fun isCombinedQuery(query: FirestoreQuery) =
+        (query.filter as? FirestoreFilter.And)?.filters?.any { it is FirestoreFilter.Or } == true
+
+    @Test
+    fun aPassingFailureOfTheCombinedQueryOnlyAffectsThatFetch() = runTest {
+        uid = "u1"
+        var failCombined = true
+        firestore.queryResult = { query ->
+            if (failCombined && isCombinedQuery(query)) {
+                failCombined = false
+                throw FirebaseBridgeException("DEADLINE_EXCEEDED", "timed out")
+            }
+            FirestoreQuerySnapshot(listOf(FirestoreDocument("t1", tabFields("t1"))), isFromCache = false)
+        }
+        val reported = mutableListOf<String>()
+        ErrorReports.reporter = object : ErrorReporter {
+            override fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>) { reported += error.toString() }
+            override fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>) { reported += message }
+        }
+
+        assertEquals("t1", backend.fetchTabs(listOf("t1")).single().tabId)
+        firestore.queries.clear()
+        backend.fetchTabs(listOf("t1"))
+
+        assertTrue(isCombinedQuery(firestore.queries.first().first), "the combined query is tried again: ${firestore.queries}")
+        assertEquals(emptyList(), reported)
+    }
+
+    @Test
+    fun aRefusedCombinedQueryIsntTriedAgain() = runTest {
+        uid = "u1"
+        firestore.queryResult = { query ->
+            if (isCombinedQuery(query)) throw FirebaseBridgeException(FirebaseBridgeException.FAILED_PRECONDITION, "needs an index")
+            FirestoreQuerySnapshot(listOf(FirestoreDocument("t1", tabFields("t1"))), isFromCache = false)
+        }
+
+        backend.fetchTabs(listOf("t1"))
+        firestore.queries.clear()
+        backend.fetchTabs(listOf("t1"))
+
+        assertTrue(firestore.queries.none { isCombinedQuery(it.first) }, "${firestore.queries}")
+    }
+
     @Test
     fun peopleWithAccessToATabAreReadUpToTheMostItCanHave() = runTest {
         uid = "u1"
 
         backend.fetchTabAccess("t1")
 
-        assertEquals(FirestoreQuery("tabs/t1/access", null, limit = 50) to true, firestore.queries.single())
+        assertEquals(FirestoreQuery("tabs/t1/access", FirestoreFilter.GreaterThan("joinedAt", FirestoreFieldValue.Timestamp(0)), limit = 50) to true, firestore.queries.single())
     }
 
     @Test
@@ -260,9 +303,9 @@ class BridgedTabsBackendTest {
 
         assertEquals(
             listOf(
-                FirestoreQuery("tabs/t1/access", null, limit = 50),
-                FirestoreQuery("tabs/t1/invites", null, limit = 100),
-                FirestoreQuery("tabs/t1/invites", null, limit = 100),
+                FirestoreQuery("tabs/t1/access", FirestoreFilter.GreaterThan("joinedAt", FirestoreFieldValue.Timestamp(0)), limit = 50),
+                FirestoreQuery("tabs/t1/invites", FirestoreFilter.GreaterThan("expiresAt", FirestoreFieldValue.Timestamp(0)), limit = 100),
+                FirestoreQuery("tabs/t1/invites", FirestoreFilter.GreaterThan("expiresAt", FirestoreFieldValue.Timestamp(0)), limit = 100),
             ),
             firestore.queries.map { it.first },
         )

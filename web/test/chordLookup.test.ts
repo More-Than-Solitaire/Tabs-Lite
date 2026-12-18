@@ -28,6 +28,7 @@ describe('lookupName', () => {
       'Cø': 'Cm7b5',
       'C+': 'Caug',
       'C7#5': 'Caug7',
+      'C+7': 'Caug7',
       'Cm(maj7)': 'Cm(maj7)',
       CmM7: 'Cm(maj7)',
       C69: 'C6/9',

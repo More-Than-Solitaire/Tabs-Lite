@@ -193,13 +193,40 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
     @Volatile
     var failingListeners: Int = 0
 
+    /**
+     * What listeners show while they lag behind the server ([holdSnapshots]), or null if they don't
+     */
+    private val heldSnapshot = MutableStateFlow<Map<String, Map<String, Any?>>?>(null)
+
+    /**
+     * Listeners lag behind the server: until [releaseSnapshots], they keep showing the playlists as
+     * they are now, though this device's writes still reach the server, as when a transaction has
+     * been accepted but the listener hasn't been sent it yet
+     */
+    fun holdSnapshots() {
+        heldSnapshot.value = documents.value
+    }
+
+    /**
+     * Listeners catch up with the server
+     */
+    fun releaseSnapshots() {
+        heldSnapshot.value = null
+    }
+
     override fun observeOwned(uid: String): Flow<RemotePlaylistStore.Snapshot> = flow {
         if (failingListeners > 0) {
             failingListeners--
             throw IllegalStateException("The listener failed")
         }
         var seen: Map<String, Map<String, Any?>>? = null  // what this listener last had from the server
-        combine(documents, online) { all, isOnline -> all to isOnline }.collect { (all, isOnline) ->
+        combine(documents, online, heldSnapshot) { all, isOnline, held -> Triple(all, isOnline, held) }.collect { (latest, isOnline, held) ->
+            var all = held ?: latest
+            if (isOnline && queuedOffline.isNotEmpty()) {
+                // back online: the writes made offline go first, so this snapshot has them
+                sendQueued()
+                all = held ?: documents.value
+            }
             if (isOnline) {
                 val owned = all.filterValues { fields -> fields[RemotePlaylists.OWNER_FIELD] == uid }
                 seen = owned
@@ -254,14 +281,56 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
         return true
     }
 
-    override suspend fun mergeAndWait(id: String, fields: Map<String, Any>) = write(id, fields)
+    /**
+     * Writes made while offline, waiting to be sent, each with its answer
+     */
+    private val queuedOffline = mutableListOf<Pair<() -> Unit, CompletableDeferred<Unit>>>()
 
-    override suspend fun update(id: String, field: String, value: Any) {
+    /**
+     * Carry out [write] on the server, as a write Firestore queues offline: while offline it waits,
+     * and is sent once the device is back online (before listeners hear from the server again),
+     * even if whoever made it stopped waiting for the answer. It can't be taken back.
+     */
+    private suspend fun sendWhenOnline(write: () -> Unit) {
+        if (online.value) {
+            sendQueued()
+            write()
+            return
+        }
+        val answer = CompletableDeferred<Unit>()
+        queue(write, answer)
+        answer.await()
+    }
+
+    @Synchronized
+    private fun queue(write: () -> Unit, answer: CompletableDeferred<Unit>) {
+        queuedOffline += write to answer
+    }
+
+    @Synchronized
+    private fun takeQueued(): List<Pair<() -> Unit, CompletableDeferred<Unit>>> = queuedOffline.toList().also { queuedOffline.clear() }
+
+    /**
+     * Send the writes made while offline, now that the device is online
+     */
+    private fun sendQueued() {
+        for ((write, answer) in takeQueued()) answer.completeWith(runCatching(write))
+    }
+
+    override suspend fun mergeAndWait(id: String, fields: Map<String, Any>) = sendWhenOnline {
+        write(id, fields)
+    }
+
+    override suspend fun update(id: String, field: String, value: Any) = sendWhenOnline {
         check(id in documents.value) { "No document $id to update" }
         write(id, mapOf(field to value), updateTime = false)
     }
 
-    override suspend fun existsOnServer(id: String): Boolean = id in documents.value
+    override suspend fun existsOnServer(id: String): Boolean {
+        // a read from the server fails at once offline
+        if (!online.value) throw TabsBackend.NoInternetException("Fake server: offline")
+        return id in documents.value
+    }
 
     override suspend fun read(id: String): Map<String, Any?>? {
         val fields = documents.value[id] ?: return null
@@ -290,8 +359,10 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
         invites[id to secret] = invite
     }
 
+    override suspend fun join(id: String, uid: String, access: Map<String, Any>) = sendWhenOnline { joinNow(id, uid, access) }
+
     @Synchronized
-    override suspend fun join(id: String, uid: String, access: Map<String, Any>) {
+    private fun joinNow(id: String, uid: String, access: Map<String, Any>) {
         // like firestore.rules: someone else with a live invite joins a private playlist that isn't deleted
         if (signedIn() != uid) deny()
         val fields = documents.value[id] ?: deny()
@@ -306,8 +377,10 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
         write(id, mapOf(SharingRules.MEMBERS_FIELD to members + uid), updateTime = false)
     }
 
+    override suspend fun removeMember(id: String, uid: String) = sendWhenOnline { removeMemberNow(id, uid) }
+
     @Synchronized
-    override suspend fun removeMember(id: String, uid: String) {
+    private fun removeMemberNow(id: String, uid: String) {
         // like firestore.rules: the owner removes anyone, and a member themselves
         val me = signedIn()
         val fields = documents.value[id] ?: deny()
@@ -322,8 +395,10 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
         return invites.any { (key, invite) -> key.first == id && invite.expiresAtMs > nowMs }
     }
 
+    override suspend fun cancelLiveInvites(id: String, nowMs: Long) = sendWhenOnline { cancelLiveInvitesNow(id, nowMs) }
+
     @Synchronized
-    override suspend fun cancelLiveInvites(id: String, nowMs: Long) {
+    private fun cancelLiveInvitesNow(id: String, nowMs: Long) {
         // like firestore.rules: only the owner deletes them
         if (documents.value[id]?.get(RemotePlaylists.OWNER_FIELD) != signedIn()) deny()
         invites.keys.removeAll { key -> key.first == id && invites.getValue(key).expiresAtMs > nowMs }

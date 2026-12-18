@@ -49,6 +49,8 @@ class PianoChordTest {
         assertEquals(listOf("G", "C", "D", "F"), notes("G7sus4"))
         assertEquals(listOf("C", "E", "G#", "A#"), notes("C7#5"))
         assertEquals(listOf("C", "E", "G#", "A#"), notes("Caug7"))
+        assertEquals(listOf("C", "E", "G#", "A#"), notes("C+7"))
+        assertEquals(listOf("C", "E", "G#", "A#", "D"), notes("C+9"))
     }
 
     @Test

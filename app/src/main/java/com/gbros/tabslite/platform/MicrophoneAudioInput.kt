@@ -9,11 +9,16 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.annotation.RequiresPermission
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * [AudioInput] from the device microphone, through [AudioRecord]
@@ -28,12 +33,21 @@ class MicrophoneAudioInput(context: Context) : AudioInput {
 
     /**
      * Emits a sliding window of the most recent [windowSize] samples every [hopSize] new samples.
-     * Recording starts when the flow is collected and stops when collection is cancelled.
+     * Recording starts when the flow is collected and stops when collection is cancelled. A new
+     * recording waits until the last one (of any instance) has released the microphone: stopping
+     * only cancels the collection, and the old [AudioRecord] is released on its own thread once its
+     * blocking read returns, while Android 7-9 can't start a second capture while one is active.
+     * If the collector falls behind, the oldest windows are dropped, so it always gets recent audio.
      *
      * @throws IllegalStateException (from the flow) if the microphone can't be opened
      */
     @RequiresPermission(Manifest.permission.RECORD_AUDIO) // the UI checks it before listening; without it AudioRecord fails to initialize
     override fun windows(windowSize: Int, hopSize: Int): Flow<FloatArray> = flow {
+        recording.withLock { record(windowSize, hopSize) }
+    }.flowOn(Dispatchers.IO).buffer(capacity = WINDOW_BUFFER, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
+    private suspend fun FlowCollector<FloatArray>.record(windowSize: Int, hopSize: Int) {
         val minBuffer = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
         check(minBuffer > 0) { "Unsupported audio format" }
         val record = AudioRecord(
@@ -67,7 +81,7 @@ class MicrophoneAudioInput(context: Context) : AudioInput {
             }
             record.release()
         }
-    }.flowOn(Dispatchers.IO)
+    }
 
     /**
      * Prefer the unprocessed source (no noise suppression or automatic gain, which distort pitch
@@ -83,5 +97,18 @@ class MicrophoneAudioInput(context: Context) : AudioInput {
         return listOfNotNull(native, 48000, 44100).firstOrNull { rate ->
             rate in 22050..96000 && AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT) > 0
         } ?: 44100
+    }
+
+    private companion object {
+        /**
+         * Held for as long as a recording is open, by every instance: the tuner and the tab screen
+         * each have their own
+         */
+        val recording = Mutex()
+
+        /**
+         * Windows kept for a collector that falls behind, like the iOS app's `BridgedAudioInput`
+         */
+        const val WINDOW_BUFFER = 4
     }
 }

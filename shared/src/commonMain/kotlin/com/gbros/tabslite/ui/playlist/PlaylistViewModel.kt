@@ -14,6 +14,7 @@ import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.sync.PrivateTabsException
 import com.gbros.tabslite.data.sync.ShareException
 import com.gbros.tabslite.data.sync.SharedWithPeopleException
+import com.gbros.tabslite.data.sync.WriteQueuedException
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.common.message
 import com.gbros.tabslite.ui.common.sharingFailureMessage
@@ -248,6 +249,9 @@ class PlaylistViewModel(
             // sharing reports every failure as a ShareException, so nothing else needs catching
             try {
                 action()
+            } catch (ex: WriteQueuedException) {
+                // the share sheet already shows the change, which is made once back online
+                userMessage.value = UserMessage(Message.SharingQueued)
             } catch (ex: PrivateTabsException) {
                 userMessage.value = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)
             } catch (ex: SharedWithPeopleException) {
@@ -363,10 +367,16 @@ class PlaylistViewModel(
         shareProgress.update { it.copy(removingMembers = it.removingMembers + uid) }
         viewModelScope.launch {
             try {
-                if (links != InviteLinksChoice.Keep) playlists.cancelInviteLinks(playlistId)
-                playlists.removeMember(playlistId, uid)
+                // cancelling the links may only reach the server once back online; removing them still goes on
+                val linksQueued = links != InviteLinksChoice.Keep && queued { playlists.cancelInviteLinks(playlistId) }
+                val removalQueued = queued { playlists.removeMember(playlistId, uid) }
                 shareProgress.update { it.copy(removingMembers = it.removingMembers - uid, people = it.people?.filter { person -> person.uid != uid }) }
-                if (links == InviteLinksChoice.Replace) invite()
+                if (linksQueued || removalQueued) {
+                    // shown as done, which it will be once the device is back online
+                    userMessage.value = UserMessage(Message.SharingQueued)
+                } else if (links == InviteLinksChoice.Replace) {
+                    invite()
+                }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -375,6 +385,18 @@ class PlaylistViewModel(
                 userMessage.value = UserMessage(message, isError = true)
             }
         }
+    }
+
+    /**
+     * Run [write]
+     *
+     * @return whether it only reaches the server once the device is back online ([WriteQueuedException])
+     */
+    private suspend fun queued(write: suspend () -> Unit): Boolean = try {
+        write()
+        false
+    } catch (ex: WriteQueuedException) {
+        true
     }
 
     //#endregion

@@ -33,6 +33,7 @@ class ChordLookupTest {
         "Cø" to "Cm7b5",
         "C+" to "Caug",
         "C7#5" to "Caug7",
+        "C+7" to "Caug7",
         "Cm(maj7)" to "Cm(maj7)",
         "CmM7" to "Cm(maj7)",
         "C69" to "C6/9",

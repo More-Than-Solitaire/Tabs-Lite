@@ -327,6 +327,8 @@ async function createInvite(target: DocumentReference, uid: string): Promise<{ s
 
 const inviteTarget = (what: InviteTarget, id: string) => doc(db, what === 'tab' ? 'tabs' : PLAYLISTS, id);
 const liveInvites = () => where('expiresAt', '>', Timestamp.now());
+/** Every `access/{uid}` record: the rules give each a `joinedAt`, so it filters nothing out, but every query has a where clause. */
+const allAccess = () => where('joinedAt', '>', Timestamp.fromMillis(0));
 
 /** Whether the author's tab or the owner's playlist `id` has invite links that still work. */
 export async function hasLiveInvites(what: InviteTarget, id: string): Promise<boolean> {
@@ -521,7 +523,7 @@ export async function leaveTab(tab: Tab): Promise<void> {
 
 /** Who a private tab is shared with, for its author: everyone in `readers` but them, with their names. */
 export async function tabAccessList(tab: Tab): Promise<Access[]> {
-  const snapshot = await getDocs(query(collection(db, 'tabs', tab.id, 'access'), limit(MAX_SHARED_WITH)));
+  const snapshot = await getDocs(query(collection(db, 'tabs', tab.id, 'access'), allAccess(), limit(MAX_SHARED_WITH)));
   const fresh = (await refreshTab(tab.id)) ?? tab;
   return peopleWithAccess(
     fresh.readers,
@@ -535,7 +537,7 @@ export async function playlistAccessList(playlistId: string): Promise<Access[]> 
   const uid = getAccount().user?.uid ?? '';
   const [playlist, access] = await Promise.all([
     getDoc(doc(db, PLAYLISTS, playlistId)),
-    getDocs(query(collection(db, PLAYLISTS, playlistId, 'access'), limit(MAX_SHARED_WITH))),
+    getDocs(query(collection(db, PLAYLISTS, playlistId, 'access'), allAccess(), limit(MAX_SHARED_WITH))),
   ]);
   const members = playlist.exists() ? uidsOf(playlist.data().members) : [];
   return peopleWithAccess(members, access.docs.map((d) => parseAccess(d.id, d.data())), uid);

@@ -181,7 +181,7 @@ struct CreateTabContentScreen: View {
         case .summaryTooLong:
             withAnimation { detailsExpanded = true }
             detailsFocus = .summary
-        case .songNotLoaded, .noContent, .nothingChanged:
+        case .songNotLoaded, .noContent, .nothingChanged, .tabNotLoaded:
             break
         }
     }
@@ -509,7 +509,7 @@ private extension SubmitProblem {
     var canBeFixed: Bool {
         switch self {
         case .noSong, .noDifficulty, .noTuning, .capoOutOfRange, .descriptionTooLong, .summaryTooLong: true
-        case .songNotLoaded, .noContent, .nothingChanged: false
+        case .songNotLoaded, .noContent, .nothingChanged, .tabNotLoaded: false
         }
     }
 }

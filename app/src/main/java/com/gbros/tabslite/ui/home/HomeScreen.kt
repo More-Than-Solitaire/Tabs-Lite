@@ -1,7 +1,6 @@
 package com.gbros.tabslite.ui.home
 
 import com.gbros.tabslite.ui.common.SongSelectionAddDialog
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -56,6 +55,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -454,6 +455,34 @@ private fun HomeTabletLayout(
 }
 
 /**
+ * Lays out the two children of [content], the second above the first or [beside] it, [spacing]
+ * apart. The second takes the space the first leaves. Unlike choosing a Row or a Column, the
+ * children stay at the same place in the composition either way, so their saved state is restored
+ * after the layout changes (as when the activity is recreated on rotation).
+ */
+@Composable
+private fun AboveOrBeside(beside: Boolean, spacing: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val gap = spacing.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val first = measurables[0].measure(loose)
+        val second = measurables.getOrNull(1)?.measure(
+            if (beside) {
+                loose.copy(maxWidth = (constraints.maxWidth - first.width - gap).coerceAtLeast(0))
+            } else {
+                loose.copy(maxHeight = (constraints.maxHeight - first.height).coerceAtLeast(0))
+            }
+        )
+        val width = if (beside) first.width + gap + (second?.width ?: 0) else maxOf(first.width, second?.width ?: 0)
+        val height = if (beside) maxOf(first.height, second?.height ?: 0) else first.height + (second?.height ?: 0)
+        layout(width.coerceIn(constraints.minWidth, constraints.maxWidth), height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            first.placeRelative(0, 0)
+            if (beside) second?.placeRelative(first.width + gap, 0) else second?.placeRelative(0, first.height)
+        }
+    }
+}
+
+/**
  * Home on a phone: tabs above pages the user can swipe between. In landscape the search bar, tabs
  * and sort are beside the list instead of above it.
  */
@@ -524,22 +553,20 @@ private fun HomePhoneLayout(
         }
     }
 
-    if (windowSize.isShortAndWide) {
-        Row(
-            modifier = Modifier.windowInsetsPadding(horizontalSafeDrawingInsets()),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            content()
-        }
-    } else {
-        Column(
-            modifier = Modifier
+    // one layout for both, rather than a Row or a Column, so what the pages remember and save (a
+    // dialog, the text typed in it, how far a list is scrolled) is kept when the phone is rotated
+    AboveOrBeside(
+        beside = windowSize.isShortAndWide,
+        spacing = 4.dp,
+        modifier = if (windowSize.isShortAndWide) {
+            Modifier.windowInsetsPadding(horizontalSafeDrawingInsets())
+        } else {
+            Modifier
                 .windowInsetsPadding(horizontalSafeDrawingInsets())
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
-        ) {
-            content()
-        }
-    }
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+        },
+        content = content,
+    )
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { onPageSettled(pages[it]) }

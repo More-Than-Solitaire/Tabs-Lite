@@ -153,8 +153,11 @@ class PlaylistSharing(
         // the rules don't allow both
         if (members.value[playlist.syncId].orEmpty().isNotEmpty()) throw SharedWithPeopleException()
 
-        shareWrite(SERVER_WRITE_TIMEOUT_MS, "Couldn't share playlist ${playlist.syncId}", ShareProblem.ShareFailed) {
-            if (store.existsOnServer(playlist.syncId)) {
+        val logMessage = "Couldn't share playlist ${playlist.syncId}"
+        // read from the server, so it fails at once offline, before anything is written
+        val exists = shareWrite(SERVER_WRITE_TIMEOUT_MS, logMessage, ShareProblem.ShareFailed) { store.existsOnServer(playlist.syncId) }
+        shareWrite(SERVER_WRITE_TIMEOUT_MS, logMessage, ShareProblem.ShareFailed, queuedOnTimeout = true, onQueued = { _shared.update { it + playlist.syncId } }) {
+            if (exists) {
                 store.update(playlist.syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.LINK)
             } else {
                 // not synced to the account yet: upload it now, shared
@@ -181,7 +184,7 @@ class PlaylistSharing(
      */
     suspend fun stopSharing(syncId: String) {
         if (syncId !in shared.value) return
-        shareWrite(SERVER_WRITE_TIMEOUT_MS, "Couldn't stop sharing playlist $syncId", ShareProblem.UnshareFailed) {
+        shareWrite(SERVER_WRITE_TIMEOUT_MS, "Couldn't stop sharing playlist $syncId", ShareProblem.UnshareFailed, queuedOnTimeout = true, onQueued = { _shared.update { it - syncId } }) {
             store.update(syncId, RemotePlaylists.VISIBILITY_FIELD, RemotePlaylists.PRIVATE)
         }
     }
@@ -266,15 +269,25 @@ class PlaylistSharing(
      * can join with them. People who joined stay.
      */
     suspend fun cancelInviteLinks(syncId: String) {
-        withWriteTimeout { store.cancelLiveInvites(syncId, clock.now().toEpochMilliseconds()) }
-        invitedUntil.update { it - syncId }
+        try {
+            withQueuedWriteTimeout { store.cancelLiveInvites(syncId, clock.now().toEpochMilliseconds()) }
+        } finally {
+            // cancelled, or will be once the deletions reach the server
+            invitedUntil.update { it - syncId }
+        }
     }
 
     /**
      * Take the person with [memberUid] off one of the account's playlists, and delete how they joined
      */
     suspend fun removeMember(syncId: String, memberUid: String) {
-        withWriteTimeout { store.removeMember(syncId, memberUid) }
+        try {
+            withQueuedWriteTimeout { store.removeMember(syncId, memberUid) }
+        } catch (ex: WriteQueuedException) {
+            // they're removed once it reaches the server, so they're shown removed already
+            _members.update { all -> (all + (syncId to all[syncId].orEmpty() - memberUid)).filterValues { it.isNotEmpty() } }
+            throw ex
+        }
         _members.update { all -> (all + (syncId to all[syncId].orEmpty() - memberUid)).filterValues { it.isNotEmpty() } }
     }
 
@@ -295,7 +308,7 @@ class PlaylistSharing(
             SharingRules.InviteCheck.Missing -> throw SharingException(SharingProblem.InviteNotWorking, "No such invite to playlist $shareId")
             SharingRules.InviteCheck.Expired -> throw SharingException(SharingProblem.InviteExpired, "The invite to playlist $shareId expired")
             is SharingRules.InviteCheck.Live -> try {
-                withWriteTimeout { store.join(shareId, uid, SharingRules.accessDocument(uid, name, SharingRules.Via.Invite(secret, check.by))) }
+                withQueuedWriteTimeout { store.join(shareId, uid, SharingRules.accessDocument(uid, name, SharingRules.Via.Invite(secret, check.by))) }
             } catch (ex: AccessDeniedException) {
                 throw SharingException(SharingProblem.InviteNotWorking, "The server refused joining playlist $shareId", ex)
             }
@@ -350,12 +363,28 @@ class PlaylistSharing(
  * Run [write], giving up after [timeoutMs]. If it fails or times out, [logMessage] is logged and a
  * [ShareException] for [problem] (which the screen shows to the user) is thrown. The coroutine being
  * cancelled isn't a failure: that cancellation is passed on as it is.
+ *
+ * @param queuedOnTimeout Whether [write] is a write Firestore queues offline, so timing out means it
+ * was sent and will take effect once the device is back online: then [onQueued] is called and a
+ * [WriteQueuedException] is thrown instead
  */
-internal suspend fun <T> shareWrite(timeoutMs: Long, logMessage: String, problem: ShareProblem, write: suspend () -> T): T =
+internal suspend fun <T> shareWrite(
+    timeoutMs: Long,
+    logMessage: String,
+    problem: ShareProblem,
+    queuedOnTimeout: Boolean = false,
+    onQueued: () -> Unit = {},
+    write: suspend () -> T,
+): T =
     try {
         withTimeout(timeoutMs) { write() }
     } catch (ex: Exception) {
         if (ex is CancellationException && ex !is TimeoutCancellationException) throw ex
+        if (queuedOnTimeout && ex is TimeoutCancellationException) {
+            AppLog.i("PlaylistSharing", "$logMessage yet: it's sent once the device is back online")
+            onQueued()
+            throw WriteQueuedException(logMessage, ex)
+        }
         AppLog.w("PlaylistSharing", logMessage, ex)
         throw ShareException(problem, logMessage, ex)
     }

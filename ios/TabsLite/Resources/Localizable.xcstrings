@@ -4859,6 +4859,18 @@
         }
       }
     },
+    "message_sharing_queued": {
+      "comment": "Shown when sharing or unsharing a playlist, removing someone from it, cancelling its invite links or joining it was sent while the device is offline: it can't be undone, and happens as soon as the device is back online",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're offline. This will finish as soon as you're back online."
+          }
+        }
+      }
+    },
     "message_sign_in_to_submit": {
       "comment": "Shown to signed out users on the screens for adding songs and tabs. Accounts are free.",
       "extractionState": "manual",
@@ -6011,6 +6023,18 @@
         }
       }
     },
+    "problem_tab_not_loaded": {
+      "comment": "Shown on the review sheet before suggesting a fix to a tab, or saving changes to the user's own tab, when the tab couldn't be loaded, so there's nothing to change",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The tab didn't load. Go back and open it again to change it."
+          }
+        }
+      }
+    },
     "remove_person_check_failed": {
       "comment": "In the dialog that asks before removing someone, when checking for invite links failed",
       "extractionState": "manual",
@@ -7129,6 +7153,18 @@
         }
       }
     },
+    "tab_pin_chords": {
+      "comment": "Accessibility description of the toggle button in the tab's top bar that keeps the chord diagrams pinned at the top (or side) of the tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin chords"
+          }
+        }
+      }
+    },
     "tab_rate_stars": {
       "comment": "Accessibility text for one of the five stars the user taps to rate a tab. %lld is the number of stars (1-5).",
       "extractionState": "manual",
@@ -7434,6 +7470,18 @@
         }
       }
     },
+    "tab_title_song_by_artist": {
+      "comment": "Title of a tab: %1$@ is the song's name, %2$@ the artist's name, which is a link to their songs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ by %2$@"
+          }
+        }
+      }
+    },
     "tab_transpose": {
       "extractionState": "manual",
       "localizations": {
@@ -7447,6 +7495,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trasposizione: %lld"
+          }
+        }
+      }
+    },
+    "tab_transpose_down": {
+      "comment": "Accessibility description of the button that transposes the tab down a half step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose down"
+          }
+        }
+      }
+    },
+    "tab_transpose_reset": {
+      "comment": "Accessibility description of the button beside the transposition that sets it back to 0",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset transposition"
+          }
+        }
+      }
+    },
+    "tab_transpose_up": {
+      "comment": "Accessibility description of the button that transposes the tab up a half step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transpose up"
           }
         }
       }

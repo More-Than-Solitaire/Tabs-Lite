@@ -52,7 +52,7 @@ fun SubmitProblem.detail(): TabDetail? = when (this) {
     SubmitProblem.DescriptionTooLong -> TabDetail.Description
     SubmitProblem.SummaryTooLong -> TabDetail.Summary
     SubmitProblem.NoSong -> TabDetail.Song
-    SubmitProblem.SongNotLoaded, SubmitProblem.NoContent, SubmitProblem.NothingChanged -> null
+    SubmitProblem.SongNotLoaded, SubmitProblem.NoContent, SubmitProblem.NothingChanged, SubmitProblem.TabNotLoaded -> null
 }
 
 @Composable
@@ -66,6 +66,7 @@ private fun SubmitProblem.message(): String = stringResource(
         SubmitProblem.DescriptionTooLong -> R.string.problem_description_too_long
         SubmitProblem.SummaryTooLong -> R.string.problem_summary_too_long
         SubmitProblem.NothingChanged -> R.string.problem_nothing_changed
+        SubmitProblem.TabNotLoaded -> R.string.problem_tab_not_loaded
         SubmitProblem.NoSong -> R.string.problem_no_song
     }
 )
@@ -134,7 +135,7 @@ private fun ReviewTabContent(
             }
             state.problems.forEach { problem ->
                 ReviewRow(icon = Icons.Default.Warning, tint = MaterialTheme.colorScheme.error, text = problem.message()) {
-                    if (problem != SubmitProblem.SongNotLoaded) {
+                    if (problem != SubmitProblem.SongNotLoaded && problem != SubmitProblem.TabNotLoaded) {
                         TextButton(onClick = { onFixProblem(problem) }) {
                             Text(stringResource(id = R.string.action_fix_problem))
                         }

@@ -178,7 +178,8 @@ function parseIntervals(rawSuffix: string): number[] | null {
   } else if (at('aug')) {
     fifth = 8;
     i += 3;
-  } else if (at('+') && !/\d/.test(suffix.charAt(i + 1))) {
+  } else if (at('+') && ['', '7', '9', '11', '13'].includes(/^\d*/.exec(suffix.slice(i + 1))![0])) {
+    // augmented, or an augmented seventh, ninth, ... (C+7 is Caug7). C+5 is read in the loop.
     fifth = 8;
     i += 1;
   }
