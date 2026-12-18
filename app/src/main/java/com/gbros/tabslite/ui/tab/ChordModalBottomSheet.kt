@@ -64,7 +64,7 @@ import com.gbros.tabslite.ui.common.currentWindowSize
 /**
  * The shapes of a chord the user tapped, with the instrument and chord settings: a bottom sheet, or with [docked]
  * a panel down the side of the screen that leaves the tab usable beside it, for a phone in landscape, where a
- * sheet has too little height for the diagrams. Draw a docked one over the end of the screen, where it covers
+ * sheet has too little height for the diagrams. Put a docked one at the end of the screen's row, in place of
  * the pinned chords.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -164,8 +164,6 @@ private fun ChordDetailsPanel(
     BackHandler(onBack = onDismiss)
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        // over the pinned chords and the edge of the tab
-        shadowElevation = 8.dp,
         modifier = modifier.fillMaxHeight(),
     ) {
         BoxWithConstraints(

@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -745,9 +744,10 @@ fun TabScreen(
     // in landscape the pinned chords go down the side, rather than taking height from the tab
     val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
     val chordsInHeader = chordsPinned && !chordsInRail
-    // on a phone in landscape a tapped chord opens in a panel over the pinned chords at the end, leaving the tab
-    // usable, where a sheet would cover it
+    // on a phone in landscape a tapped chord opens in a panel at the end, in place of the pinned chords, and the tab
+    // makes room for it, where a sheet would cover it
     val chordDetailsDocked = landscape && !largeScreen
+    val chordPanelOpen = chordDetailsDocked && state.chordDetails != null
     val chordSheet: @Composable (docked: Boolean) -> Unit = { docked ->
         TabChordSheet(
             state = state,
@@ -1139,7 +1139,9 @@ fun TabScreen(
         }
     }
 
-    if (chordsInRail) {
+    if (chordPanelOpen) {
+        chordSheet(true)
+    } else if (chordsInRail) {
         ChordRail(
             chords = state.chords.pinnedVariations,
             pianoChords = state.chords.pinnedPianoChords,
@@ -1153,11 +1155,6 @@ fun TabScreen(
         )
     }
     }  // Row
-
-    // over the pinned chords, so the tab doesn't move when it opens
-    if (chordDetailsDocked) {
-        Box(modifier = Modifier.align(Alignment.TopEnd).fillMaxHeight()) { chordSheet(true) }
-    }
 
     if (showSimplifySheet) {
         SimplifyChordsSheet(state = state.chords.simplify, actions = simplifyActions, onDismiss = { showSimplifySheet = false })
