@@ -1,4 +1,5 @@
 import type { RefObject } from 'preact';
+import { typeOf } from '../model/versions';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
 import { fetchMyRating, rateTab } from '../data/ratings';
@@ -362,7 +363,7 @@ function TabView({
 function TabHeader({ tab, uid, isPlus }: { tab: Tab; uid: string | null; isPlus: boolean }) {
   const privateTab = isPrivate(tab);
   const details = [
-    tab.type,
+    typeOf(tab),
     tab.capo > 0 ? `Capo ${tab.capo}` : 'No capo',
     tab.tuning && `Tuning: ${tab.tuning}`,
     tab.tonality && `Key: ${tab.tonality}`,

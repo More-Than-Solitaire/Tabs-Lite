@@ -51,6 +51,17 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         }
     }
 
+    func testTabKindsAreKotlins() {
+        let types = ["Chords", "Tabs", "Ukulele Chords", "Bass Tabs", "Drum Tabs", "Guitar Pro", ""]
+        let instruments: [String?] = [nil, "", "guitar", "ukulele", "bass", "drums", "piano"]
+        for type in types {
+            for instrument in instruments {
+                let kotlin = Shared.TabType.companion.of(type: type, instrument: instrument)
+                XCTAssertEqual(SharedStubs.TabType.of(type, instrument: instrument), kotlin?.sameCase(in: SharedStubs.TabType.self), "\(type) \(instrument ?? "nil")")
+            }
+        }
+    }
+
     func testChordQualitiesAreKotlins() {
         for quality in Shared.ChordQuality.allCases {
             let mirror = quality.sameCase(in: SharedStubs.ChordQuality.self)

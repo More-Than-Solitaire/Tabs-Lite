@@ -13,7 +13,10 @@ public struct Tab: Identifiable, Hashable, Sendable {
     public var songGenre: String = ""
     public var artistName: String = ""
     public var artistId: String = ""
+    /// "Chords" or "Tabs" (older tabs may have a combined name like "Ukulele Chords")
     public var type: String = ""
+    /// The instrument it's written for (`Tab.instrumentId`), empty for guitar
+    public var instrument: String = ""
     public var part: String = ""
     public var version: Int = 0
     public var votes: Int = 0
@@ -39,7 +42,7 @@ public struct Tab: Identifiable, Hashable, Sendable {
     public var id: String { tabId }
 
     /// `Tab.tabType`: the kind of this tab, or nil if the app can't show it
-    public var tabType: TabType? { TabType.fromServerName(type) }
+    public var tabType: TabType? { TabType.of(type, instrument: instrument) }
 
     /// `Tab.isPrivate`: only its `readers` can see it
     public var isPrivate: Bool { status == Tab.statusPrivate }
@@ -50,13 +53,14 @@ public struct Tab: Identifiable, Hashable, Sendable {
     /// `Tab.STATUS_PRIVATE`
     public static let statusPrivate = "private"
 
-    public init(tabId: String, songId: String = "", songName: String = "", artistName: String = "", artistId: String = "", type: String = "Chords", version: Int = 1, votes: Int = 0, rating: Double = 0, date: Int64 = 0, status: String = "approved", tonalityName: String = "", versionDescription: String = "", versionsCount: Int = 1, difficulty: String = "novice", tuning: String = "E A D G B E", capo: Int = 0, contributorUserId: String = "0", contributorUserName: String = "Unregistered", content: String = "", readers: [String] = []) {
+    public init(tabId: String, songId: String = "", songName: String = "", artistName: String = "", artistId: String = "", type: String = "Chords", instrument: String = "", version: Int = 1, votes: Int = 0, rating: Double = 0, date: Int64 = 0, status: String = "approved", tonalityName: String = "", versionDescription: String = "", versionsCount: Int = 1, difficulty: String = "novice", tuning: String = "E A D G B E", capo: Int = 0, contributorUserId: String = "0", contributorUserName: String = "Unregistered", content: String = "", readers: [String] = []) {
         self.tabId = tabId
         self.songId = songId
         self.songName = songName
         self.artistName = artistName
         self.artistId = artistId
         self.type = type
+        self.instrument = instrument
         self.version = version
         self.votes = votes
         self.rating = rating
@@ -90,11 +94,33 @@ public enum TabType: String, CaseIterable, Hashable, Sendable {
         }
     }
 
+    /// `TabType.form`: the `type` it's stored with alongside `instrument`
+    public var form: String {
+        switch self {
+        case .chords, .ukulele: "Chords"
+        case .tabs, .bass, .drums: "Tabs"
+        }
+    }
+
+    /// `TabType.instrument`: nil for guitar
+    public var instrument: String? {
+        switch self {
+        case .chords, .tabs: nil
+        case .ukulele: "ukulele"
+        case .bass: "bass"
+        case .drums: "drums"
+        }
+    }
+
     public static let defaultSearchTypes: Set<TabType> = [.chords]
 
-    public static func fromServerName(_ serverName: String) -> TabType? {
-        let trimmed = serverName.trimmingCharacters(in: .whitespaces)
-        return allCases.first { $0.serverName.caseInsensitiveCompare(trimmed) == .orderedSame }
+    /// `TabType.of`: the kind of a tab stored as a type (or an old combined name) and an instrument (empty for guitar)
+    public static func of(_ type: String, instrument: String? = nil) -> TabType? {
+        let trimmed = type.trimmingCharacters(in: .whitespaces)
+        guard let byName = allCases.first(where: { $0.serverName.caseInsensitiveCompare(trimmed) == .orderedSame }) else { return nil }
+        let id = (instrument ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        if id.isEmpty || id == "guitar" || byName.instrument != nil { return byName }
+        return allCases.first { $0.form == byName.form && $0.instrument == id } ?? byName
     }
 }
 

@@ -22,8 +22,10 @@ data class Tab(
     @ColumnInfo(name = "artist_name") val artistName: String = "",
     /** The ID of the song's artist */
     @ColumnInfo(name = "artist_id") val artistId: String = "",
-    /** The tab's kind as the servers name it, which [tabType] reads */
+    /** The tab's form ("Chords" or "Tabs"; older tabs may have a combined name like "Ukulele Chords"), which [tabType] reads */
     @ColumnInfo(name = "type") val type: String = "",
+    /** The instrument the tab is written for, as in [instrumentId]; empty for guitar */
+    @ColumnInfo(name = "instrument", defaultValue = "''") val instrument: String = "",
     /** Shown after the version's number in a song's list of versions, when it isn't blank */
     @ColumnInfo(name = "part") val part: String = "",
     /** The version's number, shown as its title in a song's list of versions */
@@ -96,7 +98,7 @@ data class Tab(
 
     /** In [COLUMNS] order, for writing tabs with raw SQL ([com.gbros.tabslite.data.AppDatabase.upsertTabs]) */
     fun toBindArgs(): List<Any> = listOf(
-        tabId, songId, songName, songGenre, artistName, artistId, type, part, version, votes, rating,
+        tabId, songId, songName, songGenre, artistName, artistId, type, instrument, part, version, votes, rating,
         date, status, tabAccessType, tonalityName, versionDescription, if (isVerified) 1 else 0,
         if (isTabMl) 1 else 0, versionsCount, converters.arrayListToJson(recommended), difficulty,
         tuning, capo, contributorUserId, contributorUserName, content, converters.fromList(readers),
@@ -109,7 +111,7 @@ data class Tab(
          * [com.gbros.tabslite.data.AppDatabase.upsertTabs] will reset it to its default value.
          */
         val COLUMNS = listOf(
-            "id", "song_id", "song_name", "song_genre", "artist_name", "artist_id", "type", "part",
+            "id", "song_id", "song_name", "song_genre", "artist_name", "artist_id", "type", "instrument", "part",
             "version", "votes", "rating", "date", "status", "tab_access_type", "tonality_name",
             "version_description", "verified", "is_tab_ml", "versions_count", "recommended",
             "difficulty", "tuning", "capo", "contributor_user_id", "contributor_user_name", "content",

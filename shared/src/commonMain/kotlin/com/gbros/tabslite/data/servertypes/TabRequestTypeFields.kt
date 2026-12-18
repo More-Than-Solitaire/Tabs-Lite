@@ -1,14 +1,20 @@
 package com.gbros.tabslite.data.servertypes
 
+import com.gbros.tabslite.data.tab.GUITAR
+
 /**
  * Plain maps, so the types don't depend on Firestore. On reads a missing field keeps its default,
  * unknown fields are ignored, numbers convert between integer and floating point, and a wrong type throws.
  */
 object TabRequestTypeFields {
 
-    /** [TabRequestType.readers] and [TabRequestType.shared_via] are left out while empty, since the rules refuse them empty on a new tab. */
+    /**
+     * [TabRequestType.readers] and [TabRequestType.shared_via] are left out while empty, since the rules
+     * refuse them empty on a new tab; [TabRequestType.instrument] is left out for guitar.
+     */
     fun toFields(tab: TabRequestType): Map<String, Any?> = with(tab) {
         val sharing = buildMap {
+            if (instrument.isNotBlank() && instrument != GUITAR) put("instrument", instrument)
             if (readers.isNotEmpty()) put("readers", readers)
             if (shared_via.isNotEmpty()) put("shared_via", shared_via)
         }
@@ -53,6 +59,7 @@ object TabRequestTypeFields {
             artist_id = read.string("artist_id", default.artist_id),
             artist_name = read.string("artist_name", default.artist_name),
             type = read.string("type", default.type),
+            instrument = read.string("instrument", default.instrument),
             part = read.string("part", default.part),
             version = read.int("version", default.version),
             votes = read.int("votes", default.votes),

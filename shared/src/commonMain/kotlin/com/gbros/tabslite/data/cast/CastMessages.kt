@@ -92,6 +92,8 @@ sealed interface CastCommand {
         val artistName: String = "",
         /** As [com.gbros.tabslite.data.tab.Tab.type] */
         val tabType: String = "",
+        /** As [com.gbros.tabslite.data.tab.Tab.instrument] */
+        val tabInstrument: String = "",
         /** The tab's tuning; null means standard tuning */
         val tuning: String? = null,
         /** The tab's capo fret */

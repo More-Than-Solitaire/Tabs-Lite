@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { typeOf } from '../model/versions';
 import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
 import { fetchPopularSongs, type Song } from '../data/songs';
@@ -197,7 +198,7 @@ function YourLibrary() {
                     <span class="song-name">{tab?.songName ?? (tabs ? entry.tabId : 'Loading…')}</span>
                     {tab && <span class="song-artist">{tab.artistName}</span>}
                   </a>
-                  {tab && <span class="song-meta">{tab.type}</span>}
+                  {tab && <span class="song-meta">{typeOf(tab)}</span>}
                 </li>
               );
             })}
