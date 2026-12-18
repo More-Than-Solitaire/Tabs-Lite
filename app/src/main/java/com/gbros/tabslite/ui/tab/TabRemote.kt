@@ -164,6 +164,7 @@ fun TabRemote(
                             ScrollingColumn(Modifier.weight(1f)) {
                                 ViewControls(state, remote, hasChords, pinned, onPinChords, actions)
                                 PlaylistControls(state, onPlaylistEntry)
+                                RemoteRating(state, remote, menu)
                             }
                         }
                     } else {
@@ -172,6 +173,7 @@ fun TabRemote(
                             CapoAndTuning(state, remote)
                             PlaybackControls(remote, actions)
                             ViewControls(state, remote, hasChords, pinned, onPinChords, actions)
+                            RemoteRating(state, remote, menu)
                         }
                         PlaylistControls(state, onPlaylistEntry, Modifier.widthIn(max = CONTROLS_MAX_WIDTH).padding(horizontal = 16.dp))
                         if (chordsPinned && !chordsInRail) {
@@ -219,6 +221,17 @@ private fun CapoAndTuning(state: TabUiState, remote: TabRemoteUiState) {
     if (lines.isNotEmpty()) Text(text = lines.joinToString(" · "), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
 }
 
+/**
+ * Rating the tab, which the TV leaves to the phone while it casts: only when the TV shows the phone's tab, since the
+ * rating is the phone's tab's, and it can be rated (not private, and the edition has accounts)
+ */
+@Composable
+private fun RemoteRating(state: TabUiState, remote: TabRemoteUiState, menu: TabRemoteMenuActions) {
+    val tabId = state.tab?.tabId ?: return
+    if (!state.showRating || remote.tv?.tabId != tabId) return
+    TabRating(myRating = state.myRating, canRate = state.canRate, onRate = menu.onRate, onSignInToRate = menu.onSignInToRate)
+}
+
 /** What the remote's menu does: with the phone's own tab, and sending feedback about casting */
 class TabRemoteMenuActions(
     /** Add the tab to Favorites, or remove it */
@@ -231,6 +244,10 @@ class TabRemoteMenuActions(
     val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
     /** Send feedback, with [email] if the user gave one and a [screenshot] of the remote if they kept it */
     val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
+    /** Rate the tab with this many stars */
+    val onRate: (stars: Int) -> Unit = {},
+    /** Open the account screen, to sign in to rate the tab */
+    val onSignInToRate: () -> Unit = {},
 )
 
 /** How wide the controls get, so they stay within reach on a tablet */
