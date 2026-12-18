@@ -63,6 +63,8 @@ fun TabSummary(
     onNavigateToTabById: (String) -> Unit,
     /** Shown under the version dropdown, as wide as it (the simplify chords button), or null for nothing */
     belowVersions: (@Composable (Modifier) -> Unit)? = null,
+    /** Whether to show the version picker (and [belowVersions]); a TV has them in its settings panel instead */
+    showVersions: Boolean = true,
 ) {
     var versionDropdownExpanded by remember { mutableStateOf(false) }
 
@@ -108,7 +110,7 @@ fun TabSummary(
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
-            Column(modifier = Modifier
+            if (showVersions) Column(modifier = Modifier
                 .width(200.dp)
                 .padding(start = 8.dp)) {
                 ExposedDropdownMenuBox(

@@ -2,6 +2,7 @@ package com.gbros.tabslite.ui.tab
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Feedback
@@ -75,6 +78,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.cast.CastTvMessage
+import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.tab.TabTuning
@@ -114,6 +118,8 @@ class TabRemoteActions(
     val onPinChords: (pinned: Boolean, landscape: Boolean) -> Unit,
     /** The user chose how many chords across the phone's chord rail is */
     val onPinnedChordColumns: (columns: Int) -> Unit = {},
+    /** Simplify the TV's chords to this level, where the last level shows them as written */
+    val onSimplifyLevel: (level: Int) -> Unit = {},
 )
 
 /**
@@ -164,6 +170,7 @@ fun TabRemote(
                             ScrollingColumn(Modifier.weight(1f)) {
                                 ViewControls(state, remote, hasChords, pinned, onPinChords, actions)
                                 PlaylistControls(state, onPlaylistEntry)
+                                RemoteRating(state, remote, menu)
                             }
                         }
                     } else {
@@ -172,6 +179,7 @@ fun TabRemote(
                             CapoAndTuning(state, remote)
                             PlaybackControls(remote, actions)
                             ViewControls(state, remote, hasChords, pinned, onPinChords, actions)
+                            RemoteRating(state, remote, menu)
                         }
                         PlaylistControls(state, onPlaylistEntry, Modifier.widthIn(max = CONTROLS_MAX_WIDTH).padding(horizontal = 16.dp))
                         if (chordsPinned && !chordsInRail) {
@@ -219,6 +227,55 @@ private fun CapoAndTuning(state: TabUiState, remote: TabRemoteUiState) {
     if (lines.isNotEmpty()) Text(text = lines.joinToString(" · "), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
 }
 
+/**
+ * Rating the tab, which the TV leaves to the phone while it casts: only when the TV shows the phone's tab, since the
+ * rating is the phone's tab's, and it can be rated (not private, and the edition has accounts)
+ */
+@Composable
+private fun RemoteRating(state: TabUiState, remote: TabRemoteUiState, menu: TabRemoteMenuActions) {
+    val tabId = state.tab?.tabId ?: return
+    if (!state.showRating || remote.tv?.tabId != tabId) return
+    TabRating(myRating = state.myRating, canRate = state.canRate, onRate = menu.onRate, onSignInToRate = menu.onSignInToRate)
+}
+
+/**
+ * Whether and how far the TV simplifies chords, with a menu of the levels. A TV app that doesn't say its level gets
+ * the plain on/off switch.
+ */
+@Composable
+private fun SimplifyChip(tv: CastTvMessage.State?, enabled: Boolean, actions: TabRemoteActions) {
+    val simplified = tv?.simplify == true
+    val level = tv?.simplifyLevel
+    // an older TV app only says whether it simplifies, so the menu couldn't show which level is on
+    if (tv != null && simplified && level == null) {
+        FilterChip(selected = true, onClick = { actions.onSimplify(false) }, enabled = enabled, label = { Text(stringResource(R.string.tab_simplify)) })
+        return
+    }
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = simplified,
+            onClick = { expanded = true },
+            enabled = enabled,
+            label = { Text(stringResource(if (simplified && level != null) simplifyShortLabel(level) else R.string.tab_simplify)) },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (option in 0..ChordProfile.ORIGINAL_LEVEL) {
+                val chosen = if (option == ChordProfile.ORIGINAL_LEVEL) !simplified else simplified && option == level
+                DropdownMenuItem(
+                    text = { Text(stringResource(simplifyLevelName(option))) },
+                    leadingIcon = { if (chosen) Icon(Icons.Default.Check, contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        actions.onSimplifyLevel(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
 /** What the remote's menu does: with the phone's own tab, and sending feedback about casting */
 class TabRemoteMenuActions(
     /** Add the tab to Favorites, or remove it */
@@ -231,6 +288,10 @@ class TabRemoteMenuActions(
     val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
     /** Send feedback, with [email] if the user gave one and a [screenshot] of the remote if they kept it */
     val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
+    /** Rate the tab with this many stars */
+    val onRate: (stars: Int) -> Unit = {},
+    /** Open the account screen, to sign in to rate the tab */
+    val onSignInToRate: () -> Unit = {},
 )
 
 /** How wide the controls get, so they stay within reach on a tablet */
@@ -481,12 +542,7 @@ private fun ViewControls(
     }
     if (hasChords) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            FilterChip(
-                selected = tv?.simplify == true,
-                onClick = { actions.onSimplify(tv?.simplify != true) },
-                enabled = remote.ready,
-                label = { Text(stringResource(R.string.tab_simplify)) },
-            )
+            SimplifyChip(tv, enabled = remote.ready, actions = actions)
             val useFlats = tv?.useFlats ?: state.chords.useFlats
             FilterChip(
                 selected = useFlats,

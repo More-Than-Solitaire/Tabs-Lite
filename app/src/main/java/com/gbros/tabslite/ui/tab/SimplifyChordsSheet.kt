@@ -65,7 +65,7 @@ data class SimplifyChordsActions(
 
 /** The name of simplify [level]. */
 @StringRes
-private fun levelName(level: Int): Int = when (level) {
+internal fun simplifyLevelName(level: Int): Int = when (level) {
     0 -> R.string.simplify_level_0
     1 -> R.string.simplify_level_1
     2 -> R.string.simplify_level_2
@@ -98,11 +98,14 @@ fun SimplifyChordsButton(state: SimplifyChordsUiState, onClick: () -> Unit, modi
 }
 
 /** A couple of words saying how chords are simplified, for while they are */
-fun SimplifyChordsUiState.shortLabelResId(): Int = when {
-    isCustom -> R.string.simplify_custom
-    level == 0 -> R.string.simplify_short_0
-    level == 1 -> R.string.simplify_short_1
-    level == 2 -> R.string.simplify_short_2
+fun SimplifyChordsUiState.shortLabelResId(): Int = if (isCustom) R.string.simplify_custom else simplifyShortLabel(level)
+
+/** A couple of words for simplify [level], below [ChordProfile.ORIGINAL_LEVEL] */
+@StringRes
+internal fun simplifyShortLabel(level: Int): Int = when (level) {
+    0 -> R.string.simplify_short_0
+    1 -> R.string.simplify_short_1
+    2 -> R.string.simplify_short_2
     else -> R.string.simplify_short_3
 }
 
@@ -134,7 +137,7 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
         Spacer(Modifier.height(16.dp))
 
         // while the slider is dragged, the level it's on (moving it clears custom changes)
-        val levelTitle = stringResource(levelName(sliderLevel))
+        val levelTitle = stringResource(simplifyLevelName(sliderLevel))
         Text(
             if (state.isCustom && sliderLevel == state.level) stringResource(R.string.simplify_level_custom, levelTitle) else levelTitle,
             style = MaterialTheme.typography.titleMedium,
