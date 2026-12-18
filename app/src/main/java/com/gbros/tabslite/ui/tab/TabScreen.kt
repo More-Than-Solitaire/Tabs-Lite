@@ -744,6 +744,22 @@ fun TabScreen(
     // in landscape the pinned chords go down the side, rather than taking height from the tab
     val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
     val chordsInHeader = chordsPinned && !chordsInRail
+    // on a phone in landscape a tapped chord opens in a panel beside the tab, which a sheet would cover
+    val chordDetailsDocked = landscape && !largeScreen
+    val chordSheet: @Composable (docked: Boolean) -> Unit = { docked ->
+        TabChordSheet(
+            state = state,
+            onDismiss = onChordDetailsDismiss,
+            onInstrumentSelected = onInstrumentSelected,
+            onTuningSelected = onTuningSelected,
+            onNavigateToAccount = onSignInToRate,
+            onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
+            onNotationChange = onChordNotationChange,
+            // opens on top of the chord sheet, so closing it comes back to the chord
+            onSimplifyClick = { openSimplifySheet() },
+            docked = docked,
+        )
+    }
     // however wide the user makes it, the tab keeps half the screen
     val maxChordRailWidth = maxWidth / 2
     // the header is the first item, then the pinned chords if they're shown
@@ -1134,6 +1150,8 @@ fun TabScreen(
             onChordClick = onTextClick
         )
     }
+
+    if (chordDetailsDocked) chordSheet(true)
     }  // Row
 
     if (showSimplifySheet) {
@@ -1175,17 +1193,7 @@ fun TabScreen(
     }
 
     // chord bottom sheet display if a chord was clicked
-    TabChordSheet(
-        state = state,
-        onDismiss = onChordDetailsDismiss,
-        onInstrumentSelected = onInstrumentSelected,
-        onTuningSelected = onTuningSelected,
-        onNavigateToAccount = onSignInToRate,
-        onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
-        onNotationChange = onChordNotationChange,
-        // opens on top of the chord sheet, so closing it comes back to the chord
-        onSimplifyClick = { openSimplifySheet() },
-    )
+    if (!chordDetailsDocked) chordSheet(false)
 
     AutoscrollFloatingActionButton(
         sliderValue = state.autoscroll.sliderPosition,

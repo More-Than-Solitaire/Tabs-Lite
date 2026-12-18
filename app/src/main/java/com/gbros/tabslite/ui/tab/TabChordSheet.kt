@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.tab
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
@@ -11,6 +12,7 @@ import com.gbros.tabslite.data.chord.Instrument
  *
  * @param useFlats Whether chords are written with flats, which the remote takes from the TV
  * @param onSimplifyClick Null to leave simplifying chords out of the sheet's settings
+ * @param docked A panel down the side rather than a sheet (see [ChordModalBottomSheet])
  */
 @Composable
 internal fun TabChordSheet(
@@ -23,6 +25,8 @@ internal fun TabChordSheet(
     onNotationChange: (ChordNotation) -> Unit,
     useFlats: Boolean = state.chords.useFlats,
     onSimplifyClick: (() -> Unit)? = null,
+    docked: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val details = state.chordDetails ?: return
     ChordModalBottomSheet(
@@ -47,5 +51,7 @@ internal fun TabChordSheet(
         onNotationChange = onNotationChange,
         simplify = state.chords.simplify,
         onSimplifyClick = onSimplifyClick,
+        docked = docked,
+        modifier = modifier,
     )
 }
