@@ -23,14 +23,10 @@ class PlaylistSyncTest {
     private fun remote(content: Content, syncId: String = "p1", deleted: Boolean = false, dateCreated: Long = 100L) =
         RemotePlaylist(syncId, dateCreated, deleted, content)
 
-    /** How [decide] is told what this device last synced */
     private fun syncedAs(content: Content) = content.hash
 
-    /** Whether editing a synced playlist from [before] to [edited] on this device uploads the edit */
     private fun editIsUploaded(before: Content, edited: Content) =
         PlaylistSync.decide("p1", local(edited), remote(before), syncedAs(before)) == Action.Upload("p1", local(edited))
-
-    //#region what counts as an edit
 
     @Test
     fun everyEditISeeInAPlaylistIsUploaded() {
@@ -58,17 +54,12 @@ class PlaylistSyncTest {
 
     @Test
     fun favoritesWordingDiffersBetweenDevicesWithoutSyncing() {
-        // e.g. a different app language names Favorites differently
         val entries = listOf(entry("a"))
         val here = PlaylistSync.contentOf(PlaylistSync.FAVORITES_SYNC_ID, "Favorites", "new text", entries)
         val there = PlaylistSync.contentOf(PlaylistSync.FAVORITES_SYNC_ID, "Favoris", "old text", entries)
         val favorites = PlaylistSync.FAVORITES_SYNC_ID
         assertNull(PlaylistSync.decide(favorites, local(here, syncId = favorites), remote(there, syncId = favorites), syncedAs(there)))
     }
-
-    //#endregion
-
-    //#region decide
 
     @Test
     fun newLocalPlaylistIsUploaded() {
@@ -256,10 +247,6 @@ class PlaylistSyncTest {
         assertEquals(listOf("p2", "p3"), actions.map { it.syncId })
     }
 
-    //#endregion
-
-    //#region merge
-
     @Test
     fun mergeKeepsRemoteOrderThenLocalAdditionsAndLocalTitle() {
         val merged = PlaylistSync.merge(
@@ -378,7 +365,6 @@ class PlaylistSyncTest {
         )
         assertEquals(emptyList<Action>(), waiting)
 
-        // then another device adds "c"
         val actions = PlaylistSync.plan(
             local = listOf(local(content("a"))),
             remote = listOf(remote(content("a", "b", "c"))),
@@ -396,10 +382,6 @@ class PlaylistSyncTest {
         assertNull(PlaylistSync.decode(null))
         assertNull(PlaylistSync.decode("not json"))
     }
-
-    //#endregion
-
-    //#region deletions the account refuses
 
     @Test
     fun aDeletionTheAccountRefusedDoesntBringThePlaylistBack() {
@@ -429,10 +411,6 @@ class PlaylistSyncTest {
         assertEquals(listOf(Action.Forget("p1")), actions)
     }
 
-    //#endregion
-
-    //#region switching accounts
-
     private fun syncedState(syncId: String, content: Content) = PlaylistSync.SyncedState(syncId, content.hash, content)
 
     private fun ids(vararg ids: String): () -> String {
@@ -459,14 +437,12 @@ class PlaylistSyncTest {
         val withB = PlaylistSync.plan(local = listOf(local(roadTrip, syncId = "b1")), remote = listOf(remote(content("c", title = "Gig"), syncId = "b2")), lastSyncedHashes = emptyMap())
         assertEquals(listOf(Action.Upload("b1", local(roadTrip, syncId = "b1")), Action.ApplyRemote("b2", remote(content("c", title = "Gig"), syncId = "b2"))), withB)
 
-        // account A signs in again
         val toA = PlaylistSync.switchAccount(
             localSyncIds = listOf("b1", "b2"),
             current = listOf(syncedState("b1", roadTrip), syncedState("b2", content("c", title = "Gig"))),
             returning = toB.saved,
             newId = ids("c2"),
         )
-        // Road trip has its ID in A again, and the sync states it had with A
         assertEquals(mapOf("b1" to "a1", "b2" to "c2"), toA.renames)
         assertEquals(setOf(syncedState("a1", roadTrip), syncedState(favoritesId, favorites)), toA.syncStates.toSet())
         val withA = PlaylistSync.plan(
@@ -477,7 +453,6 @@ class PlaylistSyncTest {
         // only the playlist that arrived from B is uploaded; Road trip isn't downloaded again
         assertEquals(listOf(Action.Upload("c2", local(content("c", title = "Gig"), syncId = "c2"))), withA)
 
-        // and switching to B again matches up both of B's playlists
         val backToB = PlaylistSync.switchAccount(listOf("a1", "c2"), toA.syncStates, toA.saved, newId = ids())
         assertEquals(mapOf("a1" to "b1", "c2" to "b2"), backToB.renames)
     }
@@ -521,10 +496,6 @@ class PlaylistSyncTest {
         assertEquals(listOf(Action.UploadDeletion("a1")), actions)
     }
 
-    //#endregion
-
-    //#region planEntryChanges
-
     @Test
     fun entryChangesKeepIdsAndReorder() {
         val existing = listOf(ExistingEntry(1, "a", 0), ExistingEntry(2, "b", 0), ExistingEntry(3, "c", 0))
@@ -559,6 +530,4 @@ class PlaylistSyncTest {
         assertEquals(emptyList<Slot>(), changes.order)
         assertEquals(listOf(1), changes.deleteEntryIds)
     }
-
-    //#endregion
 }

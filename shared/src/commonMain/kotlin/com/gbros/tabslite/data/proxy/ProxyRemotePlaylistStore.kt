@@ -7,9 +7,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 /**
- * [RemotePlaylistStore] for the FOSS edition, which has no accounts: it can only read playlists
- * shared with a link, through tabslite.com's read-only API ([TabsLiteApi]). Nobody owns any
- * playlists here, and anything that writes or needs an account throws [AccountsUnavailableException].
+ * Can only read playlists shared with a link. Nobody owns any playlists here, and anything that
+ * writes or needs an account throws [AccountsUnavailableException].
  */
 class ProxyRemotePlaylistStore internal constructor(private val api: TabsLiteApi) : RemotePlaylistStore {
     constructor() : this(TabsLiteApi())
@@ -18,10 +17,7 @@ class ProxyRemotePlaylistStore internal constructor(private val api: TabsLiteApi
 
     override suspend fun existsOnServer(id: String): Boolean = false
 
-    /**
-     * The playlist [id] if it's shared with a link (the API leaves out its owner and members), or
-     * null if there's no such playlist or it isn't
-     */
+    /** Null if there's no such playlist or it isn't shared with a link; the API leaves out its owner and members */
     override suspend fun read(id: String): Map<String, Any?>? = api.playlist(id)
 
     override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String = throw AccountsUnavailableException()

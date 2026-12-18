@@ -25,63 +25,41 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
-/**
- * The read-only API at tabslite.com/api/v1 (the backend's `publicApi` function, behind a Firebase
- * Hosting rewrite): what a signed-out reader may read from Firestore, for the FOSS edition, which
- * has no Firebase SDK. Every route answers a GET with JSON: documents are their Firestore fields,
- * with timestamps as epoch milliseconds, so they're parsed exactly like Firestore's.
- *
- * @param client sends the requests; by default the platform's engine that ultimate-guitar.com
- * requests use (OkHttp on Android, Darwin on iOS)
- */
+/** Documents are their Firestore fields, with timestamps as epoch milliseconds, so they're parsed exactly like Firestore's. */
 internal class TabsLiteApi(
     private val client: HttpClient = defaultClient,
     private val baseUrl: String = BASE_URL,
 ) {
-    /**
-     * The approved and pending tabs among [ids] (at most [MAX_TABS_PER_REQUEST]); ids with no
-     * readable tab are left out
-     */
+    /** Only approved and pending tabs; ids with no readable tab are left out */
     suspend fun tabs(ids: List<String>): List<Map<String, Any?>> {
         require(ids.size <= MAX_TABS_PER_REQUEST) { "At most $MAX_TABS_PER_REQUEST tabs per request" }
         // sorted, so the same tabs are the same request, which the CDN can answer from its cache
         return get(url(listOf("tabs"), "ids" to ids.sorted().joinToString(",") { it.encodeURLParameter() })).documents("tabs")
     }
 
-    /**
-     * The song [id], or null if there's no such song
-     */
+    /** Null if there's no such song */
     suspend fun song(id: String): Map<String, Any?>? = getOrNull(url(listOf("songs", id)))
 
-    /**
-     * The approved tabs of the song [id]
-     */
+    /** Approved tabs only */
     suspend fun songTabs(id: String): List<Map<String, Any?>> = get(url(listOf("songs", id, "tabs"))).documents("tabs")
 
-    /**
-     * The tabs of songs named exactly [name], approved ones only unless [allowPending]
-     */
+    /** The tabs of songs named exactly [name], approved ones only unless [allowPending] */
     suspend fun tabsBySongName(name: String, allowPending: Boolean): List<Map<String, Any?>> =
         get(url(listOf("tabs-by-song-name"), "name" to name.encodeURLParameter(), "pending" to if (allowPending) "1" else "0")).documents("tabs")
 
     /**
-     * The fingerings documents (`chord`, `variations`) of [names] on [instrument] (its Firestore
-     * ID) in [tuning] (its notes, space-separated); chords with no shapes are left out
+     * [instrument] is its Firestore ID and [tuning] its notes, space-separated; chords with no shapes
+     * are left out
      */
     suspend fun chords(instrument: String, tuning: String, names: List<String>): List<Map<String, Any?>> {
         require(names.size <= MAX_CHORDS_PER_REQUEST) { "At most $MAX_CHORDS_PER_REQUEST chords per request" }
         return get(url(listOf("chords", instrument, tuning), "names" to names.sorted().joinToString(",") { it.encodeURLParameter() })).documents("chords")
     }
 
-    /**
-     * The playlist [id], or null if there's no such playlist or it isn't shared with a link
-     */
+    /** Null if there's no such playlist or it isn't shared with a link */
     suspend fun playlist(id: String): Map<String, Any?>? = getOrNull(url(listOf("playlists", id)))
 
-    /**
-     * [baseUrl] followed by each of [path] as a path segment, and [query] (whose values are
-     * already encoded)
-     */
+    /** [query]'s values must already be encoded */
     private fun url(path: List<String>, vararg query: Pair<String, String>): String {
         val segments = path.joinToString("/") { it.encodeURLPathPart() }
         val parameters = if (query.isEmpty()) "" else query.joinToString("&", prefix = "?") { (name, value) -> "$name=$value" }
@@ -95,16 +73,8 @@ internal class TabsLiteApi(
     }
 
     /**
-     * GET [url] and read the JSON object it returns
-     *
-     * @throws NotFoundException if the server answers 404
-     * @throws NoInternetException if the server couldn't be reached, or answered that it's busy or
-     * failing for now (429 or 5xx), so callers such as the playlist tab downloader try again later
-     * @throws TabsLiteApiException if the server answers with any other error, or with something
-     * other than JSON (as when the website answers `/api` itself with its HTML page, because the
-     * API isn't deployed behind it)
-     * @throws kotlinx.serialization.SerializationException if a JSON response can't be parsed
-     * @throws IllegalArgumentException if the response isn't a JSON object
+     * 429 and 5xx throw [NoInternetException], so callers such as the playlist tab downloader try again later.
+     * @throws TabsLiteApiException also for a non-JSON answer, as when the website answers `/api` with its HTML page
      */
     private suspend fun get(url: String): Map<String, Any?> {
         val (status, contentType, body) = try {
@@ -134,9 +104,6 @@ internal class TabsLiteApi(
         return element.toPlain()
     }
 
-    /**
-     * The objects in the list [name] of a response
-     */
     @Suppress("UNCHECKED_CAST")
     private fun Map<String, Any?>.documents(name: String): List<Map<String, Any?>> {
         val list = this[name] as? List<*> ?: throw IllegalArgumentException("Expected a list in '$name' from tabslite.com")
@@ -146,10 +113,8 @@ internal class TabsLiteApi(
     companion object {
         const val BASE_URL = "$TABSLITE_ORIGIN/api/v1"
 
-        /** The most tabs [tabs] takes at once */
         const val MAX_TABS_PER_REQUEST = 15
 
-        /** The most chords [chords] takes at once */
         const val MAX_CHORDS_PER_REQUEST = 30
 
         private const val CONNECT_TIMEOUT_MS = 15_000L
@@ -159,10 +124,7 @@ internal class TabsLiteApi(
 
         private fun JsonObject.toPlain(): Map<String, Any?> = mapValues { (_, value) -> value.toPlain() }
 
-        /**
-         * [this] as the plain values Firestore's own clients give: strings, booleans, whole
-         * numbers as [Long] and others as [Double], lists and maps
-         */
+        /** The plain values Firestore's own clients give: whole numbers as [Long] and others as [Double] */
         private fun JsonElement.toPlain(): Any? = when (this) {
             JsonNull -> null
             is JsonPrimitive -> if (isString) content else booleanOrNull ?: longOrNull ?: doubleOrNull ?: content
@@ -172,10 +134,5 @@ internal class TabsLiteApi(
     }
 }
 
-/**
- * tabslite.com answered a request with an error other than 404, or with something other than JSON
- *
- * @param detail what was wrong with an answer whose [status] was fine, or null
- */
 class TabsLiteApiException(val status: Int, detail: String? = null) :
     Exception("tabslite.com answered HTTP $status" + (detail?.let { " with $it" } ?: ""))

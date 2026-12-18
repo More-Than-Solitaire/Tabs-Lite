@@ -31,22 +31,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Keeps Favorites and user playlists in sync with the signed-in Tabs Lite Pro account (its
- * documents in `playlists/{id}`, see [RemotePlaylists]). Runs only while someone is signed in with
- * Pro; local playlists are never touched otherwise, and stay on the device when Pro ends.
- *
- * Whenever the account's playlists (as the server has them) or the local ones change, every
- * playlist is reconciled with [PlaylistSync.plan] and the resulting actions are applied here. Edits
- * made offline stay in the local database until the server can be reached again, and are then
- * planned against the account's copy, so they're merged with edits made elsewhere meanwhile
- * rather than replacing them.
- *
- * Each write is a transaction that only writes if the account's copy is still the one the sync was
- * planned from ([RemotePlaylistStore.mergeIfUnchanged]), and is awaited, so a playlist is only
- * recorded as synced once the account has accepted it. If the account's copy changed in between
- * (a conflict), nothing is written and the next sync plans again from the new copy. The website
- * does the same (`web/src/account/sync.ts`). Owned by
- * [com.gbros.tabslite.data.PlaylistRepository].
+ * Runs only while someone is signed in with Pro; local playlists stay on the device when Pro ends. Each
+ * write is awaited, so a playlist is only recorded as synced once the account has accepted it.
  */
 class PlaylistSyncer(
     private val dataAccess: DataAccess,
@@ -57,37 +43,19 @@ class PlaylistSyncer(
     private val mutex = Mutex()
     private var started = false
 
-    /**
-     * The content the account refused to save, as its hash by sync ID ([PlaylistSync.DELETION] for a
-     * refused deletion), so it isn't written again until the playlist changes (see
-     * [PlaylistSync.plan]). Cleared when the app restarts or another account starts syncing, so a
-     * refused write is retried at most once per launch.
-     */
+    /** So refused content isn't written again until the playlist changes (see [PlaylistSync.plan]) */
     private val rejectedHashes = AtomicReference<Map<String, String>>(emptyMap())
 
     /**
-     * This device's writes the account accepted that the listener hasn't shown yet, by sync ID. A
-     * transaction's write only reaches the listener's copy once the server sends it back, and until
-     * then the last snapshot (which is planned from again whenever the local playlists change)
-     * still has the playlist as it was before, which would look like an edit made elsewhere and be
-     * applied here, undoing the upload until the listener caught up. So while a snapshot still has
-     * the playlist as it was before the write, it's planned from as written instead. Forgotten once
-     * a snapshot has anything else (this write, or a later one from elsewhere), or a write to it
-     * conflicts (the account has moved on), and when another account starts syncing.
+     * Until the listener shows a write, the last snapshot still has the playlist as it was before, which
+     * would look like an edit made elsewhere and be applied here, undoing the upload.
      */
     private val unconfirmedWrites = AtomicReference<Map<String, UnconfirmedWrite>>(emptyMap())
 
-    /**
-     * A write to a playlist the listener hasn't shown yet
-     *
-     * @property before [contentKey] of the document the write was planned from
-     * @property document The document as the write left it
-     */
+    /** [before] is the [contentKey] of the document the write was planned from */
     private class UnconfirmedWrite(val before: String?, val document: Map<String, Any?>)
 
-    /**
-     * Start syncing whenever a Pro account is signed in. Safe to call more than once.
-     */
+    /** Safe to call more than once. */
     fun start() {
         if (started) return
         started = true
@@ -102,10 +70,7 @@ class PlaylistSyncer(
         }
     }
 
-    /**
-     * [syncAccount], started again after a delay whenever it fails, e.g. when Firestore's listener
-     * reports an error (which ends its flow), so syncing doesn't stop until the next sign-in
-     */
+    /** Firestore's listener reporting an error ends its flow, so without retries syncing would stop until the next sign-in */
     private suspend fun syncAccountWithRetries(uid: String) {
         var retryDelay = FAVORITES_RETRY_MIN_MS
         while (true) {
@@ -115,7 +80,6 @@ class PlaylistSyncer(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                // the source of the failure already reported it
                 AppLog.w(TAG, "Playlist sync stopped, trying again in ${retryDelay / 1000}s", ex)
                 delay(retryDelay)
                 retryDelay = (retryDelay * 2).coerceAtMost(FAVORITES_RETRY_MAX_MS)
@@ -130,10 +94,8 @@ class PlaylistSyncer(
         prepareLocal(uid)
         val ids = RemotePlaylists.Ids(favoritesId = resolveFavoritesId(uid))
 
-        // Only plan from what the server has: a cached snapshot can be stale or incomplete, and
-        // reconciling against it could resurrect or drop playlists, or overwrite edits made on
-        // other devices while this one was offline. Local changes made meanwhile are picked up by
-        // the next server snapshot, which reads the local playlists afresh.
+        // Only plan from what the server has: reconciling against a stale or incomplete cached snapshot
+        // could resurrect or drop playlists, or overwrite edits made on other devices while offline.
         val remote = store.observeOwned(uid)
         val localChanges = dataAccess.observePlaylistChanges().debounce(LOCAL_CHANGE_DEBOUNCE_MS)
         // bumped to sync again after a conflict or a write that didn't reach the server
@@ -160,10 +122,8 @@ class PlaylistSyncer(
                         else -> UsageMetrics.Outcome.SUCCESS
                     }
                 )
-                // After a conflict the account's new copy usually arrives in a snapshot by itself,
-                // and after going offline the server's next snapshot comes on reconnecting, either
-                // of which syncs again. But the listener may not have noticed a short loss of
-                // connection, or be slow, so sync again after a while anyway, a few times.
+                // the listener may not have noticed a short loss of connection, or be slow, so sync
+                // again after a while anyway, a few times
                 if ((Outcome.CONFLICT in outcomes || Outcome.OFFLINE in outcomes) && retriesInARow < MAX_RETRIES) {
                     val wait = (RETRY_MIN_MS shl retriesInARow).coerceAtMost(FAVORITES_RETRY_MAX_MS)
                     retriesInARow++
@@ -177,13 +137,10 @@ class PlaylistSyncer(
             }
     }
 
-    /**
-     * How carrying out one action went
-     */
     private enum class Outcome {
         DONE,
 
-        /** The account's copy changed since the sync was planned, so nothing was written; the next sync plans again */
+        /** Nothing was written; the next sync plans again */
         CONFLICT,
 
         /** The server couldn't be reached, or didn't answer in time */
@@ -196,21 +153,11 @@ class PlaylistSyncer(
         FAILED,
     }
 
-    /**
-     * Where the signed-in account's playlists are written
-     */
     private class Account(val uid: String, val ids: RemotePlaylists.Ids)
 
     /**
-     * Get local playlists ready to sync with [uid]'s account. Playlists from older versions get
-     * valid IDs, since the account can't save their old ones.
-     *
-     * If a different account synced last (or none did), the playlists here are merged into this
-     * one, as [PlaylistSync.switchAccount] describes: they get this account's sync IDs (their old
-     * IDs are the previous account's documents, which this account can't write), the ones they had
-     * when it last synced here or new ones, and what was synced with the previous account is put
-     * aside until it's signed in again. So switching to another account and back matches the
-     * playlists up with the first account's copies again, rather than duplicating them.
+     * Playlists from older versions get valid IDs, since the account can't save their old ones. If a different
+     * account synced last, the playlists get this account's sync IDs, since it can't write the previous account's documents.
      */
     private suspend fun prepareLocal(uid: String) = mutex.withLock {
         dataAccess.upgradeSyncIds()
@@ -219,9 +166,8 @@ class PlaylistSyncer(
     }
 
     /**
-     * The document ID of the account's Favorites (`users/{uid}.favoritesPlaylistId`), choosing one
-     * if the account doesn't have one yet. A transaction, so two devices syncing for the first time
-     * agree on one. Needs the server, so it retries until it's reached.
+     * A transaction, so two devices syncing for the first time agree on one. Needs the server, so it
+     * retries until it's reached.
      */
     private suspend fun resolveFavoritesId(uid: String): String {
         var retryDelay = FAVORITES_RETRY_MIN_MS
@@ -238,11 +184,7 @@ class PlaylistSyncer(
         }
     }
 
-    /**
-     * Bring every playlist in sync with the account's copy in [snapshot], which came from the
-     * server. Writes to different playlists go out together, so one slow or failed write doesn't
-     * hold up the others.
-     */
+    /** Writes to different playlists go out together, so one slow or failed write doesn't hold up the others. */
     private suspend fun reconcile(account: Account, snapshot: RemotePlaylistStore.Snapshot): List<Outcome> = mutex.withLock {
         val local = loadLocal()
         val listed = snapshot.documents.associate { document -> account.ids.toLocal(document.id) to document.fields }
@@ -260,11 +202,8 @@ class PlaylistSyncer(
     }
 
     /**
-     * The account's copies of the playlists [syncIds] that this device has but the snapshot doesn't
-     * list, read from the server one by one. The snapshot only has live playlists, so each is a
-     * tombstone (deleted on another device), or has no document: not uploaded yet, which the plan
-     * then uploads. Usually there are none, or only a few: new playlists, and ones just deleted
-     * elsewhere, which are then deleted here.
+     * The snapshot only has live playlists, so each of these is a tombstone (deleted on another device),
+     * or has no document: not uploaded yet. Usually there are none, or only a few.
      */
     private suspend fun readUnlisted(account: Account, syncIds: List<String>): Map<String, Map<String, Any?>> = coroutineScope {
         syncIds.map { syncId -> async { store.read(account.ids.toRemote(syncId))?.let { fields -> syncId to fields } } }
@@ -273,10 +212,6 @@ class PlaylistSyncer(
             .toMap()
     }
 
-    /**
-     * The account's playlist [documents] from a snapshot, with this device's [unconfirmedWrites] in
-     * place of the copies from before them that the snapshot still has
-     */
     private fun withUnconfirmedWrites(documents: Map<String, Map<String, Any?>>): Map<String, Map<String, Any?>> {
         val unconfirmed = unconfirmedWrites.load()
         if (unconfirmed.isEmpty()) return documents
@@ -317,13 +252,8 @@ class PlaylistSyncer(
         dataAccess.getOrderedEntriesInPlaylist(playlistId).map { it.toSyncEntry() }
 
     /**
-     * Carry out [action]. Local changes are only made if the local playlist still has [localHash],
-     * the hash it had when the action was planned: if the user changed it since, the action is
-     * skipped, and their change starts the next sync, which plans again from it. Failures are
-     * logged (and reported if unexpected) rather than thrown, so the other playlists still sync.
-     *
-     * @param planned The playlist's document in the account when the action was planned (null if
-     * it had none), which a write checks the account still has
+     * Local changes are skipped if the playlist no longer has [localHash]: the user's change starts the next sync.
+     * Failures are logged (and reported if unexpected) rather than thrown, so the other playlists still sync.
      */
     private suspend fun perform(account: Account, action: Action, localHash: String?, planned: Map<String, Any?>?): Outcome = try {
         when (action) {
@@ -350,10 +280,8 @@ class PlaylistSyncer(
             is Action.UploadDeletion -> {
                 // Favorites can't be deleted
                 if (action.syncId != PlaylistSync.FAVORITES_SYNC_ID) {
-                    // The sync state stays until a snapshot shows the account has the tombstone
-                    // (that sync then forgets it). If the account refuses it, the sync state is what
-                    // tells the next sync it was deleted here rather than never downloaded, so it
-                    // isn't downloaded again.
+                    // The sync state stays until a snapshot shows the account has the tombstone: if the account
+                    // refuses it, the sync state tells the next sync it was deleted here rather than never downloaded.
                     if (!write(account, action, planned, RemotePlaylists.tombstone(account.uid))) return Outcome.CONFLICT
                 }
             }
@@ -384,16 +312,8 @@ class PlaylistSyncer(
         RemotePlaylists.document(account.uid, dateCreated, content, dataAccess.loadTabNames(content.entries.map { it.tabId }))
 
     /**
-     * Merge [fields] into the account's document for [action] (so fields sync doesn't write, like
-     * its visibility, are kept), if its content is still what it was in [planned], the document
-     * the action was planned from. Waits for the server, for at most [SERVER_WRITE_TIMEOUT_MS].
-     *
-     * If the account refuses it, [rejectedHashes] keeps it from being written again until the
-     * playlist changes. The sync state isn't touched, so the next sync still sees this device's
-     * edit as unsent, and has the base to merge it against.
-     *
-     * @return Whether it was written: false if the account's copy changed since (a conflict)
-     * @throws AccessDeniedException if the account refused it
+     * Merged, so fields sync doesn't write (like its visibility) are kept. False if the account's copy changed
+     * since [planned]. If the account refuses it, the sync state isn't touched, so the next sync still sees the edit as unsent.
      */
     private suspend fun write(account: Account, action: Action, planned: Map<String, Any?>?, fields: Map<String, Any>): Boolean {
         val syncId = action.syncId
@@ -420,10 +340,7 @@ class PlaylistSyncer(
         return written
     }
 
-    /**
-     * What a write checks hasn't changed in a playlist's document: whether it's deleted, and its
-     * content. Null for no document.
-     */
+    /** Null for no document */
     private fun contentKey(syncId: String, fields: Map<String, Any?>?): String? =
         fields?.let { RemotePlaylists.parseRemote(syncId, it) }?.let { playlist -> "${playlist.deleted} ${playlist.content.hash}" }
 

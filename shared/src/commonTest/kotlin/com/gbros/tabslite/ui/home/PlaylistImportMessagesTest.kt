@@ -9,7 +9,6 @@ import kotlin.test.Test
 
 class PlaylistImportMessagesTest {
 
-    /** The parts of a message the user sees */
     private fun UserMessage.shown() = Triple(message, formatArgs, isError)
 
     @Test

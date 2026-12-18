@@ -5,12 +5,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlin.time.Clock
 
 /**
- * Frees storage when the device is low on it, by forgetting the content of cached tabs that aren't
- * in a playlist or open ([TabRepository.clearUnusedContent]) and compacting the database. Runs at
- * most once every [MIN_INTERVAL_MS], since compacting rewrites the whole database file.
- *
- * @param compactDatabase Gives the space freed inside the database file back to the device (VACUUM)
- * @param now The current time, in ms since the epoch
+ * Runs at most once every [MIN_INTERVAL_MS], since compacting rewrites the whole database file.
+ * [now] is in ms since the epoch.
  */
 class TabCacheCleaner(
     private val tabs: TabRepository,
@@ -20,15 +16,10 @@ class TabCacheCleaner(
 ) {
     private val running = Mutex()
 
-    /**
-     * Clear the cached tabs if a disk of [totalBytes] with [usableBytes] free is low on storage and
-     * they haven't been cleared in the last [MIN_INTERVAL_MS]
-     *
-     * @return how many tabs' content was cleared, or null if it wasn't due
-     */
+    /** Returns how many tabs' content was cleared, or null if it wasn't due */
     suspend fun clearIfStorageIsLow(usableBytes: Long, totalBytes: Long): Int? {
         if (!LowStorage.isLow(usableBytes, totalBytes)) return null
-        if (!running.tryLock()) return null  // already clearing
+        if (!running.tryLock()) return null
         try {
             val time = now()
             val lastCleared = dataAccess.getPreferenceValue(Preference.LAST_TAB_CACHE_CLEAR)?.toLongOrNull()
@@ -46,9 +37,6 @@ class TabCacheCleaner(
     }
 
     companion object {
-        /**
-         * The shortest time between two clears: one day
-         */
         const val MIN_INTERVAL_MS = 24L * 60L * 60L * 1000L
     }
 }

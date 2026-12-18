@@ -17,9 +17,6 @@ class ChordFollowerTest {
     private fun sequence(content: String): ChordSequence =
         ChordSequence.from(TabContent(content).contentBlocks)
 
-    /**
-     * Roughly what the microphone hears for a chord: its notes, a bit of their harmonics, and noise
-     */
     private fun heard(chord: String, offset: Int = 0): ChromaFrame {
         val voicing = PianoChord.voicings(chord)!!.first { it.inversion == 0 }
         val chroma = DoubleArray(12) { random.nextDouble(0.0, 0.25) }
@@ -40,11 +37,6 @@ class ChordFollowerTest {
         return ChromaFrame(DoubleArray(12) { chroma[it] / length }, rms = 0.1, flux = 0.0, flatness = 0.6)
     }
 
-    /**
-     * Feed frames for [seconds], recording the position halfway through
-     *
-     * @return The position at the middle of the time span
-     */
     private fun ChordFollower.hear(seconds: Double, frame: () -> ChromaFrame): Int {
         val end = nowMs + (seconds * 1000).toLong()
         val middle = nowMs + (seconds * 500).toLong()
@@ -160,7 +152,6 @@ class ChordFollowerTest {
 
     @Test
     fun followsStrummedAudio() {
-        // four strums per chord, half a second apart, run through the real chroma extractor
         val sampleRate = 48000
         val chords = listOf("G", "D", "Em", "C", "G", "D", "C", "C", "G")
         val content = chords.joinToString(" ") { "{ch:$it}" }

@@ -16,43 +16,29 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Plays a short plucked-string tone at an exact frequency, so the user can tune by ear. The tone
- * is built from decaying harmonics (rather than a Karplus-Strong delay line) so its pitch is exact.
- *
- * Building a tone (about 110k samples of 8 harmonics) and handing it to the speaker are too slow
- * for the main thread, so both run on [dispatcher], one at a time; the last few tones are kept, so
- * tapping the same strings again only plays them.
+ * Built from decaying harmonics (rather than a Karplus-Strong delay line) so its pitch is exact; building
+ * and playing a tone are too slow for the main thread, so both run on [dispatcher].
  */
 class ReferenceTonePlayer(
     private val output: AudioOutput,
     private val dispatcher: CoroutineDispatcher,
     private val sampleRate: Int = 44100,
 ) {
-    /**
-     * Keeps the speaker's calls in order, and guards [cache]
-     */
+    /** Keeps the speaker's calls in order, and guards [cache] */
     private val lock = Mutex()
 
-    /**
-     * Tones by frequency and length, oldest first
-     */
     private val cache = LinkedHashMap<Pair<Double, Int>, FloatArray>()
 
-    /**
-     * How many tones have been built, for tests
-     */
+    /** For tests */
     var synthesized: Int = 0
         private set
 
-    /**
-     * Whether [close] was called, after which no tone plays
-     */
     @Volatile
     private var closed = false
 
     /**
-     * Play a tone, stopping any tone that's already playing. If the calling coroutine is cancelled
-     * before the tone starts, or the player is [closed][close], it doesn't play.
+     * Stops any tone that's already playing. If the calling coroutine is cancelled before the tone
+     * starts, or the player is [closed][close], it doesn't play.
      */
     suspend fun play(hz: Double, durationMs: Int = DURATION_MS) = withContext(dispatcher) {
         lock.withLock {
@@ -71,16 +57,14 @@ class ReferenceTonePlayer(
         }
     }
 
-    /**
-     * Stop the tone, after any tone that's being started
-     */
+    /** After any tone that's being started */
     suspend fun stop() = withContext(dispatcher) {
         lock.withLock { output.stop() }
     }
 
     /**
-     * Stop the tone right away and play no more, from a thread that can't wait (when the screen
-     * is closed). A tone that's starting stops as soon as it has started.
+     * For a thread that can't wait (when the screen is closed). A tone that's starting stops as soon
+     * as it has started.
      */
     fun close() {
         closed = true
@@ -110,7 +94,7 @@ class ReferenceTonePlayer(
             val f = hz * harmonic
             if (f >= nyquist) break
             val amplitude = HARMONIC_AMPLITUDES[harmonic - 1]
-            val decayPerSample = (1.2 + harmonic * 0.9) / sampleRate // higher harmonics fade faster
+            val decayPerSample = (1.2 + harmonic * 0.9) / sampleRate
             val step = 2.0 * PI * f / sampleRate
             for (i in 0 until count) {
                 out[i] += (amplitude * exp(-decayPerSample * i) * sin(step * i)).toFloat()
@@ -126,9 +110,7 @@ class ReferenceTonePlayer(
     private companion object {
         const val DURATION_MS = 2500
 
-        /**
-         * Enough for every string of a 7-string guitar and a chromatic note, about 440 kB each
-         */
+        /** Enough for every string of a 7-string guitar and a chromatic note, about 440 kB each */
         const val CACHED_TONES = 8
         const val GAIN = 0.45
         val HARMONIC_AMPLITUDES = doubleArrayOf(1.0, 0.6, 0.4, 0.25, 0.18, 0.12, 0.08, 0.05)
@@ -136,17 +118,12 @@ class ReferenceTonePlayer(
 }
 
 /**
- * The device's speaker, for [ReferenceTonePlayer], which calls it off the main thread, one call at a
- * time (except [stop] when the screen is closed)
+ * [ReferenceTonePlayer] calls it off the main thread, one call at a time (except [stop] when the
+ * screen is closed).
  */
 interface AudioOutput {
-    /**
-     * Play mono [samples] (-1 to 1) at [sampleRate] once, stopping anything this output is playing
-     */
+    /** Mono [samples] (-1 to 1), played once, stopping anything this output is playing */
     fun play(samples: FloatArray, sampleRate: Int)
 
-    /**
-     * Stop playing, if anything is
-     */
     fun stop()
 }

@@ -14,9 +14,6 @@ class ChromaExtractorTest {
     private val sampleRate = 48000
     private val size = ChromaExtractor.DEFAULT_WINDOW_SIZE
 
-    /**
-     * Notes with a few harmonics, like a sustained instrument
-     */
     private fun tones(midiNotes: List<Int>): FloatArray {
         val harmonics = doubleArrayOf(0.5, 0.3, 0.2, 0.1)
         return FloatArray(size) { i ->
@@ -29,10 +26,6 @@ class ChromaExtractorTest {
         }
     }
 
-    /**
-     * A strummed guitar chord, with each string a Karplus-Strong plucked string started a few ms
-     * after the last, analyzed shortly after the strum
-     */
     private fun strum(midiNotes: List<Int>): FloatArray {
         val out = FloatArray(size + sampleRate / 10)
         SyntheticGuitar(sampleRate).strum(out, 0, midiNotes)

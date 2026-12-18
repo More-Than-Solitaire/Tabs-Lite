@@ -2,44 +2,28 @@ package com.gbros.tabslite.data.chord
 
 import com.gbros.tabslite.data.tuner.TuningName
 
-/**
- * A tuning chord shapes are available in, for one [Instrument]
- *
- * @param notes The open strings from the lowest-numbered course on the left (`E A D G B E`), which
- * is also the tuning's collection under `chordVariations/{instrument}` in Firestore
- * @param isPlus Whether showing chords in this tuning needs Tabs Lite Pro
- * @param name The tuning's name, if it has one people know it by
- */
+/** [notes] (`E A D G B E`) is also the tuning's collection under `chordVariations/{instrument}` in Firestore. */
 data class ChordTuning(
     val instrument: Instrument,
     val notes: String,
     val isPlus: Boolean,
     val name: TuningName? = null,
 ) {
-    /**
-     * The open strings' note names, string 1 (the highest course) first, matching the chord data
-     */
+    /** String 1 first, matching the chord data */
     val stringNames: List<String> get() = notes.split(' ').reversed()
 
     /**
-     * The labels under a chord diagram's strings, string 1 first: [stringNames], with the highest
-     * string in lowercase when its note name is also another string's (`e` on guitar, the 5-string
-     * banjo's short `g`)
+     * The highest string is in lowercase when its note name is also another string's (`e` on guitar,
+     * the 5-string banjo's short `g`).
      */
     val stringLabels: List<String> get() = stringLabels(instrument, notes)
 
-    /**
-     * Whether someone can show chords in this tuning
-     */
     fun isAvailable(isPlus: Boolean): Boolean = isPlus || (!this.isPlus && !instrument.isPlus)
 
     companion object {
         /**
-         * Every tuning, by instrument. Each instrument's standard tuning is first and the only free
-         * one. Firestore subcollections can't be listed from the app, so these must match the
-         * collections under `chordVariations`, which the backend makes from its
-         * `functions/src/chords/instruments.ts`. The iOS app's stand-in in
-         * `ios/SharedStubs/ChordModels.swift` lists them too.
+         * Firestore subcollections can't be listed from the app, so these must match the collections
+         * under `chordVariations`.
          */
         private val ALL: Map<Instrument, List<ChordTuning>> = mapOf(
             Instrument.Guitar to listOf(
@@ -82,27 +66,17 @@ data class ChordTuning(
             ),
         )
 
-        /**
-         * The tunings chords can be shown in for [instrument], standard first; empty for an
-         * instrument whose chords aren't fretted (piano)
-         */
+        /** Standard first; empty for an instrument whose chords aren't fretted (piano) */
         fun forInstrument(instrument: Instrument): List<ChordTuning> = ALL[instrument].orEmpty()
 
-        /**
-         * [instrument]'s standard tuning, or null for an instrument without strings
-         */
+        /** Null for an instrument without strings */
         fun standard(instrument: Instrument): ChordTuning? = forInstrument(instrument).firstOrNull()
 
-        /**
-         * The tuning of [instrument] with these [notes], or its standard tuning if there's none
-         */
+        /** Its standard tuning if there's none with these [notes] */
         fun find(instrument: Instrument, notes: String?): ChordTuning? =
             forInstrument(instrument).firstOrNull { it.notes == notes } ?: standard(instrument)
 
-        /**
-         * See [ChordTuning.stringLabels]. Takes the tuning's [notes] so stored shapes, which keep
-         * only those, can be labelled too.
-         */
+        /** Takes the tuning's [notes] so stored shapes, which keep only those, can be labelled too. */
         fun stringLabels(instrument: Instrument, notes: String): List<String> {
             val names = notes.split(' ').reversed().toMutableList()
             // the 5-string banjo's short 5th string is its highest; on the others it's string 1

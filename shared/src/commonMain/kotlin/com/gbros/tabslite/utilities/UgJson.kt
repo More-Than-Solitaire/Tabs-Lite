@@ -7,8 +7,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * Reads ultimate-guitar.com API responses. As Gson did before, it skips fields the app doesn't use,
- * accepts numbers where text is expected (and the reverse), and keeps the default for a null value.
+ * As Gson did before, it skips fields the app doesn't use, accepts numbers where text is expected
+ * (and the reverse), and keeps the default for a null value.
  */
 internal object UgJson {
     private val json = Json {
@@ -19,10 +19,7 @@ internal object UgJson {
 
     fun searchSuggestions(text: String): List<String> = json.decodeFromString<SearchSuggestionType>(text).suggestions
 
-    /**
-     * A page of search results. When the query has no exact results, UG answers with just a JSON
-     * string: a suggested search ("did you mean").
-     */
+    /** When the query has no exact results, UG answers with just a JSON string: a suggested search. */
     fun searchPage(text: String): SearchRequestType {
         val element = json.parseToJsonElement(text)
         if (element is JsonPrimitive && element.isString) return SearchRequestType(element.content)

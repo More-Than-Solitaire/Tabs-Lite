@@ -31,7 +31,6 @@ class ChordSequenceTest {
 
     @Test
     fun inlineChordsLoseTheirPrefix() {
-        // chords outside [tab] blocks are inline, annotated with an {il} prefix
         val events = sequence("{ch:G} {ch:D/F#}").events
         assertEquals(listOf("G", "D/F#"), events.map { it.name })
     }

@@ -7,43 +7,33 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** What happens to the platform's Cast session, for [BridgedCastTransport] */
 interface CastBridgeListener {
-    /** A session with [tvName] is starting */
     fun onConnecting(tvName: String)
 
     /** A session started, or one whose link dropped has it back */
     fun onConnected(tvName: String)
 
-    /** The link dropped, and the SDK is trying to get it back */
     fun onReconnecting(tvName: String)
 
     fun onFailed(message: String)
 
     fun onDisconnected()
 
-    /** Text from the TV, on [CastProtocol.NAMESPACE] */
+    /** On [CastProtocol.NAMESPACE] */
     fun onMessage(text: String)
 }
 
-/**
- * Google Cast through the platform's SDK, for the iOS app (`ios/TabsLite/Platform/GoogleCast.swift`).
- * The SDK's own button lists the TVs and starts the session.
- */
+/** For the iOS app (`ios/TabsLite/Platform/GoogleCast.swift`). The SDK's own button lists the TVs and starts the session. */
 interface CastBridge {
     /** Report to [listener] from now on, for as long as the app runs */
     fun start(listener: CastBridgeListener)
 
-    /** Send [message] to the TV on [CastProtocol.NAMESPACE] */
+    /** On [CastProtocol.NAMESPACE] */
     fun send(message: String)
 
-    /** End the session, and close the TV app if [stopTvApp] */
     fun disconnect(stopTvApp: Boolean)
 }
 
-/**
- * [CastTransport] over a [CastBridge], as Android's `GoogleCastTransport` is over the Android SDK
- */
 class BridgedCastTransport(private val bridge: CastBridge) : CastTransport {
     private val _connection = MutableStateFlow<CastConnection>(CastConnection.Disconnected)
     override val connection: StateFlow<CastConnection> = _connection.asStateFlow()

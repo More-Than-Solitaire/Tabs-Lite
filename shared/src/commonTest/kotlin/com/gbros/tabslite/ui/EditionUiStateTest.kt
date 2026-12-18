@@ -12,10 +12,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * What the screens show with and without accounts, for states the scenario tests can't reach in an
- * edition without them (nobody can open a private tab or save a custom tuning there)
- */
+/** States the scenario tests can't reach in an edition without accounts (nobody can open a private tab or save a custom tuning there) */
 class EditionUiStateTest {
     private val privateTab = Tab(tabId = "t1", songId = "s1", status = Tab.STATUS_PRIVATE)
 

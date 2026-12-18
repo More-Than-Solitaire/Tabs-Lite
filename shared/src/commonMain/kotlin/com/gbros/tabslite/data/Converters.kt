@@ -4,9 +4,6 @@ import androidx.room.TypeConverter
 import com.gbros.tabslite.data.chord.ChordMarker
 import kotlinx.serialization.json.Json
 
-/**
- * Type converters to allow Room to reference complex data types.
- */
 class Converters {
     @TypeConverter
     fun arrayListToJson(value: ArrayList<String>?): String = GsonCompatibleJson.encodeStrings(value)
@@ -14,9 +11,8 @@ class Converters {
     @TypeConverter
     fun jsonToArrayList(value: String): ArrayList<String> = ArrayList(GsonCompatibleJson.decodeStrings(value))
     
-    // Chord markers are stored as JSON arrays. Rows written by older app versions (with the chrynan
-    // chords library and Gson) use the same property names plus a few extra ones, such as "type",
-    // which are skipped.
+    // Rows written by older app versions (with the chrynan chords library and Gson) have a few
+    // extra properties, such as "type", which are skipped.
     @TypeConverter
     fun fromNoteMarkerSet(markers: ArrayList<ChordMarker.Note>): String = markerJson.encodeToString<List<ChordMarker.Note>>(markers)
 

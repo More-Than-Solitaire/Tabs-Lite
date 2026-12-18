@@ -8,15 +8,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gbros.tabslite.utilities.TAG
 import java.io.File
 
-/**
- * Copies what's saved in the app's database into another (in-memory) one, for when the device
- * storage is too full to open the saved database normally (see [AppDatabase.Companion.inMemory]).
- */
 internal object SavedDataCopy {
     /**
-     * The tables copied, each with a filter on the rows copied (null for all of them). Tabs that
-     * aren't in a playlist are left out, since they're only a cache; so are sync state (sync is off
-     * while storage is full) and search suggestions.
+     * Tabs that aren't in a playlist are left out, since they're only a cache; so are sync state
+     * (sync is off while storage is full) and search suggestions.
      */
     private val TABLES = listOf(
         "preferences" to null,
@@ -28,11 +23,8 @@ internal object SavedDataCopy {
     )
 
     /**
-     * Open the saved database at [file] read-only, without creating or changing any file if it can
-     * help it, and copy its tables into [destination]. Columns only one side has are skipped, so an
-     * older saved database (one that couldn't be migrated because storage is full) copies too.
-     *
-     * @return how many rows were copied
+     * Columns only one side has are skipped, so an older saved database (one that couldn't be
+     * migrated because storage is full) copies too.
      */
     fun copy(file: File, destination: SupportSQLiteDatabase): Int {
         openReadOnly(file).use { source ->
@@ -51,9 +43,8 @@ internal object SavedDataCopy {
     }
 
     /**
-     * The saved database, opened read-only. A WAL database normally needs its -shm file created,
-     * which can fail on a full disk; then it's opened as immutable, which reads the database file
-     * alone (changes still in the -wal file, if the app didn't close cleanly, are missed).
+     * A WAL database normally needs its -shm file created, which can fail on a full disk; then it's
+     * opened as immutable (changes still in the -wal file are missed).
      */
     private fun openReadOnly(file: File): SQLiteDatabase {
         val flags = SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS

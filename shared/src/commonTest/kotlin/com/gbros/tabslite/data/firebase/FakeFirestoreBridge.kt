@@ -1,9 +1,5 @@
 package com.gbros.tabslite.data.firebase
 
-/**
- * A Firestore that answers right away from [documents], [queryResult] and [queryError], and records
- * what was asked
- */
 internal class FakeFirestoreBridge : FirestoreBridge {
     val documents = mutableMapOf<String, Map<String, Any?>>()
     var queryResult: (FirestoreQuery) -> FirestoreQuerySnapshot = { FirestoreQuerySnapshot(emptyList(), isFromCache = false) }

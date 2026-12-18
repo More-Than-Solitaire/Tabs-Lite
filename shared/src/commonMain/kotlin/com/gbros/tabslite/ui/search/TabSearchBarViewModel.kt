@@ -16,38 +16,20 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/**
- * What the search bar suggests for its query
- */
 data class SearchSuggestionsUiState(
-    /**
-     * Up to 7 downloaded songs matching the query, with the playlist entry each is in, if any
-     */
+    /** Up to 7 downloaded songs matching the query, with the playlist entry each is in, if any */
     val tabs: List<TabSuggestion> = emptyList(),
-
-    /**
-     * Searches to suggest
-     */
     val searches: List<String> = emptyList(),
 )
 
-/**
- * The search bar at the top of several screens. Part of the screen's view model,
- * running in its [scope].
- */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TabSearchBarViewModel(
     initialQuery: String = "",
     private val tabs: TabRepository,
-    /**
-     * Where suggestions are fetched: the owning screen's scope, so fetches stop when it closes
-     */
+    /** The owning screen's scope, so fetches stop when it closes */
     private val scope: CoroutineScope,
 ) {
-    /**
-     * The query in the search bar, as last reported with [onQueryChange]. The screen keeps what the field shows
-     * itself, so typing never waits on this.
-     */
+    /** The screen keeps what the field shows itself, so typing never waits on this. */
     val query: String get() = queries.value
 
     private val queries = MutableStateFlow(initialQuery)
@@ -58,25 +40,15 @@ class TabSearchBarViewModel(
         }
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), SearchSuggestionsUiState())
 
-    /**
-     * Whether the user has changed the query (typed, cleared it, ...), rather than only the screen
-     * setting it with [showQuery]
-     */
+    /** The user changed the query, rather than only the screen setting it with [showQuery] */
     var userEdited: Boolean = false
         private set
 
-    /**
-     * The user changed the query to [newQuery]: show it and fetch search suggestions for it
-     */
     fun onQueryChange(newQuery: String) {
         userEdited = true
         showQuery(newQuery)
     }
 
-    /**
-     * The screen sets the query to [newQuery] itself (not the user): show it and fetch search
-     * suggestions for it
-     */
     fun showQuery(newQuery: String) {
         queries.value = newQuery
 
@@ -94,6 +66,6 @@ class TabSearchBarViewModel(
     }
 
     init {
-        showQuery(initialQuery)  // preload search suggestions for the initial query
+        showQuery(initialQuery)
     }
 }

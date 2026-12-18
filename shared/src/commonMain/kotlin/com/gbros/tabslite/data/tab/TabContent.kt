@@ -6,12 +6,8 @@ import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordSimplifier
 
 /**
- * Tab content (with `{ch:...}` chord tags) split into blocks to show, each a [TabText] with its
- * chords and links marked. Links have no click handler of their own, so they open with the
- * screen's `LocalUriHandler`.
- *
- * Chord spans and [chords] always hold English names; [notation] only sets the width kept
- * for inline chords, so it matches the name drawn over it.
+ * Chord spans and [chords] always hold English names; [notation] only sets the width kept for
+ * inline chords, so it matches the name drawn over it.
  */
 class TabContent(content: String, private val notation: ChordNotation = ChordNotation.English) {
     val contentBlocks: List<TabContentBlock>
@@ -32,9 +28,6 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
         chords = chordNames
     }
 
-    /**
-     * Build a block's text with its chords and links marked, adding each chord's name to [chordNames]
-     */
     private fun buildContentBlock(content: String, chordNames: MutableSet<String>, inline: Boolean): TabText = TabText.build {
         appendChordContent(content, chordNames, inline)
 
@@ -47,12 +40,8 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
         }
     }
 
-    /**
-     * Append [content] without its chord tags, marking each chord: an [inline] one where its tag
-     * was, the others on the character after their tag
-     */
     private fun TabText.Builder.appendChordContent(content: String, chordNames: MutableSet<String>, inline: Boolean) {
-        var index = 0 // how much of the content has been appended
+        var index = 0
         for (tag in TabMarkupSyntax.CHORD_TAG.findAll(content)) {
             append(content.substring(index, tag.range.first))
             index = tag.range.last + 1
@@ -66,8 +55,6 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
                     append("  ") // the button's padding
                 }
             } else {
-                // the chord goes on the character after its tag, or on a space if another tag or
-                // nothing follows it
                 val next = content.getOrNull(index)
                 val under = if (next == null || next == '{') ' ' else next.also { index++ }
                 chord(name, inline = false) { append(under) }
@@ -77,20 +64,15 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
     }
 
     companion object {
-        /**
-         * Transpose [content] by [halfSteps]: its chords, and the fret numbers in its tablature.
-         * Chords are written with flats if [useFlats], otherwise with sharps.
-         */
+        /** Transposes the fret numbers in its tablature too */
         fun transpose(content: String, halfSteps: Int, useFlats: Boolean): String =
             TabMarkupSyntax.CHORD_TAG.replace(TablatureTranspose.transpose(content, halfSteps)) {
                 TabMarkupSyntax.chordTag(Chord.transposeChord(it.groupValues[1], halfSteps, useFlats))
             }
 
         /**
-         * Simplify the chords in [content] to what [profile] keeps. If the profile removes repeats,
-         * a chord that's the same as the chord before it on its line is removed (A Am → A). Chords
-         * take up no space in the text (they're drawn above the character after them), so nothing
-         * else moves.
+         * If the profile removes repeats, a chord that's the same as the chord before it on its line is removed
+         * (A Am → A).
          */
         fun simplify(content: String, profile: ChordProfile): String =
             content.split('\n').joinToString("\n") { line ->
@@ -115,9 +97,6 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
 
         private val SCHEME_PATTERN = Regex("^[a-z][a-z0-9+.\\-]*://", RegexOption.IGNORE_CASE)
 
-        /**
-         * Trim the link and add an https:// scheme if it has none (e.g. www.example.com)
-         */
         internal fun normalizeUrl(url: String): String {
             val trimmed = url.trim()
             return if (SCHEME_PATTERN.containsMatchIn(trimmed)) trimmed else "https://$trimmed"

@@ -1,19 +1,12 @@
 package com.gbros.tabslite.data.servertypes
 
 /**
- * Converts [TabRequestType] and its chord types to and from the fields of their Firestore documents
- * (`tabs/{id}` and `chordVariations/{instrument}/{tuning}/{chord}`), as plain maps, so the types
- * themselves don't depend on Firestore. Reads behave like Firestore's own object mapping did: a
- * missing field keeps its default, unknown fields are ignored, numbers convert between integer and
- * floating point types, and a field of the wrong type throws.
+ * Plain maps, so the types don't depend on Firestore. On reads a missing field keeps its default,
+ * unknown fields are ignored, numbers convert between integer and floating point, and a wrong type throws.
  */
 object TabRequestTypeFields {
 
-    /**
-     * The fields to write for a new tab: every property, under its own name. [TabRequestType.readers]
-     * and [TabRequestType.shared_via] are left out while they're empty, since the rules only allow
-     * them on private tabs.
-     */
+    /** [TabRequestType.readers] and [TabRequestType.shared_via] are left out while empty, since the rules refuse them empty on a new tab. */
     fun toFields(tab: TabRequestType): Map<String, Any?> = with(tab) {
         val sharing = buildMap {
             if (readers.isNotEmpty()) put("readers", readers)
@@ -49,11 +42,7 @@ object TabRequestTypeFields {
         )
     }
 
-    /**
-     * Read a tab document
-     *
-     * @throws IllegalArgumentException if a field has the wrong type
-     */
+    /** @throws IllegalArgumentException if a field has the wrong type */
     fun tab(fields: Map<String, Any?>): TabRequestType {
         val default = TabRequestType()
         val read = Reader(fields)
@@ -93,11 +82,7 @@ object TabRequestTypeFields {
         )
     }
 
-    /**
-     * Read a chord's fingerings document
-     *
-     * @throws IllegalArgumentException if a field has the wrong type
-     */
+    /** @throws IllegalArgumentException if a field has the wrong type */
     fun chord(fields: Map<String, Any?>): TabRequestType.ChordInfo {
         val read = Reader(fields)
         return TabRequestType.ChordInfo(
@@ -127,9 +112,6 @@ object TabRequestTypeFields {
     private fun asMap(value: Any?, name: String): Map<*, *> =
         value as? Map<*, *> ?: throw IllegalArgumentException("Expected a map in '$name', got ${value?.let { it::class.simpleName }}")
 
-    /**
-     * Reads typed values from document fields; a missing or null field gives the default
-     */
     private class Reader(private val fields: Map<*, *>) {
         fun string(name: String, default: String): String = stringOrNull(name) ?: default
 

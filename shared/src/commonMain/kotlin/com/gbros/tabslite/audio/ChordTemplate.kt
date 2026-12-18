@@ -2,9 +2,6 @@ package com.gbros.tabslite.audio
 
 import kotlin.math.sqrt
 
-/**
- * The chroma a chord is expected to produce, for comparing with what [ChromaExtractor] hears
- */
 object ChordTemplate {
     private const val ROOT_WEIGHT = 1.0
     private const val TONE_WEIGHT = 0.8
@@ -14,12 +11,8 @@ object ChordTemplate {
     private const val MAJOR_THIRD_ABOVE_WEIGHT = 0.1
 
     /**
-     * The expected chroma of a chord
-     *
-     * @param pitchClasses Every note in the chord (C = 0)
-     * @param root The chord's root
-     * @param bass The bass note of a slash chord, or null
-     * @param offset Semitones to shift the chord by (for a capo or a different tuning)
+     * Pitch classes have C = 0; [offset] is semitones to shift the chord by (for a capo or a
+     * different tuning).
      */
     fun of(pitchClasses: Set<Int>, root: Int, bass: Int?, offset: Int = 0): DoubleArray {
         val notes = DoubleArray(12)
@@ -34,10 +27,7 @@ object ChordTemplate {
         return DoubleArray(12) { template[((it - offset) % 12 + 12) % 12] }
     }
 
-    /**
-     * How well a heard chroma matches a template, from -1 to 1 (Pearson correlation, so a flat
-     * chroma from noise doesn't match anything)
-     */
+    /** From -1 to 1 (Pearson correlation, so a flat chroma from noise doesn't match anything) */
     fun match(chroma: DoubleArray, template: DoubleArray): Double {
         val meanA = chroma.average()
         val meanB = template.average()

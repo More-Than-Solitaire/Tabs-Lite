@@ -11,10 +11,7 @@ import java.util.TimeZone
 import kotlin.random.Random
 import kotlin.time.Instant
 
-/**
- * The ultimate-guitar.com API key must stay byte-for-byte what it was before it moved off
- * SimpleDateFormat and MessageDigest, which the old implementation below reproduces.
- */
+/** The ultimate-guitar.com API key must stay byte-for-byte what it was before it moved off SimpleDateFormat and MessageDigest */
 class UgApiKeyTest {
     private fun oldFormattedTime(epochSeconds: Long): String {
         val format = SimpleDateFormat("yyyy-MM-dd:H", Locale.US)

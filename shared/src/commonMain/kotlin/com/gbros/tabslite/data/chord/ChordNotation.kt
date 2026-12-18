@@ -5,26 +5,11 @@ package com.gbros.tabslite.data.chord
  * lookups always use English names.
  */
 enum class ChordNotation {
-    /**
-     * C D E F G A B
-     */
     English,
-
-    /**
-     * As in German-speaking and much of Central and Northern Europe: B is written H, and the note
-     * between A and H (Bb or A#) is written B
-     */
     German,
-
-    /**
-     * Do Re Mi Fa Sol La Si, keeping the accidental and the rest of the chord (Fa#m7, Sib/Re)
-     */
     Solfege;
 
-    /**
-     * [chord] (an English chord like Bbm7/D, or a note like F#) written in this notation. Anything
-     * that isn't a chord, like N.C., is left as it is.
-     */
+    /** [chord] is in English names; anything that isn't a chord, like N.C., is left as it is. */
     fun display(chord: String): String {
         if (this == English) return chord
         return chord.split('/').joinToString("/") { displayPart(it) }

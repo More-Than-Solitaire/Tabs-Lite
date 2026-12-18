@@ -13,30 +13,20 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * What the screen that signs a TV in shows
- *
- * @param code The TV's code as typed or scanned
- * @param signedInEmail The account the TV would be signed in to
- * @param isSignedIn Whether there's an account to sign it in to
- * @param result What came of approving the code, until it's edited
- */
 data class TvApprovalUiState(
     val code: String = "",
     val isSignedIn: Boolean = false,
     val signedInEmail: String? = null,
     val isBusy: Boolean = false,
+    /** Cleared when the code is edited */
     val result: TvApproval? = null,
 ) {
     val canApprove: Boolean get() = isSignedIn && !isBusy && TvSignIn.isComplete(code) && result != TvApproval.Approved
 }
 
 /**
- * Signs a TV in to this device's account, by the code the TV shows
- *
  * A link can fill the code in ([linkCode]) but never approves it: somebody could send a link with the
- * code of their own TV, to get into the account of whoever opens it. It takes a tap on a screen that
- * says what it does.
+ * code of their own TV, to get into the account of whoever opens it.
  */
 class TvApprovalViewModel(private val account: AccountRepository, linkCode: String?) : ViewModel() {
     private data class Progress(val code: String, val isBusy: Boolean = false, val result: TvApproval? = null)

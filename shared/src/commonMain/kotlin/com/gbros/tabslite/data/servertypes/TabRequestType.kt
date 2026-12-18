@@ -28,17 +28,12 @@ class TabRequestType(
     var difficulty: String = "",
     var tuning: String = TabTuning.Standard.notes,
     var capo: Int = 0,
-
-    // stored as "is_tab_ml" (see TabRequestTypeFields), not "_tab_ml" as Java Bean naming would have it
     var is_tab_ml: Boolean = false,
-
     var song_genre: String = "",
     var ug_difficulty: String = "",
     var versions_count: Int = 0,
     var contributor: ContributorInfo = ContributorInfo(),
     val content: String = "",
-
-    // who can read a private tab, and the shared playlists it can be read through (see Tab)
     var readers: List<String> = emptyList(),
     var shared_via: List<String> = emptyList(),
 ) {
@@ -72,10 +67,10 @@ class TabRequestType(
 
                         fretNumber == 0 -> {
                             openMarkerSet.add(ChordMarker.Open(string + 1))
-                        }  // open string
+                        }
                         else -> {
                             mutedMarkerSet.add(ChordMarker.Muted(string + 1))
-                        }            // muted string
+                        }
                     }
                 }
 

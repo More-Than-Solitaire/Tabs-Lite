@@ -3,9 +3,7 @@ package com.gbros.tabslite.data.chord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * Ported to the web as `chordLookup.test.ts`; keep the cases the same
- */
+/** Ported to the web as `chordLookup.test.ts`; keep the cases the same */
 class ChordLookupTest {
     private fun assertLookups(vararg expected: Pair<String, String>) {
         assertEquals(expected.toMap(), expected.associate { (chord, _) -> chord to ChordLookup.lookupName(chord) })

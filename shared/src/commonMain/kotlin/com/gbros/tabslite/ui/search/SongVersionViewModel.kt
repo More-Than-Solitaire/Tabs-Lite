@@ -22,43 +22,24 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/**
- * What the song versions screen shows
- */
 data class SongVersionUiState(
-    /**
-     * The song's name, or empty until its versions load
-     */
+    /** Empty until the versions load */
     val songName: String = "",
 
-    /**
-     * How many versions the song has of each type, in [TabType] order. Types it has none of are
-     * left out.
-     */
+    /** In [TabType] order; types the song has none of are left out */
     val typeCounts: Map<TabType, Int> = emptyMap(),
 
-    /**
-     * The type whose versions are shown, or null until the versions load
-     */
+    /** Null until the versions load */
     val selectedType: TabType? = null,
 
-    /**
-     * The song's versions of [selectedType], most voted first
-     */
+    /** Most voted first */
     val versions: List<Tab> = emptyList(),
 
-    /**
-     * Goes up each time the view model sets the search bar's text itself (to the song's name, once
-     * it's known), so the screen shows [TabSearchBarViewModel.query] again
-     */
+    /** Goes up each time the view model sets the search bar's text itself, so the screen shows it again */
     val searchQueryRevision: Int = 0,
 )
 
-/**
- * Lists every version of one song, one type at a time
- *
- * @param [initialType] the type to show first, if the song has any versions of it
- */
+/** [initialType] is shown first only if the song has any versions of it. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SongVersionViewModel(
     private val songId: String,
@@ -70,9 +51,7 @@ class SongVersionViewModel(
     // pending, private and taken-down tabs only if they're the signed-in user's own or saved in a playlist
     private val versions = account.signedInUid.flatMapLatest { uid -> tabs.observeVersions(songId, viewerUid = uid) }
 
-    /**
-     * The type the user picked, or null to show the song's first type
-     */
+    /** Null to show the song's first type */
     private val chosenType = MutableStateFlow(initialType)
 
     private val searchQueryRevision = MutableStateFlow(0)
@@ -92,9 +71,6 @@ class SongVersionViewModel(
 
     val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, scope = viewModelScope)
 
-    /**
-     * Show the versions of [type]
-     */
     fun onTypeSelected(type: TabType) {
         chosenType.value = type
     }
@@ -111,8 +87,7 @@ class SongVersionViewModel(
             }
         }
 
-        // show the song's name in the search bar once it's known, unless the user has already
-        // changed the search bar (even if they cleared it again)
+        // unless the user has already changed the search bar, even if they cleared it again
         viewModelScope.launch {
             val songName = versions.first { it.isNotEmpty() }.first().songName
             if (!tabSearchBarViewModel.userEdited) {

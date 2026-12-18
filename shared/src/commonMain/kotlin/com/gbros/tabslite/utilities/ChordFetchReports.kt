@@ -3,15 +3,11 @@ package com.gbros.tabslite.utilities
 import com.gbros.tabslite.data.chord.ChordTuning
 
 /**
- * Reports chord shapes the app couldn't get (to Sentry on Android), so missing shapes can be
- * added to the backend. Each event is tagged with the `chord`, `instrument`, `tuning` and the
- * `tab_id` of the tab it was on (so it can be reproduced), and grouped into one issue per
- * instrument and tuning, so an issue's `chord` tag lists the chords it's missing.
+ * Reports chord shapes the app couldn't get, grouped into one issue per instrument and tuning so an
+ * issue's `chord` tag lists the chords it's missing.
  */
 object ChordFetchReports {
-    /**
-     * The server has no shapes for [chord] in [tuning], on the tab [tabId] (null if not on a tab)
-     */
+    /** [tabId] is null if the chord isn't on a tab. */
     fun notFound(chord: String, tuning: ChordTuning, tabId: String?) {
         ErrorReports.capture {
             ErrorReports.reporter.captureWarning(
@@ -22,10 +18,6 @@ object ChordFetchReports {
         }
     }
 
-    /**
-     * The query for [chords] in [tuning], on the tab [tabId], failed. Not reported when the
-     * device is offline.
-     */
     fun queryFailed(chords: List<String>, tuning: ChordTuning, tabId: String?, ex: Exception) {
         if (ErrorReports.isExpected(ex)) return
         ErrorReports.capture {
@@ -37,9 +29,6 @@ object ChordFetchReports {
         }
     }
 
-    /**
-     * The shapes document [documentId] in [tuning], fetched for the tab [tabId], couldn't be read
-     */
     fun unreadable(documentId: String, tuning: ChordTuning, tabId: String?, ex: Exception) {
         ErrorReports.capture {
             ErrorReports.reporter.captureException(

@@ -14,7 +14,7 @@ class TabRequestTypeFieldsTest {
 
         val fields = TabRequestTypeFields.toFields(tab)
 
-        // the 26 properties Firestore's object mapping wrote for app versions 4.0.1 and later
+        // the 26 properties Firestore's object mapping wrote
         val expected = setOf(
             "id", "song_id", "song_name", "artist_id", "artist_name", "type", "part", "version", "votes", "rating", "date", "status",
             "tab_access_type", "tonality_name", "version_description", "verified", "unique_chords", "difficulty", "tuning", "capo",

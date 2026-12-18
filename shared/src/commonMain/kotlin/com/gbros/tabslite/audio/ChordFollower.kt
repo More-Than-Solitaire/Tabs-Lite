@@ -5,27 +5,19 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
 
-/**
- * How sure chord following is of where the player is
- */
 enum class ChordFollowStatus {
     /** Still working out which key the player is in (capo or tuning), or nothing heard yet */
     Listening,
 
-    /** What's being played matches the tab around the current chord */
     Following,
 
-    /** What's being played doesn't match the current chord; the position is held until it does */
+    /** The position is held until what's played matches the current chord again */
     Lost,
 }
 
 /**
- * Where chord following thinks the player is
- *
- * @param eventIndex The index in [ChordSequence.events] of the chord being played
- * @param confidence How likely that position is, from 0 to 1
- * @param keyOffset Semitones between the chords as shown and as played (e.g. 2 for a capo on the
- * 2nd fret), or null while still working it out
+ * [confidence] is from 0 to 1; [keyOffset] is semitones between the chords as shown and as played,
+ * or null while still working it out.
  */
 data class ChordFollowState(
     val eventIndex: Int,
@@ -35,24 +27,8 @@ data class ChordFollowState(
 )
 
 /**
- * Follows a player through the chords of a tab from what the microphone hears, so the tab can
- * scroll along with them.
- *
- * It's a hidden Markov model over positions in the [ChordSequence]: from each chord the player
- * either keeps playing it, moves to the next one (or skips one or two), or jumps back to the start
- * of a section to repeat it. Each [ChromaFrame] is compared with the chords' templates to weigh
- * those positions. How long each chord usually lasts is learned as the player goes, which is what
- * moves it through repeated chords (C then C again) that sound the same.
- *
- * Chords in a tab are often written as shapes relative to a capo, and the tuning may differ too,
- * so the offset between written and heard chords is worked out first by following with all 12
- * offsets at once and keeping the one that explains the audio best.
- *
- * It never reads the clock (times are passed in), so tests can run it at any speed.
- *
- * @param sequence The chords to follow. Must not be empty.
- * @param capo The tab's capo fret, the most likely key offset
- * @param startIndex Where the player is starting
+ * How long each chord usually lasts is learned as the player goes, which is what moves it through
+ * repeated chords that sound the same. It never reads the clock, so tests can run it at any speed.
  */
 class ChordFollower(
     private val sequence: ChordSequence,
@@ -110,9 +86,6 @@ class ChordFollower(
         seed(committed)
     }
 
-    /**
-     * Take the player's position from somewhere else (e.g. they scrolled the tab by hand)
-     */
     fun seek(eventIndex: Int) {
         committed = eventIndex.coerceIn(0, n - 1)
         candidate = null
@@ -124,11 +97,7 @@ class ChordFollower(
         state = state.copy(eventIndex = committed, confidence = 1.0)
     }
 
-    /**
-     * Update the position with the next block of audio
-     *
-     * @param timeMs When the block was heard, in milliseconds from any fixed starting point
-     */
+    /** [timeMs] is when the block was heard, from any fixed starting point. */
     fun process(frame: ChromaFrame, timeMs: Long): ChordFollowState {
         val dt = (lastTimeMs?.let { (timeMs - it) / 1000.0 } ?: DEFAULT_FRAME_SECONDS).coerceIn(0.0, MAX_FRAME_SECONDS)
         lastTimeMs = timeMs
@@ -169,12 +138,7 @@ class ChordFollower(
         return state
     }
 
-    /**
-     * Move each position's probability along the transitions, weigh it by how well its chord
-     * matches what's heard, and normalize.
-     *
-     * @return The log of the normalizer: how well this offset explains the frame
-     */
+    /** Returns the log of the normalizer: how well this offset explains the frame */
     private fun step(belief: DoubleArray, chordScores: DoubleArray, best: Double, advance: Double): Double {
         scratch.fill(0.0)
         for (i in 0 until n) {
@@ -182,9 +146,8 @@ class ChordFollower(
             if (mass < 1e-15) continue
             val forward = minOf(n - 1 - i, SKIP_WEIGHTS.size)
             val back = backTargets[i]
-            // The last chord has nothing to move on to, so the player stays on it once they're there. Until then
-            // it's left at the same rate as the others, or it would only ever gain: in a song that starts and
-            // ends on the same chord, staying on the first one would slowly move the position to the last.
+            // Until the player is on it, the last chord is left at the same rate as the others, or in a song
+            // that starts and ends on the same chord the position would slowly move to the last.
             val moveAway = if (forward > 0 || i != committed) advance else 0.0
             val jumpBack = if (back.isNotEmpty()) advance * BACK_JUMP_SHARE else 0.0
             scratch[i] += mass * (1 - moveAway - jumpBack)
@@ -208,9 +171,8 @@ class ChordFollower(
     }
 
     /**
-     * The chance per frame of moving on to the next chord. When the player is strumming, chords
-     * change on strums, so the chance is concentrated on onset frames; the average rate still
-     * matches [secondsPerChord].
+     * When the player is strumming, chords change on strums, so the chance is concentrated on onset
+     * frames; the average rate still matches [secondsPerChord].
      */
     private fun advanceProbability(dt: Double, onset: Boolean, timeMs: Long): Double {
         while (recentOnsets.isNotEmpty() && timeMs - recentOnsets.first() > ONSET_RATE_WINDOW_MS) recentOnsets.removeFirst()
@@ -236,9 +198,6 @@ class ChordFollower(
         return onset
     }
 
-    /**
-     * Pick the key offset once one clearly explains the audio better than the rest
-     */
     private fun tryLock() {
         if (searchSeconds < MIN_SEARCH_SECONDS) return
         val ranked = (0 until 12).sortedByDescending { logLikelihood[it] + logPrior(it) }
@@ -340,16 +299,14 @@ class ChordFollower(
         /** Frames that match no chord in the song better than this are ignored */
         private const val MIN_MATCH = 0.45
 
-        /** How sharply the chord match separates positions */
         private const val SHARPNESS = 5.0
 
         /** Relative chance of moving on by 1, 2 or 3 chords */
         private val SKIP_WEIGHTS = doubleArrayOf(0.85, 0.12, 0.03)
 
-        /** Share of the advance chance that goes to jumping back to a section start */
         private const val BACK_JUMP_SHARE = 0.05
 
-        /** Probability spread evenly over every position, so it can recover from a wrong turn */
+        /** Spread evenly over every position, so it can recover from a wrong turn */
         private const val RECOVERY = 1e-4
 
         private const val MAX_ADVANCE = 0.6
@@ -357,7 +314,7 @@ class ChordFollower(
         private const val MIN_SECONDS_PER_CHORD = 0.4
         private const val MAX_SECONDS_PER_CHORD = 8.0
         private const val TEMPO_SMOOTHING = 0.3
-        /** The time between frames when it isn't known yet: [ChordFollowListener]'s hop of 2048 samples at 48 kHz */
+        /** [ChordFollowListener]'s hop of 2048 samples at 48 kHz */
         private const val DEFAULT_FRAME_SECONDS = 0.043
         private const val MAX_FRAME_SECONDS = 0.5
 

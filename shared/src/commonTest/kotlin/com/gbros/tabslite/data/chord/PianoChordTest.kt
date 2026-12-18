@@ -7,10 +7,6 @@ import kotlin.test.assertTrue
 import kotlin.test.Test
 
 class PianoChordTest {
-
-    /**
-     * The note names in the root position voicing of a chord, from low to high (excluding any slash bass)
-     */
     private fun notes(chord: String): List<String> {
         val voicing = PianoChord.voicings(chord)?.first()
         assertNotNull(voicing, "Couldn't parse $chord")
@@ -81,7 +77,6 @@ class PianoChordTest {
     @Test
     fun slashChords() {
         val gOverB = PianoChord.voicings("G/B")!!
-        // the bass is below every chord key
         gOverB.forEach { voicing ->
             assertEquals(11, voicing.bassKey)
             assertTrue(voicing.keys.all { it > voicing.bassKey!! })

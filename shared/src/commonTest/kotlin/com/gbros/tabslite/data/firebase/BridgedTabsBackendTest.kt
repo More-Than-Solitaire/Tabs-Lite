@@ -17,9 +17,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/**
- * The full edition's backend sends the queries and writes the Android app always has
- */
 class BridgedTabsBackendTest {
     private val firestore = FakeFirestoreBridge()
     private val functions = object : FunctionsBridge {
@@ -163,7 +160,6 @@ class BridgedTabsBackendTest {
         firestore.documents["songs/s1"] = mapOf("artist_id" to "a1", "artist_name" to "Oasis", "song_genre" to "Rock", "song_name" to "Wonderwall")
         firestore.writeError = FirebaseBridgeError(FirebaseBridgeException.PERMISSION_DENIED, "refused")
 
-        // a new tab that's refused is an error
         val refused = TabRequestType(song_id = "s1", content = "first")
         assertFailsWith<FirebaseBridgeException> { backend.createTab(refused, isPrivate = true) }
         assertEquals(emptyList(), firestore.updates)

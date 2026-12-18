@@ -18,10 +18,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-// Accounts over the platform's Firebase SDK, for the iOS app: the counterparts of the Android app's
-// FirebaseAccountAuth, CredentialManagerGoogleSignIn, FirestoreEntitlementSource and
-// FirebaseAccountFunctions (app/src/full/java/.../platform/).
-
 interface AuthStateListener {
     fun onUserChanged(user: AccountUser?)
 }
@@ -32,27 +28,17 @@ interface AuthCallback {
     fun onError(error: FirebaseBridgeError)
 }
 
-/**
- * Firebase Auth, through the platform's SDK
- */
 interface AuthBridge {
-    /**
-     * The signed in user right now, or null
-     */
     fun signedInUser(): AccountUser?
 
-    /**
-     * Call [listener] whenever the signed in user changes, for as long as the app runs
-     */
+    /** For as long as the app runs */
     fun listen(listener: AuthStateListener)
 
     fun signInWithGoogle(idToken: String, callback: AuthCallback)
 
     fun signInWithApple(idToken: String, rawNonce: String, callback: AuthCallback)
 
-    /**
-     * Email a sign-in link that opens in the app, continuing to [continueUrl] elsewhere
-     */
+    /** The link opens in the app, continuing to [continueUrl] elsewhere */
     fun sendSignInLinkToEmail(email: String, continueUrl: String, callback: AuthCallback)
 
     fun isSignInWithEmailLink(link: String): Boolean
@@ -65,9 +51,6 @@ interface AuthBridge {
 /** Firebase Auth's codes for a sign-in link that has expired, and for one that's used or broken, as the iOS bridge names them */
 private val LINK_UNUSABLE_CODES = setOf("AUTH_17029", "AUTH_17030")
 
-/**
- * [AccountAuth] over [AuthBridge]
- */
 class BridgedAccountAuth(private val bridge: AuthBridge) : AccountAuth {
     private val user = MutableStateFlow(bridge.signedInUser())
 
@@ -113,17 +96,13 @@ class BridgedAccountAuth(private val bridge: AuthBridge) : AccountAuth {
 interface GoogleSignInCallback {
     fun onToken(idToken: String)
 
-    /** The user closed the sign-in sheet */
     fun onCancelled()
 
     fun onError(error: FirebaseBridgeError)
 }
 
-/**
- * Google's sign-in sheet, through the platform's SDK (GoogleSignIn-iOS)
- */
 interface GoogleSignInBridge {
-    /** Whether Google sign-in is set up in this build (it needs an OAuth client ID) */
+    /** Google sign-in needs an OAuth client ID, which a build may not have */
     val isAvailable: Boolean
 
     fun signIn(callback: GoogleSignInCallback)
@@ -131,10 +110,7 @@ interface GoogleSignInBridge {
     fun signOut()
 }
 
-/**
- * [GoogleSignIn] over [GoogleSignInBridge]. The bridge shows its sheet over the app's own window, so
- * the [UiHost] isn't used.
- */
+/** The bridge shows its sheet over the app's own window, so the [UiHost] isn't used. */
 class BridgedGoogleSignIn(private val bridge: GoogleSignInBridge) : GoogleSignIn {
     override val isAvailable: Boolean get() = bridge.isAvailable
 
@@ -153,15 +129,10 @@ class BridgedGoogleSignIn(private val bridge: GoogleSignInBridge) : GoogleSignIn
     override suspend fun clearCredentials() = bridge.signOut()
 }
 
-/**
- * The platform has no window object to pass as a [UiHost]: its bridges find their own
- */
+/** The platform has no window object to pass as a [UiHost]: its bridges find their own */
 object NoUiHost : UiHost
 
-/**
- * [EntitlementSource] over [FirestoreBridge]: listens to `entitlements/{uid}`, which Firestore caches
- * so Pro keeps working offline
- */
+/** Listens to `entitlements/{uid}`, which Firestore caches so Pro keeps working offline */
 class BridgedEntitlementSource(private val firestore: FirestoreBridge) : EntitlementSource {
     override fun observe(uid: String): Flow<EntitlementSource.Update> = callbackFlow {
         val listener = firestore.listenDocument(
@@ -181,9 +152,6 @@ class BridgedEntitlementSource(private val firestore: FirestoreBridge) : Entitle
     }
 }
 
-/**
- * [AccountFunctions] over [FunctionsBridge]
- */
 class BridgedAccountFunctions(private val functions: FunctionsBridge) : AccountFunctions {
     override suspend fun linkPlayPurchase(purchaseToken: String, productId: String) {
         call("linkPlayPurchase", mapOf("purchaseToken" to purchaseToken, "productId" to productId))

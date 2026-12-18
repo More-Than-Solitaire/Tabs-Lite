@@ -9,26 +9,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
-/**
- * The bar that says what the TV shows, on every screen but the remote
- *
- * @param visible Whether this phone is casting and no remote is in front
- * @param title The song on the TV, or null while it has none yet or the link is down
- * @param connecting The session is still starting, while the TV app opens
- * @param tabId The tab a tap opens the remote of, or null if there's none yet
- * @param entryId The playlist entry to open it from, so the remote has the next song
- */
 data class CastBarUiState(
     val visible: Boolean = false,
     val tvName: String = "",
+    /** Null while the TV has no song yet or the link is down */
     val title: String? = null,
     val connecting: Boolean = false,
     val reconnecting: Boolean = false,
     val tabId: String? = null,
+    /** The playlist entry to open the remote from, so the remote has the next song */
     val entryId: Int? = null,
 )
 
-/** Shows that this phone is casting wherever the user is in the app, with the way back to the remote */
 class CastBarViewModel(private val cast: CastRepository) : ViewModel() {
     val state: StateFlow<CastBarUiState> = combine(cast.uiState, cast.tvState, cast.tabScreens) { ui, tv, tabScreens ->
         val tvName = when (ui) {

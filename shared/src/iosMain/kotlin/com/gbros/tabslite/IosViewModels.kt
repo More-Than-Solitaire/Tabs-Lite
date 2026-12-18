@@ -22,9 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 /**
- * Builds each screen's ViewModel for the iOS app, from the route's arguments and [app]'s
- * repositories, as each destination in the Android app's `RootNavHost.kt` does. Kotlin default
- * arguments aren't Swift defaults, so the defaults are filled in here rather than in Swift.
+ * Kotlin default arguments aren't Swift defaults, so the defaults are filled in here rather than in
+ * Swift.
  */
 class IosViewModels(private val app: AppContainer) {
     fun home(): HomeViewModel = HomeViewModel(
@@ -46,10 +45,6 @@ class IosViewModels(private val app: AppContainer) {
 
     fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, type)
 
-    /**
-     * @param openedWithInvite whether the tab was opened from an invite link to a private tab, which
-     * the user can't read until they join it
-     */
     fun tab(tabId: String, openedWithInvite: Boolean): TabViewModel = tabViewModel(tabId = tabId, entryId = null, openedWithInvite = openedWithInvite)
 
     fun playlistEntry(entryId: Int): TabViewModel = tabViewModel(tabId = null, entryId = entryId, openedWithInvite = false)
@@ -75,13 +70,6 @@ class IosViewModels(private val app: AppContainer) {
 
     fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.account)
 
-    /**
-     * @param songId the song the tab is for, or null for a new tab whose song is picked in the editor
-     * @param importFile a document ([com.gbros.tabslite.utilities.DocumentFiles]) whose text starts
-     * the tab's content, or null
-     * @param editOwn whether [editTabId] is the user's own private or pending tab, edited in place
-     * @param songQuery what the song picker searches for to start with, when [songId] is null
-     */
     fun createTab(songId: String?, tabId: String?, editTabId: String?, importFile: String?, editOwn: Boolean, songQuery: String?): CreateTabViewModel = CreateTabViewModel(
         selectedSongId = songId,
         startingContentTabId = tabId,
@@ -104,26 +92,18 @@ class IosViewModels(private val app: AppContainer) {
 
     fun account(): AccountViewModel = AccountViewModel(app.account)
 
-    /**
-     * Joining the private tab [id] with the invite [secret] from its link
-     */
     fun joinTab(id: String, secret: String): JoinViewModel = JoinViewModel(SharingRules.Target.Tab, id, secret, app.tabs, app.playlists, app.account)
 
-    /**
-     * Joining the playlist [id] (its share ID) shared with people, with the invite [secret] from its link
-     */
+    /** [id] is the playlist's share ID. */
     fun joinPlaylist(id: String, secret: String): JoinViewModel = JoinViewModel(SharingRules.Target.Playlist, id, secret, app.tabs, app.playlists, app.account)
 
-    /**
-     * The share sheet of the private tab [tabId]
-     */
     fun tabSharing(tabId: String): TabSharingViewModel = TabSharingViewModel(tabId, app.tabs, app.playlists, app.account)
 
     fun castBar(): CastBarViewModel = CastBarViewModel(app.cast)
 
 
     private companion object {
-        /** The tab text size before the user zooms, in points: Android's body text size (16sp) */
+        /** In points: Android's body text size (16sp) */
         const val DEFAULT_FONT_SIZE = 16f
     }
 }

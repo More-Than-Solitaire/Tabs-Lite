@@ -9,40 +9,29 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * Signing in on a TV without typing on it: the TV shows a code, and the user approves it on a phone or
- * computer where they're signed in (the app's approval screen, or tabslite.com/tv).
- */
 object TvSignIn {
-    /** Where a code is approved: the website, or this app on a phone that has it */
     const val APPROVE_URL = "https://tabslite.com/tv"
 
     const val APPROVE_LINK_PATTERN = "$APPROVE_URL?code={code}"
 
     private const val CODE_LENGTH = 8
 
-    /** The link in the QR code, which opens the approval page with the code filled in. It doesn't approve by itself. */
+    /** It doesn't approve by itself */
     fun approveLink(userCode: String): String = "$APPROVE_URL?code=$userCode"
 
     fun isApproveLink(link: String): Boolean = link.substringBefore('?').trimEnd('/') == APPROVE_URL
 
-    /** [userCode] as shown: in two halves, which are easier to read across a room */
+    /** In two halves, which are easier to read across a room */
     fun formatCode(userCode: String): String =
         if (userCode.length == CODE_LENGTH) userCode.take(CODE_LENGTH / 2) + "-" + userCode.drop(CODE_LENGTH / 2) else userCode
 
-    /** The code in what the user typed or scanned: its letters, without the dash or spaces */
     fun normalizeCode(typed: String): String = typed.uppercase().filter { it in 'A'..'Z' }.take(CODE_LENGTH)
 
     fun isComplete(code: String): Boolean = normalizeCode(code).length == CODE_LENGTH
 }
 
-/**
- * What a TV shows while it waits to be signed in
- */
 sealed interface TvSignInState {
     data object Starting : TvSignInState
-
-    /** Waiting for [userCode] to be approved */
     data class ShowCode(val userCode: String) : TvSignInState
 
     /** The backend can't be reached; trying again by itself */
@@ -52,7 +41,6 @@ sealed interface TvSignInState {
     data object Paused : TvSignInState
 }
 
-/** What came of approving a TV's code */
 enum class TvApproval {
     Approved,
 
@@ -72,8 +60,8 @@ private const val LOG_TAG = "tabslite.TvSignIn"
 private val RETRY_DELAY = 10.seconds
 
 /**
- * Sign in on this TV, showing the states it goes through. Collect it only while it's on screen: it asks
- * the backend every few seconds. Ends once signed in, or after [TvSignInState.Paused].
+ * Collect it only while it's on screen: it asks the backend every few seconds. Ends once signed in,
+ * or after [TvSignInState.Paused].
  */
 internal fun tvSignIn(functions: AccountFunctions, auth: AccountAuth): Flow<TvSignInState> = flow {
     emit(TvSignInState.Starting)
@@ -117,7 +105,6 @@ private suspend fun startOrNull(functions: AccountFunctions): TvSignInCode? = tr
     null
 }
 
-/** Ask until [code] is approved or runs out. An answer that doesn't arrive is asked for again: the backend keeps the approval. */
 private suspend fun awaitApproval(functions: AccountFunctions, code: TvSignInCode): TvSignInPoll {
     val interval = code.pollIntervalSeconds.coerceAtLeast(1)
     var waited = 0L

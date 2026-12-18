@@ -5,6 +5,5 @@ object CommonChords {
     val ROOTS: List<String> = listOf("C", "D", "E", "F", "G", "A", "B", "Bb", "Eb", "F#", "C#", "Ab")
     val KINDS: List<String> = listOf("", "m", "7", "m7", "maj7", "sus2", "sus4", "add9", "dim", "aug")
 
-    /** Every root in each kind, the kinds in order */
     val ALL: List<String> = KINDS.flatMap { kind -> ROOTS.map { root -> root + kind } }
 }

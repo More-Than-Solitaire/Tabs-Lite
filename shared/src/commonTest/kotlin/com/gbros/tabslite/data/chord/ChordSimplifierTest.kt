@@ -177,8 +177,6 @@ class ChordSimplifierTest {
 
         // repeated chords are still kept, as they were at every chord
         assertEquals(false, profile.removeRepeats)
-
-        // putting it back is every chord again
         assertEquals(ChordProfile.ORIGINAL_LEVEL to ChordCustomization(), changes.withQuality(ChordQuality.MAJ7, keep = true).normalize(level))
     }
 

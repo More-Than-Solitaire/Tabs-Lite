@@ -6,13 +6,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 
-// Stand-ins for the account services in an edition without accounts (Edition.FOSS): nobody is
-// ever signed in, so nothing is ever Pro. Calls that only make sense for a signed in account throw
-// AccountsUnavailableException; the screens hide whatever would make them.
+// Calls that only make sense for a signed in account throw AccountsUnavailableException; the
+// screens hide whatever would make them.
 
-/**
- * Sign-in that's never available: nobody is ever signed in
- */
 object NoAccountAuth : AccountAuth {
     override val currentUser: StateFlow<AccountUser?> = MutableStateFlow<AccountUser?>(null).asStateFlow()
 
@@ -29,9 +25,6 @@ object NoAccountAuth : AccountAuth {
     override fun signOut() {}
 }
 
-/**
- * No Google sign-in
- */
 object NoGoogleSignIn : GoogleSignIn {
     override val isAvailable: Boolean = false
 
@@ -40,16 +33,10 @@ object NoGoogleSignIn : GoogleSignIn {
     override suspend fun clearCredentials() {}
 }
 
-/**
- * No entitlements: no account is ever Pro
- */
 object NoEntitlements : EntitlementSource {
     override fun observe(uid: String): Flow<EntitlementSource.Update> = flowOf(EntitlementSource.Update.Loaded(null))
 }
 
-/**
- * No account functions to call
- */
 object NoAccountFunctions : AccountFunctions {
     override suspend fun linkPlayPurchase(purchaseToken: String, productId: String): Unit = throw AccountsUnavailableException()
 
@@ -58,9 +45,6 @@ object NoAccountFunctions : AccountFunctions {
     override suspend fun deleteAccount(): Unit = throw AccountsUnavailableException()
 }
 
-/**
- * No store to buy Pro from: there's no product, and never a purchase
- */
 object NoProPurchases : ProPurchases {
     override val product: StateFlow<ProPurchases.Product?> = MutableStateFlow<ProPurchases.Product?>(null).asStateFlow()
 

@@ -29,9 +29,8 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 
 /**
- * Downloads, in the background, the tabs that are in a playlist but haven't been downloaded, so
- * adding a tab to a playlist only needs to insert the entry. Downloads that fail for lack of
- * internet are tried again when the network comes back or [retry] is called.
+ * Downloads the playlists' tabs that haven't been downloaded, so adding a tab to a playlist only
+ * needs to insert the entry.
  */
 internal class MissingTabDownloader(
     private val database: AppDatabase,
@@ -40,19 +39,6 @@ internal class MissingTabDownloader(
 ) {
     private val dataAccess = database.dataAccess()
 
-    /**
-     * Where the downloads stand
-     *
-     * @param fetching Tabs being downloaded right now
-     * @param failed Tabs whose last download failed for lack of internet or unexpectedly. They're
-     * tried again by [retry].
-     * @param unavailable Tabs the server doesn't have or won't return. They aren't tried again
-     * until the app restarts.
-     * @param waitingForInternet Whether the last download failed for lack of internet
-     * @param gaveUpRetrying Whether the automatic retries of downloads that failed for lack of
-     * internet while the device was connected ran out. They're tried again on a network change or
-     * [retry].
-     */
     private data class Downloads(
         val fetching: Set<String> = emptySet(),
         val failed: Set<String> = emptySet(),
@@ -68,16 +54,10 @@ internal class MissingTabDownloader(
     private val networkState = MutableStateFlow(NetworkState.Available)
     private val started = AtomicBoolean(false)
 
-    /**
-     * How many automatic retries there have been since downloads last worked or were retried for a reason
-     */
     private val automaticRetries = AtomicInt(0)
     private val automaticRetryScheduled = AtomicBoolean(false)
 
-    /**
-     * Start watching for missing tabs and downloading them in batches. Only the first call does
-     * anything.
-     */
+    /** Only the first call does anything */
     @OptIn(FlowPreview::class)
     fun start() {
         if (!started.compareAndSet(false, true)) return
@@ -98,10 +78,6 @@ internal class MissingTabDownloader(
             .launchIn(scope)
     }
 
-    /**
-     * Tell the downloader how the device's connection changed, so downloads that failed for lack
-     * of internet start again once it's back
-     */
     fun onNetworkStateChanged(state: NetworkState) {
         val previous = networkState.getAndUpdate { state }
         AppLog.d(TAG, "Network state changed from $previous to $state")
@@ -110,18 +86,12 @@ internal class MissingTabDownloader(
         }
     }
 
-    /**
-     * Try again to download the tabs whose download failed
-     */
     fun retry() {
         automaticRetries.store(0)
         retryFailed()
     }
 
-    /**
-     * Try again to download [tabIds], which may have been marked unavailable when the user
-     * couldn't read them
-     */
+    /** [tabIds] may have been marked unavailable when the user couldn't read them */
     fun retryUnavailable(tabIds: Set<String>) {
         if (tabIds.isEmpty()) return
         downloads.update { it.copy(unavailable = it.unavailable - tabIds) }
@@ -129,11 +99,8 @@ internal class MissingTabDownloader(
     }
 
     /**
-     * Wait until [tabIds] are downloaded, or can't be for now
-     *
-     * @param onProgressChange Called with the share of [tabIds] downloaded so far, from 0 to 1
-     * @return Whether some of them couldn't be downloaded because the device isn't connected to the
-     * internet
+     * Returns whether some of [tabIds] couldn't be downloaded because the device isn't connected to
+     * the internet. [onProgressChange] gets the share downloaded so far, from 0 to 1.
      */
     suspend fun await(tabIds: Set<String>, onProgressChange: (progress: Float) -> Unit): Boolean {
         var tabsToDownload: Int? = null
@@ -144,13 +111,10 @@ internal class MissingTabDownloader(
 
             when {
                 remaining.isEmpty() -> false
-                // still downloading, or not started yet
                 remaining.any { it !in state.failed } -> null
                 // the system blocks the app's network access (e.g. the screen is off), or says the
-                // device is connected and they're tried again soon: they're downloaded again once
-                // the network is back
+                // device is connected and they're tried again soon
                 state.waitingForInternet && network != NetworkState.None && !state.gaveUpRetrying -> null
-                // failed unexpectedly, or not connected. They're tried again later.
                 else -> state.waitingForInternet
             }
         }.filterNotNull().first()
@@ -162,10 +126,8 @@ internal class MissingTabDownloader(
     }
 
     /**
-     * After a download fails for lack of internet while the system says the device is connected,
-     * try again a few times, waiting longer each time. That happens right after the network comes
-     * back, while Firestore is still reconnecting, and on phones that cut off apps in the background
-     * without telling them. Otherwise a network change or [retry] tries again.
+     * Downloads fail for lack of internet while connected right after the network comes back, while
+     * Firestore is still reconnecting, and on phones that cut off apps in the background silently.
      */
     private fun scheduleAutomaticRetry() {
         if (networkState.value != NetworkState.Available) return
@@ -189,9 +151,6 @@ internal class MissingTabDownloader(
         }
     }
 
-    /**
-     * Download and store one batch of tabs, recording how it went in [downloads]
-     */
     private suspend fun download(batch: List<String>) {
         var failed = emptySet<String>()
         var unavailable = emptySet<String>()
@@ -233,10 +192,6 @@ internal class MissingTabDownloader(
     }
 
     private companion object {
-        /**
-         * How long to wait before each automatic retry of downloads that failed for lack of internet
-         * while the device was connected (see [scheduleAutomaticRetry])
-         */
         val AUTOMATIC_RETRY_DELAYS_MS = listOf(2_000L, 4_000L, 8_000L, 16_000L, 32_000L, 60_000L)
     }
 }

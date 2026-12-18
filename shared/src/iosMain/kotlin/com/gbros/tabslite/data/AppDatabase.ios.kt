@@ -9,10 +9,6 @@ import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
 
-/**
- * The app's database, saved as [DATABASE_NAME] in the app's Documents directory, on the SQLite
- * that ships with the shared module (BundledSQLiteDriver)
- */
 fun AppDatabase.Companion.create(): AppDatabase =
     Room.databaseBuilder<AppDatabase>(name = "${documentsDirectory()}/$DATABASE_NAME")
         .setDriver(BundledSQLiteDriver())

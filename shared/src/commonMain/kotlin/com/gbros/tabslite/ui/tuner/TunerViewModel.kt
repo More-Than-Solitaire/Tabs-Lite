@@ -39,31 +39,15 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
-/**
- * What the tuner screen shows
- */
 data class TunerUiState(
-    /**
-     * The note being played, or null if nothing is
-     */
     val reading: TunerReading? = null,
 
-    /**
-     * The last few seconds of readings, in cents off (null where nothing was played), oldest first
-     */
+    /** In cents off (null where nothing was played), oldest first */
     val trail: List<Float?> = emptyList(),
 
     val tuning: Tuning = TuningPresets.GUITAR_STANDARD,
     val mode: TunerMode = Settings().tunerMode,
-
-    /**
-     * The string being tuned in manual mode
-     */
     val selectedString: Int = 0,
-
-    /**
-     * The strings that have been in tune since the tuning was chosen
-     */
     val tunedStrings: Set<Int> = emptySet(),
 
     val a4Hz: Double = Note.DEFAULT_A4_HZ,
@@ -71,42 +55,23 @@ data class TunerUiState(
     val useFlats: Boolean = Settings().useFlats,
     val notation: ChordNotation = Settings().chordNotation,
     val isPlus: Boolean = false,
-    /**
-     * Whether Pro features are shown at all. Without Pro in this edition, the Pro tunings, custom
-     * tunings and A4 pitch are hidden rather than locked.
-     */
+    /** Without Pro in this edition, the Pro tunings, custom tunings and A4 pitch are hidden rather than locked. */
     val proAvailable: Boolean = true,
-
-    /**
-     * Whether the microphone stopped working
-     */
     val microphoneError: Boolean = false,
 ) {
-    /**
-     * Whether the tuner settings show the reference pitch (A4, a Pro setting), locked or not
-     */
     val showA4: Boolean get() = proAvailable
 }
 
-/**
- * The instrument tuner: listens to the microphone and shows how far the played note is from the
- * nearest string (or note, in chromatic mode)
- */
 class TunerViewModel(
     private val settings: SettingsRepository,
     account: AccountRepository,
     private val audioInput: AudioInput,
     audioOutput: AudioOutput,
-    /**
-     * Where pitch detection and the reference tones run
-     */
     private val audioDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val proAvailable = account.proAvailable
 
-    /**
-     * The tuner's settings, as they apply right now (Pro tunings and A4 fall back without Pro)
-     */
+    /** As the settings apply right now: Pro tunings and A4 fall back without Pro */
     private data class Config(
         val tuning: Tuning = TuningPresets.GUITAR_STANDARD,
         val mode: TunerMode = Settings().tunerMode,
@@ -117,9 +82,6 @@ class TunerViewModel(
         val isPlus: Boolean = false,
     )
 
-    /**
-     * What changes while listening
-     */
     private data class Live(
         val reading: TunerReading? = null,
         val trail: List<Float?> = emptyList(),
@@ -169,14 +131,8 @@ class TunerViewModel(
     private var listeningWindowSize = 0
     private var shouldListen = false
 
-    /**
-     * When this ViewModel started, the origin of [nowMs]
-     */
     private val started = TimeSource.Monotonic.markNow()
 
-    /**
-     * Milliseconds on a monotonic clock, for timing audio frames and the session
-     */
     private fun nowMs(): Long = started.elapsedNow().inWholeMilliseconds
 
     private var ignoreAudioUntilMs = 0L
@@ -186,7 +142,6 @@ class TunerViewModel(
     private var sessionStringsTuned = 0
 
     init {
-        // keep the tracker in sync with the settings
         viewModelScope.launch {
             config.collect { config ->
                 if (tracker.strings != config.tuning.strings) {
@@ -204,9 +159,7 @@ class TunerViewModel(
         }
     }
 
-    /**
-     * Start listening to the microphone. Call when the screen is resumed and the permission is granted.
-     */
+    /** Call when the screen is resumed and the permission is granted. */
     fun startListening() {
         shouldListen = true
         if (listenJob?.isActive == true) return
@@ -240,9 +193,7 @@ class TunerViewModel(
         }
     }
 
-    /**
-     * Stop listening. Call when the screen is paused.
-     */
+    /** Call when the screen is paused. */
     fun stopListening() {
         shouldListen = false
         listenJob?.cancel()
@@ -258,9 +209,6 @@ class TunerViewModel(
         save { setTunerMode(newMode) }
     }
 
-    /**
-     * The user tapped a string. Switches to manual mode with that string selected.
-     */
     fun selectString(index: Int) {
         advanceJob?.cancel()
         live.update { it.copy(selectedString = index) }
@@ -268,9 +216,7 @@ class TunerViewModel(
         if (config.value.mode != TunerMode.Manual) setMode(TunerMode.Manual)
     }
 
-    /**
-     * Play the reference tone for a string, or for the current string/note if [stringIndex] is null
-     */
+    /** A null [stringIndex] plays the current string or note. */
     fun playReferenceTone(stringIndex: Int? = null) {
         val current = config.value
         val now = live.value
@@ -324,9 +270,6 @@ class TunerViewModel(
         }
     }
 
-    /**
-     * In manual mode, move on to the next string that isn't tuned yet after a short pause
-     */
     private fun advanceToNextUntunedString(fromIndex: Int) {
         val strings = config.value.tuning.strings
         val tuned = live.value.tunedStrings
@@ -348,9 +291,6 @@ class TunerViewModel(
         }
     }
 
-    /**
-     * Bass notes need a longer window to fit two periods of the fundamental
-     */
     private fun windowSizeFor(tuning: Tuning): Int {
         val lowestHz = Note.frequency(tuning.strings.min())
         return if (lowestHz < LOW_NOTE_HZ) LARGE_WINDOW else SMALL_WINDOW
@@ -380,16 +320,11 @@ class TunerViewModel(
         private const val HOP_SIZE = 1024
         private const val LOW_NOTE_HZ = 50.0
 
-        /**
-         * About 3 seconds of readings at 48 kHz with a 1024-sample hop
-         */
+        /** About 3 seconds of readings at 48 kHz with a 1024-sample hop */
         private const val TRAIL_LENGTH = 140
         private const val TONE_IGNORE_MS = 2600L
         private const val AUTO_ADVANCE_DELAY_MS = 800L
 
-        /**
-         * Readings kept for the screen if it falls behind; older ones are dropped
-         */
         private const val READING_BUFFER = 4
     }
 }

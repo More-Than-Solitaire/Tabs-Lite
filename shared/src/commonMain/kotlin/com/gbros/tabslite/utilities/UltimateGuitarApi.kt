@@ -18,19 +18,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 
-/** The name of the query parameter that holds what the user searched for, in [ugSearchUrl] */
 internal const val UG_SEARCH_QUERY_PARAMETER = "title"
 
-/** The name of the query parameter that holds what the user typed, in [ugSuggestionUrl] */
 internal const val UG_SUGGESTION_QUERY_PARAMETER = "q"
 
 private const val UG_API = "https://api.ultimate-guitar.com/api/v1"
 
-/**
- * The ultimate-guitar.com search URL for [title], optionally limited to the artist [artistId], on
- * the 1-indexed [page], returning only [types]. The title and artist ID are URL-encoded, so a query
- * containing `&`, `#` or `+` is sent as typed.
- */
+/** [page] is 1-indexed. */
 internal fun ugSearchUrl(title: String, artistId: String?, page: Int, types: Set<TabType>): String {
     require(types.isNotEmpty()) { "Search needs at least one tab type" }
     val artistQuery = artistId?.let {
@@ -42,51 +36,34 @@ internal fun ugSearchUrl(title: String, artistId: String?, page: Int, types: Set
         "&page=$page$artistQuery$typeQuery&official[]=0"
 }
 
-/** The ultimate-guitar.com search suggestions URL for [query], URL-encoded. */
 internal fun ugSuggestionUrl(query: String): String =
     "$UG_API/tab/suggestion?$UG_SUGGESTION_QUERY_PARAMETER=${ugEncode(query)}"
 
-/**
- * URL-encodes [value] with spaces as `%20`: the suggestion endpoint returns nothing for a `+`.
- * A `+` the user typed is still sent, as `%2B`.
- */
+/** Spaces as `%20`: the suggestion endpoint returns nothing for a `+`. */
 private fun ugEncode(value: String): String = formUrlEncode(value).replace("+", "%20")
 
-/**
- * The ultimate-guitar.com API: search, search suggestions and today's popular tabs, with the
- * device ID and the API key derived from it. The app's [TabsBackend] uses it for those calls.
- */
 object UltimateGuitarApi {
     @Volatile
     private var apiKey: String? = null
 
     private val apiKeyFetchLock: Mutex = Mutex(locked = false)
 
-    /** Forget the API key, as at the start of a run; for tests */
     internal fun forgetApiKeyForTesting() {
         apiKey = null
     }
 
-    /**
-     * How requests are made; tests replace it to fake the server
-     */
+    /** Tests replace it to fake the server. */
     internal var http: suspend (url: String, headers: Map<String, String>, connectTimeoutMs: Long, readTimeoutMs: Long) -> UgHttp.Response = { url, headers, connect, read ->
         UgHttp.get(url, headers, connect, read)
     }
 
-    /**
-     * The client ID sent to ultimate-guitar.com. The app sets it to the one saved in the
-     * database; until then, one is made up for this run.
-     */
+    /** The app sets it to the one saved in the database; until then, one is made up for this run. */
     @Volatile
     var deviceIdSource: DeviceId = DeviceId(load = { null }, save = {})
 
     /**
-     * Get search suggestions for the given query.
-     *
-     * @return The suggested searches, keyed by the first [MAX_SUGGESTION_QUERY_LENGTH] characters
-     * of [query] (the most the API accepts; the app narrows them to the whole query), or null if
-     * no suggestions could be found.
+     * Keyed by the first [MAX_SUGGESTION_QUERY_LENGTH] characters of [query] (the most the API
+     * accepts), or null if no suggestions could be found.
      */
     suspend fun searchSuggest(query: String): SearchSuggestions? = withContext(Dispatchers.IO) {
         try {
@@ -116,16 +93,7 @@ object UltimateGuitarApi {
         }
     }
 
-    /**
-     * Perform a search for the given query, and get the tabs that match that search query.
-     *
-     * @param [title] The search term to find
-     * @param [artistId] (Optional) The ID of the artist to filter search results to. Can be paired with the [title] set to an empty string to perform an artist song list. If null, this parameter will be ignored
-     * @param [page] The 1-indexed page of the search results to fetch
-     * @param [types] Only tabs of these types are returned. Must not be empty.
-     *
-     * @return A [SearchRequestType] with the search results, or an empty [SearchRequestType] if there are no search results on that page
-     */
+    /** [page] is 1-indexed and [types] must not be empty. Past the last page the result is empty. */
     suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType = withContext(Dispatchers.IO) {
         val body = try {
             authenticatedGet(ugSearchUrl(title, artistId, page, types))
@@ -151,25 +119,13 @@ object UltimateGuitarApi {
         }
     }
 
-    /**
-     * Today's most popular tabs
-     */
     suspend fun fetchTopTabs(): List<Tab> = withContext(Dispatchers.IO) {
         // 'order=hits_daily' is the most popular tabs today; 'hits' would be the most popular overall
         val body = authenticatedGet("$UG_API/tab/explore?date=0&genre=0&level=0&order=hits_daily&page=1&type=0&official=0")
         UgJson.topTabs(body).map { it.toTab() }
     }
 
-    /**
-     * Gets the body of the passed API URL with an authenticated request. If the server says the
-     * API key has expired, the key is refreshed and the request is made once more.
-     *
-     * @throws NoInternetException if no internet access
-     * @throws NotFoundException if the server answers 404 or 410
-     * @throws UgAuthenticationException if the server refuses the refreshed API key too
-     * @throws UgHttpException if the server answers with another error
-     * @throws Exception if an unknown error occurs (could still be an internet access issue)
-     */
+    /** If the server says the API key has expired, it's refreshed and the request made once more. */
     private suspend fun authenticatedGet(url: String): String {
         val deviceId = deviceIdSource.get()
         try {
@@ -198,7 +154,6 @@ object UltimateGuitarApi {
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                // odd, since the server has just answered: the connection dropped right then, or something's wrong
                 throw Exception("Couldn't refresh the API key to fetch $url", ex)
             }
             response = get(url, deviceId, apiKey)
@@ -215,11 +170,6 @@ object UltimateGuitarApi {
         }
     }
 
-    /**
-     * GET [url] with the client ID and the current API key
-     *
-     * @throws NoInternetException if the server couldn't be reached
-     */
     private suspend fun get(url: String, deviceId: String, key: String?): UgHttp.Response = try {
         http(
             url,
@@ -227,8 +177,8 @@ object UltimateGuitarApi {
                 "Accept-Charset" to "utf-8",
                 "Accept" to "application/json",
                 "User-Agent" to USER_AGENT,
-                "x-ug-client-id" to deviceId, // stays the same; the API key is derived from it
-                "x-ug-api-key" to key.orEmpty(), // changes every hour
+                "x-ug-client-id" to deviceId,
+                "x-ug-api-key" to key.orEmpty(),
             ),
             5000,
             6000,
@@ -243,23 +193,10 @@ object UltimateGuitarApi {
         throw Exception("Unexpected exception during fetch of url $url", ex)
     }
 
-    /**
-     * Sets [apiKey] to the key for the server's current hour. Call it when there's no key yet, or
-     * the server says the key has expired (498).
-     *
-     * @throws NoInternetException if no internet access
-     * @throws Exception if api key could not be updated for an unknown reason
-     */
     private suspend fun updateApiKey() {
         apiKey = UgApiKey.apiKey(deviceIdSource.get(), fetchServerHour())
     }
 
-    /**
-     * The server's current hour, as [UgApiKey.apiKey] takes it
-     *
-     * @throws NoInternetException if not connected to the internet
-     * @throws Exception if time fetch could not be completed for an unknown reason
-     */
     private suspend fun fetchServerHour(): String {
         val headers = mapOf(
             "Accept" to "application/json",
@@ -290,7 +227,6 @@ object UltimateGuitarApi {
     /** The most characters the suggestion endpoint takes */
     private const val MAX_SUGGESTION_QUERY_LENGTH = 5
 
-    /** The status ultimate-guitar.com answers with when the API key is from an earlier hour */
     private const val STATUS_API_KEY_EXPIRED = 498
     private const val STATUS_UNAVAILABLE_FOR_LEGAL_REASONS = 451
 
@@ -302,13 +238,9 @@ object UltimateGuitarApi {
 }
 
 /**
- * ultimate-guitar.com answered with an error status other than not found, 451 or 498 (e.g. 403, 429
- * or a 5xx). The server was reached, so unlike a network failure it isn't an expected offline error,
- * and [ErrorReports] reports it.
+ * The server was reached, so unlike a network failure it isn't an expected offline error, and
+ * [ErrorReports] reports it.
  */
 class UgHttpException(val status: Int, message: String) : Exception(message)
 
-/**
- * ultimate-guitar.com still refused the API key after it was refreshed (HTTP 498)
- */
 class UgAuthenticationException(message: String) : Exception(message)

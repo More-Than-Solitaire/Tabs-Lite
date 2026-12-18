@@ -12,10 +12,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/**
- * Sharing writes ([shareWrite]) that fail or time out are shown to the user; a screen closing
- * (its coroutine being cancelled) isn't a failure
- */
 class ShareWriteTest {
     @Test
     fun aWriteThatTimesOutIsAShareFailure() = runTest {

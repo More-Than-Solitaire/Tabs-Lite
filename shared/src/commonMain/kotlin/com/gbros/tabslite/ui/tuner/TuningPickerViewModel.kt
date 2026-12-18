@@ -18,68 +18,33 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
 
-/**
- * What the tuning picker shows
- */
 data class TuningPickerUiState(
-    /**
-     * The tuning the tuner is using
-     */
     val selected: Tuning = TuningPresets.GUITAR_STANDARD,
     val customTunings: List<Tuning> = emptyList(),
 
-    /**
-     * The instrument whose tunings are shown, or null to show the list of instruments
-     */
+    /** Null to show the list of instruments */
     val instrument: TunerInstrument? = null,
 
     val useFlats: Boolean = Settings().useFlats,
     val notation: ChordNotation = Settings().chordNotation,
     val isPlus: Boolean = false,
-    /**
-     * Whether Pro features are shown at all. Without Pro in this edition, the Pro tunings, custom
-     * tunings and A4 pitch are hidden rather than locked.
-     */
+    /** Without Pro in this edition, the Pro tunings, custom tunings and A4 pitch are hidden rather than locked. */
     val proAvailable: Boolean = true,
 ) {
-    /**
-     * Whether [instrument] is listed: Pro instruments are left out without Pro in this edition
-     */
     fun shows(instrument: TunerInstrument): Boolean = proAvailable || !instrument.isPlus
 
-    /**
-     * Whether [tuning] is listed: Pro and custom tunings are left out without Pro in this edition
-     */
     fun shows(tuning: Tuning): Boolean = proAvailable || tuning.isAvailable(isPlus)
 
-    /**
-     * Whether custom tunings (a Pro feature) are listed, with the button to create one
-     */
     val showCustomTunings: Boolean get() = proAvailable
 
-    /**
-     * The built-in tunings listed for [instrument]
-     */
     fun presetsFor(instrument: TunerInstrument): List<Tuning> = TuningPresets.forInstrument(instrument).filter(::shows)
 
-    /**
-     * The custom tunings listed for [instrument]
-     */
     fun customTuningsFor(instrument: TunerInstrument): List<Tuning> =
         if (showCustomTunings) customTunings.filter { it.instrument == instrument } else emptyList()
 
-    /**
-     * How many tunings are listed for [instrument]
-     */
     fun tuningCount(instrument: TunerInstrument): Int = presetsFor(instrument).size + customTuningsFor(instrument).size
 }
 
-/**
- * Picks the tuner's instrument and tuning, and creates, edits and deletes custom tunings
- *
- * @param initialInstrument The instrument whose tunings are shown first, or null to start on the
- * list of instruments
- */
 class TuningPickerViewModel(
     private val settings: SettingsRepository,
     account: AccountRepository,
@@ -101,16 +66,10 @@ class TuningPickerViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, TuningPickerUiState(instrument = initialInstrument, proAvailable = account.proAvailable))
 
-    /**
-     * Show the tunings for [instrument]
-     */
     fun showInstrument(instrument: TunerInstrument) {
         this.instrument.value = instrument
     }
 
-    /**
-     * Go back from an instrument's tunings to the list of instruments
-     */
     fun showInstrumentList() {
         instrument.value = null
     }
@@ -120,9 +79,7 @@ class TuningPickerViewModel(
         save { setTunerTuningId(tuning.id) }
     }
 
-    /**
-     * Save a new custom tuning (if its id is blank) or update an existing one, then select it
-     */
+    /** A blank id makes a new custom tuning. */
     fun saveCustomTuning(tuning: Tuning) {
         if (!state.value.isPlus) return
         val isNew = tuning.id.isBlank()

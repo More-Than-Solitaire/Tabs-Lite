@@ -3,40 +3,27 @@ package com.gbros.tabslite.data.tab.editor
 import com.gbros.tabslite.data.tab.TablatureTranspose
 import kotlin.math.abs
 
-/**
- * A cell of tablature: [line] is a line of a staff section (one string of a staff) and [column] a character in it
- */
+/** [line] is a line of a staff section (one string of a staff) and [column] a character in it */
 data class StaffCursor(val line: Int, val column: Int)
 
-/**
- * A staff section after a change, and where the cursor is
- */
 data class StaffEdit(val lines: List<String>, val cursor: StaffCursor)
 
 /**
- * Editing tablature as a grid. A staff section's lines (see [EditorSection]) hold one or more staves; a staff is a
- * run of string lines (`e|--0--3--|`), one per string, lined up by character. Changes that affect a column
- * (inserting, deleting, widening for a two-digit fret) apply to every string of the staff, so it stays aligned.
- * Nothing assumes six strings: a staff has as many lines as its tuning has strings.
+ * Changes that affect a column apply to every string of the staff, so it stays aligned. Nothing assumes six
+ * strings: a staff has as many lines as its tuning has strings.
  */
 object TabStaff {
     private const val FILLER = '-'
     private const val BAR = '|'
 
-    /**
-     * Symbols a cell can hold besides fret numbers: hammer-on, pull-off, slides, bend, release, vibrato, muted
-     */
+    /** Hammer-on, pull-off, slides, bend, release, vibrato, muted */
     const val SYMBOLS = "hp/\\br~x"
 
-    /**
-     * Whether [line] is a string of a staff, and so editable as a grid
-     */
     fun isStringLine(line: String): Boolean = TablatureTranspose.isStaffLine(line)
 
     /**
-     * The names to write at the start of each string of a staff, highest string first as tab is written, from the
-     * tuning's [strings] (lowest first). The top string is written in lower case when another string has the same
-     * note, as in `e B G D A E`. Names are padded to the same width so the strings line up.
+     * Highest string first as tab is written, from the tuning's [strings] (lowest first). Names are padded to the same
+     * width so the strings line up.
      */
     fun stringNames(strings: List<String>): List<String> {
         val names = strings.reversed().toMutableList()
@@ -45,19 +32,10 @@ object TabStaff {
         return names.map { it.padEnd(width) }
     }
 
-    /**
-     * An empty staff for strings named [names] (see [stringNames]), [width] columns wide
-     */
     fun emptyStaff(names: List<String>, width: Int = 24): List<String> = names.map { it + BAR + FILLER.toString().repeat(width) + BAR }
 
-    /**
-     * The first column of [line] that holds notes: just after the bar following the string name
-     */
     fun firstColumn(line: String): Int = line.indexOf(BAR).let { if (it == -1) 0 else it + 1 }
 
-    /**
-     * The lines of the staff that [line] is a string of: the run of string lines around it
-     */
     fun staffOf(lines: List<String>, line: Int): IntRange {
         if (line !in lines.indices || !isStringLine(lines[line])) return line..line
         var first = line
@@ -67,9 +45,6 @@ object TabStaff {
         return first..last
     }
 
-    /**
-     * Keep [cursor] on a cell with notes: inside the staff's lines and after the string names
-     */
     fun clamp(lines: List<String>, cursor: StaffCursor): StaffCursor {
         if (lines.isEmpty()) return StaffCursor(0, 0)
         val line = cursor.line.coerceIn(lines.indices)
@@ -79,35 +54,20 @@ object TabStaff {
     }
 
     /**
-     * Write [fret] at the cursor. A two-digit fret takes the cell after it too; if that cell is taken on this string
-     * (by a note or a bar), a column is inserted on every string so the staff stays aligned. Writing over a
-     * two-digit fret clears its second digit.
+     * A two-digit fret takes the cell after it too; if that cell is taken on this string (by a note or a bar), a column
+     * is inserted on every string so the staff stays aligned.
      */
     fun writeFret(lines: List<String>, cursor: StaffCursor, fret: Int): StaffEdit = write(lines, cursor, fret.coerceAtLeast(0).toString())
 
-    /**
-     * Write one of [SYMBOLS] (or any single character) at the cursor
-     */
     fun writeSymbol(lines: List<String>, cursor: StaffCursor, symbol: Char): StaffEdit = write(lines, cursor, symbol.toString())
 
-    /**
-     * Clear the cell at the cursor back to a dash (both digits of a two-digit fret)
-     */
+    /** Clears both digits of a two-digit fret */
     fun clear(lines: List<String>, cursor: StaffCursor): StaffEdit = write(lines, cursor, FILLER.toString())
 
-    /**
-     * Insert an empty column at the cursor on every string of its staff
-     */
     fun insertColumn(lines: List<String>, cursor: StaffCursor): StaffEdit = insert(lines, cursor, FILLER)
 
-    /**
-     * Insert a bar line at the cursor on every string of its staff
-     */
     fun addBar(lines: List<String>, cursor: StaffCursor): StaffEdit = insert(lines, cursor, BAR).let { it.copy(cursor = it.cursor.copy(column = it.cursor.column + 1)) }
 
-    /**
-     * Remove the column at the cursor from every string of its staff
-     */
     fun deleteColumn(lines: List<String>, cursor: StaffCursor): StaffEdit {
         val at = clamp(lines, cursor)
         val staff = staffOf(lines, at.line)
@@ -120,8 +80,8 @@ object TabStaff {
     }
 
     /**
-     * Move the cursor by [columns], and by [strings] strings (skipping lines that aren't strings, such as the gap
-     * between two staves). Moving right past the last column adds one, so a staff grows as it's written.
+     * Skips lines that aren't strings, such as the gap between two staves. Moving right past the last column adds one,
+     * so a staff grows as it's written.
      */
     fun move(lines: List<String>, cursor: StaffCursor, columns: Int, strings: Int = 0): StaffEdit {
         val at = clamp(lines, cursor)
@@ -139,7 +99,6 @@ object TabStaff {
         return StaffEdit(lines, clamp(lines, target))
     }
 
-    /** The last column that holds notes: before the closing bar, if the line has one */
     private fun lastColumn(line: String): Int {
         val trimmed = line.trimEnd()
         return if (trimmed.endsWith(BAR) && trimmed.length - 1 >= firstColumn(line)) trimmed.length - 2 else trimmed.length - 1

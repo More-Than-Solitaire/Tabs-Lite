@@ -9,9 +9,7 @@ import kotlinx.io.IOException
 import kotlin.random.Random
 
 class DeviceIdTest {
-    /**
-     * Stands in for the preferences table, which outlives each app run
-     */
+    /** Stands in for the preferences table, which outlives each app run */
     private class Storage {
         var saved: String? = null
         var failing = false

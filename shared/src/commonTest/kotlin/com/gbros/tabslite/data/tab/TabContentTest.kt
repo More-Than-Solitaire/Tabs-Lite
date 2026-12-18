@@ -7,9 +7,6 @@ import kotlin.test.assertEquals
 import kotlin.test.Test
 
 class TabContentTest {
-    /**
-     * The text, `[tab]` flag and monospace flag of each rendered block
-     */
     private fun blocks(content: String): List<Triple<String, Boolean, Boolean>> {
         return TabContent(content).contentBlocks.map { Triple(it.content.text, it.tab, it.monospace) }
     }
@@ -44,7 +41,6 @@ class TabContentTest {
         assertEquals(false, blocks(content).single().third)
     }
 
-    /** The text of each block, and whether it starts a new paragraph */
     private fun paragraphs(content: String): List<Pair<String, Boolean>> {
         return TabContent(content).contentBlocks.map { it.content.text to it.spaceBefore }
     }

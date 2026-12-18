@@ -44,26 +44,14 @@ class SearchRequestType(private val tabs: List<SearchResultTab> = emptyList()) {
         this.didYouMean = didYouMean
     }
 
-    /**
-     * Each tab on this page by its ID, with how many versions of its song are on the page
-     */
     private val tabsById: Map<String, Tab> by lazy {
         val versionsOfSong = tabs.groupingBy { it.song_id }.eachCount()
         tabs.associate { result -> Tab.ugId(result.id) to result.toTab().copy(versionsCount = versionsOfSong.getValue(result.song_id)) }
     }
 
-    /**
-     * Every tab on this page, each once
-     */
     fun getAllTabs(): List<Tab> = tabsById.values.toList()
 
-    /**
-     * Every tab on this page, in the order the server ranked them
-     */
     fun getTabsInOrder(): List<Tab> = tabs.map { tabsById.getValue(Tab.ugId(it.id)) }
 
-    /**
-     * The first tab the server ranked of each song on this page
-     */
     fun getSongs(): List<Tab> = getTabsInOrder().distinctBy { it.songId }
 }

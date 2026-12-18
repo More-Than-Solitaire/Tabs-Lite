@@ -12,9 +12,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * The full edition's synced playlists read at most as many documents as the website does
- */
+/** The full edition's synced playlists read at most as many documents as the website does */
 class BridgedRemotePlaylistStoreTest {
     private val firestore = FakeFirestoreBridge()
     private val store = BridgedRemotePlaylistStore(firestore)

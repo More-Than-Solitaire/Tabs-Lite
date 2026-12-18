@@ -18,95 +18,33 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Instant
 
-/**
- * What the Tabs Lite Pro account screen shows
- */
 data class AccountUiState(
-    /**
-     * The signed in account's email address, or null if nobody is signed in
-     */
     val signedInEmail: String? = null,
-
     val isSignedIn: Boolean = false,
-
-    /**
-     * Whether the signed in account has an active Pro subscription
-     */
     val isPlus: Boolean = false,
-
-    /**
-     * When the current Pro subscription period ends
-     */
     val plusExpiresAt: Instant? = null,
-
-    /**
-     * Whether Pro was granted with no end date, so there's no expiry to show
-     */
     val plusHasNoEndDate: Boolean = false,
-
-    /**
-     * Whether the account has a Google Play subscription to manage
-     */
     val hasPlaySubscription: Boolean = false,
-
-    /**
-     * Whether the account has an App Store subscription the App Store can manage (iOS)
-     */
     val hasAppStoreSubscription: Boolean = false,
 
-    /**
-     * The localized yearly price of Pro, or null if Pro can't be bought on this device
-     */
+    /** Null if Pro can't be bought on this device */
     val plusPrice: String? = null,
-
-    /**
-     * Whether buying Pro through Google Play just failed, so the screen points to buying it on the
-     * website instead
-     */
     val purchaseFailed: Boolean = false,
-
-    /**
-     * Whether this device bought Pro but it hasn't been linked to an account yet
-     */
     val hasUnlinkedPurchase: Boolean = false,
-
-    /**
-     * Progress of linking this device's purchase to the signed in account
-     */
     val linkState: AccountRepository.LinkState = AccountRepository.LinkState.Idle,
-
-    /**
-     * The address a sign-in link was just emailed to, or null if none was sent
-     */
     val emailLinkSentTo: String? = null,
 
     /**
-     * Whether a sign-in link opened the app on a device that didn't request it, so the user needs
-     * to enter their email address to finish signing in
+     * A sign-in link opened the app on a device that didn't request it, so the user needs to enter
+     * their email address to finish signing in
      */
     val needsEmailToFinishSignIn: Boolean = false,
-
-    /**
-     * Whether a sign-in, sign-out or account deletion is in progress
-     */
     val isBusy: Boolean = false,
-
-    /**
-     * The last error to show, or null. Text rather than a [com.gbros.tabslite.ui.common.Message]:
-     * it's what [AccountRepository] or the sign-in provider said went wrong, which the screen shows
-     * as it is.
-     */
     val errorMessage: String? = null,
 )
 
-/**
- * Tabs Lite Pro: buying it, signing in, and managing the account
- */
 class AccountViewModel(private val account: AccountRepository) : ViewModel() {
 
-    /**
-     * What this screen keeps track of itself, rather than reading from the account
-     */
     private data class Progress(
         val emailLinkSentTo: String? = null,
         val isBusy: Boolean = false,
@@ -116,9 +54,6 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
 
     private val progress = MutableStateFlow(Progress())
 
-    /**
-     * The account as the screen shows it, apart from this screen's own [Progress]
-     */
     private data class Account(
         val user: AccountUser?,
         val entitlement: AccountRepository.Entitlement?,
@@ -174,22 +109,16 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         errorMessage = progress.errorMessage,
     )
 
-    /** How many times the user asked for another code on a TV, after the last ones ran out */
     private val tvCodesRequested = MutableStateFlow(0)
 
-    /**
-     * Signing in on a TV, for as long as a TV's screen shows it (nothing is asked of the backend otherwise)
-     */
+    /** Only while a TV's screen shows it, so nothing is asked of the backend otherwise */
     @OptIn(ExperimentalCoroutinesApi::class)
     val tvSignIn: StateFlow<TvSignInState> = tvCodesRequested.flatMapLatest { account.tvSignIn() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), TvSignInState.Starting)
 
     fun onNewTvCode() = tvCodesRequested.update { it + 1 }
 
-    /**
-     * Start the store's purchase flow for Pro (Google Play's, or the App Store's on iOS). Only
-     * offered once signed in, so the purchase is tied to the account from the start.
-     */
+    /** Only offered once signed in, so the purchase is tied to the account from the start. */
     fun subscribe(host: UiHost) {
         val started = account.launchPurchase(host)
         progress.update {
@@ -201,9 +130,6 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         account.signInWithGoogle(host)
     }
 
-    /**
-     * Sign in with the ID token and raw nonce from Sign in with Apple (iOS)
-     */
     fun signInWithApple(idToken: String, rawNonce: String) = runBusy {
         account.signInWithApple(idToken, rawNonce)
     }
@@ -244,11 +170,7 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         account.dismissPendingEmailLink()
     }
 
-    /**
-     * Run an account action, showing progress while it runs and its error (if any) afterwards
-     *
-     * @param action Returns an error message, or null on success
-     */
+    /** [action] returns an error message, or null on success */
     private fun runBusy(action: suspend () -> String?) {
         if (progress.value.isBusy) return
         progress.update { it.copy(isBusy = true, errorMessage = null) }

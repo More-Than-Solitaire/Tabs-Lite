@@ -19,10 +19,7 @@ class PitchDetectorTest {
     private fun sine(hz: Double, size: Int, amplitude: Double = 0.5): FloatArray =
         FloatArray(size) { (amplitude * sin(2 * PI * hz * it / sampleRate)).toFloat() }
 
-    /**
-     * A plucked-string-like tone: many harmonics, with the 2nd and 3rd stronger than the fundamental,
-     * which is what usually causes octave errors
-     */
+    /** A plucked-string-like tone with the 2nd and 3rd harmonics stronger than the fundamental, which is what usually causes octave errors */
     private fun pluck(hz: Double, size: Int): FloatArray {
         val harmonicAmplitudes = doubleArrayOf(0.25, 0.4, 0.35, 0.2, 0.15, 0.1, 0.08, 0.05)
         return FloatArray(size) { i ->

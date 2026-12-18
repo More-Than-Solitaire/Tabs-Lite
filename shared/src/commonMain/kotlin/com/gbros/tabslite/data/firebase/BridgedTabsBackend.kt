@@ -28,21 +28,14 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 
 /**
- * [TabsBackend] over [FirestoreBridge] and [FunctionsBridge]: the full edition's backend. Android and iOS
- * implement the bridges over their Firebase SDKs, so both send the same Firestore queries and writes
- * (the backend's rules compatibility test replays every client's calls), and get search,
- * suggestions and Popular from ultimate-guitar.com through [UltimateGuitarApi].
- *
- * @param signedInUid the signed in account's uid, or null if nobody is signed in (Firebase Auth's
- * current user)
+ * Android and iOS implement the bridges over their Firebase SDKs, so both send the same Firestore
+ * queries and writes (the backend's rules compatibility test replays every client's calls).
  */
 class BridgedTabsBackend(
     private val firestore: FirestoreBridge,
     private val functions: FunctionsBridge,
     private val signedInUid: () -> String?,
 ) : TabsBackend {
-
-    //#region ultimate-guitar.com
 
     override suspend fun searchSuggest(query: String): SearchSuggestions? = UltimateGuitarApi.searchSuggest(query)
 
@@ -51,10 +44,6 @@ class BridgedTabsBackend(
 
     override suspend fun fetchTopTabs(): List<Tab> = UltimateGuitarApi.fetchTopTabs()
 
-    //#endregion
-
-    //#region songs and artists
-
     override suspend fun createSong(song: SongRequestType): String {
         val uid = signedInUidForSubmitting()
         require(song.song_name.isNotBlank()) { "Song name cannot be blank" }
@@ -62,7 +51,6 @@ class BridgedTabsBackend(
         require(song.artist_id.isNotBlank()) { "Artist ID cannot be blank - ensure the artist has been created first." }
         require(song.song_genre.isNotBlank()) { "Song genre cannot be blank" }
 
-        // an existing song with the same name, artist and genre
         val existing = firestore.get(
             FirestoreQuery(
                 SONGS,
@@ -101,14 +89,9 @@ class BridgedTabsBackend(
     override suspend fun createArtist(artistName: String): String {
         val uid = signedInUidForSubmitting()
         val id = firestore.autoId(ARTISTS)
-        // the fields Android's ArtistRequestType writes
         firestore.set("$ARTISTS/$id", mapOf("artist_id" to id, "artist_name" to artistName, "status" to "pending", "created_by" to uid))
         return id
     }
-
-    //#endregion
-
-    //#region the user's own tabs
 
     override suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab {
         val uid = signedInUidForSubmitting()
@@ -126,8 +109,7 @@ class BridgedTabsBackend(
         tab.song_name = song["song_name"] as String
         tab.date = Clock.System.now().toEpochMilliseconds()
 
-        // the app chooses the ID before sending it, so sending it again after the answer was lost
-        // doesn't add another
+        // the app chooses the ID before sending it, so sending it again after the answer was lost doesn't add another
         val chosenId = tab.id.isNotEmpty()
         val id = tab.id.ifEmpty { firestore.autoId(TABS) }
         tab.id = id
@@ -198,10 +180,6 @@ class BridgedTabsBackend(
         AppLog.v(TAG, "Deleted own tab $tabId")
     }
 
-    //#endregion
-
-    //#region chords
-
     override suspend fun fetchChordVariations(chordIds: List<String>, tuning: ChordTuning, tabId: String?): Map<String, List<ChordVariation>> {
         // piano chords are generated locally (PianoChord), so they have no Firestore id
         val instrumentPath = tuning.instrument.firestoreId
@@ -209,7 +187,7 @@ class BridgedTabsBackend(
         val collection = "chordVariations/$instrumentPath/${tuning.notes}"
 
         // Firestore 'in' queries support at most 30 comparison values, so query in chunks
-        val fetched = mutableSetOf<String>() // chords whose query succeeded, found or not
+        val fetched = mutableSetOf<String>() // found or not
         val documents = chordIds.distinct().chunked(FIRESTORE_MAX_IN_VALUES).flatMap { chunk ->
             try {
                 // only the server: offline, Firestore's (usually empty) cache would look like it has no such chords
@@ -227,23 +205,16 @@ class BridgedTabsBackend(
         return FetchedDocuments.chordVariations(documents, fetched, tuning, tabId, TAG)
     }
 
-    //#endregion
-
-    //#region tabs
-
     /**
-     * Set once Firestore refuses the signed-in query for public and private tabs at once (by the
-     * rules, or as a query it can't run; not for a passing failure), so later fetches go straight
-     * to [fetchReadableTabsSeparately]
+     * Set once Firestore refuses the combined query (by the rules, or as a query it can't run; not
+     * for a passing failure), so later fetches go straight to [fetchReadableTabsSeparately]
      */
     @Volatile
     private var combinedQueryRejected = false
 
     /**
-     * Run [query] on the server only: offline, the default falls back to Firestore's (usually empty)
-     * cache, which looks like the tabs don't exist rather than like there's no internet
-     *
-     * @throws NoInternetException if the server can't be reached
+     * Server only: offline, the default falls back to Firestore's (usually empty) cache, which looks
+     * like the tabs don't exist rather than like there's no internet
      */
     private suspend fun serverDocuments(query: FirestoreQuery, tabIds: List<String>): List<FirestoreDocument> = try {
         firestore.get(query, serverOnly = true).documents
@@ -254,9 +225,6 @@ class BridgedTabsBackend(
 
     private fun List<FirestoreDocument>.tabIds(): Set<String> = mapNotNull { it.fields["id"] as? String }.toSet()
 
-    /**
-     * The approved and pending tabs among [tabIds], which anyone can read
-     */
     private suspend fun fetchPublicTabs(tabIds: List<String>): List<FirestoreDocument> = serverDocuments(
         FirestoreQuery(
             TABS,
@@ -273,10 +241,7 @@ class BridgedTabsBackend(
         tabIds,
     )
 
-    /**
-     * The tabs among [tabIds] that [uid] can read: public ones, and private ones that list them as
-     * a reader. One query, with three disjunctions per tab.
-     */
+    /** One query, with three disjunctions per tab */
     private suspend fun fetchReadableTabs(tabIds: List<String>, uid: String): List<FirestoreDocument> {
         if (!combinedQueryRejected) {
             try {
@@ -321,9 +286,6 @@ class BridgedTabsBackend(
         return fetchReadableTabsSeparately(tabIds, uid)
     }
 
-    /**
-     * [fetchReadableTabs] as two queries: the public tabs, then the private ones still missing
-     */
     private suspend fun fetchReadableTabsSeparately(tabIds: List<String>, uid: String): List<FirestoreDocument> {
         val public = fetchPublicTabs(tabIds)
         val missing = tabIds - public.tabIds()
@@ -344,17 +306,13 @@ class BridgedTabsBackend(
                 missing,
             )
         } catch (ex: FirebaseBridgeException) {
-            // denied before the rules allowing private tabs are live
             AppLog.w(TAG, "Couldn't fetch private tabs (${ex.code})", ex)
             emptyList()
         }
         return public + private
     }
 
-    /**
-     * The signed-in user's own tabs among [tabIds] that were taken down after a copyright notice
-     * (status `takedown`), which the rules keep readable by their author only
-     */
+    /** Taken-down tabs are readable by their author only */
     private suspend fun fetchOwnTakenDownTabs(tabIds: List<String>): List<FirestoreDocument> {
         val uid = signedInUid()
         if (tabIds.isEmpty() || uid == null) return emptyList()
@@ -374,7 +332,7 @@ class BridgedTabsBackend(
                 serverOnly = true,
             ).documents
         } catch (ex: FirebaseBridgeException) {
-            // denied before the rules allowing this are live; offline is reported by the public query
+            // offline is reported by the public query
             AppLog.w(TAG, "Couldn't check for the user's taken-down tabs (${ex.code})", ex)
             emptyList()
         }
@@ -420,9 +378,6 @@ class BridgedTabsBackend(
         "by song name",
     )
 
-    /**
-     * The tabs [query] finds that can be read and have content
-     */
     private suspend fun fetchTabsWithContent(query: FirestoreQuery, what: String): List<Tab> {
         val documents = try {
             firestore.get(query).documents
@@ -433,10 +388,6 @@ class BridgedTabsBackend(
         }
         return FetchedDocuments.tabsWithContent(documents, what, TAG)
     }
-
-    //#endregion
-
-    //#region ratings, notes and suggested fixes
 
     override suspend fun rateTab(tabId: String, stars: Int): RatingResult {
         val data = functions.call("rateTab", mapOf("tabId" to tabId, "stars" to stars)) as? Map<*, *>
@@ -507,20 +458,13 @@ class BridgedTabsBackend(
         )
     }
 
-    //#endregion
-
-    //#region sharing private tabs with people (the same calls as BackendConnection)
-
     private fun tabInvite(tabId: String, secret: String) = "$TABS/$tabId/${SharingRules.INVITES_COLLECTION}/$secret"
 
     private fun tabAccess(tabId: String) = "$TABS/$tabId/${SharingRules.ACCESS_COLLECTION}"
 
     private fun tabInvites(tabId: String) = "$TABS/$tabId/${SharingRules.INVITES_COLLECTION}"
 
-    /**
-     * Delete the documents [query] finds, a page at a time until a page isn't full, each page in
-     * batches of [DELETE_BATCH_SIZE] to stay under the rules' limit on document reads
-     */
+    /** Batches of [DELETE_BATCH_SIZE] to stay under the rules' limit on document reads */
     private suspend fun deleteAll(query: FirestoreQuery) {
         do {
             val found = firestore.get(query, serverOnly = true).documents
@@ -601,13 +545,7 @@ class BridgedTabsBackend(
         AppLog.v(TAG, "Shared tab $tabId through playlist $playlistId")
     }
 
-    //#endregion
-
-    /**
-     * The signed in user's uid, which new songs, artists, tabs and edits are submitted under
-     *
-     * @throws IllegalStateException if nobody is signed in
-     */
+    /** @throws IllegalStateException if nobody is signed in */
     private fun signedInUidForSubmitting(): String =
         signedInUid() ?: throw IllegalStateException("Sign in to submit songs, tabs and edits")
 
@@ -624,34 +562,22 @@ class BridgedTabsBackend(
         /** How many documents under a tab one batch deletes: firestore.rules reads the tab for each */
         const val DELETE_BATCH_SIZE = 10
 
-        /**
-         * The most invites read at once while deleting them, as the website's `cancelInvites`
-         */
+        /** As the website's `cancelInvites` */
         const val INVITES_PER_QUERY = 100
 
-        /**
-         * Invites that haven't expired by [nowMs]
-         */
         fun liveInvites(nowMs: Long): FirestoreFilter = FirestoreFilter.GreaterThan("expiresAt", FirestoreFieldValue.Timestamp(nowMs))
 
-        /**
-         * Every `access/{uid}` record (of a tab or playlist): the rules make each one have a
-         * `joinedAt` time, so this filters nothing out, but every query has a where clause
-         */
+        /** The rules make each access record have a `joinedAt` time, so this filters nothing out, but every query has a where clause */
         val ALL_ACCESS: FirestoreFilter = FirestoreFilter.GreaterThan("joinedAt", FirestoreFieldValue.Timestamp(0))
 
-        /**
-         * Every invite, expired or not: the rules make each one have an `expiresAt` time
-         */
+        /** Expired or not: the rules make each invite have an `expiresAt` time */
         val ALL_INVITES: FirestoreFilter = FirestoreFilter.GreaterThan("expiresAt", FirestoreFieldValue.Timestamp(0))
 
-        /** The statuses of tabs anyone can read */
         val PUBLIC_STATUSES = listOf(Tab.STATUS_APPROVED, Tab.STATUS_PENDING)
 
         /** Two disjunctions per tab (approved or pending) when nobody is signed in; Firestore allows 30 */
         const val SIGNED_OUT_TABS_PER_QUERY = 15
 
-        /** The fields Android's Firestore object mapping writes for a [SongRequestType] */
         fun songFields(song: SongRequestType): Map<String, Any?> = with(song) {
             mapOf(
                 "song_id" to song_id,

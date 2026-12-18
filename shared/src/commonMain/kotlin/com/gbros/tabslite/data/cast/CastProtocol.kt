@@ -10,11 +10,8 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 
 /**
- * The JSON the phone and the TV send each other, over the Cast namespace [NAMESPACE]. Every message
- * is wrapped with the protocol [VERSION]; unknown fields and unknown message types are ignored
- * (they decode to `Unknown`), so a newer app can add to the protocol without breaking an older one.
- * Bump [VERSION] only for a change older apps can't ignore: they treat every message of a newer version
- * as unknown.
+ * Unknown fields and message types are ignored, so a newer app can add to the protocol without breaking an older one.
+ * Bump [VERSION] only for a change older apps can't ignore: they treat every message of a newer version as unknown.
  */
 object CastProtocol {
     const val NAMESPACE = "urn:x-cast:com.gbros.tabslite"

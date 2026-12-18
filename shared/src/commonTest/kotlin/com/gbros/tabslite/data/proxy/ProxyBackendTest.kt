@@ -30,21 +30,13 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The FOSS edition's backend reads through tabslite.com/api/v1 with the requests the backend's
- * `publicApi` serves, and parses the answers like Firestore documents
- */
 class ProxyBackendTest {
-    /** Each request's URL */
     private val requests = mutableListOf<Url>()
 
-    /** How the server answers a request: its status and JSON body */
     private var answer: (Url) -> Pair<HttpStatusCode, String> = { HttpStatusCode.NotFound to """{"error":"not found"}""" }
 
-    /** Thrown instead of answering, if set */
     private var networkError: Exception? = null
 
-    /** The answers' Content-Type */
     private var contentType = "application/json; charset=utf-8"
 
     private val client = HttpClient(
@@ -76,8 +68,6 @@ class ProxyBackendTest {
     private fun tabId(number: Int) = "t" + number.toString().padStart(2, '0')
 
     private fun tabsJson(vararg ids: String) = """{"tabs":[${ids.joinToString(",") { tabJson(it) }}]}"""
-
-    //#region tabs
 
     @Test
     fun tabsAreFetchedInSortedChunksOf15() = runTest {
@@ -206,10 +196,6 @@ class ProxyBackendTest {
         assertEquals("0", requests[1].parameters["pending"])
     }
 
-    //#endregion
-
-    //#region songs
-
     @Test
     fun songDetailsAreRead() = runTest {
         answer = { ok("""{"song_id":"song1","song_name":"Amazing Grace","artist_name":"Traditional","artist_id":"a1","song_genre":"Gospel","total_votes":3,"versions_count":2,"status":"approved","created_by":"0"}""") }
@@ -239,10 +225,6 @@ class ProxyBackendTest {
         assertNull(backend.fetchSongDetails(" "))
         assertEquals(1, requests.size)
     }
-
-    //#endregion
-
-    //#region chords
 
     @Test
     fun chordsAreRequestedForTheInstrumentAndTuningEncoded() = runTest {
@@ -321,10 +303,6 @@ class ProxyBackendTest {
         assertTrue(backend.fetchChordVariations(listOf("Am"), ChordTuning.standard(Instrument.Guitar)!!).isEmpty())
     }
 
-    //#endregion
-
-    //#region accounts
-
     @Test
     fun theUsersOwnDataIsAlwaysEmpty() = runTest {
         assertNull(backend.fetchMyRating("t1"))
@@ -370,10 +348,6 @@ class ProxyBackendTest {
         assertTrue(requests.isEmpty())
     }
 
-    //#endregion
-
-    //#region playlists
-
     @Test
     fun aLinkSharedPlaylistIsRead() = runTest {
         val id = "0123456789abcdef0123456789abcdef"
@@ -414,6 +388,4 @@ class ProxyBackendTest {
         assertEquals(false, playlists.existsOnServer("p1"))
         assertTrue(requests.isEmpty())
     }
-
-    //#endregion
 }

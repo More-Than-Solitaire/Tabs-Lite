@@ -5,7 +5,5 @@ enum class PlaylistsSortBy {
     DateAdded,
     DateModified;
 
-
-    // labels: SortByLabels.kt in the app
     companion object
 }

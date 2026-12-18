@@ -11,10 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ChordFollowListenerTest {
-    /**
-     * A microphone that, like iOS's, only knows the rate it records at once it has started, and
-     * then hears [windowCount] windows of silence
-     */
+    /** Like iOS's, it only knows the rate it records at once it has started */
     private class StartedMicrophone(private val windowCount: Int) : AudioInput {
         private var recording = false
         var windowSizeAsked = 0

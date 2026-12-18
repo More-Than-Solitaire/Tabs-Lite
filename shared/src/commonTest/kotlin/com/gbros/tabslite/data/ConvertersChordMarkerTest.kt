@@ -6,10 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
-/**
- * Chord markers cached by app versions that used the chrynan chords library must still read. The
- * fixtures are exactly what those versions stored (chrynan 2.4.1 markers written by Gson).
- */
+/** Chord markers cached by app versions that used the chrynan chords library (written by Gson) must still read; the fixtures are what they stored */
 class ConvertersChordMarkerTest {
     private val converters = Converters()
 
@@ -48,7 +45,6 @@ class ConvertersChordMarkerTest {
 
     @Test
     fun readsMarkersWithTheirPropertiesInAnyOrder() {
-        // some installs stored the properties sorted by name
         assertEquals(
             listOf(ChordMarker.Note(fret = 2, string = 3, finger = Finger.RING)),
             converters.toNoteMarkerList("""[{"finger":"RING","fret":2,"string":3,"type":"NOTE"}]"""),

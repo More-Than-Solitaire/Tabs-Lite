@@ -15,27 +15,18 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 
 /**
- * Reports, at most once a day, that the app was used, with the user's settings, and once a month
- * how many playlists and tabs they keep (see [UsageMetrics.appActive]). Only counts and setting
- * values are sent, never names, descriptions or IDs.
- *
- * Days and months are in UTC, the same as Sentry's, so a month's count of `app.active` with
- * `period:month` is the number of installs that used the app that month.
+ * Only counts and setting values are sent, never names, descriptions or IDs. Days and months are in
+ * UTC, the same as Sentry's, so a month's count of `app.active` with `period:month` is the installs that used the app.
  */
 class UsageReporter(
     private val dataAccess: () -> DataAccess,
     private val settings: SettingsRepository,
-    /**
-     * Whether someone is signed in, and whether they have Tabs Lite Pro
-     */
+    /** Whether someone is signed in, and whether they have Tabs Lite Pro */
     private val accountState: () -> Pair<Boolean, Boolean>,
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.UTC) },
 ) {
     private val mutex = Mutex()
 
-    /**
-     * Report that the app is being used, unless it was already reported today
-     */
     suspend fun reportIfDue() = mutex.withLock {
         try {
             val day = today()
@@ -73,10 +64,7 @@ class UsageReporter(
         AppLog.d(TAG, "Reported monthly usage for ${playlists.size} playlists")
     }
 
-    /**
-     * The account state and the settings, as metric attributes. Each has few values, so the share
-     * of users on each can be counted.
-     */
+    /** Each has few values, so the share of users on each can be counted */
     internal fun attributes(settings: Settings): Map<String, Any> {
         val (signedIn, pro) = accountState()
         return mapOf(

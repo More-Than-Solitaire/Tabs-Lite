@@ -7,11 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * ultimate-guitar.com responses were read with Gson until they moved to kotlinx.serialization. The
- * expected values were captured from the Gson code with the same JSON files (in
- * `src/androidHostTest/resources/ug`), so the tabs the app shows stay the same.
- */
+/** The expected values were captured from the old Gson code with the same JSON files, so the tabs the app shows stay the same */
 class UgJsonTest {
     private fun resource(name: String) = File("src/androidHostTest/resources/ug/$name").readText()
 

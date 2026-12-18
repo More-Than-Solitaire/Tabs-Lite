@@ -18,9 +18,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The iOS account and sync services make the calls the Android app's Firebase classes do
- */
 class BridgedAccountTest {
     private val firestore = FakeFirestoreBridge()
 

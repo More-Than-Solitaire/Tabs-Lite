@@ -3,7 +3,6 @@ package com.gbros.tabslite.data.cast
 import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.utilities.ErrorReports
 
-/** The context tags later error reports would have, as [ErrorReports.setContextTag] leaves them */
 internal class RecordingTags : ErrorReporter {
     val tags = mutableMapOf<String, String>()
 
@@ -19,7 +18,6 @@ internal class RecordingTags : ErrorReporter {
     }
 }
 
-/** Run [block] with error reports going to a [RecordingTags] */
 internal inline fun <T> withRecordedTags(block: (RecordingTags) -> T): T {
     val recording = RecordingTags()
     val before = ErrorReports.reporter

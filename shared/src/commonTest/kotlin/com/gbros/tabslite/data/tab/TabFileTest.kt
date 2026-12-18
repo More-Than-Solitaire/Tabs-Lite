@@ -10,7 +10,6 @@ import kotlin.test.Test
 
 class TabFileTest {
 
-    /** Content as the editor writes it */
     private val sample = """
         [Verse 1]
         [tab]      {ch:Bb}Even if the {ch:F}sun refused to shine[/tab]
@@ -25,8 +24,6 @@ class TabFileTest {
     """.trimIndent()
 
     private fun canonical(content: String) = TabMarkup.serialize(TabMarkup.parse(content))
-
-    //#region export
 
     @Test
     fun chordProHasHeaderSectionsInlineChordsAndTablature() {
@@ -114,10 +111,6 @@ class TabFileTest {
         """.trimIndent()
         assertEquals(expected, TabFile.toPlainText(sample))
     }
-
-    //#endregion
-
-    //#region import
 
     @Test
     fun ultimateGuitarImportMergesChordLinesIntoTheLyricsBelow() {
@@ -209,7 +202,6 @@ class TabFileTest {
 
     @Test
     fun plainTextImportDoesNotReadStringNamesAsChords() {
-        // Open D, with the names padded to line up with F# as the app writes them
         val openD = "e |---0---2---|\nB |---0---2---|\nA |---0---2---|\nF#|---0---2---|\nD |---0---2---|\nD |---0---2---|"
         assertEquals("[tab]$openD[/tab]", TabFile.read(openD).content)
         val dropD = "e|---0---|\nB|---0---|\nG|---0---|\nD|---0---|\nA|---0---|\nD|---0---|"
@@ -305,6 +297,4 @@ class TabFileTest {
         assertNull(TabFile.songSearch("{artist: Oasis}\n[Em]Today"))
         assertNull(TabFile.songSearch(TabFile.write(TabFileFormat.UltimateGuitar, sample, "Even If", "Someone", 0)))
     }
-
-    //#endregion
 }

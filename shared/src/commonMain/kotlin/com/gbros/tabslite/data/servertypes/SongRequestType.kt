@@ -2,9 +2,6 @@ package com.gbros.tabslite.data.servertypes
 
 import kotlinx.serialization.Serializable
 
-/**
- * A new song to be created in the database.
- */
 @Serializable
 data class SongRequestType(
     var song_id: String = "",
@@ -15,9 +12,6 @@ data class SongRequestType(
     var total_votes: Int = 0,
     var versions_count: Int = 0,
     var status: String = "pending",
-
-    /**
-     * The uid of the signed in user who submitted the song. Songs from app 4.2.0 and older don't have one.
-     */
+    // songs from app 4.2.0 and older have no creator uid
     var created_by: String = "",
 )

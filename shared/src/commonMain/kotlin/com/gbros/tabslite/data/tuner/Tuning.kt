@@ -2,9 +2,7 @@ package com.gbros.tabslite.data.tuner
 
 import kotlinx.serialization.Serializable
 
-/**
- * An instrument the tuner has tunings for. Saved custom tunings hold its name, so entries can't be renamed.
- */
+/** Saved custom tunings hold its name, so entries can't be renamed. */
 enum class TunerInstrument(val isPlus: Boolean) {
     Guitar(isPlus = false),
     Guitar12(isPlus = false),
@@ -26,13 +24,8 @@ enum class TunerInstrument(val isPlus: Boolean) {
 }
 
 /**
- * A set of target notes for an instrument's strings
- *
- * @param id Stable identifier, stored in preferences to remember the selected tuning
- * @param strings The MIDI note of each string, in the order they're shown (lowest string first)
- * @param isPlus Whether this tuning needs Tabs Lite Pro (custom tunings always do)
- * @param name The name of a built-in tuning
- * @param customName The name of a user-created tuning; null for built-in tunings
+ * [id] is stable, stored in preferences to remember the selected tuning. [strings] are MIDI notes in the order they're
+ * shown. Custom tunings always need Pro; [customName] is null for built-in tunings.
  */
 data class Tuning(
     val id: String,
@@ -44,17 +37,11 @@ data class Tuning(
 ) {
     val isCustom: Boolean get() = customName != null
 
-    /**
-     * Whether this tuning can be used without Pro
-     */
     fun isAvailable(isPlus: Boolean): Boolean = isPlus || (!this.isPlus && !instrument.isPlus)
 
     fun toStored(): StoredCustomTuning = StoredCustomTuning(id = id, instrument = instrument.name, name = customName ?: "", strings = strings)
 }
 
-/**
- * How a user-created tuning is saved in the [com.gbros.tabslite.data.Preference] table (as a JSON list)
- */
 @Serializable
 data class StoredCustomTuning(
     val id: String,
@@ -69,23 +56,10 @@ data class StoredCustomTuning(
     }
 }
 
-/**
- * What the tuner compares the detected pitch against. The setting holds its name, so entries can't be renamed.
- */
+/** The setting holds its name, so entries can't be renamed. */
 enum class TunerMode {
-    /**
-     * Find the closest string in the selected tuning
-     */
     Auto,
-
-    /**
-     * Compare against the string the user picked
-     */
     Manual,
-
-    /**
-     * Compare against the closest note, ignoring the tuning
-     */
     Chromatic;
 
     companion object {

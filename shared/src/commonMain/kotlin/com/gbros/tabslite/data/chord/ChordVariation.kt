@@ -5,10 +5,7 @@ import androidx.room.Entity
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * [ChordVariation] is how to play an instance of this particular chord ([chordId]) on [instrument]
- * in [tuning] (a [ChordTuning.notes]).
- */
+/** [tuning] is a [ChordTuning.notes]. */
 @Entity(
     tableName = "chord_variation",
     primaryKeys = ["id", "instrument", "tuning"],
@@ -26,11 +23,7 @@ data class ChordVariation(
 
     override fun toString() = varId
 
-    /**
-     * The frets a diagram of this shape shows: at least three, from the first fret unless the
-     * shape is higher up the neck. A shape with no fretted notes (every string open or muted)
-     * shows the first three frets.
-     */
+    /** At least three frets, from the first fret unless the shape is higher up the neck */
     fun fretRange(): IntRange {
         val frets = noteChordMarkers.map { it.fret } + barChordMarkers.map { it.fret }
         if (frets.isEmpty()) return 1..3
