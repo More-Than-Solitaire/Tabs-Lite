@@ -71,6 +71,7 @@ final class KotlinMirrorAgreementTests: XCTestCase {
     func testPinnedChordLayoutIsKotlins() {
         let kotlin = Shared.TabPageLayout.shared
         for (width, height) in [(852.0, 393.0), (393.0, 852.0), (800.0, 800.0), (1194.0, 834.0)] {
+            XCTAssertEqual(SharedStubs.TabPageLayout.isLandscape(width: width, height: height), kotlin.isLandscape(widthDp: Float(width), heightDp: Float(height)))
             XCTAssertEqual(SharedStubs.TabPageLayout.chordsInRail(width: width, height: height), kotlin.chordsInRail(widthDp: Float(width), heightDp: Float(height)))
             let smallest = min(width, height)
             XCTAssertEqual(SharedStubs.TabPageLayout.maxChordRailColumns(smallestWidth: smallest), Int(kotlin.maxChordRailColumns(smallestScreenWidthDp: Float(smallest))))

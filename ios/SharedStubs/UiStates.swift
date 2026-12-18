@@ -185,7 +185,9 @@ public struct TabChordsUiState: Hashable, Sendable {
     public var isPlus = false
     /// Whether Pro features are shown at all; without Pro in this edition, Pro instruments and tunings are hidden
     public var proAvailable = true
-    public var pinned = false
+    /// Whether the user wants the chords pinned in portrait, and in landscape, which each remember their own choice
+    public var pinnedInPortrait = false
+    public var pinnedInLandscape = true
     /// How many chords wide the user made the pinned chords in landscape, or nil until they choose
     public var pinnedColumns: Int?
     public var pinnedVariations: [ChordVariation] = []
@@ -197,6 +199,9 @@ public struct TabChordsUiState: Hashable, Sendable {
     /// Kotlin's: the tunings offered for `instrument`, with Pro ones left out as for `instrumentOptions`
     public var tuningOptions: [ChordTuning] = []
     public init() {}
+
+    /// Whether the user wants the chords pinned in a `landscape` space (`TabPageLayout.isLandscape`) or a portrait one
+    public func isPinned(landscape: Bool) -> Bool { landscape ? pinnedInLandscape : pinnedInPortrait }
 }
 
 /// `ui.tab.ChordDetailsUiState`: the chord sheet
@@ -247,6 +252,8 @@ public struct TabRemoteUiState: Hashable, Sendable {
     public var useFlats: Bool? = nil
     /// Whether the tab the TV shows has chords; nil until it has loaded
     public var hasChords: Bool? = nil
+    /// Whether the session is still starting, while the TV app opens
+    public var isConnecting = false
     public var isReconnecting = false
     /// Why the TV doesn't show the tab, once waiting for it has been given up
     public var problem: MessageKey? = nil
@@ -263,6 +270,8 @@ public struct CastBarUiState: Hashable, Sendable {
     public var tvName = ""
     /// The song on the TV, or nil while it has none yet or the link is down
     public var title: String? = nil
+    /// Whether the session is still starting, while the TV app opens
+    public var isConnecting = false
     public var isReconnecting = false
     /// The tab a tap opens the remote of, from the playlist entry `entryId` if there's one
     public var tabId: String? = nil

@@ -15,6 +15,7 @@ import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -78,6 +79,28 @@ class CastToTvTest {
 
         tvSays(CastTvMessage.State(tabId = tabId, title = "Creep", progress = 0.25f, transpose = 0))
         assertEquals(0.25f, tab.state.shown().cast.remote?.tv?.progress)
+    }
+
+    @Test
+    fun theRemoteOpensWhileTheTvAppIsStillOpening() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        castTransport.holdNextConnect = true
+        connectToTv()
+
+        // right after picking the TV, rather than once its app has opened a few seconds later
+        val remote = tab.state.shown().cast.remote
+        assertEquals("Living room TV", remote?.tvName)
+        assertTrue(remote?.connecting == true)
+        assertFalse(remote?.ready == true)
+        // nothing can reach the TV before its app has opened
+        assertEquals(emptyList<CastCommand>(), castTransport.commands)
+
+        castTransport.tvAppOpens()
+        settle()
+        assertFalse(tab.state.shown().cast.remote?.connecting == true)
+        assertEquals(tabId, castTransport.commands.filterIsInstance<CastCommand.OpenTab>().first().tabId)
     }
 
     @Test
@@ -493,6 +516,19 @@ class CastToTvTest {
     }
 
     @Test
+    fun theBarSaysItsConnectingAwayFromTheRemote() = app.scenario {
+        signInWithPro("pro-user")
+        val bar = CastBarViewModel(cast)
+        castTransport.holdNextConnect = true
+        connectToTv()
+        assertEquals(CastBarUiState(visible = true, tvName = "Living room TV", connecting = true), bar.state.shown())
+
+        castTransport.tvAppOpens()
+        settle()
+        assertFalse(bar.state.shown().connecting)
+    }
+
+    @Test
     fun theBarGoesBackToThePlaylistTheTabWasOpenedFrom() = app.scenario {
         val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
         signInWithPro("pro-user")
@@ -551,6 +587,7 @@ class CastToTvTest {
         castTransport.failNextConnectWith = "timeout"
         connectToTv()
         assertEquals(Message.CastFailed, tab.state.shown().userMessage?.message)
+        assertNull(tab.state.shown().cast.remote)
     }
 
     @Test
@@ -647,5 +684,36 @@ class CastToTvTest {
         // nor does it start again by itself afterwards
         castTransport.tvDisconnects()
         assertFalse(tab.state.shown().wantsMicrophone)
+    }
+
+    @Test
+    fun feedbackFromTheRemoteHasTheCastSessionTheTvTagsItsReportsWith() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = "other", title = "Karma Police"))
+
+        tab.reportProblem("The TV stopped scrolling")
+        settle()
+
+        val session = cast.sessionId
+        assertNotNull(session)
+        // the TV was told it with the tab, so its own reports have it too
+        assertEquals(session, castTransport.commands.filterIsInstance<CastCommand.OpenTab>().last().session)
+        val tags = sentFeedback.single().tags
+        assertEquals(session, tags["cast_session"])
+        assertEquals("connected", tags["cast_state"])
+        assertEquals("other", tags["cast_tv_tab_id"])
+        assertEquals(tabId, tags["tab_id"])
+    }
+
+    @Test
+    fun feedbackFromATabWhileNotCastingSaysNothingAboutCasting() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        newTabScreen(tabId).reportProblem("Wrong chords")
+        settle()
+        assertFalse(sentFeedback.single().tags.keys.any { it.startsWith("cast") })
     }
 }

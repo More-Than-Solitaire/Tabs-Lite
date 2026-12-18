@@ -41,7 +41,7 @@ export function ChordStrip({
   railColumns: chosenColumns = null,
   onRailColumnsChange,
 }: Props) {
-  const pinLabel = pinned ? 'Unpin chord diagrams' : 'Pin chord diagrams to the top';
+  const pinLabel = pinned ? 'Unpin chord diagrams' : 'Pin chord diagrams';
   const list = useRef<HTMLUListElement>(null);
   const fittedColumns = useRailColumns(list, rail ? railMaxColumns : 1, chords);
   const size = useRailSize(list, rail, chords);

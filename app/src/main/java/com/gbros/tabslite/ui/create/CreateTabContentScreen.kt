@@ -275,7 +275,8 @@ fun CreateTabContentScreen(
     }
 
     // error dialog
-    var errorDialogSuppressed by remember(state.submissionStatus) { mutableStateOf(false) }
+    // saved, so a dismissed error doesn't come back when the screen is rotated
+    var errorDialogSuppressed by rememberSaveable(state.submissionStatus) { mutableStateOf(false) }
     if (state.submissionStatus is LoadingState.Error && !errorDialogSuppressed) {
         val errorMessage = (state.submissionStatus as LoadingState.Error)
         AlertDialog(

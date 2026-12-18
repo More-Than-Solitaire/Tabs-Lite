@@ -45,8 +45,9 @@ final class GoogleCastTests: XCTestCase {
             tabId: "1", title: "Wonderwall", transpose: 3, simplify: true, autoscroll: true, progress: 0.5,
             fontSizeSp: 20, autoscrollSpeed: KotlinFloat(float: 0.25), useFlats: KotlinBoolean(bool: true), chords: ["Em7", "G"]
         )
-        let remote = SharedStubs.TabRemoteUiState(Shared.TabRemoteUiState(tvName: "Den", tv: tv, reconnecting: false, problem: .castTabNotShown))
+        let remote = SharedStubs.TabRemoteUiState(Shared.TabRemoteUiState(tvName: "Den", tv: tv, connecting: false, reconnecting: false, problem: .castTabNotShown))
         XCTAssertEqual(remote.tvName, "Den")
+        XCTAssertFalse(remote.isConnecting)
         XCTAssertEqual(remote.shownTabId, "1")
         XCTAssertEqual(remote.transpose, 3)
         XCTAssertTrue(remote.isSimplified && remote.isAutoscrolling)
@@ -60,7 +61,7 @@ final class GoogleCastTests: XCTestCase {
 
     func testTheBarShowsWhatsOnTheTvAwayFromTheRemote() {
         let shared = SharedStubs.CastBarUiState(Shared.CastBarUiState(
-            visible: true, tvName: "Den", title: "Wonderwall", reconnecting: false, tabId: "1", entryId: KotlinInt(int: 7)
+            visible: true, tvName: "Den", title: "Wonderwall", connecting: false, reconnecting: false, tabId: "1", entryId: KotlinInt(int: 7)
         ))
         XCTAssertTrue(shared.isVisible)
         XCTAssertEqual(shared.title, "Wonderwall")
@@ -81,7 +82,7 @@ final class GoogleCastTests: XCTestCase {
     @MainActor
     func testTheBarAppearsWhenCastingStarts() async throws {
         let bridge = TestCastBridge()
-        let cast = Shared.CastRepository(transport: BridgedCastTransport(bridge: bridge), scope: Shared.GlobalScope.shared, seekIntervalMs: 100)
+        let cast = Shared.CastRepository(transport: BridgedCastTransport(bridge: bridge), scope: Shared.GlobalScope.shared, seekIntervalMs: 100, newSessionId: { "test-session" })
         let bar = CastBarAdapter(Shared.CastBarViewModel(cast: cast))
         // let the adapter take the first state, so what's observed below is the change
         try await Task.sleep(for: .milliseconds(500))

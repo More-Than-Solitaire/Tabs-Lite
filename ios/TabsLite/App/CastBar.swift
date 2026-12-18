@@ -31,6 +31,7 @@ struct CastBar: View {
     }
 
     private var subtitle: String {
+        if state.isConnecting { return L.s("tab_remote_connecting", state.tvName) }
         if state.isReconnecting { return L.s("tab_remote_reconnecting", state.tvName) }
         return state.title == nil ? L.s("tab_remote_waiting") : L.s("tab_remote_casting_to", state.tvName)
     }

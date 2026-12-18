@@ -47,9 +47,6 @@ import kotlinx.coroutines.launch
  *
  * @param info Shown when the info icon beside the title is tapped; there's no icon without it
  * @param note Shown under the title
- * @param sideBySide Put the title (under [header]) beside the pager rather than above it, where the window is
- * short and wide, as a phone in landscape, so the diagram keeps its height
- * @param header Drawn above the title when [sideBySide]
  */
 @Composable
 private fun TitledChordPager(
@@ -58,11 +55,12 @@ private fun TitledChordPager(
     modifier: Modifier = Modifier,
     info: String? = null,
     note: String? = null,
-    sideBySide: Boolean = false,
-    header: (@Composable () -> Unit)? = null,
     page: @Composable (page: Int) -> Unit,
 ) {
-    val titleAndNote = @Composable {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
@@ -89,33 +87,15 @@ private fun TitledChordPager(
                     .padding(horizontal = 24.dp),
             )
         }
-    }
 
-    if (sideBySide) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                header?.invoke()
-                titleAndNote()
-            }
-            HorizontalIndicatorPager(modifier = modifier.weight(1f), pageCount = pageCount) { pageIndex -> page(pageIndex) }
-        }
-    } else {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            titleAndNote()
-            HorizontalIndicatorPager(modifier = modifier, pageCount = pageCount) { pageIndex -> page(pageIndex) }
+        HorizontalIndicatorPager(
+            modifier = modifier,
+            pageCount = pageCount
+        ) { pageIndex ->
+            page(pageIndex)
         }
     }
 }
-
-/** The height of a chord diagram: less beside the title, where the window is short */
-private fun diagramHeight(sideBySide: Boolean) = if (sideBySide) 200.dp else 240.dp
 
 /**
  * An info icon that shows [text] in a tooltip when it's tapped, until something else is
@@ -152,15 +132,13 @@ fun PianoChordPager(
     useFlats: Boolean,
     modifier: Modifier = Modifier,
     notation: ChordNotation = ChordNotation.English,
-    sideBySide: Boolean = false,
-    header: (@Composable () -> Unit)? = null,
 ) {
-    TitledChordPager(title = title, pageCount = voicings.size, modifier = modifier, sideBySide = sideBySide, header = header) { page ->
+    TitledChordPager(title = title, pageCount = voicings.size, modifier = modifier) { page ->
         val voicing = voicings[page]
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(diagramHeight(sideBySide))
+                .height(240.dp)
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -201,23 +179,13 @@ fun ChordPager(
     chordVariations: List<ChordVariation>,
     info: String? = null,
     note: String? = null,
-    sideBySide: Boolean = false,
-    header: (@Composable () -> Unit)? = null,
 ) {
-    TitledChordPager(
-        title = title,
-        pageCount = chordVariations.size,
-        modifier = modifier,
-        info = info,
-        note = note,
-        sideBySide = sideBySide,
-        header = header,
-    ) { page ->
+    TitledChordPager(title = title, pageCount = chordVariations.size, modifier = modifier, info = info, note = note) { page ->
         ChordDiagram(
             variation = chordVariations[page],
             modifier = Modifier
                 .fillMaxWidth()
-                .height(diagramHeight(sideBySide)),
+                .height(240.dp),
         )
     }
 }

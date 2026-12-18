@@ -74,5 +74,6 @@ fun Message.stringRes(): Int = when (this) {
     Message.PlaylistShareSignInNeeded -> R.string.message_playlist_share_sign_in_needed
     Message.PlaylistUnshareFailed -> R.string.message_playlist_unshare_failed
     Message.SharingNoInternet -> R.string.message_sharing_no_internet
+    Message.SharingQueued -> R.string.message_sharing_queued
     Message.TabJoinToOpen -> R.string.message_tab_join_to_open
 }

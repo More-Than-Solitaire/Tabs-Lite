@@ -26,10 +26,16 @@ object TabPageLayout {
         if (smallestScreenWidthDp >= LARGE_SCREEN_MIN_WIDTH_DP) systemDefaultSp * LARGE_SCREEN_TEXT_SCALE else systemDefaultSp
 
     /**
-     * Whether pinned chords go in a rail down the side rather than a row across the top: in a
-     * landscape window ([widthDp] wider than [heightDp]), where a row would take height from the tab
+     * Whether a window [widthDp] wide and [heightDp] high is landscape, which has its own pinned
+     * chords setting ([TabChordsUiState.isPinned])
      */
-    fun chordsInRail(widthDp: Float, heightDp: Float): Boolean = widthDp > heightDp
+    fun isLandscape(widthDp: Float, heightDp: Float): Boolean = widthDp > heightDp
+
+    /**
+     * Whether pinned chords go in a rail down the side rather than a row across the top: in a
+     * landscape window, where a row would take height from the tab
+     */
+    fun chordsInRail(widthDp: Float, heightDp: Float): Boolean = isLandscape(widthDp, heightDp)
 
     /**
      * The most chord diagrams across the pinned chord rail can be until the user chooses its width:

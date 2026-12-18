@@ -39,6 +39,8 @@ describe('pianoVoicings', () => {
     expect(notes('G7sus4')).toEqual(['G', 'C', 'D', 'F']);
     expect(notes('C7#5')).toEqual(['C', 'E', 'G#', 'A#']);
     expect(notes('Caug7')).toEqual(['C', 'E', 'G#', 'A#']);
+    expect(notes('C+7')).toEqual(['C', 'E', 'G#', 'A#']);
+    expect(notes('C+9')).toEqual(['C', 'E', 'G#', 'A#', 'D']);
   });
 
   it('builds sixths and added notes', () => {

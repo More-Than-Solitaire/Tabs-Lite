@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
@@ -428,6 +429,8 @@ private fun TabDestination(
         }
     }
     val remote = state.cast.remote
+    // kept while the tab is cast, when the phone shows the remote instead, so it's back where it was
+    val tabScrollState = rememberLazyListState()
     if (remote != null) {
         val remoteActions = remember(viewModel) {
             TabRemoteActions(
@@ -459,6 +462,7 @@ private fun TabDestination(
                     onPlaylistSelected = viewModel::onAddPlaylistDialogPlaylistSelected,
                     onAddToPlaylist = viewModel::onAddToPlaylist,
                     onCreatePlaylist = viewModel::onCreatePlaylist,
+                    onSendFeedback = viewModel::sendFeedback,
                 )
             },
             onUserMessageShown = viewModel::onUserMessageShown,
@@ -476,6 +480,7 @@ private fun TabDestination(
     } else CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
         TabScreen(
             state = state,
+            scrollState = tabScrollState,
             onNavigateBack = onNavigateBack,
             onNavigateToTabByTabId = { onNavigateToTabVersionById(it, UsageMetrics.TabSource.VERSION) },
             onArtistClicked = onNavigateToArtistIdSongList,
@@ -560,6 +565,9 @@ private fun TabDestination(
 
 //#endregion
 
+/** The song (1) and artist (2) placeholders in R.string.tab_title_song_by_artist */
+private val TITLE_PLACEHOLDER = Regex("%([12])\\\$s")
+
 @Composable
 fun TabScreen(
     state: TabUiState,
@@ -586,7 +594,7 @@ fun TabScreen(
     onInstrumentSelected: (instrument: Instrument) -> Unit,
     onTuningSelected: (tuning: ChordTuning) -> Unit,
     onUseFlatsToggled: (useFlats: Boolean, from: UseFlatsToggleLocation) -> Unit,
-    onChordsPinnedToggled: (pinChords: Boolean) -> Unit,
+    onChordsPinnedToggled: (pinChords: Boolean, landscape: Boolean) -> Unit,
     onPinnedChordColumnsChange: (columns: Int) -> Unit = {},
     onExport: (format: TabFileFormat, exportFile: String) -> Unit,
     onUserMessageShown: () -> Unit,
@@ -612,6 +620,8 @@ fun TabScreen(
     onEditOwnClick: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
     onSubmitForReview: () -> Unit = {},
     onCancelReview: () -> Unit = {},
+    /** How far the tab is scrolled, which the caller keeps when the screen is left for a while (casting) */
+    scrollState: LazyListState = rememberLazyListState(),
     onDeleteTab: () -> Unit = {},
     /**
      * Opens the share dialog of a private tab, which shares it with people rather than with its link
@@ -655,36 +665,44 @@ fun TabScreen(
     val context = LocalContext.current
     // a file the user picked to import, while they choose whether it's a fix or a new version
     var importUri by rememberSaveable { mutableStateOf<String?>(null) }
-    // handle autoscroll
-    val scrollState = rememberLazyListState()
     val tab = state.tab
     // create clickable title
     val songName = tab?.songName ?: "..."
     val artistName = tab?.artistName ?: "..."
     val artistId = tab?.artistId
-    val titleBuilder = remember(songName, artistName, artistId) {
+    // "%1$s by %2$s", in the user's language, with the artist's name a link
+    val titleTemplate = stringResource(R.string.tab_title_song_by_artist)
+    val titleBuilder = remember(songName, artistName, artistId, titleTemplate) {
         buildAnnotatedString {
-            append(songName)
-            append(" by ")
-            // make the artist name clickable
-            withLink(
-                link = LinkAnnotation.Clickable(
-                    tag = "artistId",
-                    linkInteractionListener = LinkInteractionListener {
-                        AppLog.d(TAG, "artist $artistId ($artistName) clicked")
-                        if (!artistId.isNullOrEmpty()) {
-                            onArtistClicked(artistId, artistName)
+            var start = 0
+            for (placeholder in TITLE_PLACEHOLDER.findAll(titleTemplate)) {
+                append(titleTemplate.substring(start, placeholder.range.first))
+                start = placeholder.range.last + 1
+                if (placeholder.groupValues[1] == "1") {
+                    append(songName)
+                    continue
+                }
+                // make the artist name clickable
+                withLink(
+                    link = LinkAnnotation.Clickable(
+                        tag = "artistId",
+                        linkInteractionListener = LinkInteractionListener {
+                            AppLog.d(TAG, "artist $artistId ($artistName) clicked")
+                            if (!artistId.isNullOrEmpty()) {
+                                onArtistClicked(artistId, artistName)
+                            }
                         }
-                    }
-                )) {
-                append(artistName)
+                    )
+                ) {
+                    append(artistName)
+                }
             }
+            append(titleTemplate.substring(start))
         }
     }
     val playlist = state.playlist
     // tabs without chords (e.g. bass or drum tabs) have nothing to transpose or pin
     val hasChords = state.hasChords
-    val chordsPinned = state.chords.pinned && hasChords
 
     // chord following
     val followingChords = state.wantsMicrophone
@@ -720,6 +738,9 @@ fun TabScreen(
     BoxWithConstraints(modifier = Modifier.fillMaxSize().then(tvFocus)) {
     val smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp.toFloat()
     val largeScreen = smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP
+    // portrait and landscape each remember whether the chords are pinned
+    val landscape = TabPageLayout.isLandscape(maxWidth.value, maxHeight.value)
+    val chordsPinned = state.chords.isPinned(landscape) && hasChords
     // in landscape the pinned chords go down the side, rather than taking height from the tab
     val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
     val chordsInHeader = chordsPinned && !chordsInRail
@@ -731,8 +752,11 @@ fun TabScreen(
     var startedAtContent by rememberSaveable { mutableStateOf(false) }
     if (startAtContent && !startedAtContent && state.content.isNotEmpty()) {
         LaunchedEffect(Unit) {
-            // the pinned chords stick to the top, and would cover the first lines
-            scrollState.scrollToItem(stickyHeaderItemIndex ?: firstBlockItemIndex)
+            // the pinned chords stick to the top, and would cover the first lines. Unless the user
+            // has scrolled already, before casting the tab and coming back from it.
+            if (scrollState.firstVisibleItemIndex == 0 && scrollState.firstVisibleItemScrollOffset == 0) {
+                scrollState.scrollToItem(stickyHeaderItemIndex ?: firstBlockItemIndex)
+            }
             startedAtContent = true
         }
     }
@@ -883,7 +907,7 @@ fun TabScreen(
                 onPlaylistSelectionChange = onAddPlaylistDialogPlaylistSelected,
                 selectPlaylistConfirmButtonEnabled = state.addToPlaylist.selected != null,
                 onExport = onExport,
-                onChordsPinnedToggled = onChordsPinnedToggled,
+                onChordsPinnedToggled = { onChordsPinnedToggled(it, landscape) },
                 onEditTabClick = {
                     if (tab != null) {
                         importUri = null
@@ -1203,8 +1227,6 @@ fun TabScreen(
     UserMessageSnackbarHost(
         message = state.userMessage,
         onMessageShown = onUserMessageShown,
-        // above the autoscroll button, which would otherwise be covered while the message shows
-        bottomClearance = AUTOSCROLL_BUTTON_HEIGHT_CLEARANCE,
     )
 
     // keep the chord being played in view while following chords
@@ -1306,7 +1328,7 @@ private fun TabViewPreview() {
                 myNote = "Capo 2 when playing with Sam.",
                 canEditNote = true,
                 fontSizeSp = FALLBACK_FONT_SIZE_SP,
-                chords = TabChordsUiState(pinned = true),
+                chords = TabChordsUiState(pinnedInPortrait = true),
             ),
             onNavigateBack = { },
             onPlaylistNextSongClick = { },
@@ -1335,7 +1357,7 @@ private fun TabViewPreview() {
             onRate = { },
             onSignInToRate = { },
             onNavigateToTabByTabId = { _ -> },
-            onChordsPinnedToggled = { },
+            onChordsPinnedToggled = { _, _ -> },
             onNewVersionClick = { _, _, _ -> },
             onSuggestFixClick = { _, _, _ -> },
         )

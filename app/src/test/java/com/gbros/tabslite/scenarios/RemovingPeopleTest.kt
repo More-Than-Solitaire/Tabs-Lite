@@ -141,6 +141,33 @@ class RemovingPeopleTest {
     }
 
     @Test
+    fun someoneRemovedOfflineIsShownRemovedAndIsOnceBackOnline() = app.scenario {
+        val privateTab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        val (playlist, link) = bobJoinsAlicesPlaylist(privateTab)
+        val screen = alicesShareDialog(playlist)
+
+        // Firestore keeps the writes until it's back online, and they can't be taken back
+        remotePlaylists.online.value = false
+        screen.tapRemoveMember("Bobby")
+        screen.state.shown()
+        screen.confirmRemoval(InviteLinksChoice.Cancel)
+        val shown = screen.state.shown()
+        assertEquals(Message.SharingQueued, shown.userMessage?.message)
+        assertFalse(shown.userMessage!!.isError)
+        assertEquals(emptyList<String>(), shown.people?.map { it.name })
+        assertEquals(0, shown.memberCount)
+        assertEquals(listOf("bob"), remotePlaylists.membersOf(playlist.syncId))
+
+        remotePlaylists.online.value = true
+        settle()
+
+        assertEquals(emptyList<String>(), remotePlaylists.membersOf(playlist.syncId))
+        assertEquals(0, screen.state.shown().memberCount)
+        signIn("bob")
+        assertEquals(JoinStatus.Failed(Message.InviteNotWorking), join(link, "Bobby"))
+    }
+
+    @Test
     fun someoneWhoseRemovalFailedIsStillListedToTryAgain() = app.scenario {
         val privateTab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
         val (playlist, _) = bobJoinsAlicesPlaylist(privateTab)

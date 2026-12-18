@@ -312,6 +312,7 @@ extension SharedStubs.SongVersionUiState {
 extension SharedStubs.TabRemoteUiState {
     init(_ remote: Shared.TabRemoteUiState) {
         self.init(tvName: remote.tvName)
+        isConnecting = remote.connecting
         isReconnecting = remote.reconnecting
         problem = remote.problem.map { SharedStubs.MessageKey($0) }
         canRetry = remote.canRetry
@@ -334,6 +335,7 @@ extension SharedStubs.CastBarUiState {
         isVisible = state.visible
         tvName = state.tvName
         title = state.title
+        isConnecting = state.connecting
         isReconnecting = state.reconnecting
         tabId = state.tabId
         entryId = state.entryId.map { Int($0.int32Value) }
@@ -388,7 +390,8 @@ extension SharedStubs.TabUiState {
         chords.chordNotation = state.chords.chordNotation.sameCase(in: SharedStubs.ChordNotation.self)
         chords.isPlus = state.chords.isPlus
         chords.proAvailable = state.chords.proAvailable
-        chords.pinned = state.chords.pinned
+        chords.pinnedInPortrait = state.chords.pinnedInPortrait
+        chords.pinnedInLandscape = state.chords.pinnedInLandscape
         chords.pinnedColumns = state.chords.pinnedColumns.map { Int($0.intValue) }
         chords.pinnedVariations = state.chords.pinnedVariations.map(SharedStubs.ChordVariation.init)
         chords.pinnedPianoChords = state.chords.pinnedPianoChords.map(SharedStubs.PianoChordVoicing.init)

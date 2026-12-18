@@ -39,16 +39,27 @@ class FakeCastTransport(private val tvName: String = "Living room TV") : CastTra
     /** Make the next [connect] fail with [message] */
     var failNextConnectWith: String? = null
 
+    /** Make the next [connect] stop at [CastConnection.Connecting], as while the TV app opens, until [tvAppOpens] */
+    var holdNextConnect = false
+
     override suspend fun connect(deviceId: String) {
-        _connection.value = CastConnection.Connecting
+        _connection.value = CastConnection.Connecting(tvName)
         val failure = failNextConnectWith
         failNextConnectWith = null
-        if (failure != null) {
+        if (holdNextConnect) {
+            holdNextConnect = false
+            connectedTo = deviceId
+        } else if (failure != null) {
             _connection.value = CastConnection.Failed(failure)
         } else {
             connectedTo = deviceId
             _connection.value = CastConnection.Connected(tvName)
         }
+    }
+
+    /** The TV app opened, so a connection [holdNextConnect] held starts */
+    fun tvAppOpens() {
+        _connection.value = CastConnection.Connected(tvName)
     }
 
     override suspend fun send(message: String) {

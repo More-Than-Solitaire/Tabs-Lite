@@ -23,8 +23,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -227,6 +229,8 @@ class TunerViewModel(
                     pitch.detect(window)
                 }
                 .flowOn(audioDispatcher)
+                // keep only the latest few readings if the screen falls behind, so the needle doesn't lag
+                .buffer(capacity = READING_BUFFER, onBufferOverflow = BufferOverflow.DROP_OLDEST)
                 .catch { ex ->
                     if (ex is CancellationException) throw ex
                     AppLog.w(TAG, "Tuner audio failed: ${ex.message}", ex)
@@ -382,5 +386,10 @@ class TunerViewModel(
         private const val TRAIL_LENGTH = 140
         private const val TONE_IGNORE_MS = 2600L
         private const val AUTO_ADVANCE_DELAY_MS = 800L
+
+        /**
+         * Readings kept for the screen if it falls behind; older ones are dropped
+         */
+        private const val READING_BUFFER = 4
     }
 }

@@ -1,6 +1,11 @@
 package com.gbros.tabslite.scenarios
 
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
+import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.tab.TabFileFormat
@@ -20,6 +25,9 @@ import org.robolectric.RobolectricTestRunner
 class FilesAndMicrophoneTest {
     @get:Rule
     val app = TestApp()
+
+    @get:Rule
+    val compose = createComposeRule()
 
     private val chordTab = "[Verse]\n[tab]{ch:C}Hey there {ch:G}Delilah[/tab]"
 
@@ -174,6 +182,31 @@ class FilesAndMicrophoneTest {
         val message = tab.state.shown().userMessage
         assertEquals(Message.ChordFollowMicrophoneError, message?.message)
         assertEquals(true, message?.isError)
+        assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
+    }
+
+    @Test
+    fun theMicrophoneErrorCanBeClosed() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        tab.tapAutoscroll()
+        settle()
+        microphone.failing = true
+        tab.startListening()
+        settle()
+        val message = tab.state.shown().userMessage
+        var closed = false
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            AppTheme { UserMessageSnackbarHost(message = message, onMessageShown = { closed = true }) }
+        }
+        compose.mainClock.advanceTimeBy(500)
+
+        compose.onNodeWithContentDescription("Dismiss").performClick()
+        compose.mainClock.advanceTimeBy(500)
+
+        assertTrue(closed)
+        // closing it doesn't bring chord following back until the user picks it again
         assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
     }
 

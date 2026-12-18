@@ -620,6 +620,11 @@ class TestTabScreen internal constructor(
     fun makePinnedChordsWide(columns: Int) = viewModel.onPinnedChordColumnsChange(columns)
 
     /**
+     * Tap the pin button, with the screen in [landscape] or portrait
+     */
+    fun pinChords(pinned: Boolean, landscape: Boolean) = viewModel.onChordsPinnedToggled(pinned, landscape)
+
+    /**
      * Stop showing the tab on the TV (the Stop button of the remote)
      */
     fun stopCasting() = viewModel.onCastStop()

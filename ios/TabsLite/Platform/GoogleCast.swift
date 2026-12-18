@@ -81,7 +81,7 @@ final class GoogleCastBridge: NSObject, Shared.CastBridge, GCKSessionManagerList
     // All of these are optional, so one with the wrong name would compile and never be called:
     // GoogleCastTests checks that each is the Objective-C method the SDK calls.
 
-    func sessionManager(_ sessionManager: GCKSessionManager, willStart session: GCKSession) { listener?.onConnecting() }
+    func sessionManager(_ sessionManager: GCKSessionManager, willStart session: GCKSession) { listener?.onConnecting(tvName: Self.name(of: session)) }
 
     func sessionManager(_ sessionManager: GCKSessionManager, didStart session: GCKSession) { attach(session) }
 

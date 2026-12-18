@@ -176,7 +176,8 @@ object PianoChord {
             at("°") || at("o") -> { third = 3; fifth = 6; diminished = true; i += 1 }
             at("ø") -> { third = 3; fifth = 6; seventh = 10; i += 1 }
             at("aug") -> { fifth = 8; i += 3 }
-            at("+") && suffix.getOrNull(i + 1)?.isAsciiDigit() != true -> { fifth = 8; i += 1 }
+            // augmented, or an augmented seventh, ninth, ... (C+7 is Caug7). C+5 is read in the loop.
+            at("+") && suffix.drop(i + 1).takeWhile { it.isAsciiDigit() }.let { it.isEmpty() || it in AUGMENTED_EXTENSIONS } -> { fifth = 8; i += 1 }
         }
 
         while (i < suffix.length) {
@@ -245,4 +246,7 @@ object PianoChord {
      * as numbers
      */
     private fun Char.isAsciiDigit() = this in '0'..'9'
+
+    /** The extensions an augmented chord's + can come right before, as in C+7 */
+    private val AUGMENTED_EXTENSIONS = setOf("7", "9", "11", "13")
 }

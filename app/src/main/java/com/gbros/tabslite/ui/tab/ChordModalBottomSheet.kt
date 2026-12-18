@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -82,10 +81,7 @@ fun ChordModalBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val windowSize = currentWindowSize()
-    // a phone in landscape: the settings and chord name go beside the diagrams, in a wider sheet with no drag
-    // handle, so the diagrams aren't squeezed into what's left of the height
-    val sideBySide = windowSize.isShortAndWide
-    val sheetWidth = if (sideBySide) minOf(windowSize.width, 720.dp) else minOf(windowSize.width, windowSize.height, 640.dp)
+    val sheetWidth = minOf(windowSize.width, windowSize.height, 640.dp)
     // where the window is wide, the sheet sits at the end, so the tab stays in view beside it, but clear of the
     // navigation buttons or a cutout there
     val endPadding = WindowInsets.safeDrawing.asPaddingValues().calculateEndPadding(LocalLayoutDirection.current)
@@ -95,10 +91,9 @@ fun ChordModalBottomSheet(
         modifier = Modifier.padding(start = startPadding, end = endPadding),
         sheetState = sheetState,
         onDismissRequest = onDismiss,
-        sheetMaxWidth = sheetWidth,
-        dragHandle = if (sideBySide) null else ({ BottomSheetDefaults.DragHandle() }),
+        sheetMaxWidth = sheetWidth
     ) {
-        val header = @Composable {
+        Column {
             FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -126,9 +121,6 @@ fun ChordModalBottomSheet(
                     onNotationChange = onNotationChange,
                 )
             }
-        }
-        Column(modifier = if (sideBySide) Modifier.padding(top = 16.dp) else Modifier) {
-            if (!sideBySide) header()
             if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
                 // piano chords are generated locally, so there's no loading state to wait for
                 PianoChordPager(
@@ -136,9 +128,7 @@ fun ChordModalBottomSheet(
                     voicings = pianoVoicings,
                     useFlats = useFlats,
                     notation = notation,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                    sideBySide = sideBySide,
-                    header = header,
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
             } else if (instrument != Instrument.Piano && loadingState is LoadingState.Success) {
                 val shownSimplerChord = simplerChord?.let(notation::display)
@@ -151,16 +141,12 @@ fun ChordModalBottomSheet(
                     // with nothing to draw there's room to say why; otherwise the diagram needs it
                     info = missingNote.takeIf { chordVariations.isNotEmpty() },
                     note = missingNote.takeIf { chordVariations.isEmpty() },
-                    sideBySide = sideBySide,
-                    header = header,
                 )
             } else {
-                if (sideBySide) header()
                 // show loading progress indicator
                 Box(
                     modifier = Modifier
-                        // the size of the components above added together, minus the text
-                        .height(if (sideBySide) 240.dp else 344.dp)
+                        .height(344.dp)  // this is the size of the components above added together, minus the text
                         .fillMaxWidth()
                         .padding(all = 16.dp),
                     contentAlignment = Alignment.Center

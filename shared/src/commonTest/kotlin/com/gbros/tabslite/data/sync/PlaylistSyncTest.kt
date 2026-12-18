@@ -83,6 +83,21 @@ class PlaylistSyncTest {
     }
 
     @Test
+    fun playlistSyncedBeforeAndUnchangedWhoseTombstoneWasCleanedUpIsDeletedHere() {
+        val playlist = local(content("a"))
+        assertEquals(Action.DeleteLocal("p1"), PlaylistSync.decide("p1", playlist, null, playlist.content.hash))
+    }
+
+    @Test
+    fun favoritesMissingFromTheAccountIsUploadedEvenIfUnchanged() {
+        val favorites = local(content("a"), syncId = PlaylistSync.FAVORITES_SYNC_ID)
+        assertEquals(
+            Action.Upload(PlaylistSync.FAVORITES_SYNC_ID, favorites),
+            PlaylistSync.decide(PlaylistSync.FAVORITES_SYNC_ID, favorites, null, favorites.content.hash),
+        )
+    }
+
+    @Test
     fun newRemotePlaylistIsDownloaded() {
         val playlist = remote(content("a"))
         assertEquals(Action.ApplyRemote("p1", playlist), PlaylistSync.decide("p1", null, playlist, null))

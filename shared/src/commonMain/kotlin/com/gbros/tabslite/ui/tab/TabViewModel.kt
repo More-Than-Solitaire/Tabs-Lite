@@ -236,9 +236,15 @@ data class TabChordsUiState(
     val proAvailable: Boolean = true,
 
     /**
-     * Whether the user wants chord diagrams pinned to the top (tabs without chords show none anyway)
+     * Whether the user wants chord diagrams pinned to the top in portrait (tabs without chords show
+     * none anyway)
      */
-    val pinned: Boolean = Settings().pinChords,
+    val pinnedInPortrait: Boolean = Settings().pinChords,
+
+    /**
+     * Whether the user wants chord diagrams pinned down the side in landscape
+     */
+    val pinnedInLandscape: Boolean = Settings().pinChordsInLandscape,
 
     /**
      * How many chords wide the user made the pinned chords in landscape, or null for as many as it
@@ -267,6 +273,12 @@ data class TabChordsUiState(
      * The tunings the chord sheet offers for [instrument], with Pro ones left out as for [instrumentOptions]
      */
     val tuningOptions: List<ChordTuning> get() = ChordTuning.forInstrument(instrument).filter { proAvailable || !it.isPlus }
+
+    /**
+     * Whether the user wants the chords pinned in a [landscape] window ([TabPageLayout.isLandscape])
+     * or a portrait one
+     */
+    fun isPinned(landscape: Boolean): Boolean = if (landscape) pinnedInLandscape else pinnedInPortrait
 }
 
 /**
@@ -376,12 +388,14 @@ data class TabCastUiState(
 /**
  * The TV this phone controls, and what it shows ([tv] is null until it has said anything)
  *
+ * @param connecting The session is still starting, while the TV app opens, so nothing can be sent yet
  * @param reconnecting The link to the TV dropped and may come back by itself
  * @param problem Why the TV doesn't show the tab, once waiting for it has been given up
  */
 data class TabRemoteUiState(
     val tvName: String,
     val tv: CastTvMessage.State? = null,
+    val connecting: Boolean = false,
     val reconnecting: Boolean = false,
     val problem: Message? = null,
 ) {
@@ -929,7 +943,8 @@ class TabViewModel(
             proAvailable = account.proAvailable,
             useFlats = settings.useFlats,
             chordNotation = settings.chordNotation,
-            pinned = settings.pinChords,
+            pinnedInPortrait = settings.pinChords,
+            pinnedInLandscape = settings.pinChordsInLandscape,
             pinnedColumns = settings.pinnedChordColumns,
             simplify = simplifyUiState(settings, isPlus, phoneSimplify),
         )
@@ -1141,6 +1156,8 @@ class TabViewModel(
     } else {
         combine(cast.uiState, cast.tvState, castProblem) { ui, tv, problem ->
             when (ui) {
+                // the remote opens at once, rather than after the seconds the TV app takes to open
+                is CastUiState.Connecting -> TabRemoteUiState(ui.tvName, connecting = true)
                 is CastUiState.Connected -> TabRemoteUiState(ui.tvName, tv, problem = problem)
                 is CastUiState.Reconnecting -> TabRemoteUiState(ui.tvName, tv, reconnecting = true)
                 else -> null
@@ -1419,7 +1436,9 @@ class TabViewModel(
 
     /**
      * Send the problem the user reported with this tab from its menu, with [screenshot] of the tab
-     * if they kept it
+     * if they kept it. Sent from the remote while casting, it also says how casting stands and has
+     * the cast session's ID, which the TV's error reports are tagged with too
+     * ([CastRepository.SESSION_TAG]).
      */
     fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
         if (message.isBlank()) return
@@ -1427,11 +1446,28 @@ class TabViewModel(
             signedIn = account.signedInUid.value != null,
             pro = account.isPlus.value,
             "tab_id" to (source.value?.tab?.tabId ?: tabId),
+            *castFeedbackTags(),
         )
         viewModelScope.launch {
             val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
             screen.update { it.copy(userMessage = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)) }
         }
+    }
+
+    /** What feedback sent from the remote says about casting; nothing while not casting */
+    private fun castFeedbackTags(): Array<Pair<String, Any?>> {
+        val cast = cast ?: return emptyArray()
+        val castState = when (cast.uiState.value) {
+            is CastUiState.Connected -> "connected"
+            is CastUiState.Reconnecting -> "reconnecting"
+            else -> return emptyArray()
+        }
+        return arrayOf(
+            CastRepository.SESSION_TAG to cast.sessionId,
+            "cast_state" to castState,
+            "cast_tv_tab_id" to cast.tvState.value?.tabId,
+            "cast_problem" to castProblem.value?.name,
+        )
     }
 
     /**
@@ -1960,8 +1996,14 @@ class TabViewModel(
         viewModelScope.launch { settings.setFontStyle(style) }
     }
 
-    fun onChordsPinnedToggled(pinChords: Boolean) {
-        viewModelScope.launch { settings.setPinChords(pinChords) }
+    /**
+     * Pin or unpin the chords in the orientation the screen is in ([landscape] or portrait), in this
+     * tab and in other tabs. Each orientation remembers its own choice.
+     */
+    fun onChordsPinnedToggled(pinChords: Boolean, landscape: Boolean) {
+        viewModelScope.launch {
+            if (landscape) settings.setPinChordsInLandscape(pinChords) else settings.setPinChords(pinChords)
+        }
     }
 
     /**
@@ -2154,8 +2196,8 @@ class TabViewModel(
             }
             viewModelScope.launch {
                 // the remote replaces this tab, so nothing here could stop it scrolling, or listening for chords
-                cast.uiState.map { it is CastUiState.Connected }.distinctUntilChanged().collect { connected ->
-                    if (connected) screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
+                cast.uiState.map { it is CastUiState.Connecting || it is CastUiState.Connected }.distinctUntilChanged().collect { casting ->
+                    if (casting) screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
                 }
             }
             viewModelScope.launch { screenShown.collect { cast.tabScreenShown(this@TabViewModel, it) } }
@@ -2371,7 +2413,7 @@ class TabViewModel(
                     content = command.markup,
                 )
             }
-            is CastCommand.PinChords -> onChordsPinnedToggled(command.chords.isNotEmpty())
+            is CastCommand.PinChords -> onChordsPinnedToggled(command.chords.isNotEmpty(), landscape = true)  // a TV is landscape
             else -> Unit
         }
     }

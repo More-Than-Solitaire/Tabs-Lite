@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.emptyFlow
 /** Where the link to the TV stands, as the platform's transport sees it */
 sealed interface CastConnection {
     data object Disconnected : CastConnection
-    data object Connecting : CastConnection
+    /** A session is starting: the TV app is being launched on [tvName], which can take a few seconds */
+    data class Connecting(val tvName: String) : CastConnection
     data class Connected(val tvName: String) : CastConnection
 
     /** The link to the TV dropped (Wi-Fi went away), and the platform is trying to get it back */

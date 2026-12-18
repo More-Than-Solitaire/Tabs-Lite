@@ -44,5 +44,27 @@ internal suspend fun <T> withWriteTimeout(write: suspend () -> T): T = try {
     throw TabsBackend.NoInternetException("The server didn't answer", ex)
 }
 
+/**
+ * A write was sent, but the server didn't confirm it in time, most likely because the device is
+ * offline. Firestore can't take back a write it has queued: it keeps it and sends it once the
+ * device is back online, so the change takes effect then (unless the server refuses it). The user
+ * is told so, rather than that it failed, and the screen shows the change as made.
+ */
+class WriteQueuedException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * Run [write], a Firestore write that Firestore queues while offline (not a transaction, which
+ * fails offline), waiting at most [SERVER_WRITE_TIMEOUT_MS] for the server to confirm it. Anything
+ * it reads first must be read from the server, which fails at once offline, so a timeout means the
+ * write was sent.
+ *
+ * @throws WriteQueuedException if the server didn't confirm it in time
+ */
+internal suspend fun <T> withQueuedWriteTimeout(write: suspend () -> T): T = try {
+    withTimeout(SERVER_WRITE_TIMEOUT_MS) { write() }
+} catch (ex: TimeoutCancellationException) {
+    throw WriteQueuedException("The server didn't confirm the write in time; it's sent once the device is back online", ex)
+}
+
 /** How long a write to share something waits for the server to accept it */
 internal const val SERVER_WRITE_TIMEOUT_MS = 15_000L

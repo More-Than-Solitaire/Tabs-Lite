@@ -121,7 +121,7 @@ fun TabSummary(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     TextField(
-                        value = "Version $version",
+                        value = stringResource(R.string.tab_version_number, version),
                         onValueChange = {},
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionDropdownExpanded) },

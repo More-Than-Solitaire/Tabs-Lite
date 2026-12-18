@@ -73,5 +73,6 @@ enum class Message(val key: String) {
     PlaylistShareSignInNeeded("message_playlist_share_sign_in_needed"),
     PlaylistUnshareFailed("message_playlist_unshare_failed"),
     SharingNoInternet("message_sharing_no_internet"),
+    SharingQueued("message_sharing_queued"),
     TabJoinToOpen("message_tab_join_to_open"),
 }

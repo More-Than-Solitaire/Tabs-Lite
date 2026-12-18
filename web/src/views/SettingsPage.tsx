@@ -70,7 +70,11 @@ export function SettingsPage() {
         </label>
         <label class="check">
           <input type="checkbox" checked={prefs.pinChords} onChange={(e) => set({ pinChords: e.currentTarget.checked })} /> Pin the
-          chord diagrams to the top while scrolling
+          chord diagrams to the top while scrolling in portrait
+        </label>
+        <label class="check">
+          <input type="checkbox" checked={prefs.pinChordsLandscape} onChange={(e) => set({ pinChordsLandscape: e.currentTarget.checked })} />{' '}
+          Pin the chord diagrams beside the tab in landscape
         </label>
         <div class="chord-instrument-setting">
           <span>Chord diagrams for</span>

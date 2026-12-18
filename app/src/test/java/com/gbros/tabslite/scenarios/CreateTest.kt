@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.ui.common.Message
@@ -121,6 +122,30 @@ class CreateTest {
         assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
         val added = backend.tabsOf("Wonderwall").filter { it.tabId != wonderwall.tabId }
         assertEquals(listOf("[Verse]\n{ch:Em7}Today is gonna be the day that"), added.map { it.content })
+    }
+
+    @Test
+    fun aTabSentJustBeforeTheAppWasClosedIsNotAddedTwice() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val savedState = SavedStateHandle()
+        val screen = newCreateTab(wonderwall.songId, savedState = savedState)
+        screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
+        backend.failure = FakeTabsBackend.Failure.AnswerLost
+        screen.submitTab()
+        screen.state.shown()
+
+        // the app is closed in the background before the answer comes, and opened again
+        backend.failure = null
+        val reopened = newCreateTab(wonderwall.songId, savedState = savedState)
+        assertEquals("[Verse]\n{ch:Em7}Today is gonna be the day", reopened.state.shown().content)
+        reopened.submitTab()
+
+        assertEquals(LoadingState.Success, reopened.state.shown().submissionStatus)
+        val added = backend.tabsOf("Wonderwall").filter { it.tabId != wonderwall.tabId }
+        assertEquals(1, added.size)
     }
 
     @Test
@@ -357,6 +382,24 @@ class CreateTest {
         val createdTabId = screen.state.shown().createdTabId!!
 
         assertEquals("Recorded in 1995. This version leaves out the cello part.", newTabScreen(createdTabId).state.shown().tab?.versionDescription)
+    }
+
+    @Test
+    fun aFixCantBeSentWhenTheTabDidntLoad() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", difficulty = "intermediate")
+        backend.failure = FakeTabsBackend.Failure.Unexpected
+
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        screen.state.shown()
+        backend.failure = null
+        screen.typeContent("[Verse]\nOne line")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
+
+        val shown = screen.state.shown()
+        assertTrue(SubmitProblem.TabNotLoaded in shown.problems)
+        assertFalse(shown.canSubmit)
     }
 
     @Test

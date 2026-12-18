@@ -144,7 +144,7 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
     }
 
     override suspend fun readAccess(id: String): List<SharingRules.Access> = firestoreCall {
-        firestore.get(FirestoreQuery(access(id), null, limit = SharingRules.MAX_MEMBERS), serverOnly = true).documents.map { SharingRules.parseAccess(it.id, it.fields) }
+        firestore.get(FirestoreQuery(access(id), BridgedTabsBackend.ALL_ACCESS, limit = SharingRules.MAX_MEMBERS), serverOnly = true).documents.map { SharingRules.parseAccess(it.id, it.fields) }
     }
 
     override suspend fun readAccess(id: String, uid: String): SharingRules.Access? = firestoreCall {

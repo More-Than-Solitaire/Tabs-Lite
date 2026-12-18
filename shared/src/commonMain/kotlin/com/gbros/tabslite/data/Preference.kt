@@ -47,8 +47,11 @@ data class Preference(
         /** The [ThemeSelection] */
         const val APP_THEME: String = "APP_THEME"
 
-        /** Whether chord fingerings are pinned to the top of the tab screen */
+        /** Whether chord fingerings are pinned to the top of the tab screen in portrait */
         const val PIN_CHORDS: String = "PIN_CHORDS"
+
+        /** Whether chord fingerings are pinned down the side of the tab screen in landscape */
+        const val PIN_CHORDS_LANDSCAPE: String = "PIN_CHORDS_LANDSCAPE"
 
         /**
          * How many chords wide the user made the pinned chords down the side of the tab in

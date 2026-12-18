@@ -9,7 +9,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** What happens to the platform's Cast session, for [BridgedCastTransport] */
 interface CastBridgeListener {
-    fun onConnecting()
+    /** A session with [tvName] is starting */
+    fun onConnecting(tvName: String)
 
     /** A session started, or one whose link dropped has it back */
     fun onConnected(tvName: String)
@@ -53,8 +54,8 @@ class BridgedCastTransport(private val bridge: CastBridge) : CastTransport {
     init {
         bridge.start(
             object : CastBridgeListener {
-                override fun onConnecting() {
-                    _connection.value = CastConnection.Connecting
+                override fun onConnecting(tvName: String) {
+                    _connection.value = CastConnection.Connecting(tvName)
                 }
 
                 override fun onConnected(tvName: String) {

@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -184,43 +186,47 @@ fun AutoscrollFloatingActionButton(
 
         ) {
             if (!paused && mode == AutoscrollMode.Timed) {
-                // vertical slider thanks https://stackoverflow.com/a/71129399/3437608
-                Slider(
-                    value = sliderValue,
-                    valueRange = 0f..1f,
-                    onValueChange = { newValue ->
-                        sliderIsTouched = true
-                        onValueChange(newValue)
-                    },
-                    onValueChangeFinished = {
-                        sliderIsTouched = false
-                        onValueChangeFinished()
-                    },
-                    modifier = Modifier
-                        // shorter where there's little height (a phone in landscape), rather than
-                        // leaving none for the button under it
-                        .weight(1f, fill = false)
-                        .graphicsLayer {
-                            rotationZ = 270f
-                            transformOrigin = TransformOrigin(0f, 0f)
-                        }
-                        .layout { measurable, constraints ->
-                            val placeable = measurable.measure(
-                                Constraints(
-                                    minWidth = constraints.minHeight,
-                                    maxWidth = constraints.maxHeight,
-                                    minHeight = constraints.minWidth,
-                                    maxHeight = constraints.maxHeight,
-                                )
-                            )
-                            layout(placeable.height, placeable.width) {
-                                placeable.place(-placeable.width, 0)
+                // vertical slider thanks https://stackoverflow.com/a/71129399/3437608. Laid out left
+                // to right whatever the language, or right to left the rotation would put fast at
+                // the bottom.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Slider(
+                        value = sliderValue,
+                        valueRange = 0f..1f,
+                        onValueChange = { newValue ->
+                            sliderIsTouched = true
+                            onValueChange(newValue)
+                        },
+                        onValueChangeFinished = {
+                            sliderIsTouched = false
+                            onValueChangeFinished()
+                        },
+                        modifier = Modifier
+                            // shorter where there's little height (a phone in landscape), rather than
+                            // leaving none for the button under it
+                            .weight(1f, fill = false)
+                            .graphicsLayer {
+                                rotationZ = 270f
+                                transformOrigin = TransformOrigin(0f, 0f)
                             }
-                        }
-                        .width(if (LocalConfiguration.current.smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP) TABLET_SLIDER_LENGTH else SLIDER_LENGTH)
-                        .height(54.dp)
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(
+                                    Constraints(
+                                        minWidth = constraints.minHeight,
+                                        maxWidth = constraints.maxHeight,
+                                        minHeight = constraints.minWidth,
+                                        maxHeight = constraints.maxHeight,
+                                    )
+                                )
+                                layout(placeable.height, placeable.width) {
+                                    placeable.place(-placeable.width, 0)
+                                }
+                            }
+                            .width(if (LocalConfiguration.current.smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP) TABLET_SLIDER_LENGTH else SLIDER_LENGTH)
+                            .height(54.dp)
 
-                )
+                    )
+                }
             }
 
             if (!paused && canFollowChords) {
@@ -248,9 +254,6 @@ fun AutoscrollFloatingActionButton(
  * How long the button stays revealed after scrolling by hand stops
  */
 private const val REVEAL_AFTER_SCROLL_MS = 1_000L
-
-/** The height of the autoscroll button and the gap under it, for things at the bottom of the screen to stay above it */
-internal val AUTOSCROLL_BUTTON_HEIGHT_CLEARANCE = 56.dp + 16.dp
 private const val FADE_IN_MS = 150
 private const val FADE_OUT_MS = 400
 

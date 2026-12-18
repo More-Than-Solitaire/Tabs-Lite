@@ -49,12 +49,16 @@ internal class MissingTabDownloader(
      * @param unavailable Tabs the server doesn't have or won't return. They aren't tried again
      * until the app restarts.
      * @param waitingForInternet Whether the last download failed for lack of internet
+     * @param gaveUpRetrying Whether the automatic retries of downloads that failed for lack of
+     * internet while the device was connected ran out. They're tried again on a network change or
+     * [retry].
      */
     private data class Downloads(
         val fetching: Set<String> = emptySet(),
         val failed: Set<String> = emptySet(),
         val unavailable: Set<String> = emptySet(),
         val waitingForInternet: Boolean = false,
+        val gaveUpRetrying: Boolean = false,
     )
 
     private val downloads = MutableStateFlow(Downloads())
@@ -143,8 +147,9 @@ internal class MissingTabDownloader(
                 // still downloading, or not started yet
                 remaining.any { it !in state.failed } -> null
                 // the system blocks the app's network access (e.g. the screen is off), or says the
-                // device is connected: they're downloaded again once the network is back
-                state.waitingForInternet && network != NetworkState.None -> null
+                // device is connected and they're tried again soon: they're downloaded again once
+                // the network is back
+                state.waitingForInternet && network != NetworkState.None && !state.gaveUpRetrying -> null
                 // failed unexpectedly, or not connected. They're tried again later.
                 else -> state.waitingForInternet
             }
@@ -152,7 +157,7 @@ internal class MissingTabDownloader(
     }
 
     private fun retryFailed() {
-        downloads.update { it.copy(failed = emptySet(), waitingForInternet = false) }
+        downloads.update { it.copy(failed = emptySet(), waitingForInternet = false, gaveUpRetrying = false) }
         retries.update { it + 1 }
     }
 
@@ -165,7 +170,12 @@ internal class MissingTabDownloader(
     private fun scheduleAutomaticRetry() {
         if (networkState.value != NetworkState.Available) return
         val attempt = automaticRetries.load()
-        if (attempt >= AUTOMATIC_RETRY_DELAYS_MS.size) return
+        if (attempt >= AUTOMATIC_RETRY_DELAYS_MS.size) {
+            // the server still can't be reached: stop waiting for it, so an import finishes and
+            // says the rest are downloaded later
+            downloads.update { it.copy(gaveUpRetrying = true) }
+            return
+        }
         if (!automaticRetryScheduled.compareAndSet(false, true)) return
 
         scope.launch {

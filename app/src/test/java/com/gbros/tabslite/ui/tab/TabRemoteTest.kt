@@ -40,7 +40,7 @@ class TabRemoteTest {
                         tab = tab,
                         chords = TabChordsUiState(
                             instrument = Instrument.Piano,
-                            pinned = true,
+                            pinnedInPortrait = true,
                             pinnedPianoChords = listOf("G", "C").mapNotNull { PianoChord.voicings(it)?.firstOrNull() },
                         ),
                         playlist = TabPlaylistUiState(title = "Campfire", nextEntryId = 2),
@@ -50,7 +50,7 @@ class TabRemoteTest {
                         onStop = {}, onPlayPause = {}, onPage = {}, onSeek = {}, onTranspose = {}, onSimplify = {},
                         onUseFlats = { asked += "flats $it" },
                         onZoom = {}, onSpeed = {}, onRetry = {},
-                        onPinChords = { asked += "pin $it" },
+                        onPinChords = { pin, landscape -> asked += "pin $pin" + if (landscape) " in landscape" else "" },
                     ),
                     onNavigateBack = {},
                     onChordClick = { asked += "chord $it" },
@@ -86,12 +86,21 @@ class TabRemoteTest {
     }
 
     @Test
-    fun theMenuIsGoneWhileTheTvShowsAnotherTab() {
+    fun theMenuOnlySharesAndSendsFeedbackWhileTheTvShowsAnotherTab() {
         show(tv = CastTvMessage.State(tabId = "2", title = "Yesterday"), tab = Tab("1", songName = "Wonderwall", capo = 2))
-        compose.onNodeWithContentDescription("More").assertDoesNotExist()
-        // the one on the TV can still be shared
-        compose.onNodeWithContentDescription("Share").assertIsDisplayed()
+        compose.onNodeWithContentDescription("More").performClick()
+        // Favorites and playlists are for the phone's own tab; the one on the TV can still be shared
+        compose.onNodeWithText("Add to favorites").assertDoesNotExist()
+        compose.onNodeWithText("Share").assertIsDisplayed()
+        compose.onNodeWithText("Send feedback").assertIsDisplayed()
         compose.onNodeWithText("Capo: 2nd Fret").assertDoesNotExist()
+    }
+
+    @Test
+    fun feedbackCanBeSentWhileWaitingForTheTv() {
+        show(tv = null)
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Send feedback").assertIsDisplayed()
     }
 
     @Test

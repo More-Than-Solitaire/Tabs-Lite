@@ -167,7 +167,8 @@ fun PlaylistScreen(
     onNavigateBack: () -> Unit
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
-    var showShareDialog by remember { mutableStateOf(false) }
+    // saved like the confirmation of removing someone, which is in the ViewModel and shows over it
+    var showShareDialog by rememberSaveable { mutableStateOf(false) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -256,8 +257,9 @@ fun PlaylistScreen(
             onStopSharing = sharingActions.onStopSharing,
             onCreateInvite = sharingActions.onInvite,
             onRemoveMember = sharingActions.onRemoveMember,
-            onGetPro = { showShareDialog = false; onNavigateToAccount() },
-            onDismiss = { showShareDialog = false },
+            onGetPro = { showShareDialog = false; sharingActions.onDismissRemoveMember(); onNavigateToAccount() },
+            // a removal it was asking about goes with it, rather than showing when it's opened again
+            onDismiss = { showShareDialog = false; sharingActions.onDismissRemoveMember() },
         )
         state.confirmingRemoval?.let { asking ->
             RemovePersonDialog(

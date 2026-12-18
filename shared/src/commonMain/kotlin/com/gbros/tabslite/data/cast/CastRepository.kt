@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.cast
 
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
+import kotlin.random.Random
 
 /**
  * The phone as a remote for the TV app: sends [CastCommand]s and follows the TV's [tvState].
@@ -27,6 +29,7 @@ class CastRepository(
     private val transport: CastTransport,
     private val scope: CoroutineScope,
     private val seekIntervalMs: Long = 100,
+    private val newSessionId: () -> String = ::randomSessionId,
 ) {
     /** Whether this device can cast, to show or hide the feature */
     val available: Boolean get() = transport.available
@@ -35,7 +38,7 @@ class CastRepository(
         .map {
             when (it) {
                 CastConnection.Disconnected -> CastUiState.Idle
-                CastConnection.Connecting -> CastUiState.Connecting
+                is CastConnection.Connecting -> CastUiState.Connecting(it.tvName)
                 is CastConnection.Connected -> CastUiState.Connected(it.tvName)
                 is CastConnection.Reconnecting -> CastUiState.Reconnecting(it.tvName)
                 is CastConnection.Failed -> CastUiState.Error(it.message)
@@ -68,6 +71,16 @@ class CastRepository(
     /** Whether the tab screen [screen] is in front */
     fun tabScreenShown(screen: Any, shown: Boolean) = _tabScreens.update { if (shown) it + screen else it - screen }
 
+    /**
+     * A random ID for this cast session, made when it starts and kept while it reconnects; null
+     * while not casting. The TV gets it with every [CastCommand.OpenTab], and both devices tag their
+     * error reports with it ([SESSION_TAG]), as feedback sent from the remote is, so what the
+     * phone and the TV reported about the same session can be found together. It says nothing about
+     * who is casting.
+     */
+    @Volatile var sessionId: String? = null
+        private set
+
     /** Whether the TV has shown a tab in this session, also if the link dropped since */
     @Volatile private var tvShowedTab = false
 
@@ -91,9 +104,18 @@ class CastRepository(
                     requestedEntryId = null
                     tvShowedTab = false
                     ending = false
+                    if (sessionId != null) {
+                        sessionId = null
+                        ErrorReports.removeContextTag(SESSION_TAG)
+                    }
                 }
                 val reconnected = previous is CastConnection.Reconnecting
                 previous = it
+                if (it is CastConnection.Connected && sessionId == null) {
+                    val id = newSessionId()
+                    sessionId = id
+                    ErrorReports.setContextTag(SESSION_TAG, id)
+                }
                 when (it) {
                     // a session that got its link back isn't a new one
                     is CastConnection.Connected -> if (!reconnected) UsageMetrics.castSessionStarted(UsageMetrics.Outcome.SUCCESS)
@@ -147,7 +169,7 @@ class CastRepository(
     suspend fun open(tab: CastCommand.OpenTab, entryId: Int? = null) {
         requestedTabId = tab.tabId
         requestedEntryId = entryId
-        send(tab)
+        send(tab.copy(session = sessionId))
     }
 
     /** The TV already shows [tabId], which a phone screen shows too: follow it, as if it had been asked for */
@@ -171,5 +193,14 @@ class CastRepository(
     /** Seek to [percent] (0..1) through the tab, throttled */
     fun seekTo(percent: Float) {
         seeks.tryEmit(percent.coerceIn(0f, 1f))
+    }
+
+    companion object {
+        /** The tag both devices' error reports and feedback have the [sessionId] in */
+        const val SESSION_TAG = "cast_session"
+
+        /** 16 random hex digits: enough that two sessions never share one */
+        fun randomSessionId(random: Random = Random): String =
+            random.nextLong().toULong().toString(16).padStart(16, '0')
     }
 }

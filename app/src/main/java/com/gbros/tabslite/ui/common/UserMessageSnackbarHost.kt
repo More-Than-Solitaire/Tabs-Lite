@@ -3,7 +3,6 @@ package com.gbros.tabslite.ui.common
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
@@ -25,28 +24,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.viewFile
 
 /**
- * Shows [message] (if any) as a snackbar at the bottom of the screen, styled as an error if [UserMessage.isError].
+ * Shows [message] (if any) as a snackbar at the bottom of the screen, styled as an error if
+ * [UserMessage.isError], with an X to close it.
  * If it has a [UserMessage.file], a View button opens it in another app.
- * Swiping it sideways dismisses it early.
+ * Swiping it sideways dismisses it early too.
  * Calls [onMessageShown] once the snackbar has been dismissed, so the caller can clear the message.
  *
  * Place this as an overlay on top of the screen content; it fills the available space and aligns the snackbar itself.
- *
- * @param bottomClearance Extra room under the snackbar, to keep it above a button at the bottom of the screen
  */
 @Composable
 fun UserMessageSnackbarHost(
     message: UserMessage?,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
-    bottomClearance: Dp = 0.dp,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -61,6 +56,9 @@ fun UserMessageSnackbarHost(
                 message = text,
                 actionLabel = if (file != null) resources.getString(R.string.generic_action_view) else null,
                 duration = if (file != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                // can be closed before it times out, e.g. an error that the microphone couldn't be used, or one
+                // over a button such as the tab's autoscroll button
+                withDismissAction = true,
             )
             if (file != null && result == SnackbarResult.ActionPerformed && !context.viewFile(file.document, file.mimeType)) {
                 snackbarHostState.showSnackbar(resources.getString(R.string.message_no_app_for_file))
@@ -72,8 +70,7 @@ fun UserMessageSnackbarHost(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(bottom = bottomClearance),
+            .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.BottomCenter,
     ) {
         SnackbarHost(hostState = snackbarHostState) { data ->
@@ -83,6 +80,8 @@ fun UserMessageSnackbarHost(
                         snackbarData = data,
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        // the X, which is otherwise light, for a dark snackbar
+                        dismissActionContentColor = MaterialTheme.colorScheme.onErrorContainer,
                     )
                 } else {
                     Snackbar(snackbarData = data)

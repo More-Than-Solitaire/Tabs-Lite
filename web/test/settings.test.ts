@@ -6,7 +6,7 @@ const defaults = parsePreferences(undefined);
 
 describe('parsePreferences', () => {
   it('gives the defaults when nothing is stored', () => {
-    expect(defaults).toMatchObject({ theme: 'system', instrument: 'guitar', chordTunings: {}, simplifyLevel: ORIGINAL_LEVEL });
+    expect(defaults).toMatchObject({ theme: 'system', instrument: 'guitar', chordTunings: {}, simplifyLevel: ORIGINAL_LEVEL, pinChords: false, pinChordsLandscape: true });
     expect(defaults.chordCustomization).toEqual(NO_CUSTOMIZATION);
     expect(parsePreferences('dark')).toEqual(defaults);
   });
@@ -21,6 +21,7 @@ describe('parsePreferences', () => {
       fontStyle: 'modern',
       pageTurnerMode: 'pageDown',
       pinChords: true,
+      pinChordsLandscape: false,
       pinnedChordColumns: 3,
       favoritesSort: 'songName',
       simplifyLevel: 1,
@@ -40,6 +41,7 @@ describe('parsePreferences', () => {
       simplifyLevel: 99,
       chordCustomization: { added: ['MIN7', 'NOT_A_CHORD'], removed: 'all', keepBass: 'maybe' },
       pinChords: true,
+      pinChordsLandscape: 'no',
       pinnedChordColumns: 0,
     });
     expect(parsed).toEqual({ ...defaults, pinChords: true, chordCustomization: { added: ['MIN7'], removed: [], keepBass: null, keepRepeats: null } });

@@ -185,4 +185,25 @@ class SearchTest {
         assertEquals("wonderw", searchBar.query)
         assertEquals(listOf("wonderwall"), searchBar.suggestions.shown().searches)
     }
+
+    @Test
+    fun theSearchBarSuggestsTheBestDownloadedSongsAndTheVersionInAPlaylist() = app.scenario {
+        // eight downloaded songs, more than the search bar suggests, the least popular added first
+        val songs = (1..8).map { n -> backend.addTab(songName = "Love Song $n", votes = n) }
+        songs.forEach { newTabScreen(it.tabId).state.shown() }
+        // a less popular version of the most popular song, which the user likes better
+        val favoriteVersion = backend.addTab(songName = "Love Song 8", version = 2, votes = 0)
+        newTabScreen(favoriteVersion.tabId).apply { state.shown(); tapFavorite(); state.shown() }
+        val searchBar = newSearch("Creep").searchBar
+
+        searchBar.type("love")
+
+        val suggested = searchBar.suggestions.shown().tabs
+        assertEquals(
+            "the most popular songs first, after those in a playlist",
+            listOf(8, 7, 6, 5, 4, 3, 2).map { "Love Song $it" },
+            suggested.map { it.tab.songName },
+        )
+        assertEquals(favoriteVersion.tabId, suggested.first().tab.tabId)
+    }
 }

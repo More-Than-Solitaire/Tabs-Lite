@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlin.random.Random
 import kotlinx.serialization.json.Json
 import kotlin.time.TimeSource
 
@@ -102,6 +103,12 @@ enum class SubmitProblem {
 
     /** Suggesting a fix or editing the user's own tab, but nothing differs from the tab */
     NothingChanged,
+
+    /**
+     * Suggesting a fix or editing the user's own tab, which couldn't be loaded: what's sent would
+     * replace the whole tab with what's in the editor
+     */
+    TabNotLoaded,
 
     /** A new tab, and no song has been picked for it yet */
     NoSong,
@@ -661,9 +668,10 @@ class CreateTabViewModel(
         if (form.capo !in CAPO_RANGE) add(SubmitProblem.CapoOutOfRange)
         if (details.versionDescription.length > MAX_DESCRIPTION_LENGTH) add(SubmitProblem.DescriptionTooLong)
         if (details.summary.length > MAX_SUMMARY_LENGTH) add(SubmitProblem.SummaryTooLong)
-        // until the tab has loaded there's nothing to compare with
+        // until the tab has loaded there's nothing to compare with, or to send changes to
         val unchanged = form.original != null && form.original == snapshotOf(form, markup, details).toOriginal()
         if (changesExistingTab && unchanged) add(SubmitProblem.NothingChanged)
+        if (changesExistingTab && prefillFailed && form.original == null) add(SubmitProblem.TabNotLoaded)
     }
 
     //#region actions
@@ -1086,8 +1094,13 @@ class CreateTabViewModel(
                 form.update { it.copy(submissionStatus = submissionError(ex, Message.ErrorCreatingSong)) }
                 return@launch
             }
+            // sent again: the same tab, so the server doesn't get it twice. Its ID is kept before
+            // it's sent, in case the app is closed in the background before it's answered.
+            val unanswered = unansweredTab?.takeIf { it.songId == songId && it.isPrivate == current.keepPrivate }
+                ?: UnansweredTab(id = newTabId(), songId = songId, isPrivate = current.keepPrivate)
+            unansweredTab = unanswered
             val newTab = TabRequestType(
-                id = unansweredTab?.takeIf { it.song_id == songId && (it.status == Tab.STATUS_PRIVATE) == current.keepPrivate }?.id.orEmpty(),
+                id = unanswered.id,
                 song_id = songId,
                 content = content,
                 version_description = versionDescription,
@@ -1099,23 +1112,44 @@ class CreateTabViewModel(
                 val completedTab = tabs.createTab(newTab, isPrivate = current.keepPrivate)
                 // search shows neither private nor pending tabs, so Favorites is where the user finds it again
                 playlists.edit { addToFavorites(completedTab.tabId, 0) }
+                unansweredTab = null
                 form.update { it.copy(createdTabId = completedTab.tabId, submissionStatus = LoadingState.Success) }
                 deleteSavedDraft()
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Error submitting tab (private ${current.keepPrivate})", ex, if (current.keepPrivate) "tab.save_private" else "create_tab.submit")
-                unansweredTab = newTab.takeIf { ex is TabsBackend.NoInternetException }
+                // only a tab that wasn't answered may have arrived
+                if (ex !is TabsBackend.NoInternetException) unansweredTab = null
                 form.update { it.copy(submissionStatus = submissionError(ex, Message.TabCreationFailed)) }
             }
         }
     }
 
     /**
-     * A new tab that was sent but not answered in time. The server may still get it, so submitting again sends it
-     * with the same ID rather than adding another.
+     * A new tab that was sent but not answered (yet). The server may still get it, so submitting again sends it with
+     * the same ID rather than adding another.
      */
-    private var unansweredTab: TabRequestType? = null
+    @Serializable
+    private data class UnansweredTab(val id: String, val songId: String, val isPrivate: Boolean)
+
+    /** Kept in the saved state, so it outlives the app being closed in the background while it's sent */
+    private var unansweredTab: UnansweredTab?
+        get() = savedState.get<String>(UNANSWERED_TAB_KEY)?.let { saved ->
+            try {
+                draftJson.decodeFromString(UnansweredTab.serializer(), saved)
+            } catch (ex: Exception) {
+                AppLog.w(TAG, "Couldn't read the tab that was sent without an answer", ex)
+                null
+            }
+        }
+        set(value) {
+            if (value == null) savedState.remove<String>(UNANSWERED_TAB_KEY)
+            else savedState[UNANSWERED_TAB_KEY] = draftJson.encodeToString(UnansweredTab.serializer(), value)
+        }
+
+    /** An ID for a new tab, like the ones the server makes up (20 letters and digits) */
+    private fun newTabId(): String = (1..20).map { ID_CHARACTERS[Random.nextInt(ID_CHARACTERS.length)] }.joinToString("")
 
     /** What to show when submitting failed with [ex]: that the server couldn't be reached, or else [message] */
     private fun submissionError(ex: Exception, message: Message) =
@@ -1515,6 +1549,11 @@ class CreateTabViewModel(
 
         /** Where the draft is kept in the saved state */
         private const val DRAFT_KEY = "create_tab_draft"
+
+        /** Where [unansweredTab] is kept in the saved state */
+        private const val UNANSWERED_TAB_KEY = "create_tab_unanswered"
+
+        private const val ID_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 
         /**
          * The longest draft kept in the saved state, in characters. Android keeps the saved state in a buffer of 1 MB

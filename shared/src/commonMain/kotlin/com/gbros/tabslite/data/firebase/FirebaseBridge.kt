@@ -102,10 +102,18 @@ data class FirebaseBridgeError(val code: String, val message: String)
 class FirebaseBridgeException(val code: String, message: String) : Exception(message) {
     val isUnavailable: Boolean get() = code == UNAVAILABLE
 
+    /**
+     * Whether the request itself was refused (by the rules, or as a query Firestore can't run), so
+     * sending it again would fail the same way, unlike a timeout or a server error
+     */
+    val isRefused: Boolean get() = code == PERMISSION_DENIED || code == INVALID_ARGUMENT || code == FAILED_PRECONDITION
+
     companion object {
         const val UNAVAILABLE = "UNAVAILABLE"
         const val PERMISSION_DENIED = "PERMISSION_DENIED"
         const val NOT_FOUND = "NOT_FOUND"
+        const val INVALID_ARGUMENT = "INVALID_ARGUMENT"
+        const val FAILED_PRECONDITION = "FAILED_PRECONDITION"
     }
 }
 
