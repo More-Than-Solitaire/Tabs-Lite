@@ -43,7 +43,7 @@ final class GoogleCastTests: XCTestCase {
     func testTheRemoteShowsWhatTheTvSays() {
         let tv = Shared.CastTvMessageState(
             tabId: "1", title: "Wonderwall", transpose: 3, simplify: true, autoscroll: true, progress: 0.5,
-            fontSizeSp: 20, autoscrollSpeed: KotlinFloat(float: 0.25), useFlats: KotlinBoolean(bool: true), chords: ["Em7", "G"]
+            fontSizeSp: 20, autoscrollSpeed: KotlinFloat(float: 0.25), useFlats: KotlinBoolean(bool: true), chords: ["Em7", "G"], simplifyLevel: KotlinInt(int: 1)
         )
         let remote = SharedStubs.TabRemoteUiState(Shared.TabRemoteUiState(tvName: "Den", tv: tv, connecting: false, reconnecting: false, problem: .castTabNotShown))
         XCTAssertEqual(remote.tvName, "Den")
