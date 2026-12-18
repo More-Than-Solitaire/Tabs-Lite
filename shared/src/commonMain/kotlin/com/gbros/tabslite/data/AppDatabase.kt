@@ -21,13 +21,14 @@ import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabSettings
+import com.gbros.tabslite.data.tab.TabType
 import kotlin.time.Clock
 
 /** File name of the app's database */
 const val DATABASE_NAME = "local-tabs-db"
 
 /** The app's Room database; each platform opens it with [MIGRATIONS] */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class], version = 25)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class], version = 26)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -465,6 +466,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds tabs' instrument column and splits the old combined types ("Ukulele Chords") into a type and an instrument */
+        private val MIGRATION_25_26 = object : Migration(25, 26) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE tabs ADD COLUMN instrument TEXT NOT NULL DEFAULT ''")
+                // the same mapping as TabType.split, so cached tabs group with ones downloaded in the new shape
+                for (kind in TabType.entries.filter { it.instrument != null }) {
+                    connection.execSQL("UPDATE tabs SET type = '${kind.form}', instrument = '${kind.instrument}' WHERE type = '${kind.serverName}' COLLATE NOCASE")
+                }
+            }
+        }
+
         /**
          * Each runs plain SQL on the connection, so the same migrations work with Android's SQLite
          * and with a bundled SQLite driver.
@@ -475,7 +487,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
             MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
             MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23,
-            MIGRATION_23_24, MIGRATION_24_25,
+            MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26,
         )
     }
 }

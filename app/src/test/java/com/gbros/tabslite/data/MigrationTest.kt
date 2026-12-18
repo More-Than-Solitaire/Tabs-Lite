@@ -238,4 +238,21 @@ class MigrationTest {
         )
         assertNull(dataAccess.getSyncState("sent-first"))
     }
+
+    @Test
+    fun combinedTabTypesSplitIntoATypeAndAnInstrument() = runBlocking {
+        saved(25) {
+            createTablesFromSchema(25)
+            for ((id, type) in listOf("7567-1" to "Ukulele Chords", "7567-2" to "Bass Tabs", "7567-3" to "Drum Tabs", "7567-4" to "Chords", "7567-5" to "Tabs", "7567-6" to "Guitar Pro")) {
+                execSQL("INSERT INTO tabs VALUES ('$id', '', '', '', '', '', '$type', '', 0, 0, 0.0, 0, '', '', '', '', 0, 0, 1, '[]', '', '', 0, '0', '', '', '[]', '[]')")
+            }
+        }
+
+        val dataAccess = open().dataAccess()
+
+        assertEquals(
+            listOf("Chords" to "ukulele", "Tabs" to "bass", "Tabs" to "drums", "Chords" to "", "Tabs" to "", "Guitar Pro" to ""),
+            (1..6).map { dataAccess.getTabInstance("7567-$it").let { tab -> tab.type to tab.instrument } },
+        )
+    }
 }

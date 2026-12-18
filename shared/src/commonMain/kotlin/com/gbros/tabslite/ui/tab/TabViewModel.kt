@@ -43,12 +43,12 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.kindKey
+import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabFileFormat
-import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.FeedbackSender
@@ -624,18 +624,13 @@ class TabViewModel(
     /** The instrument chords are shown for, with the tuning chosen for it (null for piano) */
     private data class InstrumentChoice(val instrument: Instrument, val tuning: ChordTuning?)
 
-    /**
-     * Ukulele chord tabs show ukulele chords to someone who'd otherwise see guitar ones, until they
-     * pick an instrument here.
-     */
+    /** The user's instrument, never the tab's: a tab's instrument only labels it */
     private val instrument: Flow<InstrumentChoice> = combine(
         settings.settings,
         account.isPlus,
-        source.map { it?.tab?.tabType }.distinctUntilChanged(),
         screen.map { it.instrumentChosenHere }.distinctUntilChanged(),
-    ) { settings, isPlus, tabType, chosenHere ->
-        val preferred = chosenHere
-            ?: if (tabType == TabType.Ukulele && settings.instrument == Instrument.Guitar) Instrument.Ukulele else settings.instrument
+    ) { settings, isPlus, chosenHere ->
+        val preferred = chosenHere ?: settings.instrument
         val instrument = if (preferred.isPlus && !isPlus) Instrument.Guitar else preferred
         InstrumentChoice(instrument, settings.chordTuning(instrument, isPlus))
     }.distinctUntilChanged()
@@ -770,21 +765,21 @@ class TabViewModel(
         }
 
     /** What decides which versions the version picker lists for a tab */
-    private data class VersionsKey(val songId: String, val type: String, val tabId: String)
+    private data class VersionsKey(val songId: String, val kind: String, val tabId: String)
 
     /**
      * The song's versions of the same type, so a chords tab's version picker doesn't list bass or drum tabs, and
      * only the pending, private and taken-down tabs that are this one, the user's own or saved in a playlist
      */
     private val songVersions: Flow<List<Tab>> = combine(
-        source.map { it?.tab?.let { tab -> VersionsKey(tab.songId, tab.type, tab.tabId) } }.distinctUntilChanged(),
+        source.map { it?.tab?.let { tab -> VersionsKey(tab.songId, tab.kindKey, tab.tabId) } }.distinctUntilChanged(),
         account.signedInUid,
     ) { key, uid -> key to uid }
         .flatMapLatest { (key, uid) ->
             if (key == null) {
                 flowOf(emptyList())
             } else {
-                tabs.observeVersions(key.songId, includeTabId = key.tabId, viewerUid = uid).map { versions -> versions.filter { it.type == key.type } }
+                tabs.observeVersions(key.songId, includeTabId = key.tabId, viewerUid = uid).map { versions -> versions.filter { it.kindKey == key.kind } }
             }
         }
 
@@ -997,7 +992,7 @@ class TabViewModel(
         }
         if (openContext == null) openContext = loadOpenContext(id)
         val tab = tabs.load(id, forceDownload = forceReload, viewerUid = account.signedInUid.value)
-        openedTabType = tab.type
+        openedTabType = tab.tabType?.serverName ?: tab.type
         refreshVersions(tab, force = forceReload)
         return LoadResult(LoadingState.Success, UsageMetrics.Outcome.SUCCESS)
     }
@@ -1891,6 +1886,7 @@ class TabViewModel(
                 songName = tab.songName,
                 artistName = tab.artistName,
                 tabType = tab.type,
+                tabInstrument = tab.instrument,
                 tuning = tab.tuning,
                 capo = tab.capo,
             )
@@ -2040,6 +2036,7 @@ class TabViewModel(
                     songName = command.songName,
                     artistName = command.artistName,
                     type = command.tabType,
+                    instrument = command.tabInstrument,
                     tuning = command.tuning ?: TabTuning.Standard.notes,
                     capo = command.capo,
                     content = command.markup,

@@ -3,14 +3,28 @@
 /** The type the song page shows first. It's always offered, even when a song has no chords yet. */
 export const DEFAULT_TYPE = 'Chords';
 
-/** Order of the type pills; any other type comes after these, alphabetically. */
-const TYPE_ORDER = ['Chords', 'Tabs', 'Ukulele Chords', 'Bass Tabs', 'Drum Tabs'];
+/**
+ * The kinds of tab with a name of their own, in the order of the type pills (any other type comes
+ * after these, alphabetically). Tabs are stored as a `type` ("Chords" or "Tabs") plus an `instrument`
+ * (blank for guitar), but older documents and Ultimate Guitar use only the combined name, so a kind is
+ * named by that. Matches the app's `TabType`.
+ */
+const KINDS = [
+  { name: 'Chords', type: 'Chords', instrument: '' },
+  { name: 'Tabs', type: 'Tabs', instrument: '' },
+  { name: 'Ukulele Chords', type: 'Chords', instrument: 'ukulele' },
+  { name: 'Bass Tabs', type: 'Tabs', instrument: 'bass' },
+  { name: 'Drum Tabs', type: 'Tabs', instrument: 'drums' },
+];
+const TYPE_ORDER = KINDS.map((k) => k.name);
 
 /** Types whose content isn't text we can show. "Video" versions only hold a YouTube video ID. */
 const UNDISPLAYABLE_TYPES = new Set(['Video']);
 
 export interface Version {
   type: string;
+  /** Blank or missing for guitar */
+  instrument?: string;
   content: string;
 }
 
@@ -19,9 +33,18 @@ export function canDisplay(tab: Version): boolean {
   return !UNDISPLAYABLE_TYPES.has(tab.type) && tab.content.trim() !== '';
 }
 
-/** A version's type, with untyped versions counted as chords (the app's default type). */
-export function typeOf(tab: Pick<Version, 'type'>): string {
-  return tab.type || DEFAULT_TYPE;
+/**
+ * A version's kind, named as in `KINDS` whether it's stored as a combined name or as a type and an
+ * instrument. Untyped versions count as chords (the app's default type), and a form on an instrument
+ * without a kind of its own (piano chords) as that form, as in the app.
+ */
+export function typeOf(tab: Pick<Version, 'type' | 'instrument'>): string {
+  const type = tab.type || DEFAULT_TYPE;
+  const instrument = (tab.instrument ?? '').trim().toLowerCase();
+  if (!instrument || instrument === 'guitar') return type;
+  const form = KINDS.find((k) => k.name.toLowerCase() === type.toLowerCase());
+  if (!form || form.instrument) return type;
+  return KINDS.find((k) => k.type === form.type && k.instrument === instrument)?.name ?? type;
 }
 
 export interface TypeCount {

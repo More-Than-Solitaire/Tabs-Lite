@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Finger
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.TabType
 
 /** A `tabs` document's fields ([TabRequestTypeFields] converts them); [toTab] makes it a [Tab] */
 class TabRequestType(
@@ -19,8 +20,10 @@ class TabRequestType(
     var artist_id: String = "",
     /** Becomes [Tab.artistName] */
     var artist_name: String = "",
-    /** Becomes [Tab.type] */
+    /** The form ("Chords", "Tabs"), or an old combined name like "Ukulele Chords"; with [instrument] becomes [Tab.type] and [Tab.instrument] */
     var type: String = "Chords",
+    /** The instrument's ID (as [com.gbros.tabslite.data.tab.instrumentId]); empty for guitar, which documents leave out */
+    var instrument: String = "",
     /** Becomes [Tab.part] */
     var part: String = "",
     /** Becomes [Tab.version] */
@@ -171,7 +174,8 @@ class TabRequestType(
         songGenre = song_genre,
         artistName = artist_name,
         artistId = artist_id,
-        type = type,
+        type = TabType.split(type, instrument).first,
+        instrument = TabType.split(type, instrument).second.orEmpty(),
         part = part,
         version = version,
         votes = votes,
