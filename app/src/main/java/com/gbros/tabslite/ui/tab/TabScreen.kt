@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
@@ -218,7 +219,7 @@ private inline fun <reified T : Any> NavController.navigateReplacingCurrent(rout
 fun NavGraphBuilder.tabScreen(
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
-    onNavigateToTabVersionById: (id: String) -> Unit,
+    onNavigateToTabVersionById: (id: String, source: UsageMetrics.TabSource) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -288,7 +289,7 @@ fun tabPane(
         lifecycleOwner = LocalLifecycleOwner.current,
         onNavigateBack = controls.onClose,
         onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
-        onNavigateToTabVersionById = { controls.onOpen(TabTarget.Tab(it, UsageMetrics.TabSource.VERSION)) },
+        onNavigateToTabVersionById = { id, source -> controls.onOpen(TabTarget.Tab(id, source)) },
         onNavigateToPlaylistEntry = {
             controls.onOpen(TabTarget.PlaylistEntry(it, UsageMetrics.TabSource.PLAYLIST_NAVIGATION))
         },
@@ -332,7 +333,7 @@ private fun TabDestination(
     lifecycleOwner: LifecycleOwner,
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
-    onNavigateToTabVersionById: (id: String) -> Unit,
+    onNavigateToTabVersionById: (id: String, source: UsageMetrics.TabSource) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -415,7 +416,18 @@ private fun TabDestination(
     var showJoinSheet by rememberSaveable { mutableStateOf(invite != null) }
 
     val uriHandler = LocalUriHandler.current
-    val safeUriHandler = remember(uriHandler) { SafeUriHandler(uriHandler) }
+    // a link to another tab replaces this one, as picking another version does, so Back doesn't
+    // come back to it
+    val openTab by rememberUpdatedState(onNavigateToTabVersionById)
+    val safeUriHandler = remember(uriHandler) {
+        val links = SafeUriHandler(uriHandler)
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                val tabId = TabLink.tabIdFromLink(uri)
+                if (tabId != null) openTab(TabLink.normalizeTabId(tabId), UsageMetrics.TabSource.LINK) else links.openUri(uri)
+            }
+        }
+    }
     val remote = state.cast.remote
     // kept while the tab is cast, when the phone shows the remote instead, so it's back where it was
     val tabScrollState = rememberLazyListState()
@@ -470,7 +482,7 @@ private fun TabDestination(
             state = state,
             scrollState = tabScrollState,
             onNavigateBack = onNavigateBack,
-            onNavigateToTabByTabId = onNavigateToTabVersionById,
+            onNavigateToTabByTabId = { onNavigateToTabVersionById(it, UsageMetrics.TabSource.VERSION) },
             onArtistClicked = onNavigateToArtistIdSongList,
             onPlaylistNextSongClick = { navigateToEntry(state.playlist?.nextEntryId) },
             onPlaylistPreviousSongClick = { navigateToEntry(state.playlist?.previousEntryId) },
@@ -732,6 +744,24 @@ fun TabScreen(
     // in landscape the pinned chords go down the side, rather than taking height from the tab
     val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
     val chordsInHeader = chordsPinned && !chordsInRail
+    // on a phone in landscape a tapped chord opens in a panel at the end, in place of the pinned chords, and the tab
+    // makes room for it, where a sheet would cover it
+    val chordDetailsDocked = landscape && !largeScreen
+    val chordPanelOpen = chordDetailsDocked && state.chordDetails != null
+    val chordSheet: @Composable (docked: Boolean) -> Unit = { docked ->
+        TabChordSheet(
+            state = state,
+            onDismiss = onChordDetailsDismiss,
+            onInstrumentSelected = onInstrumentSelected,
+            onTuningSelected = onTuningSelected,
+            onNavigateToAccount = onSignInToRate,
+            onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
+            onNotationChange = onChordNotationChange,
+            // opens on top of the chord sheet, so closing it comes back to the chord
+            onSimplifyClick = { openSimplifySheet() },
+            docked = docked,
+        )
+    }
     // however wide the user makes it, the tab keeps half the screen
     val maxChordRailWidth = maxWidth / 2
     // the header is the first item, then the pinned chords if they're shown
@@ -1109,7 +1139,9 @@ fun TabScreen(
         }
     }
 
-    if (chordsInRail) {
+    if (chordPanelOpen) {
+        chordSheet(true)
+    } else if (chordsInRail) {
         ChordRail(
             chords = state.chords.pinnedVariations,
             pianoChords = state.chords.pinnedPianoChords,
@@ -1163,17 +1195,7 @@ fun TabScreen(
     }
 
     // chord bottom sheet display if a chord was clicked
-    TabChordSheet(
-        state = state,
-        onDismiss = onChordDetailsDismiss,
-        onInstrumentSelected = onInstrumentSelected,
-        onTuningSelected = onTuningSelected,
-        onNavigateToAccount = onSignInToRate,
-        onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
-        onNotationChange = onChordNotationChange,
-        // opens on top of the chord sheet, so closing it comes back to the chord
-        onSimplifyClick = { openSimplifySheet() },
-    )
+    if (!chordDetailsDocked) chordSheet(false)
 
     AutoscrollFloatingActionButton(
         sliderValue = state.autoscroll.sliderPosition,
@@ -1214,7 +1236,7 @@ fun TabScreen(
     // one-time messages to the user (e.g. PDF export result); drawn last so it's on top of the content
     UserMessageSnackbarHost(
         message = state.userMessage,
-        onMessageShown = onUserMessageShown
+        onMessageShown = onUserMessageShown,
     )
 
     // keep the chord being played in view while following chords

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -75,7 +76,10 @@ fun HorizontalIndicatorPager(modifier: Modifier = Modifier, pageCount: Int, cont
             state = indicatorScrollState,
             userScrollEnabled = false,
             modifier = Modifier
-                .width(((6 + 16) * 2 + 3 * (10 + 16)).dp), // I'm hard computing it to simplify
+                .width(((6 + 16) * 2 + 3 * (10 + 16)).dp) // I'm hard computing it to simplify
+                // the height of the biggest dot: halfway through switching pages, the dot growing and the one
+                // shrinking are both smaller than that, which made the whole card shift up and back
+                .height((10 + 16).dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
