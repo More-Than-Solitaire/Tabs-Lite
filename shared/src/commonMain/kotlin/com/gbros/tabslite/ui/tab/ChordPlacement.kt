@@ -60,6 +60,43 @@ fun roomForChords(
 private val SPACES = charArrayOf(' ', '\u00A0')
 
 /**
+ * A line of lyrics as drawn, where a chord over a space can wrap to the next line without the word before it.
+ * A plain space would let the line break after it, leaving its chord at the end of the line (or past it); so the
+ * space under each chord doesn't break, and a zero-width break goes just before it instead. The line still breaks
+ * only where it has to, and a chord on the word itself, or right after it, still wraps with the word.
+ *
+ * @param text the text as drawn
+ * @param breaksBefore the indices in the original text that a break was put before, in order
+ */
+class ChordSpaceBreaks private constructor(val text: String, val breaksBefore: List<Int>) {
+    /** Where the character at [index] in the original text is in [text] */
+    fun shown(index: Int): Int = index + breaksBefore.count { it <= index }
+
+    /** The index in the original text of the character at [shownIndex] in [text] (a break counts as the character after it) */
+    fun original(shownIndex: Int): Int = shownIndex - breaksBefore.withIndex().count { (k, index) -> index + k < shownIndex }
+
+    companion object {
+        /** A zero-width space: somewhere the line may break, which takes no room */
+        const val BREAK = '\u200B'
+        private const val NO_BREAK_SPACE = '\u00A0'
+
+        /**
+         * @param text one line of lyrics
+         * @param chordColumns the index in [text] of the character each chord is over
+         */
+        fun of(text: String, chordColumns: List<Int>): ChordSpaceBreaks {
+            val spaces = chordColumns.filter { text.getOrNull(it) == ' ' }.toSortedSet()
+            if (spaces.isEmpty()) return ChordSpaceBreaks(text, emptyList())
+            val shown = StringBuilder(text.length + spaces.size)
+            for ((index, char) in text.withIndex()) {
+                if (index in spaces) shown.append(BREAK).append(NO_BREAK_SPACE) else shown.append(char)
+            }
+            return ChordSpaceBreaks(shown.toString(), spaces.toList())
+        }
+    }
+}
+
+/**
  * Picks the x position of each chord (in text order) so that chords on the same line don't overlap
  * and, when [maxWidth] is given, don't extend past it.
  *
