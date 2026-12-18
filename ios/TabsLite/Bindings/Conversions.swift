@@ -63,7 +63,7 @@ extension SharedStubs.Tab {
     init(_ tab: Shared.Tab) {
         self.init(
             tabId: tab.tabId, songId: tab.songId, songName: tab.songName, artistName: tab.artistName, artistId: tab.artistId,
-            type: tab.type, version: Int(tab.version), votes: Int(tab.votes), rating: tab.rating, date: tab.date, status: tab.status,
+            type: tab.type, instrument: tab.instrument, version: Int(tab.version), votes: Int(tab.votes), rating: tab.rating, date: tab.date, status: tab.status,
             tonalityName: tab.tonalityName, versionDescription: tab.versionDescription, versionsCount: Int(tab.versionsCount),
             difficulty: tab.difficulty, tuning: tab.tuning, capo: Int(tab.capo), contributorUserId: tab.contributorUserId,
             contributorUserName: tab.contributorUserName, content: tab.content

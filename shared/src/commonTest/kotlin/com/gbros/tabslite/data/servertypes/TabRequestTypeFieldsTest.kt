@@ -50,6 +50,23 @@ class TabRequestTypeFieldsTest {
     }
 
     @Test
+    fun theInstrumentIsOnlyWrittenForInstrumentsOtherThanGuitar() {
+        assertEquals("ukulele", TabRequestTypeFields.toFields(TabRequestType(instrument = "ukulele"))["instrument"])
+        assertTrue("instrument" !in TabRequestTypeFields.toFields(TabRequestType(instrument = "guitar")))
+        assertTrue("instrument" !in TabRequestTypeFields.toFields(TabRequestType()))
+    }
+
+    @Test
+    fun oldAndNewShapedTypesBecomeTheSameTab() {
+        val old = TabRequestTypeFields.tab(mapOf("id" to "tab-1", "type" to "Ukulele Chords")).toTab()
+        val new = TabRequestTypeFields.tab(mapOf("id" to "tab-1", "type" to "Chords", "instrument" to "ukulele")).toTab()
+
+        assertEquals("Chords" to "ukulele", old.type to old.instrument)
+        assertEquals(old, new)
+        assertEquals("Tabs" to "", TabRequestTypeFields.tab(mapOf("type" to "Tabs", "instrument" to "guitar")).toTab().let { it.type to it.instrument })
+    }
+
+    @Test
     fun aFieldOfTheWrongTypeIsAnError() {
         assertFailsWith<IllegalArgumentException> { TabRequestTypeFields.tab(mapOf("song_name" to 12L)) }
     }

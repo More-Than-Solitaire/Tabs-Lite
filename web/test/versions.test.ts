@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { canDisplay, selectedType, typeCounts, versionsOfType } from '../src/model/versions';
+import { canDisplay, selectedType, typeCounts, typeOf, versionsOfType } from '../src/model/versions';
 
-const v = (type: string, content = '[ch]C[/ch]') => ({ type, content });
+const v = (type: string, content = '[ch]C[/ch]', instrument?: string) => ({ type, instrument, content });
 
 describe('canDisplay', () => {
   it('leaves out videos and versions without content', () => {
@@ -22,6 +22,16 @@ describe('typeCounts', () => {
     ]);
   });
 
+  it('groups old combined names with the same kind stored as a type and an instrument', () => {
+    const tabs = [v('Ukulele Chords'), v('Chords', 'x', 'ukulele'), v('Chords', 'x', 'guitar'), v('Tabs', 'x', 'bass'), v('Bass Tabs')];
+    expect(typeCounts(tabs)).toEqual([
+      { type: 'Chords', count: 1 },
+      { type: 'Ukulele Chords', count: 2 },
+      { type: 'Bass Tabs', count: 2 },
+    ]);
+    expect(versionsOfType(tabs, 'Ukulele Chords')).toHaveLength(2);
+  });
+
   it('always offers chords, even with none', () => {
     expect(typeCounts([v('Tabs')])).toEqual([
       { type: 'Chords', count: 0 },
@@ -32,6 +42,22 @@ describe('typeCounts', () => {
   it('puts unknown types last, alphabetically, and counts untyped versions as chords', () => {
     expect(typeCounts([v('Zither'), v('Drum Tabs'), v('Banjo'), v('')]).map((t) => t.type)).toEqual(['Chords', 'Drum Tabs', 'Banjo', 'Zither']);
     expect(typeCounts([v('')])[0]).toEqual({ type: 'Chords', count: 1 });
+  });
+});
+
+describe('typeOf', () => {
+  it('names a type and an instrument by the combined name older tabs and Ultimate Guitar use', () => {
+    expect(typeOf({ type: 'Chords', instrument: 'ukulele' })).toBe('Ukulele Chords');
+    expect(typeOf({ type: 'Tabs', instrument: 'bass' })).toBe('Bass Tabs');
+    expect(typeOf({ type: 'Tabs', instrument: 'Drums' })).toBe('Drum Tabs');
+    expect(typeOf({ type: 'Chords', instrument: 'guitar' })).toBe('Chords');
+    expect(typeOf({ type: 'Tabs' })).toBe('Tabs');
+    expect(typeOf({ type: 'Ukulele Chords' })).toBe('Ukulele Chords');
+  });
+
+  it('counts a form on an instrument without a kind of its own as the form, like the app', () => {
+    expect(typeOf({ type: 'Chords', instrument: 'piano' })).toBe('Chords');
+    expect(typeOf({ type: 'Zither', instrument: 'bass' })).toBe('Zither');
   });
 });
 

@@ -17,7 +17,10 @@ export interface Tab {
   songName: string;
   artistName: string;
   artistId: string;
+  /** "Chords" or "Tabs", or an old combined name like "Ukulele Chords"; `typeOf` reads it with `instrument` */
   type: string;
+  /** The instrument it's written for (`ukulele`, `bass`, `drums`, …); blank for guitar */
+  instrument: string;
   part: string;
   version: number;
   votes: number;
@@ -47,6 +50,7 @@ export function toTab(d: Record<string, unknown>, documentId = ''): Tab {
     artistName: str(d.artist_name),
     artistId: str(d.artist_id),
     type: str(d.type),
+    instrument: str(d.instrument),
     part: str(d.part),
     version: num(d.version),
     votes: num(d.votes),

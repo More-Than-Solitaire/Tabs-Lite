@@ -16,6 +16,7 @@ import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.RatingResult
 import com.gbros.tabslite.utilities.TabsBackend
@@ -96,6 +97,8 @@ class FakeTabsBackend : TabsBackend {
      * Put a tab online. Tabs of the same song (same [songName] and [artistName]) are versions of one
      * song.
      *
+     * @param [type] the document's `type`: a form ("Chords", "Tabs") or an old combined name ("Ukulele Chords")
+     * @param [instrument] the document's `instrument`, empty when it has none (guitar)
      * @param [author] the uid of the account that wrote it, or "0" for none
      *
      * @return The tab as it exists online
@@ -113,6 +116,7 @@ class FakeTabsBackend : TabsBackend {
         difficulty: String = "novice",
         tonalityName: String = "",
         type: String = "Chords",
+        instrument: String = "",
         status: String = "approved",
         versionDescription: String = "",
         author: String = "0",
@@ -129,7 +133,9 @@ class FakeTabsBackend : TabsBackend {
             songName = songName,
             artistName = artistName,
             artistId = artistId,
-            type = type,
+            // as the app reads it from either shape of document
+            type = TabType.split(type, instrument).first,
+            instrument = TabType.split(type, instrument).second.orEmpty(),
             version = version,
             votes = votes,
             rating = rating,
@@ -262,10 +268,9 @@ class FakeTabsBackend : TabsBackend {
     //#region TabsBackend
 
     override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType = respond {
-        val typeNames = types.map { it.serverName }
         val matches = tabs.values.filter { tab ->
             tab.status == "approved" &&
-                tab.type in typeNames &&
+                tab.tabType in types &&
                 tab.songName.contains(title, ignoreCase = true) &&
                 (artistId.isNullOrBlank() || artistId == "0" || tab.artistId == artistId || tab.artistId == "7567-$artistId")
         }
@@ -634,7 +639,7 @@ class FakeTabsBackend : TabsBackend {
         song_name = songName,
         artist_id = artistId.removePrefix("7567-").toInt(),
         artist_name = artistName,
-        type = type,
+        type = tabType?.serverName ?: type,  // UG only has the combined names
         version = version,
         votes = votes,
         difficulty = difficulty,

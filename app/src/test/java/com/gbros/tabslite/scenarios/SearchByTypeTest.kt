@@ -2,6 +2,7 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -116,15 +117,32 @@ class SearchByTypeTest {
     }
 
     @Test
-    fun ukuleleChordTabsShowUkuleleChords() = app.scenario {
-        val tab = backend.addTab(songName = "Riptide", artistName = "Vance Joy", type = "Ukulele Chords")
+    fun aUkuleleTabIsLabeledUkuleleButShowsChordsForTheUsersInstrument() = app.scenario {
+        val ukulele = backend.addTab(songName = "Riptide", artistName = "Vance Joy", type = "Chords", instrument = "ukulele")
+        val oldShape = backend.addTab(songName = "Riptide", artistName = "Vance Joy", type = "Ukulele Chords", version = 2)
 
-        val screen = newTabScreen(tab.tabId)
-        assertEquals(Instrument.Ukulele, screen.state.shown().chords.instrument)
-
-        // the user can still pick guitar for this tab
-        screen.chooseInstrument(Instrument.Guitar)
+        val screen = newTabScreen(ukulele.tabId)
+        assertEquals(TabType.Ukulele, screen.state.shown().tab?.tabType)
         assertEquals(Instrument.Guitar, screen.state.shown().chords.instrument)
+        assertEquals(Instrument.Guitar, newTabScreen(oldShape.tabId).state.shown().chords.instrument)
+
+        // the instrument the user picks applies to every tab, whatever it's written for
+        newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId).chooseInstrument(Instrument.Banjo)
+        settle()
+        assertEquals(Instrument.Banjo, newTabScreen(ukulele.tabId).state.shown().chords.instrument)
+    }
+
+    @Test
+    fun oldAndNewShapedTabsOfOneKindAreGroupedTogether() = app.scenario {
+        val old = backend.addTab(songName = "Riptide", artistName = "Vance Joy", type = "Ukulele Chords", version = 1)
+        backend.addTab(songName = "Riptide", artistName = "Vance Joy", type = "Chords", instrument = "ukulele", version = 2)
+        backend.addTab(songName = "Riptide", artistName = "Vance Joy", type = "Tabs", instrument = "bass", version = 1)
+        backend.addTab(songName = "Riptide", artistName = "Vance Joy", type = "Chords", instrument = "guitar", version = 1)
+
+        val state = newSongVersions(old.songId, TabType.Ukulele).state.shown()
+
+        assertEquals(mapOf(TabType.Chords to 1, TabType.Ukulele to 2, TabType.Bass to 1), state.typeCounts)
+        assertEquals(listOf(2, 1), state.versions.map { it.version }.sortedDescending())
     }
 
     @Test

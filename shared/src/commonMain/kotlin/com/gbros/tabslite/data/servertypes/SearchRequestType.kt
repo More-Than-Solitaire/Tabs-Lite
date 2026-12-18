@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data.servertypes
 
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabType
 import kotlinx.serialization.Serializable
 
 /**
@@ -22,7 +23,7 @@ class SearchRequestType(private val tabs: List<SearchResultTab> = emptyList()) {
         val artist_id: Int = 0,
         /** Becomes [Tab.artistName] */
         val artist_name: String = "",
-        /** Becomes [Tab.type] */
+        /** UG's combined name ("Ukulele Chords"), which [toTab] splits into [Tab.type] and [Tab.instrument] */
         val type: String = "",
         /** Becomes [Tab.part] */
         val part: String = "",
@@ -58,7 +59,8 @@ class SearchRequestType(private val tabs: List<SearchResultTab> = emptyList()) {
             songName = song_name,
             artistName = artist_name,
             artistId = Tab.ugId(artist_id),
-            type = type,
+            type = TabType.split(type).first,
+            instrument = TabType.split(type).second.orEmpty(),
             part = part,
             version = version,
             votes = votes,

@@ -12,6 +12,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.kindKey
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.RatingResult
@@ -134,7 +135,7 @@ class TabRepository(
     suspend fun refreshVersionsIfMissing(tab: Tab, force: Boolean = false) {
         if (tab.songId.isBlank()) return
         if (!force) {
-            val othersStored = observeVersions(tab.songId).first().any { it.type == tab.type && it.tabId != tab.tabId }
+            val othersStored = observeVersions(tab.songId).first().any { it.kindKey == tab.kindKey && it.tabId != tab.tabId }
             if (othersStored) return
         }
         refreshVersions(tab.songId)

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { typeOf } from '../model/versions';
 import { reportError } from '../sentry';
 import { fetchTabs, type Tab } from '../data/tabs';
 import { deletePlaylist, displayOrder, FAVORITES_ID, getPlaylist, moveEntry, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
@@ -187,7 +188,7 @@ function EntryRow({
         {tab && <span class="song-artist">{tab.artistName}</span>}
         {tab && (
           <span class="song-meta">
-            {tab.type}
+            {typeOf(tab)}
             {tab.version > 1 ? ` · ver ${tab.version}` : ''}
             {transpose}
           </span>
