@@ -14,6 +14,7 @@ import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
+import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculateThreePaneScaffoldValue
@@ -118,11 +119,13 @@ fun TabListDetail(
     }
 
     val shownTab = selected
-    if (tabPane == null || (!wide && shownTab == null)) {
-        // a phone (or a window too narrow for two panes): just the list, which navigates
+    if (tabPane == null) {
         list(openTab)
         return
     }
+    // A window too narrow for two panes (a phone) shows just the list, which navigates. It's still
+    // shown through the scaffold, so it stays at the same place in the composition when the window
+    // gets wide enough for both, as when a tablet is rotated, and what it saved is restored.
 
     val showBoth = wide && !listHidden
     val value = calculateThreePaneScaffoldValue(
@@ -144,7 +147,18 @@ fun TabListDetail(
     val paneStores = viewModel { PaneViewModelStores() }
 
     ListDetailPaneScaffold(
-        directive = directive,
+        // with just the list, focus stays where it was, rather than moving into the list and
+        // opening the search bar at the top of it
+        directive = if (wide) directive else PaneScaffoldDirective(
+            maxHorizontalPartitions = directive.maxHorizontalPartitions,
+            horizontalPartitionSpacerSize = directive.horizontalPartitionSpacerSize,
+            maxVerticalPartitions = directive.maxVerticalPartitions,
+            verticalPartitionSpacerSize = directive.verticalPartitionSpacerSize,
+            defaultPanePreferredWidth = directive.defaultPanePreferredWidth,
+            defaultPanePreferredHeight = directive.defaultPanePreferredHeight,
+            excludedBounds = directive.excludedBounds,
+            shouldAutoFocusCurrentDestination = false,
+        ),
         value = value,
         listPane = {
             AnimatedPane(modifier = Modifier.preferredWidth(listWidth).testTag(LIST_PANE_TAG)) {

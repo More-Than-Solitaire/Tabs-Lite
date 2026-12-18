@@ -8,12 +8,15 @@ import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.TvSignInCode
 import com.gbros.tabslite.data.TvSignInPoll
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 /**
@@ -122,9 +125,24 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
 
     //#region EntitlementSource
 
-    override fun observe(uid: String): Flow<EntitlementSource.Update> = entitlements
-        .map { all -> EntitlementSource.Update.Loaded(all[uid]) }
-        .distinctUntilChanged()
+    /**
+     * Whether listening to an entitlement fails, as a Firestore listen refused by the server does:
+     * the listen reports [EntitlementSource.Update.Failed] once and then never anything again
+     */
+    var entitlementListenFails = false
+
+    /** How many times an entitlement has been listened to */
+    var entitlementListens = 0
+        private set
+
+    override fun observe(uid: String): Flow<EntitlementSource.Update> = flow {
+        entitlementListens++
+        if (entitlementListenFails) {
+            emit(EntitlementSource.Update.Failed)
+            awaitCancellation()
+        }
+        emitAll(entitlements.map { all -> EntitlementSource.Update.Loaded(all[uid]) }.distinctUntilChanged())
+    }
 
     //#endregion
 

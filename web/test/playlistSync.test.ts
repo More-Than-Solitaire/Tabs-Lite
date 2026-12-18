@@ -74,6 +74,14 @@ describe('decide', () => {
     expect(decide('p1', p, undefined, 'old-hash')).toEqual({ kind: 'upload', syncId: 'p1', playlist: p });
   });
 
+  it('deletes a playlist synced before and unchanged since whose tombstone was cleaned up', () => {
+    const p = local(content(['a']));
+    expect(decide('p1', p, undefined, contentHash(p.content))).toEqual({ kind: 'deleteLocal', syncId: 'p1' });
+    // but Favorites can't be deleted
+    const favorites = local(content(['a']), FAVORITES_ID);
+    expect(decide(FAVORITES_ID, favorites, undefined, contentHash(favorites.content))).toEqual({ kind: 'upload', syncId: FAVORITES_ID, playlist: favorites });
+  });
+
   it('downloads new remote playlists', () => {
     const p = remote(content(['a']));
     expect(decide('p1', undefined, p, undefined)).toEqual({ kind: 'applyRemote', syncId: 'p1', playlist: p });

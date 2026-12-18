@@ -94,19 +94,22 @@ class PlaylistImportTest {
     }
 
     @Test
-    fun theImportCarriesOnWhenTheUserComesBackEvenIfTheSystemDidntSayTheNetworkWasBlocked() = app.scenario {
+    fun anImportStopsWaitingWhenTheServerStaysUnreachableAndDownloadsTheTabsLater() = app.scenario {
         val backup = backupOf("Gig", "Creep", "Wonderwall")
         val home = newHome()
 
-        // some phones cut off apps in the background without telling them
+        // connected to a Wi-Fi network with no internet behind it, or cut off in the background
+        // without the system saying so, until the automatic retries run out
         backend.failure = FakeTabsBackend.Failure.Offline
         home.importPlaylists(backup)
-        assertImporting(home)
 
+        assertEquals(Message.PlaylistImportDelayedInternetAccess, home.state.shown().userMessage?.message)
+        assertEquals(emptyList<String>(), songsIn("Gig"))
+
+        home.dismissMessage()
         backend.failure = null
         bringToForeground()
 
-        assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
         assertEquals(setOf("Creep", "Wonderwall"), songsIn("Gig").toSet())
     }
 

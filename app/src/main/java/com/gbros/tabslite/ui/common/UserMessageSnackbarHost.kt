@@ -24,7 +24,8 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.viewFile
 
 /**
- * Shows [message] (if any) as a snackbar at the bottom of the screen, styled as an error if [UserMessage.isError].
+ * Shows [message] (if any) as a snackbar at the bottom of the screen, styled as an error, with an X
+ * to close it, if [UserMessage.isError].
  * If it has a [UserMessage.file], a View button opens it in another app.
  * Calls [onMessageShown] once the snackbar has been dismissed, so the caller can clear the message.
  *
@@ -49,6 +50,8 @@ fun UserMessageSnackbarHost(
                 message = text,
                 actionLabel = if (file != null) resources.getString(R.string.generic_action_view) else null,
                 duration = if (file != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                // an error can be closed before it times out, e.g. that the microphone couldn't be used
+                withDismissAction = message.isError,
             )
             if (file != null && result == SnackbarResult.ActionPerformed && !context.viewFile(file.document, file.mimeType)) {
                 snackbarHostState.showSnackbar(resources.getString(R.string.message_no_app_for_file))
@@ -69,6 +72,8 @@ fun UserMessageSnackbarHost(
                     snackbarData = data,
                     containerColor = MaterialTheme.colorScheme.errorContainer,
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    // the X, which is otherwise light, for a dark snackbar
+                    dismissActionContentColor = MaterialTheme.colorScheme.onErrorContainer,
                 )
             } else {
                 Snackbar(snackbarData = data)

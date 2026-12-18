@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -22,6 +23,30 @@ class ShareWriteTest {
             shareWrite(TIMEOUT_MS, "log", ShareProblem.ShareFailed) { awaitCancellation() }
         }
         assertEquals(ShareProblem.ShareFailed, ex.problem)
+    }
+
+    @Test
+    fun aQueuedWriteThatTimesOutIsSentOnceBackOnlineRatherThanFailed() = runTest {
+        var queued = false
+        assertFailsWith<WriteQueuedException> {
+            shareWrite(TIMEOUT_MS, "log", ShareProblem.UnshareFailed, queuedOnTimeout = true, onQueued = { queued = true }) { awaitCancellation() }
+        }
+        assertTrue(queued)
+    }
+
+    @Test
+    fun aQueuedWriteThatFailsIsAShareFailure() = runTest {
+        var queued = false
+        val ex = assertFailsWith<ShareException> {
+            shareWrite(TIMEOUT_MS, "log", ShareProblem.UnshareFailed, queuedOnTimeout = true, onQueued = { queued = true }) { throw IllegalStateException("refused") }
+        }
+        assertEquals(ShareProblem.UnshareFailed, ex.problem)
+        assertFalse(queued)
+    }
+
+    @Test
+    fun aQueuedWriteTimingOutIsntANoInternetFailure() = runTest {
+        assertFailsWith<WriteQueuedException> { withQueuedWriteTimeout { awaitCancellation() } }
     }
 
     @Test

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -20,6 +21,7 @@ import org.kotlincrypto.hash.sha2.SHA256
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
@@ -210,6 +212,17 @@ class AccountRepository(
      */
     private val entitlementUid = MutableStateFlow<String?>(null)
 
+    /**
+     * Whether listening to the signed in account's entitlement failed and hasn't recovered, so
+     * [isPlus] may be out of date
+     */
+    private val entitlementListenFailed = MutableStateFlow(false)
+
+    /**
+     * Raised to start listening to the entitlement again after it failed
+     */
+    private val entitlementRestarts = MutableStateFlow(0)
+
     private val _linkState = MutableStateFlow<LinkState>(LinkState.Idle)
 
     /**
@@ -258,6 +271,7 @@ class AccountRepository(
                     _isPlus.value = false
                     entitlementLoaded.value = false
                     entitlementUid.value = user?.uid
+                    entitlementListenFailed.value = false
                 }
                 _currentUser.value = user
                 _signedInUid.value = user?.uid
@@ -271,17 +285,33 @@ class AccountRepository(
             }
         }
 
+        // A listen that fails is over (Firestore removes the listener), so it's started again a few
+        // times with a growing wait, then on the next return to the app (onAppForeground), for as
+        // long as the same account stays signed in
         scope.launch {
-            entitlementUid.collectLatest { uid ->
+            combine(entitlementUid, entitlementRestarts) { uid, _ -> uid }.collectLatest { uid ->
                 if (uid == null) return@collectLatest
-                entitlements.observe(uid).collect { update ->
-                    if (entitlementUid.value != uid) return@collect // signed out or switched account meanwhile
-                    if (update is EntitlementSource.Update.Loaded) {
-                        val entitlement = update.fields?.let(Entitlement::fromDocument)
-                        _entitlement.value = entitlement
-                        recheckPro()
-                    }
+                var failures = 0
+                while (true) {
+                    var failed = false
+                    entitlements.observe(uid)
+                        .takeWhile { update -> (update !is EntitlementSource.Update.Failed).also { if (!it) failed = true } }
+                        .collect { update ->
+                            if (entitlementUid.value != uid) return@collect // signed out or switched account meanwhile
+                            update as EntitlementSource.Update.Loaded
+                            failures = 0
+                            entitlementListenFailed.value = false
+                            _entitlement.value = update.fields?.let(Entitlement::fromDocument)
+                            recheckPro()
+                            entitlementLoaded.value = true
+                        }
+                    if (!failed || entitlementUid.value != uid) return@collectLatest
+                    // the last entitlement seen (or none) stands meanwhile
                     entitlementLoaded.value = true
+                    entitlementListenFailed.value = true
+                    if (failures >= ENTITLEMENT_RETRIES) return@collectLatest // until onAppForeground
+                    delay(ENTITLEMENT_RETRY_DELAY * (1 shl failures))
+                    failures++
                 }
             }
         }
@@ -332,7 +362,10 @@ class AccountRepository(
      * The app came to the foreground: Pro that ended while it was away (or the device slept) ends
      */
     fun onAppForeground() {
-        if (initialized) recheckPro()
+        if (!initialized) return
+        recheckPro()
+        // listen again for an entitlement whose listening failed
+        if (entitlementListenFailed.value) entitlementRestarts.update { it + 1 }
     }
 
     /**
@@ -676,5 +709,13 @@ class AccountRepository(
          * Hosting domains, and Firebase rejects the default one.
          */
         private const val EMAIL_LINK_CONTINUE_URL = "$TABSLITE_ORIGIN/sign-in/"
+
+        /**
+         * How many times listening to the entitlement is started again by itself after it fails,
+         * waiting [ENTITLEMENT_RETRY_DELAY] the first time and twice as long each time after; then
+         * it's left until the app next comes to the foreground
+         */
+        private const val ENTITLEMENT_RETRIES = 5
+        private val ENTITLEMENT_RETRY_DELAY = 5.seconds
     }
 }

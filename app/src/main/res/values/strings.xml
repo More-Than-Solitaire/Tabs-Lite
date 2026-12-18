@@ -311,6 +311,7 @@
     <string name="problem_description_too_long" translation_description="Shown on the review sheet before submitting a tab when the description is too long">Shorten the description</string>
     <string name="problem_summary_too_long" translation_description="Shown on the review sheet before suggesting a fix when the What did you change? text is too long">Shorten what you changed</string>
     <string name="problem_nothing_changed" translation_description="Shown on the review sheet before suggesting a fix to a tab while the user hasn't changed anything">Change something in the tab to suggest a fix</string>
+    <string name="problem_tab_not_loaded" translation_description="Shown on the review sheet before suggesting a fix to a tab, or saving changes to the user's own tab, when the tab couldn't be loaded, so there's nothing to change">The tab didn\'t load. Go back and open it again to change it.</string>
     <string name="action_fix_problem" translation_description="Button next to something missing on the review sheet before submitting a tab, that opens the place to fill it in">Fix</string>
     <string name="label_editor_mode_visual" translation_description="Option on the create-tab Content page to edit the tab visually, with chords shown above the lyrics">Visual</string>
     <string name="label_editor_mode_markup" translation_description="Option on the create-tab Content page to edit the tab's raw text, including chord markup like {ch:Am}">Markup</string>
@@ -354,6 +355,11 @@
     <string name="tab_note_hint" translation_description="Hint text in the empty note field, explaining that the note is private to the user">Only you can see this note</string>
     <string name="message_note_failed" translation_description="Error message shown when saving the user's note on a tab failed">Couldn\'t save your note. Please try again.</string>
     <string name="tab_transpose">Transpose: %d</string>
+    <string name="tab_transpose_reset" translation_description="Accessibility description of the button beside the transposition that sets it back to 0">Reset transposition</string>
+    <string name="tab_transpose_down" translation_description="Accessibility description of the button that transposes the tab down a half step">Transpose down</string>
+    <string name="tab_transpose_up" translation_description="Accessibility description of the button that transposes the tab up a half step">Transpose up</string>
+    <string name="tab_pin_chords" translation_description="Accessibility description of the toggle button in the tab\'s top bar that keeps the chord diagrams pinned at the top (or side) of the tab">Pin chords</string>
+    <string name="tab_title_song_by_artist" translation_description="Title of a tab: %1$s is the song\'s name, %2$s the artist\'s name, which is a link to their songs">%1$s by %2$s</string>
     <string name="cast_bar_open" translation_description="Accessibility description of what tapping the bar at the bottom of the screen does while casting to a TV: it opens the phone\'s remote for the tab on the TV">Open the remote</string>
     <string name="tab_remote_casting_to" translation_description="Shown on the tab screen while the phone controls a TV that's showing the tab. %1$s is the TV's name">Showing on %1$s</string>
     <string name="tab_remote_waiting" translation_description="Shown while the phone waits for the TV to open the tab it asked for">Opening the tab on the TV…</string>
@@ -668,6 +674,7 @@
     <string name="message_playlist_share_sign_in_needed" translation_description="Error shown when someone who isn't signed in tries to share a playlist">Sign in to share playlists.</string>
     <string name="message_playlist_unshare_failed" translation_description="Error shown when stopping sharing a playlist failed or timed out">Couldn\'t stop sharing the playlist. Check your internet connection and try again.</string>
     <string name="message_sharing_no_internet" translation_description="Error shown when inviting people or joining with an invite failed because the device is offline">Couldn\'t reach Tabs Lite. Check your internet connection and try again.</string>
+    <string name="message_sharing_queued" translation_description="Shown when sharing or unsharing a playlist, removing someone from it, cancelling its invite links or joining it was sent while the device is offline: it can\'t be undone, and happens as soon as the device is back online">You\'re offline. This will finish as soon as you\'re back online.</string>
     <string name="message_tab_join_to_open" translation_description="Shown instead of a private tab opened from an invite link, until the user joins it">This tab is private. Join it to see it.</string>
     <string name="share_tab_dialog_title" translation_description="Title of the dialog for sharing a private tab with specific people">Share private tab</string>
     <string name="share_tab_invite_description" translation_description="Explains inviting people to a private tab, in its share dialog">Only people you invite can see this tab. Create a link and send it to them. It works for 7 days, and they need to sign in to open it.</string>

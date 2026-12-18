@@ -126,25 +126,33 @@ class BridgedTabsBackend(
         tab.song_name = song["song_name"] as String
         tab.date = Clock.System.now().toEpochMilliseconds()
 
-        val isRetry = tab.id.isNotEmpty()
+        // the app chooses the ID before sending it, so sending it again after the answer was lost
+        // doesn't add another
+        val chosenId = tab.id.isNotEmpty()
         val id = tab.id.ifEmpty { firestore.autoId(TABS) }
         tab.id = id
         try {
             firestore.set("$TABS/$id", TabRequestTypeFields.toFields(tab))
         } catch (ex: FirebaseBridgeException) {
-            if (!isRetry || ex.code != FirebaseBridgeException.PERMISSION_DENIED) throw ex
-            // the rules refuse creating it again: the earlier one did arrive, so bring it up to date instead
-            AppLog.i(TAG, "Tab $id was already created")
-            updateOwnTab(
-                TabEditRequestType(
-                    tab_id = id,
-                    content = tab.content,
-                    version_description = tab.version_description.orEmpty(),
-                    difficulty = tab.difficulty,
-                    tuning = tab.tuning,
-                    capo = tab.capo,
+            if (!chosenId || ex.code != FirebaseBridgeException.PERMISSION_DENIED) throw ex
+            // the rules refuse creating it: maybe an earlier try did arrive, so bring it up to date instead
+            try {
+                updateOwnTab(
+                    TabEditRequestType(
+                        tab_id = id,
+                        content = tab.content,
+                        version_description = tab.version_description.orEmpty(),
+                        difficulty = tab.difficulty,
+                        tuning = tab.tuning,
+                        capo = tab.capo,
+                    )
                 )
-            )
+                AppLog.i(TAG, "Tab $id was already created")
+            } catch (updateFailed: FirebaseBridgeException) {
+                // it wasn't there, or isn't the user's to change: why creating it was refused
+                AppLog.i(TAG, "Couldn't update tab $id after creating it was refused", updateFailed)
+                throw ex
+            }
         }
         AppLog.v(TAG, "Created ${tab.status} tab $id")
         return tab.toTab()
@@ -183,8 +191,8 @@ class BridgedTabsBackend(
         signedInUidForSubmitting()
         firestoreCall {
             // the rules for these need the tab to exist, so they go first
-            deleteAll(FirestoreQuery(tabAccess(tabId), null, limit = SharingRules.MAX_READERS))
-            deleteAll(FirestoreQuery(tabInvites(tabId), null, limit = INVITES_PER_QUERY))
+            deleteAll(FirestoreQuery(tabAccess(tabId), ALL_ACCESS, limit = SharingRules.MAX_READERS))
+            deleteAll(FirestoreQuery(tabInvites(tabId), ALL_INVITES, limit = INVITES_PER_QUERY))
             firestore.batch(FirestoreWrite.Delete("$TABS/$tabId"))
         }
         AppLog.v(TAG, "Deleted own tab $tabId")
@@ -224,8 +232,9 @@ class BridgedTabsBackend(
     //#region tabs
 
     /**
-     * Set once Firestore rejects the signed-in query for public and private tabs at once, so later
-     * fetches go straight to [fetchReadableTabsSeparately]
+     * Set once Firestore refuses the signed-in query for public and private tabs at once (by the
+     * rules, or as a query it can't run; not for a passing failure), so later fetches go straight
+     * to [fetchReadableTabsSeparately]
      */
     @Volatile
     private var combinedQueryRejected = false
@@ -298,9 +307,15 @@ class BridgedTabsBackend(
                 throw ex
             } catch (ex: CancellationException) {
                 throw ex
-            } catch (ex: Exception) {
-                combinedQueryRejected = true
-                ErrorReports.unexpected(TAG, "The query for public and private tabs was rejected; querying them separately", ex, "tab.fetch_combined")
+            } catch (ex: FirebaseBridgeException) {
+                if (ex.isRefused) {
+                    // the query itself is refused, and would be every time
+                    combinedQueryRejected = true
+                    ErrorReports.unexpected(TAG, "The query for public and private tabs was rejected; querying them separately", ex, "tab.fetch_combined")
+                } else {
+                    // a passing failure (a timeout, a server error): this once, try them separately
+                    AppLog.w(TAG, "The query for public and private tabs failed (${ex.code}); querying them separately this time", ex)
+                }
             }
         }
         return fetchReadableTabsSeparately(tabIds, uid)
@@ -565,7 +580,7 @@ class BridgedTabsBackend(
     }
 
     override suspend fun fetchTabAccess(tabId: String): List<SharingRules.Access> = firestoreCall {
-        firestore.get(FirestoreQuery(tabAccess(tabId), null, limit = SharingRules.MAX_READERS), serverOnly = true).documents.map { SharingRules.parseAccess(it.id, it.fields) }
+        firestore.get(FirestoreQuery(tabAccess(tabId), ALL_ACCESS, limit = SharingRules.MAX_READERS), serverOnly = true).documents.map { SharingRules.parseAccess(it.id, it.fields) }
     }
 
     override suspend fun fetchTabAccess(tabId: String, uid: String): SharingRules.Access? = firestoreCall {
@@ -618,6 +633,17 @@ class BridgedTabsBackend(
          * Invites that haven't expired by [nowMs]
          */
         fun liveInvites(nowMs: Long): FirestoreFilter = FirestoreFilter.GreaterThan("expiresAt", FirestoreFieldValue.Timestamp(nowMs))
+
+        /**
+         * Every `access/{uid}` record (of a tab or playlist): the rules make each one have a
+         * `joinedAt` time, so this filters nothing out, but every query has a where clause
+         */
+        val ALL_ACCESS: FirestoreFilter = FirestoreFilter.GreaterThan("joinedAt", FirestoreFieldValue.Timestamp(0))
+
+        /**
+         * Every invite, expired or not: the rules make each one have an `expiresAt` time
+         */
+        val ALL_INVITES: FirestoreFilter = FirestoreFilter.GreaterThan("expiresAt", FirestoreFieldValue.Timestamp(0))
 
         /** The statuses of tabs anyone can read */
         val PUBLIC_STATUSES = listOf(Tab.STATUS_APPROVED, Tab.STATUS_PENDING)

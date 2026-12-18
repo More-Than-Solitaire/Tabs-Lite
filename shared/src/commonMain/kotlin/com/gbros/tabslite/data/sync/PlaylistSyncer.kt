@@ -66,6 +66,26 @@ class PlaylistSyncer(
     private val rejectedHashes = AtomicReference<Map<String, String>>(emptyMap())
 
     /**
+     * This device's writes the account accepted that the listener hasn't shown yet, by sync ID. A
+     * transaction's write only reaches the listener's copy once the server sends it back, and until
+     * then the last snapshot (which is planned from again whenever the local playlists change)
+     * still has the playlist as it was before, which would look like an edit made elsewhere and be
+     * applied here, undoing the upload until the listener caught up. So while a snapshot still has
+     * the playlist as it was before the write, it's planned from as written instead. Forgotten once
+     * a snapshot has anything else (this write, or a later one from elsewhere), or a write to it
+     * conflicts (the account has moved on), and when another account starts syncing.
+     */
+    private val unconfirmedWrites = AtomicReference<Map<String, UnconfirmedWrite>>(emptyMap())
+
+    /**
+     * A write to a playlist the listener hasn't shown yet
+     *
+     * @property before [contentKey] of the document the write was planned from
+     * @property document The document as the write left it
+     */
+    private class UnconfirmedWrite(val before: String?, val document: Map<String, Any?>)
+
+    /**
      * Start syncing whenever a Pro account is signed in. Safe to call more than once.
      */
     fun start() {
@@ -106,6 +126,7 @@ class PlaylistSyncer(
     @OptIn(FlowPreview::class)
     private suspend fun syncAccount(uid: String) = coroutineScope {
         rejectedHashes.store(emptyMap())
+        unconfirmedWrites.store(emptyMap())
         prepareLocal(uid)
         val ids = RemotePlaylists.Ids(favoritesId = resolveFavoritesId(uid))
 
@@ -223,7 +244,7 @@ class PlaylistSyncer(
      * hold up the others.
      */
     private suspend fun reconcile(account: Account, snapshot: RemotePlaylistStore.Snapshot): List<Outcome> = mutex.withLock {
-        val documents = snapshot.documents.associate { document -> account.ids.toLocal(document.id) to document.fields }
+        val documents = withUnconfirmedWrites(snapshot.documents.associate { document -> account.ids.toLocal(document.id) to document.fields })
         val remote = documents.map { (syncId, fields) -> RemotePlaylists.parseRemote(syncId, fields) }
         val local = loadLocal()
         val localHashes = local.associate { playlist -> playlist.syncId to playlist.content.hash }
@@ -235,6 +256,26 @@ class PlaylistSyncer(
         coroutineScope {
             actions.map { action -> async { perform(account, action, localHashes[action.syncId], documents[action.syncId]) } }.awaitAll()
         }
+    }
+
+    /**
+     * The account's playlist [documents] from a snapshot, with this device's [unconfirmedWrites] in
+     * place of the copies from before them that the snapshot still has
+     */
+    private fun withUnconfirmedWrites(documents: Map<String, Map<String, Any?>>): Map<String, Map<String, Any?>> {
+        val unconfirmed = unconfirmedWrites.load()
+        if (unconfirmed.isEmpty()) return documents
+        val result = documents.toMutableMap()
+        for ((syncId, write) in unconfirmed) {
+            if (contentKey(syncId, documents[syncId]) == write.before) {
+                // the snapshot is from before this device's write
+                result[syncId] = write.document
+            } else {
+                // the snapshot has the write, or something written after it
+                unconfirmedWrites.update { it - syncId }
+            }
+        }
+        return result
     }
 
     private suspend fun loadLocal(): List<PlaylistSync.LocalPlaylist> {
@@ -352,7 +393,13 @@ class PlaylistSyncer(
         }
         if (written) {
             rejectedHashes.update { it - syncId }
+            val document = planned.orEmpty() + fields
+            if (contentKey(syncId, document) != expected) {
+                unconfirmedWrites.update { it + (syncId to UnconfirmedWrite(expected, document)) }
+            }
         } else {
+            // the account has moved on from what this device last wrote, if anything
+            unconfirmedWrites.update { it - syncId }
             AppLog.i(TAG, "Playlist $syncId changed in the account while syncing; it's synced again from its changes")
         }
         return written
