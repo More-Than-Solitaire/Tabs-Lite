@@ -573,7 +573,7 @@ private fun TabRemotePreview() {
                 tvName = "Living room TV",
                 tv = CastTvMessage.State(tabId = "1", title = "Wonderwall", transpose = 2, autoscroll = true, autoscrollSpeed = 0.4f, progress = 0.4f),
             ),
-            actions = TabRemoteActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
+            actions = TabRemoteActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
             onNavigateBack = {},
             onChordClick = {},
         )
